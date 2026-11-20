@@ -1,0 +1,27 @@
+name: screensync
+description: "Screenshot Sync: one tap sends new phone screenshots to the Mac."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  bonsoir: ^7.1.6
+  path_provider: ^2.1.6
+  permission_handler: ^13.0.2
+  screensync_protocol:
+    path: ../protocol
+  wakelock_plus: ^1.8.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  screensync_receiver:
+    path: ../receiver
+
+flutter:
+  uses-material-design: true
