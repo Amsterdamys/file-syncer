@@ -164,4 +164,48 @@ void main() {
     expect(File('${other.path}/old.jpg.part').existsSync(), isFalse);
     expect(File('${other.path}/keep.jpg').readAsStringSync(), 'whole');
   });
+
+  /// Sends [head] as-is over a raw socket and returns the response's status
+  /// line; fails if nothing comes back within 2 s.
+  Future<String> rawStatusLine(String head) async {
+    final socket =
+        await Socket.connect(InternetAddress.loopbackIPv4, server.port);
+    try {
+      socket.write(head);
+      await socket.flush();
+      final text = StringBuffer();
+      await for (final chunk in socket.timeout(const Duration(seconds: 2))) {
+        text.write(latin1.decode(chunk));
+        final end = text.toString().indexOf('\r\n');
+        if (end >= 0) return text.toString().substring(0, end);
+      }
+      return text.toString();
+    } finally {
+      socket.destroy();
+    }
+  }
+
+  test('a malformed path gets 400 and the receiver keeps working', () async {
+    expect(
+      await rawStatusLine('GET /upload/%FF HTTP/1.1\r\nHost: x\r\n\r\n'),
+      'HTTP/1.1 400 Bad Request',
+    );
+    expect(await send('PUT', '/upload/a.jpg', [1, 2, 3]), (200, 'saved'));
+  });
+
+  test('two Authorization headers get 401 and the receiver keeps working',
+      () async {
+    expect(
+      await rawStatusLine('PUT /upload/a.jpg HTTP/1.1\r\n'
+          'Host: x\r\n'
+          'Authorization: Bearer t0k\r\n'
+          'Authorization: Bearer t0k\r\n'
+          'Content-Length: 1\r\n'
+          '\r\n'
+          'x'),
+      'HTTP/1.1 401 Unauthorized',
+    );
+    expect(dest.listSync(), isEmpty);
+    expect(await send('PUT', '/upload/a.jpg', [1, 2, 3]), (200, 'saved'));
+  });
 }

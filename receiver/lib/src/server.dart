@@ -22,7 +22,17 @@ Future<HttpServer> startReceiver({
   }
   final server =
       await HttpServer.bind(address ?? InternetAddress.anyIPv4, port);
-  server.listen((request) => _handle(request, destDir, token, log));
+  server.listen((request) {
+    _handle(request, destDir, token, log).catchError((Object e) async {
+      // Last resort: no request may take the receiver down.
+      log('500 $e: ${request.method} ${request.uri.path}');
+      try {
+        await _reply(request, 500, 'error');
+      } catch (_) {
+        // The reply was already started or the phone is gone.
+      }
+    });
+  });
   return server;
 }
 
@@ -33,20 +43,25 @@ Future<void> _handle(
   void Function(String line) log,
 ) async {
   final where = '${request.method} ${request.uri.path}';
-  final segments = request.uri.pathSegments;
 
   Future<void> reject(int status, String reason) async {
     log('$status $reason: $where');
     await _reply(request, status, reason);
   }
 
+  final List<String> segments;
+  try {
+    segments = request.uri.pathSegments;
+  } on FormatException {
+    return reject(400, 'bad path');
+  }
   if (request.method != 'PUT' ||
       segments.length != 2 ||
       segments[0] != kUploadSegment) {
     return reject(404, 'not found');
   }
-  if (request.headers.value(HttpHeaders.authorizationHeader) !=
-      'Bearer $token') {
+  final auth = request.headers[HttpHeaders.authorizationHeader];
+  if (auth == null || auth.length != 1 || auth.single != 'Bearer $token') {
     return reject(401, 'unauthorized');
   }
   final name = safeFileName(segments[1]);
