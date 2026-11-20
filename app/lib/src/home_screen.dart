@@ -1,0 +1,159 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:screensync_protocol/token.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import 'bonjour_finder.dart';
+import 'last_address.dart';
+import 'scanner.dart';
+import 'sent_list.dart';
+import 'sync_runner.dart';
+import 'uploader.dart';
+
+/// Where the phone saves its screenshots.
+const String kScreenshotsDir = '/storage/emulated/0/DCIM/Screenshots';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  bool? _hasAccess; // null until checked
+  int? _notSynced; // null until counted
+  bool _running = false;
+  String _status = '';
+  SentList? _sentList;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_running) _refresh();
+  }
+
+  Future<File> _stateFile(String name) async =>
+      File('${(await getApplicationSupportDirectory()).path}/$name');
+
+  Future<SentList> _loadSentList() async =>
+      _sentList ??= await SentList.load(await _stateFile('sent.txt'));
+
+  /// Rechecks file access and recounts what is waiting to be sent.
+  Future<void> _refresh() async {
+    final hasAccess = await Permission.manageExternalStorage.isGranted;
+    if (!mounted) return;
+    setState(() => _hasAccess = hasAccess);
+    if (!hasAccess) return;
+    try {
+      final sentList = await _loadSentList();
+      final files = await filesToSend(
+          Directory(kScreenshotsDir), sentList.contains, DateTime.now());
+      if (mounted) setState(() => _notSynced = files.length);
+    } on FileSystemException {
+      if (mounted) setState(() => _status = "Can't read $kScreenshotsDir");
+    }
+  }
+
+  Future<void> _askAccess() async {
+    await Permission.manageExternalStorage.request();
+    await _refresh();
+  }
+
+  Future<void> _sync() async {
+    setState(() {
+      _running = true;
+      _status = '';
+    });
+    await WakelockPlus.enable();
+    final uploader = Uploader(token: kToken);
+    try {
+      final sentList = await _loadSentList();
+      final runner = SyncRunner(
+        discover: discoverMac,
+        upload: uploader.upload,
+        sentList: sentList,
+        lastAddress: LastAddress(await _stateFile('last_mac.txt')),
+      );
+      final files = await filesToSend(
+          Directory(kScreenshotsDir), sentList.contains, DateTime.now());
+      final result = await runner.run(
+        files,
+        onProgress: (current, total) {
+          if (mounted) setState(() => _status = 'Sending $current of $total…');
+        },
+      );
+      if (mounted) setState(() => _status = result.message);
+    } on FileSystemException {
+      if (mounted) setState(() => _status = "Can't read $kScreenshotsDir");
+    } finally {
+      uploader.close();
+      await WakelockPlus.disable();
+      if (mounted) setState(() => _running = false);
+      await _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Screenshot Sync')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: switch (_hasAccess) {
+            null => const CircularProgressIndicator(),
+            false => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Needs access to all files', style: text.titleMedium),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _askAccess,
+                    child: const Text('Allow file access'),
+                  ),
+                ],
+              ),
+            true => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _notSynced == null ? 'Counting…' : '$_notSynced not synced',
+                    style: text.headlineMedium,
+                  ),
+                  const SizedBox(height: 32),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(200, 64),
+                      textStyle: text.titleLarge,
+                    ),
+                    onPressed: _running ? null : _sync,
+                    child: const Text('Sync'),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(_status,
+                      style: text.bodyLarge, textAlign: TextAlign.center),
+                ],
+              ),
+          },
+        ),
+      ),
+    );
+  }
+}
