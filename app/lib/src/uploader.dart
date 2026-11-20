@@ -20,13 +20,12 @@ enum UploadOutcome {
 /// Sends one screenshot at a time to the receiver.
 class Uploader {
   Uploader({
-    required String token,
+    required this.token,
     Duration connectTimeout = const Duration(seconds: 3),
     this.fileTimeout = const Duration(seconds: 60),
-  })  : _token = token,
-        _client = HttpClient()..connectionTimeout = connectTimeout;
+  }) : _client = HttpClient()..connectionTimeout = connectTimeout;
 
-  final String _token;
+  final String token;
   final HttpClient _client;
   final Duration fileTimeout;
 
@@ -53,7 +52,7 @@ class Uploader {
       base.replace(pathSegments: [kUploadSegment, fileName(file)]),
     );
     request.headers
-      ..set(HttpHeaders.authorizationHeader, 'Bearer $_token')
+      ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
       ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}');
     request.contentLength = length;
     await request.addStream(file.openRead());
