@@ -10,12 +10,17 @@ import 'package:screensync/src/uploader.dart';
 /// Stands in for Bonjour and the network: answers uploads from [outcomes] in
 /// order and records every call.
 class FakeNet {
-  FakeNet({this.found, this.outcomes = const []});
+  FakeNet({this.found, this.outcomes = const [], this.unreachable = const {}});
 
   final Uri? found;
   final List<UploadOutcome> outcomes;
+
+  /// Uploads to these addresses fail with a network error and use up no
+  /// outcome.
+  final Set<Uri> unreachable;
   int discoverCalls = 0;
   final uploads = <(Uri, String)>[];
+  int _answered = 0;
 
   Future<Uri?> discover() async {
     discoverCalls++;
@@ -24,7 +29,8 @@ class FakeNet {
 
   Future<UploadOutcome> upload(Uri base, File file) async {
     uploads.add((base, fileName(file)));
-    return outcomes[uploads.length - 1];
+    if (unreachable.contains(base)) return UploadOutcome.networkError;
+    return outcomes[_answered++];
   }
 }
 
@@ -87,6 +93,27 @@ void main() {
     final result = await runnerFor(net).run(files(['a.jpg']));
     expect(result.message, 'Sent 1');
     expect(net.uploads, [(oldMac, 'a.jpg')]);
+  });
+
+  test('discovered address unreachable → retries with the last address',
+      () async {
+    await lastAddress.write(oldMac);
+    final net =
+        FakeNet(found: mac, unreachable: {mac}, outcomes: [saved, saved]);
+    final result = await runnerFor(net).run(files(['a.jpg', 'b.jpg']));
+    expect(result.message, 'Sent 2');
+    expect(
+      net.uploads,
+      [(mac, 'a.jpg'), (oldMac, 'a.jpg'), (oldMac, 'b.jpg')],
+    );
+  });
+
+  test('last address equals the discovered one → no second try', () async {
+    await lastAddress.write(mac);
+    final net = FakeNet(found: mac, unreachable: {mac});
+    final result = await runnerFor(net).run(files(['a.jpg']));
+    expect(result.message, 'Mac not found');
+    expect(net.uploads, hasLength(1));
   });
 
   test('nothing found, no last address → Mac not found', () async {

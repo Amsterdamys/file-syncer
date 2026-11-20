@@ -20,6 +20,14 @@ void main() {
     );
   });
 
+  test('skips link-local IPv6, which needs a zone to connect', () {
+    expect(macUri(['fe80::1'], 8765), isNull);
+    expect(
+      macUri(['fe80::1', 'fd00::5'], 8765).toString(),
+      'http://[fd00::5]:8765',
+    );
+  });
+
   test('nothing → null', () {
     expect(macUri([], 8765), isNull);
   });

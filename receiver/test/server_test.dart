@@ -185,6 +185,30 @@ void main() {
     }
   }
 
+  test('listens on IPv4 and IPv6 by default', () async {
+    final both = await startReceiver(
+      destDir: dest,
+      token: 't0k',
+      port: 0,
+      log: (_) {},
+    );
+    addTearDown(() => both.close(force: true));
+    for (final host in ['127.0.0.1', '[::1]']) {
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      final req = await client.openUrl(
+        'PUT',
+        Uri.parse('http://$host:${both.port}/upload/v.jpg'),
+      );
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer t0k');
+      req.contentLength = 1;
+      req.add([1]);
+      final res = await req.close();
+      await res.drain<void>();
+      expect(res.statusCode, 200, reason: host);
+    }
+  });
+
   test('a malformed path gets 400 and the receiver keeps working', () async {
     expect(
       await rawStatusLine('GET /upload/%FF HTTP/1.1\r\nHost: x\r\n\r\n'),

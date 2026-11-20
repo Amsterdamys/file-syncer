@@ -54,7 +54,8 @@ class SyncRunner {
     if (total == 0) {
       return const SyncResult(end: SyncEnd.done, total: 0, sent: 0, failed: 0);
     }
-    final base = await discover() ?? await lastAddress.read();
+    final last = await lastAddress.read();
+    var base = await discover() ?? last;
     if (base == null) {
       return SyncResult(
           end: SyncEnd.macNotFound, total: total, sent: 0, failed: 0);
@@ -64,7 +65,18 @@ class SyncRunner {
     var failed = 0;
     for (var i = 0; i < total; i++) {
       onProgress?.call(i + 1, total);
-      switch (await upload(base, files[i])) {
+      var outcome = await upload(base!, files[i]);
+      // The address Bonjour gave may be unusable (e.g. IPv6 on a phone that
+      // got only that); before giving up, try where the Mac was last time.
+      if (outcome == UploadOutcome.networkError &&
+          sent == 0 &&
+          failed == 0 &&
+          last != null &&
+          last != base) {
+        base = last;
+        outcome = await upload(base, files[i]);
+      }
+      switch (outcome) {
         case UploadOutcome.saved:
           await sentList.add(fileName(files[i]));
           if (sent == 0) await lastAddress.write(base);

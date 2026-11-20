@@ -5,12 +5,17 @@ import 'package:bonsoir/bonsoir.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 /// `http://<address>:<port>` for the first IPv4 address in [hostAddresses],
-/// else the first IPv6 one, else `null`. Entries that don't parse are skipped.
+/// else the first IPv6 one, else `null`. Entries that don't parse are skipped,
+/// and so are link-local IPv6 addresses (`fe80::…`), which can't be reached
+/// without naming the network interface.
 Uri? macUri(List<String> hostAddresses, int port) {
   final parsed = hostAddresses.map(InternetAddress.tryParse).nonNulls;
-  final pick =
-      parsed.where((a) => a.type == InternetAddressType.IPv4).firstOrNull ??
-          parsed.where((a) => a.type == InternetAddressType.IPv6).firstOrNull;
+  final pick = parsed
+          .where((a) => a.type == InternetAddressType.IPv4)
+          .firstOrNull ??
+      parsed
+          .where((a) => a.type == InternetAddressType.IPv6 && !a.isLinkLocal)
+          .firstOrNull;
   if (pick == null) return null;
   return Uri(scheme: 'http', host: pick.address, port: port);
 }

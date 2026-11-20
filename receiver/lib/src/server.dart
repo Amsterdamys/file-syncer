@@ -20,8 +20,9 @@ Future<HttpServer> startReceiver({
   for (final entity in destDir.listSync(followLinks: false)) {
     if (entity is File && entity.path.endsWith('.part')) entity.deleteSync();
   }
+  // anyIPv6 is dual-stack: it accepts IPv4 connections too.
   final server =
-      await HttpServer.bind(address ?? InternetAddress.anyIPv4, port);
+      await HttpServer.bind(address ?? InternetAddress.anyIPv6, port);
   server.listen((request) {
     _handle(request, destDir, token, log).catchError((Object e) async {
       // Last resort: no request may take the receiver down.
