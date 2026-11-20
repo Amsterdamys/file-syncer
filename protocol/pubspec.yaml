@@ -1,0 +1,6 @@
+name: screensync_protocol
+description: Values the Screenshot Sync app and receiver must agree on.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0

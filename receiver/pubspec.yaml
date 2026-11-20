@@ -1,0 +1,14 @@
+name: screensync_receiver
+description: Receives screenshots from the phone and saves them on the Mac.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  screensync_protocol:
+    path: ../protocol
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0
