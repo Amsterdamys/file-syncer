@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon: screenshot corner marks around two sync arrows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M32,44 L32,38 A6,6 0 0 1 38,32 L44,32 M64,32 L70,32 A6,6 0 0 1 76,38 L76,44 M76,64 L76,70 A6,6 0 0 1 70,76 L64,76 M44,76 L38,76 A6,6 0 0 1 32,70 L32,64 M44.03,49.35 A11,11 0 0 1 61.07,45.57 M63.97,58.65 A11,11 0 0 1 46.93,62.43"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M64.93,40.98 L64.57,50.94 L57.21,50.17 Z M43.07,67.02 L43.43,57.06 L50.79,57.83 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
