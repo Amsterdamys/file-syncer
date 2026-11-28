@@ -242,7 +242,10 @@ class Receiver {
       final bytes = await request
           .fold<List<int>>([], (all, chunk) => all..addAll(chunk))
           .timeout(idleTimeout);
-      if (bytes.length > 4096) return reject(400, 'bad request');
+      if (bytes.length > 4096) {
+        await reject(400, 'bad request');
+        return;
+      }
       body = jsonDecode(utf8.decode(bytes));
     } on FormatException {
       return reject(400, 'bad request');
