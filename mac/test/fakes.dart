@@ -1,0 +1,185 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:screensync_mac/src/shell.dart';
+
+/// Records what the app asks of macOS and lets a test play the user.
+class FakeShell implements MacShell {
+  final calls = <String>[];
+  final asks = <(int, int)>[];
+  final notifications =
+      <({String title, String body, String folder, List<String> names})>[];
+  final shown = <(String, List<String>)>[];
+  Completer<bool>? _ask;
+
+  /// What the folder chooser returns next (`null` = cancelled).
+  String? nextFolder;
+
+  /// Whether macOS lets the app show notifications.
+  bool notificationsAllowed = true;
+
+  @override
+  void Function()? onShowFolder;
+
+  bool get askOpen => _ask != null && !_ask!.isCompleted;
+
+  /// The user clicks Save (`true`) or Decline (`false`).
+  void answer(bool save) => _ask!.complete(save);
+
+  @override
+  Future<String?> chooseFolder(String current) async {
+    calls.add('chooseFolder $current');
+    return nextFolder;
+  }
+
+  @override
+  Future<void> showInFinder(String folder, List<String> names) async {
+    calls.add('showInFinder');
+    shown.add((folder, names));
+  }
+
+  @override
+  Future<bool> ask(int count, int bytes) {
+    calls.add('ask');
+    asks.add((count, bytes));
+    return (_ask = Completer<bool>()).future;
+  }
+
+  @override
+  Future<void> closeAsk() async {
+    calls.add('closeAsk');
+    if (askOpen) _ask!.complete(false);
+  }
+
+  @override
+  Future<bool> allowNotifications() async {
+    calls.add('allowNotifications');
+    return notificationsAllowed;
+  }
+
+  @override
+  Future<bool> notify({
+    required String title,
+    required String body,
+    required String folder,
+    required List<String> names,
+  }) async {
+    calls.add('notify');
+    notifications.add((title: title, body: body, folder: folder, names: names));
+    return notificationsAllowed;
+  }
+}
+
+/// A `dns-sd` stand-in whose output and exit the test controls.
+class FakeProcess implements Process {
+  final _out = StreamController<List<int>>();
+  final _err = StreamController<List<int>>();
+  final _exit = Completer<int>();
+  bool killed = false;
+
+  void say(String line) => _out.add(utf8.encode('$line\n'));
+
+  void exit(int code) {
+    if (!_exit.isCompleted) _exit.complete(code);
+    _out.close();
+    _err.close();
+  }
+
+  @override
+  Stream<List<int>> get stdout => _out.stream;
+
+  @override
+  Stream<List<int>> get stderr => _err.stream;
+
+  @override
+  Future<int> get exitCode => _exit.future;
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    killed = true;
+    exit(-15);
+    return true;
+  }
+
+  @override
+  int get pid => 1;
+
+  @override
+  IOSink get stdin => throw UnimplementedError();
+}
+
+/// Hands out a new [FakeProcess] per announcement and remembers the ports.
+class FakeAnnouncer {
+  final started = <FakeProcess>[];
+  final ports = <int>[];
+
+  Future<Process> call({required int port}) async {
+    ports.add(port);
+    final p = FakeProcess();
+    started.add(p);
+    return p;
+  }
+}
+
+/// Speaks the receiver's protocol the way the phone does.
+class Phone {
+  Phone(this.port);
+
+  final int port;
+
+  Future<(int, String)> _send(
+    String method,
+    String path,
+    List<int> body, {
+    String offerId = '',
+  }) async {
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        method,
+        Uri.parse('http://127.0.0.1:$port$path'),
+      );
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer t0k');
+      if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
+      req.contentLength = body.length;
+      req.add(body);
+      final res = await req.close();
+      return (res.statusCode, await res.transform(utf8.decoder).join());
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Map<String, dynamic>> offer(int count, int bytes) async => jsonDecode(
+    (await _send(
+      'POST',
+      '/offer',
+      utf8.encode(jsonEncode({'count': count, 'bytes': bytes})),
+    )).$2,
+  ) as Map<String, dynamic>;
+
+  Future<String> state(String id) async =>
+      (jsonDecode((await _send('GET', '/offer/$id', const [])).$2)
+              as Map<String, dynamic>)['state']
+          as String;
+
+  Future<void> done(String id) => _send('POST', '/offer/$id/done', const []);
+
+  Future<int> put(String name, List<int> bytes, String id) async =>
+      (await _send('PUT', '/upload/$name', bytes, offerId: id)).$1;
+}
+
+/// Polls [condition] every 20 ms until it holds; throws after [timeout].
+Future<void> eventually(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw StateError('condition not met within $timeout');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}

@@ -1,0 +1,358 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync_mac/src/controller.dart';
+import 'package:screensync_mac/src/login_item.dart';
+import 'package:screensync_mac/src/settings.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late Directory tmp;
+  late Directory folder;
+  late SettingsStore store;
+  late LoginItem loginItem;
+  late FakeShell shell;
+  late FakeAnnouncer announcer;
+  late DateTime clock;
+  AppController? controller;
+
+  AppController build({int port = 0}) => controller = AppController(
+    store: store,
+    shell: shell,
+    loginItem: loginItem,
+    token: 't0k',
+    port: port,
+    address: InternetAddress.loopbackIPv4,
+    announce: announcer.call,
+    now: () => clock,
+    log: (_) {},
+    retryEvery: const Duration(milliseconds: 100),
+  );
+
+  Future<(AppController, Phone)> started({Settings? saved}) async {
+    if (saved != null) await store.save(saved);
+    final c = build();
+    await c.start();
+    return (c, Phone(c.listeningPort!));
+  }
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('controller_test');
+    folder = Directory('${tmp.path}/phone-screenshots');
+    store = SettingsStore(
+      File('${tmp.path}/support/settings.json'),
+      defaultFolder: folder.path,
+    );
+    loginItem = LoginItem(
+      launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
+      appPath: '/Applications/Screenshot Sync.app',
+    );
+    shell = FakeShell();
+    announcer = FakeAnnouncer();
+    clock = DateTime(2026, 11, 28, 14, 9);
+  });
+
+  tearDown(() async {
+    await controller?.close();
+    controller = null;
+    tmp.deleteSync(recursive: true);
+  });
+
+  test(
+    'start loads settings, listens, announces on its port, status Ready.',
+    () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      expect(c.settings.askFirst, isTrue);
+      expect(c.listeningPort, greaterThan(0));
+      expect(announcer.ports, [c.listeningPort]);
+      announcer.started.single.say(
+        'Got a reply for service x: Name now registered and active',
+      );
+      await pumpEventQueue();
+      expect(c.status, 'Ready.');
+    },
+  );
+
+  test('save automatically: a request is accepted without asking', () async {
+    final (_, phone) = await started();
+    final reply = await phone.offer(2, 20);
+    expect(reply['state'], 'accepted');
+    expect(shell.asks, isEmpty);
+  });
+
+  test(
+    'ask first: the pop-up shows count and bytes; Save → accepted',
+    () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final reply = await phone.offer(3, 4200000);
+      final id = reply['id'] as String;
+      expect(reply['state'], 'asking');
+      expect(shell.asks, [(3, 4200000)]);
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(await phone.state(id), 'accepted');
+      expect(await phone.put('a.jpg', [1], id), 200);
+      expect(File('${folder.path}/a.jpg').existsSync(), isTrue);
+    },
+  );
+
+  test('ask first: Decline → declined, nothing saved', () async {
+    final (c, phone) = await started();
+    await c.setAskFirst(true);
+    final id = (await phone.offer(1, 10))['id'] as String;
+    shell.answer(false);
+    await pumpEventQueue();
+    expect(await phone.state(id), 'declined');
+    expect(await phone.put('a.jpg', [1], id), 409);
+    expect(shell.notifications, isEmpty);
+  });
+
+  test('withdrawn request closes the pop-up', () async {
+    final (c, phone) = await started();
+    await c.setAskFirst(true);
+    final id = (await phone.offer(1, 10))['id'] as String;
+    expect(shell.askOpen, isTrue);
+    await phone.done(id); // the phone stopped waiting
+    await eventually(() => shell.calls.contains('closeAsk'));
+    expect(shell.askOpen, isFalse);
+    expect(await phone.state(id), 'gone');
+  });
+
+  test('while files arrive the status is Receiving i of N…', () async {
+    final (c, phone) = await started();
+    final seen = <String>[];
+    c.addListener(() => seen.add(c.status));
+    final id = (await phone.offer(3, 30))['id'] as String;
+    await phone.put('a.jpg', [1], id);
+    await phone.put('b.jpg', [1], id);
+    await pumpEventQueue();
+    expect(
+      seen,
+      containsAllInOrder(['Receiving 1 of 3…', 'Receiving 2 of 3…']),
+    );
+    expect(c.status, 'Receiving 2 of 3…');
+  });
+
+  test(
+    'after a Sync of one file: notification with its name, last arrival shown',
+    () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 10))['id'] as String;
+      await phone.put('Screenshot_1.jpg', [1], id);
+      await phone.done(id);
+      await eventually(() => shell.notifications.isNotEmpty);
+      final n = shell.notifications.single;
+      expect(n.title, 'Screenshot received');
+      expect(n.body, 'Screenshot_1.jpg');
+      expect(n.folder, folder.path);
+      expect(n.names, ['Screenshot_1.jpg']);
+      expect(c.status, 'Ready. Last received: 1 screenshot, today 14:09');
+    },
+  );
+
+  test(
+    'after a Sync of three files: one notification naming the folder',
+    () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(3, 30))['id'] as String;
+      for (final name in ['a.jpg', 'b.jpg', 'c.jpg']) {
+        await phone.put(name, [1], id);
+      }
+      await phone.done(id);
+      await eventually(() => shell.notifications.isNotEmpty);
+      final n = shell.notifications.single;
+      expect(n.title, '3 screenshots received');
+      expect(n.body, 'in phone-screenshots');
+      expect(n.names, ['a.jpg', 'b.jpg', 'c.jpg']);
+      expect(c.status, 'Ready. Last received: 3 screenshots, today 14:09');
+    },
+  );
+
+  test('a Sync that saved nothing shows no notification', () async {
+    final (c, phone) = await started();
+    final id = (await phone.offer(1, 10))['id'] as String;
+    await phone.done(id);
+    await pumpEventQueue(times: 50);
+    expect(shell.notifications, isEmpty);
+    expect(c.status, 'Ready.');
+  });
+
+  test(
+    'chooseFolder saves the choice and the next request lands there',
+    () async {
+      final (c, phone) = await started();
+      final other = Directory('${tmp.path}/other place');
+      shell.nextFolder = other.path;
+      await c.chooseFolder();
+      expect(c.settings.folder, other.path);
+      expect((await store.load()).folder, other.path);
+      final id = (await phone.offer(1, 10))['id'] as String;
+      await phone.put('a.jpg', [1], id);
+      expect(File('${other.path}/a.jpg').existsSync(), isTrue);
+    },
+  );
+
+  test('chooseFolder cancelled changes nothing', () async {
+    final (c, _) = await started();
+    shell.nextFolder = null;
+    await c.chooseFolder();
+    expect(c.settings.folder, folder.path);
+    expect(store.file.existsSync(), isFalse);
+  });
+
+  test('setAskFirst is saved', () async {
+    final (c, _) = await started();
+    await c.setAskFirst(true);
+    expect((await store.load()).askFirst, isTrue);
+  });
+
+  test(
+    'setStartAtLogin is saved and writes or removes the login item',
+    () async {
+      final (c, _) = await started();
+      expect(loginItem.plist.existsSync(), isTrue, reason: 'on by default');
+      await c.setStartAtLogin(false);
+      expect((await store.load()).startAtLogin, isFalse);
+      expect(loginItem.plist.existsSync(), isFalse);
+      await c.setStartAtLogin(true);
+      expect(loginItem.plist.existsSync(), isTrue);
+    },
+  );
+
+  test('start applies a saved "don\'t start at login"', () async {
+    await loginItem.set(true);
+    await started(saved: Settings(folder: folder.path, startAtLogin: false));
+    expect(loginItem.plist.existsSync(), isFalse);
+  });
+
+  test(
+    'showFolder opens the folder in Finder, creating it if needed',
+    () async {
+      final (c, _) = await started();
+      await c.showFolder();
+      expect(shell.shown.single.$1, folder.path);
+      expect(shell.shown.single.$2, isEmpty);
+      expect(folder.existsSync(), isTrue);
+    },
+  );
+
+  test('the menu\'s Show folder reaches the controller', () async {
+    await started();
+    shell.onShowFolder!();
+    await pumpEventQueue();
+    expect(shell.shown, hasLength(1));
+  });
+
+  test(
+    'unusable folder → status says so; a later good request clears it',
+    () async {
+      File('${tmp.path}/in-the-way').writeAsStringSync('x');
+      final (c, phone) = await started(
+        saved: Settings(folder: '${tmp.path}/in-the-way/sub'),
+      );
+      expect((await phone.offer(1, 10))['state'], 'unavailable');
+      await pumpEventQueue();
+      expect(c.status, "Can't save to this folder. Choose another one.");
+      shell.nextFolder = folder.path;
+      await c.chooseFolder();
+      expect((await phone.offer(1, 10))['state'], 'accepted');
+      await pumpEventQueue();
+      expect(c.status, 'Ready.');
+    },
+  );
+
+  test('port in use → status says so, and it recovers when the port frees up', () async {
+    final squatter = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final c = build(port: squatter.port);
+    await c.start();
+    expect(
+      c.status,
+      'Port ${squatter.port} is in use. Quit the other copy of Screenshot Sync.',
+    );
+    expect(c.listeningPort, isNull);
+    expect(announcer.ports, isEmpty);
+    await squatter.close();
+    await eventually(() => c.listeningPort != null);
+    expect(c.status, 'Ready.');
+    expect(announcer.ports, [c.listeningPort]);
+  });
+
+  test('dns-sd reports a failure → status says the phone can\'t find the Mac; '
+      'it is retried and success clears it', () async {
+    final (c, _) = await started();
+    const cantFind =
+        "The phone can't find this Mac. Allow Screenshot Sync under "
+        'System Settings › Privacy & Security › Local Network.';
+    announcer.started[0].say('DNSService call failed -65570');
+    await pumpEventQueue();
+    expect(c.status, cantFind);
+    announcer.started[0].exit(255);
+    await eventually(() => announcer.started.length == 2);
+    expect(c.status, cantFind);
+    announcer.started[1].say(
+      'Got a reply for service x: Name now registered and active',
+    );
+    await pumpEventQueue();
+    expect(c.status, 'Ready.');
+  });
+
+  test('dns-sd exits without a word → the same problem, and a retry', () async {
+    final (c, _) = await started();
+    announcer.started[0].exit(1);
+    await eventually(() => announcer.started.length == 2);
+    expect(c.status, startsWith("The phone can't find this Mac."));
+  });
+
+  test('notifications off → a hint; on again → no hint', () async {
+    shell.notificationsAllowed = false;
+    final (c, phone) = await started();
+    await pumpEventQueue();
+    expect(
+      c.hint,
+      'Notifications are off. Turn them on in System Settings › Notifications.',
+    );
+    shell.notificationsAllowed = true;
+    final id = (await phone.offer(1, 10))['id'] as String;
+    await phone.put('a.jpg', [1], id);
+    await phone.done(id);
+    await eventually(() => shell.notifications.isNotEmpty);
+    await pumpEventQueue();
+    expect(c.hint, isNull);
+  });
+
+  test('close stops the announcement and the receiver', () async {
+    final (c, phone) = await started();
+    await c.close();
+    controller = null;
+    expect(announcer.started.single.killed, isTrue);
+    await expectLater(phone.offer(1, 10), throwsA(isA<SocketException>()));
+  });
+
+  test('sizeText', () {
+    expect(AppController.sizeText(4200000), '4.2 MB');
+    expect(AppController.sizeText(400000), '0.4 MB');
+    expect(AppController.sizeText(1272877), '1.3 MB');
+    expect(AppController.sizeText(1000), '0.1 MB');
+    expect(AppController.sizeText(0), '0.0 MB');
+  });
+
+  test('whenText', () {
+    final now = DateTime(2026, 11, 28, 18, 0);
+    expect(
+      AppController.whenText(DateTime(2026, 11, 28, 14, 9), now),
+      'today 14:09',
+    );
+    expect(
+      AppController.whenText(DateTime(2026, 11, 26, 9, 5), now),
+      '26 Nov 09:05',
+    );
+    expect(
+      AppController.whenText(DateTime(2026, 1, 3, 23, 59), now),
+      '3 Jan 23:59',
+    );
+  });
+}

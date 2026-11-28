@@ -1,0 +1,23 @@
+name: screensync_mac
+description: "Screenshot Sync for Mac: receives the phone's screenshots."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  screensync_protocol:
+    path: ../protocol
+  screensync_receiver:
+    path: ../receiver
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
