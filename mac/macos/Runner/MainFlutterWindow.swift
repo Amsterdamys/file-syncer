@@ -13,7 +13,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.contentViewController = flutterViewController
     self.title = "Screenshot Sync"
     self.styleMask.remove(.resizable)
-    self.setContentSize(NSSize(width: 460, height: 330))
+    self.setContentSize(NSSize(width: 460, height: 380))
     self.center()
     self.isReleasedWhenClosed = false
     self.delegate = self
