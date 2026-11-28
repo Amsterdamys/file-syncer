@@ -63,7 +63,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final sentList = await _loadSentList();
       final files = await filesToSend(
-          Directory(kScreenshotsDir), sentList.contains, DateTime.now());
+        Directory(kScreenshotsDir),
+        sentList.contains,
+        DateTime.now(),
+      );
       if (mounted) setState(() => _notSynced = files.length);
     } on FileSystemException {
       if (mounted) setState(() => _status = "Can't read $kScreenshotsDir");
@@ -78,11 +81,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _sync() async {
     setState(() {
       _running = true;
-      _status = '';
+      _status = 'Looking for the Mac…';
     });
-    await WakelockPlus.enable();
     final mac = MacClient(token: kToken);
     try {
+      await WakelockPlus.enable();
       final sentList = await _loadSentList();
       final runner = SyncRunner(
         discover: discoverMac,
@@ -94,7 +97,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         lastAddress: LastAddress(await _stateFile('last_mac.txt')),
       );
       final files = await filesToSend(
-          Directory(kScreenshotsDir), sentList.contains, DateTime.now());
+        Directory(kScreenshotsDir),
+        sentList.contains,
+        DateTime.now(),
+      );
       final result = await runner.run(
         files,
         onStatus: (status) {
@@ -104,9 +110,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() => _status = result.message);
     } on FileSystemException {
       if (mounted) setState(() => _status = "Can't read $kScreenshotsDir");
+    } catch (_) {
+      // Whatever went wrong, the screen must not stay on a progress line.
+      if (mounted) setState(() => _status = 'Something went wrong. Try again.');
     } finally {
       mac.close();
-      await WakelockPlus.disable();
+      try {
+        await WakelockPlus.disable();
+      } catch (_) {
+        // The screen lock is the system's to sort out.
+      }
       if (mounted) setState(() => _running = false);
       await _refresh();
     }
@@ -123,37 +136,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: switch (_hasAccess) {
             null => const CircularProgressIndicator(),
             false => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Needs access to all files', style: text.titleMedium),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _askAccess,
-                    child: const Text('Allow file access'),
-                  ),
-                ],
-              ),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Needs access to all files', style: text.titleMedium),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _askAccess,
+                  child: const Text('Allow file access'),
+                ),
+              ],
+            ),
             true => Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _notSynced == null ? 'Counting…' : '$_notSynced not synced',
-                    style: text.headlineMedium,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _notSynced == null ? 'Counting…' : '$_notSynced not synced',
+                  style: text.headlineMedium,
+                ),
+                const SizedBox(height: 32),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(200, 64),
+                    textStyle: text.titleLarge,
                   ),
-                  const SizedBox(height: 32),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(200, 64),
-                      textStyle: text.titleLarge,
-                    ),
-                    onPressed: _running ? null : _sync,
-                    child: const Text('Sync'),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(_status,
-                      style: text.bodyLarge, textAlign: TextAlign.center),
-                ],
-              ),
+                  onPressed: _running ? null : _sync,
+                  child: const Text('Sync'),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  _status,
+                  style: text.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           },
         ),
       ),

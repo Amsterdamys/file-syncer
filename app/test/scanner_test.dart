@@ -24,20 +24,22 @@ void main() {
     expect(await filesToSend(missing, (_) => false, now), isEmpty);
   });
 
-  test('oldest first; skips dotfiles, fresh files, sent names, folders',
-      () async {
-    touch('mid.jpg', const Duration(hours: 1));
-    touch('recent.jpg', const Duration(seconds: 5));
-    touch('old.jpg', const Duration(days: 3));
-    touch('sent.jpg', const Duration(hours: 2));
-    touch('.pending-1-x.jpg', const Duration(hours: 1));
-    touch('.trashed-1-y.jpg', const Duration(hours: 1));
-    touch('fresh.jpg', const Duration(seconds: 1));
-    Directory('${tmp.path}/sub').createSync();
+  test(
+    'oldest first; skips dotfiles, fresh files, sent names, folders',
+    () async {
+      touch('mid.jpg', const Duration(hours: 1));
+      touch('recent.jpg', const Duration(seconds: 5));
+      touch('old.jpg', const Duration(days: 3));
+      touch('sent.jpg', const Duration(hours: 2));
+      touch('.pending-1-x.jpg', const Duration(hours: 1));
+      touch('.trashed-1-y.jpg', const Duration(hours: 1));
+      touch('fresh.jpg', const Duration(seconds: 1));
+      Directory('${tmp.path}/sub').createSync();
 
-    final result = await filesToSend(tmp, (n) => n == 'sent.jpg', now);
-    expect(result.map(fileName), ['old.jpg', 'mid.jpg', 'recent.jpg']);
-  });
+      final result = await filesToSend(tmp, (n) => n == 'sent.jpg', now);
+      expect(result.map(fileName), ['old.jpg', 'mid.jpg', 'recent.jpg']);
+    },
+  );
 
   test('same modified time → by name', () async {
     touch('b.jpg', const Duration(hours: 1));

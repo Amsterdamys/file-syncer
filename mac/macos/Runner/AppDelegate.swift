@@ -64,7 +64,9 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
 
   func showMainWindow() {
     NSApp.setActivationPolicy(.regular)
+    NSApp.unhide(nil)
     mainFlutterWindow?.makeKeyAndOrderFront(nil)
+    mainFlutterWindow?.orderFrontRegardless()
     NSApp.activate(ignoringOtherApps: true)
   }
 

@@ -9,8 +9,8 @@ class ScreenshotSyncApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Screenshot Sync',
-        theme: ThemeData(colorSchemeSeed: Colors.indigo),
-        home: const HomeScreen(),
-      );
+    title: 'Screenshot Sync',
+    theme: ThemeData(colorSchemeSeed: Colors.indigo),
+    home: const HomeScreen(),
+  );
 }

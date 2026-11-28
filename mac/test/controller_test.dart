@@ -122,6 +122,51 @@ void main() {
     expect(await phone.state(id), 'gone');
   });
 
+  test(
+    'a new request while the pop-up is open replaces it, without declining',
+    () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final first = (await phone.offer(1, 10))['id'] as String;
+      final second = (await phone.offer(2, 20))['id'] as String;
+      await pumpEventQueue(times: 50);
+      expect(
+        shell.calls.where((c) => c == 'closeAsk'),
+        isEmpty,
+        reason: 'the withdrawn first request must not close the new pop-up',
+      );
+      expect(shell.asks, [(1, 10), (2, 20)]);
+      expect(shell.askOpen, isTrue);
+      expect(await phone.state(first), 'gone');
+      expect(await phone.state(second), 'asking');
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(await phone.state(second), 'accepted');
+    },
+  );
+
+  test(
+    'changing the mode while a request is open applies to the next one',
+    () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final open = (await phone.offer(1, 10))['id'] as String;
+      await c.setAskFirst(false);
+      expect(
+        await phone.state(open),
+        'asking',
+        reason: 'still the user\'s call',
+      );
+      expect(shell.askOpen, isTrue);
+      shell.answer(false);
+      await pumpEventQueue();
+      expect(await phone.state(open), 'declined');
+      final next = await phone.offer(1, 10);
+      expect(next['state'], 'accepted');
+      expect(shell.asks, hasLength(1));
+    },
+  );
+
   test('while files arrive the status is Receiving i of N…', () async {
     final (c, phone) = await started();
     final seen = <String>[];

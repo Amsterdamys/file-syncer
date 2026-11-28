@@ -56,6 +56,9 @@ class AppController extends ChangeNotifier {
   bool _notFindable = false;
   bool _notificationsOff = false;
   (int, int)? _receiving;
+
+  /// The request whose pop-up is on screen, if any.
+  String? _asking;
   (int, DateTime)? _last;
 
   Settings get settings => _settings;
@@ -204,13 +207,21 @@ class AppController extends ChangeNotifier {
       _changed();
     }
     if (!_settings.askFirst) return true;
-    return shell.ask(offer.count, offer.bytes);
+    _asking = offer.id;
+    return shell.ask(offer.count, offer.bytes).whenComplete(() {
+      if (_asking == offer.id) _asking = null;
+    });
   }
 
   void _onEvent(ReceiverEvent event) {
     switch (event) {
-      case OfferWithdrawn():
-        unawaited(shell.closeAsk());
+      case OfferWithdrawn(:final id):
+        // A newer request may already have put up its own pop-up; only the
+        // withdrawn request's pop-up is closed.
+        if (id == _asking) {
+          _asking = null;
+          unawaited(shell.closeAsk());
+        }
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
         _changed();

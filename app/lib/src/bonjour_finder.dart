@@ -10,9 +10,8 @@ import 'package:screensync_protocol/protocol.dart';
 /// without naming the network interface.
 Uri? macUri(List<String> hostAddresses, int port) {
   final parsed = hostAddresses.map(InternetAddress.tryParse).nonNulls;
-  final pick = parsed
-          .where((a) => a.type == InternetAddressType.IPv4)
-          .firstOrNull ??
+  final pick =
+      parsed.where((a) => a.type == InternetAddressType.IPv4).firstOrNull ??
       parsed
           .where((a) => a.type == InternetAddressType.IPv6 && !a.isLinkLocal)
           .firstOrNull;
@@ -22,7 +21,9 @@ Uri? macUri(List<String> hostAddresses, int port) {
 
 /// Looks for the receiver on the Wi-Fi with Bonjour for up to [timeout].
 /// Returns its address, or `null` when nothing answers. Never throws.
-Future<Uri?> discoverMac({Duration timeout = const Duration(seconds: 3)}) async {
+Future<Uri?> discoverMac({
+  Duration timeout = const Duration(seconds: 3),
+}) async {
   final discovery = BonsoirDiscovery(type: kServiceType);
   StreamSubscription<BonsoirDiscoveryEvent>? events;
   try {
@@ -33,8 +34,7 @@ Future<Uri?> discoverMac({Duration timeout = const Duration(seconds: 3)}) async 
         case BonsoirDiscoveryServiceFoundEvent():
           event.service.resolve(discovery.serviceResolver);
         case BonsoirDiscoveryServiceResolvedEvent():
-          final uri =
-              macUri(event.service.hostAddresses, event.service.port);
+          final uri = macUri(event.service.hostAddresses, event.service.port);
           if (uri != null && !found.isCompleted) found.complete(uri);
         default:
           break;

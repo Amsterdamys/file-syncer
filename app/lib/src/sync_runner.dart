@@ -5,14 +5,7 @@ import 'mac_client.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
 
-enum SyncEnd {
-  done,
-  macNotFound,
-  connectionLost,
-  declined,
-  noAnswer,
-  cantSave,
-}
+enum SyncEnd { done, macNotFound, connectionLost, declined, noAnswer, cantSave }
 
 /// How one tap on Sync went.
 class SyncResult {
@@ -36,8 +29,7 @@ class SyncResult {
       SyncEnd.cantSave => "The Mac can't save files",
       SyncEnd.connectionLost =>
         'Sent $sent of $total, stopped: connection lost',
-      SyncEnd.done =>
-        failed == 0 ? 'Sent $sent' : 'Sent $sent, failed $failed',
+      SyncEnd.done => failed == 0 ? 'Sent $sent' : 'Sent $sent, failed $failed',
     };
   }
 }
@@ -55,6 +47,7 @@ class SyncRunner {
     required this.lastAddress,
     this.askWait = const Duration(seconds: 60),
     this.pollEvery = const Duration(seconds: 1),
+    this.discoverTimeout = const Duration(seconds: 5),
   });
 
   final Future<Uri?> Function() discover;
@@ -63,7 +56,8 @@ class SyncRunner {
     required int count,
     required int bytes,
     Duration timeout,
-  }) offer;
+  })
+  offer;
   final Future<OfferState?> Function(Uri base, String id) check;
   final Future<void> Function(Uri base, String id) done;
   final Future<UploadOutcome> Function(Uri base, File file, String id) upload;
@@ -75,6 +69,10 @@ class SyncRunner {
 
   /// How often to ask the Mac whether they have answered.
   final Duration pollEvery;
+
+  /// The longest the search for the Mac may take, whatever the phone's
+  /// network service does.
+  final Duration discoverTimeout;
 
   /// [onStatus] gets each line to show while the run is under way.
   Future<SyncResult> run(
@@ -88,7 +86,10 @@ class SyncRunner {
 
     onStatus?.call('Looking for the Mac…');
     final last = await lastAddress.read();
-    final found = await discover();
+    final found = await discover().timeout(
+      discoverTimeout,
+      onTimeout: () => null,
+    );
     // Where the Mac may be: where Bonjour says, then where it was last time.
     final candidates = [?found, if (last != null && last != found) last];
     if (candidates.isEmpty) return result(SyncEnd.macNotFound);
@@ -108,8 +109,12 @@ class SyncRunner {
     Uri? base;
     OfferReply? reply;
     for (final candidate in candidates) {
-      reply =
-          await offer(candidate, count: total, bytes: bytes, timeout: patience);
+      reply = await offer(
+        candidate,
+        count: total,
+        bytes: bytes,
+        timeout: patience,
+      );
       if (reply != null) {
         base = candidate;
         break;

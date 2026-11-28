@@ -65,8 +65,7 @@ class MacClient {
   static Duration deadlineFor(
     int bytes, [
     Duration stall = const Duration(seconds: 10),
-  ]) =>
-      stall + Duration(seconds: bytes ~/ 50000);
+  ]) => stall + Duration(seconds: bytes ~/ 50000);
 
   static const _states = {
     kStateAccepted: OfferState.accepted,
@@ -97,8 +96,7 @@ class MacClient {
       OfferState.accepted || OfferState.asking =>
         id is String && id.isNotEmpty ? OfferReply(state!, id) : null,
       OfferState.declined ||
-      OfferState.unavailable =>
-        OfferReply(state!, id is String ? id : null),
+      OfferState.unavailable => OfferReply(state!, id is String ? id : null),
       OfferState.gone || null => null,
     };
   }
@@ -121,10 +119,10 @@ class MacClient {
   /// Tells the Mac that request [id] is over. Best effort: never throws and
   /// gives up after 3 s.
   Future<void> done(Uri base, String id) => _call(
-        'POST',
-        base.replace(pathSegments: [kOfferSegment, id, kDoneSegment]),
-        const Duration(seconds: 3),
-      );
+    'POST',
+    base.replace(pathSegments: [kOfferSegment, id, kDoneSegment]),
+    const Duration(seconds: 3),
+  );
 
   /// One small JSON exchange; `null` for anything but a 200 with a JSON
   /// object in it.
@@ -145,8 +143,7 @@ class MacClient {
         if (response.statusCode != 200 || text == null) return null;
         final json = jsonDecode(text);
         return json is Map<String, dynamic> ? json : null;
-      }()
-          .timeout(timeout);
+      }().timeout(timeout);
     } on SocketException {
       return null;
     } on HttpException {
@@ -178,8 +175,12 @@ class MacClient {
   Future<UploadOutcome> upload(Uri base, File file, String offerId) async {
     try {
       final length = await file.length();
-      return await _send(base, file, offerId, length)
-          .timeout(deadlineFor(length, stallTimeout));
+      return await _send(
+        base,
+        file,
+        offerId,
+        length,
+      ).timeout(deadlineFor(length, stallTimeout));
     } on FileSystemException {
       return UploadOutcome.failed;
     } on SocketException {

@@ -16,6 +16,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.setContentSize(NSSize(width: 460, height: 380))
     self.center()
     self.isReleasedWhenClosed = false
+    // macOS must not bring the window back by itself after a login start.
+    self.isRestorable = false
     self.delegate = self
 
     RegisterGeneratedPlugins(registry: flutterViewController)

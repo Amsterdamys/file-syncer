@@ -96,12 +96,15 @@ final class Shell: NSObject {
     let height: CGFloat = 132
     let panel = NSPanel(
       contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-      styleMask: [.titled],
+      styleMask: [.titled, .nonactivatingPanel],
       backing: .buffered,
       defer: false)
     panel.title = "Screenshot Sync"
     panel.isFloatingPanel = true
     panel.level = .floating
+    // The pop-up never takes the keyboard: a key typed into another app at
+    // that moment must not answer it. Only a click does.
+    panel.becomesKeyOnlyIfNeeded = true
     panel.hidesOnDeactivate = false
     panel.isReleasedWhenClosed = false
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -115,10 +118,8 @@ final class Shell: NSObject {
     label.frame = NSRect(x: 100, y: height - 84, width: width - 120, height: 60)
 
     let save = NSButton(title: "Save", target: self, action: #selector(askSave))
-    save.keyEquivalent = "\r"
     save.frame = NSRect(x: width - 110, y: 14, width: 90, height: 32)
     let decline = NSButton(title: "Decline", target: self, action: #selector(askDecline))
-    decline.keyEquivalent = "\u{1b}"
     decline.frame = NSRect(x: width - 206, y: 14, width: 90, height: 32)
 
     for view in [icon, label, decline, save] {
@@ -127,8 +128,10 @@ final class Shell: NSObject {
     panel.center()
     askPanel = panel
     askResult = result
-    NSApp.activate(ignoringOtherApps: true)
-    panel.makeKeyAndOrderFront(nil)
+    // Shown above everything without bringing the app forward, so it also
+    // appears when the app was started hidden at login.
+    NSApp.unhide(nil)
+    panel.orderFrontRegardless()
   }
 
   @objc private func askSave() { finishAsk(true) }
