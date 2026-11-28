@@ -1,24 +1,28 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/uploader.dart';
+import 'package:screensync/src/mac_client.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
-/// The app's uploader against the real receiver, both on this machine.
+/// The app's client against the real receiver, both on this machine.
 void main() {
   late Directory tmp;
   late Directory src;
   late Directory dest;
-  late HttpServer receiver;
+  late Receiver receiver;
+  late FutureOr<bool> Function(Offer offer) answer;
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('end_to_end_test');
     src = Directory('${tmp.path}/src')..createSync();
     dest = Directory('${tmp.path}/dest');
-    receiver = await startReceiver(
-      destDir: dest,
+    answer = (_) => true;
+    receiver = await Receiver.start(
+      folder: () => dest,
       token: 't0k',
+      decide: (o) => answer(o),
       port: 0,
       address: InternetAddress.loopbackIPv4,
       log: (_) {},
@@ -26,42 +30,88 @@ void main() {
   });
 
   tearDown(() async {
-    await receiver.close(force: true);
+    await receiver.close();
     tmp.deleteSync(recursive: true);
   });
 
   Uri base() => Uri.parse('http://127.0.0.1:${receiver.port}');
 
-  test('files arrive byte-identical, with the same name and date', () async {
+  test('request, two files, done: byte-identical, same names and dates',
+      () async {
     final random = Random(42);
-    final uploader = Uploader(token: 't0k');
-    addTearDown(uploader.close);
+    final client = MacClient(token: 't0k');
+    addTearDown(client.close);
+    final batches = <BatchFinished>[];
+    receiver.events
+        .where((e) => e is BatchFinished)
+        .listen((e) => batches.add(e as BatchFinished));
     const taken = {
       'Screenshot_2026-11-20-18-30-12-123_com.android.chrome.jpg':
           1700000000000,
       'Shot 1 #ä%.png': 1700000100000,
     };
+    final files = <String, (File, List<int>)>{};
     for (final MapEntry(key: name, value: ms) in taken.entries) {
       final bytes = List<int>.generate(200 * 1024, (_) => random.nextInt(256));
       final file = File('${src.path}/$name')
         ..writeAsBytesSync(bytes)
         ..setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(ms));
+      files[name] = (file, bytes);
+    }
 
-      expect(await uploader.upload(base(), file), UploadOutcome.saved,
+    final reply = await client.offer(base(), count: 2, bytes: 2 * 200 * 1024);
+    expect(reply!.state, OfferState.accepted);
+    for (final MapEntry(key: name, value: (file, bytes)) in files.entries) {
+      expect(await client.upload(base(), file, reply.id!), UploadOutcome.saved,
           reason: name);
       final arrived = File('${dest.path}/$name');
       expect(arrived.readAsBytesSync(), bytes, reason: name);
-      expect(arrived.lastModifiedSync().millisecondsSinceEpoch, ms,
+      expect(arrived.lastModifiedSync().millisecondsSinceEpoch, taken[name],
           reason: name);
     }
+    await client.done(base(), reply.id!);
+    expect(await client.check(base(), reply.id!), OfferState.gone);
+    expect(batches.single.names, taken.keys);
   });
 
-  test('wrong token → failed, nothing written', () async {
-    final uploader = Uploader(token: 'wrong');
-    addTearDown(uploader.close);
-    final file = File('${src.path}/a.jpg')
-      ..writeAsBytesSync(List<int>.filled(200 * 1024, 1));
-    expect(await uploader.upload(base(), file), UploadOutcome.failed);
+  test('wrong token → no usable answer, nothing written', () async {
+    final client = MacClient(token: 'wrong');
+    addTearDown(client.close);
+    expect(await client.offer(base(), count: 1, bytes: 10), isNull);
+    expect(dest.existsSync(), isFalse);
+  });
+
+  test('declined → the phone is told, and an upload anyway is refused',
+      () async {
+    answer = (_) => false;
+    final client = MacClient(token: 't0k');
+    addTearDown(client.close);
+    final reply = await client.offer(base(), count: 1, bytes: 10);
+    expect(reply!.state, OfferState.declined);
+    final file = File('${src.path}/a.jpg')..writeAsBytesSync([1, 2, 3]);
+    expect(
+        await client.upload(base(), file, reply.id!), UploadOutcome.failed);
     expect(dest.listSync(), isEmpty);
+  });
+
+  test('asking → the phone sees asking, then the user\'s yes', () async {
+    final user = Completer<bool>();
+    answer = (_) => user.future;
+    final client = MacClient(token: 't0k');
+    addTearDown(client.close);
+    final reply = await client.offer(base(), count: 1, bytes: 10);
+    expect(reply!.state, OfferState.asking);
+    expect(await client.check(base(), reply.id!), OfferState.asking);
+    user.complete(true);
+    await pumpEventQueue();
+    expect(await client.check(base(), reply.id!), OfferState.accepted);
+  });
+
+  test('unusable folder → unavailable', () async {
+    File('${tmp.path}/dest').writeAsStringSync('a file where the folder goes');
+    final client = MacClient(token: 't0k');
+    addTearDown(client.close);
+    expect((await client.offer(base(), count: 1, bytes: 10))!.state,
+        OfferState.unavailable);
   });
 }

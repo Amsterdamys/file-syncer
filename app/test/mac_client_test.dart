@@ -1,0 +1,311 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/mac_client.dart';
+
+/// What the stub server saw of the last request.
+class Seen {
+  int requests = 0;
+  String? method;
+  List<String>? segments;
+  final headers = <String, String>{};
+  List<int> body = [];
+}
+
+void main() {
+  late Directory tmp;
+  late HttpServer stub;
+  late Seen seen;
+  late int replyStatus;
+  late List<int> replyBody;
+  late MacClient client;
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('mac_client_test');
+    seen = Seen();
+    replyStatus = 200;
+    replyBody = utf8.encode('saved');
+    stub = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    stub.listen((req) async {
+      seen
+        ..requests += 1
+        ..method = req.method
+        ..segments = req.uri.pathSegments;
+      req.headers.forEach((name, values) => seen.headers[name] = values.join(','));
+      seen.body = await req.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+      req.response
+        ..statusCode = replyStatus
+        ..add(replyBody);
+      await req.response.close();
+    });
+    client = MacClient(token: 't0k');
+  });
+
+  tearDown(() async {
+    client.close();
+    await stub.close(force: true);
+    tmp.deleteSync(recursive: true);
+  });
+
+  Uri stubBase() => Uri.parse('http://127.0.0.1:${stub.port}');
+
+  void reply(Object json, {int status = 200}) {
+    replyStatus = status;
+    replyBody = utf8.encode(json is String ? json : jsonEncode(json));
+  }
+
+  File makeFile(String name, List<int> bytes, {int? modifiedMs}) {
+    final f = File('${tmp.path}/$name')..writeAsBytesSync(bytes);
+    if (modifiedMs != null) {
+      f.setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(modifiedMs));
+    }
+    return f;
+  }
+
+  /// An address where nothing listens.
+  Future<Uri> closedBase() async {
+    final closed = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = closed.port;
+    await closed.close(force: true);
+    return Uri.parse('http://127.0.0.1:$port');
+  }
+
+  /// Something that accepts connections and never answers.
+  Future<Uri> silentBase() async {
+    final mute = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final held = <Socket>[];
+    mute.listen((s) {
+      held.add(s);
+      s.listen((_) {}, onError: (_) {});
+    });
+    addTearDown(() async {
+      for (final s in held) {
+        s.destroy();
+      }
+      await mute.close();
+    });
+    return Uri.parse('http://127.0.0.1:${mute.port}');
+  }
+
+  group('offer', () {
+    test('posts count and bytes with the token; accepted → accepted with the id',
+        () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      final r = await client.offer(stubBase(), count: 3, bytes: 4200000);
+      expect(r!.state, OfferState.accepted);
+      expect(r.id, 'abc123');
+      expect(seen.method, 'POST');
+      expect(seen.segments, ['offer']);
+      expect(seen.headers['authorization'], 'Bearer t0k');
+      expect(jsonDecode(utf8.decode(seen.body)), {'count': 3, 'bytes': 4200000});
+    });
+
+    test('asking, declined, unavailable replies are parsed', () async {
+      reply({'id': 'x1', 'state': 'asking'});
+      final asking = await client.offer(stubBase(), count: 1, bytes: 1);
+      expect((asking!.state, asking.id), (OfferState.asking, 'x1'));
+
+      reply({'id': 'x2', 'state': 'declined'});
+      expect((await client.offer(stubBase(), count: 1, bytes: 1))!.state,
+          OfferState.declined);
+
+      reply({'state': 'unavailable'});
+      final unavailable = await client.offer(stubBase(), count: 1, bytes: 1);
+      expect((unavailable!.state, unavailable.id),
+          (OfferState.unavailable, null));
+    });
+
+    test('a 200 that isn\'t the expected JSON → null', () async {
+      for (final body in <Object>[
+        'hello from some other server',
+        '<html>router login</html>',
+        '[]',
+        {'state': 'whatever', 'id': 'x'},
+        {'state': 'accepted'}, // accepted without an id is unusable
+        {'state': 'asking', 'id': ''},
+        {'id': 'x'},
+      ]) {
+        reply(body);
+        expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull,
+            reason: '$body');
+      }
+    });
+
+    test('a reply that is not text → null', () async {
+      replyBody = [0xff, 0xfe, 0x00, 0x80];
+      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+    });
+
+    test('an oversized reply → null', () async {
+      replyBody = utf8.encode('{"id":"x","state":"accepted","pad":"${'x' * 5000}"}');
+      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+    });
+
+    test('401 → null', () async {
+      reply('unauthorized', status: 401);
+      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+    });
+
+    test('nothing listening → null', () async {
+      expect(
+          await client.offer(await closedBase(), count: 1, bytes: 1), isNull);
+    });
+
+    test('a silent server → no reply within the timeout', () async {
+      final base = await silentBase();
+      final sw = Stopwatch()..start();
+      final r = await client.offer(base,
+          count: 1, bytes: 1, timeout: const Duration(milliseconds: 300));
+      expect(r, isNull);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+  });
+
+  group('check', () {
+    test('returns the state', () async {
+      for (final (text, state) in [
+        ('asking', OfferState.asking),
+        ('accepted', OfferState.accepted),
+        ('declined', OfferState.declined),
+        ('gone', OfferState.gone),
+      ]) {
+        reply({'state': text});
+        expect(await client.check(stubBase(), 'abc123'), state);
+      }
+      expect(seen.method, 'GET');
+      expect(seen.segments, ['offer', 'abc123']);
+      expect(seen.headers['authorization'], 'Bearer t0k');
+    });
+
+    test('not the expected JSON, 401, nothing listening → null', () async {
+      reply('nope');
+      expect(await client.check(stubBase(), 'abc123'), isNull);
+      reply({'state': 'gone'}, status: 401);
+      expect(await client.check(stubBase(), 'abc123'), isNull);
+      expect(await client.check(await closedBase(), 'abc123'), isNull);
+    });
+
+    test('a silent server → null within the timeout', () async {
+      final base = await silentBase();
+      final sw = Stopwatch()..start();
+      expect(
+          await client.check(base, 'abc123',
+              timeout: const Duration(milliseconds: 300)),
+          isNull);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+  });
+
+  group('done', () {
+    test('posts to the request\'s done address', () async {
+      reply({'state': 'gone'});
+      await client.done(stubBase(), 'abc123');
+      expect(seen.method, 'POST');
+      expect(seen.segments, ['offer', 'abc123', 'done']);
+      expect(seen.headers['authorization'], 'Bearer t0k');
+    });
+
+    test('never throws', () async {
+      await client.done(await closedBase(), 'abc123');
+      reply('boom', status: 500);
+      await client.done(stubBase(), 'abc123');
+    });
+  });
+
+  group('upload', () {
+    test('sends name, token, size, date and the request id; 200 saved → saved',
+        () async {
+      final bytes = List<int>.generate(500, (i) => i % 256);
+      final file = makeFile('Shot 1 #ä%.png', bytes, modifiedMs: 1700000000000);
+
+      expect(await client.upload(stubBase(), file, 'abc123'),
+          UploadOutcome.saved);
+      expect(seen.method, 'PUT');
+      expect(seen.segments, ['upload', 'Shot 1 #ä%.png']);
+      expect(seen.headers['authorization'], 'Bearer t0k');
+      expect(seen.headers['content-length'], '500');
+      expect(seen.headers['x-taken-at'], '1700000000000');
+      expect(seen.headers['x-offer'], 'abc123');
+      expect(seen.body, bytes);
+    });
+
+    test('401 → failed', () async {
+      reply('unauthorized', status: 401);
+      final file = makeFile('a.jpg', [1, 2, 3]);
+      expect(
+          await client.upload(stubBase(), file, 'abc123'), UploadOutcome.failed);
+    });
+
+    test('409 no offer → failed', () async {
+      reply('no offer', status: 409);
+      final file = makeFile('a.jpg', [1, 2, 3]);
+      expect(
+          await client.upload(stubBase(), file, 'abc123'), UploadOutcome.failed);
+    });
+
+    test('200 without "saved" → failed', () async {
+      reply('hello from some other server');
+      final file = makeFile('a.jpg', [1, 2, 3]);
+      expect(
+          await client.upload(stubBase(), file, 'abc123'), UploadOutcome.failed);
+    });
+
+    test('a reply that is not text → failed', () async {
+      replyBody = [0xff, 0xfe, 0x00, 0x80];
+      final file = makeFile('a.jpg', [1, 2, 3]);
+      expect(
+          await client.upload(stubBase(), file, 'abc123'), UploadOutcome.failed);
+    });
+
+    test('nothing listening → networkError', () async {
+      final file = makeFile('a.jpg', [1, 2, 3]);
+      expect(await client.upload(await closedBase(), file, 'abc123'),
+          UploadOutcome.networkError);
+    });
+
+    test('connection dropped mid-body → networkError', () async {
+      final dropper = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(dropper.close);
+      dropper.listen((socket) {
+        socket.listen((_) => socket.destroy(), onError: (_) {});
+      });
+      final file = makeFile('big.jpg', List<int>.filled(2 * 1024 * 1024, 7));
+      expect(
+        await client.upload(
+            Uri.parse('http://127.0.0.1:${dropper.port}'), file, 'abc123'),
+        UploadOutcome.networkError,
+      );
+    });
+
+    test('missing local file → failed', () async {
+      final gone = File('${tmp.path}/gone.jpg');
+      expect(
+          await client.upload(stubBase(), gone, 'abc123'), UploadOutcome.failed);
+      expect(seen.requests, 0);
+    });
+
+    test('a silent server → networkError after the per-file deadline',
+        () async {
+      final quick = MacClient(
+          token: 't0k', stallTimeout: const Duration(milliseconds: 300));
+      addTearDown(quick.close);
+      final base = await silentBase();
+      final file = makeFile('a.jpg', List<int>.filled(1000, 1));
+      final sw = Stopwatch()..start();
+      expect(await quick.upload(base, file, 'abc123'),
+          UploadOutcome.networkError);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+
+    test('the per-file deadline grows with the file', () {
+      expect(MacClient.deadlineFor(0), const Duration(seconds: 10));
+      expect(MacClient.deadlineFor(49999), const Duration(seconds: 10));
+      expect(MacClient.deadlineFor(50 * 1000), const Duration(seconds: 11));
+      expect(MacClient.deadlineFor(1300 * 1000), const Duration(seconds: 36));
+      expect(
+          MacClient.deadlineFor(100 * 1000, const Duration(milliseconds: 300)),
+          const Duration(milliseconds: 2300));
+    });
+  });
+}
