@@ -65,6 +65,9 @@ class _Open {
   final List<String> names = [];
   int inFlight = 0;
   int bytes = 0;
+
+  /// Ends the request when the phone has been silent for too long.
+  Timer? silence;
 }
 
 /// The Mac's upload endpoint.
@@ -167,9 +170,27 @@ class Receiver {
     if (!_events.isClosed) _events.add(event);
   }
 
+  /// (Re)starts the clock that ends [open] when the phone goes quiet: an
+  /// unanswered or declined request must be checked every [pollTimeout], an
+  /// accepted one must see traffic every [idleTimeout]. While a file is
+  /// arriving, the transfer has its own clock instead.
+  void _heard(_Open open) {
+    open.silence?.cancel();
+    open.silence = null;
+    if (!identical(open, _open)) return;
+    if (open.state == kStateAccepted) {
+      if (open.inFlight > 0) return;
+      open.silence = Timer(idleTimeout, () => _end(open));
+    } else {
+      open.silence = Timer(pollTimeout, () => _end(open));
+    }
+  }
+
   /// Makes [open] history and tells the app how it ended.
   void _end(_Open? open) {
     if (open == null || !identical(open, _open)) return;
+    open.silence?.cancel();
+    open.silence = null;
     _open = null;
     switch (open.state) {
       case kStateAsking:
@@ -207,7 +228,11 @@ class Receiver {
     } else if (method == 'GET' &&
         segments.length == 2 &&
         segments[0] == kOfferSegment) {
-      route = () => _replyState(request, _stateOf(segments[1]));
+      route = () {
+        final open = _open;
+        if (open != null && open.offer.id == segments[1]) _heard(open);
+        return _replyState(request, _stateOf(segments[1]));
+      };
     } else if (method == 'POST' &&
         segments.length == 3 &&
         segments[0] == kOfferSegment &&
@@ -283,6 +308,7 @@ class Receiver {
       if (identical(_open, open) && open.state == kStateAsking) {
         open.state = yes ? kStateAccepted : kStateDeclined;
         _log('request $id for $count files: ${open.state}');
+        _heard(open);
       }
     }
 
@@ -297,6 +323,7 @@ class Receiver {
     } catch (_) {
       settle(false);
     }
+    if (open.silence == null) _heard(open);
     await _replyJson(request, {kIdKey: id, kStateKey: open.state});
   }
 
@@ -321,6 +348,7 @@ class Receiver {
     open
       ..inFlight += 1
       ..bytes += expected;
+    _heard(open);
 
     final folder = open.folder;
     final part = File('${folder.path}/$name$_partSuffix');
@@ -329,7 +357,8 @@ class Receiver {
       folder.createSync(recursive: true);
       final sink = part.openWrite();
       try {
-        await sink.addStream(request);
+        // A transfer where nothing arrives for [idleTimeout] is dropped.
+        await sink.addStream(request.timeout(idleTimeout));
       } finally {
         await sink.close();
       }
@@ -355,9 +384,16 @@ class Receiver {
       await _reply(request, 200, kSavedBody);
     } catch (e) {
       if (part.existsSync()) part.deleteSync();
-      _log('500 $e: $where');
+      final stalled = e is TimeoutException;
+      _log(stalled ? '408 stalled: $where' : '500 $e: $where');
       try {
-        await _reply(request, 500, 'error');
+        // The rest of the body will never be read: drop the connection.
+        request.response.persistentConnection = false;
+        await _reply(
+          request,
+          stalled ? 408 : 500,
+          stalled ? 'stalled' : 'error',
+        );
       } catch (_) {
         // The phone is gone; nothing left to tell it.
       }
@@ -367,6 +403,7 @@ class Receiver {
           ..inFlight -= 1
           ..bytes -= expected;
       }
+      _heard(open);
     }
   }
 
