@@ -1,11 +1,18 @@
 import 'dart:io';
 
 import 'last_address.dart';
+import 'mac_client.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
-import 'uploader.dart';
 
-enum SyncEnd { done, macNotFound, connectionLost }
+enum SyncEnd {
+  done,
+  macNotFound,
+  connectionLost,
+  declined,
+  noAnswer,
+  cantSave,
+}
 
 /// How one tap on Sync went.
 class SyncResult {
@@ -24,6 +31,9 @@ class SyncResult {
     if (total == 0) return 'Nothing to sync';
     return switch (end) {
       SyncEnd.macNotFound => 'Mac not found',
+      SyncEnd.declined => 'Declined on the Mac',
+      SyncEnd.noAnswer => 'No answer on the Mac',
+      SyncEnd.cantSave => "The Mac can't save files",
       SyncEnd.connectionLost =>
         'Sent $sent of $total, stopped: connection lost',
       SyncEnd.done =>
@@ -32,51 +42,112 @@ class SyncResult {
   }
 }
 
-/// One Sync run: find the Mac, send each file, remember what arrived.
+/// One Sync run: find the Mac, ask whether it takes the files, send each
+/// one, remember what arrived.
 class SyncRunner {
   SyncRunner({
     required this.discover,
+    required this.offer,
+    required this.check,
+    required this.done,
     required this.upload,
     required this.sentList,
     required this.lastAddress,
+    this.askWait = const Duration(seconds: 60),
+    this.pollEvery = const Duration(seconds: 1),
   });
 
   final Future<Uri?> Function() discover;
-  final Future<UploadOutcome> Function(Uri base, File file) upload;
+  final Future<OfferReply?> Function(
+    Uri base, {
+    required int count,
+    required int bytes,
+    Duration timeout,
+  }) offer;
+  final Future<OfferState?> Function(Uri base, String id) check;
+  final Future<void> Function(Uri base, String id) done;
+  final Future<UploadOutcome> Function(Uri base, File file, String id) upload;
   final SentList sentList;
   final LastAddress lastAddress;
 
+  /// How long to wait for the person at the Mac to answer.
+  final Duration askWait;
+
+  /// How often to ask the Mac whether they have answered.
+  final Duration pollEvery;
+
+  /// [onStatus] gets each line to show while the run is under way.
   Future<SyncResult> run(
     List<File> files, {
-    void Function(int current, int total)? onProgress,
+    void Function(String status)? onStatus,
   }) async {
     final total = files.length;
-    if (total == 0) {
-      return const SyncResult(end: SyncEnd.done, total: 0, sent: 0, failed: 0);
-    }
+    SyncResult result(SyncEnd end, {int sent = 0, int failed = 0}) =>
+        SyncResult(end: end, total: total, sent: sent, failed: failed);
+    if (total == 0) return result(SyncEnd.done);
+
+    onStatus?.call('Looking for the Mac…');
     final last = await lastAddress.read();
-    var base = await discover() ?? last;
-    if (base == null) {
-      return SyncResult(
-          end: SyncEnd.macNotFound, total: total, sent: 0, failed: 0);
+    final found = await discover();
+    // Where the Mac may be: where Bonjour says, then where it was last time.
+    final candidates = [?found, if (last != null && last != found) last];
+    if (candidates.isEmpty) return result(SyncEnd.macNotFound);
+
+    var bytes = 0;
+    for (final file in files) {
+      try {
+        bytes += await file.length();
+      } on FileSystemException {
+        // Gone since the list was taken; its upload will count as failed.
+      }
+    }
+
+    // The first usable answer decides. With two places to try, each gets
+    // less time, so "Mac not found" still comes within about ten seconds.
+    final patience = Duration(seconds: candidates.length > 1 ? 3 : 5);
+    Uri? base;
+    OfferReply? reply;
+    for (final candidate in candidates) {
+      reply =
+          await offer(candidate, count: total, bytes: bytes, timeout: patience);
+      if (reply != null) {
+        base = candidate;
+        break;
+      }
+    }
+    if (base == null || reply == null) return result(SyncEnd.macNotFound);
+
+    var state = reply.state;
+    final id = reply.id;
+    if (state == OfferState.asking && id != null) {
+      onStatus?.call('Waiting for an answer on the Mac…');
+      final waited = Stopwatch()..start();
+      while (state == OfferState.asking) {
+        if (waited.elapsed >= askWait) {
+          await done(base, id);
+          return result(SyncEnd.noAnswer);
+        }
+        await Future<void>.delayed(pollEvery);
+        // One check without an answer doesn't end the wait.
+        state = await check(base, id) ?? OfferState.asking;
+      }
+    }
+    switch (state) {
+      case OfferState.accepted when id != null:
+        break;
+      case OfferState.declined:
+        return result(SyncEnd.declined);
+      case OfferState.unavailable:
+        return result(SyncEnd.cantSave);
+      case OfferState.accepted || OfferState.asking || OfferState.gone:
+        return result(SyncEnd.noAnswer);
     }
 
     var sent = 0;
     var failed = 0;
     for (var i = 0; i < total; i++) {
-      onProgress?.call(i + 1, total);
-      var outcome = await upload(base!, files[i]);
-      // The address Bonjour gave may be unusable (e.g. IPv6 on a phone that
-      // got only that); before giving up, try where the Mac was last time.
-      if (outcome == UploadOutcome.networkError &&
-          sent == 0 &&
-          failed == 0 &&
-          last != null &&
-          last != base) {
-        base = last;
-        outcome = await upload(base, files[i]);
-      }
-      switch (outcome) {
+      onStatus?.call('Sending ${i + 1} of $total…');
+      switch (await upload(base, files[i], id)) {
         case UploadOutcome.saved:
           await sentList.add(fileName(files[i]));
           if (sent == 0) await lastAddress.write(base);
@@ -84,13 +155,11 @@ class SyncRunner {
         case UploadOutcome.failed:
           failed++;
         case UploadOutcome.networkError:
-          final end = sent == 0 && failed == 0
-              ? SyncEnd.macNotFound
-              : SyncEnd.connectionLost;
-          return SyncResult(end: end, total: total, sent: sent, failed: failed);
+          await done(base, id);
+          return result(SyncEnd.connectionLost, sent: sent, failed: failed);
       }
     }
-    return SyncResult(
-        end: SyncEnd.done, total: total, sent: sent, failed: failed);
+    await done(base, id);
+    return result(SyncEnd.done, sent: sent, failed: failed);
   }
 }

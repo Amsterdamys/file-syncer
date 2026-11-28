@@ -8,10 +8,10 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'bonjour_finder.dart';
 import 'last_address.dart';
+import 'mac_client.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
 import 'sync_runner.dart';
-import 'uploader.dart';
 
 /// Where the phone saves its screenshots.
 const String kScreenshotsDir = '/storage/emulated/0/DCIM/Screenshots';
@@ -81,12 +81,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _status = '';
     });
     await WakelockPlus.enable();
-    final uploader = Uploader(token: kToken);
+    final mac = MacClient(token: kToken);
     try {
       final sentList = await _loadSentList();
       final runner = SyncRunner(
         discover: discoverMac,
-        upload: uploader.upload,
+        offer: mac.offer,
+        check: mac.check,
+        done: mac.done,
+        upload: mac.upload,
         sentList: sentList,
         lastAddress: LastAddress(await _stateFile('last_mac.txt')),
       );
@@ -94,15 +97,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Directory(kScreenshotsDir), sentList.contains, DateTime.now());
       final result = await runner.run(
         files,
-        onProgress: (current, total) {
-          if (mounted) setState(() => _status = 'Sending $current of $total…');
+        onStatus: (status) {
+          if (mounted) setState(() => _status = status);
         },
       );
       if (mounted) setState(() => _status = result.message);
     } on FileSystemException {
       if (mounted) setState(() => _status = "Can't read $kScreenshotsDir");
     } finally {
-      uploader.close();
+      mac.close();
       await WakelockPlus.disable();
       if (mounted) setState(() => _running = false);
       await _refresh();
