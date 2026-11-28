@@ -1,20 +1,35 @@
 # Screenshot Sync
 
 Tap **Sync** in the phone app and every screenshot the phone hasn't sent yet
-lands in `~/Pictures/Phone Screenshots` on the Mac, over home Wi-Fi.
+lands in a folder on the Mac, over home Wi-Fi. The folder is chosen in the Mac
+app; at first it is `~/Documents/phone-screenshots`.
 
 ## Mac
 
-- **Install or update:** `receiver/install.sh` (asks for your Mac password once).
-  It builds the receiver and runs it as a background service that starts with
-  the Mac.
-- **Where files land:** `~/Pictures/Phone Screenshots`
+- **Install or update:** `mac/install.sh`. It builds the app, puts it into
+  `/Applications` and opens it. The first run also removes the old background
+  service, which asks for your Mac password once.
+- **First run:** macOS asks to allow notifications in a banner at the top
+  right; choose **Options → Allow**. If the banner goes away unanswered,
+  macOS counts that as "no": turn notifications on under System Settings →
+  Notifications → Screenshot Sync. macOS may also ask about devices on the
+  local network (that is how the phone finds the Mac) and about the Documents
+  folder; allow both.
+- **The window:** choose the folder, and choose between **Save automatically**
+  and **Ask me first**. With "Ask me first" a pop-up asks before anything is
+  saved; if you decline, the phone keeps those screenshots as not sent and
+  asks again on the next Sync.
+- **In the background:** closing the window keeps the app running behind its
+  menu bar icon. Open it again from the menu bar icon, Spotlight or
+  `/Applications`. **Start at login** is a checkbox in the window.
+- **After each Sync** a notification appears; clicking it selects the new
+  files in Finder.
 - **Log:** `~/Library/Logs/screensync.log`
-- **Uninstall:**
+- **Uninstall:** quit the app from its menu bar icon, then
   ```sh
-  sudo launchctl bootout system/dev.screensync.receiver
-  sudo rm /Library/LaunchDaemons/dev.screensync.receiver.plist
-  rm ~/.local/bin/screensync-receiver
+  rm -rf "/Applications/Screenshot Sync.app"
+  rm -f ~/Library/LaunchAgents/dev.screensync.mac.plist
+  rm -rf ~/Library/Application\ Support/dev.screensync.mac
   ```
 
 ## Phone
@@ -32,10 +47,25 @@ lands in `~/Pictures/Phone Screenshots` on the Mac, over home Wi-Fi.
 - **Uninstalling the app forgets what was sent.** After a reinstall the next
   Sync sends every screenshot again, and the Mac overwrites files with the
   same names.
+- **What the status line means:**
+  - `Mac not found`: the Mac app isn't running, or the phone and the Mac
+    aren't on the same Wi-Fi.
+  - `Waiting for an answer on the Mac…`: the Mac is set to "Ask me first" and
+    is showing its pop-up.
+  - `The Mac can't save files`: the folder chosen in the Mac app can't be
+    written to; open the app on the Mac to see why.
 
 ## Token
 
-The phone app and the receiver are built with the same secret token. It lives
-in `protocol/lib/token.dart`, which is not in git. `receiver/install.sh`
-creates it on its first run, so install the Mac side before building the app.
-To change the token, delete that file, then rebuild and reinstall both sides.
+The phone app and the Mac app are built with the same secret token. It lives
+in `protocol/lib/token.dart`, which is not in git. `mac/install.sh` creates it
+on its first run, so install the Mac side before building the phone app. To
+change the token, delete that file, then rebuild and reinstall both sides.
+
+## Code
+
+- `protocol/`: what both sides agree on.
+- `receiver/`: the Mac's receiving code, a plain Dart library.
+- `mac/`: the Mac app (Flutter, plus a little Swift for the menu bar, the
+  pop-up and notifications).
+- `app/`: the phone app (Flutter, Android).
