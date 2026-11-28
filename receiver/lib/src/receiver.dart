@@ -1,0 +1,394 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:screensync_protocol/protocol.dart';
+
+import 'filename.dart';
+
+/// What the phone asks before it sends: [count] screenshots, [bytes] in all.
+class Offer {
+  const Offer({required this.id, required this.count, required this.bytes});
+
+  final String id;
+  final int count;
+  final int bytes;
+}
+
+/// Something the app around the receiver may want to show.
+sealed class ReceiverEvent {}
+
+/// A request that was still waiting for the user's answer is over: the phone
+/// gave up, went away, or sent a new request.
+class OfferWithdrawn extends ReceiverEvent {
+  OfferWithdrawn(this.id);
+
+  final String id;
+}
+
+/// File number [index] (from 1) of a request for [count] files is on disk.
+class FileSaved extends ReceiverEvent {
+  FileSaved(this.index, this.count, this.name);
+
+  final int index;
+  final int count;
+  final String name;
+}
+
+/// An accepted request is over; [names] arrived in [folder].
+class BatchFinished extends ReceiverEvent {
+  BatchFinished(this.folder, this.names);
+
+  final Directory folder;
+  final List<String> names;
+}
+
+/// A request was refused because [folder] can't be written to.
+class FolderUnusable extends ReceiverEvent {
+  FolderUnusable(this.folder);
+
+  final Directory folder;
+}
+
+/// Suffix of the temporary file an upload is written to before its rename.
+const String _partSuffix = '.screensync.part';
+
+class _Open {
+  _Open(this.offer, this.folder);
+
+  final Offer offer;
+
+  /// Where this request's files go, fixed when the request arrived.
+  final Directory folder;
+  String state = kStateAsking;
+  final List<String> names = [];
+  int inFlight = 0;
+  int bytes = 0;
+}
+
+/// The Mac's upload endpoint.
+///
+/// The phone first posts a request (`POST /offer`); [decide] answers it at
+/// once or, by returning a Future, after asking the user. Files are accepted
+/// (`PUT /upload/<name>` with the request's id in `x-offer`) only inside a
+/// request that was answered yes, and each is confirmed with `200 saved`
+/// only once it is completely on disk.
+class Receiver {
+  Receiver._(
+    this._server,
+    this._folder,
+    this._token,
+    this._decide,
+    this.idleTimeout,
+    this.pollTimeout,
+    this._log,
+  );
+
+  final HttpServer _server;
+  final Directory Function() _folder;
+  final String _token;
+  final FutureOr<bool> Function(Offer offer) _decide;
+  final Duration idleTimeout;
+  final Duration pollTimeout;
+  final void Function(String line) _log;
+  final _events = StreamController<ReceiverEvent>.broadcast();
+  final _random = Random.secure();
+  _Open? _open;
+  bool _closed = false;
+
+  static Future<Receiver> start({
+    required Directory Function() folder,
+    required String token,
+    required FutureOr<bool> Function(Offer offer) decide,
+    int port = kPort,
+    InternetAddress? address,
+    Duration idleTimeout = const Duration(seconds: 10),
+    Duration pollTimeout = const Duration(seconds: 5),
+    void Function(String line) log = print,
+  }) async {
+    _removeStaleParts(folder());
+    // anyIPv6 is dual-stack: it accepts IPv4 connections too.
+    final server = await HttpServer.bind(
+      address ?? InternetAddress.anyIPv6,
+      port,
+    );
+    final receiver = Receiver._(
+      server,
+      folder,
+      token,
+      decide,
+      idleTimeout,
+      pollTimeout,
+      log,
+    );
+    server.listen((request) {
+      receiver._handle(request).catchError((Object e) async {
+        // Last resort: no request may take the receiver down.
+        log('500 $e: ${request.method} ${request.uri.path}');
+        try {
+          await _reply(request, 500, 'error');
+        } catch (_) {
+          // The reply was already started or the phone is gone.
+        }
+      });
+    });
+    return receiver;
+  }
+
+  int get port => _server.port;
+
+  /// What happens, for the app to show. A broadcast stream.
+  Stream<ReceiverEvent> get events => _events.stream;
+
+  /// Ends the open request, if any, and stops listening.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _end(_open);
+    await _server.close(force: true);
+    await _events.close();
+  }
+
+  static void _removeStaleParts(Directory folder) {
+    try {
+      if (!folder.existsSync()) return;
+      for (final entity in folder.listSync(followLinks: false)) {
+        if (entity is File && entity.path.endsWith(_partSuffix)) {
+          entity.deleteSync();
+        }
+      }
+    } on FileSystemException {
+      // An unusable folder is reported when a request arrives.
+    }
+  }
+
+  void _emit(ReceiverEvent event) {
+    if (!_events.isClosed) _events.add(event);
+  }
+
+  /// Makes [open] history and tells the app how it ended.
+  void _end(_Open? open) {
+    if (open == null || !identical(open, _open)) return;
+    _open = null;
+    switch (open.state) {
+      case kStateAsking:
+        _emit(OfferWithdrawn(open.offer.id));
+      case kStateAccepted:
+        _emit(BatchFinished(open.folder, List.unmodifiable(open.names)));
+    }
+    open.state = kStateGone;
+  }
+
+  Future<void> _handle(HttpRequest request) async {
+    final where = '${request.method} ${request.uri.path}';
+
+    Future<void> reject(int status, String reason) async {
+      _log('$status $reason: $where');
+      await _reply(request, status, reason);
+    }
+
+    final List<String> segments;
+    try {
+      segments = request.uri.pathSegments;
+    } on FormatException {
+      return reject(400, 'bad path');
+    }
+    final method = request.method;
+    final Future<void> Function() route;
+    if (method == 'PUT' &&
+        segments.length == 2 &&
+        segments[0] == kUploadSegment) {
+      route = () => _upload(request, segments[1], reject);
+    } else if (method == 'POST' &&
+        segments.length == 1 &&
+        segments[0] == kOfferSegment) {
+      route = () => _newOffer(request, reject);
+    } else if (method == 'GET' &&
+        segments.length == 2 &&
+        segments[0] == kOfferSegment) {
+      route = () => _replyState(request, _stateOf(segments[1]));
+    } else if (method == 'POST' &&
+        segments.length == 3 &&
+        segments[0] == kOfferSegment &&
+        segments[2] == kDoneSegment) {
+      route = () {
+        final open = _open;
+        if (open != null && open.offer.id == segments[1]) _end(open);
+        return _replyState(request, kStateGone);
+      };
+    } else {
+      return reject(404, 'not found');
+    }
+    final auth = request.headers[HttpHeaders.authorizationHeader];
+    if (auth == null || auth.length != 1 || auth.single != 'Bearer $_token') {
+      return reject(401, 'unauthorized');
+    }
+    await route();
+  }
+
+  String _stateOf(String id) {
+    final open = _open;
+    return open != null && open.offer.id == id ? open.state : kStateGone;
+  }
+
+  Future<void> _newOffer(
+    HttpRequest request,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final Object? body;
+    try {
+      // A request is two small numbers; anything long is not one.
+      final bytes = await request
+          .fold<List<int>>([], (all, chunk) => all..addAll(chunk))
+          .timeout(idleTimeout);
+      if (bytes.length > 4096) return reject(400, 'bad request');
+      body = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      return reject(400, 'bad request');
+    } on TimeoutException {
+      return reject(408, 'timeout');
+    }
+    final count = body is Map ? body[kCountKey] : null;
+    final bytes = body is Map ? body[kBytesKey] : null;
+    if (count is! int || bytes is! int || count < 1 || bytes < 0) {
+      return reject(400, 'bad request');
+    }
+
+    _end(_open);
+    final folder = _folder();
+    try {
+      folder.createSync(recursive: true);
+      File('${folder.path}/screensync-probe$_partSuffix')
+        ..writeAsBytesSync(const [])
+        ..deleteSync();
+    } on FileSystemException catch (e) {
+      _log('unusable folder ${folder.path}: ${e.message}');
+      _emit(FolderUnusable(folder));
+      await _replyJson(request, {kStateKey: kStateUnavailable});
+      return;
+    }
+
+    final id = [
+      for (var i = 0; i < 8; i++)
+        _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    final open = _Open(Offer(id: id, count: count, bytes: bytes), folder);
+    _open = open;
+
+    void settle(bool yes) {
+      if (identical(_open, open) && open.state == kStateAsking) {
+        open.state = yes ? kStateAccepted : kStateDeclined;
+        _log('request $id for $count files: ${open.state}');
+      }
+    }
+
+    try {
+      final answer = _decide(open.offer);
+      if (answer is bool) {
+        settle(answer);
+      } else {
+        _log('request $id for $count files: asking');
+        unawaited(answer.then(settle, onError: (Object _) => settle(false)));
+      }
+    } catch (_) {
+      settle(false);
+    }
+    await _replyJson(request, {kIdKey: id, kStateKey: open.state});
+  }
+
+  Future<void> _upload(
+    HttpRequest request,
+    String rawName,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final where = '${request.method} ${request.uri.path}';
+    final name = safeFileName(rawName);
+    if (name == null) return reject(400, 'bad name');
+    final expected = request.contentLength;
+    if (expected < 0) return reject(411, 'length required');
+    final open = _open;
+    if (open == null ||
+        open.state != kStateAccepted ||
+        request.headers.value(kOfferHeader) != open.offer.id ||
+        open.names.length + open.inFlight >= open.offer.count ||
+        open.bytes + expected > open.offer.bytes) {
+      return reject(409, kNoOfferBody);
+    }
+    open
+      ..inFlight += 1
+      ..bytes += expected;
+
+    final folder = open.folder;
+    final part = File('${folder.path}/$name$_partSuffix');
+    var saved = false;
+    try {
+      folder.createSync(recursive: true);
+      final sink = part.openWrite();
+      try {
+        await sink.addStream(request);
+      } finally {
+        await sink.close();
+      }
+      final received = part.lengthSync();
+      if (received != expected) {
+        part.deleteSync();
+        await reject(400, 'size mismatch');
+        return;
+      }
+      final file = part.renameSync('${folder.path}/$name');
+      final takenAt = int.tryParse(request.headers.value(kTakenAtHeader) ?? '');
+      if (takenAt != null) {
+        file.setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(takenAt));
+      }
+      saved = true;
+      open
+        ..inFlight -= 1
+        ..names.add(name);
+      _log('saved $name ($received bytes)');
+      if (identical(_open, open)) {
+        _emit(FileSaved(open.names.length, open.offer.count, name));
+      }
+      await _reply(request, 200, kSavedBody);
+    } catch (e) {
+      if (part.existsSync()) part.deleteSync();
+      _log('500 $e: $where');
+      try {
+        await _reply(request, 500, 'error');
+      } catch (_) {
+        // The phone is gone; nothing left to tell it.
+      }
+    } finally {
+      if (!saved) {
+        open
+          ..inFlight -= 1
+          ..bytes -= expected;
+      }
+    }
+  }
+
+  static Future<void> _replyState(HttpRequest request, String state) =>
+      _replyJson(request, {kStateKey: state});
+
+  static Future<void> _replyJson(
+    HttpRequest request,
+    Map<String, Object> body,
+  ) async {
+    request.response
+      ..statusCode = 200
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(body));
+    await request.response.close();
+  }
+
+  static Future<void> _reply(
+    HttpRequest request,
+    int status,
+    String body,
+  ) async {
+    request.response
+      ..statusCode = status
+      ..write(body);
+    await request.response.close();
+  }
+}

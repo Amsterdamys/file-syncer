@@ -13,10 +13,12 @@ void main() {
     final name = 'screensync-test-$pid';
     final reg = await advertise(port: 45678, name: name);
     addTearDown(reg.kill);
-    final lookup = await Process.start(
-      '/usr/bin/dns-sd',
-      ['-L', name, kServiceType, 'local'],
-    );
+    final lookup = await Process.start('/usr/bin/dns-sd', [
+      '-L',
+      name,
+      kServiceType,
+      'local',
+    ]);
     addTearDown(lookup.kill);
     final hit = await lookup.stdout
         .transform(utf8.decoder)

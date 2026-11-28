@@ -1,0 +1,112 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+/// Polls [condition] every 20 ms until it holds; fails after [timeout].
+Future<void> eventually(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('condition not met within $timeout');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
+/// Speaks the receiver's HTTP protocol the way the phone does.
+class Wire {
+  Wire(this.port, {this.host = '127.0.0.1'});
+
+  final int port;
+  final String host;
+
+  /// Sends one request; [rawPath] goes out as written, so `%2F` stays encoded.
+  Future<(int, String)> send(
+    String method,
+    String rawPath,
+    List<int> body, {
+    String? token = 't0k',
+    int? takenAt,
+    bool chunked = false,
+    String offerId = '',
+  }) async {
+    final client = HttpClient();
+    try {
+      final req = await client.openUrl(
+        method,
+        Uri.parse('http://$host:$port$rawPath'),
+      );
+      if (token != null) {
+        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
+      if (takenAt != null) req.headers.set('x-taken-at', '$takenAt');
+      if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
+      if (!chunked) req.contentLength = body.length;
+      req.add(body);
+      final res = await req.close();
+      return (res.statusCode, await res.transform(utf8.decoder).join());
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<(int, Map<String, dynamic>?)> _json(
+    String method,
+    String path,
+    List<int> body,
+    String? token,
+  ) async {
+    final (status, text) = await send(method, path, body, token: token);
+    Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException {
+      decoded = null;
+    }
+    return (status, decoded is Map<String, dynamic> ? decoded : null);
+  }
+
+  Future<(int, Map<String, dynamic>?)> offer(
+    int count,
+    int bytes, {
+    String? token = 't0k',
+  }) => _json(
+    'POST',
+    '/offer',
+    utf8.encode(jsonEncode({'count': count, 'bytes': bytes})),
+    token,
+  );
+
+  Future<(int, Map<String, dynamic>?)> check(
+    String id, {
+    String? token = 't0k',
+  }) => _json('GET', '/offer/$id', const [], token);
+
+  Future<(int, Map<String, dynamic>?)> done(
+    String id, {
+    String? token = 't0k',
+  }) => _json('POST', '/offer/$id/done', const [], token);
+
+  /// Sends [head] as-is over a raw socket and returns the response's status
+  /// line; fails if nothing comes back within 2 s.
+  Future<String> rawStatusLine(String head) async {
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    try {
+      socket.write(head);
+      await socket.flush();
+      final text = StringBuffer();
+      await for (final chunk in socket.timeout(const Duration(seconds: 2))) {
+        text.write(latin1.decode(chunk));
+        final end = text.toString().indexOf('\r\n');
+        if (end >= 0) return text.toString().substring(0, end);
+      }
+      return text.toString();
+    } finally {
+      socket.destroy();
+    }
+  }
+}

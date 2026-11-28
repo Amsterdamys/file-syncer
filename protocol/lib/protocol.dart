@@ -18,3 +18,37 @@ const String kTakenAtHeader = 'x-taken-at';
 
 /// Body of the receiver's 200 reply, sent only once the file is on disk.
 const String kSavedBody = 'saved';
+
+/// First path segment of a request to send: `POST /offer`, `GET /offer/<id>`.
+const String kOfferSegment = 'offer';
+
+/// Last path segment that ends a request: `POST /offer/<id>/done`.
+const String kDoneSegment = 'done';
+
+/// Upload header naming the accepted request the file belongs to.
+const String kOfferHeader = 'x-offer';
+
+/// JSON keys of a request (`count`, `bytes`) and of its answers (`id`,
+/// `state`).
+const String kCountKey = 'count';
+const String kBytesKey = 'bytes';
+const String kIdKey = 'id';
+const String kStateKey = 'state';
+
+/// The Mac said yes: files may be uploaded with this request's id.
+const String kStateAccepted = 'accepted';
+
+/// The Mac is asking its user; check again.
+const String kStateAsking = 'asking';
+
+/// The user on the Mac said no.
+const String kStateDeclined = 'declined';
+
+/// The Mac can't save files right now (its folder is unusable).
+const String kStateUnavailable = 'unavailable';
+
+/// The request is over or was never known.
+const String kStateGone = 'gone';
+
+/// Body of the 409 reply to an upload outside an accepted request.
+const String kNoOfferBody = 'no offer';

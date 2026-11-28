@@ -3,4 +3,4 @@ library;
 
 export 'src/bonjour.dart';
 export 'src/filename.dart';
-export 'src/server.dart';
+export 'src/receiver.dart';
