@@ -1,3 +1,7 @@
+import 'package:flutter/services.dart';
+
+import 'text.dart';
+
 /// What the app needs from macOS itself.
 abstract class MacShell {
   /// Shows the folder chooser, starting at [current]; `null` when cancelled.
@@ -29,4 +33,57 @@ abstract class MacShell {
 
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
+}
+
+/// [MacShell] through the method channel that `Shell.swift` answers.
+class ChannelShell implements MacShell {
+  ChannelShell() {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'showFolder') onShowFolder?.call();
+    });
+  }
+
+  static const _channel = MethodChannel('screensync/shell');
+
+  @override
+  void Function()? onShowFolder;
+
+  @override
+  Future<String?> chooseFolder(String current) =>
+      _channel.invokeMethod<String>('chooseFolder', {'current': current});
+
+  @override
+  Future<void> showInFinder(String folder, List<String> names) => _channel
+      .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
+
+  @override
+  Future<bool> ask(int count, int bytes) async =>
+      await _channel.invokeMethod<bool>('ask', {
+        'count': count,
+        'bytes': bytes,
+        'text': askText(count, bytes),
+      }) ??
+      false;
+
+  @override
+  Future<void> closeAsk() => _channel.invokeMethod<void>('closeAsk');
+
+  @override
+  Future<bool> allowNotifications() async =>
+      await _channel.invokeMethod<bool>('allowNotifications') ?? false;
+
+  @override
+  Future<bool> notify({
+    required String title,
+    required String body,
+    required String folder,
+    required List<String> names,
+  }) async =>
+      await _channel.invokeMethod<bool>('notify', {
+        'title': title,
+        'body': body,
+        'folder': folder,
+        'names': names,
+      }) ??
+      false;
 }
