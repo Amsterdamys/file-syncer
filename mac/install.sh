@@ -35,6 +35,8 @@ done
 
 rm -rf "$dest"
 ditto "$built" "$dest"
+# Leave one copy on the Mac: Spotlight would list the build folder's too.
+rm -rf "$built"
 open "$dest"
 
 echo
