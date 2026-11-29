@@ -168,33 +168,56 @@ class _SendTextBoxState extends State<_SendTextBox> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Send text'),
-    content: SizedBox(
-      width: 380,
-      child: TextField(
-        controller: _text,
-        autofocus: true,
-        minLines: 5,
-        maxLines: 10,
-        keyboardType: TextInputType.multiline,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(border: OutlineInputBorder()),
+  Widget build(BuildContext context) {
+    // A phone held sideways with its keyboard up leaves a strip: no title
+    // and a short field there, so the text being typed stays in sight.
+    final room =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
+    final tight = room < 400;
+    return AlertDialog(
+      title: tight ? null : const Text('Send text'),
+      scrollable: true,
+      insetPadding: tight
+          ? const EdgeInsets.symmetric(horizontal: 40, vertical: 4)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      contentPadding: tight
+          ? const EdgeInsets.fromLTRB(16, 8, 16, 0)
+          : const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      actionsPadding: tight
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 4)
+          : const EdgeInsets.fromLTRB(24, 8, 24, 16),
+      content: SizedBox(
+        width: 380,
+        child: TextField(
+          controller: _text,
+          autofocus: true,
+          minLines: tight ? 1 : 5,
+          maxLines: tight ? 2 : 10,
+          keyboardType: TextInputType.multiline,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            isDense: tight,
+          ),
+        ),
       ),
+      actions: _actions(context),
+    );
+  }
+
+  List<Widget> _actions(BuildContext context) => [
+    TextButton(
+      onPressed: () => Navigator.of(context).pop(),
+      child: const Text('Cancel'),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: _text.text.trim().isEmpty
-            ? null
-            : () => Navigator.of(context).pop(_text.text),
-        child: const Text('Share'),
-      ),
-    ],
-  );
+    FilledButton(
+      onPressed: _text.text.trim().isEmpty
+          ? null
+          : () => Navigator.of(context).pop(_text.text),
+      child: const Text('Share'),
+    ),
+  ];
 }
 
 /// A one-line field for this device's name. It hands the text to [onSubmit]

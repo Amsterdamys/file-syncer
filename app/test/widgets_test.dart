@@ -203,6 +203,28 @@ void main() {
       expect(await result, 'Buy milk\nand bread');
     });
 
+    testWidgets('held sideways with the keyboard up, the text being typed '
+        'and Share are still on screen', (tester) async {
+      tester.view.physicalSize = const Size(800, 360);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+      addTearDown(tester.view.reset);
+      await open(tester);
+      expect(tester.takeException(), isNull);
+      final field = tester.getRect(find.byType(TextField));
+      expect(field.height, greaterThanOrEqualTo(40));
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(160));
+      await tester.enterText(find.byType(TextField), 'Buy milk');
+      await tester.pump();
+      expect(find.text('Buy milk').hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.text('Share')).bottom, lessThanOrEqualTo(160));
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(await result, 'Buy milk');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('Share returns the text as typed', (tester) async {
       await open(tester);
       await tester.enterText(find.byType(TextField), 'Buy milk\nand bread');
