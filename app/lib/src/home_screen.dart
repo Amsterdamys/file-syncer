@@ -8,7 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'finder.dart';
 import 'last_address.dart';
-import 'mac_client.dart';
+import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
@@ -93,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _running = true;
       _status = 'Looking for the Mac…';
     });
-    final mac = MacClient(token: kToken);
+    final mac = PeerClient(token: kToken);
     try {
       await WakelockPlus.enable();
       final sentList = await _loadSentList();

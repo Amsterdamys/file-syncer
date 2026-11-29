@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'last_address.dart';
-import 'mac_client.dart';
+import 'peer_client.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
 

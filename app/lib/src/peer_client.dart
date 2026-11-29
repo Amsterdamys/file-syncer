@@ -7,17 +7,18 @@ import 'package:screensync_protocol/protocol.dart';
 import 'scanner.dart';
 
 enum UploadOutcome {
-  /// The Mac confirmed the file is on disk.
+  /// The receiver confirmed the file is on disk.
   saved,
 
-  /// This file didn't make it (rejected, or gone from the phone); others may.
+  /// This file didn't make it (rejected, or gone from this device); others
+  /// may.
   failed,
 
-  /// The Mac can't be reached; stop trying for now.
+  /// The receiver can't be reached; stop trying for now.
   networkError,
 }
 
-/// What the Mac says about a request to send screenshots.
+/// What a receiver says about a request to send files.
 enum OfferState {
   /// Yes: send the files.
   accepted,
@@ -37,7 +38,7 @@ enum OfferState {
   /// The request named a different device than the one that got it.
   other,
 
-  /// The request is over, or the Mac doesn't know it.
+  /// The request is over, or the receiver doesn't know it.
   gone,
 }
 
@@ -49,14 +50,14 @@ class OfferReply {
   final OfferState state;
   final String? id;
 
-  /// Never `null` in a reply that [MacClient.offer] returns.
+  /// Never `null` in a reply that [PeerClient.offer] returns.
   final Peer? who;
 }
 
-/// Talks to the receiver on the Mac: asks before sending, then sends one
-/// screenshot at a time.
-class MacClient {
-  MacClient({
+/// Talks to the receiver on another device: asks before sending, then
+/// sends one file at a time.
+class PeerClient {
+  PeerClient({
     required this.token,
     Duration connectTimeout = const Duration(seconds: 3),
     this.stallTimeout = const Duration(seconds: 10),
@@ -65,17 +66,26 @@ class MacClient {
   final String token;
   final HttpClient _client;
 
-  /// How long a file may take before any allowance for its size.
+  /// How long the network may refuse to take the next piece of a file
+  /// before the transfer counts as stuck.
   final Duration stallTimeout;
 
-  /// The longest a file of [bytes] may take: [stall], plus a second for
-  /// every 50 kB. The phone can't see how much of a file is still waiting in
-  /// its own send buffer, so "nothing has moved" becomes a deadline that a
-  /// working Wi-Fi link always beats.
-  static Duration deadlineFor(
+  /// As much of a file as may still sit in this device's own send buffers
+  /// once its last piece was handed over.
+  static const int kBuffered = 4 * 1000 * 1000;
+
+  /// How long the answer may take once the last piece of a file of [bytes]
+  /// was handed to the network: [stall], plus a second for every 50 kB that
+  /// may still be waiting in this device's send buffers (at most
+  /// [kBuffered]). A sender can't see those buffers drain, so for the end of
+  /// a file "nothing has moved" becomes a deadline that a working Wi-Fi
+  /// link always beats.
+  static Duration answerDeadline(
     int bytes, [
     Duration stall = const Duration(seconds: 10),
-  ]) => stall + Duration(seconds: bytes ~/ 50000);
+  ]) =>
+      stall +
+      Duration(seconds: (bytes < kBuffered ? bytes : kBuffered) ~/ 50000);
 
   static const _states = {
     kStateAccepted: OfferState.accepted,
@@ -129,7 +139,7 @@ class MacClient {
     };
   }
 
-  /// Where request [id] stands now; `null` when the Mac gave no usable
+  /// Where request [id] stands now; `null` when the receiver gave no usable
   /// answer within [timeout].
   Future<OfferState?> check(
     Uri base,
@@ -144,8 +154,8 @@ class MacClient {
     return _states[json?[kStateKey]];
   }
 
-  /// Tells the Mac that request [id] is over. Best effort: never throws and
-  /// gives up after 3 s.
+  /// Tells the receiver that request [id] is over. Best effort: never
+  /// throws and gives up after 3 s.
   Future<void> done(Uri base, String id) => _call(
     'POST',
     base.replace(pathSegments: [kOfferSegment, id, kDoneSegment]),
@@ -200,15 +210,15 @@ class MacClient {
 
   /// PUTs [file] to `base/upload/<name>` as part of request [offerId];
   /// `saved` only on `200 saved`.
+  ///
+  /// The file is handed to the network piece by piece and never held in
+  /// memory as a whole. The transfer ends with `networkError` as soon as the
+  /// network won't take the next piece for [stallTimeout], whatever the
+  /// file's size, or when the answer doesn't come within [answerDeadline].
   Future<UploadOutcome> upload(Uri base, File file, String offerId) async {
     try {
       final length = await file.length();
-      return await _send(
-        base,
-        file,
-        offerId,
-        length,
-      ).timeout(deadlineFor(length, stallTimeout));
+      return await _send(base, file, offerId, length);
     } on FileSystemException {
       return UploadOutcome.failed;
     } on SocketException {
@@ -227,21 +237,34 @@ class MacClient {
     int length,
   ) async {
     final modified = await file.lastModified();
-    final request = await _client.openUrl(
-      'PUT',
-      base.replace(pathSegments: [kUploadSegment, fileName(file)]),
-    );
-    request.headers
-      ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
-      ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
-      ..set(kOfferHeader, offerId);
-    request.contentLength = length;
-    await request.addStream(file.openRead());
-    final response = await request.close();
-    final body = await _text(response);
-    return response.statusCode == 200 && body == kSavedBody
-        ? UploadOutcome.saved
-        : UploadOutcome.failed;
+    final request = await _client
+        .openUrl(
+          'PUT',
+          base.replace(pathSegments: [kUploadSegment, fileName(file)]),
+        )
+        .timeout(stallTimeout);
+    try {
+      request.headers
+        ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
+        ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
+        ..set(kOfferHeader, offerId);
+      request.contentLength = length;
+      await for (final chunk in file.openRead()) {
+        request.add(chunk);
+        // Completes once the network has taken the piece.
+        await request.flush().timeout(stallTimeout);
+      }
+      final response = await request.close().timeout(
+        answerDeadline(length, stallTimeout),
+      );
+      final body = await _text(response).timeout(stallTimeout);
+      return response.statusCode == 200 && body == kSavedBody
+          ? UploadOutcome.saved
+          : UploadOutcome.failed;
+    } on TimeoutException {
+      request.abort();
+      rethrow;
+    }
   }
 
   void close() => _client.close(force: true);

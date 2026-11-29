@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/mac_client.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 /// What the stub server saw of the last request.
@@ -23,7 +23,7 @@ void main() {
   late Seen seen;
   late int replyStatus;
   late List<int> replyBody;
-  late MacClient client;
+  late PeerClient client;
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('mac_client_test');
@@ -48,7 +48,7 @@ void main() {
         ..add(replyBody);
       await req.response.close();
     });
-    client = MacClient(token: 't0k');
+    client = PeerClient(token: 't0k');
   });
 
   tearDown(() async {
@@ -483,7 +483,7 @@ void main() {
     test(
       'a silent server → networkError after the per-file deadline',
       () async {
-        final quick = MacClient(
+        final quick = PeerClient(
           token: 't0k',
           stallTimeout: const Duration(milliseconds: 300),
         );
@@ -499,15 +499,97 @@ void main() {
       },
     );
 
-    test('the per-file deadline grows with the file', () {
-      expect(MacClient.deadlineFor(0), const Duration(seconds: 10));
-      expect(MacClient.deadlineFor(49999), const Duration(seconds: 10));
-      expect(MacClient.deadlineFor(50 * 1000), const Duration(seconds: 11));
-      expect(MacClient.deadlineFor(1300 * 1000), const Duration(seconds: 36));
+    test('the wait for the answer grows with the file, up to 4 MB', () {
+      expect(PeerClient.answerDeadline(0), const Duration(seconds: 10));
+      expect(PeerClient.answerDeadline(49999), const Duration(seconds: 10));
+      expect(PeerClient.answerDeadline(50 * 1000), const Duration(seconds: 11));
       expect(
-        MacClient.deadlineFor(100 * 1000, const Duration(milliseconds: 300)),
+        PeerClient.answerDeadline(2 * 1000 * 1000),
+        const Duration(seconds: 50),
+      );
+      expect(
+        PeerClient.answerDeadline(4 * 1000 * 1000),
+        const Duration(seconds: 90),
+      );
+      expect(
+        PeerClient.answerDeadline(4 * 1000 * 1000 * 1000),
+        const Duration(seconds: 90),
+      );
+      expect(
+        PeerClient.answerDeadline(
+          100 * 1000,
+          const Duration(milliseconds: 300),
+        ),
         const Duration(milliseconds: 2300),
       );
+    });
+
+    test('a peer that stops reading → networkError long before the '
+        'size-based limit', () async {
+      // Accepts the connection and never reads: the network stops taking
+      // data once the buffers are full.
+      final deaf = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final held = <Socket>[];
+      final listening = deaf.listen(held.add);
+      addTearDown(() async {
+        for (final s in held) {
+          s.destroy();
+        }
+        await listening.cancel();
+        await deaf.close();
+      });
+      final quick = PeerClient(
+        token: 't0k',
+        stallTimeout: const Duration(milliseconds: 300),
+      );
+      addTearDown(quick.close);
+      final big = File('${tmp.path}/video.mp4');
+      final raf = big.openSync(mode: FileMode.write);
+      raf.truncateSync(64 * 1024 * 1024);
+      raf.closeSync();
+
+      final sw = Stopwatch()..start();
+      expect(
+        await quick.upload(
+          Uri.parse('http://127.0.0.1:${deaf.port}'),
+          big,
+          'abc123',
+        ),
+        UploadOutcome.networkError,
+      );
+      expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('a large file to a working receiver arrives whole', () async {
+      var received = 0;
+      var last = <int>[];
+      final sink = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => sink.close(force: true));
+      sink.listen((req) async {
+        await for (final chunk in req) {
+          received += chunk.length;
+          last = chunk;
+        }
+        req.response.write('saved');
+        await req.response.close();
+      });
+      final big = File('${tmp.path}/big.bin');
+      final raf = big.openSync(mode: FileMode.write);
+      raf.truncateSync(16 * 1024 * 1024 - 3);
+      raf.setPositionSync(16 * 1024 * 1024 - 3);
+      raf.writeFromSync([7, 8, 9]);
+      raf.closeSync();
+
+      expect(
+        await client.upload(
+          Uri.parse('http://127.0.0.1:${sink.port}'),
+          big,
+          'abc123',
+        ),
+        UploadOutcome.saved,
+      );
+      expect(received, 16 * 1024 * 1024);
+      expect(last.sublist(last.length - 3), [7, 8, 9]);
     });
   });
 }

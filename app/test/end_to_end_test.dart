@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/mac_client.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
@@ -44,7 +44,7 @@ void main() {
     'request, two files, done: byte-identical, same names and dates',
     () async {
       final random = Random(42);
-      final client = MacClient(token: 't0k');
+      final client = PeerClient(token: 't0k');
       addTearDown(client.close);
       final batches = <BatchFinished>[];
       receiver.events
@@ -96,7 +96,7 @@ void main() {
   );
 
   test('wrong token → no usable answer, nothing written', () async {
-    final client = MacClient(token: 'wrong');
+    final client = PeerClient(token: 'wrong');
     addTearDown(client.close);
     expect(
       await client.offer(
@@ -115,7 +115,7 @@ void main() {
     'declined → the phone is told, and an upload anyway is refused',
     () async {
       answer = (_) => false;
-      final client = MacClient(token: 't0k');
+      final client = PeerClient(token: 't0k');
       addTearDown(client.close);
       final reply = await client.offer(
         base(),
@@ -137,7 +137,7 @@ void main() {
   test('asking → the phone sees asking, then the user\'s yes', () async {
     final user = Completer<bool>();
     answer = (_) => user.future;
-    final client = MacClient(token: 't0k');
+    final client = PeerClient(token: 't0k');
     addTearDown(client.close);
     final reply = await client.offer(
       base(),
@@ -155,7 +155,7 @@ void main() {
 
   test('unusable folder → unavailable', () async {
     File('${tmp.path}/dest').writeAsStringSync('a file where the folder goes');
-    final client = MacClient(token: 't0k');
+    final client = PeerClient(token: 't0k');
     addTearDown(client.close);
     expect(
       (await client.offer(

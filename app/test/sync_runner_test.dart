@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/last_address.dart';
-import 'package:screensync/src/mac_client.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/scanner.dart';
 import 'package:screensync/src/sent_list.dart';
 import 'package:screensync/src/sync_runner.dart';
