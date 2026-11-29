@@ -12,8 +12,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     let flutterViewController = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
     self.contentViewController = flutterViewController
     self.title = "Screenshot Sync"
-    self.styleMask.remove(.resizable)
-    self.setContentSize(NSSize(width: 460, height: 380))
+    // Resizable, but never smaller than its content needs.
+    self.contentMinSize = NSSize(width: 460, height: 490)
+    self.setContentSize(NSSize(width: 460, height: 490))
     self.center()
     self.isReleasedWhenClosed = false
     // macOS must not bring the window back by itself after a login start.

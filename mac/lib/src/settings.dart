@@ -7,6 +7,7 @@ class Settings {
     required this.folder,
     this.askFirst = false,
     this.startAtLogin = true,
+    this.showOnReceive = false,
   });
 
   /// Where screenshots are saved.
@@ -17,12 +18,21 @@ class Settings {
 
   final bool startAtLogin;
 
-  Settings copyWith({String? folder, bool? askFirst, bool? startAtLogin}) =>
-      Settings(
-        folder: folder ?? this.folder,
-        askFirst: askFirst ?? this.askFirst,
-        startAtLogin: startAtLogin ?? this.startAtLogin,
-      );
+  /// After a Sync, open the folder in Finder with the new files selected
+  /// (`true`), or only show the notification.
+  final bool showOnReceive;
+
+  Settings copyWith({
+    String? folder,
+    bool? askFirst,
+    bool? startAtLogin,
+    bool? showOnReceive,
+  }) => Settings(
+    folder: folder ?? this.folder,
+    askFirst: askFirst ?? this.askFirst,
+    startAtLogin: startAtLogin ?? this.startAtLogin,
+    showOnReceive: showOnReceive ?? this.showOnReceive,
+  );
 }
 
 /// Keeps [Settings] in a small JSON file.
@@ -47,10 +57,12 @@ class SettingsStore {
     final folder = map['folder'];
     final askFirst = map['askFirst'];
     final startAtLogin = map['startAtLogin'];
+    final showOnReceive = map['showOnReceive'];
     return Settings(
       folder: folder is String && folder.isNotEmpty ? folder : defaultFolder,
       askFirst: askFirst is bool ? askFirst : false,
       startAtLogin: startAtLogin is bool ? startAtLogin : true,
+      showOnReceive: showOnReceive is bool ? showOnReceive : false,
     );
   }
 
@@ -61,6 +73,7 @@ class SettingsStore {
         'folder': s.folder,
         'askFirst': s.askFirst,
         'startAtLogin': s.startAtLogin,
+        'showOnReceive': s.showOnReceive,
       }),
       flush: true,
     );

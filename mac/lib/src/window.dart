@@ -83,6 +83,33 @@ class SettingsWindow extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text('After screenshots are saved', style: heading),
+                RadioGroup<bool>(
+                  groupValue: settings.showOnReceive,
+                  onChanged: (value) {
+                    if (value != null) controller.setShowOnReceive(value);
+                  },
+                  child: const Column(
+                    children: [
+                      RadioListTile<bool>(
+                        value: false,
+                        title: Text('Just notify me'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      RadioListTile<bool>(
+                        value: true,
+                        title: Text('Show them in Finder'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
                 CheckboxListTile(
                   value: settings.startAtLogin,
                   onChanged: (value) {

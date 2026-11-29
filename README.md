@@ -19,6 +19,9 @@ app; at first it is `~/Documents/phone-screenshots`.
   and **Ask me first**. With "Ask me first" a pop-up asks before anything is
   saved; if you decline, the phone keeps those screenshots as not sent and
   asks again on the next Sync.
+- **After screenshots are saved:** choose between **Just notify me** and
+  **Show them in Finder**, which opens the folder with the new files selected
+  after every Sync.
 - **In the background:** closing the window keeps the app running behind its
   menu bar icon. Open it again from the menu bar icon, Spotlight or
   `/Applications`. **Start at login** is a checkbox in the window.

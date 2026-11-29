@@ -232,6 +232,9 @@ class AppController extends ChangeNotifier {
         _receiving = null;
         if (names.isNotEmpty) {
           _last = (names.length, now());
+          if (_settings.showOnReceive) {
+            unawaited(shell.showInFinder(folder.path, names));
+          }
           final one = names.length == 1;
           final where = folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
           unawaited(
@@ -267,6 +270,10 @@ class AppController extends ChangeNotifier {
 
   Future<void> setAskFirst(bool value) =>
       _save(_settings.copyWith(askFirst: value));
+
+  /// Whether Finder opens with the new files selected after each Sync.
+  Future<void> setShowOnReceive(bool value) =>
+      _save(_settings.copyWith(showOnReceive: value));
 
   Future<void> setStartAtLogin(bool value) async {
     await _save(_settings.copyWith(startAtLogin: value));

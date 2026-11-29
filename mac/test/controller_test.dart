@@ -217,6 +217,39 @@ void main() {
     },
   );
 
+  test('show on receive: Finder opens with the new files selected', () async {
+    final (c, phone) = await started();
+    await c.setShowOnReceive(true);
+    expect((await store.load()).showOnReceive, isTrue);
+    final id = (await phone.offer(2, 20))['id'] as String;
+    await phone.put('a.jpg', [1], id);
+    await phone.put('b.jpg', [1], id);
+    await phone.done(id);
+    await eventually(() => shell.shown.isNotEmpty);
+    expect(shell.shown.single.$1, folder.path);
+    expect(shell.shown.single.$2, ['a.jpg', 'b.jpg']);
+    expect(shell.notifications, hasLength(1), reason: 'still notified');
+  });
+
+  test('show on receive is off by default: Finder is left alone', () async {
+    final (_, phone) = await started();
+    final id = (await phone.offer(1, 10))['id'] as String;
+    await phone.put('a.jpg', [1], id);
+    await phone.done(id);
+    await eventually(() => shell.notifications.isNotEmpty);
+    await pumpEventQueue(times: 20);
+    expect(shell.shown, isEmpty);
+  });
+
+  test('show on receive: a Sync that saved nothing opens nothing', () async {
+    final (c, phone) = await started();
+    await c.setShowOnReceive(true);
+    final id = (await phone.offer(1, 10))['id'] as String;
+    await phone.done(id);
+    await pumpEventQueue(times: 50);
+    expect(shell.shown, isEmpty);
+  });
+
   test('a Sync that saved nothing shows no notification', () async {
     final (c, phone) = await started();
     final id = (await phone.offer(1, 10))['id'] as String;

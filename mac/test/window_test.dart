@@ -70,15 +70,25 @@ class FakeController extends AppController {
   }
 
   @override
+  Future<void> setShowOnReceive(bool value) async {
+    calls.add('setShowOnReceive $value');
+    current = current.copyWith(showOnReceive: value);
+    notifyListeners();
+  }
+
+  @override
   Future<void> showFolder() async => calls.add('showFolder');
 }
 
 void main() {
   late FakeController controller;
 
-  Future<void> pump(WidgetTester tester) async {
-    // The real window's content size.
-    tester.view.physicalSize = const Size(460, 380);
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(460, 490),
+  }) async {
+    // By default the real window's smallest content size.
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -95,6 +105,14 @@ void main() {
           )
           .value ==
       controller.settings.askFirst;
+
+  bool afterSelected(WidgetTester tester, String label) =>
+      tester
+          .widget<RadioListTile<bool>>(
+            find.widgetWithText(RadioListTile<bool>, label),
+          )
+          .value ==
+      controller.settings.showOnReceive;
 
   setUp(() => controller = FakeController());
 
@@ -138,6 +156,36 @@ void main() {
       expect(controller.calls.last, 'setAskFirst false');
     },
   );
+
+  testWidgets(
+    'after saving: Just notify me by default; Show them in Finder sets it',
+    (tester) async {
+      await pump(tester);
+      expect(find.text('After screenshots are saved'), findsOneWidget);
+      expect(afterSelected(tester, 'Just notify me'), isTrue);
+      expect(afterSelected(tester, 'Show them in Finder'), isFalse);
+      await tester.tap(find.text('Show them in Finder'));
+      await tester.pump();
+      expect(controller.calls, ['setShowOnReceive true']);
+      expect(afterSelected(tester, 'Show them in Finder'), isTrue);
+      await tester.tap(find.text('Just notify me'));
+      await tester.pump();
+      expect(controller.calls.last, 'setShowOnReceive false');
+    },
+  );
+
+  testWidgets('a much larger window lays out without errors', (tester) async {
+    await pump(tester, size: const Size(1400, 900));
+    controller.set(
+      status: 'Ready. Last received: 3 screenshots, today 14:09',
+      hint:
+          'Notifications are off. Turn them on in System Settings › '
+          'Notifications.',
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Show them in Finder'), findsOneWidget);
+  });
 
   testWidgets('the Start at login checkbox calls setStartAtLogin', (
     tester,

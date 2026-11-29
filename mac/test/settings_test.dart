@@ -21,6 +21,16 @@ void main() {
     expect(s.folder, '/Users/me/Documents/phone-screenshots');
     expect(s.askFirst, isFalse);
     expect(s.startAtLogin, isTrue);
+    expect(s.showOnReceive, isFalse);
+  });
+
+  test('showOnReceive is saved and loaded', () async {
+    await store.save(const Settings(folder: '/x', showOnReceive: true));
+    expect((await store.load()).showOnReceive, isTrue);
+    expect(
+      const Settings(folder: '/x').copyWith(showOnReceive: true).showOnReceive,
+      isTrue,
+    );
   });
 
   test('save then load returns the same values', () async {
