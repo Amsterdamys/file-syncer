@@ -14,16 +14,25 @@ class SyncResult {
     required this.total,
     required this.sent,
     required this.failed,
+    this.vpn = false,
   });
 
   final SyncEnd end;
   final int total, sent, failed;
 
+  /// A VPN was on when the Mac couldn't be found.
+  final bool vpn;
+
   /// The status line shown under the Sync button.
   String get message {
     if (total == 0) return 'Nothing to sync';
     return switch (end) {
-      SyncEnd.macNotFound => 'Mac not found',
+      SyncEnd.macNotFound =>
+        vpn
+            ? 'Mac not found. A VPN is on and may be hiding the Mac. Turn it '
+                  "off, or exclude this app in the VPN's settings."
+            : 'Mac not found. Make sure the phone and the Mac are on the same '
+                  'Wi-Fi, and that Screenshot Sync is running on the Mac.',
       SyncEnd.declined => 'Declined on the Mac',
       SyncEnd.noAnswer => 'No answer on the Mac',
       SyncEnd.cantSave => "The Mac can't save files",
@@ -48,6 +57,7 @@ class SyncRunner {
     this.askWait = const Duration(seconds: 60),
     this.pollEvery = const Duration(seconds: 1),
     this.discoverTimeout = const Duration(seconds: 5),
+    this.vpnOn,
   });
 
   final Future<Uri?> Function() discover;
@@ -74,6 +84,10 @@ class SyncRunner {
   /// network service does.
   final Duration discoverTimeout;
 
+  /// Tells whether a VPN is on; asked only when the Mac can't be found, to
+  /// say why that may be.
+  final Future<bool> Function()? vpnOn;
+
   /// [onStatus] gets each line to show while the run is under way.
   Future<SyncResult> run(
     List<File> files, {
@@ -82,6 +96,22 @@ class SyncRunner {
     final total = files.length;
     SyncResult result(SyncEnd end, {int sent = 0, int failed = 0}) =>
         SyncResult(end: end, total: total, sent: sent, failed: failed);
+    Future<SyncResult> notFound() async {
+      var vpn = false;
+      try {
+        vpn = await vpnOn?.call() ?? false;
+      } catch (_) {
+        // Not knowing about a VPN must not change the outcome.
+      }
+      return SyncResult(
+        end: SyncEnd.macNotFound,
+        total: total,
+        sent: 0,
+        failed: 0,
+        vpn: vpn,
+      );
+    }
+
     if (total == 0) return result(SyncEnd.done);
 
     onStatus?.call('Looking for the Mac…');
@@ -92,7 +122,7 @@ class SyncRunner {
     );
     // Where the Mac may be: where Bonjour says, then where it was last time.
     final candidates = [?found, if (last != null && last != found) last];
-    if (candidates.isEmpty) return result(SyncEnd.macNotFound);
+    if (candidates.isEmpty) return notFound();
 
     var bytes = 0;
     for (final file in files) {
@@ -120,7 +150,7 @@ class SyncRunner {
         break;
       }
     }
-    if (base == null || reply == null) return result(SyncEnd.macNotFound);
+    if (base == null || reply == null) return notFound();
 
     var state = reply.state;
     final id = reply.id;

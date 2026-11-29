@@ -34,6 +34,13 @@ final class Shell: NSObject {
     } else {
       NSWorkspace.shared.activateFileViewerSelecting(urls)
     }
+    // From an app in the background, the call above selects the files but
+    // leaves Finder behind other windows. Opening Finder itself brings it
+    // forward.
+    let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+    let config = NSWorkspace.OpenConfiguration()
+    config.activates = true
+    NSWorkspace.shared.openApplication(at: finder, configuration: config)
   }
 
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {

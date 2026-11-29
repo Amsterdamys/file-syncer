@@ -12,6 +12,7 @@ import 'mac_client.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
 import 'sync_runner.dart';
+import 'vpn.dart';
 
 /// Where the phone saves its screenshots.
 const String kScreenshotsDir = '/storage/emulated/0/DCIM/Screenshots';
@@ -95,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         upload: mac.upload,
         sentList: sentList,
         lastAddress: LastAddress(await _stateFile('last_mac.txt')),
+        vpnOn: vpnOn,
       );
       final files = await filesToSend(
         Directory(kScreenshotsDir),

@@ -51,8 +51,12 @@ app; at first it is `~/Documents/phone-screenshots`.
   Sync sends every screenshot again, and the Mac overwrites files with the
   same names.
 - **What the status line means:**
-  - `Mac not found`: the Mac app isn't running, or the phone and the Mac
-    aren't on the same Wi-Fi.
+  - `Mac not found. Make sure the phone and the Mac are on the same Wi-Fi…`:
+    the Mac app isn't running, or the two aren't on the same Wi-Fi.
+  - `Mac not found. A VPN is on and may be hiding the Mac…`: a VPN on the
+    phone is sending home-network traffic into its tunnel. Turn the VPN off,
+    or exclude Screenshot Sync (or the home network) in the VPN's split
+    tunnelling settings.
   - `Waiting for an answer on the Mac…`: the Mac is set to "Ask me first" and
     is showing its pop-up.
   - `The Mac can't save files`: the folder chosen in the Mac app can't be

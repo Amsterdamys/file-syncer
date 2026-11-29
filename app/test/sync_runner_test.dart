@@ -66,6 +66,9 @@ class FakeNet {
 }
 
 void main() {
+  const notFound =
+      'Mac not found. Make sure the phone and the Mac are on the same Wi-Fi, '
+      'and that Screenshot Sync is running on the Mac.';
   const saved = UploadOutcome.saved;
   const failed = UploadOutcome.failed;
   const networkError = UploadOutcome.networkError;
@@ -171,7 +174,7 @@ void main() {
     await lastAddress.write(oldMac);
     final net = FakeNet(found: mac);
     final result = await run(net, ['a.jpg']);
-    expect(result.message, 'Mac not found');
+    expect(result.message, notFound);
     expect(
       [for (final c in net.offerCalls) (c.$1, c.$4)],
       [(mac, const Duration(seconds: 3)), (oldMac, const Duration(seconds: 3))],
@@ -180,6 +183,67 @@ void main() {
     expect(net.doneCalls, isEmpty);
     expect(sentList.contains('a.jpg'), isFalse);
     expect(statuses, ['Looking for the Mac…']);
+  });
+
+  test('Mac not found while a VPN is on → the status says so', () async {
+    await lastAddress.write(oldMac);
+    final net = FakeNet(found: mac);
+    var asked = 0;
+    final runner = SyncRunner(
+      discover: net.discover,
+      offer: net.offer,
+      check: net.check,
+      done: net.done,
+      upload: net.upload,
+      sentList: sentList,
+      lastAddress: lastAddress,
+      vpnOn: () async {
+        asked++;
+        return true;
+      },
+    );
+    final result = await runner.run(files(['a.jpg']));
+    expect(
+      result.message,
+      'Mac not found. A VPN is on and may be hiding the Mac. Turn it off, '
+      "or exclude this app in the VPN's settings.",
+    );
+    expect(asked, 1);
+  });
+
+  test('the VPN is not looked at when the Mac answers', () async {
+    final net = FakeNet(found: mac, offers: {mac: yes}, outcomes: [saved]);
+    var asked = 0;
+    final runner = SyncRunner(
+      discover: net.discover,
+      offer: net.offer,
+      check: net.check,
+      done: net.done,
+      upload: net.upload,
+      sentList: sentList,
+      lastAddress: lastAddress,
+      vpnOn: () async {
+        asked++;
+        return true;
+      },
+    );
+    expect((await runner.run(files(['a.jpg']))).message, 'Sent 1');
+    expect(asked, 0);
+  });
+
+  test('a VPN check that fails leaves the plain Mac not found', () async {
+    final net = FakeNet(found: null);
+    final runner = SyncRunner(
+      discover: net.discover,
+      offer: net.offer,
+      check: net.check,
+      done: net.done,
+      upload: net.upload,
+      sentList: sentList,
+      lastAddress: lastAddress,
+      vpnOn: () async => throw StateError('no such channel'),
+    );
+    expect((await runner.run(files(['a.jpg']))).message, notFound);
   });
 
   test('one address → asked with a 5 s timeout', () async {
@@ -192,7 +256,7 @@ void main() {
     await lastAddress.write(mac);
     final net = FakeNet(found: mac);
     final result = await run(net, ['a.jpg']);
-    expect(result.message, 'Mac not found');
+    expect(result.message, notFound);
     expect(net.offerCalls, hasLength(1));
     expect(net.offerCalls.single.$4, const Duration(seconds: 5));
   });
@@ -246,7 +310,7 @@ void main() {
     () async {
       final net = FakeNet(found: null);
       final result = await run(net, ['a.jpg']);
-      expect(result.message, 'Mac not found');
+      expect(result.message, notFound);
       expect(net.offerCalls, isEmpty);
       expect(sentList.contains('a.jpg'), isFalse);
     },
