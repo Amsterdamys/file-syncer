@@ -543,4 +543,39 @@ void main() {
     await c.setName('Desk');
     expect((await phone.offer(1, 10))['who'], {'id': 'mac1', 'name': 'Desk'});
   });
+
+  test('setTarget saves the device', () async {
+    final (c, _) = await started();
+    await c.setTarget(
+      SavedDevice(
+        id: 'p1',
+        name: 'Phone',
+        address: Uri.parse('http://192.168.0.20:8765'),
+      ),
+    );
+    expect(c.settings.target!.name, 'Phone');
+    final saved = (await store.load()).target!;
+    expect((saved.id, '${saved.address}'), ('p1', 'http://192.168.0.20:8765'));
+  });
+
+  test('problem, receiving and lastReceived say how receiving '
+      'stands', () async {
+    final (c, phone) = await started();
+    expect((c.problem, c.receiving, c.lastReceived), (null, null, null));
+
+    announcer.say(false);
+    expect(c.problem, startsWith("The phone can't find this Mac."));
+    announcer.say(true);
+    expect(c.problem, isNull);
+
+    final id = (await phone.offer(2, 100))['id'] as String;
+    await phone.put('a.jpg', [1], id);
+    await eventually(() => c.receiving != null);
+    expect(c.receiving, 'Receiving 1 of 2…');
+    await phone.put('b.jpg', [1], id);
+    await phone.done(id);
+    await eventually(() => c.lastReceived != null);
+    expect(c.receiving, isNull);
+    expect(c.lastReceived, ('2 files from Phone', clock));
+  });
 }

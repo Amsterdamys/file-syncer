@@ -56,3 +56,37 @@ String firstLine(String text) {
   final runes = line.runes.toList();
   return runes.length <= 80 ? line : '${String.fromCharCodes(runes.take(80))}…';
 }
+
+/// The name of the file a sent text travels as: "Text 2026-11-29
+/// 12.30.05.txt", in local time.
+String textFileName(DateTime now) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return 'Text ${now.year}-${two(now.month)}-${two(now.day)} '
+      '${two(now.hour)}.${two(now.minute)}.${two(now.second)}.txt';
+}
+
+/// The one status line of a device, which serves both directions:
+/// a [problem] that needs fixing, else what is being sent ([sending]), else
+/// what is arriving ([receiving]), else whichever is newer of the last send
+/// ([sent], shown as it is) and the last arrival ([received], shown as
+/// "Ready. Last received: …"), else "Ready.".
+String statusLine({
+  required DateTime now,
+  String? problem,
+  String? sending,
+  String? receiving,
+  (String, DateTime)? sent,
+  (String, DateTime)? received,
+}) {
+  if (problem != null) return problem;
+  if (sending != null) return sending;
+  if (receiving != null) return receiving;
+  String arrival((String, DateTime) r) =>
+      'Ready. Last received: ${r.$1}, ${whenText(r.$2, now)}';
+  if (sent != null && received != null) {
+    return received.$2.isAfter(sent.$2) ? arrival(received) : sent.$1;
+  }
+  if (sent != null) return sent.$1;
+  if (received != null) return arrival(received);
+  return 'Ready.';
+}

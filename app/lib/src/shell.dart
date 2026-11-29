@@ -2,6 +2,15 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+/// A file the user picked to send. A [temporary] one is a copy made only for
+/// sending and is deleted afterwards.
+class PickedFile {
+  const PickedFile(this.file, {this.temporary = false});
+
+  final File file;
+  final bool temporary;
+}
+
 /// What the app needs from the system it runs on.
 abstract class Shell {
   /// The system's own name for this device, e.g. "Eugene's MacBook Pro".

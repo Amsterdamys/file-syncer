@@ -18,7 +18,7 @@ class AppController extends ChangeNotifier {
   AppController({
     required this.store,
     required this.shell,
-    required this.loginItem,
+    this.loginItem,
     required this.token,
     this.port = kPort,
     this.address,
@@ -30,7 +30,9 @@ class AppController extends ChangeNotifier {
 
   final SettingsStore store;
   final Shell shell;
-  final LoginItem loginItem;
+
+  /// Starts the app at login; `null` on a device that has no such thing.
+  final LoginItem? loginItem;
   final String token;
   final int port;
   final InternetAddress? address;
@@ -73,9 +75,8 @@ class AppController extends ChangeNotifier {
 
   static String whenText(DateTime at, DateTime now) => text.whenText(at, now);
 
-  /// The window's last line: a problem and what to do about it, or what is
-  /// happening, or when screenshots last arrived.
-  String get status {
+  /// What keeps this device from receiving, and what to do about it.
+  String? get problem {
     if (_portBusy) {
       return 'Port $port is in use. Quit the other copy of File Syncer.';
     }
@@ -84,12 +85,26 @@ class AppController extends ChangeNotifier {
       return "The phone can't find this Mac. Allow File Syncer under "
           'System Settings › Privacy & Security › Local Network.';
     }
-    if (_receiving case (final i, final n)) return 'Receiving $i of $n…';
-    if (_last case (final what, final at)) {
-      return 'Ready. Last received: $what, ${text.whenText(at, now())}';
-    }
-    return 'Ready.';
+    return null;
   }
+
+  /// "Receiving 2 of 5…" while files arrive.
+  String? get receiving => switch (_receiving) {
+    (final i, final n) => 'Receiving $i of $n…',
+    null => null,
+  };
+
+  /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
+  (String, DateTime)? get lastReceived => _last;
+
+  /// How receiving stands, in one line: a problem and what to do about it,
+  /// or what is arriving, or what arrived last.
+  String get status => text.statusLine(
+    now: now(),
+    problem: problem,
+    receiving: receiving,
+    received: _last,
+  );
 
   /// A second line for something worth fixing that doesn't stop the app.
   String? get hint => _notificationsOff
@@ -117,7 +132,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> _applyLoginItem() async {
     try {
-      await loginItem.set(_settings.startAtLogin);
+      await loginItem?.set(_settings.startAtLogin);
     } on FileSystemException catch (e) {
       log('login item: ${e.message}');
     }
@@ -277,6 +292,10 @@ class AppController extends ChangeNotifier {
     await _save(_settings.copyWith(name: name));
     await _startAnnouncing();
   }
+
+  /// Remembers the device this one sends to.
+  Future<void> setTarget(SavedDevice device) =>
+      _save(_settings.copyWith(target: device));
 
   Future<void> setAskFirst(bool value) =>
       _save(_settings.copyWith(askFirst: value));
