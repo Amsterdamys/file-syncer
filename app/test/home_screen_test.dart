@@ -16,8 +16,11 @@ void main() {
   late bool access;
   late int asked;
 
-  Future<void> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(400, 800);
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(400, 800),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -83,6 +86,16 @@ void main() {
     expect(find.text('Send text…'), findsOneWidget);
     expect(find.text('Sync'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('held sideways, nothing overflows and the status line can be '
+      'scrolled to', (tester) async {
+    send.last = ('Sent 4', DateTime(2026, 11, 29, 14, 30));
+    await pump(tester, size: const Size(800, 360));
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Sent 4'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sent 4').hitTestable(), findsOneWidget);
   });
 
   testWidgets('"Counting…" until counted; "1 not synced"', (tester) async {

@@ -116,9 +116,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            true => ListenableBuilder(
-              listenable: Listenable.merge([widget.app, widget.send]),
-              builder: (context, _) => _content(text),
+            // Scrolls: held sideways, the screen is shorter than its content.
+            true => SingleChildScrollView(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([widget.app, widget.send]),
+                builder: (context, _) => _content(text),
+              ),
             ),
           },
         ),
