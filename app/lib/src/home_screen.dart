@@ -6,7 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:screensync_protocol/token.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import 'bonjour_finder.dart';
+import 'finder.dart';
 import 'last_address.dart';
 import 'mac_client.dart';
 import 'phone_shell.dart';

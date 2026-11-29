@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 
@@ -25,7 +26,7 @@ void main() {
     token: 't0k',
     port: port,
     address: InternetAddress.loopbackIPv4,
-    announce: announcer.call,
+    announcer: announcer,
     now: () => clock,
     log: (_) {},
     retryEvery: const Duration(milliseconds: 100),
@@ -70,10 +71,13 @@ void main() {
       );
       expect(c.settings.askFirst, isTrue);
       expect(c.listeningPort, greaterThan(0));
-      expect(announcer.ports, [c.listeningPort]);
-      announcer.started.single.say(
-        'Got a reply for service x: Name now registered and active',
-      );
+      expect(announcer.starts, [
+        (
+          const Peer(id: 'mac1', name: "Eugene's MacBook Pro"),
+          c.listeningPort!,
+        ),
+      ]);
+      announcer.say(true);
       await pumpEventQueue();
       expect(c.status, 'Ready.');
     },
@@ -361,38 +365,40 @@ void main() {
         'Port ${squatter.port} is in use. Quit the other copy of File Syncer.',
       );
       expect(c.listeningPort, isNull);
-      expect(announcer.ports, isEmpty);
+      expect(announcer.starts, isEmpty);
       await squatter.close();
       await eventually(() => c.listeningPort != null);
       expect(c.status, 'Ready.');
-      expect(announcer.ports, [c.listeningPort]);
+      expect(announcer.starts.single.$2, c.listeningPort);
     },
   );
 
-  test('dns-sd reports a failure → status says the phone can\'t find the Mac; '
-      'it is retried and success clears it', () async {
+  test('not findable → the Local Network status; findable again clears '
+      'it', () async {
     final (c, _) = await started();
     const cantFind =
         "The phone can't find this Mac. Allow File Syncer under "
         'System Settings › Privacy & Security › Local Network.';
-    announcer.started[0].say('DNSService call failed -65570');
-    await pumpEventQueue();
+    announcer.say(false);
     expect(c.status, cantFind);
-    announcer.started[0].exit(255);
-    await eventually(() => announcer.started.length == 2);
-    expect(c.status, cantFind);
-    announcer.started[1].say(
-      'Got a reply for service x: Name now registered and active',
-    );
-    await pumpEventQueue();
+    announcer.say(true);
     expect(c.status, 'Ready.');
   });
 
-  test('dns-sd exits without a word → the same problem, and a retry', () async {
+  test('a new name is announced', () async {
     final (c, _) = await started();
-    announcer.started[0].exit(1);
-    await eventually(() => announcer.started.length == 2);
-    expect(c.status, startsWith("The phone can't find this Mac."));
+    await c.setName('Desk');
+    expect(announcer.starts, hasLength(2));
+    expect(announcer.starts.last, (
+      const Peer(id: 'mac1', name: 'Desk'),
+      c.listeningPort!,
+    ));
+  });
+
+  test('an unchanged name is not announced again', () async {
+    final (c, _) = await started();
+    await c.setName("Eugene's MacBook Pro");
+    expect(announcer.starts, hasLength(1));
   });
 
   test('notifications off → a hint; on again → no hint', () async {
@@ -416,7 +422,8 @@ void main() {
     final (c, phone) = await started();
     await c.close();
     controller = null;
-    expect(announcer.started.single.killed, isTrue);
+    expect(announcer.stops, greaterThan(0));
+    expect(announcer.running, isFalse);
     await expectLater(phone.offer(1, 10), throwsA(isA<SocketException>()));
   });
 

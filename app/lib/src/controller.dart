@@ -1,18 +1,18 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'announcer.dart';
 import 'login_item.dart';
 import 'settings.dart';
 import 'shell.dart';
 import 'text.dart' as text;
 
 /// Everything the app does besides drawing its window: keeps the settings,
-/// runs the receiver, announces the Mac, asks and notifies through
+/// runs the receiver, announces the device, asks and notifies through
 /// [Shell], and says in one line how things stand.
 class AppController extends ChangeNotifier {
   AppController({
@@ -22,7 +22,7 @@ class AppController extends ChangeNotifier {
     required this.token,
     this.port = kPort,
     this.address,
-    this.announce = advertise,
+    required this.announcer,
     this.now = DateTime.now,
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
@@ -38,16 +38,14 @@ class AppController extends ChangeNotifier {
   /// How long to wait before trying again to listen or to announce.
   final Duration retryEvery;
 
-  /// Starts announcing the Mac on the Wi-Fi; the process lives as long as
-  /// the announcement.
-  final Future<Process> Function({required int port}) announce;
+  /// Makes this device findable on the Wi-Fi.
+  final Announcer announcer;
   final DateTime Function() now;
   final void Function(String line) log;
 
   Settings _settings;
   Receiver? _receiver;
   StreamSubscription<ReceiverEvent>? _events;
-  Process? _announcer;
   Timer? _retry;
   bool _closed = false;
 
@@ -155,53 +153,18 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Announces this device under its current id and name.
   Future<void> _startAnnouncing() async {
     final receiver = _receiver;
     if (_closed || receiver == null) return;
-
-    void failed(String why) {
-      log('announce: $why');
-      if (!_notFindable) {
-        _notFindable = true;
+    await announcer.start(
+      me: _settings.me,
+      port: receiver.port,
+      onState: (findable) {
+        if (_closed || _notFindable == !findable) return;
+        _notFindable = !findable;
         _changed();
-      }
-    }
-
-    final Process process;
-    try {
-      process = await announce(port: receiver.port);
-    } on ProcessException catch (e) {
-      failed(e.message);
-      _retry = Timer(retryEvery, _startAnnouncing);
-      return;
-    }
-    if (_closed) {
-      process.kill();
-      return;
-    }
-    _announcer = process;
-    for (final output in [process.stdout, process.stderr]) {
-      output.transform(utf8.decoder).transform(const LineSplitter()).listen((
-        line,
-      ) {
-        log('dns-sd: $line');
-        if (line.contains('Name now registered and active')) {
-          if (_notFindable) {
-            _notFindable = false;
-            _changed();
-          }
-        } else if (line.contains('failed')) {
-          failed(line);
-        }
-      }, onError: (Object _) {});
-    }
-    unawaited(
-      process.exitCode.then((code) {
-        if (_closed || !identical(_announcer, process)) return;
-        _announcer = null;
-        failed('dns-sd exited with code $code');
-        _retry = Timer(retryEvery, _startAnnouncing);
-      }),
+      },
     );
   }
 
@@ -312,6 +275,7 @@ class AppController extends ChangeNotifier {
     final name = cleanName(raw, fallback: _settings.name);
     if (name == _settings.name) return;
     await _save(_settings.copyWith(name: name));
+    await _startAnnouncing();
   }
 
   Future<void> setAskFirst(bool value) =>
@@ -341,8 +305,7 @@ class AppController extends ChangeNotifier {
     if (_closed) return;
     _closed = true;
     _retry?.cancel();
-    _announcer?.kill();
-    _announcer = null;
+    await announcer.stop();
     await _events?.cancel();
     await _receiver?.close();
     _receiver = null;

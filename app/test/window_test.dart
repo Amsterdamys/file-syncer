@@ -19,6 +19,7 @@ class FakeController extends AppController {
           defaultName: () async => 'Mac',
         ),
         shell: FakeShell(),
+        announcer: FakeAnnouncer(),
         loginItem: LoginItem(
           launchAgentsDir: Directory('/nowhere'),
           appPath: '/nowhere.app',

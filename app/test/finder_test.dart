@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/finder.dart';
+import 'package:screensync_protocol/protocol.dart';
+
+FoundDevice device(String id, String name, [String host = '192.168.1.23']) =>
+    FoundDevice(
+      peer: Peer(id: id, name: name),
+      address: Uri.parse('http://$host:8765'),
+    );
+
+void main() {
+  group('macUri', () {
+    test('prefers IPv4', () {
+      expect(
+        macUri(['fe80::1', '192.168.1.23'], 8765),
+        Uri.parse('http://192.168.1.23:8765'),
+      );
+    });
+
+    test('IPv6 only', () {
+      expect(macUri(['fd00::5'], 8765).toString(), 'http://[fd00::5]:8765');
+    });
+
+    test('skips garbage', () {
+      expect(
+        macUri(['', 'nonsense', '10.0.0.7'], 8765),
+        Uri.parse('http://10.0.0.7:8765'),
+      );
+    });
+
+    test('skips link-local IPv6, which needs a zone to connect', () {
+      expect(macUri(['fe80::1'], 8765), isNull);
+      expect(
+        macUri(['fe80::1', 'fd00::5'], 8765).toString(),
+        'http://[fd00::5]:8765',
+      );
+    });
+
+    test('skips this machine\'s own loopback addresses', () {
+      expect(
+        macUri(['::1', 'fe80::1%lo0', '127.0.0.1', '192.168.0.12'], 8765),
+        Uri.parse('http://192.168.0.12:8765'),
+      );
+      expect(macUri(['::1', '127.0.0.1'], 8765), isNull);
+    });
+
+    test('nothing → null', () {
+      expect(macUri([], 8765), isNull);
+    });
+  });
+
+  group('foundFrom', () {
+    test('the id is the service\'s name, the display name is decoded', () {
+      final found = foundFrom(
+        name: 'fedcba9876543210',
+        attributes: {'name': "Eugene's%20Phone%20%C3%BC"},
+        hostAddresses: ['fe80::a0b0:41ff:fe98:2b92%en0', '192.168.0.20'],
+        port: 8765,
+      )!;
+      expect(
+        found.peer,
+        const Peer(id: 'fedcba9876543210', name: "Eugene's Phone ü"),
+      );
+      expect(found.address, Uri.parse('http://192.168.0.20:8765'));
+    });
+
+    test('without the attribute the id stands in for the name', () {
+      final found = foundFrom(
+        name: 'screensync',
+        attributes: {},
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+      )!;
+      expect(found.peer, const Peer(id: 'screensync', name: 'screensync'));
+    });
+
+    test('no usable address → null', () {
+      expect(
+        foundFrom(
+          name: 'x',
+          attributes: {},
+          hostAddresses: ['fe80::1'],
+          port: 8765,
+        ),
+        isNull,
+      );
+    });
+
+    test('an empty name → null', () {
+      expect(
+        foundFrom(
+          name: '',
+          attributes: {},
+          hostAddresses: ['10.0.0.7'],
+          port: 8765,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('collect', () {
+    test('drops this device, keeps the latest per id, sorts by name', () async {
+      final found = Stream.fromIterable([
+        device('me', 'This Mac'),
+        device('p2', 'tablet'),
+        device('p1', 'Phone', '192.168.1.5'),
+        device('p3', 'Phone'),
+        device('p1', 'Phone renamed', '192.168.1.6'),
+      ]);
+      final list = await collect(
+        found,
+        self: 'me',
+        timeout: const Duration(milliseconds: 100),
+      );
+      expect(list.map((d) => (d.peer.id, d.peer.name)), [
+        ('p3', 'Phone'),
+        ('p1', 'Phone renamed'),
+        ('p2', 'tablet'),
+      ]);
+      expect(list[1].address, Uri.parse('http://192.168.1.6:8765'));
+    });
+
+    test('ends after the timeout with what it has, and stops '
+        'listening', () async {
+      var cancelled = false;
+      final source = StreamController<FoundDevice>(
+        onCancel: () => cancelled = true,
+      );
+      source.add(device('p1', 'Phone'));
+      final sw = Stopwatch()..start();
+      final list = await collect(
+        source.stream,
+        self: 'me',
+        timeout: const Duration(milliseconds: 100),
+      );
+      expect(list.single.peer.id, 'p1');
+      expect(sw.elapsedMilliseconds, inInclusiveRange(90, 600));
+      expect(cancelled, isTrue);
+    });
+
+    test('a search that fails gives what was found so far', () async {
+      final source = StreamController<FoundDevice>();
+      source
+        ..add(device('p1', 'Phone'))
+        ..addError(StateError('no network'));
+      final list = await collect(
+        source.stream,
+        self: 'me',
+        timeout: const Duration(milliseconds: 100),
+      );
+      expect(list.single.peer.id, 'p1');
+    });
+  });
+
+  group('addressOf', () {
+    test('returns at the first match without waiting for the '
+        'timeout', () async {
+      final source = StreamController<FoundDevice>();
+      source
+        ..add(device('p2', 'Tablet', '192.168.1.9'))
+        ..add(device('p1', 'Phone', '192.168.1.5'));
+      final sw = Stopwatch()..start();
+      final address = await addressOf(
+        source.stream,
+        'p1',
+        timeout: const Duration(seconds: 5),
+      );
+      expect(address, Uri.parse('http://192.168.1.5:8765'));
+      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+
+    test('null after the timeout, and the search is stopped', () async {
+      var cancelled = false;
+      final source = StreamController<FoundDevice>(
+        onCancel: () => cancelled = true,
+      );
+      source.add(device('p2', 'Tablet'));
+      final address = await addressOf(
+        source.stream,
+        'p1',
+        timeout: const Duration(milliseconds: 100),
+      );
+      expect(address, isNull);
+      expect(cancelled, isTrue);
+    });
+
+    test('a search that ends early → null', () async {
+      expect(
+        await addressOf(
+          const Stream<FoundDevice>.empty(),
+          'p1',
+          timeout: const Duration(seconds: 5),
+        ),
+        isNull,
+      );
+    });
+  });
+}

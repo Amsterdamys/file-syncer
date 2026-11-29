@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 
+import 'announcer.dart';
 import 'controller.dart';
 import 'login_item.dart';
 import 'settings.dart';
@@ -38,10 +39,7 @@ Future<void> desktopMain() async {
   // An announcement left behind by a copy that crashed would keep telling
   // the phone about a Mac that isn't listening.
   try {
-    await Process.run('/usr/bin/pkill', [
-      '-f',
-      'dns-sd -R $kServiceName $kServiceType',
-    ]);
+    await Process.run('/usr/bin/pkill', ['-f', 'dns-sd -R .* $kServiceType']);
   } on ProcessException {
     // Nothing to clean up with.
   }
@@ -56,6 +54,7 @@ Future<void> desktopMain() async {
       defaultName: shell.deviceName,
     ),
     shell: shell,
+    announcer: DnsSdAnnouncer(log: log),
     loginItem: LoginItem(
       launchAgentsDir: Directory('$home/Library/LaunchAgents'),
       appPath: appBundlePath(),

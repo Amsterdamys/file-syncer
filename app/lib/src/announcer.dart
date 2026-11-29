@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bonsoir/bonsoir.dart';
+import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_receiver/screensync_receiver.dart';
+
+/// Makes this device findable by the others on the Wi-Fi.
+///
+/// One of the two seams between "reaching a device" and everything else;
+/// the other is `browse` in `finder.dart`.
+abstract class Announcer {
+  /// Announces this device as [me] on [port]; an announcement that is
+  /// already running is replaced. [onState] gets `true` once the device is
+  /// findable and `false` when it stops being so.
+  Future<void> start({
+    required Peer me,
+    required int port,
+    required void Function(bool findable) onState,
+  });
+
+  /// Ends the announcement, if one is running.
+  Future<void> stop();
+}
+
+/// Announces through a `dns-sd` child process (macOS). The child is started
+/// again every [retryEvery] for as long as it keeps ending.
+class DnsSdAnnouncer implements Announcer {
+  DnsSdAnnouncer({
+    this.run = advertise,
+    this.retryEvery = const Duration(seconds: 5),
+    this.log = print,
+  });
+
+  final Future<Process> Function({
+    required int port,
+    required String name,
+    Map<String, String> txt,
+  })
+  run;
+  final Duration retryEvery;
+  final void Function(String line) log;
+
+  Process? _child;
+  Timer? _retry;
+
+  /// Counts announcements, so what an older one still reports is ignored.
+  int _current = 0;
+
+  @override
+  Future<void> start({
+    required Peer me,
+    required int port,
+    required void Function(bool findable) onState,
+  }) async {
+    // Stopping makes this announcement the current one; a stop that comes
+    // in while it is starting makes it an old one again.
+    final mine = _current + 1;
+    await stop();
+    if (mine != _current) return;
+    await _launch(mine, me, port, onState);
+  }
+
+  Future<void> _launch(
+    int mine,
+    Peer me,
+    int port,
+    void Function(bool findable) onState,
+  ) async {
+    void again() {
+      _retry = Timer(retryEvery, () => _launch(mine, me, port, onState));
+    }
+
+    final Process process;
+    try {
+      process = await run(
+        port: port,
+        name: me.id,
+        txt: {kNameKey: encodeName(me.name)},
+      );
+    } on ProcessException catch (e) {
+      if (mine != _current) return;
+      log('announce: ${e.message}');
+      onState(false);
+      again();
+      return;
+    }
+    if (mine != _current) {
+      process.kill();
+      return;
+    }
+    _child = process;
+    for (final output in [process.stdout, process.stderr]) {
+      output.transform(utf8.decoder).transform(const LineSplitter()).listen((
+        line,
+      ) {
+        if (mine != _current) return;
+        log('dns-sd: $line');
+        if (line.contains('Name now registered and active')) {
+          onState(true);
+        } else if (line.contains('failed')) {
+          onState(false);
+        }
+      }, onError: (Object _) {});
+    }
+    unawaited(
+      process.exitCode.then((code) {
+        if (mine != _current) return;
+        _child = null;
+        log('announce: dns-sd exited with code $code');
+        onState(false);
+        again();
+      }),
+    );
+  }
+
+  @override
+  Future<void> stop() async {
+    _current++;
+    _retry?.cancel();
+    _retry = null;
+    _child?.kill();
+    _child = null;
+  }
+}
+
+/// Announces through the system's own Bonjour service, with the `bonsoir`
+/// plugin (Android, and any system without `dns-sd`).
+class BonsoirAnnouncer implements Announcer {
+  BonsoirBroadcast? _broadcast;
+  StreamSubscription<BonsoirBroadcastEvent>? _events;
+  int _current = 0;
+
+  @override
+  Future<void> start({
+    required Peer me,
+    required int port,
+    required void Function(bool findable) onState,
+  }) async {
+    final mine = _current + 1;
+    await stop();
+    if (mine != _current) return;
+    try {
+      final broadcast = BonsoirBroadcast(
+        service: BonsoirService.ignoreNorms(
+          name: me.id,
+          type: kServiceType,
+          port: port,
+          attributes: {kNameKey: encodeName(me.name)},
+        ),
+      );
+      await broadcast.initialize();
+      if (mine != _current) return;
+      _broadcast = broadcast;
+      _events = broadcast.eventStream?.listen((event) {
+        if (mine != _current) return;
+        switch (event) {
+          case BonsoirBroadcastStartedEvent():
+            onState(true);
+          case BonsoirBroadcastStoppedEvent():
+            onState(false);
+          default:
+            break;
+        }
+      }, onError: (Object _) => onState(false));
+      await broadcast.start();
+    } catch (_) {
+      if (mine == _current) onState(false);
+    }
+  }
+
+  @override
+  Future<void> stop() async {
+    _current++;
+    await _events?.cancel();
+    _events = null;
+    final broadcast = _broadcast;
+    _broadcast = null;
+    try {
+      await broadcast?.stop();
+    } catch (_) {
+      // Already stopped or never started.
+    }
+  }
+}

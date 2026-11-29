@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:screensync/src/announcer.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements Shell {
@@ -124,16 +126,60 @@ class FakeProcess implements Process {
   IOSink get stdin => throw UnimplementedError();
 }
 
-/// Hands out a new [FakeProcess] per announcement and remembers the ports.
-class FakeAnnouncer {
+/// Stands in for `dns-sd`: hands out a new [FakeProcess] per announcement
+/// and remembers what was announced.
+class FakeDnsSd {
   final started = <FakeProcess>[];
-  final ports = <int>[];
+  final calls = <({int port, String name, Map<String, String> txt})>[];
 
-  Future<Process> call({required int port}) async {
-    ports.add(port);
+  /// When set, starting dns-sd fails this many times first.
+  int failures = 0;
+
+  /// When set, dns-sd doesn't come up until this completes.
+  Completer<void>? hold;
+
+  Future<Process> call({
+    required int port,
+    required String name,
+    Map<String, String> txt = const {},
+  }) async {
+    calls.add((port: port, name: name, txt: txt));
+    await hold?.future;
+    if (failures > 0) {
+      failures--;
+      throw const ProcessException('/usr/bin/dns-sd', [], 'not there');
+    }
     final p = FakeProcess();
     started.add(p);
     return p;
+  }
+}
+
+/// An [Announcer] that only remembers what it was asked, and lets a test
+/// say whether the device is findable.
+class FakeAnnouncer implements Announcer {
+  final starts = <(Peer, int)>[];
+  int stops = 0;
+  void Function(bool findable)? _onState;
+
+  bool get running => _onState != null;
+
+  void say(bool findable) => _onState?.call(findable);
+
+  @override
+  Future<void> start({
+    required Peer me,
+    required int port,
+    required void Function(bool findable) onState,
+  }) async {
+    starts.add((me, port));
+    _onState = onState;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    _onState = null;
   }
 }
 
