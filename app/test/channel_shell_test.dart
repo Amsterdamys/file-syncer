@@ -1,3 +1,4 @@
+import 'package:screensync/src/l10n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/shell.dart';
@@ -27,13 +28,17 @@ void main() {
     () async {
       answer = '/Users/me/Pictures';
       expect(
-        await shell.chooseFolder('/Users/me/Documents'),
+        await shell.chooseFolder('/Users/me/Documents', en),
         '/Users/me/Pictures',
       );
       expect(calls.single.method, 'chooseFolder');
-      expect(calls.single.arguments, {'current': '/Users/me/Documents'});
+      expect(calls.single.arguments, {
+        'current': '/Users/me/Documents',
+        'prompt': 'Choose',
+        'message': 'Choose where received files are saved',
+      });
       answer = null;
-      expect(await shell.chooseFolder('/x'), isNull);
+      expect(await shell.chooseFolder('/x', en), isNull);
     },
   );
 
@@ -48,15 +53,17 @@ void main() {
 
   test('ask sends the question\'s text; returns the answer', () async {
     answer = true;
-    expect(await shell.ask('Phone wants to send 3 files (4.2 MB)'), isTrue);
+    expect(await shell.ask('Phone wants to send 3 files (4.2 MB)', en), isTrue);
     expect(calls.single.method, 'ask');
     expect(calls.single.arguments, {
       'text': 'Phone wants to send 3 files (4.2 MB)',
+      'save': 'Save',
+      'decline': 'Decline',
     });
     answer = false;
-    expect(await shell.ask('Phone wants to send a text'), isFalse);
+    expect(await shell.ask('Phone wants to send a text', en), isFalse);
     answer = null;
-    expect(await shell.ask('x'), isFalse);
+    expect(await shell.ask('x', en), isFalse);
   });
 
   test('copyText sends the text', () async {
@@ -67,7 +74,7 @@ void main() {
 
   test('ask without an answer from macOS counts as Decline', () async {
     answer = null;
-    expect(await shell.ask('Phone wants to send a text'), isFalse);
+    expect(await shell.ask('Phone wants to send a text', en), isFalse);
   });
 
   test('closeAsk', () async {
@@ -119,8 +126,12 @@ void main() {
   test('chooseFiles turns paths into picked files that are not '
       'temporary', () async {
     answer = ['/Users/me/a.pdf', '/Users/me/b c.png'];
-    final picked = await shell.chooseFiles();
+    final picked = await shell.chooseFiles(en);
     expect(calls.single.method, 'chooseFiles');
+    expect(calls.single.arguments, {
+      'prompt': 'Send',
+      'message': 'Choose the files to send',
+    });
     expect(picked.map((f) => (f.file.path, f.temporary)), [
       ('/Users/me/a.pdf', false),
       ('/Users/me/b c.png', false),
@@ -129,28 +140,63 @@ void main() {
 
   test('chooseFiles cancelled → no files', () async {
     answer = <String>[];
-    expect(await shell.chooseFiles(), isEmpty);
+    expect(await shell.chooseFiles(en), isEmpty);
     answer = null;
-    expect(await shell.chooseFiles(), isEmpty);
+    expect(await shell.chooseFiles(en), isEmpty);
   });
 
   test('showText sends the title and the text; returns what was '
       'clicked', () async {
     answer = 'copy';
     expect(
-      await shell.showText(from: 'Xiaomi 11T Pro', text: 'Buy milk'),
+      await shell.showText(from: 'Xiaomi 11T Pro', text: 'Buy milk', s: en),
       TextAction.copy,
     );
     expect(calls.single.method, 'showText');
     expect(calls.single.arguments, {
       'title': 'Text from Xiaomi 11T Pro',
       'text': 'Buy milk',
+      'copy': 'Copy',
+      'save': 'Save as file',
+      'close': 'Close',
     });
     answer = 'save';
-    expect(await shell.showText(from: 'P', text: 't'), TextAction.save);
+    expect(await shell.showText(from: 'P', text: 't', s: en), TextAction.save);
     answer = 'close';
-    expect(await shell.showText(from: 'P', text: 't'), TextAction.close);
+    expect(await shell.showText(from: 'P', text: 't', s: en), TextAction.close);
     answer = null;
-    expect(await shell.showText(from: 'P', text: 't'), TextAction.close);
+    expect(await shell.showText(from: 'P', text: 't', s: en), TextAction.close);
+  });
+
+  test('the labels go to macOS in the language asked for', () async {
+    answer = true;
+    await shell.ask('Вопрос', ru);
+    expect(calls.last.arguments, {
+      'text': 'Вопрос',
+      'save': 'Сохранить',
+      'decline': 'Отклонить',
+    });
+    answer = 'close';
+    await shell.showText(from: 'Mac', text: 't', s: sr);
+    expect(calls.last.arguments, {
+      'title': 'Tekst od Mac',
+      'text': 't',
+      'copy': 'Kopiraj',
+      'save': 'Sačuvaj kao fajl',
+      'close': 'Zatvori',
+    });
+    answer = null;
+    await shell.chooseFolder('/x', ru);
+    expect((calls.last.arguments as Map)['prompt'], 'Выбрать');
+  });
+
+  test('setMenu sends the menu\'s three lines', () async {
+    await shell.setMenu(ru);
+    expect(calls.single.method, 'setMenu');
+    expect(calls.single.arguments, {
+      'open': 'Открыть File Syncer',
+      'showFolder': 'Показать папку',
+      'quit': 'Завершить',
+    });
   });
 }

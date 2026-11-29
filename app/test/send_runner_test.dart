@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -103,6 +105,7 @@ void main() {
   SendRunner runnerFor(FakeNet net, {Future<bool> Function()? vpnOn}) =>
       SendRunner(
         me: () => me,
+        strings: () => en,
         find: net.find,
         offer: net.offer,
         check: net.check,
@@ -136,7 +139,7 @@ void main() {
       outcomes: [saved, saved],
     );
     final result = await run(net, ['a.pdf', 'b.pdf']);
-    expect(result.message, 'Sent 2');
+    expect(result.message(en), 'Sent 2');
     expect(net.finds, ['mac1']);
     expect(net.asked.single, (OfferKind.files, me, 'mac1'));
     expect(net.offerCalls.single.$1, here);
@@ -155,7 +158,7 @@ void main() {
   test('falls back to the last address', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final result = await run(net, ['a.pdf']);
-    expect(result.message, 'Sent 1');
+    expect(result.message(en), 'Sent 1');
     expect(net.offerCalls.single.$1, before);
     expect(net.offerCalls.single.$4, const Duration(seconds: 5));
     expect(reached, [before]);
@@ -177,7 +180,7 @@ void main() {
       'a.pdf',
     ], to: const SavedDevice(id: 'mac1', name: 'Mac'));
     expect(result.end, SendEnd.notFound);
-    expect(result.message, notFound);
+    expect(result.message(en), notFound);
     expect(net.offerCalls, isEmpty);
   });
 
@@ -186,7 +189,7 @@ void main() {
       offers: {before: const OfferReply(OfferState.accepted, 'r9', stranger)},
     );
     final result = await run(net, ['a.pdf']);
-    expect(result.message, notFound);
+    expect(result.message(en), notFound);
     expect(net.uploads, isEmpty);
     expect(reached, isEmpty);
     expect(savedNames, isEmpty);
@@ -203,7 +206,7 @@ void main() {
       outcomes: [saved],
     );
     final result = await run(net, ['a.pdf']);
-    expect(result.message, 'Sent 1');
+    expect(result.message(en), 'Sent 1');
     expect(net.uploads.single.$1, before);
     expect(reached, [before]);
   });
@@ -212,7 +215,7 @@ void main() {
     final net = FakeNet(
       offers: {before: const OfferReply(OfferState.other, null, macPeer)},
     );
-    expect((await run(net, ['a.pdf'])).message, notFound);
+    expect((await run(net, ['a.pdf'])).message(en), notFound);
     expect(net.uploads, isEmpty);
   });
 
@@ -222,7 +225,7 @@ void main() {
     );
     final result = await run(net, ['a.pdf']);
     expect(result.end, SendEnd.busy);
-    expect(result.message, 'Mac is busy. Try again in a moment.');
+    expect(result.message(en), 'Mac is busy. Try again in a moment.');
     expect(net.uploads, isEmpty);
   });
 
@@ -230,7 +233,7 @@ void main() {
     final net = FakeNet(
       offers: {before: const OfferReply(OfferState.declined, 'r1', macPeer)},
     );
-    expect((await run(net, ['a.pdf'])).message, 'Declined on Mac');
+    expect((await run(net, ['a.pdf'])).message(en), 'Declined on Mac');
   });
 
   test('asking, then accepted: waits, then sends', () async {
@@ -240,7 +243,7 @@ void main() {
       outcomes: [saved],
     );
     final result = await run(net, ['a.pdf']);
-    expect(result.message, 'Sent 1');
+    expect(result.message(en), 'Sent 1');
     expect(statuses, [
       'Looking for Mac…',
       'Waiting for an answer on Mac…',
@@ -253,7 +256,7 @@ void main() {
       offers: {before: asking},
       checks: [OfferState.declined],
     );
-    expect((await run(net, ['a.pdf'])).message, 'Declined on Mac');
+    expect((await run(net, ['a.pdf'])).message(en), 'Declined on Mac');
   });
 
   test('no answer after askWait → "No answer from Mac", done is '
@@ -261,27 +264,27 @@ void main() {
     final net = FakeNet(offers: {before: asking});
     final result = await run(net, ['a.pdf']);
     expect(result.end, SendEnd.noAnswer);
-    expect(result.message, 'No answer from Mac');
+    expect(result.message(en), 'No answer from Mac');
     expect(net.doneCalls, [(before, 'r1')]);
     expect(net.uploads, isEmpty);
   });
 
   test('the request gone while waiting → no answer', () async {
     final net = FakeNet(offers: {before: asking}, checks: [OfferState.gone]);
-    expect((await run(net, ['a.pdf'])).message, 'No answer from Mac');
+    expect((await run(net, ['a.pdf'])).message(en), 'No answer from Mac');
   });
 
   test('unavailable → "Mac can\'t save files"', () async {
     final net = FakeNet(
       offers: {before: const OfferReply(OfferState.unavailable, null, macPeer)},
     );
-    expect((await run(net, ['a.pdf'])).message, "Mac can't save files");
+    expect((await run(net, ['a.pdf'])).message(en), "Mac can't save files");
   });
 
   test('not found with a VPN → the VPN message', () async {
     final result = await run(FakeNet(), ['a.pdf'], vpnOn: () async => true);
     expect(
-      result.message,
+      result.message(en),
       'Mac not found. A VPN is on and may be hiding it. Turn it off, or '
       "exclude this app in the VPN's settings.",
     );
@@ -291,7 +294,7 @@ void main() {
     final result = await run(FakeNet(), [
       'a.pdf',
     ], vpnOn: () async => throw StateError('no interfaces'));
-    expect(result.message, notFound);
+    expect(result.message(en), notFound);
   });
 
   test('"Sent 4, failed 1"; onSaved is called only for saved files', () async {
@@ -300,7 +303,7 @@ void main() {
       outcomes: [saved, saved, failed, saved, saved],
     );
     final result = await run(net, ['a', 'b', 'c', 'd', 'e']);
-    expect(result.message, 'Sent 4, failed 1');
+    expect(result.message(en), 'Sent 4, failed 1');
     expect(savedNames, ['a', 'b', 'd', 'e']);
   });
 
@@ -309,7 +312,7 @@ void main() {
     final result = await run(net, [
       'Text 2026-11-29 12.30.05.txt',
     ], kind: OfferKind.text);
-    expect(result.message, 'Text sent');
+    expect(result.message(en), 'Text sent');
     expect(statuses.last, 'Sending text…');
     expect(net.asked.single.$1, OfferKind.text);
   });
@@ -318,7 +321,7 @@ void main() {
     for (final outcome in [failed, networkError]) {
       final net = FakeNet(offers: {before: yes}, outcomes: [outcome]);
       final result = await run(net, ['t.txt'], kind: OfferKind.text);
-      expect(result.message, 'Text not sent');
+      expect(result.message(en), 'Text not sent');
     }
   });
 
@@ -330,7 +333,7 @@ void main() {
     );
     final result = await run(net, ['a', 'b', 'c', 'd', 'e']);
     expect(result.end, SendEnd.connectionLost);
-    expect(result.message, 'Sent 2 of 5, stopped: connection lost');
+    expect(result.message(en), 'Sent 2 of 5, stopped: connection lost');
     expect(net.uploads, hasLength(3));
     expect(net.doneCalls, [(before, 'r1')]);
     expect(savedNames, ['a', 'b']);
@@ -339,7 +342,7 @@ void main() {
   test('sync with no files → "Nothing to sync", nothing is called', () async {
     final net = FakeNet(found: here, offers: {here: yes});
     final result = await run(net, [], kind: OfferKind.sync);
-    expect(result.message, 'Nothing to sync');
+    expect(result.message(en), 'Nothing to sync');
     expect(net.finds, isEmpty);
     expect(statuses, isEmpty);
   });
@@ -351,13 +354,14 @@ void main() {
     final result = await runnerFor(net)
         .run(list, kind: OfferKind.files, target: target);
     expect(net.offerCalls.single.$3, 3);
-    expect(result.message, 'Sent 1, failed 1');
+    expect(result.message(en), 'Sent 1, failed 1');
   });
 
   test('a search that never ends is cut off', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
       me: () => me,
+      strings: () => en,
       find: (_) => Completer<Uri?>().future,
       offer: net.offer,
       check: net.check,
@@ -368,13 +372,14 @@ void main() {
     final result = await runner
         .run(files(['a.pdf']), kind: OfferKind.files, target: target)
         .timeout(const Duration(seconds: 2));
-    expect(result.message, 'Sent 1');
+    expect(result.message(en), 'Sent 1');
   });
 
   test('a search that fails is the same as finding nothing', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
       me: () => me,
+      strings: () => en,
       find: (_) async => throw StateError('no Wi-Fi'),
       offer: net.offer,
       check: net.check,
@@ -386,13 +391,13 @@ void main() {
       kind: OfferKind.files,
       target: target,
     );
-    expect(result.message, 'Sent 1');
+    expect(result.message(en), 'Sent 1');
   });
 
   test('status lines and results carry the device\'s name', () async {
     const pc = SavedDevice(id: 'pc2', name: "Eugene's PC");
     final result = await run(FakeNet(), ['a.pdf'], to: pc);
     expect(statuses, ["Looking for Eugene's PC…"]);
-    expect(result.message, startsWith("Eugene's PC not found."));
+    expect(result.message(en), startsWith("Eugene's PC not found."));
   });
 }

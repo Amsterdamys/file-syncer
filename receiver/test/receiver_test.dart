@@ -430,17 +430,18 @@ void main() {
     });
 
     test(
-      'removes only its own stale *.screensync.part files on start',
+      'removes only its own stale *.screensync.part files after start',
       () async {
         final other = Directory('${tmp.path}/other')..createSync();
-        File('${other.path}/old.jpg.screensync.part').writeAsStringSync('half');
+        final stale = File('${other.path}/old.jpg.screensync.part')
+          ..writeAsStringSync('half')
+          ..setLastModifiedSync(
+            DateTime.now().subtract(const Duration(hours: 1)),
+          );
         File('${other.path}/download.part').writeAsStringSync('someone else');
         File('${other.path}/keep.jpg').writeAsStringSync('whole');
         await startWith(() => other, address: InternetAddress.loopbackIPv4);
-        expect(
-          File('${other.path}/old.jpg.screensync.part').existsSync(),
-          isFalse,
-        );
+        await eventually(() => !stale.existsSync());
         expect(
           File('${other.path}/download.part').readAsStringSync(),
           'someone else',
@@ -448,6 +449,43 @@ void main() {
         expect(File('${other.path}/keep.jpg').readAsStringSync(), 'whole');
       },
     );
+
+    test('start does not wait for the look through the folder: one that is '
+        'slow to open (macOS asking for permission) holds up neither '
+        'listening nor a request', () async {
+      final held = _HeldDirectory(Directory('${tmp.path}/held')..createSync());
+      final stale = File('${held.path}/old.jpg.screensync.part')
+        ..writeAsStringSync('half')
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        );
+      final r = await startWith(
+        () => held,
+        address: InternetAddress.loopbackIPv4,
+      ).timeout(const Duration(seconds: 2));
+      final (status, json) = await Wire(r.port).offer(1, 5, kind: 'text');
+      expect(status, 200);
+      expect(json!['state'], 'accepted');
+      expect(stale.existsSync(), isTrue);
+      held.release();
+      await eventually(() => !stale.existsSync());
+    });
+
+    test('a file that started arriving after start is not taken for a '
+        'leftover', () async {
+      final held = _HeldDirectory(Directory('${tmp.path}/held')..createSync());
+      final stale = File('${held.path}/old.jpg.screensync.part')
+        ..writeAsStringSync('half')
+        ..setLastModifiedSync(
+          DateTime.now().subtract(const Duration(hours: 1)),
+        );
+      await startWith(() => held, address: InternetAddress.loopbackIPv4);
+      final arriving = File('${held.path}/new.jpg.screensync.part')
+        ..writeAsStringSync('arriving');
+      held.release();
+      await eventually(() => !stale.existsSync());
+      expect(arriving.existsSync(), isTrue);
+    });
 
     test('listens on IPv4 and IPv6 by default', () async {
       final both = await startWith(() => dest);
@@ -491,4 +529,50 @@ void main() {
       },
     );
   });
+}
+
+/// A folder whose contents can't be listed until [release]: what a folder
+/// macOS is still asking the user about looks like to a program. Listing
+/// it the blocking way is a mistake the test must notice.
+class _HeldDirectory implements Directory {
+  _HeldDirectory(this._real);
+
+  final Directory _real;
+  final _released = Completer<void>();
+
+  void release() => _released.complete();
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Uri get uri => _real.uri;
+
+  @override
+  bool existsSync() => _real.existsSync();
+
+  @override
+  Future<bool> exists() => _real.exists();
+
+  @override
+  void createSync({bool recursive = false}) =>
+      _real.createSync(recursive: recursive);
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => throw StateError('the folder was listed in a way that blocks');
+
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) async* {
+    await _released.future;
+    yield* _real.list(recursive: recursive, followLinks: followLinks);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

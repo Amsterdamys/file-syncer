@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-import 'text.dart';
+import 'l10n.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
@@ -31,11 +31,12 @@ abstract class Shell {
   Future<String> deviceName();
 
   /// Shows the folder chooser, starting at [current]; `null` when cancelled.
-  Future<String?> chooseFolder(String current);
+  /// Like every call that shows words, it gets the language to show, [s].
+  Future<String?> chooseFolder(String current, Strings s);
 
   /// Lets the user pick the files to send, any number of them; empty when
   /// cancelled.
-  Future<List<PickedFile>> chooseFiles();
+  Future<List<PickedFile>> chooseFiles(Strings s);
 
   /// Opens [folder] in Finder with [names] selected; with no names, just
   /// opens the folder.
@@ -43,7 +44,7 @@ abstract class Shell {
 
   /// Puts [question] ("… wants to send 3 files") to the user. `true` is
   /// Save; `false` is Decline, or the question was closed with [closeAsk].
-  Future<bool> ask(String question);
+  Future<bool> ask(String question, Strings s);
 
   /// Closes the pop-up, if it is open.
   Future<void> closeAsk();
@@ -64,10 +65,18 @@ abstract class Shell {
   /// Shows a [text] that arrived from the device named [from], with the
   /// buttons Copy, Save as file and Close; completes with the one clicked,
   /// which also closes the window.
-  Future<TextAction> showText({required String from, required String text});
+  Future<TextAction> showText({
+    required String from,
+    required String text,
+    required Strings s,
+  });
 
   /// Puts [text] on the clipboard.
   Future<void> copyText(String text);
+
+  /// Puts the menu bar menu into the language [s]; nothing on a device
+  /// without one.
+  Future<void> setMenu(Strings s);
 
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
@@ -102,12 +111,26 @@ class ChannelShell implements Shell {
   }
 
   @override
-  Future<String?> chooseFolder(String current) =>
-      _channel.invokeMethod<String>('chooseFolder', {'current': current});
+  Future<String?> chooseFolder(String current, Strings s) =>
+      _channel.invokeMethod<String>('chooseFolder', {
+        'current': current,
+        'prompt': s.chooseFolderPrompt,
+        'message': s.chooseFolderMessage,
+      });
 
   @override
-  Future<List<PickedFile>> chooseFiles() async {
-    final paths = await _channel.invokeListMethod<String>('chooseFiles');
+  Future<void> setMenu(Strings s) => _channel.invokeMethod<void>('setMenu', {
+    'open': s.menuOpen,
+    'showFolder': s.menuShowFolder,
+    'quit': s.menuQuit,
+  });
+
+  @override
+  Future<List<PickedFile>> chooseFiles(Strings s) async {
+    final paths = await _channel.invokeListMethod<String>('chooseFiles', {
+      'prompt': s.chooseFilesPrompt,
+      'message': s.chooseFilesMessage,
+    });
     return [
       for (final path in paths ?? const <String>[]) PickedFile(File(path)),
     ];
@@ -118,17 +141,26 @@ class ChannelShell implements Shell {
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
   @override
-  Future<bool> ask(String question) async =>
-      await _channel.invokeMethod<bool>('ask', {'text': question}) ?? false;
+  Future<bool> ask(String question, Strings s) async =>
+      await _channel.invokeMethod<bool>('ask', {
+        'text': question,
+        'save': s.save,
+        'decline': s.decline,
+      }) ??
+      false;
 
   @override
   Future<TextAction> showText({
     required String from,
     required String text,
+    required Strings s,
   }) async {
     final clicked = await _channel.invokeMethod<String>('showText', {
-      'title': textTitle(from),
+      'title': s.textTitle(from),
       'text': text,
+      'copy': s.copy,
+      'save': s.saveAsFile,
+      'close': s.close,
     });
     return TextAction.values.asNameMap()[clicked] ?? TextAction.close;
   }

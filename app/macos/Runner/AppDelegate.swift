@@ -5,6 +5,9 @@ import UserNotifications
 @main
 class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
   private var statusItem: NSStatusItem?
+  private var openItem: NSMenuItem?
+  private var showFolderItem: NSMenuItem?
+  private var quitItem: NSMenuItem?
   private var pendingShow: DispatchWorkItem?
   private var noWindowUntil = Date.distantPast
 
@@ -27,14 +30,24 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
     item.button?.image = image
     item.button?.toolTip = "File Syncer"
     let menu = NSMenu()
-    menu.addItem(withTitle: "Open File Syncer", action: #selector(openFromMenu), keyEquivalent: "")
-      .target = self
-    menu.addItem(withTitle: "Show folder", action: #selector(showFolderFromMenu), keyEquivalent: "")
-      .target = self
+    let open = menu.addItem(withTitle: "Open File Syncer", action: #selector(openFromMenu), keyEquivalent: "")
+    open.target = self
+    let showFolder = menu.addItem(withTitle: "Show folder", action: #selector(showFolderFromMenu), keyEquivalent: "")
+    showFolder.target = self
     menu.addItem(.separator())
-    menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    let quit = menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     item.menu = menu
     statusItem = item
+    openItem = open
+    showFolderItem = showFolder
+    quitItem = quit
+  }
+
+  /// Puts the menu bar menu into the app's language.
+  func setMenu(open: String, showFolder: String, quit: String) {
+    openItem?.title = open
+    showFolderItem?.title = showFolder
+    quitItem?.title = quit
   }
 
   /// Quitting must take the Bonjour announcement along: `dns-sd` is a child

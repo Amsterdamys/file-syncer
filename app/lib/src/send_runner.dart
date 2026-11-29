@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
 
+import 'l10n.dart';
 import 'peer_client.dart';
 import 'settings.dart';
 
@@ -37,31 +38,23 @@ class SendResult {
   /// A VPN was on when the device couldn't be found.
   final bool vpn;
 
-  /// The status line that tells the user how it went.
-  String get message {
+  /// The status line that tells the user how it went, in the language [s].
+  String message(Strings s) {
     if (total == 0) {
-      return kind == OfferKind.sync ? 'Nothing to sync' : 'Nothing to send';
+      return kind == OfferKind.sync ? s.nothingToSync : s.nothingToSend;
     }
     final text = kind == OfferKind.text;
     return switch (end) {
-      SendEnd.notFound =>
-        vpn
-            ? '$target not found. A VPN is on and may be hiding it. Turn it '
-                  "off, or exclude this app in the VPN's settings."
-            : '$target not found. Make sure both devices are on the same '
-                  'Wi-Fi, and that File Syncer is open there.',
-      SendEnd.declined => 'Declined on $target',
-      SendEnd.noAnswer => 'No answer from $target',
-      SendEnd.cantSave => "$target can't save files",
-      SendEnd.busy => '$target is busy. Try again in a moment.',
-      SendEnd.connectionLost =>
-        text
-            ? 'Text not sent'
-            : 'Sent $sent of $total, stopped: connection lost',
+      SendEnd.notFound => vpn ? s.notFoundVpn(target) : s.notFound(target),
+      SendEnd.declined => s.declined(target),
+      SendEnd.noAnswer => s.noAnswer(target),
+      SendEnd.cantSave => s.cantSaveThere(target),
+      SendEnd.busy => s.busy(target),
+      SendEnd.connectionLost => text ? s.textNotSent : s.stopped(sent, total),
       SendEnd.done =>
         text
-            ? (sent == total ? 'Text sent' : 'Text not sent')
-            : (failed == 0 ? 'Sent $sent' : 'Sent $sent, failed $failed'),
+            ? (sent == total ? s.textSent : s.textNotSent)
+            : (failed == 0 ? s.sent(sent) : s.sentFailed(sent, failed)),
     };
   }
 }
@@ -74,6 +67,7 @@ class SendResult {
 class SendRunner {
   SendRunner({
     required this.me,
+    required this.strings,
     required this.find,
     required this.offer,
     required this.check,
@@ -88,6 +82,9 @@ class SendRunner {
   /// This device as it is now (its name can change), named in every
   /// request.
   final Peer Function() me;
+
+  /// The language of the lines handed to `onStatus`, as it is now.
+  final Strings Function() strings;
 
   /// Where the device with this id answers right now, or `null`.
   final Future<Uri?> Function(String id) find;
@@ -158,7 +155,7 @@ class SendRunner {
 
     if (total == 0) return result(SendEnd.done);
 
-    onStatus?.call('Looking for ${target.name}…');
+    onStatus?.call(strings().looking(target.name));
     Uri? found;
     try {
       // Awaited in a function of its own, so the time limit is put on a
@@ -215,7 +212,7 @@ class SendRunner {
     var state = reply.state;
     final id = reply.id;
     if (state == OfferState.asking && id != null) {
-      onStatus?.call('Waiting for an answer on ${target.name}…');
+      onStatus?.call(strings().waiting(target.name));
       final waited = Stopwatch()..start();
       while (state == OfferState.asking) {
         if (waited.elapsed >= askWait) {
@@ -248,8 +245,8 @@ class SendRunner {
     for (var i = 0; i < total; i++) {
       onStatus?.call(
         kind == OfferKind.text
-            ? 'Sending text…'
-            : 'Sending ${i + 1} of $total…',
+            ? strings().sendingText
+            : strings().sendingOf(i + 1, total),
       );
       switch (await upload(base, files[i], id)) {
         case UploadOutcome.saved:

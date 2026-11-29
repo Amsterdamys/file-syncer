@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   bonsoir: ^7.1.6
   path_provider: ^2.1.6
   permission_handler: ^12.0.3

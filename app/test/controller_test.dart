@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:screensync/src/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/login_item.dart';
@@ -20,6 +21,7 @@ void main() {
   late FakeAnnouncer announcer;
   late DateTime clock;
   late List<bool> awake;
+  late List<String> system;
   AppController? controller;
 
   AppController build({int port = 0}) => controller = AppController(
@@ -31,6 +33,7 @@ void main() {
     address: InternetAddress.loopbackIPv4,
     announcer: announcer,
     keepAwake: awake.add,
+    systemLanguages: () => system,
     now: () => clock,
     log: (_) {},
     retryEvery: const Duration(milliseconds: 100),
@@ -59,6 +62,7 @@ void main() {
     shell = FakeShell();
     announcer = FakeAnnouncer();
     awake = [];
+    system = ['en'];
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -430,30 +434,6 @@ void main() {
     expect(announcer.stops, greaterThan(0));
     expect(announcer.running, isFalse);
     await expectLater(phone.offer(1, 10), throwsA(isA<SocketException>()));
-  });
-
-  test('sizeText', () {
-    expect(AppController.sizeText(4200000), '4.2 MB');
-    expect(AppController.sizeText(400000), '0.4 MB');
-    expect(AppController.sizeText(1272877), '1.3 MB');
-    expect(AppController.sizeText(1000), '0.1 MB');
-    expect(AppController.sizeText(0), '0.0 MB');
-  });
-
-  test('whenText', () {
-    final now = DateTime(2026, 11, 28, 18, 0);
-    expect(
-      AppController.whenText(DateTime(2026, 11, 28, 14, 9), now),
-      'today 14:09',
-    );
-    expect(
-      AppController.whenText(DateTime(2026, 11, 26, 9, 5), now),
-      '26 Nov 09:05',
-    );
-    expect(
-      AppController.whenText(DateTime(2026, 1, 3, 23, 59), now),
-      '3 Jan 23:59',
-    );
   });
 
   test('a new device gets an id and the system\'s name', () async {
@@ -870,8 +850,7 @@ void main() {
       token: 't0k',
       port: 0,
       address: InternetAddress.loopbackIPv4,
-      notFindable:
-          "Other devices can't find this phone. Check that Wi-Fi is on.",
+      notFindable: (s) => s.phoneNotFindable,
       log: (_) {},
     );
     await c.start();
@@ -880,5 +859,88 @@ void main() {
       c.status,
       "Other devices can't find this phone. Check that Wi-Fi is on.",
     );
+  });
+
+  group('language', () {
+    test('with no choice, the system\'s language is shown', () async {
+      system = ['ru', 'en'];
+      final (c, _) = await started();
+      expect(c.strings.lang, Lang.ru);
+      expect(c.status, 'Готов к работе.');
+    });
+
+    test('a system language the app doesn\'t have → English', () async {
+      system = ['de'];
+      final (c, _) = await started();
+      expect(c.status, 'Ready.');
+    });
+
+    test('a saved choice wins over the system', () async {
+      system = ['ru'];
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, language: 'sr'),
+      );
+      expect(c.status, 'Spremno.');
+    });
+
+    test('setLanguage changes it at once, saves it, tells the screen and '
+        'the menu', () async {
+      final (c, _) = await started();
+      var told = 0;
+      c.addListener(() => told++);
+      shell.menus.clear();
+      await c.setLanguage('ru');
+      expect(c.status, 'Готов к работе.');
+      expect(told, greaterThan(0));
+      expect(shell.menus, [Lang.ru]);
+      expect((await store.load()).language, 'ru');
+
+      system = ['sr'];
+      await c.setLanguage(null);
+      expect(c.status, 'Spremno.');
+      expect(shell.menus, [Lang.ru, Lang.sr]);
+      expect((await store.load()).language, isNull);
+    });
+
+    test('the menu is put into the language at start', () async {
+      system = ['ru'];
+      await started();
+      expect(shell.menus, [Lang.ru]);
+    });
+
+    test('the question is asked in the language', () async {
+      system = ['ru'];
+      final (_, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      await phone.offer(3, 4200000);
+      expect(shell.asks.single, 'Phone хочет отправить 3 файла (4,2 МБ)');
+      expect(shell.askedIn, [Lang.ru]);
+      shell.answer(false);
+    });
+
+    test('what arrived last is said in the language of now, not of '
+        'then', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 3))['id'] as String;
+      await phone.put('a.jpg', [1, 2, 3], id);
+      await phone.done(id);
+      await eventually(() => c.lastReceived != null);
+      expect(c.status, 'Ready. Last received: 1 file from Phone, today 14:09');
+      await c.setLanguage('ru');
+      expect(
+        c.status,
+        'Готов к работе. Последнее полученное: 1 файл от Phone, '
+        'сегодня 14:09',
+      );
+      expect(shell.notifications.single.title, 'File received from Phone');
+    });
+
+    test('a problem is said in the language', () async {
+      system = ['sr'];
+      final (c, _) = await started();
+      announcer.say(false);
+      expect(c.status, startsWith('Drugi uređaji ne vide ovaj Mac.'));
+    });
   });
 }

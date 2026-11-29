@@ -149,7 +149,9 @@ class Receiver {
     Duration pollTimeout = const Duration(seconds: 5),
     void Function(String line) log = print,
   }) async {
-    _removeStaleParts(folder());
+    // Not waited for: a folder the system is still asking the user about
+    // takes as long to open as the user takes to answer.
+    unawaited(_removeStaleParts(folder(), DateTime.now()));
     // anyIPv6 is dual-stack: it accepts IPv4 connections too.
     final server = await HttpServer.bind(
       address ?? InternetAddress.anyIPv6,
@@ -193,12 +195,24 @@ class Receiver {
     await _events.close();
   }
 
-  static void _removeStaleParts(Directory folder) {
+  /// Deletes what an earlier run left half-written. Files newer than
+  /// [started] belong to this run and stay.
+  static Future<void> _removeStaleParts(
+    Directory folder,
+    DateTime started,
+  ) async {
+    // A file's time may be kept to the second only.
+    final before = started.subtract(const Duration(seconds: 2));
     try {
-      if (!folder.existsSync()) return;
-      for (final entity in folder.listSync(followLinks: false)) {
-        if (entity is File && entity.path.endsWith(_partSuffix)) {
-          entity.deleteSync();
+      if (!await folder.exists()) return;
+      await for (final entity in folder.list(followLinks: false)) {
+        if (entity is! File || !entity.path.endsWith(_partSuffix)) continue;
+        try {
+          if ((await entity.lastModified()).isBefore(before)) {
+            await entity.delete();
+          }
+        } on FileSystemException {
+          // Gone already, or not ours to delete.
         }
       }
     } on FileSystemException {

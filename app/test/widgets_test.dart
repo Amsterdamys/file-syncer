@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -167,7 +169,8 @@ void main() {
         tester,
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => result = showSendText(context, initial: initial),
+            onPressed: () =>
+                result = showSendText(context, s: en, initial: initial),
             child: const Text('open'),
           ),
         ),
@@ -241,6 +244,54 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(await result, isNull);
+    });
+  });
+
+  group('LanguagePicker', () {
+    testWidgets('shows "System default" at first and offers the three '
+        'languages by their own names', (tester) async {
+      await pump(tester, LanguagePicker(app: app));
+      expect(find.text('System default'), findsOneWidget);
+      await tester.tap(find.byType(LanguagePicker));
+      await tester.pumpAndSettle();
+      for (final name in ['English', 'Русский', 'Srpski']) {
+        expect(find.text(name), findsWidgets, reason: name);
+      }
+    });
+
+    testWidgets('choosing a language sets it; the picker then shows it, and '
+        '"System default" is offered in that language', (tester) async {
+      await pump(tester, LanguagePicker(app: app));
+      await tester.tap(find.byType(LanguagePicker));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Русский').last);
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setLanguage ru']);
+      expect(find.text('Русский'), findsOneWidget);
+      await tester.tap(find.byType(LanguagePicker));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Как в системе').last);
+      await tester.pumpAndSettle();
+      expect(app.calls.last, 'setLanguage null');
+      expect(find.text('System default'), findsOneWidget);
+    });
+  });
+
+  group('LocalizedApp', () {
+    String cancelLabel(WidgetTester tester) =>
+        MaterialLocalizations.of(tester.element(find.text('home')))
+            .cancelButtonLabel;
+
+    testWidgets('Flutter\'s own words follow the language too', (tester) async {
+      await tester.pumpWidget(LocalizedApp(app: app, home: const Text('home')));
+      await tester.pumpAndSettle();
+      expect(cancelLabel(tester), 'Cancel');
+      await app.setLanguage('ru');
+      await tester.pumpAndSettle();
+      expect(cancelLabel(tester), 'Отмена');
+      await app.setLanguage('sr');
+      await tester.pumpAndSettle();
+      expect(cancelLabel(tester), 'Otkaži');
     });
   });
 }

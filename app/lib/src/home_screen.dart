@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
+import 'l10n.dart';
 import 'phone_settings.dart';
 import 'send_controller.dart';
 import 'widgets.dart';
@@ -68,13 +69,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _sendFiles() async {
-    final picked = await widget.app.shell.chooseFiles();
+    final picked = await widget.app.shell.chooseFiles(widget.app.strings);
     if (picked.isNotEmpty) await widget.send.sendFiles(picked);
   }
 
   Future<void> _sendText() async {
     final text = await showSendText(
       context,
+      s: widget.app.strings,
       initial: widget.send.unsentText ?? '',
     );
     if (text != null) await widget.send.sendText(text);
@@ -87,6 +89,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: widget.app,
+      builder: (context, _) => _screen(text, widget.app.strings),
+    );
+  }
+
+  Widget _screen(TextTheme text, Strings s) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('File Syncer'),
@@ -94,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           IconButton(
             onPressed: _openSettings,
             icon: const Icon(Icons.settings),
-            tooltip: 'Settings',
+            tooltip: s.settings,
           ),
         ],
       ),
@@ -107,11 +116,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Needs access to all files', style: text.titleMedium),
+                  Text(s.needsAccess, style: text.titleMedium),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _askAccess,
-                    child: const Text('Allow file access'),
+                    child: Text(s.allowAccess),
                   ),
                 ],
               ),
@@ -129,14 +138,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  static final ButtonStyle _sendStyle = FilledButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+  );
+
+  /// A button's label that is made smaller rather than broken in two when
+  /// a language's words are long.
+  static Widget _oneLine(String label) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(label, maxLines: 1, softWrap: false),
+  );
+
   Widget _content(TextTheme text) {
     final send = widget.send;
+    final s = widget.app.strings;
     final canSend = send.target != null && !send.running;
     final count = send.notSynced;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Send to', style: text.titleSmall),
+        Text(s.sendTo, style: text.titleSmall),
         const SizedBox(height: 8),
         SendToButton(send: send),
         const SizedBox(height: 12),
@@ -144,39 +165,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             Expanded(
               child: FilledButton.tonal(
+                style: _sendStyle,
                 onPressed: canSend ? _sendFiles : null,
-                child: const Text('Send files…'),
+                child: _oneLine(s.sendFiles),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.tonal(
+                style: _sendStyle,
                 onPressed: canSend ? _sendText : null,
-                child: const Text('Send text…'),
+                child: _oneLine(s.sendTextButton),
               ),
             ),
           ],
         ),
         const SizedBox(height: 36),
-        Text('Screenshots folder', style: text.titleSmall),
+        Text(s.screenshotsFolder, style: text.titleSmall),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                count == null ? 'Counting…' : '$count not synced',
+        // Side by side when they fit; in a language with longer words the
+        // button goes underneath.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              Text(
+                count == null ? s.counting : s.notSynced(count),
                 style: text.titleLarge,
               ),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(120, 52),
-                textStyle: text.titleMedium,
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(120, 52),
+                  textStyle: text.titleMedium,
+                ),
+                onPressed: canSend ? send.sync : null,
+                child: Text(s.sync),
               ),
-              onPressed: canSend ? send.sync : null,
-              child: const Text('Sync'),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 32),
         Text(statusOf(widget.app, send), style: text.bodyLarge),

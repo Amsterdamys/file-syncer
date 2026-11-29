@@ -33,6 +33,9 @@ inside the project still say `screensync`.
   **Close**. Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Send text…** box the
   next time you open it.
+- **Languages.** English, Russian and Serbian (Latin script). The app follows
+  the system's language; **Language** in the settings (the window on the Mac,
+  the gear on the phone) sets another one.
 - **The phone receives only while File Syncer is open on its screen.** With
   the app in the background the other devices don't see the phone.
 
@@ -86,7 +89,8 @@ inside the project still say `screensync`.
 
 ## What the status line means
 
-`X` stands for the name of the device you send to.
+`X` stands for the name of the device you send to. The lines are given here
+in English; `app/lib/src/l10n.dart` has every text in all three languages.
 
 | It says | What it means, and what to do |
 |---|---|

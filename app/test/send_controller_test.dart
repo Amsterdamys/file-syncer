@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -102,6 +104,7 @@ void main() {
       },
       runner: SendRunner(
         me: () => const Peer(id: 'me1', name: 'This phone'),
+        strings: () => en,
         find: (id) async =>
             onWifi.where((d) => d.peer.id == id).firstOrNull?.address,
         offer: peer.offer,
@@ -332,6 +335,17 @@ void main() {
       final long = 'a' * (1024 * 1024 + 1);
       await send.sendText(long);
       expect(send.unsentText, long);
+    });
+
+    test('how the last send went is said in the language of now', () async {
+      final send = await build();
+      await send.search();
+      await send.sendText('hello');
+      expect(send.lastSent!.$1, 'Text sent');
+      await app.setLanguage('ru');
+      expect(send.lastSent!.$1, 'Текст отправлен');
+      await app.setLanguage('sr');
+      expect(send.lastSent!.$1, 'Tekst je poslat');
     });
 
     test('blank text sends nothing', () async {

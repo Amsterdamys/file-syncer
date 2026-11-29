@@ -6,12 +6,12 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'finder.dart';
+import 'l10n.dart';
 import 'scanner.dart';
 import 'send_runner.dart';
 import 'sent_lists.dart';
 import 'settings.dart';
 import 'shell.dart';
-import 'text.dart';
 
 /// The sending side of a device: which devices are around, which one is
 /// chosen, and the three things that can be sent to it (picked files, a
@@ -57,7 +57,7 @@ class SendController extends ChangeNotifier {
   bool _running = false;
   String? _unsentText;
   String? _sending;
-  (String, DateTime)? _lastSent;
+  (String Function(Strings s), DateTime)? _lastSent;
   int? _notSynced;
   bool _disposed = false;
 
@@ -78,7 +78,10 @@ class SendController extends ChangeNotifier {
   String? get sending => _sending;
 
   /// How the last send ended, and when.
-  (String, DateTime)? get lastSent => _lastSent;
+  (String, DateTime)? get lastSent => switch (_lastSent) {
+    (final line, final at) => (line(app.strings), at),
+    null => null,
+  };
 
   /// How many screenshots the chosen device hasn't got yet; `null` on a
   /// device without Sync, and until counted.
@@ -171,12 +174,12 @@ class SendController extends ChangeNotifier {
     if (_running) return;
     if (target == null) return _noTarget();
     if (utf8.encode(text).length > kMaxTextBytes) {
-      return _ended('Text is too long to send');
+      return _ended((s) => s.textTooLong);
     }
     Directory? holder;
     try {
       holder = await tempDir.createTemp('text');
-      final file = File('${holder.path}/${textFileName(now())}');
+      final file = File('${holder.path}/${app.strings.textFileName(now())}');
       await file.writeAsString(text, flush: true);
       final result = await _send([file], OfferKind.text);
       if (result?.end == SendEnd.done && result?.sent == 1) {
@@ -184,7 +187,7 @@ class SendController extends ChangeNotifier {
         _changed();
       }
     } on FileSystemException {
-      _ended('Something went wrong. Try again.');
+      _ended((s) => s.wentWrong);
     } finally {
       try {
         await holder?.delete(recursive: true);
@@ -211,7 +214,7 @@ class SendController extends ChangeNotifier {
         onSaved: (file) => list.add(fileName(file)),
       );
     } on FileSystemException {
-      _ended("Can't read ${folder.path}");
+      _ended((s) => s.cantRead(folder.path));
     }
     await recount();
   }
@@ -237,9 +240,9 @@ class SendController extends ChangeNotifier {
     }
   }
 
-  void _noTarget() => _ended('Choose a device first');
+  void _noTarget() => _ended((s) => s.chooseDeviceFirst);
 
-  void _ended(String line) {
+  void _ended(String Function(Strings s) line) {
     _lastSent = (line, now());
     _changed();
   }
@@ -257,7 +260,7 @@ class SendController extends ChangeNotifier {
       return null;
     }
     _running = true;
-    _sending = 'Looking for ${chosen.name}…';
+    _sending = app.strings.looking(chosen.name);
     _changed();
     keepAwake?.call(true);
     try {
@@ -284,7 +287,7 @@ class SendController extends ChangeNotifier {
       return result;
     } catch (_) {
       // Whatever went wrong, the screen must not stay on a progress line.
-      _lastSent = ('Something went wrong. Try again.', now());
+      _lastSent = ((s) => s.wentWrong, now());
       return null;
     } finally {
       _running = false;

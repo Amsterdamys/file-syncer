@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/settings.dart';
@@ -96,6 +97,62 @@ void main() {
     await tester.ensureVisible(find.text('Sent 4'));
     await tester.pumpAndSettle();
     expect(find.text('Sent 4').hitTestable(), findsOneWidget);
+  });
+
+  for (final code in ['ru', 'sr']) {
+    testWidgets('in "$code" the screen is in that language and nothing '
+        'overflows, upright or sideways', (tester) async {
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      send.count = 325;
+      send.last = (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30));
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      for (final label in [
+        s.sendTo,
+        s.sendFiles,
+        s.sendTextButton,
+        s.screenshotsFolder,
+        s.notSynced(325),
+        s.sync,
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      // Each of the two send buttons keeps its label on one line.
+      for (final label in [s.sendFiles, s.sendTextButton]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(
+          paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              )
+              .map((box) => box.top)
+              .toSet(),
+          hasLength(1),
+          reason: label,
+        );
+      }
+      await pump(tester, size: const Size(800, 360));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the settings page offers the language', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+    expect(find.text('Language'), findsOneWidget);
+    await tester.tap(find.text('System default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Русский').last);
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setLanguage ru']);
+    expect(find.text('Настройки'), findsOneWidget);
+    expect(find.text('Язык'), findsOneWidget);
+    expect(find.text('Сначала спрашивать'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('"Counting…" until counted; "1 not synced"', (tester) async {

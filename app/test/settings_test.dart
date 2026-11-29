@@ -186,4 +186,35 @@ void main() {
   test('no target at first', () async {
     expect((await store.load()).target, isNull);
   });
+
+  test('no language at first: the system decides', () async {
+    expect((await store.load()).language, isNull);
+  });
+
+  test('a chosen language is saved and loaded', () async {
+    final s = (await store.load()).copyWith(language: 'ru');
+    await store.save(s);
+    expect((await store.load()).language, 'ru');
+    final json = jsonDecode(store.file.readAsStringSync()) as Map;
+    expect(json['language'], 'ru');
+  });
+
+  test('going back to the system\'s language removes the choice', () async {
+    final chosen = (await store.load()).copyWith(language: 'sr');
+    expect(chosen.copyWith(askFirst: true).language, 'sr');
+    final back = chosen.copyWith(language: null);
+    expect(back.language, isNull);
+    await store.save(back);
+    expect((await store.load()).language, isNull);
+    final json = jsonDecode(store.file.readAsStringSync()) as Map;
+    expect(json.containsKey('language'), isFalse);
+  });
+
+  test('a language that isn\'t text is no choice', () async {
+    store.file.parent.createSync(recursive: true);
+    store.file.writeAsStringSync(
+      jsonEncode({'id': 'a', 'name': 'b', 'language': 7}),
+    );
+    expect((await store.load()).language, isNull);
+  });
 }

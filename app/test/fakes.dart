@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -48,13 +50,13 @@ class FakeShell implements Shell {
   List<PickedFile> nextFiles = const [];
 
   @override
-  Future<List<PickedFile>> chooseFiles() async {
+  Future<List<PickedFile>> chooseFiles(Strings s) async {
     calls.add('chooseFiles');
     return nextFiles;
   }
 
   @override
-  Future<String?> chooseFolder(String current) async {
+  Future<String?> chooseFolder(String current, Strings s) async {
     calls.add('chooseFolder $current');
     return nextFolder;
   }
@@ -66,9 +68,10 @@ class FakeShell implements Shell {
   }
 
   @override
-  Future<bool> ask(String question) {
+  Future<bool> ask(String question, Strings s) {
     calls.add('ask');
     asks.add(question);
+    askedIn.add(s.lang);
     return (_ask = Completer<bool>()).future;
   }
 
@@ -82,11 +85,22 @@ class FakeShell implements Shell {
   void clickText(TextAction action) => _shown!.complete(action);
 
   @override
-  Future<TextAction> showText({required String from, required String text}) {
+  Future<TextAction> showText({
+    required String from,
+    required String text,
+    required Strings s,
+  }) {
     calls.add('showText');
     shownTexts.add((from: from, text: text));
     return (_shown = Completer<TextAction>()).future;
   }
+
+  /// The language each question was asked in, and each menu was set in.
+  final askedIn = <Lang>[];
+  final menus = <Lang>[];
+
+  @override
+  Future<void> setMenu(Strings s) async => menus.add(s.lang);
 
   /// When set, the next Copy fails with it.
   Object? copyError;
@@ -377,6 +391,13 @@ class FakeApp extends AppController {
   }
 
   @override
+  Future<void> setLanguage(String? code) async {
+    calls.add('setLanguage $code');
+    current = current.copyWith(language: code);
+    notifyListeners();
+  }
+
+  @override
   Future<void> setAskFirst(bool value) async {
     calls.add('setAskFirst $value');
     current = current.copyWith(askFirst: value);
@@ -434,6 +455,7 @@ class FakeSend extends SendController {
         browse: () => const Stream.empty(),
         runner: SendRunner(
           me: () => const Peer(id: 'mac1', name: 'Mac'),
+          strings: () => en,
           find: (_) async => null,
           offer: _noOffer,
           check: (_, _) async => null,

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
+import 'l10n.dart';
 import 'send_controller.dart';
 import 'text.dart';
 
 /// The one status line of a device, for both directions.
 String statusOf(AppController app, SendController send) => statusLine(
+  s: app.strings,
   now: app.now(),
   problem: app.problem,
   sending: send.sending,
@@ -43,7 +46,7 @@ class SendToButton extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              send.target?.name ?? 'Choose a device…',
+              send.target?.name ?? send.app.strings.chooseDevice,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -61,19 +64,16 @@ class DeviceList extends StatelessWidget {
 
   final SendController send;
 
-  static const String kNone =
-      'No devices found. Make sure both devices are on the same Wi-Fi, and '
-      'that File Syncer is open on the other one.';
-
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Send to'),
+    title: Text(send.app.strings.sendTo),
     contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
     content: SizedBox(
       width: 360,
       child: ListenableBuilder(
         listenable: Listenable.merge([send, send.app]),
         builder: (context, _) {
+          final s = send.app.strings;
           final devices = send.devices;
           final chosen = send.target?.id;
           return Column(
@@ -108,24 +108,24 @@ class DeviceList extends StatelessWidget {
                   ),
                 ),
               if (send.searching)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 8, 24, 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                   child: Row(
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                      SizedBox(width: 12),
-                      Text('Searching…'),
+                      const SizedBox(width: 12),
+                      Text(s.searching),
                     ],
                   ),
                 )
               else if (devices.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(24, 8, 24, 8),
-                  child: Text(kNone),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Text(s.noDevices),
                 ),
             ],
           );
@@ -135,24 +135,28 @@ class DeviceList extends StatelessWidget {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
+        child: Text(send.app.strings.cancel),
       ),
     ],
   );
 }
 
-/// Opens the "Send text" box, with [initial] already in it; the typed text
-/// on Share, `null` on Cancel.
-Future<String?> showSendText(BuildContext context, {String initial = ''}) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _SendTextBox(initial: initial),
-    );
+/// Opens the "Send text" box in the language [s], with [initial] already
+/// in it; the typed text on Share, `null` on Cancel.
+Future<String?> showSendText(
+  BuildContext context, {
+  required Strings s,
+  String initial = '',
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _SendTextBox(initial: initial, s: s),
+);
 
 class _SendTextBox extends StatefulWidget {
-  const _SendTextBox({required this.initial});
+  const _SendTextBox({required this.initial, required this.s});
 
   final String initial;
+  final Strings s;
 
   @override
   State<_SendTextBox> createState() => _SendTextBoxState();
@@ -176,7 +180,7 @@ class _SendTextBoxState extends State<_SendTextBox> {
         MediaQuery.viewInsetsOf(context).bottom;
     final tight = room < 400;
     return AlertDialog(
-      title: tight ? null : const Text('Send text'),
+      title: tight ? null : Text(widget.s.sendTextTitle),
       scrollable: true,
       insetPadding: tight
           ? const EdgeInsets.symmetric(horizontal: 40, vertical: 4)
@@ -209,13 +213,13 @@ class _SendTextBoxState extends State<_SendTextBox> {
   List<Widget> _actions(BuildContext context) => [
     TextButton(
       onPressed: () => Navigator.of(context).pop(),
-      child: const Text('Cancel'),
+      child: Text(widget.s.cancel),
     ),
     FilledButton(
       onPressed: _text.text.trim().isEmpty
           ? null
           : () => Navigator.of(context).pop(_text.text),
-      child: const Text('Share'),
+      child: Text(widget.s.share),
     ),
   ];
 }
@@ -282,5 +286,86 @@ class _NameFieldState extends State<NameField> {
       counterText: '',
       border: OutlineInputBorder(),
     ),
+  );
+}
+
+/// How Flutter names a language of the interface. Serbian is written in
+/// Latin letters here.
+Locale localeOf(Lang lang) => switch (lang) {
+  Lang.en => const Locale('en'),
+  Lang.ru => const Locale('ru'),
+  Lang.sr => const Locale.fromSubtags(languageCode: 'sr', scriptCode: 'Latn'),
+};
+
+/// The app around [home], in the language of [app], so the words Flutter
+/// brings itself ("Paste", "Back") are in it too.
+class LocalizedApp extends StatelessWidget {
+  const LocalizedApp({
+    super.key,
+    required this.app,
+    required this.home,
+    this.navigatorKey,
+  });
+
+  final AppController app;
+  final Widget home;
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => MaterialApp(
+      title: 'File Syncer',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      locale: localeOf(app.strings.lang),
+      supportedLocales: [for (final lang in Lang.values) localeOf(lang)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.indigo,
+        brightness: Brightness.dark,
+      ),
+      home: home,
+    ),
+  );
+}
+
+/// Chooses the language of the interface: the system's, or one of the
+/// app's, each under its own name.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({super.key, required this.app});
+
+  final AppController app;
+
+  /// Stands for "the system's language" in the list.
+  static const String _system = '';
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) {
+      final chosen = app.settings.language;
+      final known = Lang.values.any((lang) => lang.code == chosen);
+      return DropdownButton<String>(
+        value: known ? chosen : _system,
+        isDense: true,
+        underline: const SizedBox.shrink(),
+        onChanged: (code) {
+          if (code != null) app.setLanguage(code == _system ? null : code);
+        },
+        items: [
+          DropdownMenuItem(
+            value: _system,
+            child: Text(app.strings.systemDefault),
+          ),
+          for (final lang in Lang.values)
+            DropdownMenuItem(
+              value: lang.code,
+              child: Text(stringsOf(lang).languageName),
+            ),
+        ],
+      );
+    },
   );
 }

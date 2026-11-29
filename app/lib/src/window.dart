@@ -26,12 +26,16 @@ class DesktopWindow extends StatelessWidget {
       : folder;
 
   Future<void> _sendFiles() async {
-    final picked = await app.shell.chooseFiles();
+    final picked = await app.shell.chooseFiles(app.strings);
     if (picked.isNotEmpty) await send.sendFiles(picked);
   }
 
   Future<void> _sendText(BuildContext context) async {
-    final text = await showSendText(context, initial: send.unsentText ?? '');
+    final text = await showSendText(
+      context,
+      s: app.strings,
+      initial: send.unsentText ?? '',
+    );
     if (text != null) await send.sendText(text);
   }
 
@@ -57,6 +61,7 @@ class DesktopWindow extends StatelessWidget {
       body: ListenableBuilder(
         listenable: Listenable.merge([app, send]),
         builder: (context, _) {
+          final s = app.strings;
           final settings = app.settings;
           final hint = app.hint;
           final canSend = send.target != null && !send.running;
@@ -65,94 +70,125 @@ class DesktopWindow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Send to', style: heading),
-                const SizedBox(height: 6),
-                SendToButton(send: send),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    FilledButton.tonal(
-                      onPressed: canSend ? _sendFiles : null,
-                      child: const Text('Send files…'),
+                // Everything but the status scrolls, so a long status in a
+                // small window pushes nothing off the screen for good.
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.sendTo, style: heading),
+                        const SizedBox(height: 6),
+                        SendToButton(send: send),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: FilledButton.tonal(
+                                onPressed: canSend ? _sendFiles : null,
+                                child: Text(s.sendFiles),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FilledButton.tonal(
+                                onPressed: canSend
+                                    ? () => _sendText(context)
+                                    : null,
+                                child: Text(s.sendTextButton),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 28),
+                        Text(s.deviceName, style: heading),
+                        const SizedBox(height: 6),
+                        NameField(name: settings.name, onSubmit: app.setName),
+                        const SizedBox(height: 14),
+                        Text(s.saveTo, style: heading),
+                        const SizedBox(height: 4),
+                        Text(
+                          _short(settings.folder),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: OutlinedButton(
+                                onPressed: app.chooseFolder,
+                                child: Text(s.change),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: OutlinedButton(
+                                onPressed: app.showFolder,
+                                child: Text(s.showInFinder),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(s.whenFilesArrive, style: heading),
+                        RadioGroup<bool>(
+                          groupValue: settings.askFirst,
+                          onChanged: (value) {
+                            if (value != null) app.setAskFirst(value);
+                          },
+                          child: Column(
+                            children: [
+                              _choice(s.saveAutomatically, false),
+                              _choice(s.askMeFirst, true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(s.afterSaved, style: heading),
+                        RadioGroup<bool>(
+                          groupValue: settings.showOnReceive,
+                          onChanged: (value) {
+                            if (value != null) app.setShowOnReceive(value);
+                          },
+                          child: Column(
+                            children: [
+                              _choice(s.justNotify, false),
+                              _choice(s.showThemInFinder, true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        CheckboxListTile(
+                          value: settings.startAtLogin,
+                          onChanged: (value) {
+                            if (value != null) app.setStartAtLogin(value);
+                          },
+                          title: Text(s.startAtLogin),
+                          dense: _tile.dense,
+                          contentPadding: _tile.padding,
+                          visualDensity: _tile.density,
+                          controlAffinity: ListTileControlAffinity.leading,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Text(s.language, style: heading),
+                            const SizedBox(width: 12),
+                            Flexible(child: LanguagePicker(app: app)),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.tonal(
-                      onPressed: canSend ? () => _sendText(context) : null,
-                      child: const Text('Send text…'),
-                    ),
-                  ],
-                ),
-                const Divider(height: 28),
-                Text("This device's name", style: heading),
-                const SizedBox(height: 6),
-                NameField(name: settings.name, onSubmit: app.setName),
-                const SizedBox(height: 14),
-                Text('Save to', style: heading),
-                const SizedBox(height: 4),
-                Text(
-                  _short(settings.folder),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    OutlinedButton(
-                      onPressed: app.chooseFolder,
-                      child: const Text('Change…'),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: app.showFolder,
-                      child: const Text('Show in Finder'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text('When files arrive', style: heading),
-                RadioGroup<bool>(
-                  groupValue: settings.askFirst,
-                  onChanged: (value) {
-                    if (value != null) app.setAskFirst(value);
-                  },
-                  child: Column(
-                    children: [
-                      _choice('Save automatically', false),
-                      _choice('Ask me first', true),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text('After files are saved', style: heading),
-                RadioGroup<bool>(
-                  groupValue: settings.showOnReceive,
-                  onChanged: (value) {
-                    if (value != null) app.setShowOnReceive(value);
-                  },
-                  child: Column(
-                    children: [
-                      _choice('Just notify me', false),
-                      _choice('Show them in Finder', true),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                CheckboxListTile(
-                  value: settings.startAtLogin,
-                  onChanged: (value) {
-                    if (value != null) app.setStartAtLogin(value);
-                  },
-                  title: const Text('Start at login'),
-                  dense: _tile.dense,
-                  contentPadding: _tile.padding,
-                  visualDensity: _tile.density,
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-                const Spacer(),
                 Text(
                   statusOf(app, send),
-                  maxLines: 2,
+                  // Room for the longest status in any language; the
+                  // settings above scroll to make it.
+                  maxLines: 6,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
                 ),

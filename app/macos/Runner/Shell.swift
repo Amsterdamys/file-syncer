@@ -19,6 +19,20 @@ final class Shell: NSObject {
     }
   }
 
+  /// Puts buttons in a row that ends at `fromRight`, the first one
+  /// rightmost, each as wide as its title needs (titles differ in length
+  /// between languages) and at least 90 wide.
+  static func layOut(_ buttons: [NSButton], fromRight right: CGFloat) {
+    var x = right
+    for button in buttons {
+      button.sizeToFit()
+      let width = max(90, button.frame.width + 12)
+      x -= width
+      button.frame = NSRect(x: x, y: 14, width: width, height: 32)
+      x -= 6
+    }
+  }
+
   /// The menu bar's "Show folder": the Dart side knows which folder.
   func showFolderFromMenu() {
     channel.invokeMethod("showFolder", arguments: nil)
@@ -49,21 +63,35 @@ final class Shell: NSObject {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
     case "chooseFolder":
-      chooseFolder(current: args["current"] as? String ?? "", result)
+      chooseFolder(current: args["current"] as? String ?? "",
+                   prompt: args["prompt"] as? String ?? "Choose",
+                   message: args["message"] as? String ?? "", result)
     case "chooseFiles":
-      chooseFiles(result)
+      chooseFiles(prompt: args["prompt"] as? String ?? "Send",
+                  message: args["message"] as? String ?? "", result)
+    case "setMenu":
+      (NSApp.delegate as? AppDelegate)?.setMenu(
+        open: args["open"] as? String ?? "Open File Syncer",
+        showFolder: args["showFolder"] as? String ?? "Show folder",
+        quit: args["quit"] as? String ?? "Quit")
+      result(nil)
     case "showInFinder":
       Shell.reveal(folder: args["folder"] as? String ?? "",
                    names: args["names"] as? [String] ?? [])
       result(nil)
     case "ask":
-      showAsk(text: args["text"] as? String ?? "", result)
+      showAsk(text: args["text"] as? String ?? "",
+              save: args["save"] as? String ?? "Save",
+              decline: args["decline"] as? String ?? "Decline", result)
     case "closeAsk":
       finishAsk(false)
       result(nil)
     case "showText":
       showText(title: args["title"] as? String ?? "",
-               text: args["text"] as? String ?? "", result)
+               text: args["text"] as? String ?? "",
+               copy: args["copy"] as? String ?? "Copy",
+               save: args["save"] as? String ?? "Save as file",
+               close: args["close"] as? String ?? "Close", result)
     case "copyText":
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()
@@ -86,14 +114,15 @@ final class Shell: NSObject {
 
   // MARK: Folder chooser
 
-  private func chooseFolder(current: String, _ result: @escaping FlutterResult) {
+  private func chooseFolder(current: String, prompt: String, message: String,
+                            _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
     panel.canCreateDirectories = true
     panel.allowsMultipleSelection = false
-    panel.prompt = "Choose"
-    panel.message = "Choose where received files are saved"
+    panel.prompt = prompt
+    panel.message = message
     // The folder may not exist yet: start in the nearest one that does.
     var start = URL(fileURLWithPath: current, isDirectory: true)
     while !FileManager.default.fileExists(atPath: start.path) && start.path != "/" {
@@ -109,13 +138,13 @@ final class Shell: NSObject {
   // MARK: File chooser
 
   /// The files to send: any kind, any number. An empty list when cancelled.
-  private func chooseFiles(_ result: @escaping FlutterResult) {
+  private func chooseFiles(prompt: String, message: String, _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = false
     panel.canChooseFiles = true
     panel.allowsMultipleSelection = true
-    panel.prompt = "Send"
-    panel.message = "Choose the files to send"
+    panel.prompt = prompt
+    panel.message = message
     NSApp.activate(ignoringOtherApps: true)
     panel.begin { response in
       result(response == .OK ? panel.urls.map { $0.path } : [])
@@ -124,7 +153,8 @@ final class Shell: NSObject {
 
   // MARK: The "Ask me first" pop-up
 
-  private func showAsk(text: String, _ result: @escaping FlutterResult) {
+  private func showAsk(text: String, save saveTitle: String, decline declineTitle: String,
+                       _ result: @escaping FlutterResult) {
     finishAsk(false)  // one at a time
 
     let width: CGFloat = 420
@@ -152,10 +182,9 @@ final class Shell: NSObject {
     label.font = NSFont.systemFont(ofSize: 14, weight: .medium)
     label.frame = NSRect(x: 100, y: height - 84, width: width - 120, height: 60)
 
-    let save = NSButton(title: "Save", target: self, action: #selector(askSave))
-    save.frame = NSRect(x: width - 110, y: 14, width: 90, height: 32)
-    let decline = NSButton(title: "Decline", target: self, action: #selector(askDecline))
-    decline.frame = NSRect(x: width - 206, y: 14, width: 90, height: 32)
+    let save = NSButton(title: saveTitle, target: self, action: #selector(askSave))
+    let decline = NSButton(title: declineTitle, target: self, action: #selector(askDecline))
+    Shell.layOut([save, decline], fromRight: width - 20)
 
     for view in [icon, label, decline, save] {
       panel.contentView?.addSubview(view)
@@ -185,7 +214,9 @@ final class Shell: NSObject {
 
   /// Shows a text that arrived, with Close, Save as file and Copy. The
   /// result is the button clicked: "close", "save" or "copy".
-  private func showText(title: String, text: String, _ result: @escaping FlutterResult) {
+  private func showText(title: String, text: String, copy copyTitle: String,
+                        save saveTitle: String, close closeTitle: String,
+                        _ result: @escaping FlutterResult) {
     finishText("close")  // one at a time; the Dart side queues them
 
     let width: CGFloat = 480
@@ -224,12 +255,12 @@ final class Shell: NSObject {
     view.string = text
     scroll.documentView = view
 
-    let copy = NSButton(title: "Copy", target: self, action: #selector(textCopy))
-    copy.frame = NSRect(x: width - 110, y: 14, width: 90, height: 32)
-    let save = NSButton(title: "Save as file", target: self, action: #selector(textSave))
-    save.frame = NSRect(x: width - 236, y: 14, width: 120, height: 32)
-    let close = NSButton(title: "Close", target: self, action: #selector(textClose))
-    close.frame = NSRect(x: 20, y: 14, width: 90, height: 32)
+    let copy = NSButton(title: copyTitle, target: self, action: #selector(textCopy))
+    let save = NSButton(title: saveTitle, target: self, action: #selector(textSave))
+    Shell.layOut([copy, save], fromRight: width - 20)
+    let close = NSButton(title: closeTitle, target: self, action: #selector(textClose))
+    close.sizeToFit()
+    close.frame = NSRect(x: 20, y: 14, width: max(90, close.frame.width + 12), height: 32)
 
     for view in [heading, scroll, close, save, copy] as [NSView] {
       panel.contentView?.addSubview(view)

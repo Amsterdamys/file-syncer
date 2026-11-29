@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -151,7 +153,7 @@ void main() {
           'name': 'a.pdf',
         },
       ];
-      final files = await shell.chooseFiles();
+      final files = await shell.chooseFiles(en);
       expect(files.single.file.path, real.path);
       expect(files.single.temporary, isFalse);
       expect(calls.map((c) => c.method), ['pickFiles']);
@@ -175,7 +177,7 @@ void main() {
           'name': 'missing.jpg',
         },
       ];
-      final files = await shell.chooseFiles();
+      final files = await shell.chooseFiles(en);
       expect(files, hasLength(2));
       expect(files.every((f) => f.temporary), isTrue);
       expect(files[0].file.path, endsWith('/Report.docx'));
@@ -189,7 +191,7 @@ void main() {
 
     test('a cancelled picker → no files', () async {
       picked = [];
-      expect(await shell.chooseFiles(), isEmpty);
+      expect(await shell.chooseFiles(en), isEmpty);
     });
 
     test('a document that can\'t be copied either is left out', () async {
@@ -206,14 +208,14 @@ void main() {
         }
         throw PlatformException(code: 'copy', message: 'no access');
       });
-      expect(await shell.chooseFiles(), isEmpty);
+      expect(await shell.chooseFiles(en), isEmpty);
     });
 
     testWidgets('ask shows the question with Decline and Save; Save → true', (
       tester,
     ) async {
       await pump(tester);
-      final answer = shell.ask('Mac wants to send 3 files (4.2 MB)');
+      final answer = shell.ask('Mac wants to send 3 files (4.2 MB)', en);
       await tester.pumpAndSettle();
       expect(find.text('Mac wants to send 3 files (4.2 MB)'), findsOneWidget);
       expect(find.text('Decline'), findsOneWidget);
@@ -223,9 +225,30 @@ void main() {
       expect(find.text('Decline'), findsNothing);
     });
 
+    testWidgets('the question and the text box use the language given', (
+      tester,
+    ) async {
+      await pump(tester);
+      final answer = shell.ask('Mac хочет отправить 1 файл (0,1 МБ)', ru);
+      await tester.pumpAndSettle();
+      expect(find.text('Отклонить'), findsOneWidget);
+      await tester.tap(find.text('Сохранить'));
+      await tester.pumpAndSettle();
+      expect(await answer, isTrue);
+
+      final clicked = shell.showText(from: 'Mac', text: 'zdravo', s: sr);
+      await tester.pumpAndSettle();
+      expect(find.text('Tekst od Mac'), findsOneWidget);
+      expect(find.text('Sačuvaj kao fajl'), findsOneWidget);
+      expect(find.text('Zatvori'), findsOneWidget);
+      await tester.tap(find.text('Kopiraj'));
+      await tester.pumpAndSettle();
+      expect(await clicked, TextAction.copy);
+    });
+
     testWidgets('Decline → false', (tester) async {
       await pump(tester);
-      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)');
+      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
@@ -236,7 +259,7 @@ void main() {
         'when none is open', (tester) async {
       await pump(tester);
       await shell.closeAsk();
-      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)');
+      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
       await tester.pumpAndSettle();
       await shell.closeAsk();
       await tester.pumpAndSettle();
@@ -249,7 +272,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      shell.ask('Mac wants to send 1 file (0.1 MB)');
+      shell.ask('Mac wants to send 1 file (0.1 MB)', en);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
@@ -266,7 +289,11 @@ void main() {
         ('Save as file', TextAction.save),
         ('Close', TextAction.close),
       ]) {
-        final clicked = shell.showText(from: 'Mac', text: 'Buy milk\nand eggs');
+        final clicked = shell.showText(
+          from: 'Mac',
+          text: 'Buy milk\nand eggs',
+          s: en,
+        );
         await tester.pumpAndSettle();
         expect(find.text('Text from Mac'), findsOneWidget);
         expect(find.text('Buy milk\nand eggs'), findsOneWidget);
@@ -279,7 +306,7 @@ void main() {
 
     testWidgets('a very long text still fits the screen', (tester) async {
       await pump(tester);
-      shell.showText(from: 'Mac', text: 'line\n' * 2000);
+      shell.showText(from: 'Mac', text: 'line\n' * 2000, s: en);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Copy'), findsOneWidget);
@@ -334,7 +361,7 @@ void main() {
 
     test('what a phone has no use for: no folder chooser, nothing to '
         'allow', () async {
-      expect(await shell.chooseFolder('/x'), isNull);
+      expect(await shell.chooseFolder('/x', en), isNull);
       expect(await shell.allowNotifications(), isTrue);
       await shell.showInFinder('/f', ['a']);
       expect(calls, isEmpty);

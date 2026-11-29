@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'announcer.dart';
+import 'l10n.dart';
 import 'login_item.dart';
 import 'settings.dart';
 import 'shell.dart';
@@ -23,10 +24,9 @@ class AppController extends ChangeNotifier {
     this.port = kPort,
     this.address,
     required this.announcer,
-    this.notFindable =
-        "Other devices can't find this Mac. Allow File Syncer under "
-        'System Settings › Privacy & Security › Local Network.',
+    this.notFindable = macNotFindable,
     this.keepAwake,
+    this.systemLanguages = _systemLanguages,
     this.now = DateTime.now,
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
@@ -48,7 +48,18 @@ class AppController extends ChangeNotifier {
   final Announcer announcer;
 
   /// What the status says while the other devices can't find this one.
-  final String notFindable;
+  final String Function(Strings s) notFindable;
+
+  /// The system's languages, most wanted first, as language codes.
+  final List<String> Function() systemLanguages;
+
+  static List<String> _systemLanguages() => [
+    for (final locale in PlatformDispatcher.instance.locales)
+      locale.languageCode,
+  ];
+
+  /// [notFindable] on a Mac.
+  static String macNotFindable(Strings s) => s.macNotFindable;
 
   /// Keeps the screen on (`true`) while a request is being asked about or
   /// its files are arriving; a phone whose screen goes dark stops receiving.
@@ -80,50 +91,50 @@ class AppController extends ChangeNotifier {
   String? _asking;
 
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
-  (String, DateTime)? _last;
+  (String Function(Strings s), DateTime)? _last;
 
   Settings get settings => _settings;
+
+  /// The texts of the language the interface is shown in: the one chosen
+  /// in the settings, else the system's.
+  Strings get strings =>
+      stringsOf(langOf(settings.language, systemLanguages()));
 
   /// The port the receiver listens on, or `null` while it can't.
   int? get listeningPort => _receiver?.port;
 
-  static String sizeText(int bytes) => text.sizeText(bytes);
-
-  static String whenText(DateTime at, DateTime now) => text.whenText(at, now);
-
   /// What keeps this device from receiving, and what to do about it.
   String? get problem {
-    if (_portBusy) {
-      return 'Port $port is in use. Quit the other copy of File Syncer.';
-    }
-    if (_folderBad) return "Can't save to this folder. Choose another one.";
-    if (_notFindable) return notFindable;
+    if (_portBusy) return strings.portBusy(port);
+    if (_folderBad) return strings.cantSave;
+    if (_notFindable) return notFindable(strings);
     return null;
   }
 
   /// "Receiving 2 of 5…" while files arrive.
   String? get receiving => switch (_receiving) {
-    (final i, final n) => 'Receiving $i of $n…',
+    (final i, final n) => strings.receiving(i, n),
     null => null,
   };
 
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
-  (String, DateTime)? get lastReceived => _last;
+  (String, DateTime)? get lastReceived => switch (_last) {
+    (final what, final at) => (what(strings), at),
+    null => null,
+  };
 
   /// How receiving stands, in one line: a problem and what to do about it,
   /// or what is arriving, or what arrived last.
   String get status => text.statusLine(
+    s: strings,
     now: now(),
     problem: problem,
     receiving: receiving,
-    received: _last,
+    received: lastReceived,
   );
 
   /// A second line for something worth fixing that doesn't stop the app.
-  String? get hint => _notificationsOff
-      ? 'Notifications are off. Turn them on in System Settings › '
-            'Notifications.'
-      : null;
+  String? get hint => _notificationsOff ? strings.notificationsOff : null;
 
   void _changed() {
     if (!_closed) notifyListeners();
@@ -132,6 +143,7 @@ class AppController extends ChangeNotifier {
   Future<void> start() async {
     _settings = await store.load();
     shell.onShowFolder = showFolder;
+    unawaited(_setMenu());
     await _applyLoginItem();
     unawaited(shell.allowNotifications().then(_notificationsAllowed));
     await _inTurn(_listen);
@@ -262,14 +274,9 @@ class AppController extends ChangeNotifier {
     // A text is shown, not saved: its window is the question.
     if (offer.kind == OfferKind.text || !_settings.askFirst) return true;
     _asking = offer.id;
-    final question = text.askText(
-      offer.from.name,
-      offer.kind,
-      offer.count,
-      offer.bytes,
-    );
+    final question = strings.ask(offer.from.name, offer.count, offer.bytes);
     return shell
-        .ask(question)
+        .ask(question, strings)
         .then((save) {
           if (!save) _release(offer.id);
           return save;
@@ -296,10 +303,8 @@ class AppController extends ChangeNotifier {
         _folderBad = true;
         _changed();
       case TextReceived():
-        _last = (
-          text.lastReceivedText(event.from.name, OfferKind.text, 1),
-          now(),
-        );
+        final from = event.from.name;
+        _last = ((s) => s.lastReceivedText(from), now());
         _changed();
         _textShown = _textShown
             .then((_) => _showText(event))
@@ -316,7 +321,7 @@ class AppController extends ChangeNotifier {
   Future<void> _arrived(BatchFinished batch) async {
     final names = batch.names;
     final from = batch.from.name;
-    _last = (text.lastReceivedText(from, batch.kind, names.length), now());
+    _last = ((s) => s.lastReceivedFiles(from, names.length), now());
     _changed();
     if (_settings.showOnReceive) {
       unawaited(shell.showInFinder(batch.folder.path, names));
@@ -325,8 +330,8 @@ class AppController extends ChangeNotifier {
     unawaited(
       shell
           .notify(
-            title: text.receivedTitle(from, batch.kind, names.length),
-            body: names.length == 1 ? names.single : 'in $where',
+            title: strings.receivedTitle(from, names.length),
+            body: names.length == 1 ? names.single : strings.inFolder(where),
             folder: batch.folder.path,
             names: names,
           )
@@ -344,6 +349,7 @@ class AppController extends ChangeNotifier {
         action = await shell.showText(
           from: received.from.name,
           text: received.text,
+          s: strings,
         );
       } catch (e) {
         log('show text: $e');
@@ -374,7 +380,7 @@ class AppController extends ChangeNotifier {
     try {
       await folder.create(recursive: true);
       name = freeName(
-        safeFileName(received.name) ?? text.textFileName(now()),
+        safeFileName(received.name) ?? strings.textFileName(now()),
         (candidate) =>
             FileSystemEntity.typeSync('${folder.path}/$candidate') !=
             FileSystemEntityType.notFound,
@@ -397,7 +403,7 @@ class AppController extends ChangeNotifier {
     unawaited(
       shell
           .notify(
-            title: text.textSavedTitle(received.from.name),
+            title: strings.textSavedTitle(received.from.name),
             body: name,
             folder: folder.path,
             names: [name],
@@ -414,7 +420,7 @@ class AppController extends ChangeNotifier {
 
   /// Lets the user pick another folder; it applies from the next request.
   Future<void> chooseFolder() async {
-    final picked = await shell.chooseFolder(_settings.folder);
+    final picked = await shell.chooseFolder(_settings.folder, strings);
     if (picked == null || picked == _settings.folder) return;
     _folderBad = false;
     await _save(_settings.copyWith(folder: picked));
@@ -426,6 +432,21 @@ class AppController extends ChangeNotifier {
     if (name == _settings.name) return;
     await _save(_settings.copyWith(name: name));
     await _startAnnouncing();
+  }
+
+  /// Shows the interface in the language with this code; `null` follows
+  /// the system again.
+  Future<void> setLanguage(String? code) async {
+    await _save(_settings.copyWith(language: code));
+    await _setMenu();
+  }
+
+  Future<void> _setMenu() async {
+    try {
+      await shell.setMenu(strings);
+    } catch (e) {
+      log('menu: $e');
+    }
   }
 
   /// Remembers the device this one sends to.

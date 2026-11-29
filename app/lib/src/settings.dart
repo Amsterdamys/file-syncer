@@ -49,6 +49,7 @@ class Settings {
     this.startAtLogin = true,
     this.showOnReceive = false,
     this.target,
+    this.language,
   });
 
   /// What tells this device apart from the others; made once by
@@ -73,6 +74,12 @@ class Settings {
   /// The device this one sends to, once one was chosen.
   final SavedDevice? target;
 
+  /// The language of the interface, as a code ("en", "ru", "sr"); `null`
+  /// follows the system.
+  final String? language;
+
+  static const Object _keep = Object();
+
   /// This device as the others see it.
   Peer get me => Peer(id: id, name: name);
 
@@ -83,6 +90,8 @@ class Settings {
     bool? startAtLogin,
     bool? showOnReceive,
     SavedDevice? target,
+    // Unlike the others this can be set back to `null`.
+    Object? language = _keep,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -91,6 +100,7 @@ class Settings {
     startAtLogin: startAtLogin ?? this.startAtLogin,
     showOnReceive: showOnReceive ?? this.showOnReceive,
     target: target ?? this.target,
+    language: identical(language, _keep) ? this.language : language as String?,
   );
 }
 
@@ -134,6 +144,7 @@ class SettingsStore {
     final askFirst = map['askFirst'];
     final startAtLogin = map['startAtLogin'];
     final showOnReceive = map['showOnReceive'];
+    final language = map['language'];
     final hasId = id is String && id.isNotEmpty;
     final hasName = name is String && name.trim().isNotEmpty;
     final settings = Settings(
@@ -144,6 +155,7 @@ class SettingsStore {
       startAtLogin: startAtLogin is bool ? startAtLogin : true,
       showOnReceive: showOnReceive is bool ? showOnReceive : false,
       target: SavedDevice.fromJson(map['target']),
+      language: language is String && language.isNotEmpty ? language : null,
     );
     if (!hasId || !hasName) {
       try {
@@ -174,6 +186,7 @@ class SettingsStore {
         'startAtLogin': s.startAtLogin,
         'showOnReceive': s.showOnReceive,
         if (s.target != null) 'target': s.target!.toJson(),
+        if (s.language != null) 'language': s.language,
       }),
       flush: true,
     );

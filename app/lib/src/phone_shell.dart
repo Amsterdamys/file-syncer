@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n.dart';
 import 'shell.dart';
-import 'text.dart';
 
 /// The channel that `MainActivity.kt` answers.
 const MethodChannel phoneChannel = MethodChannel('screensync/phone');
@@ -60,7 +60,10 @@ class PhoneShell implements Shell {
   Future<String> deviceName() => phoneDeviceName();
 
   @override
-  Future<String?> chooseFolder(String current) async => null;
+  Future<String?> chooseFolder(String current, Strings s) async => null;
+
+  @override
+  Future<void> setMenu(Strings s) async {}
 
   @override
   Future<void> showInFinder(String folder, List<String> names) async {}
@@ -95,7 +98,7 @@ class PhoneShell implements Shell {
       Clipboard.setData(ClipboardData(text: text));
 
   @override
-  Future<List<PickedFile>> chooseFiles() async {
+  Future<List<PickedFile>> chooseFiles(Strings s) async {
     final picked =
         await phoneChannel.invokeListMethod<Map<Object?, Object?>>(
           'pickFiles',
@@ -137,7 +140,7 @@ class PhoneShell implements Shell {
   }
 
   @override
-  Future<bool> ask(String question) async {
+  Future<bool> ask(String question, Strings s) async {
     final state = navigator.currentState;
     if (state == null) return false;
     _answer(false); // one question at a time
@@ -149,14 +152,8 @@ class PhoneShell implements Shell {
         child: AlertDialog(
           content: Text(question),
           actions: [
-            TextButton(
-              onPressed: () => _answer(false),
-              child: const Text('Decline'),
-            ),
-            FilledButton(
-              onPressed: () => _answer(true),
-              child: const Text('Save'),
-            ),
+            TextButton(onPressed: () => _answer(false), child: Text(s.decline)),
+            FilledButton(onPressed: () => _answer(true), child: Text(s.save)),
           ],
         ),
       ),
@@ -180,6 +177,7 @@ class PhoneShell implements Shell {
   Future<TextAction> showText({
     required String from,
     required String text,
+    required Strings s,
   }) async {
     final state = navigator.currentState;
     if (state == null) return TextAction.close;
@@ -187,7 +185,7 @@ class PhoneShell implements Shell {
       context: state.context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text(textTitle(from)),
+        title: Text(s.textTitle(from)),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(child: SelectableText(text)),
@@ -195,15 +193,15 @@ class PhoneShell implements Shell {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(TextAction.close),
-            child: const Text('Close'),
+            child: Text(s.close),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(TextAction.save),
-            child: const Text('Save as file'),
+            child: Text(s.saveAsFile),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(TextAction.copy),
-            child: const Text('Copy'),
+            child: Text(s.copy),
           ),
         ],
       ),

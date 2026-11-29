@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
@@ -333,6 +334,67 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('in "$code" the window is in that language and its longest '
+        'lines still fit', (tester) async {
+      app.current = app.current.copyWith(
+        language: code,
+        name: 'W' * 30,
+        target: SavedDevice(id: 'p1', name: 'W' * 30),
+        folder: '/Users/me/${'long-folder-name/' * 8}',
+      );
+      final s = app.strings;
+      expect(s.lang.code, code);
+      await pump(tester);
+      expect(tester.takeException(), isNull);
+      for (final label in [
+        s.sendTo,
+        s.sendFiles,
+        s.sendTextButton,
+        s.deviceName,
+        s.saveTo,
+        s.change,
+        s.showInFinder,
+        s.whenFilesArrive,
+        s.saveAutomatically,
+        s.askMeFirst,
+        s.afterSaved,
+        s.justNotify,
+        s.showThemInFinder,
+        s.startAtLogin,
+        s.language,
+        s.ready,
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      app.set(problem: s.macNotFindable, hint: s.notificationsOff);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      app.set();
+      send.set(
+        lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // The whole of the longest status is on screen, not cut off.
+      final status = tester.widget<Text>(find.text(s.notFoundVpn('W' * 30)));
+      final shown = tester.renderObject<RenderParagraph>(
+        find.text(s.notFoundVpn('W' * 30)),
+      );
+      expect(shown.didExceedMaxLines, isFalse, reason: '${status.maxLines}');
+    });
+  }
+
+  testWidgets('the language can be changed in the window', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('System default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Srpski').last);
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setLanguage sr']);
+    expect(find.text('Pošalji na'), findsOneWidget);
   });
 
   testWidgets('the name field shows the name and saves on submit', (

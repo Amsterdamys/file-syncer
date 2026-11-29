@@ -15,6 +15,7 @@ import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
 import 'vpn.dart';
+import 'widgets.dart';
 import 'window.dart';
 
 /// The `.app` this program runs from, e.g.
@@ -74,6 +75,7 @@ Future<void> desktopMain() async {
     browse: browse,
     runner: SendRunner(
       me: () => controller.settings.me,
+      strings: () => controller.strings,
       find: (id) => addressOf(browse(), id),
       offer: client.offer,
       check: client.check,
@@ -102,14 +104,8 @@ class DesktopApp extends StatelessWidget {
   final String home;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'File Syncer',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    darkTheme: ThemeData(
-      colorSchemeSeed: Colors.indigo,
-      brightness: Brightness.dark,
-    ),
+  Widget build(BuildContext context) => LocalizedApp(
+    app: app,
     home: DesktopWindow(app: app, send: send, home: home),
   );
 }

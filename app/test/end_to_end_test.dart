@@ -1,3 +1,5 @@
+import 'package:screensync/src/l10n.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -210,6 +212,7 @@ void main() {
         browse: () => const Stream.empty(),
         runner: SendRunner(
           me: () => app.settings.me,
+          strings: () => en,
           find: (_) async => null,
           offer: client.offer,
           check: client.check,

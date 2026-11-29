@@ -18,6 +18,7 @@ import 'send_runner.dart';
 import 'sent_lists.dart';
 import 'settings.dart';
 import 'vpn.dart';
+import 'widgets.dart';
 
 /// Keeps the screen on while anything needs it: a send, or a transfer or a
 /// question on the receiving side.
@@ -61,7 +62,7 @@ Future<void> phoneMain() async {
     shell: shell,
     announcer: BonsoirAnnouncer(),
     token: kToken,
-    notFindable: "Other devices can't find this phone. Check that Wi-Fi is on.",
+    notFindable: (s) => s.phoneNotFindable,
     keepAwake: awake.receiving,
   );
   final client = PeerClient(token: kToken);
@@ -70,6 +71,7 @@ Future<void> phoneMain() async {
     browse: browse,
     runner: SendRunner(
       me: () => app.settings.me,
+      strings: () => app.strings,
       find: (id) => addressOf(browse(), id),
       offer: client.offer,
       check: client.check,
@@ -133,14 +135,9 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'File Syncer',
+  Widget build(BuildContext context) => LocalizedApp(
+    app: widget.app,
     navigatorKey: widget.navigator,
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    darkTheme: ThemeData(
-      colorSchemeSeed: Colors.indigo,
-      brightness: Brightness.dark,
-    ),
     home: HomeScreen(
       app: widget.app,
       send: widget.send,
