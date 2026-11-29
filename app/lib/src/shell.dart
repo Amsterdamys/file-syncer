@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 import 'text.dart';
 
-/// What the app needs from macOS itself.
-abstract class MacShell {
+/// What the app needs from the system it runs on.
+abstract class Shell {
+  /// The system's own name for this device, e.g. "Eugene's MacBook Pro".
+  Future<String> deviceName();
+
   /// Shows the folder chooser, starting at [current]; `null` when cancelled.
   Future<String?> chooseFolder(String current);
 
@@ -35,8 +40,8 @@ abstract class MacShell {
   set onShowFolder(void Function()? handler);
 }
 
-/// [MacShell] through the method channel that `Shell.swift` answers.
-class ChannelShell implements MacShell {
+/// [Shell] on a Mac, through the method channel that `Shell.swift` answers.
+class ChannelShell implements Shell {
   ChannelShell() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'showFolder') onShowFolder?.call();
@@ -47,6 +52,21 @@ class ChannelShell implements MacShell {
 
   @override
   void Function()? onShowFolder;
+
+  @override
+  Future<String> deviceName() async {
+    try {
+      final result = await Process.run('/usr/sbin/scutil', [
+        '--get',
+        'ComputerName',
+      ]);
+      final name = '${result.stdout}'.trim();
+      if (result.exitCode == 0 && name.isNotEmpty) return name;
+    } on ProcessException {
+      // Fall through to the network name.
+    }
+    return Platform.localHostname;
+  }
 
   @override
   Future<String?> chooseFolder(String current) =>

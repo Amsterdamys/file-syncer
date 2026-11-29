@@ -43,6 +43,8 @@ void main() {
     store = SettingsStore(
       File('${tmp.path}/support/settings.json'),
       defaultFolder: folder.path,
+      defaultName: () async => "Eugene's MacBook Pro",
+      newId: () => 'mac1',
     );
     loginItem = LoginItem(
       launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
@@ -276,10 +278,11 @@ void main() {
 
   test('chooseFolder cancelled changes nothing', () async {
     final (c, _) = await started();
+    final before = store.file.readAsStringSync();
     shell.nextFolder = null;
     await c.chooseFolder();
     expect(c.settings.folder, folder.path);
-    expect(store.file.existsSync(), isFalse);
+    expect(store.file.readAsStringSync(), before);
   });
 
   test('setAskFirst is saved', () async {
@@ -343,21 +346,24 @@ void main() {
     },
   );
 
-  test('port in use → status says so, and it recovers when the port frees up', () async {
-    final squatter = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final c = build(port: squatter.port);
-    await c.start();
-    expect(
-      c.status,
-      'Port ${squatter.port} is in use. Quit the other copy of File Syncer.',
-    );
-    expect(c.listeningPort, isNull);
-    expect(announcer.ports, isEmpty);
-    await squatter.close();
-    await eventually(() => c.listeningPort != null);
-    expect(c.status, 'Ready.');
-    expect(announcer.ports, [c.listeningPort]);
-  });
+  test(
+    'port in use → status says so, and it recovers when the port frees up',
+    () async {
+      final squatter = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final c = build(port: squatter.port);
+      await c.start();
+      expect(
+        c.status,
+        'Port ${squatter.port} is in use. Quit the other copy of File Syncer.',
+      );
+      expect(c.listeningPort, isNull);
+      expect(announcer.ports, isEmpty);
+      await squatter.close();
+      await eventually(() => c.listeningPort != null);
+      expect(c.status, 'Ready.');
+      expect(announcer.ports, [c.listeningPort]);
+    },
+  );
 
   test('dns-sd reports a failure → status says the phone can\'t find the Mac; '
       'it is retried and success clears it', () async {
@@ -432,5 +438,28 @@ void main() {
       AppController.whenText(DateTime(2026, 1, 3, 23, 59), now),
       '3 Jan 23:59',
     );
+  });
+
+  test('a new device gets an id and the system\'s name', () async {
+    final (c, _) = await started();
+    expect(c.settings.id, 'mac1');
+    expect(c.settings.name, "Eugene's MacBook Pro");
+  });
+
+  test('setName cleans and saves', () async {
+    final (c, _) = await started();
+    var notified = 0;
+    c.addListener(() => notified++);
+    await c.setName('  Work \n Mac  ');
+    expect(c.settings.name, 'Work Mac');
+    expect(notified, greaterThan(0));
+    expect((await store.load()).name, 'Work Mac');
+    expect((await store.load()).id, 'mac1');
+  });
+
+  test('a blank name keeps the old one', () async {
+    final (c, _) = await started();
+    await c.setName('   ');
+    expect(c.settings.name, "Eugene's MacBook Pro");
   });
 }

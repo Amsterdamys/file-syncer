@@ -1,17 +1,23 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 void main() {
   late Directory tmp;
   late SettingsStore store;
+  var made = 0;
 
   setUp(() {
+    made = 0;
     tmp = Directory.systemTemp.createTempSync('settings_test');
     store = SettingsStore(
       File('${tmp.path}/Application Support/dev.screensync.mac/settings.json'),
       defaultFolder: '/Users/me/Documents/phone-screenshots',
+      defaultName: () async => "Eugene's MacBook Pro",
+      newId: () => 'id${++made}',
     );
   });
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -75,5 +81,109 @@ void main() {
     const s = Settings(folder: '/a');
     final t = s.copyWith(askFirst: true);
     expect((t.folder, t.askFirst, t.startAtLogin), ('/a', true, true));
+  });
+
+  test('first load makes an id and takes the default name, and saves '
+      'them', () async {
+    final s = await store.load();
+    expect(s.id, 'id1');
+    expect(s.name, "Eugene's MacBook Pro");
+    expect(s.me, const Peer(id: 'id1', name: "Eugene's MacBook Pro"));
+    final onDisk = jsonDecode(store.file.readAsStringSync()) as Map;
+    expect(onDisk['id'], 'id1');
+    expect(onDisk['name'], "Eugene's MacBook Pro");
+  });
+
+  test('a second load returns the same id', () async {
+    final first = await store.load();
+    final second = await store.load();
+    expect(second.id, first.id);
+    expect(made, 1);
+  });
+
+  test('the old Mac file keeps its values and gains id and name', () async {
+    store.file.parent.createSync(recursive: true);
+    store.file.writeAsStringSync(
+      '{"folder":"/Users/me/Documents/phone-screenshots","askFirst":true,'
+      '"startAtLogin":false,"showOnReceive":true}',
+    );
+    final s = await store.load();
+    expect(
+      (s.folder, s.askFirst, s.startAtLogin, s.showOnReceive),
+      ('/Users/me/Documents/phone-screenshots', true, false, true),
+    );
+    expect(s.id, 'id1');
+    expect(s.name, "Eugene's MacBook Pro");
+    final again = await store.load();
+    expect(
+      (again.askFirst, again.startAtLogin, again.id),
+      (true, false, 'id1'),
+    );
+  });
+
+  test('a default name that is blank or too long is cleaned', () async {
+    final blank = SettingsStore(
+      File('${tmp.path}/a.json'),
+      defaultFolder: '/x',
+      defaultName: () async => '  ',
+    );
+    expect((await blank.load()).name, 'This device');
+    final long = SettingsStore(
+      File('${tmp.path}/b.json'),
+      defaultFolder: '/x',
+      defaultName: () async => 'n' * 50,
+    );
+    expect((await long.load()).name, 'n' * 30);
+  });
+
+  test('a default name that can\'t be read → "This device"', () async {
+    final broken = SettingsStore(
+      File('${tmp.path}/c.json'),
+      defaultFolder: '/x',
+      defaultName: () async => throw StateError('no name'),
+    );
+    expect((await broken.load()).name, 'This device');
+  });
+
+  test('target round-trips with and without an address', () async {
+    final s = await store.load();
+    await store.save(
+      s.copyWith(
+        target: SavedDevice(
+          id: 'ab12',
+          name: 'Xiaomi 11T Pro',
+          address: Uri.parse('http://192.168.0.20:8765'),
+        ),
+      ),
+    );
+    final withAddress = (await store.load()).target!;
+    expect(withAddress.id, 'ab12');
+    expect(withAddress.name, 'Xiaomi 11T Pro');
+    expect(withAddress.address, Uri.parse('http://192.168.0.20:8765'));
+
+    await store.save(
+      s.copyWith(
+        target: const SavedDevice(id: 'cd34', name: 'PC'),
+      ),
+    );
+    final without = (await store.load()).target!;
+    expect((without.id, without.name, without.address), ('cd34', 'PC', null));
+  });
+
+  test('a broken target is dropped, a broken address only loses the '
+      'address', () async {
+    store.file.parent.createSync(recursive: true);
+    store.file.writeAsStringSync('{"id":"me","name":"Mac","target":{"id":7}}');
+    expect((await store.load()).target, isNull);
+    store.file.writeAsStringSync(
+      '{"id":"me","name":"Mac","target":{"id":"ab","name":"PC",'
+      '"address":"ftp://x"}}',
+    );
+    final t = (await store.load()).target!;
+    expect((t.id, t.address), ('ab', null));
+  });
+
+  test('no target at first', () async {
+    expect((await store.load()).target, isNull);
   });
 }

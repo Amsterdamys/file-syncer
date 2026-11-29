@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
+import 'widgets.dart';
 
 /// The app's one window: where screenshots go, how they arrive, and how
 /// things stand.
@@ -35,6 +36,10 @@ class SettingsWindow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text("This device's name", style: heading),
+                const SizedBox(height: 6),
+                NameField(name: settings.name, onSubmit: controller.setName),
+                const SizedBox(height: 14),
                 Text('Save to', style: heading),
                 const SizedBox(height: 4),
                 Text(

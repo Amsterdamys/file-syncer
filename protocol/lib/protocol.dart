@@ -1,5 +1,7 @@
-/// Values the phone app and the Mac receiver must agree on.
+/// Values every device running File Syncer must agree on.
 library;
+
+import 'dart:math';
 
 /// TCP port the receiver listens on.
 const int kPort = 8765;
@@ -52,3 +54,86 @@ const String kStateGone = 'gone';
 
 /// Body of the 409 reply to an upload outside an accepted request.
 const String kNoOfferBody = 'no offer';
+
+/// JSON key of a device's name, and the name of the Bonjour TXT attribute
+/// that carries it (encoded with [encodeName]).
+const String kNameKey = 'name';
+
+/// The most characters a device's name may have.
+const int kMaxNameLength = 30;
+
+/// A device running File Syncer: [id] tells devices apart and never
+/// changes, [name] is what people see and may change.
+class Peer {
+  const Peer({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  Map<String, String> toJson() => {kIdKey: id, kNameKey: name};
+
+  /// The peer in [json], or `null` when it isn't a map with a usable id and
+  /// name.
+  static Peer? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json[kIdKey];
+    final name = json[kNameKey];
+    if (id is! String || id.isEmpty || id.length > 64) return null;
+    if (name is! String || name.isEmpty || name.length > 200) return null;
+    return Peer(id: id, name: name);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Peer && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
+
+  @override
+  String toString() => 'Peer($id, $name)';
+}
+
+/// A new device id: 16 lowercase hex characters.
+String newDeviceId([Random? random]) {
+  final r = random ?? Random.secure();
+  return [
+    for (var i = 0; i < 8; i++)
+      r.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+}
+
+/// [raw] as a device name: trimmed, every run of whitespace turned into one
+/// space, cut to [kMaxNameLength] characters. A blank name gives [fallback].
+String cleanName(String raw, {required String fallback}) {
+  final collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final cut = String.fromCharCodes(collapsed.runes.take(kMaxNameLength)).trim();
+  return cut.isEmpty ? fallback : cut;
+}
+
+/// [name] in plain ASCII, for the Bonjour announcement. An announcement's
+/// attribute holds at most 255 bytes, so a name whose encoding is longer
+/// than 200 characters is cut until it fits.
+String encodeName(String name) {
+  var runes = name.runes.toList();
+  var encoded = Uri.encodeComponent(name);
+  while (encoded.length > 200 && runes.isNotEmpty) {
+    runes = runes.sublist(0, runes.length - 1);
+    encoded = Uri.encodeComponent(String.fromCharCodes(runes));
+  }
+  return encoded;
+}
+
+/// The name in an announcement's [attribute]; `null` when it is missing,
+/// blank or not what [encodeName] writes.
+String? decodeName(String? attribute) {
+  if (attribute == null || attribute.isEmpty) return null;
+  try {
+    final name = Uri.decodeComponent(attribute).trim();
+    return name.isEmpty ? null : name;
+  } on ArgumentError {
+    return null;
+  } on FormatException {
+    return null;
+  }
+}

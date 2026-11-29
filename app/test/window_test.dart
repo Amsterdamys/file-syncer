@@ -16,6 +16,7 @@ class FakeController extends AppController {
         store: SettingsStore(
           File('/nowhere/settings.json'),
           defaultFolder: '/Users/me/Documents/phone-screenshots',
+          defaultName: () async => 'Mac',
         ),
         shell: FakeShell(),
         loginItem: LoginItem(
@@ -26,6 +27,8 @@ class FakeController extends AppController {
       );
 
   Settings current = const Settings(
+    id: 'mac1',
+    name: "Eugene's MacBook Pro",
     folder: '/Users/me/Documents/phone-screenshots',
   );
   String line = 'Ready.';
@@ -78,6 +81,13 @@ class FakeController extends AppController {
 
   @override
   Future<void> showFolder() async => calls.add('showFolder');
+
+  @override
+  Future<void> setName(String raw) async {
+    calls.add('setName $raw');
+    current = current.copyWith(name: raw);
+    notifyListeners();
+  }
 }
 
 void main() {
@@ -85,7 +95,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(460, 490),
+    Size size = const Size(460, 570),
   }) async {
     // By default the real window's smallest content size.
     tester.view.physicalSize = size;
@@ -252,5 +262,32 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name field shows the name and saves on submit', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text("This device's name"), findsOneWidget);
+    expect(find.widgetWithText(TextField, "Eugene's MacBook Pro"), findsOne);
+    await tester.enterText(find.byType(TextField), 'Work Mac');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(controller.calls, ['setName Work Mac']);
+  });
+
+  testWidgets('the name field saves on losing focus, and not when '
+      'unchanged', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(controller.calls, isEmpty, reason: 'nothing changed');
+
+    await tester.enterText(find.byType(TextField), 'Desk');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(controller.calls, ['setName Desk']);
   });
 }

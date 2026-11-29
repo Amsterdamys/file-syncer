@@ -5,7 +5,13 @@ import 'dart:io';
 import 'package:screensync/src/shell.dart';
 
 /// Records what the app asks of macOS and lets a test play the user.
-class FakeShell implements MacShell {
+class FakeShell implements Shell {
+  /// What the system calls this device.
+  String systemName = "Eugene's MacBook Pro";
+
+  @override
+  Future<String> deviceName() async => systemName;
+
   final calls = <String>[];
   final asks = <(int, int)>[];
   final notifications =

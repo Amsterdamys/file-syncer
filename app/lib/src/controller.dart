@@ -13,7 +13,7 @@ import 'text.dart' as text;
 
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the Mac, asks and notifies through
-/// [MacShell], and says in one line how things stand.
+/// [Shell], and says in one line how things stand.
 class AppController extends ChangeNotifier {
   AppController({
     required this.store,
@@ -29,7 +29,7 @@ class AppController extends ChangeNotifier {
   }) : _settings = Settings(folder: store.defaultFolder);
 
   final SettingsStore store;
-  final MacShell shell;
+  final Shell shell;
   final LoginItem loginItem;
   final String token;
   final int port;
@@ -266,6 +266,13 @@ class AppController extends ChangeNotifier {
     if (picked == null || picked == _settings.folder) return;
     _folderBad = false;
     await _save(_settings.copyWith(folder: picked));
+  }
+
+  /// Gives this device another name; a blank one keeps the name it has.
+  Future<void> setName(String raw) async {
+    final name = cleanName(raw, fallback: _settings.name);
+    if (name == _settings.name) return;
+    await _save(_settings.copyWith(name: name));
   }
 
   Future<void> setAskFirst(bool value) =>

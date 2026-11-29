@@ -46,14 +46,16 @@ Future<void> desktopMain() async {
     // Nothing to clean up with.
   }
 
+  final shell = ChannelShell();
   final controller = AppController(
     store: SettingsStore(
       File(
         '$home/Library/Application Support/dev.screensync.mac/settings.json',
       ),
       defaultFolder: '$home/Documents/phone-screenshots',
+      defaultName: shell.deviceName,
     ),
-    shell: ChannelShell(),
+    shell: shell,
     loginItem: LoginItem(
       launchAgentsDir: Directory('$home/Library/LaunchAgents'),
       appPath: appBundlePath(),
@@ -66,11 +68,7 @@ Future<void> desktopMain() async {
 }
 
 class DesktopApp extends StatelessWidget {
-  const DesktopApp({
-    super.key,
-    required this.controller,
-    required this.home,
-  });
+  const DesktopApp({super.key, required this.controller, required this.home});
 
   final AppController controller;
   final String home;
