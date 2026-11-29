@@ -251,6 +251,7 @@ void main() {
     await wire.done(id);
     await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
     final batch = events.whereType<BatchFinished>().single;
+    expect(batch.id, id);
     expect(batch.from, const Peer(id: 'p2', name: 'Tablet'));
     expect(batch.kind, OfferKind.files);
     expect(batch.names, ['note.txt']);

@@ -47,10 +47,12 @@ class FileSaved extends ReceiverEvent {
   final String name;
 }
 
-/// An accepted request of [kind] from [from] is over; [names] arrived in
-/// [folder], under the names they were saved as.
+/// The accepted request [id], of [kind] from [from], is over; [names]
+/// arrived in [folder], under the names they were saved as.
 class BatchFinished extends ReceiverEvent {
-  BatchFinished(this.folder, this.names, this.from, this.kind);
+  BatchFinished(this.id, this.folder, this.names, this.from, this.kind);
+
+  final String id;
 
   final Directory folder;
   final List<String> names;
@@ -236,6 +238,7 @@ class Receiver {
       case kStateAccepted:
         _emit(
           BatchFinished(
+            open.offer.id,
             open.folder,
             List.unmodifiable(open.names),
             open.offer.from,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,6 +19,7 @@ void main() {
   late FakeShell shell;
   late FakeAnnouncer announcer;
   late DateTime clock;
+  late List<bool> awake;
   AppController? controller;
 
   AppController build({int port = 0}) => controller = AppController(
@@ -28,6 +30,7 @@ void main() {
     port: port,
     address: InternetAddress.loopbackIPv4,
     announcer: announcer,
+    keepAwake: awake.add,
     now: () => clock,
     log: (_) {},
     retryEvery: const Duration(milliseconds: 100),
@@ -55,6 +58,7 @@ void main() {
     );
     shell = FakeShell();
     announcer = FakeAnnouncer();
+    awake = [];
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -378,7 +382,7 @@ void main() {
       'it', () async {
     final (c, _) = await started();
     const cantFind =
-        "The phone can't find this Mac. Allow File Syncer under "
+        "Other devices can't find this Mac. Allow File Syncer under "
         'System Settings › Privacy & Security › Local Network.';
     announcer.say(false);
     expect(c.status, cantFind);
@@ -646,7 +650,7 @@ void main() {
     expect((c.problem, c.receiving, c.lastReceived), (null, null, null));
 
     announcer.say(false);
-    expect(c.problem, startsWith("The phone can't find this Mac."));
+    expect(c.problem, startsWith("Other devices can't find this Mac."));
     announcer.say(true);
     expect(c.problem, isNull);
 
@@ -659,5 +663,185 @@ void main() {
     await eventually(() => c.lastReceived != null);
     expect(c.receiving, isNull);
     expect(c.lastReceived, ('2 files from Phone', clock));
+  });
+
+  group('suspend and resume', () {
+    test('suspend closes the port and stops the announcement', () async {
+      final (c, phone) = await started();
+      await c.suspend();
+      expect(c.listeningPort, isNull);
+      expect(announcer.running, isFalse);
+      await expectLater(phone.offer(1, 10), throwsA(isA<SocketException>()));
+    });
+
+    test('suspend withdraws a request that is being asked about', () async {
+      final (c, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      await phone.offer(1, 10);
+      expect(shell.askOpen, isTrue);
+      await c.suspend();
+      expect(shell.askOpen, isFalse);
+      expect(shell.calls, contains('closeAsk'));
+    });
+
+    test('resume listens and announces again', () async {
+      final (c, _) = await started();
+      await c.suspend();
+      await c.resume();
+      expect(c.listeningPort, isNotNull);
+      expect(announcer.running, isTrue);
+      expect(announcer.starts, hasLength(2));
+      final answer = await Phone(c.listeningPort!).offer(1, 10);
+      expect(answer['state'], 'accepted');
+      expect(c.status, 'Ready.');
+    });
+
+    test('resume without suspend does nothing', () async {
+      final (c, _) = await started();
+      final port = c.listeningPort;
+      await c.resume();
+      expect(c.listeningPort, port);
+      expect(announcer.starts, hasLength(1));
+    });
+
+    test('suspended twice, resumed once → listening', () async {
+      final (c, _) = await started();
+      await c.suspend();
+      await c.suspend();
+      await c.resume();
+      expect(c.listeningPort, isNotNull);
+    });
+
+    test('resume while suspend is still under way → listening and '
+        'announced', () async {
+      final (c, _) = await started();
+      announcer.stopTakes = const Duration(milliseconds: 50);
+      final suspended = c.suspend();
+      await c.resume();
+      await suspended;
+      expect(c.listeningPort, isNotNull);
+      expect(announcer.running, isTrue);
+      final answer = await Phone(c.listeningPort!).offer(1, 10);
+      expect(answer['state'], 'accepted');
+      expect(c.problem, isNull);
+    });
+
+    test('away and back three times in a row → listening once', () async {
+      final (c, _) = await started();
+      announcer.stopTakes = const Duration(milliseconds: 10);
+      for (var i = 0; i < 3; i++) {
+        unawaited(c.suspend());
+        unawaited(c.resume());
+      }
+      await c.resume();
+      await eventually(() => c.listeningPort != null && announcer.running);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(c.listeningPort, isNotNull);
+      expect(announcer.running, isTrue);
+      expect(c.problem, isNull);
+    });
+
+    test('a port that was busy is not retried while suspended', () async {
+      final squatter = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final c = build(port: squatter.port);
+      await c.start();
+      await c.suspend();
+      await squatter.close();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(c.listeningPort, isNull);
+    });
+  });
+
+  group('keeping the screen on', () {
+    test('while files arrive, released when the request is over', () async {
+      final (_, phone) = await started();
+      expect(awake, isEmpty);
+      final id = (await phone.offer(2, 100))['id'] as String;
+      expect(awake, [true]);
+      await phone.put('a.jpg', [1], id);
+      expect(awake, [true]);
+      await phone.done(id);
+      await eventually(() => awake.length == 2);
+      expect(awake, [true, false]);
+    });
+
+    test('while asking; released on Decline', () async {
+      final (_, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      await phone.offer(1, 10);
+      expect(awake, [true]);
+      shell.answer(false);
+      await eventually(() => awake.length == 2);
+      expect(awake, [true, false]);
+    });
+
+    test('while asking and on through the transfer after Save', () async {
+      final (_, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      final id = (await phone.offer(1, 10))['id'] as String;
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(awake, [true]);
+      await phone.put('a.jpg', [1], id);
+      await phone.done(id);
+      await eventually(() => awake.length == 2);
+      expect(awake, [true, false]);
+    });
+
+    test('released when the sender gives up while asked', () async {
+      final (_, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      final id = (await phone.offer(1, 10))['id'] as String;
+      await phone.done(id);
+      await eventually(() => awake.length == 2);
+      expect(awake, [true, false]);
+    });
+
+    test('released by suspend', () async {
+      final (c, phone) = await started();
+      await phone.offer(2, 100);
+      await c.suspend();
+      expect(awake, [true, false]);
+    });
+  });
+
+  test('without a login item, start and setStartAtLogin don\'t fail', () async {
+    final c = controller = AppController(
+      store: store,
+      shell: shell,
+      announcer: announcer,
+      token: 't0k',
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      log: (_) {},
+    );
+    await c.start();
+    await c.setStartAtLogin(false);
+    expect(c.settings.startAtLogin, isFalse);
+    expect(c.listeningPort, isNotNull);
+  });
+
+  test('the not-findable text is the one given', () async {
+    final c = controller = AppController(
+      store: store,
+      shell: shell,
+      announcer: announcer,
+      token: 't0k',
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      notFindable:
+          "Other devices can't find this phone. Check that Wi-Fi is on.",
+      log: (_) {},
+    );
+    await c.start();
+    announcer.say(false);
+    expect(
+      c.status,
+      "Other devices can't find this phone. Check that Wi-Fi is on.",
+    );
   });
 }

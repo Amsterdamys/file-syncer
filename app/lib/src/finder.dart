@@ -154,38 +154,3 @@ Future<Uri?> addressOf(
   await listening.cancel();
   return address;
 }
-
-/// Looks for the receiver on the Wi-Fi with Bonjour for up to [timeout].
-/// Returns its address, or `null` when nothing answers. Never throws.
-Future<Uri?> discoverMac({
-  Duration timeout = const Duration(seconds: 3),
-}) async {
-  final discovery = BonsoirDiscovery(type: kServiceType);
-  StreamSubscription<BonsoirDiscoveryEvent>? events;
-  try {
-    await discovery.initialize();
-    final found = Completer<Uri?>();
-    events = discovery.eventStream?.listen((event) {
-      switch (event) {
-        case BonsoirDiscoveryServiceFoundEvent():
-          event.service.resolve(discovery.serviceResolver);
-        case BonsoirDiscoveryServiceResolvedEvent():
-          final uri = macUri(event.service.hostAddresses, event.service.port);
-          if (uri != null && !found.isCompleted) found.complete(uri);
-        default:
-          break;
-      }
-    });
-    await discovery.start();
-    return await found.future.timeout(timeout, onTimeout: () => null);
-  } catch (_) {
-    return null;
-  } finally {
-    await events?.cancel();
-    try {
-      await discovery.stop();
-    } catch (_) {
-      // Already stopped or never started; nothing to clean up.
-    }
-  }
-}

@@ -207,9 +207,13 @@ class FakeAnnouncer implements Announcer {
     _onState = onState;
   }
 
+  /// How long stopping takes.
+  Duration stopTakes = Duration.zero;
+
   @override
   Future<void> stop() async {
     stops++;
+    if (stopTakes > Duration.zero) await Future<void>.delayed(stopTakes);
     _onState = null;
   }
 }

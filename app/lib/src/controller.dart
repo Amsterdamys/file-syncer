@@ -23,6 +23,10 @@ class AppController extends ChangeNotifier {
     this.port = kPort,
     this.address,
     required this.announcer,
+    this.notFindable =
+        "Other devices can't find this Mac. Allow File Syncer under "
+        'System Settings › Privacy & Security › Local Network.',
+    this.keepAwake,
     this.now = DateTime.now,
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
@@ -42,6 +46,13 @@ class AppController extends ChangeNotifier {
 
   /// Makes this device findable on the Wi-Fi.
   final Announcer announcer;
+
+  /// What the status says while the other devices can't find this one.
+  final String notFindable;
+
+  /// Keeps the screen on (`true`) while a request is being asked about or
+  /// its files are arriving; a phone whose screen goes dark stops receiving.
+  final void Function(bool on)? keepAwake;
   final DateTime Function() now;
   final void Function(String line) log;
 
@@ -50,6 +61,10 @@ class AppController extends ChangeNotifier {
   StreamSubscription<ReceiverEvent>? _events;
   Timer? _retry;
   bool _closed = false;
+  bool _suspended = false;
+
+  /// The request the screen is kept on for, if any.
+  String? _active;
 
   bool _portBusy = false;
   bool _folderBad = false;
@@ -82,10 +97,7 @@ class AppController extends ChangeNotifier {
       return 'Port $port is in use. Quit the other copy of File Syncer.';
     }
     if (_folderBad) return "Can't save to this folder. Choose another one.";
-    if (_notFindable) {
-      return "The phone can't find this Mac. Allow File Syncer under "
-          'System Settings › Privacy & Security › Local Network.';
-    }
+    if (_notFindable) return notFindable;
     return null;
   }
 
@@ -125,6 +137,13 @@ class AppController extends ChangeNotifier {
     await _listen();
   }
 
+  /// Suspending and resuming take turns, in the order they were asked for:
+  /// a phone can leave and come back faster than a port closes.
+  Future<void> _turn = Future.value();
+
+  /// The attempt to listen that is under way, so there is only ever one.
+  Future<void>? _listening;
+
   void _notificationsAllowed(bool allowed) {
     if (_notificationsOff == !allowed) return;
     _notificationsOff = !allowed;
@@ -139,8 +158,57 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<void> _listen() async {
-    if (_closed) return;
+  /// Stops receiving and announcing until [resume]: on a phone, while the
+  /// app is not on screen. A request that is open ends.
+  Future<void> suspend() => _turn = _turn.then((_) => _suspend());
+
+  Future<void> _suspend() async {
+    if (_closed || _suspended) return;
+    _suspended = true;
+    _retry?.cancel();
+    await announcer.stop();
+    final receiver = _receiver;
+    _receiver = null;
+    await receiver?.close();
+    await _events?.cancel();
+    _events = null;
+    if (_asking != null) {
+      _asking = null;
+      unawaited(shell.closeAsk());
+    }
+    _receiving = null;
+    _portBusy = false;
+    _notFindable = false;
+    _release(_active);
+    _changed();
+  }
+
+  /// Receives and announces again after [suspend].
+  Future<void> resume() => _turn = _turn.then((_) => _resume());
+
+  Future<void> _resume() async {
+    if (_closed || !_suspended) return;
+    _suspended = false;
+    await _listen();
+  }
+
+  void _hold(String id) {
+    final held = _active != null;
+    _active = id;
+    if (!held) keepAwake?.call(true);
+  }
+
+  void _release(String? id) {
+    if (id == null || _active != id) return;
+    _active = null;
+    keepAwake?.call(false);
+  }
+
+  Future<void> _listen() =>
+      _listening ??= _tryListen().whenComplete(() => _listening = null);
+
+  Future<void> _tryListen() async {
+    if (_closed || _suspended || _receiver != null) return;
     try {
       final receiver = await Receiver.start(
         folder: () => Directory(_settings.folder),
@@ -151,7 +219,7 @@ class AppController extends ChangeNotifier {
         address: address,
         log: log,
       );
-      if (_closed) {
+      if (_closed || _suspended) {
         await receiver.close();
         return;
       }
@@ -190,6 +258,7 @@ class AppController extends ChangeNotifier {
       _folderBad = false;
       _changed();
     }
+    _hold(offer.id);
     // A text is shown, not saved: its window is the question.
     if (offer.kind == OfferKind.text || !_settings.askFirst) return true;
     _asking = offer.id;
@@ -199,9 +268,15 @@ class AppController extends ChangeNotifier {
       offer.count,
       offer.bytes,
     );
-    return shell.ask(question).whenComplete(() {
-      if (_asking == offer.id) _asking = null;
-    });
+    return shell
+        .ask(question)
+        .then((save) {
+          if (!save) _release(offer.id);
+          return save;
+        })
+        .whenComplete(() {
+          if (_asking == offer.id) _asking = null;
+        });
   }
 
   void _onEvent(ReceiverEvent event) {
@@ -213,6 +288,7 @@ class AppController extends ChangeNotifier {
           _asking = null;
           unawaited(shell.closeAsk());
         }
+        _release(id);
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
         _changed();
@@ -227,6 +303,7 @@ class AppController extends ChangeNotifier {
         _changed();
         _textShown = _textShown.then((_) => _showText(event));
       case BatchFinished():
+        _release(event.id);
         _receiving = null;
         if (event.names.isNotEmpty) unawaited(_arrived(event));
         _changed();
@@ -372,6 +449,7 @@ class AppController extends ChangeNotifier {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _release(_active);
     _retry?.cancel();
     await announcer.stop();
     await _events?.cancel();
