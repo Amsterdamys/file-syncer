@@ -102,6 +102,16 @@ class FakeShell implements Shell {
   @override
   Future<void> setMenu(Strings s) async => menus.add(s.lang);
 
+  /// Each time the app said whether to receive in the background, and in
+  /// which language.
+  final backgrounds = <(bool, Lang)>[];
+
+  @override
+  Future<void> setBackground(bool on, Strings s) async {
+    calls.add('setBackground');
+    backgrounds.add((on, s.lang));
+  }
+
   /// When set, the next Copy fails with it.
   Object? copyError;
 
@@ -394,6 +404,13 @@ class FakeApp extends AppController {
   Future<void> setLanguage(String? code) async {
     calls.add('setLanguage $code');
     current = current.copyWith(language: code);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setBackground(bool value) async {
+    calls.add('setBackground $value');
+    current = current.copyWith(background: value);
     notifyListeners();
   }
 

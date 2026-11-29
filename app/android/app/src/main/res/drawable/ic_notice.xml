@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the launcher icon's phone and screen, in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.0345"
+        android:scaleY="0.0345"
+        android:translateX="-5.7"
+        android:translateY="-5.8">
+        <path
+            android:pathData="M396,282 H738 A44,44 0 0 1 782,326 V538 A44,44 0 0 1 738,582 H470"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="44"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M567,595 L567,668 M490,680 L664,680"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="44"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M545,372 L605,432 L545,492 M640,372 L700,432 L640,492"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="40"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M284,400 H400 A42,42 0 0 1 442,442 V708 A42,42 0 0 1 400,750 H284 A42,42 0 0 1 242,708 V442 A42,42 0 0 1 284,400 Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

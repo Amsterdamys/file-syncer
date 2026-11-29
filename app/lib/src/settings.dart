@@ -50,6 +50,7 @@ class Settings {
     this.showOnReceive = false,
     this.target,
     this.language,
+    this.background = true,
   });
 
   /// What tells this device apart from the others; made once by
@@ -78,6 +79,9 @@ class Settings {
   /// follows the system.
   final String? language;
 
+  /// On a phone: keep receiving while the app is not on screen.
+  final bool background;
+
   static const Object _keep = Object();
 
   /// This device as the others see it.
@@ -92,6 +96,7 @@ class Settings {
     SavedDevice? target,
     // Unlike the others this can be set back to `null`.
     Object? language = _keep,
+    bool? background,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -101,6 +106,7 @@ class Settings {
     showOnReceive: showOnReceive ?? this.showOnReceive,
     target: target ?? this.target,
     language: identical(language, _keep) ? this.language : language as String?,
+    background: background ?? this.background,
   );
 }
 
@@ -145,6 +151,7 @@ class SettingsStore {
     final startAtLogin = map['startAtLogin'];
     final showOnReceive = map['showOnReceive'];
     final language = map['language'];
+    final background = map['background'];
     final hasId = id is String && id.isNotEmpty;
     final hasName = name is String && name.trim().isNotEmpty;
     final settings = Settings(
@@ -156,6 +163,7 @@ class SettingsStore {
       showOnReceive: showOnReceive is bool ? showOnReceive : false,
       target: SavedDevice.fromJson(map['target']),
       language: language is String && language.isNotEmpty ? language : null,
+      background: background is bool ? background : true,
     );
     if (!hasId || !hasName) {
       try {
@@ -187,6 +195,7 @@ class SettingsStore {
         'showOnReceive': s.showOnReceive,
         if (s.target != null) 'target': s.target!.toJson(),
         if (s.language != null) 'language': s.language,
+        'background': s.background,
       }),
       flush: true,
     );

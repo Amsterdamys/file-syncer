@@ -861,6 +861,87 @@ void main() {
     );
   });
 
+  group('in the background', () {
+    test('start says whether to stay in the background, in the language '
+        'shown, before it asks about notifications', () async {
+      system = ['ru'];
+      await started();
+      expect(shell.backgrounds, [(true, Lang.ru)]);
+      expect(
+        shell.calls.indexOf('setBackground'),
+        lessThan(shell.calls.indexOf('allowNotifications')),
+      );
+    });
+
+    test('a saved "off" is what start says', () async {
+      await started(saved: Settings(folder: folder.path, background: false));
+      expect(shell.backgrounds, [(false, Lang.en)]);
+    });
+
+    test('setBackground saves, tells the shell, and finds out again '
+        'whether notifications are allowed', () async {
+      final (c, _) = await started();
+      shell.backgrounds.clear();
+      shell.calls.clear();
+      await c.setBackground(false);
+      expect(shell.backgrounds, [(false, Lang.en)]);
+      expect((await store.load()).background, isFalse);
+
+      shell.notificationsAllowed = false;
+      await c.setBackground(true);
+      await pumpEventQueue();
+      expect(shell.backgrounds, [(false, Lang.en), (true, Lang.en)]);
+      expect((await store.load()).background, isTrue);
+      expect(c.hint, isNotNull);
+    });
+
+    test('the permanent notification follows a change of language', () async {
+      final (c, _) = await started();
+      shell.backgrounds.clear();
+      await c.setLanguage('sr');
+      expect(shell.backgrounds, [(true, Lang.sr)]);
+    });
+
+    test('leaving the screen keeps a device that receives in the '
+        'background listening', () async {
+      final (c, phone) = await started();
+      await c.leftScreen();
+      expect(c.listeningPort, isNotNull);
+      expect((await phone.offer(1, 10))['state'], 'accepted');
+      await c.backOnScreen();
+      expect(c.listeningPort, isNotNull);
+    });
+
+    test('leaving the screen stops one that doesn\'t; coming back '
+        'starts it again', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, background: false),
+      );
+      await c.leftScreen();
+      expect(c.listeningPort, isNull);
+      await c.backOnScreen();
+      expect(c.listeningPort, isNotNull);
+    });
+
+    test('the words for "notifications are off" are the ones given', () async {
+      shell.notificationsAllowed = false;
+      final c = controller = AppController(
+        store: store,
+        shell: shell,
+        announcer: announcer,
+        token: 't0k',
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        notificationsOff: (s) => s.noticesOff,
+        systemLanguages: () => ['en'],
+        log: (_) {},
+      );
+      await c.start();
+      await pumpEventQueue();
+      expect(c.hint, en.noticesOff);
+    });
+  });
+
   group('language', () {
     test('with no choice, the system\'s language is shown', () async {
       system = ['ru', 'en'];

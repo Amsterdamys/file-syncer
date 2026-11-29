@@ -1,0 +1,105 @@
+package dev.screensync.screensync
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.provider.Settings
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * The app's one Flutter engine. It belongs to the process, not to the
+ * screen: the screen shows it while it is open, and [ReceiveService] keeps
+ * it running, and with it the receiving, while the screen is closed.
+ */
+object Engine {
+    private const val ID = "main"
+
+    /** The screen, while there is one; some calls need it. */
+    var activity: MainActivity? = null
+
+    private var channel: MethodChannel? = null
+
+    /** The engine, started on first use. Call on the main thread. */
+    fun get(context: Context): FlutterEngine {
+        FlutterEngineCache.getInstance().get(ID)?.let { return it }
+        val app = context.applicationContext
+        val engine = FlutterEngine(app)
+        channel = MethodChannel(engine.dartExecutor.binaryMessenger, "screensync/phone").also {
+            it.setMethodCallHandler { call, result -> handle(app, call, result) }
+        }
+        engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        FlutterEngineCache.getInstance().put(ID, engine)
+        return engine
+    }
+
+    /** A button of the question's notification was tapped. */
+    fun answer(save: Boolean) {
+        channel?.invokeMethod("answer", save)
+    }
+
+    private fun handle(app: Context, call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "deviceName" -> result.success(deviceName(app))
+            "pickFiles" -> activity?.pickFiles(result) ?: result.success(emptyList<Any>())
+            "copyToCache" -> activity?.copyToCache(
+                call.argument<String>("uri"),
+                call.argument<String>("name"),
+                result,
+            ) ?: result.error("copy", "no screen", null)
+            "scanFiles" -> {
+                val paths = call.argument<List<String>>("paths") ?: emptyList()
+                if (paths.isNotEmpty()) {
+                    MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
+                }
+                result.success(null)
+            }
+            "background" -> {
+                val on = call.argument<Boolean>("on") == true
+                Background.save(
+                    app,
+                    on,
+                    call.argument<String>("text"),
+                    call.argument<String>("listening"),
+                    call.argument<String>("events"),
+                )
+                try {
+                    if (on) ReceiveService.start(app) else ReceiveService.stop(app)
+                    result.success(null)
+                } catch (e: Exception) {
+                    // The system doesn't let it start right now.
+                    result.error("service", e.message, null)
+                }
+            }
+            "hold" -> {
+                Awake.hold(app, call.argument<Boolean>("on") == true)
+                result.success(null)
+            }
+            "notice" -> {
+                Notices.show(
+                    app,
+                    call.argument<String>("id") ?: "",
+                    call.argument<String>("title") ?: "",
+                    call.argument<String>("text") ?: "",
+                    call.argument<String>("save"),
+                    call.argument<String>("decline"),
+                )
+                result.success(null)
+            }
+            "cancelNotice" -> {
+                Notices.cancel(app, call.argument<String>("id") ?: "")
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** The name the user gave the phone in its settings, else its model. */
+    private fun deviceName(app: Context): String =
+        Settings.Global.getString(app.contentResolver, "device_name")
+            ?.takeIf { it.isNotBlank() }
+            ?: Build.MODEL
+}

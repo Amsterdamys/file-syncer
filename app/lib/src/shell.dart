@@ -78,6 +78,11 @@ abstract class Shell {
   /// without one.
   Future<void> setMenu(Strings s);
 
+  /// On a phone: keeps the app receiving while it is not on screen ([on]),
+  /// or stops doing so; [s] is the language of what the system shows about
+  /// it. Nothing on a computer, which receives all the time anyway.
+  Future<void> setBackground(bool on, Strings s);
+
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
 }
@@ -117,6 +122,9 @@ class ChannelShell implements Shell {
         'prompt': s.chooseFolderPrompt,
         'message': s.chooseFolderMessage,
       });
+
+  @override
+  Future<void> setBackground(bool on, Strings s) async {}
 
   @override
   Future<void> setMenu(Strings s) => _channel.invokeMethod<void>('setMenu', {

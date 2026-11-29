@@ -16,7 +16,8 @@ Every device does the same four things:
 
 1. **Send files** to another device.
 2. **Send a text** to another device (a link, a password, a note).
-3. **Receive** files and texts from another device.
+3. **Receive** files and texts from another device, also while the app is
+   closed (the Mac from its menu bar, the phone from the background).
 4. The phone only: **Sync**, which sends every screenshot the chosen device
    hasn't got yet.
 
@@ -45,7 +46,8 @@ The current icon is `screenshots/icon.png`.
 | ![](screenshots/phone-07-received-text.png) | **A text arrived.** It is shown, not saved. The user chooses: **Copy**, **Save as file**, or **Close**. |
 | ![](screenshots/phone-08-ask.png) | **"Ask me first".** With this setting on, the phone asks before saving files: who is sending, how many, how big. |
 | ![](screenshots/phone-09-after-receiving.png) | **After receiving.** The status line names what arrived last, from whom and when. |
-| ![](screenshots/phone-05-settings.png) | **Settings.** The device's name, whether to ask before saving, the language. |
+| ![](screenshots/phone-05-settings.png) | **Settings.** The device's name, whether to ask before saving, the language, and the switch for receiving while the app is closed, with a note under it that says what the switch's position means. |
+| ![](screenshots/phone-10-notifications.png) | **Notifications.** The phone receives with the app closed, so what happens then arrives here. From the top: a question with **Decline** and **Save** on it ("Ask me first"); a received text, shown without its words, because a notification can be read by anyone holding the phone; and, under "Silent", the permanent one that Android requires while the app is ready to receive. Received files get one too ("3 files received from MacBook Pro"). Tapping any of them opens the app. |
 | ![](screenshots/phone-06-settings-russian.png) | **The same in Russian.** Russian and Serbian words are noticeably longer than English ones; every layout has to survive that. |
 
 ## The Mac
@@ -113,7 +115,9 @@ The full list is in the project's main `README.md`.
   pictured.
 - **What is ours to restyle:** everything in the phone app and in the Mac
   window (built with Flutter), the two floating Mac panels, the menu bar
-  icon and the app icon.
+  icon, the app icon, and the small one-colour icon of the phone's
+  notifications (`app/android/app/src/main/res/drawable/ic_notice.xml`).
+  The layout of a notification itself is Android's.
 - **What belongs to the system:** file and folder choosers, notifications,
   permission prompts, the window's title bar.
 - **Sizes today:** the Mac window is 460 × 720 points at its smallest and
@@ -121,9 +125,4 @@ The full list is in the project's main `README.md`.
 
 ## What is about to change
 
-- **The phone will receive in the background**, without the app on screen.
-  The sentence "This phone receives only while File Syncer is open on its
-  screen" in the settings goes away, a switch for background receiving and a
-  permanent small notification are added, and questions and received texts
-  will arrive as notifications when the app isn't open.
 - **A Windows app** with the same window as the Mac's.

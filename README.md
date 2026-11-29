@@ -36,8 +36,9 @@ inside the project still say `screensync`.
 - **Languages.** English, Russian and Serbian (Latin script). The app follows
   the system's language; **Language** in the settings (the window on the Mac,
   the gear on the phone) sets another one.
-- **The phone receives only while File Syncer is open on its screen.** With
-  the app in the background the other devices don't see the phone.
+- **The phone receives in the background too**, with the app closed or the
+  screen off. A permanent notification, "Ready to receive", shows it. See
+  **Phone** below for what that needs.
 
 ## Mac
 
@@ -82,8 +83,24 @@ inside the project still say `screensync`.
 - **First launch:** tap **Allow file access** and turn the access on.
 - **Received files** go to `Download/File Syncer` and show up in the gallery
   and the file apps.
-- **Settings** (the gear): this device's name, and **Save automatically** or
-  **Ask me first**.
+- **Settings** (the gear): this device's name, **Save automatically** or
+  **Ask me first**, the language, and **Receive while File Syncer is
+  closed**.
+- **In the background.** With that switch on (it is at first), the phone
+  receives whether the app is open or not, also after the phone was
+  restarted or the app updated. Android shows a permanent notification for
+  it. On first launch the app asks to allow notifications: say yes, or
+  questions and received texts only show when you open the app.
+  - While the app isn't on screen, what arrives is a notification: files
+    ("3 files received from…"), a text ("Text from…", without its words;
+    tap to read it), and with **Ask me first** the question, with
+    **Decline** and **Save** right on the notification.
+  - With the switch off, the phone receives only while the app is on its
+    screen, and the permanent notification goes.
+  - Some phones (Xiaomi, among others) stop apps in the background on their
+    own. If the phone stops being found after a while: Settings → Apps →
+    File Syncer → turn **Autostart** on and set **Battery saver** to **No
+    restrictions**.
 - **Uninstalling the app forgets what was synced.** After a reinstall the
   next Sync sends every screenshot again.
 
@@ -94,7 +111,7 @@ in English; `app/lib/src/l10n.dart` has every text in all three languages.
 
 | It says | What it means, and what to do |
 |---|---|
-| `X not found. Make sure both devices are on the same Wi-Fi, and that File Syncer is open there.` | The other app isn't running (on a phone: isn't on screen), or the two aren't on the same Wi-Fi. |
+| `X not found. Make sure both devices are on the same Wi-Fi, and that File Syncer is open there.` | The other app isn't running (on a phone with background receiving turned off: isn't on screen), or the two aren't on the same Wi-Fi. |
 | `X not found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `Waiting for an answer on X…` | X is set to "Ask me first" and is showing its question. |
 | `Declined on X` / `No answer from X` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
@@ -126,7 +143,8 @@ rebuild and reinstall every device.
 - `receiver/`: the receiving side, a plain Dart library.
 - `app/`: the one Flutter app for Android and macOS. `lib/main.dart` starts
   `desktop_main.dart` or `phone_main.dart`; a little Swift (menu bar, pop-ups,
-  notifications, file chooser) and Kotlin (file picker, device name) sit
-  under `macos/` and `android/`.
+  notifications, file chooser) and Kotlin (file picker, device name, the
+  service and notifications for receiving in the background) sit under
+  `macos/` and `android/`.
 - `tool/`: the Mac install script and the token maker.
 - `docs/superpowers/`: the designs and plans this was built from.

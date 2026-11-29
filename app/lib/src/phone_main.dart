@@ -20,8 +20,10 @@ import 'settings.dart';
 import 'vpn.dart';
 import 'widgets.dart';
 
-/// Keeps the screen on while anything needs it: a send, or a transfer or a
-/// question on the receiving side.
+/// Keeps the phone awake while anything needs it: a send, or a transfer or
+/// a question on the receiving side. The screen stays on if the app is on
+/// it; the phone's own part keeps the processor and the Wi-Fi going when
+/// the app works in the background.
 class _Awake {
   bool _sending = false;
   bool _receiving = false;
@@ -33,7 +35,10 @@ class _Awake {
   void _apply(void Function() change) {
     change();
     // The screen lock is the system's to sort out if this fails.
-    WakelockPlus.toggle(enable: _sending || _receiving)
+    final on = _sending || _receiving;
+    WakelockPlus.toggle(enable: on).catchError((Object _) {});
+    phoneChannel
+        .invokeMethod<void>('hold', {'on': on})
         .catchError((Object _) {});
   }
 }
@@ -51,7 +56,17 @@ Future<void> phoneMain() async {
   }
 
   final navigator = GlobalKey<NavigatorState>();
-  final shell = PhoneShell(navigator);
+  final shell = PhoneShell(
+    navigator,
+    allowNotices: () async {
+      try {
+        return (await Permission.notification.request()).isGranted;
+      } catch (_) {
+        // Asked with no screen to ask on: what was decided earlier counts.
+        return Permission.notification.isGranted;
+      }
+    },
+  );
   final awake = _Awake();
   final app = AppController(
     store: SettingsStore(
@@ -63,6 +78,7 @@ Future<void> phoneMain() async {
     announcer: BonsoirAnnouncer(),
     token: kToken,
     notFindable: (s) => s.phoneNotFindable,
+    notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
   );
   final client = PeerClient(token: kToken);
@@ -119,15 +135,16 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// The phone receives only while the app is on its screen.
+  /// A phone that doesn't receive in the background receives only while
+  /// the app is on its screen.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.paused:
-        // A send in progress goes on; only receiving stops.
-        widget.app.suspend();
+        // A send in progress goes on; only receiving may stop.
+        widget.app.leftScreen();
       case AppLifecycleState.resumed:
-        widget.app.resume();
+        widget.app.backOnScreen();
         if (!widget.send.running) widget.send.recount();
       default:
         break;

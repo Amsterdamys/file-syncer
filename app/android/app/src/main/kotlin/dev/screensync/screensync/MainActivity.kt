@@ -2,52 +2,39 @@ package dev.screensync.screensync
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Build
+import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** Answers the app's own channel: the phone's name, the file picker, the index. */
+/** The app's screen, and what needs one: the system's file picker. */
 class MainActivity : FlutterActivity() {
     private var pendingPick: MethodChannel.Result? = null
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "screensync/phone")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "deviceName" -> result.success(deviceName())
-                    "pickFiles" -> pickFiles(result)
-                    "copyToCache" -> copyToCache(
-                        call.argument<String>("uri"),
-                        call.argument<String>("name"),
-                        result,
-                    )
-                    "scanFiles" -> {
-                        scanFiles(call.argument<List<String>>("paths") ?: emptyList())
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
+    /** The screen shows the app's one engine and doesn't end it. */
+    override fun provideFlutterEngine(context: Context): FlutterEngine = Engine.get(context)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        Engine.activity = this
+        super.onCreate(savedInstanceState)
     }
 
-    /** The name the user gave the phone in its settings, else its model. */
-    private fun deviceName(): String =
-        Settings.Global.getString(contentResolver, "device_name")
-            ?.takeIf { it.isNotBlank() }
-            ?: Build.MODEL
+    override fun onDestroy() {
+        if (Engine.activity === this) Engine.activity = null
+        pendingPick?.success(emptyList<Any>())
+        pendingPick = null
+        super.onDestroy()
+    }
 
     /** Opens the system's picker: any kind of file, any number at once. */
-    private fun pickFiles(result: MethodChannel.Result) {
+    fun pickFiles(result: MethodChannel.Result) {
         if (pendingPick != null) {
             result.success(emptyList<Any>())
             return
@@ -139,7 +126,7 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Copies a document that has no path of its own into the app's cache. */
-    private fun copyToCache(uri: String?, name: String?, result: MethodChannel.Result) {
+    fun copyToCache(uri: String?, name: String?, result: MethodChannel.Result) {
         if (uri == null) {
             result.error("copy", "no document", null)
             return
@@ -158,12 +145,6 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.error("copy", e.message, null) }
             }
         }.start()
-    }
-
-    /** Tells the phone's index about saved files, so the gallery shows them. */
-    private fun scanFiles(paths: List<String>) {
-        if (paths.isEmpty()) return
-        MediaScannerConnection.scanFile(applicationContext, paths.toTypedArray(), null, null)
     }
 
     private companion object {

@@ -54,8 +54,28 @@ class PhoneSettings extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: LanguagePicker(app: app),
               ),
-              const SizedBox(height: 24),
-              Text(s.phoneNote, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 16),
+              Text(s.backgroundTitle, style: heading),
+              SwitchListTile(
+                value: app.settings.background,
+                onChanged: app.setBackground,
+                title: Text(s.receiveInBackground),
+                contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                app.settings.background ? s.phoneNoteBackground : s.phoneNote,
+                style: theme.textTheme.bodySmall,
+              ),
+              if (app.hint case final hint?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  hint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
             ],
           ),
         );

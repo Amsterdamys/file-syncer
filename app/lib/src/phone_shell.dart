@@ -45,7 +45,66 @@ String? pickedPath({
 /// [Shell] on the phone: questions and received texts are dialogs inside
 /// the app, picked files come from the system's picker.
 class PhoneShell implements Shell {
-  PhoneShell(this.navigator);
+  PhoneShell(
+    this.navigator, {
+    bool Function()? onScreen,
+    Future<bool> Function()? allowNotices,
+  }) : _onScreen = onScreen ?? _resumed,
+       _allowNotices = allowNotices ?? _yes {
+    phoneChannel.setMethodCallHandler((call) async {
+      // A button of the question's notification was tapped.
+      if (call.method == 'answer') _answer(call.arguments == true);
+    });
+  }
+
+  /// Whether the user is looking at the app right now.
+  final bool Function() _onScreen;
+
+  /// Asks the system whether the app may show notifications.
+  final Future<bool> Function() _allowNotices;
+
+  /// Whether the phone receives while the app is not on screen.
+  bool _background = false;
+
+  static bool _resumed() =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  static Future<bool> _yes() async => true;
+
+  /// Tells the phone's own part something; a phone that can't do it is
+  /// none of the caller's trouble.
+  Future<void> _tell(String method, Map<String, Object?> arguments) async {
+    try {
+      await phoneChannel.invokeMethod<void>(method, arguments);
+    } on PlatformException {
+      // Nothing to do about it here.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
+
+  /// Shows a notification, but only while the user isn't looking at the
+  /// app; `true` when one was shown. One with [save] and [decline] has
+  /// these two buttons.
+  bool _notice(
+    String id,
+    String title,
+    String text, {
+    String? save,
+    String? decline,
+  }) {
+    if (_onScreen()) return false;
+    _tell('notice', {
+      'id': id,
+      'title': title,
+      'text': text,
+      'save': ?save,
+      'decline': ?decline,
+    });
+    return true;
+  }
+
+  void _cancelNotice(String id) => _tell('cancelNotice', {'id': id});
 
   /// The app's navigator, to put dialogs on whatever screen is showing.
   final GlobalKey<NavigatorState> navigator;
@@ -65,15 +124,42 @@ class PhoneShell implements Shell {
   @override
   Future<void> setMenu(Strings s) async {}
 
+  /// What the phone was last told about receiving in the background.
+  Map<String, Object?>? _backgroundTold;
+
+  @override
+  Future<void> setBackground(bool on, Strings s) {
+    _background = on;
+    return _tell(
+      'background',
+      _backgroundTold = {
+        'on': on,
+        'text': s.listeningText,
+        'listening': s.channelListening,
+        'events': s.channelEvents,
+      },
+    );
+  }
+
   @override
   Future<void> showInFinder(String folder, List<String> names) async {}
 
+  /// Only a phone that receives in the background has anything to notify
+  /// about.
   @override
-  Future<bool> allowNotifications() async => true;
+  Future<bool> allowNotifications() async {
+    if (!_background) return true;
+    final allowed = await _allowNotices();
+    // The permanent notification was put up before the user was asked, and
+    // the system drops what it may not show yet.
+    final told = _backgroundTold;
+    if (allowed && _background && told != null) await _tell('background', told);
+    return allowed;
+  }
 
-  /// The app is on screen whenever it receives: its status line says what
-  /// arrived, so there is no notification. The files are handed to the
-  /// phone's index, so the gallery and the file apps show them at once.
+  /// While the app is on screen its status line says what arrived;
+  /// otherwise a notification does. The files are handed to the phone's
+  /// index, so the gallery and the file apps show them at once.
   @override
   Future<bool> notify({
     required String title,
@@ -90,6 +176,7 @@ class PhoneShell implements Shell {
     } on MissingPluginException {
       // The same.
     }
+    _notice('received', title, body);
     return true;
   }
 
@@ -158,8 +245,16 @@ class PhoneShell implements Shell {
         ),
       ),
     );
+    final noticed = _notice(
+      'ask',
+      question,
+      '',
+      save: s.save,
+      decline: s.decline,
+    );
     final save = await state.push(route);
     if (identical(_ask, route)) _ask = null;
+    if (noticed) _cancelNotice('ask');
     return save ?? false;
   }
 
@@ -181,6 +276,9 @@ class PhoneShell implements Shell {
   }) async {
     final state = navigator.currentState;
     if (state == null) return TextAction.close;
+    // Without the text itself: a notification can be read by anyone who
+    // picks up the phone.
+    final noticed = _notice('text', s.textTitle(from), s.tapToOpen);
     final clicked = await showDialog<TextAction>(
       context: state.context,
       barrierDismissible: false,
@@ -206,6 +304,7 @@ class PhoneShell implements Shell {
         ],
       ),
     );
+    if (noticed) _cancelNotice('text');
     return clicked ?? TextAction.close;
   }
 }

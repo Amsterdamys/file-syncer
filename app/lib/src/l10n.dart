@@ -192,6 +192,24 @@ abstract class Strings {
   String get needsAccess;
   String get allowAccess;
   String get phoneNote;
+
+  /// [phoneNote] for a phone that receives in the background.
+  String get phoneNoteBackground;
+  String get backgroundTitle;
+  String get receiveInBackground;
+
+  /// The permanent notification of a phone that receives in the background.
+  String get listeningText;
+
+  /// Under the notification of a text, whose words are not shown there.
+  String get tapToOpen;
+
+  /// [notificationsOff] on a phone.
+  String get noticesOff;
+
+  /// The names of the two kinds of notification in the phone's settings.
+  String get channelListening;
+  String get channelEvents;
 }
 
 class _En extends Strings {
@@ -403,6 +421,26 @@ class _En extends Strings {
   String get phoneNote =>
       'Received files are saved to Download/File Syncer. This phone '
       'receives only while File Syncer is open on its screen.';
+  @override
+  String get phoneNoteBackground =>
+      'Received files are saved to Download/File Syncer. A permanent '
+      'notification shows that this phone is ready to receive.';
+  @override
+  String get backgroundTitle => 'In the background';
+  @override
+  String get receiveInBackground => 'Receive while File Syncer is closed';
+  @override
+  String get listeningText => 'Ready to receive';
+  @override
+  String get tapToOpen => 'Tap to open';
+  @override
+  String get noticesOff =>
+      'Notifications are off for File Syncer, so questions and received '
+      'texts show only when you open it.';
+  @override
+  String get channelListening => 'Ready to receive (permanent)';
+  @override
+  String get channelEvents => 'Files, texts and questions';
 }
 
 class _Ru extends Strings {
@@ -622,6 +660,26 @@ class _Ru extends Strings {
   String get phoneNote =>
       'Полученные файлы сохраняются в Download/File Syncer. Телефон '
       'принимает файлы, только пока File Syncer открыт на экране.';
+  @override
+  String get phoneNoteBackground =>
+      'Полученные файлы сохраняются в Download/File Syncer. Постоянное '
+      'уведомление показывает, что телефон готов принимать файлы.';
+  @override
+  String get backgroundTitle => 'В фоне';
+  @override
+  String get receiveInBackground => 'Принимать, когда File Syncer закрыт';
+  @override
+  String get listeningText => 'Готов принимать файлы';
+  @override
+  String get tapToOpen => 'Нажмите, чтобы открыть';
+  @override
+  String get noticesOff =>
+      'Уведомления для File Syncer выключены, поэтому вопросы и полученные '
+      'тексты видны, только когда вы его открываете.';
+  @override
+  String get channelListening => 'Готовность к приёму (постоянное)';
+  @override
+  String get channelEvents => 'Файлы, тексты и вопросы';
 }
 
 class _Sr extends Strings {
@@ -840,4 +898,24 @@ class _Sr extends Strings {
   String get phoneNote =>
       'Primljeni fajlovi se čuvaju u Download/File Syncer. Telefon prima '
       'fajlove samo dok je File Syncer otvoren na ekranu.';
+  @override
+  String get phoneNoteBackground =>
+      'Primljeni fajlovi se čuvaju u Download/File Syncer. Stalno '
+      'obaveštenje pokazuje da je telefon spreman za prijem.';
+  @override
+  String get backgroundTitle => 'U pozadini';
+  @override
+  String get receiveInBackground => 'Primaj i kad je File Syncer zatvoren';
+  @override
+  String get listeningText => 'Spreman za prijem';
+  @override
+  String get tapToOpen => 'Dodirnite da otvorite';
+  @override
+  String get noticesOff =>
+      'Obaveštenja za File Syncer su isključena, pa se pitanja i primljeni '
+      'tekstovi vide tek kad ga otvorite.';
+  @override
+  String get channelListening => 'Spremnost za prijem (stalno)';
+  @override
+  String get channelEvents => 'Fajlovi, tekstovi i pitanja';
 }

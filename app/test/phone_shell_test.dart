@@ -100,13 +100,39 @@ void main() {
     late List<Map<String, Object?>> picked;
     late GlobalKey<NavigatorState> navigator;
     late PhoneShell shell;
+    late bool onScreen;
+    late bool noticesAllowed;
+    late int asked;
+
+    /// What the phone's own part was told, without the gallery's share.
+    List<MethodCall> told() => [
+      for (final call in calls)
+        if (call.method != 'scanFiles') call,
+    ];
+
+    /// The user taps a button of the question's notification.
+    Future<void> tapNotice(bool save) => messenger.handlePlatformMessage(
+      phoneChannel.name,
+      phoneChannel.codec.encodeMethodCall(MethodCall('answer', save)),
+      (_) {},
+    );
 
     setUp(() {
+      onScreen = true;
+      noticesAllowed = true;
+      asked = 0;
       tmp = Directory.systemTemp.createTempSync('phone_shell_test');
       calls = [];
       picked = [];
       navigator = GlobalKey<NavigatorState>();
-      shell = PhoneShell(navigator);
+      shell = PhoneShell(
+        navigator,
+        onScreen: () => onScreen,
+        allowNotices: () async {
+          asked++;
+          return noticesAllowed;
+        },
+      );
       messenger.setMockMethodCallHandler(phoneChannel, (call) async {
         calls.add(call);
         switch (call.method) {
@@ -360,11 +386,180 @@ void main() {
     });
 
     test('what a phone has no use for: no folder chooser, nothing to '
-        'allow', () async {
+        'show in Finder', () async {
       expect(await shell.chooseFolder('/x', en), isNull);
-      expect(await shell.allowNotifications(), isTrue);
       await shell.showInFinder('/f', ['a']);
       expect(calls, isEmpty);
+    });
+
+    group('in the background', () {
+      test('setBackground hands the phone the switch and the words of its '
+          'permanent notification', () async {
+        await shell.setBackground(true, ru);
+        expect(calls.single.method, 'background');
+        expect(calls.single.arguments, {
+          'on': true,
+          'text': ru.listeningText,
+          'listening': ru.channelListening,
+          'events': ru.channelEvents,
+        });
+        await shell.setBackground(false, en);
+        expect((calls.last.arguments as Map)['on'], isFalse);
+      });
+
+      test('a phone that can\'t do it doesn\'t stop the app', () async {
+        messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+          throw PlatformException(code: 'service');
+        });
+        await shell.setBackground(true, en);
+      });
+
+      test('notifications are asked about only when it receives in the '
+          'background', () async {
+        expect(await shell.allowNotifications(), isTrue);
+        expect(asked, 0);
+        await shell.setBackground(true, en);
+        noticesAllowed = false;
+        expect(await shell.allowNotifications(), isFalse);
+        expect(asked, 1);
+        await shell.setBackground(false, en);
+        expect(await shell.allowNotifications(), isTrue);
+        expect(asked, 1);
+      });
+
+      test('once notifications are allowed the permanent one is put up '
+          'again: the first try came before the user said yes', () async {
+        await shell.setBackground(true, sr);
+        calls.clear();
+        expect(await shell.allowNotifications(), isTrue);
+        expect(calls.single.method, 'background');
+        expect((calls.single.arguments as Map)['text'], sr.listeningText);
+
+        calls.clear();
+        noticesAllowed = false;
+        await shell.allowNotifications();
+        expect(calls, isEmpty);
+      });
+
+      testWidgets('a question that comes while the app is on screen needs '
+          'no notification', (tester) async {
+        await pump(tester);
+        final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
+        await tester.pumpAndSettle();
+        expect(told(), isEmpty);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(await answer, isTrue);
+      });
+
+      testWidgets('one that comes while it isn\'t is also a notification '
+          'with the two buttons; Save there answers it and the '
+          'notification goes', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', sr);
+        await tester.pumpAndSettle();
+        expect(told().single.method, 'notice');
+        expect(told().single.arguments, {
+          'id': 'ask',
+          'title': 'Mac wants to send 1 file (0.1 MB)',
+          'text': '',
+          'save': sr.save,
+          'decline': sr.decline,
+        });
+        await tapNotice(true);
+        await tester.pumpAndSettle();
+        expect(await answer, isTrue);
+        expect(find.text(sr.decline), findsNothing);
+        expect(told().last.method, 'cancelNotice');
+        expect(told().last.arguments, {'id': 'ask'});
+      });
+
+      testWidgets('Decline there → false', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final answer = shell.ask('q', en);
+        await tester.pumpAndSettle();
+        await tapNotice(false);
+        await tester.pumpAndSettle();
+        expect(await answer, isFalse);
+      });
+
+      testWidgets('a question that is withdrawn takes its notification '
+          'with it', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final answer = shell.ask('q', en);
+        await tester.pumpAndSettle();
+        await shell.closeAsk();
+        await tester.pumpAndSettle();
+        expect(await answer, isFalse);
+        expect(told().last.method, 'cancelNotice');
+      });
+
+      testWidgets('a tap on a notification with no question open does '
+          'nothing', (tester) async {
+        await pump(tester);
+        await tapNotice(true);
+        await tester.pumpAndSettle();
+        expect(told(), isEmpty);
+      });
+
+      testWidgets('a text that comes while the app isn\'t on screen is '
+          'announced without its words, and the notification goes when the '
+          'text was dealt with', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final clicked = shell.showText(
+          from: 'Mac',
+          text: 'the password is 1234',
+          s: en,
+        );
+        await tester.pumpAndSettle();
+        expect(told().single.method, 'notice');
+        expect(told().single.arguments, {
+          'id': 'text',
+          'title': 'Text from Mac',
+          'text': en.tapToOpen,
+        });
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(await clicked, TextAction.close);
+        expect(told().last.arguments, {'id': 'text'});
+      });
+
+      testWidgets('a text that comes while it is on screen: no '
+          'notification', (tester) async {
+        await pump(tester);
+        final clicked = shell.showText(from: 'Mac', text: 't', s: en);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        await clicked;
+        expect(told(), isEmpty);
+      });
+
+      test('files that arrive while the app isn\'t on screen are '
+          'announced', () async {
+        onScreen = false;
+        await shell.notify(
+          title: '2 files received from Mac',
+          body: 'in File Syncer',
+          folder: '/f',
+          names: ['a.jpg', 'b.pdf'],
+        );
+        expect(told().single.method, 'notice');
+        expect(told().single.arguments, {
+          'id': 'received',
+          'title': '2 files received from Mac',
+          'text': 'in File Syncer',
+        });
+      });
+
+      test('…and not while it is: the status line says it', () async {
+        await shell.notify(title: 't', body: 'b', folder: '/f', names: ['a']);
+        expect(told(), isEmpty);
+      });
     });
   });
 }

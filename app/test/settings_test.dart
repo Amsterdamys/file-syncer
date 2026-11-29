@@ -217,4 +217,13 @@ void main() {
     );
     expect((await store.load()).language, isNull);
   });
+
+  test('receiving in the background is on at first, and its choice is '
+      'saved', () async {
+    expect((await store.load()).background, isTrue);
+    await store.save((await store.load()).copyWith(background: false));
+    expect((await store.load()).background, isFalse);
+    await store.save((await store.load()).copyWith(background: true));
+    expect((await store.load()).background, isTrue);
+  });
 }

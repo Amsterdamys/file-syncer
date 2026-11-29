@@ -25,6 +25,7 @@ class AppController extends ChangeNotifier {
     this.address,
     required this.announcer,
     this.notFindable = macNotFindable,
+    this.notificationsOff = macNotificationsOff,
     this.keepAwake,
     this.systemLanguages = _systemLanguages,
     this.now = DateTime.now,
@@ -60,6 +61,12 @@ class AppController extends ChangeNotifier {
 
   /// [notFindable] on a Mac.
   static String macNotFindable(Strings s) => s.macNotFindable;
+
+  /// What the second line says while notifications are turned off.
+  final String Function(Strings s) notificationsOff;
+
+  /// [notificationsOff] on a Mac.
+  static String macNotificationsOff(Strings s) => s.notificationsOff;
 
   /// Keeps the screen on (`true`) while a request is being asked about or
   /// its files are arriving; a phone whose screen goes dark stops receiving.
@@ -134,7 +141,7 @@ class AppController extends ChangeNotifier {
   );
 
   /// A second line for something worth fixing that doesn't stop the app.
-  String? get hint => _notificationsOff ? strings.notificationsOff : null;
+  String? get hint => _notificationsOff ? notificationsOff(strings) : null;
 
   void _changed() {
     if (!_closed) notifyListeners();
@@ -145,6 +152,7 @@ class AppController extends ChangeNotifier {
     shell.onShowFolder = showFolder;
     unawaited(_setMenu());
     await _applyLoginItem();
+    await _setBackground();
     unawaited(shell.allowNotifications().then(_notificationsAllowed));
     await _inTurn(_listen);
   }
@@ -173,8 +181,18 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Stops receiving and announcing until [resume]: on a phone, while the
-  /// app is not on screen. A request that is open ends.
+  /// The app is no longer on the phone's screen: a phone that doesn't
+  /// receive in the background stops receiving until [backOnScreen].
+  Future<void> leftScreen() async {
+    if (!_settings.background) await suspend();
+  }
+
+  /// The app is on the phone's screen again.
+  Future<void> backOnScreen() => resume();
+
+  /// Stops receiving and announcing until [resume]: on a phone that
+  /// doesn't receive in the background, while the app is not on screen. A
+  /// request that is open ends.
   Future<void> suspend() => _inTurn(_suspend);
 
   Future<void> _suspend() async {
@@ -439,6 +457,22 @@ class AppController extends ChangeNotifier {
   Future<void> setLanguage(String? code) async {
     await _save(_settings.copyWith(language: code));
     await _setMenu();
+    await _setBackground();
+  }
+
+  /// Whether a phone keeps receiving while the app is not on screen.
+  Future<void> setBackground(bool value) async {
+    await _save(_settings.copyWith(background: value));
+    await _setBackground();
+    _notificationsAllowed(await shell.allowNotifications());
+  }
+
+  Future<void> _setBackground() async {
+    try {
+      await shell.setBackground(_settings.background, strings);
+    } catch (e) {
+      log('background: $e');
+    }
   }
 
   Future<void> _setMenu() async {
