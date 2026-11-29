@@ -9,8 +9,10 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'bonjour_finder.dart';
 import 'last_address.dart';
 import 'mac_client.dart';
+import 'phone_shell.dart';
 import 'scanner.dart';
 import 'sent_list.dart';
+import 'settings.dart';
 import 'sync_runner.dart';
 import 'vpn.dart';
 
@@ -52,6 +54,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<File> _stateFile(String name) async =>
       File('${(await getApplicationSupportDirectory()).path}/$name');
 
+  /// This phone's id and name, made on the first run.
+  Future<Settings> _loadSettings() async => SettingsStore(
+    await _stateFile('settings.json'),
+    defaultFolder: '',
+    defaultName: phoneDeviceName,
+  ).load();
+
   Future<SentList> _loadSentList() async =>
       _sentList ??= await SentList.load(await _stateFile('sent.txt'));
 
@@ -89,6 +98,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await WakelockPlus.enable();
       final sentList = await _loadSentList();
       final runner = SyncRunner(
+        me: (await _loadSettings()).me,
         discover: discoverMac,
         offer: mac.offer,
         check: mac.check,

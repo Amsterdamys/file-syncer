@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
 
@@ -24,6 +25,7 @@ void main() {
     final r = await Receiver.start(
       folder: folder,
       token: 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) {
         asked.add(o);
         return answer(o);
@@ -235,7 +237,8 @@ void main() {
       r.events.listen(seen.add);
       final (status, json) = await Wire(r.port).offer(1, 10);
       expect(status, 200);
-      expect(json, {'state': 'unavailable'});
+      expect(json!['state'], 'unavailable');
+      expect(json.containsKey('id'), isFalse);
       expect(seen.whereType<FolderUnusable>().single.folder.path, bad.path);
       expect(asked, isEmpty);
     });

@@ -57,9 +57,14 @@ class AppController extends ChangeNotifier {
   bool _notificationsOff = false;
   (int, int)? _receiving;
 
+  /// The largest text that is also put on the clipboard.
+  static const int kClipboardLimit = 1024 * 1024;
+
   /// The request whose pop-up is on screen, if any.
   String? _asking;
-  (int, DateTime)? _last;
+
+  /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
+  (String, DateTime)? _last;
 
   Settings get settings => _settings;
 
@@ -82,9 +87,8 @@ class AppController extends ChangeNotifier {
           'System Settings › Privacy & Security › Local Network.';
     }
     if (_receiving case (final i, final n)) return 'Receiving $i of $n…';
-    if (_last case (final count, final at)) {
-      return 'Ready. Last received: ${text.screenshots(count)}, '
-          '${text.whenText(at, now())}';
+    if (_last case (final what, final at)) {
+      return 'Ready. Last received: $what, ${text.whenText(at, now())}';
     }
     return 'Ready.';
   }
@@ -127,6 +131,7 @@ class AppController extends ChangeNotifier {
       final receiver = await Receiver.start(
         folder: () => Directory(_settings.folder),
         token: token,
+        me: () => _settings.me,
         decide: _decide,
         port: port,
         address: address,
@@ -208,7 +213,13 @@ class AppController extends ChangeNotifier {
     }
     if (!_settings.askFirst) return true;
     _asking = offer.id;
-    return shell.ask(offer.count, offer.bytes).whenComplete(() {
+    final question = text.askText(
+      offer.from.name,
+      offer.kind,
+      offer.count,
+      offer.bytes,
+    );
+    return shell.ask(question).whenComplete(() {
       if (_asking == offer.id) _asking = null;
     });
   }
@@ -228,29 +239,57 @@ class AppController extends ChangeNotifier {
       case FolderUnusable():
         _folderBad = true;
         _changed();
-      case BatchFinished(:final folder, :final names):
+      case BatchFinished():
         _receiving = null;
-        if (names.isNotEmpty) {
-          _last = (names.length, now());
-          if (_settings.showOnReceive) {
-            unawaited(shell.showInFinder(folder.path, names));
-          }
-          final one = names.length == 1;
-          final where = folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-          unawaited(
-            shell
-                .notify(
-                  title: one
-                      ? 'Screenshot received'
-                      : '${names.length} screenshots received',
-                  body: one ? names.single : 'in $where',
-                  folder: folder.path,
-                  names: names,
-                )
-                .then(_notificationsAllowed),
-          );
-        }
+        if (event.names.isNotEmpty) unawaited(_arrived(event));
         _changed();
+    }
+  }
+
+  /// Says what arrived, shows it if the user wants that, and puts a
+  /// received text on the clipboard.
+  Future<void> _arrived(BatchFinished batch) async {
+    final names = batch.names;
+    final from = batch.from.name;
+    _last = (text.lastReceivedText(from, batch.kind, names.length), now());
+    _changed();
+    if (_settings.showOnReceive) {
+      unawaited(shell.showInFinder(batch.folder.path, names));
+    }
+    final where = batch.folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+    var body = names.length == 1 ? names.single : 'in $where';
+    if (batch.kind == OfferKind.text) {
+      final content = await _readText(
+        File('${batch.folder.path}/${names.first}'),
+      );
+      if (content != null) {
+        body = text.firstLine(content);
+        unawaited(shell.copyText(content));
+      }
+    }
+    if (_closed) return;
+    unawaited(
+      shell
+          .notify(
+            title: text.receivedTitle(from, batch.kind, names.length),
+            body: body,
+            folder: batch.folder.path,
+            names: names,
+          )
+          .then(_notificationsAllowed),
+    );
+  }
+
+  /// The text in [file]; `null` when it is too long for the clipboard,
+  /// isn't text, or can't be read.
+  Future<String?> _readText(File file) async {
+    try {
+      if (await file.length() > kClipboardLimit) return null;
+      return await file.readAsString();
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/mac_client.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 /// What the stub server saw of the last request.
 class Seen {
@@ -12,6 +13,9 @@ class Seen {
   final headers = <String, String>{};
   List<int> body = [];
 }
+
+const me = Peer(id: 'p1', name: 'Phone');
+const mac = {'id': 'mac1', 'name': 'Mac'};
 
 void main() {
   late Directory tmp;
@@ -55,9 +59,12 @@ void main() {
 
   Uri stubBase() => Uri.parse('http://127.0.0.1:${stub.port}');
 
-  void reply(Object json, {int status = 200}) {
+  /// What the stub answers next. A JSON object also says who answers, as
+  /// the receiver does, unless [who] is false.
+  void reply(Object json, {int status = 200, bool who = true}) {
     replyStatus = status;
-    replyBody = utf8.encode(json is String ? json : jsonEncode(json));
+    final body = json is Map && who ? {...json, 'who': mac} : json;
+    replyBody = utf8.encode(body is String ? body : jsonEncode(body));
   }
 
   File makeFile(String name, List<int> bytes, {int? modifiedMs}) {
@@ -98,7 +105,13 @@ void main() {
       'posts count and bytes with the token; accepted → accepted with the id',
       () async {
         reply({'id': 'abc123', 'state': 'accepted'});
-        final r = await client.offer(stubBase(), count: 3, bytes: 4200000);
+        final r = await client.offer(
+          stubBase(),
+          count: 3,
+          bytes: 4200000,
+          kind: OfferKind.sync,
+          from: me,
+        );
         expect(r!.state, OfferState.accepted);
         expect(r.id, 'abc123');
         expect(seen.method, 'POST');
@@ -107,23 +120,112 @@ void main() {
         expect(jsonDecode(utf8.decode(seen.body)), {
           'count': 3,
           'bytes': 4200000,
+          'kind': 'sync',
+          'from': {'id': 'p1', 'name': 'Phone'},
         });
+        expect(r.who, const Peer(id: 'mac1', name: 'Mac'));
       },
     );
 
+    test('offer sends the kind and the device it is meant for', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 5,
+        kind: OfferKind.text,
+        from: me,
+        to: 'mac1',
+      );
+      final sent = jsonDecode(utf8.decode(seen.body)) as Map;
+      expect(sent['kind'], 'text');
+      expect(sent['to'], 'mac1');
+    });
+
+    test('a reply without who, or with a broken one → null', () async {
+      reply({'id': 'abc123', 'state': 'accepted'}, who: false);
+      expect(
+        await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
+        isNull,
+      );
+      reply({
+        'id': 'abc123',
+        'state': 'accepted',
+        'who': {'id': ''},
+      }, who: false);
+      expect(
+        await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
+        isNull,
+      );
+    });
+
+    test('busy and other are understood, and say who answered', () async {
+      reply({'state': 'busy'});
+      final busy = await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 1,
+        kind: OfferKind.files,
+        from: me,
+      );
+      expect(
+        (busy!.state, busy.id, busy.who!.id),
+        (OfferState.busy, null, 'mac1'),
+      );
+      reply({'state': 'other'});
+      final other = await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 1,
+        kind: OfferKind.files,
+        from: me,
+      );
+      expect((other!.state, other.who!.name), (OfferState.other, 'Mac'));
+    });
+
     test('asking, declined, unavailable replies are parsed', () async {
       reply({'id': 'x1', 'state': 'asking'});
-      final asking = await client.offer(stubBase(), count: 1, bytes: 1);
+      final asking = await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 1,
+        kind: OfferKind.sync,
+        from: me,
+      );
       expect((asking!.state, asking.id), (OfferState.asking, 'x1'));
 
       reply({'id': 'x2', 'state': 'declined'});
       expect(
-        (await client.offer(stubBase(), count: 1, bytes: 1))!.state,
+        (await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ))!.state,
         OfferState.declined,
       );
 
       reply({'state': 'unavailable'});
-      final unavailable = await client.offer(stubBase(), count: 1, bytes: 1);
+      final unavailable = await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 1,
+        kind: OfferKind.sync,
+        from: me,
+      );
       expect(
         (unavailable!.state, unavailable.id),
         (OfferState.unavailable, null),
@@ -142,7 +244,13 @@ void main() {
       ]) {
         reply(body);
         expect(
-          await client.offer(stubBase(), count: 1, bytes: 1),
+          await client.offer(
+            stubBase(),
+            count: 1,
+            bytes: 1,
+            kind: OfferKind.sync,
+            from: me,
+          ),
           isNull,
           reason: '$body',
         );
@@ -151,24 +259,57 @@ void main() {
 
     test('a reply that is not text → null', () async {
       replyBody = [0xff, 0xfe, 0x00, 0x80];
-      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+      expect(
+        await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
+        isNull,
+      );
     });
 
     test('an oversized reply → null', () async {
       replyBody = utf8.encode(
         '{"id":"x","state":"accepted","pad":"${'x' * 5000}"}',
       );
-      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+      expect(
+        await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
+        isNull,
+      );
     });
 
     test('401 → null', () async {
       reply('unauthorized', status: 401);
-      expect(await client.offer(stubBase(), count: 1, bytes: 1), isNull);
+      expect(
+        await client.offer(
+          stubBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
+        isNull,
+      );
     });
 
     test('nothing listening → null', () async {
       expect(
-        await client.offer(await closedBase(), count: 1, bytes: 1),
+        await client.offer(
+          await closedBase(),
+          count: 1,
+          bytes: 1,
+          kind: OfferKind.sync,
+          from: me,
+        ),
         isNull,
       );
     });
@@ -180,6 +321,8 @@ void main() {
         base,
         count: 1,
         bytes: 1,
+        kind: OfferKind.sync,
+        from: me,
         timeout: const Duration(milliseconds: 300),
       );
       expect(r, isNull);

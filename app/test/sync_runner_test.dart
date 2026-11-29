@@ -7,6 +7,7 @@ import 'package:screensync/src/mac_client.dart';
 import 'package:screensync/src/scanner.dart';
 import 'package:screensync/src/sent_list.dart';
 import 'package:screensync/src/sync_runner.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 /// Stands in for Bonjour and the Mac: answers from scripts and records every
 /// call.
@@ -42,12 +43,19 @@ class FakeNet {
     return found;
   }
 
+  /// The kind, sender and intended device of each request.
+  final asked = <(OfferKind, Peer, String?)>[];
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
     required int bytes,
+    required OfferKind kind,
+    required Peer from,
+    String? to,
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    asked.add((kind, from, to));
     offerCalls.add((base, count, bytes, timeout));
     return offers[base];
   }
@@ -99,6 +107,7 @@ void main() {
   ];
 
   SyncRunner runnerFor(FakeNet net) => SyncRunner(
+    me: const Peer(id: 'p1', name: 'Phone'),
     discover: net.discover,
     offer: net.offer,
     check: net.check,
@@ -120,6 +129,14 @@ void main() {
     expect(net.discoverCalls, 0);
     expect(net.offerCalls, isEmpty);
     expect(statuses, isEmpty);
+  });
+
+  test('the request is a sync request from this device', () async {
+    final net = FakeNet(found: mac, offers: {mac: yes}, outcomes: [saved]);
+    await run(net, ['a.jpg']);
+    expect(net.asked, [
+      (OfferKind.sync, const Peer(id: 'p1', name: 'Phone'), null),
+    ]);
   });
 
   test('status order on a normal run; marked, remembered, done once', () async {
@@ -190,6 +207,7 @@ void main() {
     final net = FakeNet(found: mac);
     var asked = 0;
     final runner = SyncRunner(
+      me: const Peer(id: 'p1', name: 'Phone'),
       discover: net.discover,
       offer: net.offer,
       check: net.check,
@@ -215,6 +233,7 @@ void main() {
     final net = FakeNet(found: mac, offers: {mac: yes}, outcomes: [saved]);
     var asked = 0;
     final runner = SyncRunner(
+      me: const Peer(id: 'p1', name: 'Phone'),
       discover: net.discover,
       offer: net.offer,
       check: net.check,
@@ -234,6 +253,7 @@ void main() {
   test('a VPN check that fails leaves the plain Mac not found', () async {
     final net = FakeNet(found: null);
     final runner = SyncRunner(
+      me: const Peer(id: 'p1', name: 'Phone'),
       discover: net.discover,
       offer: net.offer,
       check: net.check,
@@ -289,6 +309,7 @@ void main() {
     await lastAddress.write(oldMac);
     final net = FakeNet(offers: {oldMac: yes}, outcomes: [saved]);
     final runner = SyncRunner(
+      me: const Peer(id: 'p1', name: 'Phone'),
       discover: () => Completer<Uri?>().future,
       offer: net.offer,
       check: net.check,

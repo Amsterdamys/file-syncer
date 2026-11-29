@@ -70,14 +70,27 @@ class Wire {
     return (status, decoded is Map<String, dynamic> ? decoded : null);
   }
 
+  /// Asks to send. [kind] and [from] are left out of the request when
+  /// `null`; [to] names the device the request is meant for.
   Future<(int, Map<String, dynamic>?)> offer(
     int count,
     int bytes, {
     String? token = 't0k',
+    String? kind = 'sync',
+    Object? from = const {'id': 'p1', 'name': 'Phone'},
+    Object? to,
   }) => _json(
     'POST',
     '/offer',
-    utf8.encode(jsonEncode({'count': count, 'bytes': bytes})),
+    utf8.encode(
+      jsonEncode({
+        'count': count,
+        'bytes': bytes,
+        'kind': ?kind,
+        'from': ?from,
+        'to': ?to,
+      }),
+    ),
     token,
   );
 

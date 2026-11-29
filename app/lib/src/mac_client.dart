@@ -31,16 +31,26 @@ enum OfferState {
   /// It can't save files right now.
   unavailable,
 
+  /// It is asking about, or receiving, another sender's request.
+  busy,
+
+  /// The request named a different device than the one that got it.
+  other,
+
   /// The request is over, or the Mac doesn't know it.
   gone,
 }
 
-/// The Mac's answer to a new request; [id] names the request from then on.
+/// A device's answer to a new request; [id] names the request from then
+/// on, [who] is the device that answered.
 class OfferReply {
-  const OfferReply(this.state, [this.id]);
+  const OfferReply(this.state, [this.id, this.who]);
 
   final OfferState state;
   final String? id;
+
+  /// Never `null` in a reply that [MacClient.offer] returns.
+  final Peer? who;
 }
 
 /// Talks to the receiver on the Mac: asks before sending, then sends one
@@ -72,31 +82,49 @@ class MacClient {
     kStateAsking: OfferState.asking,
     kStateDeclined: OfferState.declined,
     kStateUnavailable: OfferState.unavailable,
+    kStateBusy: OfferState.busy,
+    kStateOther: OfferState.other,
     kStateGone: OfferState.gone,
   };
 
-  /// Asks the Mac at [base] whether it takes [count] screenshots of [bytes]
-  /// in all. `null` when no usable answer came within [timeout]: nothing
-  /// there, nothing said, or something that isn't the receiver.
+  /// Asks the device at [base] whether it takes [count] files of [bytes] in
+  /// all, of [kind], [from] this device; [to] names the device the request
+  /// is meant for. `null` when no usable answer came within [timeout]:
+  /// nothing there, nothing said, or something that isn't File Syncer.
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
     required int bytes,
+    required OfferKind kind,
+    required Peer from,
+    String? to,
     Duration timeout = const Duration(seconds: 5),
   }) async {
     final json = await _call(
       'POST',
       base.replace(pathSegments: [kOfferSegment]),
       timeout,
-      body: utf8.encode(jsonEncode({kCountKey: count, kBytesKey: bytes})),
+      body: utf8.encode(
+        jsonEncode({
+          kCountKey: count,
+          kBytesKey: bytes,
+          kKindKey: kind.name,
+          kFromKey: from.toJson(),
+          kToKey: ?to,
+        }),
+      ),
     );
     final state = _states[json?[kStateKey]];
     final id = json?[kIdKey];
+    final who = Peer.fromJson(json?[kWhoKey]);
+    if (who == null) return null;
     return switch (state) {
       OfferState.accepted || OfferState.asking =>
-        id is String && id.isNotEmpty ? OfferReply(state!, id) : null,
+        id is String && id.isNotEmpty ? OfferReply(state!, id, who) : null,
       OfferState.declined ||
-      OfferState.unavailable => OfferReply(state!, id is String ? id : null),
+      OfferState.unavailable ||
+      OfferState.busy ||
+      OfferState.other => OfferReply(state!, id is String ? id : null, who),
       OfferState.gone || null => null,
     };
   }

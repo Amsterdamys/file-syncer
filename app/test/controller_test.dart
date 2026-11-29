@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -93,7 +94,7 @@ void main() {
       final reply = await phone.offer(3, 4200000);
       final id = reply['id'] as String;
       expect(reply['state'], 'asking');
-      expect(shell.asks, [(3, 4200000)]);
+      expect(shell.asks, ['Phone wants to send 3 files (4.2 MB)']);
       shell.answer(true);
       await pumpEventQueue();
       expect(await phone.state(id), 'accepted');
@@ -137,7 +138,10 @@ void main() {
         isEmpty,
         reason: 'the withdrawn first request must not close the new pop-up',
       );
-      expect(shell.asks, [(1, 10), (2, 20)]);
+      expect(shell.asks, [
+        'Phone wants to send 1 file (0.1 MB)',
+        'Phone wants to send 2 files (0.1 MB)',
+      ]);
       expect(shell.askOpen, isTrue);
       expect(await phone.state(first), 'gone');
       expect(await phone.state(second), 'asking');
@@ -193,11 +197,11 @@ void main() {
       await phone.done(id);
       await eventually(() => shell.notifications.isNotEmpty);
       final n = shell.notifications.single;
-      expect(n.title, 'Screenshot received');
+      expect(n.title, 'File received from Phone');
       expect(n.body, 'Screenshot_1.jpg');
       expect(n.folder, folder.path);
       expect(n.names, ['Screenshot_1.jpg']);
-      expect(c.status, 'Ready. Last received: 1 screenshot, today 14:09');
+      expect(c.status, 'Ready. Last received: 1 file from Phone, today 14:09');
     },
   );
 
@@ -212,10 +216,10 @@ void main() {
       await phone.done(id);
       await eventually(() => shell.notifications.isNotEmpty);
       final n = shell.notifications.single;
-      expect(n.title, '3 screenshots received');
+      expect(n.title, '3 files received from Phone');
       expect(n.body, 'in phone-screenshots');
       expect(n.names, ['a.jpg', 'b.jpg', 'c.jpg']);
-      expect(c.status, 'Ready. Last received: 3 screenshots, today 14:09');
+      expect(c.status, 'Ready. Last received: 3 files from Phone, today 14:09');
     },
   );
 
@@ -461,5 +465,75 @@ void main() {
     final (c, _) = await started();
     await c.setName('   ');
     expect(c.settings.name, "Eugene's MacBook Pro");
+  });
+
+  test('the question for a text: "Tablet wants to send a text"', () async {
+    final (c, phone) = await started(
+      saved: Settings(
+        id: 'mac1',
+        name: 'Mac',
+        folder: folder.path,
+        askFirst: true,
+      ),
+    );
+    await phone.offer(
+      1,
+      12,
+      kind: 'text',
+      from: const {'id': 'p2', 'name': 'Tablet'},
+    );
+    expect(shell.asks, ['Tablet wants to send a text']);
+    expect(c.settings.askFirst, isTrue);
+  });
+
+  test('a received text: notification with its first line, copied to the '
+      'clipboard, status "a text from Phone"', () async {
+    final (c, phone) = await started();
+    final id = (await phone.offer(1, 100, kind: 'text'))['id'] as String;
+    await phone.put(
+      'Text 2026-11-29 12.30.05.txt',
+      utf8.encode('Buy milk and bread\nand eggs'),
+      id,
+    );
+    await phone.done(id);
+    await eventually(() => shell.notifications.isNotEmpty);
+    final n = shell.notifications.single;
+    expect(n.title, 'Text received from Phone');
+    expect(n.body, 'Buy milk and bread');
+    expect(n.names, ['Text 2026-11-29 12.30.05.txt']);
+    expect(shell.copied, ['Buy milk and bread\nand eggs']);
+    expect(c.status, 'Ready. Last received: a text from Phone, today 14:09');
+  });
+
+  test('a text over 1 MB is saved but not copied', () async {
+    final (_, phone) = await started();
+    final big = List<int>.filled(1024 * 1024 + 1, 0x61);
+    final id = (await phone.offer(1, big.length, kind: 'text'))['id'] as String;
+    await phone.put('Text 2026-11-29 12.30.05.txt', big, id);
+    await phone.done(id);
+    await eventually(() => shell.notifications.isNotEmpty);
+    expect(shell.copied, isEmpty);
+    expect(
+      File('${folder.path}/Text 2026-11-29 12.30.05.txt').lengthSync(),
+      big.length,
+    );
+  });
+
+  test('picked files are not copied to the clipboard', () async {
+    final (_, phone) = await started();
+    final id = (await phone.offer(1, 100, kind: 'files'))['id'] as String;
+    await phone.put('notes.txt', utf8.encode('hello'), id);
+    await phone.done(id);
+    await eventually(() => shell.notifications.isNotEmpty);
+    expect(shell.copied, isEmpty);
+    expect(shell.notifications.single.title, 'File received from Phone');
+  });
+
+  test('the receiver answers with this device\'s id and name', () async {
+    final (c, phone) = await started();
+    final answer = await phone.offer(1, 10);
+    expect(answer['who'], {'id': 'mac1', 'name': "Eugene's MacBook Pro"});
+    await c.setName('Desk');
+    expect((await phone.offer(1, 10))['who'], {'id': 'mac1', 'name': 'Desk'});
   });
 }

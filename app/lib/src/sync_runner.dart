@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
+
 import 'last_address.dart';
 import 'mac_client.dart';
 import 'scanner.dart';
@@ -47,6 +49,7 @@ class SyncResult {
 /// one, remember what arrived.
 class SyncRunner {
   SyncRunner({
+    required this.me,
     required this.discover,
     required this.offer,
     required this.check,
@@ -60,11 +63,16 @@ class SyncRunner {
     this.vpnOn,
   });
 
+  /// This device, named in every request.
+  final Peer me;
   final Future<Uri?> Function() discover;
   final Future<OfferReply?> Function(
     Uri base, {
     required int count,
     required int bytes,
+    required OfferKind kind,
+    required Peer from,
+    String? to,
     Duration timeout,
   })
   offer;
@@ -143,6 +151,8 @@ class SyncRunner {
         candidate,
         count: total,
         bytes: bytes,
+        kind: OfferKind.sync,
+        from: me,
         timeout: patience,
       );
       if (reply != null) {
@@ -174,7 +184,11 @@ class SyncRunner {
         return result(SyncEnd.declined);
       case OfferState.unavailable:
         return result(SyncEnd.cantSave);
-      case OfferState.accepted || OfferState.asking || OfferState.gone:
+      case OfferState.accepted ||
+          OfferState.asking ||
+          OfferState.gone ||
+          OfferState.busy ||
+          OfferState.other:
         return result(SyncEnd.noAnswer);
     }
 

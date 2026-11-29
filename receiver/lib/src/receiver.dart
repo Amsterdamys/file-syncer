@@ -6,21 +6,31 @@ import 'dart:math';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'filename.dart';
+import 'free_name.dart';
 
-/// What the phone asks before it sends: [count] screenshots, [bytes] in all.
+/// What a device asks before it sends: [count] files, [bytes] in all, of
+/// one [kind], from the device [from].
 class Offer {
-  const Offer({required this.id, required this.count, required this.bytes});
+  const Offer({
+    required this.id,
+    required this.count,
+    required this.bytes,
+    required this.kind,
+    required this.from,
+  });
 
   final String id;
   final int count;
   final int bytes;
+  final OfferKind kind;
+  final Peer from;
 }
 
 /// Something the app around the receiver may want to show.
 sealed class ReceiverEvent {}
 
-/// A request that was still waiting for the user's answer is over: the phone
-/// gave up, went away, or sent a new request.
+/// A request that was still waiting for the user's answer is over: the
+/// sender gave up, went away, or sent a new request.
 class OfferWithdrawn extends ReceiverEvent {
   OfferWithdrawn(this.id);
 
@@ -36,12 +46,15 @@ class FileSaved extends ReceiverEvent {
   final String name;
 }
 
-/// An accepted request is over; [names] arrived in [folder].
+/// An accepted request of [kind] from [from] is over; [names] arrived in
+/// [folder], under the names they were saved as.
 class BatchFinished extends ReceiverEvent {
-  BatchFinished(this.folder, this.names);
+  BatchFinished(this.folder, this.names, this.from, this.kind);
 
   final Directory folder;
   final List<String> names;
+  final Peer from;
+  final OfferKind kind;
 }
 
 /// A request was refused because [folder] can't be written to.
@@ -63,6 +76,9 @@ class _Open {
   final Directory folder;
   String state = kStateAsking;
   final List<String> names = [];
+
+  /// Names being written right now, so two files can't take the same one.
+  final Set<String> writing = {};
   int inFlight = 0;
   int bytes = 0;
 
@@ -70,18 +86,21 @@ class _Open {
   Timer? silence;
 }
 
-/// The Mac's upload endpoint.
+/// A device's upload endpoint.
 ///
-/// The phone first posts a request (`POST /offer`); [decide] answers it at
-/// once or, by returning a Future, after asking the user. Files are accepted
+/// A sender first posts a request (`POST /offer`) that says who it is and
+/// what kind of files it has; [decide] answers it at once or, by returning
+/// a Future, after asking the user. Files are accepted
 /// (`PUT /upload/<name>` with the request's id in `x-offer`) only inside a
 /// request that was answered yes, and each is confirmed with `200 saved`
-/// only once it is completely on disk.
+/// only once it is completely on disk. One sender is served at a time; every
+/// answer says which device is answering.
 class Receiver {
   Receiver._(
     this._server,
     this._folder,
     this._token,
+    this._me,
     this._decide,
     this.idleTimeout,
     this.pollTimeout,
@@ -91,6 +110,7 @@ class Receiver {
   final HttpServer _server;
   final Directory Function() _folder;
   final String _token;
+  final Peer Function() _me;
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
   final Duration pollTimeout;
@@ -103,6 +123,7 @@ class Receiver {
   static Future<Receiver> start({
     required Directory Function() folder,
     required String token,
+    required Peer Function() me,
     required FutureOr<bool> Function(Offer offer) decide,
     int port = kPort,
     InternetAddress? address,
@@ -120,6 +141,7 @@ class Receiver {
       server,
       folder,
       token,
+      me,
       decide,
       idleTimeout,
       pollTimeout,
@@ -196,7 +218,14 @@ class Receiver {
       case kStateAsking:
         _emit(OfferWithdrawn(open.offer.id));
       case kStateAccepted:
-        _emit(BatchFinished(open.folder, List.unmodifiable(open.names)));
+        _emit(
+          BatchFinished(
+            open.folder,
+            List.unmodifiable(open.names),
+            open.offer.from,
+            open.offer.kind,
+          ),
+        );
     }
     open.state = kStateGone;
   }
@@ -282,6 +311,30 @@ class Receiver {
     if (count is! int || bytes is! int || count < 1 || bytes < 0) {
       return reject(400, 'bad request');
     }
+    final kind = OfferKind.values
+        .asNameMap()[body is Map ? body[kKindKey] : null];
+    final from = Peer.fromJson(body is Map ? body[kFromKey] : null);
+    final to = body is Map ? body[kToKey] : null;
+    if (kind == null || from == null || (to != null && to is! String)) {
+      return reject(400, 'bad request');
+    }
+
+    // Meant for another device (this address was that device's once).
+    if (to != null && to != _me().id) {
+      _log('request from ${from.id} is for another device');
+      await _replyState(request, kStateOther);
+      return;
+    }
+    // One sender at a time: another sender's request that is being asked
+    // about, or whose files are arriving, is not disturbed.
+    final current = _open;
+    if (current != null &&
+        current.offer.from.id != from.id &&
+        (current.state == kStateAsking || current.state == kStateAccepted)) {
+      _log('request from ${from.id}: busy with ${current.offer.from.id}');
+      await _replyState(request, kStateBusy);
+      return;
+    }
 
     _end(_open);
     final folder = _folder();
@@ -301,7 +354,10 @@ class Receiver {
       for (var i = 0; i < 8; i++)
         _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
-    final open = _Open(Offer(id: id, count: count, bytes: bytes), folder);
+    final open = _Open(
+      Offer(id: id, count: count, bytes: bytes, kind: kind, from: from),
+      folder,
+    );
     _open = open;
 
     void settle(bool yes) {
@@ -333,8 +389,8 @@ class Receiver {
     Future<void> Function(int status, String reason) reject,
   ) async {
     final where = '${request.method} ${request.uri.path}';
-    final name = safeFileName(rawName);
-    if (name == null) return reject(400, 'bad name');
+    final asked = safeFileName(rawName);
+    if (asked == null) return reject(400, 'bad name');
     final expected = request.contentLength;
     if (expected < 0) return reject(411, 'length required');
     final open = _open;
@@ -345,12 +401,24 @@ class Receiver {
         open.bytes + expected > open.offer.bytes) {
       return reject(409, kNoOfferBody);
     }
+    final folder = open.folder;
+    // Synced screenshots replace a file of the same name; anything else
+    // gets a name nothing has yet.
+    final name = open.offer.kind == OfferKind.sync
+        ? asked
+        : freeName(
+            asked,
+            (candidate) =>
+                open.writing.contains(candidate) ||
+                FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+                    FileSystemEntityType.notFound,
+          );
     open
       ..inFlight += 1
-      ..bytes += expected;
+      ..bytes += expected
+      ..writing.add(name);
     _heard(open);
 
-    final folder = open.folder;
     final part = File('${folder.path}/$name$_partSuffix');
     var saved = false;
     try {
@@ -398,6 +466,7 @@ class Receiver {
         // The phone is gone; nothing left to tell it.
       }
     } finally {
+      open.writing.remove(name);
       if (!saved) {
         open
           ..inFlight -= 1
@@ -407,17 +476,15 @@ class Receiver {
     }
   }
 
-  static Future<void> _replyState(HttpRequest request, String state) =>
+  Future<void> _replyState(HttpRequest request, String state) =>
       _replyJson(request, {kStateKey: state});
 
-  static Future<void> _replyJson(
-    HttpRequest request,
-    Map<String, Object> body,
-  ) async {
+  /// Every answer says who is answering.
+  Future<void> _replyJson(HttpRequest request, Map<String, Object> body) async {
     request.response
       ..statusCode = 200
       ..headers.contentType = ContentType.json
-      ..write(jsonEncode(body));
+      ..write(jsonEncode({...body, kWhoKey: _me().toJson()}));
     await request.response.close();
   }
 

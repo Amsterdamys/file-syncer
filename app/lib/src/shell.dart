@@ -2,8 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-import 'text.dart';
-
 /// What the app needs from the system it runs on.
 abstract class Shell {
   /// The system's own name for this device, e.g. "Eugene's MacBook Pro".
@@ -16,9 +14,9 @@ abstract class Shell {
   /// opens the folder.
   Future<void> showInFinder(String folder, List<String> names);
 
-  /// Shows the "your phone wants to send…" pop-up. `true` is Save; `false`
-  /// is Decline, or the pop-up was closed with [closeAsk].
-  Future<bool> ask(int count, int bytes);
+  /// Puts [question] ("… wants to send 3 files") to the user. `true` is
+  /// Save; `false` is Decline, or the question was closed with [closeAsk].
+  Future<bool> ask(String question);
 
   /// Closes the pop-up, if it is open.
   Future<void> closeAsk();
@@ -35,6 +33,9 @@ abstract class Shell {
     required String folder,
     required List<String> names,
   });
+
+  /// Puts [text] on the clipboard.
+  Future<void> copyText(String text);
 
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
@@ -77,13 +78,12 @@ class ChannelShell implements Shell {
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
   @override
-  Future<bool> ask(int count, int bytes) async =>
-      await _channel.invokeMethod<bool>('ask', {
-        'count': count,
-        'bytes': bytes,
-        'text': askText(count, bytes),
-      }) ??
-      false;
+  Future<bool> ask(String question) async =>
+      await _channel.invokeMethod<bool>('ask', {'text': question}) ?? false;
+
+  @override
+  Future<void> copyText(String text) =>
+      _channel.invokeMethod<void>('copyText', {'text': text});
 
   @override
   Future<void> closeAsk() => _channel.invokeMethod<void>('closeAsk');

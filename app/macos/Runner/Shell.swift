@@ -57,6 +57,11 @@ final class Shell: NSObject {
     case "closeAsk":
       finishAsk(false)
       result(nil)
+    case "copyText":
+      let pasteboard = NSPasteboard.general
+      pasteboard.clearContents()
+      pasteboard.setString(args["text"] as? String ?? "", forType: .string)
+      result(nil)
     case "allowNotifications":
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
         DispatchQueue.main.async { result(granted) }

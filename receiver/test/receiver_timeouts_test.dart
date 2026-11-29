@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
 
@@ -25,6 +26,7 @@ void main() {
     receiver = await Receiver.start(
       folder: () => dest,
       token: 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) => answer(o),
       port: 0,
       address: InternetAddress.loopbackIPv4,

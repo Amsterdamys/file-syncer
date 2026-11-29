@@ -4,9 +4,12 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/mac_client.dart';
+import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
 /// The app's client against the real receiver, both on this machine.
+const me = Peer(id: 'p1', name: 'Phone');
+
 void main() {
   late Directory tmp;
   late Directory src;
@@ -22,6 +25,7 @@ void main() {
     receiver = await Receiver.start(
       folder: () => dest,
       token: 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) => answer(o),
       port: 0,
       address: InternetAddress.loopbackIPv4,
@@ -63,7 +67,13 @@ void main() {
         files[name] = (file, bytes);
       }
 
-      final reply = await client.offer(base(), count: 2, bytes: 2 * 200 * 1024);
+      final reply = await client.offer(
+        base(),
+        count: 2,
+        bytes: 2 * 200 * 1024,
+        kind: OfferKind.sync,
+        from: me,
+      );
       expect(reply!.state, OfferState.accepted);
       for (final MapEntry(key: name, value: (file, bytes)) in files.entries) {
         expect(
@@ -88,7 +98,16 @@ void main() {
   test('wrong token → no usable answer, nothing written', () async {
     final client = MacClient(token: 'wrong');
     addTearDown(client.close);
-    expect(await client.offer(base(), count: 1, bytes: 10), isNull);
+    expect(
+      await client.offer(
+        base(),
+        count: 1,
+        bytes: 10,
+        kind: OfferKind.sync,
+        from: me,
+      ),
+      isNull,
+    );
     expect(dest.existsSync(), isFalse);
   });
 
@@ -98,7 +117,13 @@ void main() {
       answer = (_) => false;
       final client = MacClient(token: 't0k');
       addTearDown(client.close);
-      final reply = await client.offer(base(), count: 1, bytes: 10);
+      final reply = await client.offer(
+        base(),
+        count: 1,
+        bytes: 10,
+        kind: OfferKind.sync,
+        from: me,
+      );
       expect(reply!.state, OfferState.declined);
       final file = File('${src.path}/a.jpg')..writeAsBytesSync([1, 2, 3]);
       expect(
@@ -114,7 +139,13 @@ void main() {
     answer = (_) => user.future;
     final client = MacClient(token: 't0k');
     addTearDown(client.close);
-    final reply = await client.offer(base(), count: 1, bytes: 10);
+    final reply = await client.offer(
+      base(),
+      count: 1,
+      bytes: 10,
+      kind: OfferKind.sync,
+      from: me,
+    );
     expect(reply!.state, OfferState.asking);
     expect(await client.check(base(), reply.id!), OfferState.asking);
     user.complete(true);
@@ -127,7 +158,13 @@ void main() {
     final client = MacClient(token: 't0k');
     addTearDown(client.close);
     expect(
-      (await client.offer(base(), count: 1, bytes: 10))!.state,
+      (await client.offer(
+        base(),
+        count: 1,
+        bytes: 10,
+        kind: OfferKind.sync,
+        from: me,
+      ))!.state,
       OfferState.unavailable,
     );
   });

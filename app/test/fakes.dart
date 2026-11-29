@@ -13,7 +13,10 @@ class FakeShell implements Shell {
   Future<String> deviceName() async => systemName;
 
   final calls = <String>[];
-  final asks = <(int, int)>[];
+  final asks = <String>[];
+
+  /// Everything put on the clipboard.
+  final copied = <String>[];
   final notifications =
       <({String title, String body, String folder, List<String> names})>[];
   final shown = <(String, List<String>)>[];
@@ -46,10 +49,16 @@ class FakeShell implements Shell {
   }
 
   @override
-  Future<bool> ask(int count, int bytes) {
+  Future<bool> ask(String question) {
     calls.add('ask');
-    asks.add((count, bytes));
+    asks.add(question);
     return (_ask = Completer<bool>()).future;
+  }
+
+  @override
+  Future<void> copyText(String text) async {
+    calls.add('copyText');
+    copied.add(text);
   }
 
   @override
@@ -157,11 +166,23 @@ class Phone {
     }
   }
 
-  Future<Map<String, dynamic>> offer(int count, int bytes) async => jsonDecode(
+  Future<Map<String, dynamic>> offer(
+    int count,
+    int bytes, {
+    String kind = 'sync',
+    Map<String, String> from = const {'id': 'p1', 'name': 'Phone'},
+  }) async => jsonDecode(
     (await _send(
       'POST',
       '/offer',
-      utf8.encode(jsonEncode({'count': count, 'bytes': bytes})),
+      utf8.encode(
+        jsonEncode({
+          'count': count,
+          'bytes': bytes,
+          'kind': kind,
+          'from': from,
+        }),
+      ),
     )).$2,
   ) as Map<String, dynamic>;
 

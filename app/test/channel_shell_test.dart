@@ -46,26 +46,28 @@ void main() {
     });
   });
 
-  test('ask sends count, bytes and the question; returns the answer', () async {
+  test('ask sends the question\'s text; returns the answer', () async {
     answer = true;
-    expect(await shell.ask(3, 4200000), isTrue);
+    expect(await shell.ask('Phone wants to send 3 files (4.2 MB)'), isTrue);
     expect(calls.single.method, 'ask');
     expect(calls.single.arguments, {
-      'count': 3,
-      'bytes': 4200000,
-      'text': 'Your phone wants to send 3 screenshots (4.2 MB)',
+      'text': 'Phone wants to send 3 files (4.2 MB)',
     });
     answer = false;
-    expect(await shell.ask(1, 400000), isFalse);
-    expect(
-      (calls.last.arguments as Map)['text'],
-      'Your phone wants to send 1 screenshot (0.4 MB)',
-    );
+    expect(await shell.ask('Phone wants to send a text'), isFalse);
+    answer = null;
+    expect(await shell.ask('x'), isFalse);
+  });
+
+  test('copyText sends the text', () async {
+    await shell.copyText('Buy milk\nand bread');
+    expect(calls.single.method, 'copyText');
+    expect(calls.single.arguments, {'text': 'Buy milk\nand bread'});
   });
 
   test('ask without an answer from macOS counts as Decline', () async {
     answer = null;
-    expect(await shell.ask(1, 10), isFalse);
+    expect(await shell.ask('Phone wants to send a text'), isFalse);
   });
 
   test('closeAsk', () async {
@@ -85,7 +87,7 @@ void main() {
     answer = true;
     expect(
       await shell.notify(
-        title: '3 screenshots received',
+        title: '3 files received from Phone',
         body: 'in phone-screenshots',
         folder: '/f',
         names: ['a.jpg'],
@@ -94,7 +96,7 @@ void main() {
     );
     expect(calls.single.method, 'notify');
     expect(calls.single.arguments, {
-      'title': '3 screenshots received',
+      'title': '3 files received from Phone',
       'body': 'in phone-screenshots',
       'folder': '/f',
       'names': ['a.jpg'],

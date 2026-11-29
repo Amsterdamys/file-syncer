@@ -31,22 +31,22 @@ const String kDoneSegment = 'done';
 const String kOfferHeader = 'x-offer';
 
 /// JSON keys of a request (`count`, `bytes`) and of its answers (`id`,
-/// `state`).
+/// `state`). `id` is also the key of a device's id inside a [Peer].
 const String kCountKey = 'count';
 const String kBytesKey = 'bytes';
 const String kIdKey = 'id';
 const String kStateKey = 'state';
 
-/// The Mac said yes: files may be uploaded with this request's id.
+/// The receiver said yes: files may be uploaded with this request's id.
 const String kStateAccepted = 'accepted';
 
-/// The Mac is asking its user; check again.
+/// The receiver is asking its user; check again.
 const String kStateAsking = 'asking';
 
-/// The user on the Mac said no.
+/// The receiver's user said no.
 const String kStateDeclined = 'declined';
 
-/// The Mac can't save files right now (its folder is unusable).
+/// The receiver can't save files right now (its folder is unusable).
 const String kStateUnavailable = 'unavailable';
 
 /// The request is over or was never known.
@@ -54,6 +54,33 @@ const String kStateGone = 'gone';
 
 /// Body of the 409 reply to an upload outside an accepted request.
 const String kNoOfferBody = 'no offer';
+
+/// What a request is about. On the wire: the value's name.
+enum OfferKind {
+  /// The phone's new screenshots; a file replaces one of the same name.
+  sync,
+
+  /// Files the user picked; nothing on the receiver is replaced.
+  files,
+
+  /// A text typed by the user, sent as one `.txt` file.
+  text,
+}
+
+/// More JSON keys of a request: what kind it is ([OfferKind]), who asks
+/// (a [Peer]) and which device it is meant for (that device's id).
+const String kKindKey = 'kind';
+const String kFromKey = 'from';
+const String kToKey = 'to';
+
+/// JSON key of every answer: the answering device, as a [Peer].
+const String kWhoKey = 'who';
+
+/// The receiver is asking about, or receiving, another sender's request.
+const String kStateBusy = 'busy';
+
+/// The request names a different device than the one that got it.
+const String kStateOther = 'other';
 
 /// JSON key of a device's name, and the name of the Bonjour TXT attribute
 /// that carries it (encoded with [encodeName]).
