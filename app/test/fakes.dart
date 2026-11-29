@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:screensync_mac/src/shell.dart';
+import 'package:screensync/src/shell.dart';
 
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements MacShell {

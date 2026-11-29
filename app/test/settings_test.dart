@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync_mac/src/settings.dart';
+import 'package:screensync/src/settings.dart';
 
 void main() {
   late Directory tmp;

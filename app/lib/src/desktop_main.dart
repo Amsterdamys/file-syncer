@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 
-import 'src/controller.dart';
-import 'src/login_item.dart';
-import 'src/settings.dart';
-import 'src/shell.dart';
-import 'src/window.dart';
+import 'controller.dart';
+import 'login_item.dart';
+import 'settings.dart';
+import 'shell.dart';
+import 'window.dart';
 
 /// The `.app` this program runs from, e.g.
 /// `/Applications/File Syncer.app`.
@@ -18,7 +18,8 @@ String appBundlePath() {
   return end < 0 ? exe : exe.substring(0, end + '.app'.length);
 }
 
-Future<void> main() async {
+/// Starts the app on a computer.
+Future<void> desktopMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   final home = Platform.environment['HOME']!;
 
@@ -60,12 +61,12 @@ Future<void> main() async {
     token: kToken,
     log: log,
   );
-  runApp(ScreenshotSyncApp(controller: controller, home: home));
+  runApp(DesktopApp(controller: controller, home: home));
   await controller.start();
 }
 
-class ScreenshotSyncApp extends StatelessWidget {
-  const ScreenshotSyncApp({
+class DesktopApp extends StatelessWidget {
+  const DesktopApp({
     super.key,
     required this.controller,
     required this.home,

@@ -9,7 +9,7 @@ if [ "$(id -u)" -eq 0 ]; then
   exit 1
 fi
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/../app"
 app="File Syncer"
 built="build/macos/Build/Products/Release/$app.app"
 dest="/Applications/$app.app"

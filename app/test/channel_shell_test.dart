@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync_mac/src/shell.dart';
+import 'package:screensync/src/shell.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

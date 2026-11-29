@@ -464,7 +464,7 @@ packages:
     source: path
     version: "0.0.0"
   screensync_receiver:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       path: "../receiver"
       relative: true

@@ -1,5 +1,5 @@
 name: screensync
-description: "File Syncer: one tap sends new phone screenshots to the Mac."
+description: "File Syncer: sends files between your devices."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -14,14 +14,14 @@ dependencies:
   permission_handler: ^12.0.3
   screensync_protocol:
     path: ../protocol
+  screensync_receiver:
+    path: ../receiver
   wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  screensync_receiver:
-    path: ../receiver
 
 flutter:
   uses-material-design: true

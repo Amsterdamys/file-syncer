@@ -1,16 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:io';
 
-import 'src/home_screen.dart';
+import 'src/desktop_main.dart';
+import 'src/phone_main.dart';
 
-void main() => runApp(const ScreenshotSyncApp());
-
-class ScreenshotSyncApp extends StatelessWidget {
-  const ScreenshotSyncApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'File Syncer',
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    home: const HomeScreen(),
-  );
+/// One app for every device: a window app on a computer, the phone app on
+/// Android.
+void main() {
+  if (Platform.isMacOS) {
+    desktopMain();
+  } else {
+    phoneMain();
+  }
 }

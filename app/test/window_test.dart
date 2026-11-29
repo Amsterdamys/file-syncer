@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync_mac/src/controller.dart';
-import 'package:screensync_mac/src/login_item.dart';
-import 'package:screensync_mac/src/settings.dart';
-import 'package:screensync_mac/src/window.dart';
+import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/login_item.dart';
+import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
 
