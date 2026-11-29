@@ -55,6 +55,7 @@ class SendController extends ChangeNotifier {
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
   bool _running = false;
+  String? _unsentText;
   String? _sending;
   (String, DateTime)? _lastSent;
   int? _notSynced;
@@ -67,6 +68,9 @@ class SendController extends ChangeNotifier {
 
   /// The device files are sent to, once one was chosen.
   SavedDevice? get target => app.settings.target;
+
+  /// The text of the last "Send text" that didn't arrive, to offer again.
+  String? get unsentText => _unsentText;
 
   bool get running => _running;
 
@@ -161,7 +165,10 @@ class SendController extends ChangeNotifier {
   /// Sends [text] as a `.txt` file named after this moment. Nothing is left
   /// on this device.
   Future<void> sendText(String text) async {
-    if (text.trim().isEmpty || _running) return;
+    if (text.trim().isEmpty) return;
+    // Kept until it has arrived, so a failed send doesn't cost the typing.
+    _unsentText = text;
+    if (_running) return;
     if (target == null) return _noTarget();
     if (utf8.encode(text).length > kMaxTextBytes) {
       return _ended('Text is too long to send');
@@ -171,7 +178,11 @@ class SendController extends ChangeNotifier {
       holder = await tempDir.createTemp('text');
       final file = File('${holder.path}/${textFileName(now())}');
       await file.writeAsString(text, flush: true);
-      await _send([file], OfferKind.text);
+      final result = await _send([file], OfferKind.text);
+      if (result?.end == SendEnd.done && result?.sent == 1) {
+        _unsentText = null;
+        _changed();
+      }
     } on FileSystemException {
       _ended('Something went wrong. Try again.');
     } finally {
@@ -234,14 +245,17 @@ class SendController extends ChangeNotifier {
   }
 
   /// One send at a time: a call while another send runs does nothing.
-  Future<void> _send(
+  Future<SendResult?> _send(
     List<File> files,
     OfferKind kind, {
     Future<void> Function(File file)? onSaved,
   }) async {
-    if (_running) return;
+    if (_running) return null;
     final chosen = target;
-    if (chosen == null) return _noTarget();
+    if (chosen == null) {
+      _noTarget();
+      return null;
+    }
     _running = true;
     _sending = 'Looking for ${chosen.name}…';
     _changed();
@@ -267,9 +281,11 @@ class SendController extends ChangeNotifier {
         },
       );
       _lastSent = (result.message, now());
+      return result;
     } catch (_) {
       // Whatever went wrong, the screen must not stay on a progress line.
       _lastSent = ('Something went wrong. Try again.', now());
+      return null;
     } finally {
       _running = false;
       _sending = null;

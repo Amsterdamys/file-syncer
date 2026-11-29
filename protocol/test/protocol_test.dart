@@ -2,6 +2,22 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('isDeviceId: only what newDeviceId makes', () {
+    expect(isDeviceId(newDeviceId()), isTrue);
+    expect(isDeviceId('fedcba9876543210'), isTrue);
+    for (final not in [
+      'screensync',
+      '',
+      'fedcba987654321',
+      'fedcba98765432100',
+      'FEDCBA9876543210',
+      'fedcba987654321g',
+      'fedcba9876543210 (2)',
+    ]) {
+      expect(isDeviceId(not), isFalse, reason: not);
+    }
+  });
+
   test('newDeviceId is 16 hex chars and differs each time', () {
     final a = newDeviceId();
     final b = newDeviceId();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/finder.dart';
@@ -108,6 +110,25 @@ void main() {
       expect(find.text('PC'), findsOneWidget, reason: 'now on the button');
     });
 
+    testWidgets('a second tap while the choice is being saved leaves the '
+        'screen underneath alone', (tester) async {
+      send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
+      send.chooseHold = Completer<void>();
+      await open(tester);
+      await tester.tap(find.widgetWithText(ListTile, 'PC'));
+      await tester.pump();
+      await tester.tap(
+        find.widgetWithText(ListTile, 'PC'),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      send.chooseHold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(SendToButton), findsOneWidget);
+      expect(send.calls.where((c) => c.startsWith('choose')), ['choose pc2']);
+      expect(find.text('Send to'), findsNothing);
+    });
+
     testWidgets('the chosen device is marked', (tester) async {
       app.current = app.current.copyWith(
         target: const SavedDevice(id: 'pc2', name: 'PC'),
@@ -139,12 +160,14 @@ void main() {
   group('the text box', () {
     late Future<String?> result;
 
+    String initial = '';
+
     Future<void> open(WidgetTester tester) async {
       await pump(
         tester,
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => result = showSendText(context),
+            onPressed: () => result = showSendText(context, initial: initial),
             child: const Text('open'),
           ),
         ),
@@ -166,6 +189,18 @@ void main() {
       await tester.enterText(find.byType(TextField), 'hi');
       await tester.pump();
       expect(share(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('opens with a text that is waiting to be sent again, ready '
+        'to share', (tester) async {
+      initial = 'Buy milk\nand bread';
+      addTearDown(() => initial = '');
+      await open(tester);
+      expect(find.text('Buy milk\nand bread'), findsOneWidget);
+      expect(share(tester).onPressed, isNotNull);
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(await result, 'Buy milk\nand bread');
     });
 
     testWidgets('Share returns the text as typed', (tester) async {

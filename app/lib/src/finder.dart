@@ -33,14 +33,15 @@ Uri? macUri(List<String> hostAddresses, int port) {
 
 /// The device behind one resolved Bonjour service: its id is the service's
 /// instance [name], its display name the decoded `name` attribute (the id
-/// when that is missing). `null` without a name or a usable address.
+/// when that is missing). `null` when the instance name isn't a device id,
+/// or without a usable address.
 FoundDevice? foundFrom({
   required String name,
   required Map<String, String> attributes,
   required List<String> hostAddresses,
   required int port,
 }) {
-  if (name.isEmpty) return null;
+  if (!isDeviceId(name)) return null;
   final address = macUri(hostAddresses, port);
   if (address == null) return null;
   return FoundDevice(

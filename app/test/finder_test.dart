@@ -68,18 +68,37 @@ void main() {
 
     test('without the attribute the id stands in for the name', () {
       final found = foundFrom(
-        name: 'screensync',
+        name: '0123456789abcdef',
         attributes: {},
         hostAddresses: ['10.0.0.7'],
         port: 8765,
       )!;
-      expect(found.peer, const Peer(id: 'screensync', name: 'screensync'));
+      expect(
+        found.peer,
+        const Peer(id: '0123456789abcdef', name: '0123456789abcdef'),
+      );
+    });
+
+    test('a service whose name is not a device id is not a device: the app '
+        'before devices had names announced itself as "screensync"', () {
+      for (final name in ['screensync', 'fedcba9876543210 (2)', 'Printer']) {
+        expect(
+          foundFrom(
+            name: name,
+            attributes: {'name': 'Mac'},
+            hostAddresses: ['10.0.0.7'],
+            port: 8765,
+          ),
+          isNull,
+          reason: name,
+        );
+      }
     });
 
     test('no usable address → null', () {
       expect(
         foundFrom(
-          name: 'x',
+          name: 'fedcba9876543210',
           attributes: {},
           hostAddresses: ['fe80::1'],
           port: 8765,

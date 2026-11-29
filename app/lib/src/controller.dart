@@ -134,15 +134,18 @@ class AppController extends ChangeNotifier {
     shell.onShowFolder = showFolder;
     await _applyLoginItem();
     unawaited(shell.allowNotifications().then(_notificationsAllowed));
-    await _listen();
+    await _inTurn(_listen);
   }
 
-  /// Suspending and resuming take turns, in the order they were asked for:
-  /// a phone can leave and come back faster than a port closes.
+  /// Listening, suspending and resuming take turns, in the order they were
+  /// asked for: a phone can leave and come back faster than a port closes.
   Future<void> _turn = Future.value();
 
-  /// The attempt to listen that is under way, so there is only ever one.
-  Future<void>? _listening;
+  /// Runs [step] once everything asked for before it is over. A step that
+  /// fails is logged and doesn't hold up the ones after it.
+  Future<void> _inTurn(Future<void> Function() step) => _turn = _turn
+      .then((_) => step())
+      .catchError((Object e) => log('receiving: $e'));
 
   void _notificationsAllowed(bool allowed) {
     if (_notificationsOff == !allowed) return;
@@ -160,7 +163,7 @@ class AppController extends ChangeNotifier {
 
   /// Stops receiving and announcing until [resume]: on a phone, while the
   /// app is not on screen. A request that is open ends.
-  Future<void> suspend() => _turn = _turn.then((_) => _suspend());
+  Future<void> suspend() => _inTurn(_suspend);
 
   Future<void> _suspend() async {
     if (_closed || _suspended) return;
@@ -184,7 +187,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// Receives and announces again after [suspend].
-  Future<void> resume() => _turn = _turn.then((_) => _resume());
+  Future<void> resume() => _inTurn(_resume);
 
   Future<void> _resume() async {
     if (_closed || !_suspended) return;
@@ -204,10 +207,7 @@ class AppController extends ChangeNotifier {
     keepAwake?.call(false);
   }
 
-  Future<void> _listen() =>
-      _listening ??= _tryListen().whenComplete(() => _listening = null);
-
-  Future<void> _tryListen() async {
+  Future<void> _listen() async {
     if (_closed || _suspended || _receiver != null) return;
     try {
       final receiver = await Receiver.start(
@@ -233,7 +233,7 @@ class AppController extends ChangeNotifier {
       log('cannot listen on port $port: ${e.message}');
       _portBusy = true;
       _changed();
-      _retry = Timer(retryEvery, _listen);
+      _retry = Timer(retryEvery, () => _inTurn(_listen));
     }
   }
 
@@ -301,7 +301,9 @@ class AppController extends ChangeNotifier {
           now(),
         );
         _changed();
-        _textShown = _textShown.then((_) => _showText(event));
+        _textShown = _textShown
+            .then((_) => _showText(event))
+            .catchError((Object e) => log('text: $e'));
       case BatchFinished():
         _release(event.id);
         _receiving = null;
@@ -333,27 +335,34 @@ class AppController extends ChangeNotifier {
   }
 
   /// Shows a received text and does what the user clicks: copy it, save it
-  /// as a file, or nothing.
+  /// as a file, or nothing. A Copy that fails shows the text again, so it
+  /// isn't lost: it can still be saved, or selected by hand.
   Future<void> _showText(TextReceived received) async {
-    if (_closed) return;
-    final TextAction action;
-    try {
-      action = await shell.showText(
-        from: received.from.name,
-        text: received.text,
-      );
-    } catch (e) {
-      log('show text: $e');
-      return;
-    }
-    if (_closed) return;
-    switch (action) {
-      case TextAction.copy:
-        await shell.copyText(received.text);
-      case TextAction.save:
-        await _saveText(received);
-      case TextAction.close:
-        break;
+    while (!_closed) {
+      final TextAction action;
+      try {
+        action = await shell.showText(
+          from: received.from.name,
+          text: received.text,
+        );
+      } catch (e) {
+        log('show text: $e');
+        return;
+      }
+      if (_closed) return;
+      switch (action) {
+        case TextAction.copy:
+          try {
+            await shell.copyText(received.text);
+            return;
+          } catch (e) {
+            log('copy text: $e');
+          }
+        case TextAction.save:
+          return _saveText(received);
+        case TextAction.close:
+          return;
+      }
     }
   }
 

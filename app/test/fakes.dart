@@ -88,9 +88,17 @@ class FakeShell implements Shell {
     return (_shown = Completer<TextAction>()).future;
   }
 
+  /// When set, the next Copy fails with it.
+  Object? copyError;
+
   @override
   Future<void> copyText(String text) async {
     calls.add('copyText');
+    final error = copyError;
+    if (error != null) {
+      copyError = null;
+      throw error;
+    }
     copied.add(text);
   }
 
@@ -204,8 +212,15 @@ class FakeAnnouncer implements Announcer {
     required void Function(bool findable) onState,
   }) async {
     starts.add((me, port));
-    _onState = onState;
+    final mine = ++_started;
+    if (startTakes > Duration.zero) await Future<void>.delayed(startTakes);
+    // Stopped, or started again, meanwhile: this start counts for nothing.
+    if (mine == _started) _onState = onState;
   }
+
+  /// How long starting takes.
+  Duration startTakes = Duration.zero;
+  int _started = 0;
 
   /// How long stopping takes.
   Duration stopTakes = Duration.zero;
@@ -213,6 +228,7 @@ class FakeAnnouncer implements Announcer {
   @override
   Future<void> stop() async {
     stops++;
+    _started++;
     if (stopTakes > Duration.zero) await Future<void>.delayed(stopTakes);
     _onState = null;
   }
@@ -442,6 +458,15 @@ class FakeSend extends SendController {
   List<PickedFile> sentFiles = const [];
   String? sentText;
 
+  /// A text that is waiting to be sent again.
+  String? unsent;
+
+  @override
+  String? get unsentText => unsent;
+
+  /// When set, choosing a device waits for it.
+  Completer<void>? chooseHold;
+
   @override
   List<FoundDevice> get devices => found;
 
@@ -487,6 +512,7 @@ class FakeSend extends SendController {
   @override
   Future<void> choose(FoundDevice device) async {
     calls.add('choose ${device.peer.id}');
+    await chooseHold?.future;
     await app.setTarget(
       SavedDevice(
         id: device.peer.id,

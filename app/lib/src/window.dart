@@ -31,7 +31,7 @@ class DesktopWindow extends StatelessWidget {
   }
 
   Future<void> _sendText(BuildContext context) async {
-    final text = await showSendText(context);
+    final text = await showSendText(context, initial: send.unsentText ?? '');
     if (text != null) await send.sendText(text);
   }
 

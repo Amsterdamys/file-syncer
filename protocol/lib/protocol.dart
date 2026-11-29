@@ -123,6 +123,13 @@ class Peer {
 }
 
 /// A new device id: 16 lowercase hex characters.
+/// Whether [id] is an id a device gave itself with [newDeviceId]. Anything
+/// else announcing the service (the app before devices had names, a name
+/// the network changed) is not a device to send to.
+bool isDeviceId(String id) => _deviceId.hasMatch(id);
+
+final RegExp _deviceId = RegExp(r'^[0-9a-f]{16}$');
+
 String newDeviceId([Random? random]) {
   final r = random ?? Random.secure();
   return [

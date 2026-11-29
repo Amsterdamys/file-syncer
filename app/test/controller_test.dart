@@ -587,6 +587,28 @@ void main() {
       expect(c.status, "Can't save to this folder. Choose another one.");
     });
 
+    test('a Copy that fails shows the text again, and later texts still '
+        'come', () async {
+      final (_, phone) = await withText('first');
+      shell.copyError = StateError('the clipboard said no');
+      shell.clickText(TextAction.copy);
+      await eventually(() => shell.shownTexts.length == 2);
+      expect(shell.shownTexts.last, (from: 'Phone', text: 'first'));
+      expect(shell.copied, isEmpty);
+      shell.clickText(TextAction.close);
+
+      final bytes = utf8.encode('second');
+      final id =
+          (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
+      await phone.put('Text 2026-11-29 12.31.00.txt', bytes, id);
+      await phone.done(id);
+      await eventually(() => shell.shownTexts.length == 3);
+      expect(shell.shownTexts.last.text, 'second');
+      shell.clickText(TextAction.copy);
+      await eventually(() => shell.copied.isNotEmpty);
+      expect(shell.copied, ['second']);
+    });
+
     test('Close does nothing', () async {
       await withText('hello');
       shell.clickText(TextAction.close);
@@ -740,6 +762,21 @@ void main() {
       expect(c.listeningPort, isNotNull);
       expect(announcer.running, isTrue);
       expect(c.problem, isNull);
+    });
+
+    test('away and back while the first announcement is still starting → '
+        'listening and announced', () async {
+      announcer.startTakes = const Duration(milliseconds: 50);
+      final c = build();
+      final starting = c.start();
+      await eventually(() => announcer.starts.isNotEmpty);
+      unawaited(c.suspend());
+      await c.resume();
+      await starting;
+      expect(c.listeningPort, isNotNull);
+      expect(announcer.running, isTrue);
+      final answer = await Phone(c.listeningPort!).offer(1, 10);
+      expect(answer['state'], 'accepted');
     });
 
     test('a port that was busy is not retried while suspended', () async {

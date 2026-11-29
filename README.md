@@ -9,8 +9,8 @@ and a Mac today. Every device both sends and receives.
 - **Sync** (phone only): sends every screenshot the chosen device hasn't got
   yet. What was synced is remembered per device.
 
-It needs no internet. Both devices only have to be on the same Wi-Fi, and a
-phone's hotspot counts as one.
+It needs no internet: the devices talk to each other directly and only have
+to be on the same Wi-Fi.
 
 The apps were called "Screenshot Sync" at first; file and package names
 inside the project still say `screensync`.
@@ -31,6 +31,8 @@ inside the project still say `screensync`.
 - **A received text** is not saved and not copied by itself. The window
   offers **Copy**, **Save as file** (into the receiving folder) and
   **Close**. Texts can be up to 1 MB.
+- **A text that couldn't be sent** is still in the **Send text…** box the
+  next time you open it.
 - **The phone receives only while File Syncer is open on its screen.** With
   the app in the background the other devices don't see the phone.
 
@@ -95,6 +97,10 @@ inside the project still say `screensync`.
 | `X is busy. Try again in a moment.` | X is receiving from another device right now. |
 | `X can't save files` | The folder chosen on X can't be written to; open the app there to see why. |
 | `Sent 3 of 5, stopped: connection lost` | The Wi-Fi dropped or X went away. Send again; Sync continues with what is missing. |
+| `Sent 4, failed 1` | One file couldn't be read here or saved there; the others arrived. |
+| `Text not sent` | The text didn't arrive. Open **Send text…** again: it is still in the box. |
+| `Nothing to sync` / `Nothing to send` | Everything is already there, or no file was picked. |
+| `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
 | `Text is too long to send` | A text can be up to 1 MB. Send it as a file instead. |
 | `Other devices can't find this Mac…` | Allow File Syncer under System Settings › Privacy & Security › Local Network. |
 | `Other devices can't find this phone. Check that Wi-Fi is on.` | The phone couldn't announce itself on the network. |

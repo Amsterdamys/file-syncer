@@ -96,10 +96,12 @@ class DeviceList extends StatelessWidget {
                           trailing: device.peer.id == chosen
                               ? const Icon(Icons.check)
                               : null,
-                          onTap: () async {
-                            final navigator = Navigator.of(context);
-                            await send.choose(device);
-                            navigator.pop();
+                          // Closed first: a second tap while the
+                          // choice is saved must not close the screen
+                          // underneath.
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            send.choose(device);
                           },
                         ),
                     ],
@@ -139,19 +141,25 @@ class DeviceList extends StatelessWidget {
   );
 }
 
-/// Opens the "Send text" box; the typed text on Share, `null` on Cancel.
-Future<String?> showSendText(BuildContext context) =>
-    showDialog<String>(context: context, builder: (_) => const _SendTextBox());
+/// Opens the "Send text" box, with [initial] already in it; the typed text
+/// on Share, `null` on Cancel.
+Future<String?> showSendText(BuildContext context, {String initial = ''}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _SendTextBox(initial: initial),
+    );
 
 class _SendTextBox extends StatefulWidget {
-  const _SendTextBox();
+  const _SendTextBox({required this.initial});
+
+  final String initial;
 
   @override
   State<_SendTextBox> createState() => _SendTextBoxState();
 }
 
 class _SendTextBoxState extends State<_SendTextBox> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {

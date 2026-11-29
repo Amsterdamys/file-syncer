@@ -133,6 +133,16 @@ void main() {
     expect(send.calls, contains('sendFiles 1'));
   });
 
+  testWidgets('Send text… opens with the text that was not sent', (
+    tester,
+  ) async {
+    send.unsent = 'Buy milk';
+    await pump(tester);
+    await tester.tap(find.text('Send text…'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
+  });
+
   testWidgets('Send text… sends the typed text', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Send text…'));

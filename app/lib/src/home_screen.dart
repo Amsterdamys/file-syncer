@@ -73,7 +73,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _sendText() async {
-    final text = await showSendText(context);
+    final text = await showSendText(
+      context,
+      initial: widget.send.unsentText ?? '',
+    );
     if (text != null) await widget.send.sendText(text);
   }
 

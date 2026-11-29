@@ -304,6 +304,36 @@ void main() {
       expect(leftIn(temp), isEmpty);
     });
 
+    test('a text that could not be sent is kept for the next try, and '
+        'let go once it is sent', () async {
+      final send = await build();
+      await send.search();
+      expect(send.unsentText, isNull);
+      onWifi = [];
+      await app.setTarget(const SavedDevice(id: 'mac1', name: 'Mac'));
+      await send.sendText('Buy milk\nand bread');
+      expect(send.lastSent!.$1, startsWith('Mac not found.'));
+      expect(send.unsentText, 'Buy milk\nand bread');
+
+      onWifi = [device('mac1', 'Mac')];
+      peer.outcomes.add(UploadOutcome.networkError);
+      await send.sendText(send.unsentText!);
+      expect(send.lastSent!.$1, 'Text not sent');
+      expect(send.unsentText, 'Buy milk\nand bread');
+
+      await send.sendText(send.unsentText!);
+      expect(send.lastSent!.$1, 'Text sent');
+      expect(send.unsentText, isNull);
+    });
+
+    test('a text that is too long is kept too', () async {
+      final send = await build();
+      await send.search();
+      final long = 'a' * (1024 * 1024 + 1);
+      await send.sendText(long);
+      expect(send.unsentText, long);
+    });
+
     test('blank text sends nothing', () async {
       final send = await build();
       await send.search();
