@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/shell.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
@@ -474,56 +475,137 @@ void main() {
     expect(c.settings.name, "Eugene's MacBook Pro");
   });
 
-  test('the question for a text: "Tablet wants to send a text"', () async {
-    final (c, phone) = await started(
-      saved: Settings(
-        id: 'mac1',
-        name: 'Mac',
-        folder: folder.path,
-        askFirst: true,
-      ),
-    );
-    await phone.offer(
-      1,
-      12,
-      kind: 'text',
-      from: const {'id': 'p2', 'name': 'Tablet'},
-    );
-    expect(shell.asks, ['Tablet wants to send a text']);
-    expect(c.settings.askFirst, isTrue);
-  });
+  group('a received text', () {
+    Future<(AppController, Phone)> withText(
+      String text, {
+      Settings? saved,
+      String name = 'Text 2026-11-29 12.30.05.txt',
+    }) async {
+      final (c, phone) = await started(saved: saved);
+      final bytes = utf8.encode(text);
+      final id =
+          (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
+      expect(await phone.put(name, bytes, id), 200);
+      await phone.done(id);
+      await eventually(() => shell.shownTexts.isNotEmpty);
+      return (c, phone);
+    }
 
-  test('a received text: notification with its first line, copied to the '
-      'clipboard, status "a text from Phone"', () async {
-    final (c, phone) = await started();
-    final id = (await phone.offer(1, 100, kind: 'text'))['id'] as String;
-    await phone.put(
-      'Text 2026-11-29 12.30.05.txt',
-      utf8.encode('Buy milk and bread\nand eggs'),
-      id,
-    );
-    await phone.done(id);
-    await eventually(() => shell.notifications.isNotEmpty);
-    final n = shell.notifications.single;
-    expect(n.title, 'Text received from Phone');
-    expect(n.body, 'Buy milk and bread');
-    expect(n.names, ['Text 2026-11-29 12.30.05.txt']);
-    expect(shell.copied, ['Buy milk and bread\nand eggs']);
-    expect(c.status, 'Ready. Last received: a text from Phone, today 14:09');
-  });
+    List<String> inFolder() => folder.existsSync()
+        ? folder.listSync().map((e) => e.uri.pathSegments.last).toList()
+        : [];
 
-  test('a text over 1 MB is saved but not copied', () async {
-    final (_, phone) = await started();
-    final big = List<int>.filled(1024 * 1024 + 1, 0x61);
-    final id = (await phone.offer(1, big.length, kind: 'text'))['id'] as String;
-    await phone.put('Text 2026-11-29 12.30.05.txt', big, id);
-    await phone.done(id);
-    await eventually(() => shell.notifications.isNotEmpty);
-    expect(shell.copied, isEmpty);
-    expect(
-      File('${folder.path}/Text 2026-11-29 12.30.05.txt').lengthSync(),
-      big.length,
-    );
+    test('is shown with its sender; nothing is saved, copied or notified '
+        'by itself', () async {
+      final (c, _) = await withText('Buy milk\nand eggs');
+      expect(shell.shownTexts.single, (
+        from: 'Phone',
+        text: 'Buy milk\nand eggs',
+      ));
+      expect(inFolder(), isEmpty);
+      expect(shell.copied, isEmpty);
+      expect(shell.notifications, isEmpty);
+      expect(c.status, 'Ready. Last received: a text from Phone, today 14:09');
+    });
+
+    test('is shown without asking, also with "Ask me first"', () async {
+      await withText(
+        'hello',
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      expect(shell.asks, isEmpty);
+      expect(shell.shownTexts.single.text, 'hello');
+    });
+
+    test('Copy puts it on the clipboard and saves nothing', () async {
+      await withText('Buy milk');
+      shell.clickText(TextAction.copy);
+      await eventually(() => shell.copied.isNotEmpty);
+      expect(shell.copied, ['Buy milk']);
+      await pumpEventQueue();
+      expect(inFolder(), isEmpty);
+    });
+
+    test('Save as file writes it into the folder under its name and says '
+        'so', () async {
+      await withText('Привет 📱');
+      shell.clickText(TextAction.save);
+      await eventually(() => shell.notifications.isNotEmpty);
+      expect(
+        File('${folder.path}/Text 2026-11-29 12.30.05.txt').readAsStringSync(),
+        'Привет 📱',
+      );
+      final n = shell.notifications.single;
+      expect(n.title, 'Text from Phone saved');
+      expect(n.body, 'Text 2026-11-29 12.30.05.txt');
+      expect(n.names, ['Text 2026-11-29 12.30.05.txt']);
+      expect(shell.copied, isEmpty);
+      expect(shell.shown, isEmpty, reason: 'Finder only when set');
+    });
+
+    test('Save as file never replaces a file of the same name', () async {
+      folder.createSync(recursive: true);
+      File('${folder.path}/Text 2026-11-29 12.30.05.txt')
+          .writeAsStringSync('old');
+      await withText('new');
+      shell.clickText(TextAction.save);
+      await eventually(() => shell.notifications.isNotEmpty);
+      expect(inFolder()..sort(), [
+        'Text 2026-11-29 12.30.05 (2).txt',
+        'Text 2026-11-29 12.30.05.txt',
+      ]);
+      expect(
+        File('${folder.path}/Text 2026-11-29 12.30.05.txt').readAsStringSync(),
+        'old',
+      );
+    });
+
+    test('Save as file with "Show them in Finder" shows the file', () async {
+      await withText(
+        'hello',
+        saved: Settings(folder: folder.path, showOnReceive: true),
+      );
+      shell.clickText(TextAction.save);
+      await eventually(() => shell.shown.isNotEmpty);
+      expect(shell.shown.single.$1, folder.path);
+      expect(shell.shown.single.$2, ['Text 2026-11-29 12.30.05.txt']);
+    });
+
+    test('Save as file into a folder that can\'t be used → the status says '
+        'so', () async {
+      File('${tmp.path}/blocker').writeAsStringSync('x');
+      final (c, _) = await withText(
+        'hello',
+        saved: Settings(folder: '${tmp.path}/blocker/sub'),
+      );
+      shell.clickText(TextAction.save);
+      await eventually(() => c.problem != null);
+      expect(c.status, "Can't save to this folder. Choose another one.");
+    });
+
+    test('Close does nothing', () async {
+      await withText('hello');
+      shell.clickText(TextAction.close);
+      await pumpEventQueue();
+      expect(inFolder(), isEmpty);
+      expect(shell.copied, isEmpty);
+      expect(shell.notifications, isEmpty);
+    });
+
+    test('a second text waits until the first one\'s window is '
+        'closed', () async {
+      final (_, phone) = await withText('first');
+      final bytes = utf8.encode('second');
+      final id =
+          (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
+      await phone.put('Text 2026-11-29 12.31.00.txt', bytes, id);
+      await phone.done(id);
+      await pumpEventQueue();
+      expect(shell.shownTexts, hasLength(1));
+      shell.clickText(TextAction.close);
+      await eventually(() => shell.shownTexts.length == 2);
+      expect(shell.shownTexts.last.text, 'second');
+    });
   });
 
   test('picked files are not copied to the clipboard', () async {

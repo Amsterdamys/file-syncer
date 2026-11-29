@@ -102,7 +102,7 @@ void main() {
 
   SendRunner runnerFor(FakeNet net, {Future<bool> Function()? vpnOn}) =>
       SendRunner(
-        me: me,
+        me: () => me,
         find: net.find,
         offer: net.offer,
         check: net.check,
@@ -357,7 +357,7 @@ void main() {
   test('a search that never ends is cut off', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
-      me: me,
+      me: () => me,
       find: (_) => Completer<Uri?>().future,
       offer: net.offer,
       check: net.check,
@@ -374,7 +374,7 @@ void main() {
   test('a search that fails is the same as finding nothing', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
-      me: me,
+      me: () => me,
       find: (_) async => throw StateError('no Wi-Fi'),
       offer: net.offer,
       check: net.check,

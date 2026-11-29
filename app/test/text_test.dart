@@ -17,16 +17,13 @@ void main() {
       askText('Xiaomi 11T Pro', OfferKind.sync, 1, 400000),
       'Xiaomi 11T Pro wants to send 1 file (0.4 MB)',
     );
-    expect(
-      askText('Xiaomi 11T Pro', OfferKind.text, 1, 12),
-      'Xiaomi 11T Pro wants to send a text',
-    );
   });
 
-  test('receivedTitle', () {
+  test('receivedTitle; a saved text has its own', () {
+    expect(textSavedTitle('S'), 'Text from S saved');
+    expect(textTitle('S'), 'Text from S');
     expect(receivedTitle('S', OfferKind.files, 3), '3 files received from S');
     expect(receivedTitle('S', OfferKind.sync, 1), 'File received from S');
-    expect(receivedTitle('S', OfferKind.text, 1), 'Text received from S');
   });
 
   test('lastReceivedText', () {

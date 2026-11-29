@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -162,6 +163,9 @@ class SendController extends ChangeNotifier {
   Future<void> sendText(String text) async {
     if (text.trim().isEmpty || _running) return;
     if (target == null) return _noTarget();
+    if (utf8.encode(text).length > kMaxTextBytes) {
+      return _ended('Text is too long to send');
+    }
     Directory? holder;
     try {
       holder = await tempDir.createTemp('text');

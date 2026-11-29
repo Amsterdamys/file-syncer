@@ -2,101 +2,23 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/controller.dart';
-import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
 
-/// A controller that only remembers what the window asked of it.
-class FakeController extends AppController {
-  FakeController()
-    : super(
-        store: SettingsStore(
-          File('/nowhere/settings.json'),
-          defaultFolder: '/Users/me/Documents/phone-screenshots',
-          defaultName: () async => 'Mac',
-        ),
-        shell: FakeShell(),
-        announcer: FakeAnnouncer(),
-        loginItem: LoginItem(
-          launchAgentsDir: Directory('/nowhere'),
-          appPath: '/nowhere.app',
-        ),
-        token: 't0k',
-      );
-
-  Settings current = const Settings(
-    id: 'mac1',
-    name: "Eugene's MacBook Pro",
-    folder: '/Users/me/Documents/phone-screenshots',
-  );
-  String line = 'Ready.';
-  String? note;
-  String? nextFolder;
-  final calls = <String>[];
-
-  @override
-  Settings get settings => current;
-
-  @override
-  String get status => line;
-
-  @override
-  String? get hint => note;
-
-  void set({String? status, String? hint}) {
-    line = status ?? line;
-    note = hint;
-    notifyListeners();
-  }
-
-  @override
-  Future<void> chooseFolder() async {
-    calls.add('chooseFolder');
-    if (nextFolder != null) current = current.copyWith(folder: nextFolder);
-    notifyListeners();
-  }
-
-  @override
-  Future<void> setAskFirst(bool value) async {
-    calls.add('setAskFirst $value');
-    current = current.copyWith(askFirst: value);
-    notifyListeners();
-  }
-
-  @override
-  Future<void> setStartAtLogin(bool value) async {
-    calls.add('setStartAtLogin $value');
-    current = current.copyWith(startAtLogin: value);
-    notifyListeners();
-  }
-
-  @override
-  Future<void> setShowOnReceive(bool value) async {
-    calls.add('setShowOnReceive $value');
-    current = current.copyWith(showOnReceive: value);
-    notifyListeners();
-  }
-
-  @override
-  Future<void> showFolder() async => calls.add('showFolder');
-
-  @override
-  Future<void> setName(String raw) async {
-    calls.add('setName $raw');
-    current = current.copyWith(name: raw);
-    notifyListeners();
-  }
-}
+const phone = SavedDevice(id: 'p1', name: 'Xiaomi 11T Pro');
+const notificationsOff =
+    'Notifications are off. Turn them on in System Settings › Notifications.';
 
 void main() {
-  late FakeController controller;
+  late FakeApp app;
+  late FakeSend send;
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(460, 570),
+    Size size = const Size(460, 720),
   }) async {
     // By default the real window's smallest content size.
     tester.view.physicalSize = size;
@@ -104,7 +26,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        home: SettingsWindow(controller: controller, home: '/Users/me'),
+        home: DesktopWindow(app: app, send: send, home: '/Users/me'),
       ),
     );
   }
@@ -115,7 +37,7 @@ void main() {
             find.widgetWithText(RadioListTile<bool>, label),
           )
           .value ==
-      controller.settings.askFirst;
+      app.settings.askFirst;
 
   bool afterSelected(WidgetTester tester, String label) =>
       tester
@@ -123,33 +45,135 @@ void main() {
             find.widgetWithText(RadioListTile<bool>, label),
           )
           .value ==
-      controller.settings.showOnReceive;
+      app.settings.showOnReceive;
 
-  setUp(() => controller = FakeController());
+  bool enabled(WidgetTester tester, String label) =>
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text(label),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          )
+          .onPressed !=
+      null;
 
-  testWidgets(
-    'shows the folder with ~, both modes, Start at login, the status',
-    (tester) async {
-      await pump(tester);
-      expect(find.text('Save to'), findsOneWidget);
-      expect(find.text('~/Documents/phone-screenshots'), findsOneWidget);
-      expect(find.text('Change…'), findsOneWidget);
-      expect(find.text('Show in Finder'), findsOneWidget);
-      expect(find.text('When the phone sends screenshots'), findsOneWidget);
-      expect(find.text('Save automatically'), findsOneWidget);
-      expect(find.text('Ask me first'), findsOneWidget);
-      expect(find.text('Start at login'), findsOneWidget);
-      expect(find.text('Ready.'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'fits the window');
-    },
-  );
+  setUp(() {
+    app = FakeApp();
+    send = FakeSend(app);
+  });
+
+  testWidgets('shows every label, in the sketch\'s order, and fits the '
+      'window', (tester) async {
+    app.current = app.current.copyWith(target: phone);
+    await pump(tester);
+    final labels = [
+      'Send to',
+      'Send files…',
+      "This device's name",
+      'Save to',
+      'Change…',
+      'When files arrive',
+      'Save automatically',
+      'Ask me first',
+      'After files are saved',
+      'Just notify me',
+      'Show them in Finder',
+      'Start at login',
+      'Ready.',
+    ];
+    var above = -1.0;
+    for (final label in labels) {
+      expect(find.text(label), findsOneWidget, reason: label);
+      final top = tester.getTopLeft(find.text(label)).dy;
+      expect(top, greaterThan(above), reason: '$label is below the last');
+      above = top;
+    }
+    expect(find.text('Send text…'), findsOneWidget);
+    expect(find.text('Show in Finder'), findsOneWidget);
+    expect(find.text('Xiaomi 11T Pro'), findsOneWidget);
+    expect(find.text('~/Documents/phone-screenshots'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'fits the window');
+  });
 
   testWidgets('a folder outside the home folder is shown in full', (
     tester,
   ) async {
-    controller.current = const Settings(folder: '/Volumes/Big Disk/shots');
+    app.current = app.current.copyWith(folder: '/Volumes/Big Disk/shots');
     await pump(tester);
     expect(find.text('/Volumes/Big Disk/shots'), findsOneWidget);
+  });
+
+  testWidgets('Send files… and Send text… are off without a target', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Choose a device…'), findsOneWidget);
+    expect(enabled(tester, 'Send files…'), isFalse);
+    expect(enabled(tester, 'Send text…'), isFalse);
+  });
+
+  testWidgets('…and off while a send runs', (tester) async {
+    app.current = app.current.copyWith(target: phone);
+    await pump(tester);
+    expect(enabled(tester, 'Send files…'), isTrue);
+    expect(enabled(tester, 'Send text…'), isTrue);
+    send.set(running: true, sending: 'Sending 1 of 2…');
+    await tester.pump();
+    expect(enabled(tester, 'Send files…'), isFalse);
+    expect(enabled(tester, 'Send text…'), isFalse);
+    expect(find.text('Sending 1 of 2…'), findsOneWidget);
+  });
+
+  testWidgets('Send files… sends what the file chooser returned', (
+    tester,
+  ) async {
+    app.current = app.current.copyWith(target: phone);
+    app.fakeShell.nextFiles = [
+      PickedFile(File('/Users/me/a.pdf')),
+      PickedFile(File('/Users/me/b.pdf')),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('Send files…'));
+    await tester.pump();
+    expect(app.fakeShell.calls, ['chooseFiles']);
+    expect(send.calls, ['sendFiles 2']);
+    expect(send.sentFiles.map((f) => f.file.path), [
+      '/Users/me/a.pdf',
+      '/Users/me/b.pdf',
+    ]);
+  });
+
+  testWidgets('Send files… cancelled sends nothing', (tester) async {
+    app.current = app.current.copyWith(target: phone);
+    await pump(tester);
+    await tester.tap(find.text('Send files…'));
+    await tester.pump();
+    expect(app.fakeShell.calls, ['chooseFiles']);
+    expect(send.calls, isEmpty);
+  });
+
+  testWidgets('Send text… sends the typed text', (tester) async {
+    app.current = app.current.copyWith(target: phone);
+    await pump(tester);
+    await tester.tap(find.text('Send text…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Buy milk');
+    await tester.pump();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(send.calls, ['sendText']);
+    expect(send.sentText, 'Buy milk');
+  });
+
+  testWidgets('Send text… cancelled sends nothing', (tester) async {
+    app.current = app.current.copyWith(target: phone);
+    await pump(tester);
+    await tester.tap(find.text('Send text…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(send.calls, isEmpty);
   });
 
   testWidgets(
@@ -160,11 +184,11 @@ void main() {
       expect(selected(tester, 'Ask me first'), isFalse);
       await tester.tap(find.text('Ask me first'));
       await tester.pump();
-      expect(controller.calls, ['setAskFirst true']);
+      expect(app.calls, ['setAskFirst true']);
       expect(selected(tester, 'Ask me first'), isTrue);
       await tester.tap(find.text('Save automatically'));
       await tester.pump();
-      expect(controller.calls.last, 'setAskFirst false');
+      expect(app.calls.last, 'setAskFirst false');
     },
   );
 
@@ -172,26 +196,26 @@ void main() {
     'after saving: Just notify me by default; Show them in Finder sets it',
     (tester) async {
       await pump(tester);
-      expect(find.text('After screenshots are saved'), findsOneWidget);
       expect(afterSelected(tester, 'Just notify me'), isTrue);
       expect(afterSelected(tester, 'Show them in Finder'), isFalse);
       await tester.tap(find.text('Show them in Finder'));
       await tester.pump();
-      expect(controller.calls, ['setShowOnReceive true']);
+      expect(app.calls, ['setShowOnReceive true']);
       expect(afterSelected(tester, 'Show them in Finder'), isTrue);
       await tester.tap(find.text('Just notify me'));
       await tester.pump();
-      expect(controller.calls.last, 'setShowOnReceive false');
+      expect(app.calls.last, 'setShowOnReceive false');
     },
   );
 
   testWidgets('a much larger window lays out without errors', (tester) async {
     await pump(tester, size: const Size(1400, 900));
-    controller.set(
-      status: 'Ready. Last received: 3 screenshots, today 14:09',
-      hint:
-          'Notifications are off. Turn them on in System Settings › '
-          'Notifications.',
+    app.set(
+      lastReceived: (
+        '3 files from Xiaomi 11T Pro',
+        DateTime(2026, 11, 29, 14, 9),
+      ),
+      hint: notificationsOff,
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
@@ -208,7 +232,7 @@ void main() {
     );
     await tester.tap(find.text('Start at login'));
     await tester.pump();
-    expect(controller.calls, ['setStartAtLogin false']);
+    expect(app.calls, ['setStartAtLogin false']);
     expect(
       tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
       isFalse,
@@ -219,47 +243,82 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    controller.nextFolder = '/Users/me/Pictures/From phone';
+    app.nextFolder = '/Users/me/Pictures/From phone';
     await tester.tap(find.text('Change…'));
     await tester.pump();
-    expect(controller.calls, ['chooseFolder']);
+    expect(app.calls, ['chooseFolder']);
     expect(find.text('~/Pictures/From phone'), findsOneWidget);
   });
 
   testWidgets('Show in Finder calls showFolder', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Show in Finder'));
-    expect(controller.calls, ['showFolder']);
+    expect(app.calls, ['showFolder']);
   });
 
-  testWidgets('the status line and the hint follow the controller', (
-    tester,
-  ) async {
+  testWidgets('the last line is the status of both directions', (tester) async {
     await pump(tester);
-    controller.set(status: 'Receiving 2 of 5…');
+    app.set(receiving: 'Receiving 2 of 5…');
     await tester.pump();
     expect(find.text('Receiving 2 of 5…'), findsOneWidget);
     expect(find.text('Ready.'), findsNothing);
-    controller.set(
-      status: 'Ready. Last received: 3 screenshots, today 14:09',
-      hint:
-          'Notifications are off. Turn them on in System Settings › '
-          'Notifications.',
+
+    app.set(
+      lastReceived: (
+        '3 files from Xiaomi 11T Pro',
+        DateTime(2026, 11, 29, 14, 9),
+      ),
     );
     await tester.pump();
-    expect(find.textContaining('Notifications are off'), findsOneWidget);
+    expect(
+      find.text(
+        'Ready. Last received: 3 files from Xiaomi 11T Pro, today 14:09',
+      ),
+      findsOneWidget,
+    );
+
+    send.set(lastSent: ('Sent 4', DateTime(2026, 11, 29, 14, 30)));
+    await tester.pump();
+    expect(find.text('Sent 4'), findsOneWidget, reason: 'the newer one');
+
+    app.set(
+      problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
+    );
+    await tester.pump();
+    expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
+    expect(find.text('Sent 4'), findsNothing);
+  });
+
+  testWidgets('the hint follows the controller', (tester) async {
+    await pump(tester);
+    app.set(hint: notificationsOff);
+    await tester.pump();
+    expect(find.text(notificationsOff), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'still fits the window');
   });
 
-  testWidgets('the longest status still fits the window', (tester) async {
+  testWidgets('the longest lines still fit the window', (tester) async {
+    app.current = app.current.copyWith(
+      name: 'W' * 30,
+      target: SavedDevice(id: 'p1', name: 'W' * 30),
+      folder: '/Users/me/${'long-folder-name/' * 8}',
+    );
     await pump(tester);
-    controller.set(
-      status:
-          "The phone can't find this Mac. Allow File Syncer under "
+    app.set(
+      problem:
+          "Other devices can't find this Mac. Allow File Syncer under "
           'System Settings › Privacy & Security › Local Network.',
-      hint:
-          'Notifications are off. Turn them on in System Settings › '
-          'Notifications.',
+      hint: notificationsOff,
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    app.set();
+    send.set(
+      lastSent: (
+        '${'W' * 30} not found. A VPN is on and may be hiding it. Turn it '
+            "off, or exclude this app in the VPN's settings.",
+        DateTime(2026, 11, 29, 14, 30),
+      ),
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
@@ -269,12 +328,11 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text("This device's name"), findsOneWidget);
     expect(find.widgetWithText(TextField, "Eugene's MacBook Pro"), findsOne);
     await tester.enterText(find.byType(TextField), 'Work Mac');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(controller.calls, ['setName Work Mac']);
+    expect(app.calls, ['setName Work Mac']);
   });
 
   testWidgets('the name field saves on losing focus, and not when '
@@ -284,11 +342,11 @@ void main() {
     await tester.pump();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    expect(controller.calls, isEmpty, reason: 'nothing changed');
+    expect(app.calls, isEmpty, reason: 'nothing changed');
 
     await tester.enterText(find.byType(TextField), 'Desk');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    expect(controller.calls, ['setName Desk']);
+    expect(app.calls, ['setName Desk']);
   });
 }

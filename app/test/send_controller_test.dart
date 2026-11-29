@@ -101,7 +101,7 @@ void main() {
         return Stream.fromIterable(onWifi);
       },
       runner: SendRunner(
-        me: const Peer(id: 'me1', name: 'This phone'),
+        me: () => const Peer(id: 'me1', name: 'This phone'),
         find: (id) async =>
             onWifi.where((d) => d.peer.id == id).firstOrNull?.address,
         offer: peer.offer,
@@ -292,6 +292,15 @@ void main() {
         'Привет, мир\nline 2 📱',
       ));
       expect(send.lastSent!.$1, 'Text sent');
+      expect(leftIn(temp), isEmpty);
+    });
+
+    test('a text over 1 MB is not sent: "Text is too long to send"', () async {
+      final send = await build();
+      await send.search();
+      await send.sendText('a' * (1024 * 1024 + 1));
+      expect(peer.asked, isEmpty);
+      expect(send.lastSent!.$1, 'Text is too long to send');
       expect(leftIn(temp), isEmpty);
     });
 

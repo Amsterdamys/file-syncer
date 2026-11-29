@@ -3,6 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:screensync/src/announcer.dart';
+import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/peer_client.dart';
+import 'package:screensync/src/send_controller.dart';
+import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -38,6 +44,15 @@ class FakeShell implements Shell {
   /// The user clicks Save (`true`) or Decline (`false`).
   void answer(bool save) => _ask!.complete(save);
 
+  /// What the file chooser returns next (empty = cancelled).
+  List<PickedFile> nextFiles = const [];
+
+  @override
+  Future<List<PickedFile>> chooseFiles() async {
+    calls.add('chooseFiles');
+    return nextFiles;
+  }
+
   @override
   Future<String?> chooseFolder(String current) async {
     calls.add('chooseFolder $current');
@@ -55,6 +70,22 @@ class FakeShell implements Shell {
     calls.add('ask');
     asks.add(question);
     return (_ask = Completer<bool>()).future;
+  }
+
+  /// The texts shown to the user, and the pop-up that is open now.
+  final shownTexts = <({String from, String text})>[];
+  Completer<TextAction>? _shown;
+
+  bool get textOpen => _shown != null && !_shown!.isCompleted;
+
+  /// The user clicks Copy, Save as file or Close.
+  void clickText(TextAction action) => _shown!.complete(action);
+
+  @override
+  Future<TextAction> showText({required String from, required String text}) {
+    calls.add('showText');
+    shownTexts.add((from: from, text: text));
+    return (_shown = Completer<TextAction>()).future;
   }
 
   @override
@@ -255,4 +286,228 @@ Future<void> eventually(
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
+}
+
+/// An [AppController] that only shows what a test sets and remembers what
+/// the screen asked of it.
+class FakeApp extends AppController {
+  FakeApp() : this._(FakeShell());
+
+  FakeApp._(this.fakeShell)
+    : super(
+        store: SettingsStore(
+          File('/nowhere/settings.json'),
+          defaultFolder: '/Users/me/Documents/phone-screenshots',
+          defaultName: () async => 'Mac',
+        ),
+        shell: fakeShell,
+        announcer: FakeAnnouncer(),
+        token: 't0k',
+        now: () => DateTime(2026, 11, 29, 15),
+      );
+
+  final FakeShell fakeShell;
+
+  Settings current = const Settings(
+    id: 'mac1',
+    name: "Eugene's MacBook Pro",
+    folder: '/Users/me/Documents/phone-screenshots',
+  );
+  String? problemLine;
+  String? receivingLine;
+  (String, DateTime)? last;
+  String? note;
+  String? nextFolder;
+  final calls = <String>[];
+
+  @override
+  Settings get settings => current;
+
+  @override
+  String? get problem => problemLine;
+
+  @override
+  String? get receiving => receivingLine;
+
+  @override
+  (String, DateTime)? get lastReceived => last;
+
+  @override
+  String? get hint => note;
+
+  /// Changes what the controller reports and tells the screen.
+  void set({
+    String? problem,
+    String? receiving,
+    (String, DateTime)? lastReceived,
+    String? hint,
+  }) {
+    problemLine = problem;
+    receivingLine = receiving;
+    last = lastReceived ?? last;
+    note = hint;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> chooseFolder() async {
+    calls.add('chooseFolder');
+    if (nextFolder != null) current = current.copyWith(folder: nextFolder);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setAskFirst(bool value) async {
+    calls.add('setAskFirst $value');
+    current = current.copyWith(askFirst: value);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setStartAtLogin(bool value) async {
+    calls.add('setStartAtLogin $value');
+    current = current.copyWith(startAtLogin: value);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setShowOnReceive(bool value) async {
+    calls.add('setShowOnReceive $value');
+    current = current.copyWith(showOnReceive: value);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> showFolder() async => calls.add('showFolder');
+
+  @override
+  Future<void> setName(String raw) async {
+    calls.add('setName $raw');
+    current = current.copyWith(name: raw);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setTarget(SavedDevice device) async {
+    calls.add('setTarget ${device.id}');
+    current = current.copyWith(target: device);
+    notifyListeners();
+  }
+}
+
+Future<OfferReply?> _noOffer(
+  Uri base, {
+  required int count,
+  required int bytes,
+  required OfferKind kind,
+  required Peer from,
+  String? to,
+  Duration timeout = Duration.zero,
+}) async => null;
+
+/// A [SendController] that only shows what a test sets and remembers what
+/// the screen asked of it.
+class FakeSend extends SendController {
+  FakeSend(FakeApp app)
+    : super(
+        app: app,
+        browse: () => const Stream.empty(),
+        runner: SendRunner(
+          me: () => const Peer(id: 'mac1', name: 'Mac'),
+          find: (_) async => null,
+          offer: _noOffer,
+          check: (_, _) async => null,
+          done: (_, _) async {},
+          upload: (_, _, _) async => UploadOutcome.failed,
+        ),
+        tempDir: Directory.systemTemp,
+      );
+
+  final calls = <String>[];
+  List<FoundDevice> found = const [];
+  bool busySearching = false;
+  bool busySending = false;
+  String? sendingLine;
+  (String, DateTime)? last;
+  int? count;
+
+  /// What a search "finds" when it is started.
+  List<FoundDevice>? searchFinds;
+
+  /// The files of the last sendFiles, and the last text.
+  List<PickedFile> sentFiles = const [];
+  String? sentText;
+
+  @override
+  List<FoundDevice> get devices => found;
+
+  @override
+  bool get searching => busySearching;
+
+  @override
+  bool get running => busySending;
+
+  @override
+  String? get sending => sendingLine;
+
+  @override
+  (String, DateTime)? get lastSent => last;
+
+  @override
+  int? get notSynced => count;
+
+  /// Changes what the controller reports and tells the screen.
+  void set({
+    List<FoundDevice>? devices,
+    bool? searching,
+    bool? running,
+    String? sending,
+    (String, DateTime)? lastSent,
+    int? notSynced,
+  }) {
+    found = devices ?? found;
+    busySearching = searching ?? busySearching;
+    busySending = running ?? busySending;
+    sendingLine = sending;
+    last = lastSent ?? last;
+    count = notSynced ?? count;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> search() async {
+    calls.add('search');
+    if (searchFinds != null) set(devices: searchFinds);
+  }
+
+  @override
+  Future<void> choose(FoundDevice device) async {
+    calls.add('choose ${device.peer.id}');
+    await app.setTarget(
+      SavedDevice(
+        id: device.peer.id,
+        name: device.peer.name,
+        address: device.address,
+      ),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> sendFiles(List<PickedFile> files) async {
+    calls.add('sendFiles ${files.length}');
+    sentFiles = files;
+  }
+
+  @override
+  Future<void> sendText(String text) async {
+    calls.add('sendText');
+    sentText = text;
+  }
+
+  @override
+  Future<void> sync() async => calls.add('sync');
+
+  @override
+  Future<void> recount() async => calls.add('recount');
 }

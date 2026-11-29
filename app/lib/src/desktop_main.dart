@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,9 +7,14 @@ import 'package:screensync_protocol/token.dart';
 
 import 'announcer.dart';
 import 'controller.dart';
+import 'finder.dart';
 import 'login_item.dart';
+import 'peer_client.dart';
+import 'send_controller.dart';
+import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'vpn.dart';
 import 'window.dart';
 
 /// The `.app` this program runs from, e.g.
@@ -62,14 +68,37 @@ Future<void> desktopMain() async {
     token: kToken,
     log: log,
   );
-  runApp(DesktopApp(controller: controller, home: home));
+  final client = PeerClient(token: kToken);
+  final send = SendController(
+    app: controller,
+    browse: browse,
+    runner: SendRunner(
+      me: () => controller.settings.me,
+      find: (id) => addressOf(browse(), id),
+      offer: client.offer,
+      check: client.check,
+      done: client.done,
+      upload: client.upload,
+      vpnOn: vpnOn,
+    ),
+    tempDir: Directory.systemTemp,
+  );
+  runApp(DesktopApp(app: controller, send: send, home: home));
   await controller.start();
+  // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
+  if (send.target == null) unawaited(send.search());
 }
 
 class DesktopApp extends StatelessWidget {
-  const DesktopApp({super.key, required this.controller, required this.home});
+  const DesktopApp({
+    super.key,
+    required this.app,
+    required this.send,
+    required this.home,
+  });
 
-  final AppController controller;
+  final AppController app;
+  final SendController send;
   final String home;
 
   @override
@@ -81,6 +110,6 @@ class DesktopApp extends StatelessWidget {
       colorSchemeSeed: Colors.indigo,
       brightness: Brightness.dark,
     ),
-    home: SettingsWindow(controller: controller, home: home),
+    home: DesktopWindow(app: app, send: send, home: home),
   );
 }

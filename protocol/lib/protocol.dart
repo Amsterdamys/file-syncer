@@ -63,7 +63,8 @@ enum OfferKind {
   /// Files the user picked; nothing on the receiver is replaced.
   files,
 
-  /// A text typed by the user, sent as one `.txt` file.
+  /// A text typed by the user. It travels as one upload named like a
+  /// `.txt` file, and the receiver shows it instead of saving it.
   text,
 }
 
@@ -164,3 +165,7 @@ String? decodeName(String? attribute) {
     return null;
   }
 }
+
+/// The longest text that can be sent, in UTF-8 bytes. A text is shown to
+/// the receiver's user, not saved, so it is kept in memory.
+const int kMaxTextBytes = 1024 * 1024;

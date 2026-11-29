@@ -115,4 +115,42 @@ void main() {
     );
     expect(shown, 1);
   });
+
+  test('chooseFiles turns paths into picked files that are not '
+      'temporary', () async {
+    answer = ['/Users/me/a.pdf', '/Users/me/b c.png'];
+    final picked = await shell.chooseFiles();
+    expect(calls.single.method, 'chooseFiles');
+    expect(picked.map((f) => (f.file.path, f.temporary)), [
+      ('/Users/me/a.pdf', false),
+      ('/Users/me/b c.png', false),
+    ]);
+  });
+
+  test('chooseFiles cancelled → no files', () async {
+    answer = <String>[];
+    expect(await shell.chooseFiles(), isEmpty);
+    answer = null;
+    expect(await shell.chooseFiles(), isEmpty);
+  });
+
+  test('showText sends the title and the text; returns what was '
+      'clicked', () async {
+    answer = 'copy';
+    expect(
+      await shell.showText(from: 'Xiaomi 11T Pro', text: 'Buy milk'),
+      TextAction.copy,
+    );
+    expect(calls.single.method, 'showText');
+    expect(calls.single.arguments, {
+      'title': 'Text from Xiaomi 11T Pro',
+      'text': 'Buy milk',
+    });
+    answer = 'save';
+    expect(await shell.showText(from: 'P', text: 't'), TextAction.save);
+    answer = 'close';
+    expect(await shell.showText(from: 'P', text: 't'), TextAction.close);
+    answer = null;
+    expect(await shell.showText(from: 'P', text: 't'), TextAction.close);
+  });
 }

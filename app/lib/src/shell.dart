@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'text.dart';
+
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
 class PickedFile {
@@ -11,6 +13,18 @@ class PickedFile {
   final bool temporary;
 }
 
+/// What the user did with a text that was shown to them.
+enum TextAction {
+  /// Put it on the clipboard.
+  copy,
+
+  /// Save it as a file in the receiving folder.
+  save,
+
+  /// Neither.
+  close,
+}
+
 /// What the app needs from the system it runs on.
 abstract class Shell {
   /// The system's own name for this device, e.g. "Eugene's MacBook Pro".
@@ -18,6 +32,10 @@ abstract class Shell {
 
   /// Shows the folder chooser, starting at [current]; `null` when cancelled.
   Future<String?> chooseFolder(String current);
+
+  /// Lets the user pick the files to send, any number of them; empty when
+  /// cancelled.
+  Future<List<PickedFile>> chooseFiles();
 
   /// Opens [folder] in Finder with [names] selected; with no names, just
   /// opens the folder.
@@ -42,6 +60,11 @@ abstract class Shell {
     required String folder,
     required List<String> names,
   });
+
+  /// Shows a [text] that arrived from the device named [from], with the
+  /// buttons Copy, Save as file and Close; completes with the one clicked,
+  /// which also closes the window.
+  Future<TextAction> showText({required String from, required String text});
 
   /// Puts [text] on the clipboard.
   Future<void> copyText(String text);
@@ -83,12 +106,32 @@ class ChannelShell implements Shell {
       _channel.invokeMethod<String>('chooseFolder', {'current': current});
 
   @override
+  Future<List<PickedFile>> chooseFiles() async {
+    final paths = await _channel.invokeListMethod<String>('chooseFiles');
+    return [
+      for (final path in paths ?? const <String>[]) PickedFile(File(path)),
+    ];
+  }
+
+  @override
   Future<void> showInFinder(String folder, List<String> names) => _channel
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
   @override
   Future<bool> ask(String question) async =>
       await _channel.invokeMethod<bool>('ask', {'text': question}) ?? false;
+
+  @override
+  Future<TextAction> showText({
+    required String from,
+    required String text,
+  }) async {
+    final clicked = await _channel.invokeMethod<String>('showText', {
+      'title': textTitle(from),
+      'text': text,
+    });
+    return TextAction.values.asNameMap()[clicked] ?? TextAction.close;
+  }
 
   @override
   Future<void> copyText(String text) =>

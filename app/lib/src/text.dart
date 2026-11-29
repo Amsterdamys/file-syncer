@@ -28,20 +28,20 @@ String whenText(DateTime at, DateTime now) {
 }
 
 /// The question a receiver puts to its user: "Xiaomi 11T Pro wants to send
-/// 3 files (4.2 MB)", or "…wants to send a text".
+/// 3 files (4.2 MB)". (A text is never asked about: it is shown.)
 String askText(String from, OfferKind kind, int count, int bytes) =>
-    kind == OfferKind.text
-    ? '$from wants to send a text'
-    : '$from wants to send ${files(count)} (${sizeText(bytes)})';
+    '$from wants to send ${files(count)} (${sizeText(bytes)})';
 
-/// The notification's title once something arrived.
-String receivedTitle(String from, OfferKind kind, int count) => switch (kind) {
-  OfferKind.text => 'Text received from $from',
-  _ =>
-    count == 1
-        ? 'File received from $from'
-        : '$count files received from $from',
-};
+/// The notification's title once files arrived.
+String receivedTitle(String from, OfferKind kind, int count) => count == 1
+    ? 'File received from $from'
+    : '$count files received from $from';
+
+/// The heading of the window that shows a received text.
+String textTitle(String from) => 'Text from $from';
+
+/// The notification's title once a received text was saved as a file.
+String textSavedTitle(String from) => 'Text from $from saved';
 
 /// What arrived last, for the status line: "3 files from Xiaomi 11T Pro".
 String lastReceivedText(String from, OfferKind kind, int count) =>

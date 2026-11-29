@@ -85,8 +85,9 @@ class SendRunner {
     this.vpnOn,
   });
 
-  /// This device, named in every request.
-  final Peer me;
+  /// This device as it is now (its name can change), named in every
+  /// request.
+  final Peer Function() me;
 
   /// Where the device with this id answers right now, or `null`.
   final Future<Uri?> Function(String id) find;
@@ -195,7 +196,7 @@ class SendRunner {
         count: total,
         bytes: bytes,
         kind: kind,
-        from: me,
+        from: me(),
         to: target.id,
         timeout: patience,
       );

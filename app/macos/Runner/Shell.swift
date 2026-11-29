@@ -8,6 +8,8 @@ final class Shell: NSObject {
   private let channel: FlutterMethodChannel
   private var askPanel: NSPanel?
   private var askResult: FlutterResult?
+  private var textPanel: NSPanel?
+  private var textResult: FlutterResult?
 
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "screensync/shell", binaryMessenger: messenger)
@@ -48,6 +50,8 @@ final class Shell: NSObject {
     switch call.method {
     case "chooseFolder":
       chooseFolder(current: args["current"] as? String ?? "", result)
+    case "chooseFiles":
+      chooseFiles(result)
     case "showInFinder":
       Shell.reveal(folder: args["folder"] as? String ?? "",
                    names: args["names"] as? [String] ?? [])
@@ -57,6 +61,9 @@ final class Shell: NSObject {
     case "closeAsk":
       finishAsk(false)
       result(nil)
+    case "showText":
+      showText(title: args["title"] as? String ?? "",
+               text: args["text"] as? String ?? "", result)
     case "copyText":
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()
@@ -86,7 +93,7 @@ final class Shell: NSObject {
     panel.canCreateDirectories = true
     panel.allowsMultipleSelection = false
     panel.prompt = "Choose"
-    panel.message = "Choose where screenshots from your phone are saved"
+    panel.message = "Choose where received files are saved"
     // The folder may not exist yet: start in the nearest one that does.
     var start = URL(fileURLWithPath: current, isDirectory: true)
     while !FileManager.default.fileExists(atPath: start.path) && start.path != "/" {
@@ -96,6 +103,22 @@ final class Shell: NSObject {
     NSApp.activate(ignoringOtherApps: true)
     panel.begin { response in
       result(response == .OK ? panel.url?.path : nil)
+    }
+  }
+
+  // MARK: File chooser
+
+  /// The files to send: any kind, any number. An empty list when cancelled.
+  private func chooseFiles(_ result: @escaping FlutterResult) {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = false
+    panel.canChooseFiles = true
+    panel.allowsMultipleSelection = true
+    panel.prompt = "Send"
+    panel.message = "Choose the files to send"
+    NSApp.activate(ignoringOtherApps: true)
+    panel.begin { response in
+      result(response == .OK ? panel.urls.map { $0.path } : [])
     }
   }
 
@@ -156,6 +179,80 @@ final class Shell: NSObject {
     askPanel?.orderOut(nil)
     askPanel = nil
     result(save)
+  }
+
+  // MARK: A received text
+
+  /// Shows a text that arrived, with Close, Save as file and Copy. The
+  /// result is the button clicked: "close", "save" or "copy".
+  private func showText(title: String, text: String, _ result: @escaping FlutterResult) {
+    finishText("close")  // one at a time; the Dart side queues them
+
+    let width: CGFloat = 480
+    let height: CGFloat = 320
+    let panel = NSPanel(
+      contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+      styleMask: [.titled, .nonactivatingPanel],
+      backing: .buffered,
+      defer: false)
+    panel.title = "File Syncer"
+    panel.isFloatingPanel = true
+    panel.level = .floating
+    // Like the question: a key typed into another app must not answer it.
+    panel.becomesKeyOnlyIfNeeded = true
+    panel.hidesOnDeactivate = false
+    panel.isReleasedWhenClosed = false
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+
+    let heading = NSTextField(labelWithString: title)
+    heading.font = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    heading.lineBreakMode = .byTruncatingTail
+    heading.frame = NSRect(x: 20, y: height - 40, width: width - 40, height: 20)
+
+    let scroll = NSScrollView(frame: NSRect(x: 20, y: 60, width: width - 40, height: height - 112))
+    scroll.hasVerticalScroller = true
+    scroll.borderType = .bezelBorder
+    let view = NSTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+    view.isEditable = false
+    view.isSelectable = true
+    view.isRichText = false
+    view.font = NSFont.systemFont(ofSize: 13)
+    view.textContainerInset = NSSize(width: 6, height: 6)
+    view.isVerticallyResizable = true
+    view.autoresizingMask = [.width]
+    view.textContainer?.widthTracksTextView = true
+    view.string = text
+    scroll.documentView = view
+
+    let copy = NSButton(title: "Copy", target: self, action: #selector(textCopy))
+    copy.frame = NSRect(x: width - 110, y: 14, width: 90, height: 32)
+    let save = NSButton(title: "Save as file", target: self, action: #selector(textSave))
+    save.frame = NSRect(x: width - 236, y: 14, width: 120, height: 32)
+    let close = NSButton(title: "Close", target: self, action: #selector(textClose))
+    close.frame = NSRect(x: 20, y: 14, width: 90, height: 32)
+
+    for view in [heading, scroll, close, save, copy] as [NSView] {
+      panel.contentView?.addSubview(view)
+    }
+    panel.center()
+    textPanel = panel
+    textResult = result
+    NSApp.unhide(nil)
+    panel.orderFrontRegardless()
+  }
+
+  @objc private func textCopy() { finishText("copy") }
+
+  @objc private func textSave() { finishText("save") }
+
+  @objc private func textClose() { finishText("close") }
+
+  private func finishText(_ action: String) {
+    guard let result = textResult else { return }
+    textResult = nil
+    textPanel?.orderOut(nil)
+    textPanel = nil
+    result(action)
   }
 
   // MARK: Notifications

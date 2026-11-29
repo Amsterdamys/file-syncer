@@ -228,18 +228,6 @@ void main() {
     expect(saves, ['a.png', 'a (2).png']);
   });
 
-  test('a text never replaces either', () async {
-    for (final content in ['one', 'two']) {
-      final id = await accepted(kind: 'text', count: 1);
-      expect(await put('Text 2026-11-29 12.30.05.txt', content, id), 200);
-      await wire.done(id);
-    }
-    expect(saved(), [
-      'Text 2026-11-29 12.30.05 (2).txt',
-      'Text 2026-11-29 12.30.05.txt',
-    ]);
-  });
-
   test('synced files still replace', () async {
     for (final content in ['old', 'new']) {
       final id = await accepted(kind: 'sync');
@@ -258,13 +246,85 @@ void main() {
   });
 
   test('BatchFinished carries the sender and the kind', () async {
-    final id = await accepted(kind: 'text', from: tablet, count: 1);
+    final id = await accepted(kind: 'files', from: tablet, count: 1);
     await put('note.txt', 'hi', id);
     await wire.done(id);
     await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
     final batch = events.whereType<BatchFinished>().single;
     expect(batch.from, const Peer(id: 'p2', name: 'Tablet'));
-    expect(batch.kind, OfferKind.text);
+    expect(batch.kind, OfferKind.files);
     expect(batch.names, ['note.txt']);
+  });
+
+  group('a text', () {
+    test('is handed over as an event, with its sender and name, and nothing '
+        'is written', () async {
+      final id = await accepted(kind: 'text', from: tablet, count: 1);
+      expect(
+        await put('Text 2026-11-29 12.30.05.txt', 'Привет\nline 2 📱', id),
+        200,
+      );
+      final text = events.whereType<TextReceived>().single;
+      expect(text.from, const Peer(id: 'p2', name: 'Tablet'));
+      expect(text.name, 'Text 2026-11-29 12.30.05.txt');
+      expect(text.text, 'Привет\nline 2 📱');
+      expect(dest.existsSync() ? saved() : <String>[], isEmpty);
+      expect(events.whereType<FileSaved>(), isEmpty);
+
+      await wire.done(id);
+      await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
+      expect(events.whereType<BatchFinished>().single.names, isEmpty);
+    });
+
+    test('arrives even when the folder can\'t be used', () async {
+      File('${tmp.path}/in').writeAsStringSync('a file where the folder goes');
+      final (_, json) = await wire.offer(1, 10, kind: 'text');
+      expect(json!['state'], 'accepted');
+      expect(await put('t.txt', 'hello', json['id'] as String), 200);
+      expect(events.whereType<TextReceived>().single.text, 'hello');
+      expect(events.whereType<FolderUnusable>(), isEmpty);
+    });
+
+    test('of more than 1 MB → 413, nothing handed over', () async {
+      final big = 'a' * (1024 * 1024 + 1);
+      final (_, json) = await wire.offer(1, big.length, kind: 'text');
+      expect(await put('t.txt', big, json!['id'] as String), 413);
+      expect(events.whereType<TextReceived>(), isEmpty);
+    });
+
+    test('of exactly 1 MB is taken', () async {
+      final big = 'a' * (1024 * 1024);
+      final (_, json) = await wire.offer(1, big.length, kind: 'text');
+      expect(await put('t.txt', big, json!['id'] as String), 200);
+      expect(events.whereType<TextReceived>().single.text.length, big.length);
+    });
+
+    test('that isn\'t UTF-8 → 400, nothing handed over', () async {
+      final (_, json) = await wire.offer(1, 4, kind: 'text');
+      final (status, _) = await wire.send('PUT', '/upload/t.txt', [
+        0xff,
+        0xfe,
+        0x00,
+        0x80,
+      ], offerId: json!['id'] as String);
+      expect(status, 400);
+      expect(events.whereType<TextReceived>(), isEmpty);
+    });
+
+    test('counts against the request like a file', () async {
+      final id = await accepted(kind: 'text', count: 1);
+      expect(await put('a.txt', 'one', id), 200);
+      expect(await put('b.txt', 'two', id), 409);
+      expect(events.whereType<TextReceived>(), hasLength(1));
+    });
+
+    test('a text that failed does not use up the request\'s count', () async {
+      final id = await accepted(kind: 'text', count: 1);
+      final (status, _) = await wire.send('PUT', '/upload/t.txt', [
+        0xff,
+      ], offerId: id);
+      expect(status, 400);
+      expect(await put('t.txt', 'ok', id), 200);
+    });
   });
 }

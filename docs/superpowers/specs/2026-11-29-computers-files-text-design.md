@@ -32,8 +32,9 @@ The Windows build is the next project. This design makes everything else ready f
    devices it finds on the Wi-Fi, remembers the one picked last, and lets the user pick
    another at any time.
 4. **Send files.** Pick any files, any number at once; they go to the chosen device.
-5. **Send text.** Type text, tap Share; it arrives on the chosen device as a `.txt`
-   file.
+5. **Send text.** Type text, tap Share; the chosen device shows it in a small window
+   with **Copy** and **Save as file**. (Changed by the user on 2026-11-29; before, it
+   arrived as a `.txt` file.)
 6. **Sync, on the phone.** "Send what's new in the screenshots folder" stays a phone
    feature, with a separate "already synced" memory for each device it sends to.
 7. **Wording.** "Files" where it said "screenshots"; the device's name where it said
@@ -153,8 +154,17 @@ Inside A:
 - The text is sent as a file named after the moment, for example
   `Text 2026-11-29 12.30.05.txt`, in UTF-8 (the name's form is my call). No file is left
   on the sender.
-- The receiver saves it like any sent file, and also puts the text on its clipboard, so
-  it can be pasted at once (my call; suggested on 2026-11-29, not objected to).
+- **The receiver shows the text instead of saving it** (the user's change, 2026-11-29):
+  a small window "Text from Xiaomi 11T Pro" with the text and three buttons.
+  - **Copy** puts the text on the clipboard.
+  - **Save as file** saves it into the receiving folder under the name above; if the
+    name is taken it becomes `… (2).txt`.
+  - **Close** does neither.
+  Each button closes the window. Nothing is written to the folder and the clipboard is
+  not touched unless the user clicks (my calls for the details).
+- A text is shown whatever "When files arrive" says: the window is itself the question
+  (my call). A text of more than 1 MB is refused and the sender says so (my call).
+- Several texts arriving in a row are shown one after another (my call).
 
 ### Sync (phone only)
 
@@ -171,10 +181,9 @@ Inside A:
 Every device receives the same way the Mac does today, with the same two settings:
 
 - **When files arrive:** Save automatically (the default) or Ask me first.
-- The question names the sender: "Xiaomi 11T Pro wants to send 3 files (4.2 MB)", or
-  "…wants to send a text".
+- The question names the sender: "Xiaomi 11T Pro wants to send 3 files (4.2 MB)".
 - After saving, the device says what arrived and from whom: "3 files received from
-  Xiaomi 11T Pro", "Text received from Xiaomi 11T Pro" with its first words.
+  Xiaomi 11T Pro". A text is shown in its own window instead (see Send text).
 - **One sender at a time.** While a device is receiving from one sender, or asking about
   its request, a request from a different sender gets "busy" and doesn't disturb the
   first (my call). That sender shows "Eugene's MacBook Pro is busy. Try again in a
@@ -195,7 +204,7 @@ it.
   manager. The folder is not changeable in this version.
 - "Ask me first" is a dialog inside the app. What arrived is shown in the app's status
   line; there is no system notification, since the app is on screen.
-- A received text goes to the phone's clipboard too.
+- A received text is shown in a dialog with the same Copy, Save as file and Close.
 - The phone keeps its screen on while it is receiving or showing the question (my call),
   so the screen timeout can't cut a long transfer.
 

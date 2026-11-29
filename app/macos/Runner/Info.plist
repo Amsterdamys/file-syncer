@@ -25,13 +25,13 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Lets your phone find this Mac to send screenshots.</string>
+	<string>Lets your devices find each other to send files.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_screensync._tcp</string>
 	</array>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Saves screenshots from your phone.</string>
+	<string>Saves the files you receive.</string>
 	<key>NSAppSleepDisabled</key>
 	<true/>
 	<key>NSMainNibFile</key>

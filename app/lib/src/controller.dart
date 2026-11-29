@@ -57,8 +57,9 @@ class AppController extends ChangeNotifier {
   bool _notificationsOff = false;
   (int, int)? _receiving;
 
-  /// The largest text that is also put on the clipboard.
-  static const int kClipboardLimit = 1024 * 1024;
+  /// Ends when the last text shown to the user was dealt with, so texts are
+  /// shown one at a time.
+  Future<void> _textShown = Future.value();
 
   /// The request whose pop-up is on screen, if any.
   String? _asking;
@@ -189,7 +190,8 @@ class AppController extends ChangeNotifier {
       _folderBad = false;
       _changed();
     }
-    if (!_settings.askFirst) return true;
+    // A text is shown, not saved: its window is the question.
+    if (offer.kind == OfferKind.text || !_settings.askFirst) return true;
     _asking = offer.id;
     final question = text.askText(
       offer.from.name,
@@ -217,6 +219,13 @@ class AppController extends ChangeNotifier {
       case FolderUnusable():
         _folderBad = true;
         _changed();
+      case TextReceived():
+        _last = (
+          text.lastReceivedText(event.from.name, OfferKind.text, 1),
+          now(),
+        );
+        _changed();
+        _textShown = _textShown.then((_) => _showText(event));
       case BatchFinished():
         _receiving = null;
         if (event.names.isNotEmpty) unawaited(_arrived(event));
@@ -224,8 +233,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Says what arrived, shows it if the user wants that, and puts a
-  /// received text on the clipboard.
+  /// Says what arrived, and shows it if the user wants that.
   Future<void> _arrived(BatchFinished batch) async {
     final names = batch.names;
     final from = batch.from.name;
@@ -235,22 +243,11 @@ class AppController extends ChangeNotifier {
       unawaited(shell.showInFinder(batch.folder.path, names));
     }
     final where = batch.folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-    var body = names.length == 1 ? names.single : 'in $where';
-    if (batch.kind == OfferKind.text) {
-      final content = await _readText(
-        File('${batch.folder.path}/${names.first}'),
-      );
-      if (content != null) {
-        body = text.firstLine(content);
-        unawaited(shell.copyText(content));
-      }
-    }
-    if (_closed) return;
     unawaited(
       shell
           .notify(
             title: text.receivedTitle(from, batch.kind, names.length),
-            body: body,
+            body: names.length == 1 ? names.single : 'in $where',
             folder: batch.folder.path,
             names: names,
           )
@@ -258,17 +255,69 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// The text in [file]; `null` when it is too long for the clipboard,
-  /// isn't text, or can't be read.
-  Future<String?> _readText(File file) async {
+  /// Shows a received text and does what the user clicks: copy it, save it
+  /// as a file, or nothing.
+  Future<void> _showText(TextReceived received) async {
+    if (_closed) return;
+    final TextAction action;
     try {
-      if (await file.length() > kClipboardLimit) return null;
-      return await file.readAsString();
-    } on FileSystemException {
-      return null;
-    } on FormatException {
-      return null;
+      action = await shell.showText(
+        from: received.from.name,
+        text: received.text,
+      );
+    } catch (e) {
+      log('show text: $e');
+      return;
     }
+    if (_closed) return;
+    switch (action) {
+      case TextAction.copy:
+        await shell.copyText(received.text);
+      case TextAction.save:
+        await _saveText(received);
+      case TextAction.close:
+        break;
+    }
+  }
+
+  /// Writes a received text into the folder, under the name it was sent
+  /// with, or a free one when that is taken.
+  Future<void> _saveText(TextReceived received) async {
+    final folder = Directory(_settings.folder);
+    final String name;
+    try {
+      await folder.create(recursive: true);
+      name = freeName(
+        safeFileName(received.name) ?? text.textFileName(now()),
+        (candidate) =>
+            FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+            FileSystemEntityType.notFound,
+      );
+      await File('${folder.path}/$name')
+          .writeAsString(received.text, flush: true);
+    } on FileSystemException catch (e) {
+      log('save text: ${e.message}');
+      _folderBad = true;
+      _changed();
+      return;
+    }
+    if (_folderBad) {
+      _folderBad = false;
+      _changed();
+    }
+    if (_settings.showOnReceive) {
+      unawaited(shell.showInFinder(folder.path, [name]));
+    }
+    unawaited(
+      shell
+          .notify(
+            title: text.textSavedTitle(received.from.name),
+            body: name,
+            folder: folder.path,
+            names: [name],
+          )
+          .then(_notificationsAllowed),
+    );
   }
 
   Future<void> _save(Settings next) async {

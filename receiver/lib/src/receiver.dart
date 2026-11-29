@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
 
@@ -57,6 +58,18 @@ class BatchFinished extends ReceiverEvent {
   final OfferKind kind;
 }
 
+/// A text arrived from [from]. It is not saved: the app shows it, and saves
+/// it under [name] only if its user asks for that.
+class TextReceived extends ReceiverEvent {
+  TextReceived(this.from, this.name, this.text);
+
+  final Peer from;
+
+  /// The file name the sender gave it, e.g. `Text 2026-11-29 12.30.05.txt`.
+  final String name;
+  final String text;
+}
+
 /// A request was refused because [folder] can't be written to.
 class FolderUnusable extends ReceiverEvent {
   FolderUnusable(this.folder);
@@ -79,6 +92,9 @@ class _Open {
 
   /// Names being written right now, so two files can't take the same one.
   final Set<String> writing = {};
+
+  /// How many texts arrived; they count against the request like files.
+  int texts = 0;
   int inFlight = 0;
   int bytes = 0;
 
@@ -338,16 +354,19 @@ class Receiver {
 
     _end(_open);
     final folder = _folder();
-    try {
-      folder.createSync(recursive: true);
-      File('${folder.path}/screensync-probe$_partSuffix')
-        ..writeAsBytesSync(const [])
-        ..deleteSync();
-    } on FileSystemException catch (e) {
-      _log('unusable folder ${folder.path}: ${e.message}');
-      _emit(FolderUnusable(folder));
-      await _replyJson(request, {kStateKey: kStateUnavailable});
-      return;
+    // A text is shown, not saved, so it needs no folder.
+    if (kind != OfferKind.text) {
+      try {
+        folder.createSync(recursive: true);
+        File('${folder.path}/screensync-probe$_partSuffix')
+          ..writeAsBytesSync(const [])
+          ..deleteSync();
+      } on FileSystemException catch (e) {
+        _log('unusable folder ${folder.path}: ${e.message}');
+        _emit(FolderUnusable(folder));
+        await _replyJson(request, {kStateKey: kStateUnavailable});
+        return;
+      }
     }
 
     final id = [
@@ -397,9 +416,12 @@ class Receiver {
     if (open == null ||
         open.state != kStateAccepted ||
         request.headers.value(kOfferHeader) != open.offer.id ||
-        open.names.length + open.inFlight >= open.offer.count ||
+        open.names.length + open.texts + open.inFlight >= open.offer.count ||
         open.bytes + expected > open.offer.bytes) {
       return reject(409, kNoOfferBody);
+    }
+    if (open.offer.kind == OfferKind.text) {
+      return _text(request, open, asked, expected, reject);
     }
     final folder = open.folder;
     // Synced screenshots replace a file of the same name; anything else
@@ -468,6 +490,65 @@ class Receiver {
     } finally {
       open.writing.remove(name);
       if (!saved) {
+        open
+          ..inFlight -= 1
+          ..bytes -= expected;
+      }
+      _heard(open);
+    }
+  }
+
+  /// Takes a text into memory and hands it to the app; nothing is written.
+  Future<void> _text(
+    HttpRequest request,
+    _Open open,
+    String name,
+    int expected,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    if (expected > kMaxTextBytes) {
+      // The body will never be read: drop the connection.
+      request.response.persistentConnection = false;
+      return reject(413, 'too long');
+    }
+    open
+      ..inFlight += 1
+      ..bytes += expected;
+    _heard(open);
+    var taken = false;
+    try {
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in request.timeout(idleTimeout)) {
+        bytes.add(chunk);
+      }
+      if (bytes.length != expected) {
+        await reject(400, 'size mismatch');
+        return;
+      }
+      final String text;
+      try {
+        text = utf8.decode(bytes.takeBytes());
+      } on FormatException {
+        await reject(400, 'not text');
+        return;
+      }
+      taken = true;
+      open
+        ..inFlight -= 1
+        ..texts += 1;
+      _log('text from ${open.offer.from.id} ($expected bytes)');
+      _emit(TextReceived(open.offer.from, name, text));
+      await _reply(request, 200, kSavedBody);
+    } on TimeoutException {
+      _log('408 stalled: ${request.method} ${request.uri.path}');
+      try {
+        request.response.persistentConnection = false;
+        await _reply(request, 408, 'stalled');
+      } catch (_) {
+        // The sender is gone; nothing left to tell it.
+      }
+    } finally {
+      if (!taken) {
         open
           ..inFlight -= 1
           ..bytes -= expected;

@@ -1,6 +1,194 @@
 import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'controller.dart';
+import 'send_controller.dart';
+import 'text.dart';
+
+/// The one status line of a device, for both directions.
+String statusOf(AppController app, SendController send) => statusLine(
+  now: app.now(),
+  problem: app.problem,
+  sending: send.sending,
+  receiving: app.receiving,
+  sent: send.lastSent,
+  received: app.lastReceived,
+);
+
+/// Shows the device files are sent to, or "Choose a device…". A tap starts
+/// a search and opens the list of devices found on the Wi-Fi.
+class SendToButton extends StatelessWidget {
+  const SendToButton({super.key, required this.send});
+
+  final SendController send;
+
+  void _open(BuildContext context) {
+    send.search();
+    showDialog<void>(
+      context: context,
+      builder: (_) => DeviceList(send: send),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([send, send.app]),
+    builder: (context, _) => OutlinedButton(
+      onPressed: () => _open(context),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              send.target?.name ?? 'Choose a device…',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Icon(Icons.arrow_drop_down),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The devices found on the Wi-Fi right now, by name; a tap chooses one.
+class DeviceList extends StatelessWidget {
+  const DeviceList({super.key, required this.send});
+
+  final SendController send;
+
+  static const String kNone =
+      'No devices found. Make sure both devices are on the same Wi-Fi, and '
+      'that File Syncer is open on the other one.';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Send to'),
+    contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+    content: SizedBox(
+      width: 360,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([send, send.app]),
+        builder: (context, _) {
+          final devices = send.devices;
+          final chosen = send.target?.id;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (devices.isNotEmpty)
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final device in devices)
+                        ListTile(
+                          title: Text(
+                            device.peer.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          selected: device.peer.id == chosen,
+                          trailing: device.peer.id == chosen
+                              ? const Icon(Icons.check)
+                              : null,
+                          onTap: () async {
+                            final navigator = Navigator.of(context);
+                            await send.choose(device);
+                            navigator.pop();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              if (send.searching)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 12),
+                      Text('Searching…'),
+                    ],
+                  ),
+                )
+              else if (devices.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  child: Text(kNone),
+                ),
+            ],
+          );
+        },
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+    ],
+  );
+}
+
+/// Opens the "Send text" box; the typed text on Share, `null` on Cancel.
+Future<String?> showSendText(BuildContext context) =>
+    showDialog<String>(context: context, builder: (_) => const _SendTextBox());
+
+class _SendTextBox extends StatefulWidget {
+  const _SendTextBox();
+
+  @override
+  State<_SendTextBox> createState() => _SendTextBoxState();
+}
+
+class _SendTextBoxState extends State<_SendTextBox> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Send text'),
+    content: SizedBox(
+      width: 380,
+      child: TextField(
+        controller: _text,
+        autofocus: true,
+        minLines: 5,
+        maxLines: 10,
+        keyboardType: TextInputType.multiline,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(border: OutlineInputBorder()),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _text.text.trim().isEmpty
+            ? null
+            : () => Navigator.of(context).pop(_text.text),
+        child: const Text('Share'),
+      ),
+    ],
+  );
+}
+
 /// A one-line field for this device's name. It hands the text to [onSubmit]
 /// on Enter and when the field loses focus, but only when it differs from
 /// [name].
