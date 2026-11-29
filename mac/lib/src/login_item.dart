@@ -10,7 +10,7 @@ class LoginItem {
   /// `~/Library/LaunchAgents`.
   final Directory launchAgentsDir;
 
-  /// The installed app bundle, e.g. `/Applications/Screenshot Sync.app`.
+  /// The installed app bundle, e.g. `/Applications/File Syncer.app`.
   final String appPath;
 
   File get plist => File('${launchAgentsDir.path}/$label.plist');

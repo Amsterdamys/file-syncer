@@ -68,7 +68,7 @@ class FakeNet {
 void main() {
   const notFound =
       'Mac not found. Make sure the phone and the Mac are on the same Wi-Fi, '
-      'and that Screenshot Sync is running on the Mac.';
+      'and that File Syncer is running on the Mac.';
   const saved = UploadOutcome.saved;
   const failed = UploadOutcome.failed;
   const networkError = UploadOutcome.networkError;

@@ -74,11 +74,11 @@ class AppController extends ChangeNotifier {
   /// happening, or when screenshots last arrived.
   String get status {
     if (_portBusy) {
-      return 'Port $port is in use. Quit the other copy of Screenshot Sync.';
+      return 'Port $port is in use. Quit the other copy of File Syncer.';
     }
     if (_folderBad) return "Can't save to this folder. Choose another one.";
     if (_notFindable) {
-      return "The phone can't find this Mac. Allow Screenshot Sync under "
+      return "The phone can't find this Mac. Allow File Syncer under "
           'System Settings › Privacy & Security › Local Network.';
     }
     if (_receiving case (final i, final n)) return 'Receiving $i of $n…';

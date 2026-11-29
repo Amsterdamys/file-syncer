@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Screenshot Sync for Mac and puts it into /Applications. Re-run it to
+# Builds File Syncer for Mac and puts it into /Applications. Re-run it to
 # update. The first run also removes the old background service, which asks
 # for your Mac password once.
 set -euo pipefail
@@ -10,7 +10,7 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 cd "$(dirname "$0")"
-app="Screenshot Sync"
+app="File Syncer"
 built="build/macos/Build/Products/Release/$app.app"
 dest="/Applications/$app.app"
 old_label=dev.screensync.receiver
@@ -25,6 +25,10 @@ if [ -f "$old_plist" ]; then
   sudo rm -f "$old_plist"
   rm -f "$HOME/.local/bin/screensync-receiver"
 fi
+
+# The app was called "Screenshot Sync" before: stop and remove that copy too.
+pkill -x "Screenshot Sync" 2>/dev/null || true
+rm -rf "/Applications/Screenshot Sync.app"
 
 # Stop a running copy and wait until it is gone.
 pkill -x "$app" 2>/dev/null || true

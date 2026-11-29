@@ -1,5 +1,5 @@
 name: screensync_mac
-description: "Screenshot Sync for Mac: receives the phone's screenshots."
+description: "File Syncer for Mac: receives the phone's screenshots."
 publish_to: 'none'
 version: 1.0.0+1
 

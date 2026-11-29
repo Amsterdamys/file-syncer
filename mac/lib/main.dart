@@ -11,7 +11,7 @@ import 'src/shell.dart';
 import 'src/window.dart';
 
 /// The `.app` this program runs from, e.g.
-/// `/Applications/Screenshot Sync.app`.
+/// `/Applications/File Syncer.app`.
 String appBundlePath() {
   final exe = Platform.resolvedExecutable;
   final end = exe.indexOf('.app/Contents/MacOS/');
@@ -76,7 +76,7 @@ class ScreenshotSyncApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Screenshot Sync',
+    title: 'File Syncer',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(colorSchemeSeed: Colors.indigo),
     darkTheme: ThemeData(

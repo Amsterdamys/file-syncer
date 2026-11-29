@@ -32,7 +32,7 @@ class SyncResult {
             ? 'Mac not found. A VPN is on and may be hiding the Mac. Turn it '
                   "off, or exclude this app in the VPN's settings."
             : 'Mac not found. Make sure the phone and the Mac are on the same '
-                  'Wi-Fi, and that Screenshot Sync is running on the Mac.',
+                  'Wi-Fi, and that File Syncer is running on the Mac.',
       SyncEnd.declined => 'Declined on the Mac',
       SyncEnd.noAnswer => 'No answer on the Mac',
       SyncEnd.cantSave => "The Mac can't save files",

@@ -46,7 +46,7 @@ void main() {
     );
     loginItem = LoginItem(
       launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
-      appPath: '/Applications/Screenshot Sync.app',
+      appPath: '/Applications/File Syncer.app',
     );
     shell = FakeShell();
     announcer = FakeAnnouncer();
@@ -349,7 +349,7 @@ void main() {
     await c.start();
     expect(
       c.status,
-      'Port ${squatter.port} is in use. Quit the other copy of Screenshot Sync.',
+      'Port ${squatter.port} is in use. Quit the other copy of File Syncer.',
     );
     expect(c.listeningPort, isNull);
     expect(announcer.ports, isEmpty);
@@ -363,7 +363,7 @@ void main() {
       'it is retried and success clears it', () async {
     final (c, _) = await started();
     const cantFind =
-        "The phone can't find this Mac. Allow Screenshot Sync under "
+        "The phone can't find this Mac. Allow File Syncer under "
         'System Settings › Privacy & Security › Local Network.';
     announcer.started[0].say('DNSService call failed -65570');
     await pumpEventQueue();

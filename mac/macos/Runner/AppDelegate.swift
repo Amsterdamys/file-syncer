@@ -25,9 +25,9 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
     let image = NSImage(named: "MenuBarIcon")
     image?.isTemplate = true
     item.button?.image = image
-    item.button?.toolTip = "Screenshot Sync"
+    item.button?.toolTip = "File Syncer"
     let menu = NSMenu()
-    menu.addItem(withTitle: "Open Screenshot Sync", action: #selector(openFromMenu), keyEquivalent: "")
+    menu.addItem(withTitle: "Open File Syncer", action: #selector(openFromMenu), keyEquivalent: "")
       .target = self
     menu.addItem(withTitle: "Show folder", action: #selector(showFolderFromMenu), keyEquivalent: "")
       .target = self

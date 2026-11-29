@@ -11,7 +11,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('login_item_test');
     item = LoginItem(
       launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
-      appPath: '/Applications/Screenshot Sync & <Co>.app',
+      appPath: '/Applications/File Syncer & <Co>.app',
     );
   });
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -42,7 +42,7 @@ void main() {
         json.stdout,
         contains(
           '"ProgramArguments":["\\/usr\\/bin\\/open","-gj","-a",'
-          '"\\/Applications\\/Screenshot Sync & <Co>.app","--args","--background"]',
+          '"\\/Applications\\/File Syncer & <Co>.app","--args","--background"]',
         ),
       );
     },

@@ -131,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Screenshot Sync')),
+      appBar: AppBar(title: const Text('File Syncer')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

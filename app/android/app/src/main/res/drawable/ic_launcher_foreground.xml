@@ -1,17 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon: screenshot corner marks around two sync arrows. -->
+<!-- Launcher icon: a phone in front of a computer screen, with arrows from one to the other. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M32,44 L32,38 A6,6 0 0 1 38,32 L44,32 M64,32 L70,32 A6,6 0 0 1 76,38 L76,44 M76,64 L76,70 A6,6 0 0 1 70,76 L64,76 M44,76 L38,76 A6,6 0 0 1 32,70 L32,64 M44.03,49.35 A11,11 0 0 1 61.07,45.57 M63.97,58.65 A11,11 0 0 1 46.93,62.43"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M64.93,40.98 L64.57,50.94 L57.21,50.17 Z M43.07,67.02 L43.43,57.06 L50.79,57.83 Z"
-        android:fillColor="#FFFFFFFF" />
+    <group
+        android:scaleX="0.07957"
+        android:scaleY="0.07957"
+        android:translateX="12.785"
+        android:translateY="13.421">
+        <path
+            android:pathData="M396,282 H738 A44,44 0 0 1 782,326 V538 A44,44 0 0 1 738,582 H396 A44,44 0 0 1 352,538 V326 A44,44 0 0 1 396,282 Z"
+            android:fillColor="#38FFFFFF"
+            android:strokeColor="#F2FFFFFF"
+            android:strokeWidth="26" />
+        <path
+            android:pathData="M567,595 L567,668 M470,680 L664,680"
+            android:strokeColor="#F2FFFFFF"
+            android:strokeWidth="26"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M545,372 L605,432 L545,492 M640,372 L700,432 L640,492"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M284,400 H400 A42,42 0 0 1 442,442 V708 A42,42 0 0 1 400,750 H284 A42,42 0 0 1 242,708 V442 A42,42 0 0 1 284,400 Z"
+            android:fillColor="#FFFFFFFF" />
+    </group>
 </vector>

@@ -106,7 +106,7 @@ final class Shell: NSObject {
       styleMask: [.titled, .nonactivatingPanel],
       backing: .buffered,
       defer: false)
-    panel.title = "Screenshot Sync"
+    panel.title = "File Syncer"
     panel.isFloatingPanel = true
     panel.level = .floating
     // The pop-up never takes the keyboard: a key typed into another app at

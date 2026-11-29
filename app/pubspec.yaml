@@ -1,5 +1,5 @@
 name: screensync
-description: "Screenshot Sync: one tap sends new phone screenshots to the Mac."
+description: "File Syncer: one tap sends new phone screenshots to the Mac."
 publish_to: 'none'
 version: 1.0.0+1
 

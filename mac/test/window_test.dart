@@ -244,7 +244,7 @@ void main() {
     await pump(tester);
     controller.set(
       status:
-          "The phone can't find this Mac. Allow Screenshot Sync under "
+          "The phone can't find this Mac. Allow File Syncer under "
           'System Settings › Privacy & Security › Local Network.',
       hint:
           'Notifications are off. Turn them on in System Settings › '

@@ -1,5 +1,5 @@
 name: screensync_protocol
-description: Values the Screenshot Sync app and receiver must agree on.
+description: Values the File Syncer app and receiver must agree on.
 publish_to: none
 
 environment:

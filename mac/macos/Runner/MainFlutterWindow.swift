@@ -11,7 +11,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     engine.run(withEntrypoint: nil)
     let flutterViewController = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
     self.contentViewController = flutterViewController
-    self.title = "Screenshot Sync"
+    self.title = "File Syncer"
     // Resizable, but never smaller than its content needs.
     self.contentMinSize = NSSize(width: 460, height: 490)
     self.setContentSize(NSSize(width: 460, height: 490))

@@ -1,4 +1,4 @@
-/// The Mac side of Screenshot Sync.
+/// The Mac side of File Syncer.
 library;
 
 export 'src/bonjour.dart';

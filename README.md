@@ -1,8 +1,11 @@
-# Screenshot Sync
+# File Syncer
 
 Tap **Sync** in the phone app and every screenshot the phone hasn't sent yet
 lands in a folder on the Mac, over home Wi-Fi. The folder is chosen in the Mac
 app; at first it is `~/Documents/phone-screenshots`.
+
+The apps were called "Screenshot Sync" at first; file and package names inside the
+project still say `screensync`.
 
 ## Mac
 
@@ -12,7 +15,7 @@ app; at first it is `~/Documents/phone-screenshots`.
 - **First run:** macOS asks to allow notifications in a banner at the top
   right; choose **Options → Allow**. If the banner goes away unanswered,
   macOS counts that as "no": turn notifications on under System Settings →
-  Notifications → Screenshot Sync. macOS may also ask about devices on the
+  Notifications → File Syncer. macOS may also ask about devices on the
   local network (that is how the phone finds the Mac) and about the Documents
   folder; allow both.
 - **The window:** choose the folder, and choose between **Save automatically**
@@ -30,7 +33,7 @@ app; at first it is `~/Documents/phone-screenshots`.
 - **Log:** `~/Library/Logs/screensync.log`
 - **Uninstall:** quit the app from its menu bar icon, then
   ```sh
-  rm -rf "/Applications/Screenshot Sync.app"
+  rm -rf "/Applications/File Syncer.app"
   rm -f ~/Library/LaunchAgents/dev.screensync.mac.plist
   rm -rf ~/Library/Application\ Support/dev.screensync.mac
   ```
@@ -55,7 +58,7 @@ app; at first it is `~/Documents/phone-screenshots`.
     the Mac app isn't running, or the two aren't on the same Wi-Fi.
   - `Mac not found. A VPN is on and may be hiding the Mac…`: a VPN on the
     phone is sending home-network traffic into its tunnel. Turn the VPN off,
-    or exclude Screenshot Sync (or the home network) in the VPN's split
+    or exclude File Syncer (or the home network) in the VPN's split
     tunnelling settings.
   - `Waiting for an answer on the Mac…`: the Mac is set to "Ask me first" and
     is showing its pop-up.
