@@ -14,7 +14,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.title = "File Syncer"
     // Resizable, but never smaller than its content needs.
     self.contentMinSize = NSSize(width: 460, height: 720)
-    self.setContentSize(NSSize(width: 460, height: 720))
+    self.setContentSize(NSSize(width: 460, height: 760))
     self.center()
     self.isReleasedWhenClosed = false
     // macOS must not bring the window back by itself after a login start.

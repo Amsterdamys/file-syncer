@@ -10,7 +10,8 @@ from the real apps on 29 November 2026 with sample names ("MacBook Pro",
 File Syncer sends files and text between one person's own devices over
 Wi-Fi. Today there is an Android phone app and a Mac app; a Windows app is
 planned. There are no accounts, no cloud and no internet: the devices find
-each other on the same Wi-Fi and talk directly.
+each other on the same Wi-Fi and talk directly. Several people can use it
+on one Wi-Fi: a six-digit code tells one person's devices from another's.
 
 Every device does the same four things:
 
@@ -23,7 +24,12 @@ Every device does the same four things:
 
 The current icon is `screenshots/icon.png`.
 
-## The three ideas a user has to understand
+## The four ideas a user has to understand
+
+- **Your code.** Six digits shared by one person's devices. Only devices
+  with the same code see each other. The first device creates the code, the
+  others are given it by typing; after that it is only looked up, in the
+  settings.
 
 - **Send to.** The devices found on the Wi-Fi are listed by name. The user
   picks one once; it stays chosen. With only one other device around, it is
@@ -39,6 +45,9 @@ The current icon is `screenshots/icon.png`.
 | Picture | What it is |
 |---|---|
 | ![](screenshots/phone-00-first-launch.png) | **First launch.** The app needs access to the phone's files before it can do anything. One sentence, one button. |
+| ![](screenshots/phone-11-first-launch-code.png) | **First launch, second step: the code.** What a code is for, and the two ways to get one. Nothing else is on the screen until the phone has a code. |
+| ![](screenshots/phone-12-code-created.png) | **A new code.** After "Create a new code" the phone shows it once, to be typed on the other devices. It is the one number the user has to carry from one device to another. |
+| ![](screenshots/phone-13-enter-code.png) | **Entering a code.** Opens from "I have a code" and from "Change code…" in the settings (only there with "New code"). Only digits can be typed; **Save** is off until there are six. |
 | ![](screenshots/phone-01-home.png) | **Main screen.** From the top: where to send; the two send buttons; the screenshots count with the big **Sync** button; the status line. The gear opens the settings. Sync is the action used most. |
 | ![](screenshots/phone-02-choose-device.png) | **Choosing a device.** Opens from "Send to". Shows "Searching…" for about three seconds, then the names; the chosen one has a check mark. With nothing found it explains why (same Wi-Fi, app open on the other device). |
 | ![](screenshots/phone-03-send-text.png) | **Send text.** A box to type or paste into. If sending fails, the text is still in the box next time. |
@@ -46,7 +55,7 @@ The current icon is `screenshots/icon.png`.
 | ![](screenshots/phone-07-received-text.png) | **A text arrived.** It is shown, not saved. The user chooses: **Copy**, **Save as file**, or **Close**. |
 | ![](screenshots/phone-08-ask.png) | **"Ask me first".** With this setting on, the phone asks before saving files: who is sending, how many, how big. |
 | ![](screenshots/phone-09-after-receiving.png) | **After receiving.** The status line names what arrived last, from whom and when. |
-| ![](screenshots/phone-05-settings.png) | **Settings.** The device's name, whether to ask before saving, the language, and the switch for receiving while the app is closed, with a note under it that says what the switch's position means. |
+| ![](screenshots/phone-05-settings.png) | **Settings.** The device's name, its code with the way to change it, whether to ask before saving, the language, and the switch for receiving while the app is closed, with a note under it that says what the switch's position means. |
 | ![](screenshots/phone-10-notifications.png) | **Notifications.** The phone receives with the app closed, so what happens then arrives here. From the top: a question with **Decline** and **Save** on it ("Ask me first"); a received text, shown without its words, because a notification can be read by anyone holding the phone; and, under "Silent", the permanent one that Android requires while the app is ready to receive. Received files get one too ("3 files received from MacBook Pro"). Tapping any of them opens the app. |
 | ![](screenshots/phone-06-settings-russian.png) | **The same in Russian.** Russian and Serbian words are noticeably longer than English ones; every layout has to survive that. |
 
@@ -57,7 +66,8 @@ closed. The window is small and holds everything.
 
 | Picture | What it is |
 |---|---|
-| ![](screenshots/mac-01-window.png) | **The window.** Top: where to send and the two send buttons (the Mac has no Sync). Below the line, the settings: this device's name, the folder for received files, whether to ask first, what happens after files are saved, start at login, language. Bottom: the status line, and under it a second line in red for a warning that doesn't stop the app. |
+| ![](screenshots/mac-01-window.png) | **The window.** Top: where to send and the two send buttons (the Mac has no Sync). Below the line, the settings: this device's name, its code, the folder for received files, whether to ask first, what happens after files are saved, start at login, language. Bottom: the status line, and under it a second line in red for a warning that doesn't stop the app. |
+| ![](screenshots/mac-07-first-launch.png) | **First launch.** The same question about the code as on the phone; the window shows nothing else until it is answered. Entering a code opens the same small box as on the phone. |
 | ![](screenshots/mac-03-ask.png) | **"Ask me first" on the Mac.** A small panel that floats above other apps without taking the keyboard, so it also appears when the window is closed. |
 | ![](screenshots/mac-02-received-text.png) | **A text arrived.** The same three choices as on the phone, in a floating panel. Long texts scroll. |
 | ![](screenshots/mac-04-window-russian.png) | **The window in Russian.** |
@@ -74,6 +84,9 @@ Not pictured:
 ## What happens, step by step
 
 **Sending files (either direction)**
+
+Before anything, once per device: the code. A device with another code is
+simply not in the list.
 
 1. The user taps **Send files…** and picks files in the system's chooser.
 2. Status: "Looking for MacBook Pro…", then "Sending 2 of 5…".
@@ -120,8 +133,11 @@ The full list is in the project's main `README.md`.
   The layout of a notification itself is Android's.
 - **What belongs to the system:** file and folder choosers, notifications,
   permission prompts, the window's title bar.
-- **Sizes today:** the Mac window is 460 × 720 points at its smallest and
-  can be made larger; the phone pictures are 1080 × 2400 pixels.
+- **Sizes today:** the Mac window opens at 460 × 760 points, can be made
+  larger, and no smaller than 460 × 720; the phone pictures are
+  1080 × 2400 pixels.
+- **The code** is always six digits, shown in two halves ("483 920").
+  It is typed far more often on a phone than on a computer.
 
 ## What is about to change
 

@@ -19,9 +19,11 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(460, 720),
+    Size size = const Size(460, 820),
   }) async {
-    // By default the real window's smallest content size.
+    // Taller than the real window, which opens at 460 × 760: a test draws
+    // with a wider font and roomier controls than the Mac does, so the same
+    // content takes more height here.
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -365,6 +367,9 @@ void main() {
         s.showThemInFinder,
         s.startAtLogin,
         s.language,
+        s.yourCode,
+        s.changeCode,
+        s.codeNote,
         s.ready,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
@@ -421,5 +426,50 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     expect(app.calls, ['setName Desk']);
+  });
+
+  testWidgets('the code is in the window, with a way to change it', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Your code'), findsOneWidget);
+    expect(find.text('483 920'), findsOneWidget);
+    await tester.ensureVisible(find.text('Change code…'));
+    await tester.tap(find.text('Change code…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '654321');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setCode 654321']);
+  });
+
+  testWidgets('a new device asks about the code first: nothing else is in '
+      'the window until it is chosen, then a search starts', (tester) async {
+    app.current = app.current.copyWith(codeChosen: false);
+    await pump(tester);
+    expect(find.text('Create a new code'), findsOneWidget);
+    expect(find.text('Send files…'), findsNothing);
+    expect(find.text('Your code'), findsNothing);
+    await tester.tap(find.text('Create a new code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create a new code'), findsNothing);
+    expect(find.text('Send files…'), findsOneWidget);
+    expect(send.calls, contains('search'));
+  });
+
+  testWidgets('with a device already chosen, choosing the code starts no '
+      'search', (tester) async {
+    app.current = app.current.copyWith(codeChosen: false, target: phone);
+    await pump(tester);
+    await tester.tap(find.text('I have a code'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '654321');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(send.calls, isNot(contains('search')));
   });
 }

@@ -26,6 +26,12 @@ class PhoneSettings extends StatelessWidget {
               const SizedBox(height: 8),
               NameField(name: app.settings.name, onSubmit: app.setName),
               const SizedBox(height: 24),
+              Text(s.yourCode, style: heading),
+              const SizedBox(height: 8),
+              CodeRow(app: app),
+              const SizedBox(height: 8),
+              Text(s.codeNote, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 24),
               Text(s.whenFilesArrive, style: heading),
               RadioGroup<bool>(
                 groupValue: app.settings.askFirst,

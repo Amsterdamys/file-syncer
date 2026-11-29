@@ -90,7 +90,7 @@ void main() {
       shell: FakeShell(),
       loginItem: null,
       announcer: FakeAnnouncer(),
-      token: 't0k',
+      secret: 't0k',
       port: 0,
       address: InternetAddress.loopbackIPv4,
       log: (_) {},

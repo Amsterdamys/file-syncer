@@ -226,4 +226,68 @@ void main() {
     await store.save((await store.load()).copyWith(background: true));
     expect((await store.load()).background, isTrue);
   });
+
+  group('the code', () {
+    SettingsStore withCodes({String? oldCode}) => SettingsStore(
+      store.file,
+      defaultFolder: '/x',
+      defaultName: () async => 'Mac',
+      newId: () => 'id${++made}',
+      newCode: () => '48392$made',
+      oldCode: oldCode,
+    );
+
+    test('a new device makes itself a code the user has yet to choose, '
+        'and saves it', () async {
+      final first = await withCodes(oldCode: '111111').load();
+      expect(first.code, '483921');
+      expect(first.codeChosen, isFalse);
+      final again = await withCodes(oldCode: '111111').load();
+      expect(again.code, '483921');
+      expect(again.codeChosen, isFalse);
+    });
+
+    test('a device set up before there were codes takes the old one, as '
+        'chosen, and saves it', () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString(
+        jsonEncode({'id': 'mac1', 'name': 'Mac', 'folder': '/x'}),
+      );
+      final s = await withCodes(oldCode: '111111').load();
+      expect(s.code, '111111');
+      expect(s.codeChosen, isTrue);
+      final saved = jsonDecode(await store.file.readAsString()) as Map;
+      expect(saved['code'], '111111');
+      expect(saved['codeChosen'], isTrue);
+    });
+
+    test('a chosen code is saved and loaded', () async {
+      final s = await withCodes().load();
+      await store.save(s.copyWith(code: '000042', codeChosen: true));
+      final again = await withCodes().load();
+      expect(again.code, '000042');
+      expect(again.codeChosen, isTrue);
+      expect(again.id, s.id);
+    });
+
+    test('a code that isn\'t six digits counts as none', () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString(
+        jsonEncode({
+          'id': 'mac1',
+          'name': 'Mac',
+          'code': '12',
+          'codeChosen': true,
+        }),
+      );
+      final s = await withCodes(oldCode: '111111').load();
+      expect(s.code, '111111');
+    });
+
+    test('copyWith keeps the code unless one is given', () {
+      const s = Settings(folder: '/x', code: '483920', codeChosen: false);
+      expect(s.copyWith(name: 'B').code, '483920');
+      expect(s.copyWith(name: 'B').codeChosen, isFalse);
+    });
+  });
 }

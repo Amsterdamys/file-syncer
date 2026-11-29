@@ -59,6 +59,7 @@ Future<void> desktopMain() async {
       ),
       defaultFolder: '$home/Documents/phone-screenshots',
       defaultName: shell.deviceName,
+      oldCode: firstCode(kToken),
     ),
     shell: shell,
     announcer: DnsSdAnnouncer(log: log),
@@ -66,17 +67,17 @@ Future<void> desktopMain() async {
       launchAgentsDir: Directory('$home/Library/LaunchAgents'),
       appPath: appBundlePath(),
     ),
-    token: kToken,
+    secret: kToken,
     log: log,
   );
-  final client = PeerClient(token: kToken);
+  final client = PeerClient(token: () => controller.token);
   final send = SendController(
     app: controller,
-    browse: browse,
+    browse: () => browse(tag: controller.tag),
     runner: SendRunner(
       me: () => controller.settings.me,
       strings: () => controller.strings,
-      find: (id) => addressOf(browse(), id),
+      find: (id) => addressOf(browse(tag: controller.tag), id),
       offer: client.offer,
       check: client.check,
       done: client.done,

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:screensync_protocol/protocol.dart';
 import 'package:test/test.dart';
 
@@ -85,4 +87,78 @@ void main() {
       'name': 'Phone',
     });
   });
+
+  group('codes', () {
+    test('cleanCode: six digits, with or without spaces around and inside',
+        () {
+      expect(cleanCode('483920'), '483920');
+      expect(cleanCode(' 483 920 '), '483920');
+      expect(cleanCode('000001'), '000001');
+      for (final not in ['', '48392', '4839201', '48392a', '483-92', 'abcdef']) {
+        expect(cleanCode(not), isNull, reason: not);
+      }
+    });
+
+    test('newCode is six digits, zeros in front included', () {
+      final seen = <String>{};
+      for (var i = 0; i < 200; i++) {
+        final code = newCode();
+        expect(cleanCode(code), code);
+        seen.add(code);
+      }
+      expect(seen.length, greaterThan(190));
+      expect(newCode(_Fixed(7)), '000007');
+    });
+
+    test('codeTag: the same for the same secret and code, another one for '
+        'another code or another secret, and neither is readable in it', () {
+      final tag = codeTag('s3cret', '483920');
+      expect(tag, codeTag('s3cret', '483920'));
+      expect(tag, matches(RegExp(r'^[0-9a-f]{16}$')));
+      expect(tag, isNot(codeTag('s3cret', '483921')));
+      expect(tag, isNot(codeTag('other', '483920')));
+      expect(tag, isNot(contains('483920')));
+    });
+
+    test('codeToken: differs by code and by secret, and from the tag', () {
+      final token = codeToken('s3cret', '483920');
+      expect(token, codeToken('s3cret', '483920'));
+      expect(token, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(token, isNot(codeToken('s3cret', '483921')));
+      expect(token, isNot(codeToken('other', '483920')));
+      expect(token, isNot(startsWith(codeTag('s3cret', '483920'))));
+      expect(token, isNot(contains('s3cret')));
+    });
+
+    test('firstCode: one fixed code per secret', () {
+      final code = firstCode('s3cret');
+      expect(cleanCode(code), code);
+      expect(firstCode('s3cret'), code);
+      expect(
+        {for (var i = 0; i < 50; i++) firstCode('secret $i')}.length,
+        greaterThan(45),
+      );
+    });
+
+    test('spacedCode shows a code in two halves', () {
+      expect(spacedCode('483920'), '483 920');
+      expect(spacedCode('12'), '12');
+    });
+  });
+}
+
+/// A [Random] that always gives the same number.
+class _Fixed implements Random {
+  _Fixed(this.value);
+
+  final int value;
+
+  @override
+  int nextInt(int max) => value;
+
+  @override
+  bool nextBool() => false;
+
+  @override
+  double nextDouble() => 0;
 }

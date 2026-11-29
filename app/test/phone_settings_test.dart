@@ -59,4 +59,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the code is on the page, with what it is for and a way to '
+      'change it', (tester) async {
+    await pump(tester);
+    expect(find.text(en.yourCode), findsOneWidget);
+    expect(find.text('483 920'), findsOneWidget);
+    expect(find.text(en.codeNote), findsOneWidget);
+    await tester.tap(find.text(en.changeCode));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '654321');
+    await tester.pump();
+    await tester.tap(find.text(en.save));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setCode 654321']);
+    expect(find.text('654 321'), findsOneWidget);
+  });
 }

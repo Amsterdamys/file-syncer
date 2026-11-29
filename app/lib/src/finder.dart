@@ -34,14 +34,17 @@ Uri? macUri(List<String> hostAddresses, int port) {
 /// The device behind one resolved Bonjour service: its id is the service's
 /// instance [name], its display name the decoded `name` attribute (the id
 /// when that is missing). `null` when the instance name isn't a device id,
-/// or without a usable address.
+/// or without a usable address. With a [tag], also `null` for a device
+/// that doesn't announce that tag: it has another code.
 FoundDevice? foundFrom({
   required String name,
   required Map<String, String> attributes,
   required List<String> hostAddresses,
   required int port,
+  String? tag,
 }) {
   if (!isDeviceId(name)) return null;
+  if (tag != null && attributes[kCodeKey] != tag) return null;
   final address = macUri(hostAddresses, port);
   if (address == null) return null;
   return FoundDevice(
@@ -50,13 +53,14 @@ FoundDevice? foundFrom({
   );
 }
 
-/// Every device announcing itself on the Wi-Fi, one event each time one is
-/// resolved (a device may come up more than once). The search runs until
-/// the listener cancels. Never throws: a search that can't run just ends.
+/// Every device announcing itself on the Wi-Fi with [tag], which is to say
+/// with this device's code, one event each time one is resolved (a device
+/// may come up more than once). The search runs until the listener cancels.
+/// Never throws: a search that can't run just ends.
 ///
 /// The second seam between "reaching a device" and everything else; the
 /// first is `Announcer`.
-Stream<FoundDevice> browse() {
+Stream<FoundDevice> browse({required String tag}) {
   late final StreamController<FoundDevice> out;
   BonsoirDiscovery? discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? events;
@@ -88,6 +92,7 @@ Stream<FoundDevice> browse() {
               attributes: service.attributes,
               hostAddresses: service.hostAddresses,
               port: service.port,
+              tag: tag,
             );
             if (found != null && !out.isClosed) out.add(found);
           default:

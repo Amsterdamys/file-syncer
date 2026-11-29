@@ -222,6 +222,9 @@ class FakeDnsSd {
 /// say whether the device is findable.
 class FakeAnnouncer implements Announcer {
   final starts = <(Peer, int)>[];
+
+  /// The tag of each announcement.
+  final tags = <String>[];
   int stops = 0;
   void Function(bool findable)? _onState;
 
@@ -232,10 +235,12 @@ class FakeAnnouncer implements Announcer {
   @override
   Future<void> start({
     required Peer me,
+    required String tag,
     required int port,
     required void Function(bool findable) onState,
   }) async {
     starts.add((me, port));
+    tags.add(tag);
     final mine = ++_started;
     if (startTakes > Duration.zero) await Future<void>.delayed(startTakes);
     // Stopped, or started again, meanwhile: this start counts for nothing.
@@ -260,9 +265,14 @@ class FakeAnnouncer implements Announcer {
 
 /// Speaks the receiver's protocol the way the phone does.
 class Phone {
-  Phone(this.port);
+  Phone(this.port, [String? token])
+    : token = token ?? codeToken('t0k', '123456');
 
   final int port;
+
+  /// What its requests carry: by default what a device of the build 't0k'
+  /// with the code 123456 sends.
+  final String token;
 
   Future<(int, String)> _send(
     String method,
@@ -276,7 +286,7 @@ class Phone {
         method,
         Uri.parse('http://127.0.0.1:$port$path'),
       );
-      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer t0k');
+      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
       req.contentLength = body.length;
       req.add(body);
@@ -346,7 +356,7 @@ class FakeApp extends AppController {
         ),
         shell: fakeShell,
         announcer: FakeAnnouncer(),
-        token: 't0k',
+        secret: 't0k',
         now: () => DateTime(2026, 11, 29, 15),
       );
 
@@ -356,6 +366,7 @@ class FakeApp extends AppController {
     id: 'mac1',
     name: "Eugene's MacBook Pro",
     folder: '/Users/me/Documents/phone-screenshots',
+    code: '483920',
   );
   String? problemLine;
   String? receivingLine;
@@ -437,6 +448,16 @@ class FakeApp extends AppController {
 
   @override
   Future<void> showFolder() async => calls.add('showFolder');
+
+  @override
+  Future<bool> setCode(String raw) async {
+    calls.add('setCode $raw');
+    final code = cleanCode(raw);
+    if (code == null) return false;
+    current = current.copyWith(code: code, codeChosen: true);
+    notifyListeners();
+    return true;
+  }
 
   @override
   Future<void> setName(String raw) async {

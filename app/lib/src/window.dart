@@ -39,6 +39,12 @@ class DesktopWindow extends StatelessWidget {
     if (text != null) await send.sendText(text);
   }
 
+  /// With nothing chosen yet, a lone device with the same code is chosen
+  /// at once.
+  void _codeChosen() {
+    if (send.target == null) send.search();
+  }
+
   static const _tile = (
     dense: true,
     padding: EdgeInsets.zero,
@@ -65,6 +71,12 @@ class DesktopWindow extends StatelessWidget {
           final settings = app.settings;
           final hint = app.hint;
           final canSend = send.target != null && !send.running;
+          if (!settings.codeChosen) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: CodeSetup(app: app, onDone: _codeChosen),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Column(
@@ -104,6 +116,16 @@ class DesktopWindow extends StatelessWidget {
                         Text(s.deviceName, style: heading),
                         const SizedBox(height: 6),
                         NameField(name: settings.name, onSubmit: app.setName),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Text(s.yourCode, style: heading),
+                            const SizedBox(width: 12),
+                            Flexible(child: CodeRow(app: app, dense: true)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(s.codeNote, style: theme.textTheme.bodySmall),
                         const SizedBox(height: 14),
                         Text(s.saveTo, style: heading),
                         const SizedBox(height: 4),

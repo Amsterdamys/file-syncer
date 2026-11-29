@@ -95,6 +95,20 @@ void main() {
       }
     });
 
+    test('with a tag asked for, only a device announcing that tag is one: '
+        'not one with another code, nor one from before there were codes', () {
+      FoundDevice? found(Map<String, String> attributes) => foundFrom(
+        name: 'fedcba9876543210',
+        attributes: attributes,
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+        tag: 'aaaa',
+      );
+      expect(found({'name': 'Mac', 'code': 'aaaa'})?.peer.name, 'Mac');
+      expect(found({'name': 'Mac', 'code': 'bbbb'}), isNull);
+      expect(found({'name': 'Mac'}), isNull);
+    });
+
     test('no usable address → null', () {
       expect(
         foundFrom(

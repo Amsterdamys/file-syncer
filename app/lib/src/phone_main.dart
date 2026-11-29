@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -73,22 +74,23 @@ Future<void> phoneMain() async {
       File('${support.path}/settings.json'),
       defaultFolder: kPhoneFolder,
       defaultName: shell.deviceName,
+      oldCode: firstCode(kToken),
     ),
     shell: shell,
     announcer: BonsoirAnnouncer(),
-    token: kToken,
+    secret: kToken,
     notFindable: (s) => s.phoneNotFindable,
     notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
   );
-  final client = PeerClient(token: kToken);
+  final client = PeerClient(token: () => app.token);
   final send = SendController(
     app: app,
-    browse: browse,
+    browse: () => browse(tag: app.tag),
     runner: SendRunner(
       me: () => app.settings.me,
       strings: () => app.strings,
-      find: (id) => addressOf(browse(), id),
+      find: (id) => addressOf(browse(tag: app.tag), id),
       offer: client.offer,
       check: client.check,
       done: client.done,

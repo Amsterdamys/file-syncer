@@ -17,8 +17,8 @@ FoundDevice device(String id, String name) => FoundDevice(
 );
 
 const noDevices =
-    'No devices found. Make sure both devices are on the same Wi-Fi, and '
-    'that File Syncer is open on the other one.';
+    'No devices found. Make sure both devices are on the same Wi-Fi and '
+    'have the same code, and that File Syncer is open on the other one.';
 
 void main() {
   late FakeApp app;
@@ -293,5 +293,189 @@ void main() {
       await tester.pumpAndSettle();
       expect(cancelLabel(tester), 'Otkaži');
     });
+  });
+
+  group('the code box', () {
+    late Future<String?> result;
+
+    Future<void> open(WidgetTester tester, {bool offerNew = false}) async {
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                result = showCodeBox(context, s: en, offerNew: offerNew),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    FilledButton save(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
+
+    testWidgets('Save is off until there are six digits, and returns them', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('Enter a code'), findsOneWidget);
+      expect(save(tester).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '65432');
+      await tester.pump();
+      expect(save(tester).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '654321');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(await result, '654321');
+    });
+
+    testWidgets('only digits get in, and no more than six: a code pasted '
+        'with a space in it is taken', (tester) async {
+      await open(tester);
+      await tester.enterText(find.byType(TextField), '654 321');
+      await tester.pump();
+      expect(find.text('654321'), findsOneWidget);
+      // A full field takes nothing more, so it is emptied first.
+      await tester.enterText(find.byType(TextField), '');
+      await tester.enterText(find.byType(TextField), 'ab12cd345678');
+      await tester.pump();
+      expect(find.text('123456'), findsOneWidget);
+    });
+
+    testWidgets('Cancel returns null', (tester) async {
+      await open(tester);
+      await tester.enterText(find.byType(TextField), '654321');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
+    });
+
+    testWidgets('"New code" is offered only when asked for, and puts six '
+        'digits into the field', (tester) async {
+      await open(tester);
+      expect(find.text('New code'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await open(tester, offerNew: true);
+      await tester.tap(find.text('New code'));
+      await tester.pump();
+      final typed = tester.widget<TextField>(find.byType(TextField));
+      expect(cleanCode(typed.controller!.text), typed.controller!.text);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(await result, typed.controller!.text);
+    });
+  });
+
+  group('CodeRow', () {
+    testWidgets('shows the code in two halves, and follows a change', (
+      tester,
+    ) async {
+      await pump(tester, CodeRow(app: app));
+      expect(find.text('483 920'), findsOneWidget);
+      app.current = app.current.copyWith(code: '000042');
+      app.set();
+      await tester.pump();
+      expect(find.text('000 042'), findsOneWidget);
+    });
+
+    testWidgets('"Change code…" opens the box; Save hands the new code to '
+        'the app', (tester) async {
+      await pump(tester, CodeRow(app: app));
+      await tester.tap(find.text('Change code…'));
+      await tester.pumpAndSettle();
+      expect(find.text('New code'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '654321');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setCode 654321']);
+      expect(find.text('654 321'), findsOneWidget);
+    });
+
+    testWidgets('Cancel changes nothing', (tester) async {
+      await pump(tester, CodeRow(app: app));
+      await tester.tap(find.text('Change code…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.calls, isEmpty);
+    });
+  });
+
+  group('CodeSetup', () {
+    late int done;
+
+    Future<void> open(WidgetTester tester) {
+      done = 0;
+      app.current = app.current.copyWith(codeChosen: false);
+      return pump(tester, CodeSetup(app: app, onDone: () => done++));
+    }
+
+    testWidgets('says what a code is for and offers the two ways', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text(en.codeSetupText), findsOneWidget);
+      expect(find.text('Create a new code'), findsOneWidget);
+      expect(find.text('I have a code'), findsOneWidget);
+    });
+
+    testWidgets('"Create a new code" keeps the code the device made itself '
+        'and shows it, to be typed on the other devices', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('Create a new code'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setCode 483920']);
+      expect(app.settings.codeChosen, isTrue);
+      expect(find.text(en.codeCreated('483 920')), findsOneWidget);
+      expect(done, 0);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(done, 1);
+    });
+
+    testWidgets('"I have a code" takes the typed one', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('I have a code'));
+      await tester.pumpAndSettle();
+      expect(find.text('New code'), findsNothing);
+      await tester.enterText(find.byType(TextField), '654321');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setCode 654321']);
+      expect(done, 1);
+    });
+
+    testWidgets('"I have a code", then Cancel: nothing is chosen', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(find.text('I have a code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.calls, isEmpty);
+      expect(app.settings.codeChosen, isFalse);
+      expect(done, 0);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('fits a narrow screen in "${lang.code}"', (tester) async {
+        tester.view.physicalSize = const Size(320, 480);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        app.current = app.current.copyWith(language: lang.code);
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text(stringsOf(lang).createCode));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

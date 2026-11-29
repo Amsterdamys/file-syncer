@@ -112,7 +112,8 @@ class _Open {
 /// (`PUT /upload/<name>` with the request's id in `x-offer`) only inside a
 /// request that was answered yes, and each is confirmed with `200 saved`
 /// only once it is completely on disk. One sender is served at a time; every
-/// answer says which device is answering.
+/// answer says which device is answering. Every request must carry the
+/// token of the moment it comes in: it changes when the device's code does.
 class Receiver {
   Receiver._(
     this._server,
@@ -127,7 +128,7 @@ class Receiver {
 
   final HttpServer _server;
   final Directory Function() _folder;
-  final String _token;
+  final String Function() _token;
   final Peer Function() _me;
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
@@ -140,7 +141,7 @@ class Receiver {
 
   static Future<Receiver> start({
     required Directory Function() folder,
-    required String token,
+    required String Function() token,
     required Peer Function() me,
     required FutureOr<bool> Function(Offer offer) decide,
     int port = kPort,
@@ -308,7 +309,9 @@ class Receiver {
       return reject(404, 'not found');
     }
     final auth = request.headers[HttpHeaders.authorizationHeader];
-    if (auth == null || auth.length != 1 || auth.single != 'Bearer $_token') {
+    if (auth == null ||
+        auth.length != 1 ||
+        auth.single != 'Bearer ${_token()}') {
       return reject(401, 'unauthorized');
     }
     await route();

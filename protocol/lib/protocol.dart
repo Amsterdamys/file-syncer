@@ -1,7 +1,10 @@
 /// Values every device running File Syncer must agree on.
 library;
 
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 
 /// TCP port the receiver listens on.
 const int kPort = 8765;
@@ -176,3 +179,46 @@ String? decodeName(String? attribute) {
 /// The longest text that can be sent, in UTF-8 bytes. A text is shown to
 /// the receiver's user, not saved, so it is kept in memory.
 const int kMaxTextBytes = 1024 * 1024;
+
+/// The Bonjour TXT attribute that says which code a device has, as
+/// [codeTag] writes it. Devices show each other only when it matches.
+const String kCodeKey = 'code';
+
+final RegExp _sixDigits = RegExp(r'^[0-9]{6}$');
+
+/// What the user typed, as a code: its six digits, whatever spaces were
+/// around or between them. `null` when it isn't six digits.
+String? cleanCode(String raw) {
+  final digits = raw.replaceAll(RegExp(r'\s'), '');
+  return _sixDigits.hasMatch(digits) ? digits : null;
+}
+
+/// A new code: six digits, any of them.
+String newCode([Random? random]) =>
+    (random ?? Random.secure()).nextInt(1000000).toString().padLeft(6, '0');
+
+/// [code] as it is shown: "483 920".
+String spacedCode(String code) => code.length == 6
+    ? '${code.substring(0, 3)} ${code.substring(3)}'
+    : code;
+
+String _digest(String purpose, String secret, String code) =>
+    '${sha256.convert(utf8.encode('$purpose\n$secret\n$code'))}';
+
+/// What a device with [code] announces under [kCodeKey]. [secret] is what
+/// every copy of one build shares; neither it nor the code can be read
+/// from the tag.
+String codeTag(String secret, String code) =>
+    _digest('tag', secret, code).substring(0, 16);
+
+/// What a device with [code] puts into its requests, and wants to see in
+/// the ones it gets.
+String codeToken(String secret, String code) => _digest('token', secret, code);
+
+/// The code of a device that was set up before there were codes: the same
+/// on every device of one build, so those go on finding each other.
+String firstCode(String secret) {
+  final digest = sha256.convert(utf8.encode('first code\n$secret')).bytes;
+  final number = digest.take(4).fold<int>(0, (all, byte) => all * 256 + byte);
+  return (number % 1000000).toString().padLeft(6, '0');
+}

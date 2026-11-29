@@ -24,7 +24,7 @@ void main() {
   }) async {
     final r = await Receiver.start(
       folder: folder,
-      token: 't0k',
+      token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) {
         asked.add(o);

@@ -27,7 +27,7 @@ void main() {
   tearDown(() => announcer.stop());
 
   Future<void> start([Peer who = me]) =>
-      announcer.start(me: who, port: 8765, onState: states.add);
+      announcer.start(me: who, tag: 'tag1', port: 8765, onState: states.add);
 
   test('dnsSdArguments: the id as the name, attributes as k=v', () {
     expect(dnsSdArguments(port: 8765, name: 'mac1', txt: {'name': 'A%20B'}), [
@@ -52,7 +52,7 @@ void main() {
     await start();
     final call = dnsSd.calls.single;
     expect((call.port, call.name), (8765, 'mac1'));
-    expect(call.txt, {'name': "Eugene's%20Mac%20%C3%BC"});
+    expect(call.txt, {'name': "Eugene's%20Mac%20%C3%BC", 'code': 'tag1'});
     expect(states, isEmpty, reason: 'not known to be findable yet');
   });
 
@@ -87,7 +87,7 @@ void main() {
     await start(const Peer(id: 'mac1', name: 'Desk'));
     expect(dnsSd.started[0].killed, isTrue);
     expect(dnsSd.started[1].killed, isFalse);
-    expect(dnsSd.calls[1].txt, {'name': 'Desk'});
+    expect(dnsSd.calls[1].txt, {'name': 'Desk', 'code': 'tag1'});
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(
       dnsSd.started,

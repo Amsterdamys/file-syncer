@@ -48,7 +48,7 @@ void main() {
         ..add(replyBody);
       await req.response.close();
     });
-    client = PeerClient(token: 't0k');
+    client = PeerClient(token: () => 't0k');
   });
 
   tearDown(() async {
@@ -484,7 +484,7 @@ void main() {
       'a silent server → networkError after the per-file deadline',
       () async {
         final quick = PeerClient(
-          token: 't0k',
+          token: () => 't0k',
           stallTimeout: const Duration(milliseconds: 300),
         );
         addTearDown(quick.close);
@@ -539,7 +539,7 @@ void main() {
         await deaf.close();
       });
       final quick = PeerClient(
-        token: 't0k',
+        token: () => 't0k',
         stallTimeout: const Duration(milliseconds: 300),
       );
       addTearDown(quick.close);

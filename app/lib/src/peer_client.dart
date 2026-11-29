@@ -63,7 +63,9 @@ class PeerClient {
     this.stallTimeout = const Duration(seconds: 10),
   }) : _client = HttpClient()..connectionTimeout = connectTimeout;
 
-  final String token;
+  /// What every request carries; asked for each time, because it changes
+  /// when this device's code does.
+  final String Function() token;
   final HttpClient _client;
 
   /// How long the network may refuse to take the next piece of a file
@@ -173,7 +175,10 @@ class PeerClient {
     try {
       return await () async {
         final request = await _client.openUrl(method, url);
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+        request.headers.set(
+          HttpHeaders.authorizationHeader,
+          'Bearer ${token()}',
+        );
         request.contentLength = body.length;
         request.add(body);
         final response = await request.close();
@@ -245,7 +250,7 @@ class PeerClient {
         .timeout(stallTimeout);
     try {
       request.headers
-        ..set(HttpHeaders.authorizationHeader, 'Bearer $token')
+        ..set(HttpHeaders.authorizationHeader, 'Bearer ${token()}')
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
       request.contentLength = length;

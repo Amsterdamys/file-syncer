@@ -20,7 +20,7 @@ class AppController extends ChangeNotifier {
     required this.store,
     required this.shell,
     this.loginItem,
-    required this.token,
+    required this.secret,
     this.port = kPort,
     this.address,
     required this.announcer,
@@ -38,7 +38,10 @@ class AppController extends ChangeNotifier {
 
   /// Starts the app at login; `null` on a device that has no such thing.
   final LoginItem? loginItem;
-  final String token;
+
+  /// What every copy of one build shares. With the code it gives the
+  /// [token] and the [tag].
+  final String secret;
   final int port;
   final InternetAddress? address;
 
@@ -106,6 +109,15 @@ class AppController extends ChangeNotifier {
   /// in the settings, else the system's.
   Strings get strings =>
       stringsOf(langOf(settings.language, systemLanguages()));
+
+  /// What this device's requests carry and what it wants to see in the
+  /// ones it gets: only a device of the same build with the same code
+  /// knows it.
+  String get token => codeToken(secret, _settings.code);
+
+  /// What this device announces, so that devices with the same code show
+  /// each other and no others.
+  String get tag => codeTag(secret, _settings.code);
 
   /// The port the receiver listens on, or `null` while it can't.
   int? get listeningPort => _receiver?.port;
@@ -242,7 +254,7 @@ class AppController extends ChangeNotifier {
     try {
       final receiver = await Receiver.start(
         folder: () => Directory(_settings.folder),
-        token: token,
+        token: () => token,
         me: () => _settings.me,
         decide: _decide,
         port: port,
@@ -267,12 +279,13 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Announces this device under its current id and name.
+  /// Announces this device under its current id, name and code.
   Future<void> _startAnnouncing() async {
     final receiver = _receiver;
     if (_closed || receiver == null) return;
     await announcer.start(
       me: _settings.me,
+      tag: tag,
       port: receiver.port,
       onState: (findable) {
         if (_closed || _notFindable == !findable) return;
@@ -450,6 +463,19 @@ class AppController extends ChangeNotifier {
     if (name == _settings.name) return;
     await _save(_settings.copyWith(name: name));
     await _startAnnouncing();
+  }
+
+  /// Gives this device the code in [raw], the one the user made or typed:
+  /// from then on it sees, and is seen by, the devices with that code.
+  /// `false`, and nothing changes, when [raw] isn't six digits.
+  Future<bool> setCode(String raw) async {
+    final code = cleanCode(raw);
+    if (code == null) return false;
+    final same = code == _settings.code;
+    if (same && _settings.codeChosen) return true;
+    await _save(_settings.copyWith(code: code, codeChosen: true));
+    if (!same) await _startAnnouncing();
+    return true;
   }
 
   /// Shows the interface in the language with this code; `null` follows

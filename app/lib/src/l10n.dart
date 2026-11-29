@@ -210,6 +210,29 @@ abstract class Strings {
   /// The names of the two kinds of notification in the phone's settings.
   String get channelListening;
   String get channelEvents;
+
+  // The code that keeps one person's devices apart from another's.
+
+  String get yourCode;
+
+  /// Under the code, in the settings.
+  String get codeNote;
+  String get changeCode;
+
+  /// The heading of the box a code is typed into.
+  String get enterCode;
+  String get codeHint;
+
+  /// Puts a new code into that box.
+  String get newCodeButton;
+
+  /// What a new device says before it asks about the code.
+  String get codeSetupText;
+  String get createCode;
+  String get haveCode;
+
+  /// Shown once a code was created; [code] is already written in halves.
+  String codeCreated(String code);
 }
 
 class _En extends Strings {
@@ -338,8 +361,8 @@ class _En extends Strings {
   String get searching => 'Searching…';
   @override
   String get noDevices =>
-      'No devices found. Make sure both devices are on the same Wi-Fi, and '
-      'that File Syncer is open on the other one.';
+      'No devices found. Make sure both devices are on the same Wi-Fi and '
+      'have the same code, and that File Syncer is open on the other one.';
   @override
   String get cancel => 'Cancel';
   @override
@@ -441,6 +464,32 @@ class _En extends Strings {
   String get channelListening => 'Ready to receive (permanent)';
   @override
   String get channelEvents => 'Files, texts and questions';
+
+  @override
+  String get yourCode => 'Your code';
+  @override
+  String get codeNote => 'Only devices with the same code see each other.';
+  @override
+  String get changeCode => 'Change code…';
+  @override
+  String get enterCode => 'Enter a code';
+  @override
+  String get codeHint => 'Six digits';
+  @override
+  String get newCodeButton => 'New code';
+  @override
+  String get codeSetupText =>
+      'File Syncer connects the devices that have the same six-digit code. '
+      'Create a code on your first device, then enter it on the '
+      'others.';
+  @override
+  String get createCode => 'Create a new code';
+  @override
+  String get haveCode => 'I have a code';
+  @override
+  String codeCreated(String code) =>
+      'Your code is $code. Enter it on your other devices. It is always '
+      "shown in File Syncer's settings.";
 }
 
 class _Ru extends Strings {
@@ -578,7 +627,8 @@ class _Ru extends Strings {
   @override
   String get noDevices =>
       'Устройства не найдены. Убедитесь, что оба устройства в одной сети '
-      'Wi-Fi и что File Syncer открыт на другом.';
+      'Wi-Fi, что на них один и тот же код и что File Syncer открыт на '
+      'другом.';
   @override
   String get cancel => 'Отмена';
   @override
@@ -680,6 +730,33 @@ class _Ru extends Strings {
   String get channelListening => 'Готовность к приёму (постоянное)';
   @override
   String get channelEvents => 'Файлы, тексты и вопросы';
+
+  @override
+  String get yourCode => 'Ваш код';
+  @override
+  String get codeNote =>
+      'Друг друга видят только устройства с одинаковым кодом.';
+  @override
+  String get changeCode => 'Изменить код…';
+  @override
+  String get enterCode => 'Введите код';
+  @override
+  String get codeHint => 'Шесть цифр';
+  @override
+  String get newCodeButton => 'Новый код';
+  @override
+  String get codeSetupText =>
+      'File Syncer соединяет устройства, на которых введён один и тот же '
+      'шестизначный код. Создайте код на первом устройстве, затем '
+      'введите его на остальных.';
+  @override
+  String get createCode => 'Создать новый код';
+  @override
+  String get haveCode => 'У меня есть код';
+  @override
+  String codeCreated(String code) =>
+      'Ваш код: $code. Введите его на других своих устройствах. Он всегда '
+      'показан в настройках File Syncer.';
 }
 
 class _Sr extends Strings {
@@ -816,7 +893,8 @@ class _Sr extends Strings {
   @override
   String get noDevices =>
       'Nema pronađenih uređaja. Proverite da li su oba uređaja na istoj '
-      'Wi-Fi mreži i da li je File Syncer otvoren na drugom.';
+      'Wi-Fi mreži, da li imaju isti kod i da li je File Syncer otvoren na '
+      'drugom.';
   @override
   String get cancel => 'Otkaži';
   @override
@@ -918,4 +996,30 @@ class _Sr extends Strings {
   String get channelListening => 'Spremnost za prijem (stalno)';
   @override
   String get channelEvents => 'Fajlovi, tekstovi i pitanja';
+
+  @override
+  String get yourCode => 'Vaš kod';
+  @override
+  String get codeNote => 'Samo uređaji sa istim kodom vide jedan drugog.';
+  @override
+  String get changeCode => 'Promeni kod…';
+  @override
+  String get enterCode => 'Unesite kod';
+  @override
+  String get codeHint => 'Šest cifara';
+  @override
+  String get newCodeButton => 'Novi kod';
+  @override
+  String get codeSetupText =>
+      'File Syncer povezuje uređaje koji imaju isti šestocifreni kod. '
+      'Napravite kod na prvom uređaju, pa ga unesite na '
+      'ostalima.';
+  @override
+  String get createCode => 'Napravi novi kod';
+  @override
+  String get haveCode => 'Imam kod';
+  @override
+  String codeCreated(String code) =>
+      'Vaš kod je $code. Unesite ga na svojim ostalim uređajima. Uvek je '
+      'prikazan u podešavanjima File Syncera.';
 }

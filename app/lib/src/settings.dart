@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/protocol.dart' as protocol show newCode;
 
 /// The device files are sent to: who it is, and where it last answered.
 class SavedDevice {
@@ -51,6 +52,8 @@ class Settings {
     this.target,
     this.language,
     this.background = true,
+    this.code = '',
+    this.codeChosen = true,
   });
 
   /// What tells this device apart from the others; made once by
@@ -82,6 +85,14 @@ class Settings {
   /// On a phone: keep receiving while the app is not on screen.
   final bool background;
 
+  /// The six digits this device shares with the user's other devices; only
+  /// devices with the same code see each other.
+  final String code;
+
+  /// Whether the user made or typed [code]. A new device starts with a
+  /// code of its own and asks.
+  final bool codeChosen;
+
   static const Object _keep = Object();
 
   /// This device as the others see it.
@@ -97,6 +108,8 @@ class Settings {
     // Unlike the others this can be set back to `null`.
     Object? language = _keep,
     bool? background,
+    String? code,
+    bool? codeChosen,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -107,6 +120,8 @@ class Settings {
     target: target ?? this.target,
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
+    code: code ?? this.code,
+    codeChosen: codeChosen ?? this.codeChosen,
   );
 }
 
@@ -117,6 +132,8 @@ class SettingsStore {
     required this.defaultFolder,
     required this.defaultName,
     this.newId = newDeviceId,
+    this.newCode = _newCode,
+    this.oldCode,
   });
 
   final File file;
@@ -128,12 +145,23 @@ class SettingsStore {
   /// Makes the id of a device that has none yet.
   final String Function() newId;
 
+  /// Makes the code of a device that has none yet.
+  final String Function() newCode;
+
+  static String _newCode() => protocol.newCode();
+
+  /// The code of a device that was set up before there were codes; such a
+  /// device takes it without asking.
+  final String? oldCode;
+
   /// The name of a device whose system name can't be read.
   static const String kUnnamed = 'This device';
 
   /// A missing or unreadable file gives the defaults; so does each value
   /// that is missing or of the wrong kind. A device without an id or a name
-  /// gets them here, and they are saved at once.
+  /// gets them here, and they are saved at once. So is a code: the old
+  /// one for a device that was already set up, else a new one that the
+  /// user is then asked about.
   Future<Settings> load() async {
     Object? json;
     try {
@@ -154,6 +182,10 @@ class SettingsStore {
     final background = map['background'];
     final hasId = id is String && id.isNotEmpty;
     final hasName = name is String && name.trim().isNotEmpty;
+    final code = map['code'];
+    final codeChosen = map['codeChosen'];
+    final savedCode = code is String ? cleanCode(code) : null;
+    final adopted = savedCode == null && hasId ? oldCode : null;
     final settings = Settings(
       id: hasId ? id : newId(),
       name: hasName ? cleanName(name, fallback: kUnnamed) : await _systemName(),
@@ -164,8 +196,12 @@ class SettingsStore {
       target: SavedDevice.fromJson(map['target']),
       language: language is String && language.isNotEmpty ? language : null,
       background: background is bool ? background : true,
+      code: savedCode ?? adopted ?? newCode(),
+      codeChosen: savedCode != null
+          ? (codeChosen is bool ? codeChosen : true)
+          : adopted != null,
     );
-    if (!hasId || !hasName) {
+    if (!hasId || !hasName || savedCode == null) {
       try {
         await save(settings);
       } on FileSystemException {
@@ -196,6 +232,8 @@ class SettingsStore {
         if (s.target != null) 'target': s.target!.toJson(),
         if (s.language != null) 'language': s.language,
         'background': s.background,
+        'code': s.code,
+        'codeChosen': s.codeChosen,
       }),
       flush: true,
     );

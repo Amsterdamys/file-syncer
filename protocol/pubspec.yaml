@@ -5,5 +5,8 @@ publish_to: none
 environment:
   sdk: ^3.13.0
 
+dependencies:
+  crypto: ^3.0.8
+
 dev_dependencies:
   test: ^1.33.0

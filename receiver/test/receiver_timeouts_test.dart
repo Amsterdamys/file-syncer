@@ -25,7 +25,7 @@ void main() {
     events = [];
     receiver = await Receiver.start(
       folder: () => dest,
-      token: 't0k',
+      token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) => answer(o),
       port: 0,

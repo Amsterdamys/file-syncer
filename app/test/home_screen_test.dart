@@ -268,4 +268,28 @@ void main() {
     expect(find.textContaining("can't find this phone"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a new phone asks about the code once it has file access: '
+      'nothing else is on the screen until it is chosen', (tester) async {
+    app.current = Settings(
+      id: 'p1',
+      name: 'Xiaomi 11T Pro',
+      folder: app.current.folder,
+      code: '483920',
+      codeChosen: false,
+    );
+    access = false;
+    await pump(tester);
+    expect(find.text('Create a new code'), findsNothing);
+    await tester.tap(find.text('Allow file access'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create a new code'), findsOneWidget);
+    expect(find.text('Sync'), findsNothing);
+    await tester.tap(find.text('Create a new code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sync'), findsOneWidget);
+    expect(send.calls, contains('search'));
+  });
 }

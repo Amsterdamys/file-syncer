@@ -28,7 +28,7 @@ void main() {
     store: store,
     shell: shell,
     loginItem: loginItem,
-    token: 't0k',
+    secret: 't0k',
     port: port,
     address: InternetAddress.loopbackIPv4,
     announcer: announcer,
@@ -54,6 +54,7 @@ void main() {
       defaultFolder: folder.path,
       defaultName: () async => "Eugene's MacBook Pro",
       newId: () => 'mac1',
+      newCode: () => '123456',
     );
     loginItem = LoginItem(
       launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
@@ -831,7 +832,7 @@ void main() {
       store: store,
       shell: shell,
       announcer: announcer,
-      token: 't0k',
+      secret: 't0k',
       port: 0,
       address: InternetAddress.loopbackIPv4,
       log: (_) {},
@@ -847,7 +848,7 @@ void main() {
       store: store,
       shell: shell,
       announcer: announcer,
-      token: 't0k',
+      secret: 't0k',
       port: 0,
       address: InternetAddress.loopbackIPv4,
       notFindable: (s) => s.phoneNotFindable,
@@ -929,7 +930,7 @@ void main() {
         store: store,
         shell: shell,
         announcer: announcer,
-        token: 't0k',
+        secret: 't0k',
         port: 0,
         address: InternetAddress.loopbackIPv4,
         notificationsOff: (s) => s.noticesOff,
@@ -1023,5 +1024,75 @@ void main() {
       announcer.say(false);
       expect(c.status, startsWith('Drugi uređaji ne vide ovaj Mac.'));
     });
+  });
+
+  group('the code', () {
+    test('requests need the token of this device\'s code: the token of '
+        'another code, or the build\'s bare secret, is refused', () async {
+      final (c, phone) = await started();
+      expect(c.token, codeToken('t0k', '123456'));
+      expect((await phone.offer(1, 10))['state'], 'accepted');
+      await phone.done('x');
+      final port = c.listeningPort!;
+      expect(
+        await Phone(port, codeToken('t0k', '654321')).put('a', [1], 'x'),
+        401,
+      );
+      expect(await Phone(port, 't0k').put('a', [1], 'x'), 401);
+    });
+
+    test('the announcement carries the tag of the code', () async {
+      final (c, _) = await started();
+      expect(c.tag, codeTag('t0k', '123456'));
+      expect(announcer.tags, [codeTag('t0k', '123456')]);
+    });
+
+    test('a new device has a code of its own that the user has yet to '
+        'choose', () async {
+      final (c, _) = await started();
+      expect(c.settings.code, '123456');
+      expect(c.settings.codeChosen, isFalse);
+    });
+
+    test('setCode: the code is saved as chosen, the device is announced '
+        'under its tag, and requests need its token from then on', () async {
+      final (c, phone) = await started();
+      expect(await c.setCode(' 654 321 '), isTrue);
+      expect(c.settings.code, '654321');
+      expect(c.settings.codeChosen, isTrue);
+      final saved = await store.load();
+      expect(saved.code, '654321');
+      expect(saved.codeChosen, isTrue);
+      expect(announcer.tags.last, codeTag('t0k', '654321'));
+      expect(announcer.starts, hasLength(2));
+      expect(await phone.put('a', [1], 'x'), 401);
+      final joined = Phone(c.listeningPort!, codeToken('t0k', '654321'));
+      expect((await joined.offer(1, 10))['state'], 'accepted');
+    });
+
+    test(
+      'setCode with the code the device has only marks it as chosen',
+      () async {
+        final (c, phone) = await started();
+        expect(await c.setCode('123456'), isTrue);
+        expect(c.settings.codeChosen, isTrue);
+        expect((await store.load()).codeChosen, isTrue);
+        expect(announcer.starts, hasLength(1));
+        expect((await phone.offer(1, 10))['state'], 'accepted');
+      },
+    );
+
+    test(
+      'setCode with something that isn\'t six digits changes nothing',
+      () async {
+        final (c, _) = await started();
+        for (final not in ['', '12345', '1234567', 'abcdef']) {
+          expect(await c.setCode(not), isFalse, reason: not);
+        }
+        expect(c.settings.code, '123456');
+        expect(c.settings.codeChosen, isFalse);
+        expect(announcer.starts, hasLength(1));
+      },
+    );
   });
 }

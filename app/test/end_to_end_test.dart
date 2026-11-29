@@ -34,7 +34,7 @@ void main() {
     answer = (_) => true;
     receiver = await Receiver.start(
       folder: () => dest,
-      token: 't0k',
+      token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) => answer(o),
       port: 0,
@@ -54,7 +54,7 @@ void main() {
     'request, two files, done: byte-identical, same names and dates',
     () async {
       final random = Random(42);
-      final client = PeerClient(token: 't0k');
+      final client = PeerClient(token: () => 't0k');
       addTearDown(client.close);
       final batches = <BatchFinished>[];
       receiver.events
@@ -106,7 +106,7 @@ void main() {
   );
 
   test('wrong token → no usable answer, nothing written', () async {
-    final client = PeerClient(token: 'wrong');
+    final client = PeerClient(token: () => 'wrong');
     addTearDown(client.close);
     expect(
       await client.offer(
@@ -125,7 +125,7 @@ void main() {
     'declined → the phone is told, and an upload anyway is refused',
     () async {
       answer = (_) => false;
-      final client = PeerClient(token: 't0k');
+      final client = PeerClient(token: () => 't0k');
       addTearDown(client.close);
       final reply = await client.offer(
         base(),
@@ -147,7 +147,7 @@ void main() {
   test('asking → the phone sees asking, then the user\'s yes', () async {
     final user = Completer<bool>();
     answer = (_) => user.future;
-    final client = PeerClient(token: 't0k');
+    final client = PeerClient(token: () => 't0k');
     addTearDown(client.close);
     final reply = await client.offer(
       base(),
@@ -165,7 +165,7 @@ void main() {
 
   test('unusable folder → unavailable', () async {
     File('${tmp.path}/dest').writeAsStringSync('a file where the folder goes');
-    final client = PeerClient(token: 't0k');
+    final client = PeerClient(token: () => 't0k');
     addTearDown(client.close);
     expect(
       (await client.offer(
@@ -197,7 +197,7 @@ void main() {
         ),
         shell: FakeShell(),
         announcer: FakeAnnouncer(),
-        token: 't0k',
+        secret: 't0k',
         port: 0,
         address: InternetAddress.loopbackIPv4,
         log: (_) {},
@@ -206,7 +206,7 @@ void main() {
       await app.setTarget(
         SavedDevice(id: target, name: 'Mac', address: base()),
       );
-      final client = PeerClient(token: 't0k');
+      final client = PeerClient(token: () => 't0k');
       final send = SendController(
         app: app,
         browse: () => const Stream.empty(),

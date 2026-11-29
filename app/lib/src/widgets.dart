@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -222,6 +223,204 @@ class _SendTextBoxState extends State<_SendTextBox> {
       child: Text(widget.s.share),
     ),
   ];
+}
+
+/// Opens the box a code is typed into, in the language [s]; the six digits
+/// on Save, `null` on Cancel. With [offerNew] the box can also make a new
+/// code up.
+Future<String?> showCodeBox(
+  BuildContext context, {
+  required Strings s,
+  bool offerNew = false,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _CodeBox(s: s, offerNew: offerNew),
+);
+
+class _CodeBox extends StatefulWidget {
+  const _CodeBox({required this.s, required this.offerNew});
+
+  final Strings s;
+  final bool offerNew;
+
+  @override
+  State<_CodeBox> createState() => _CodeBoxState();
+}
+
+class _CodeBoxState extends State<_CodeBox> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final code = cleanCode(_text.text);
+    if (code != null) Navigator.of(context).pop(code);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return AlertDialog(
+      title: Text(s.enterCode),
+      scrollable: true,
+      content: SizedBox(
+        width: 280,
+        child: TextField(
+          controller: _text,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(letterSpacing: 4),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            helperText: s.codeHint,
+          ),
+        ),
+      ),
+      actions: [
+        if (widget.offerNew)
+          TextButton(
+            onPressed: () => setState(() => _text.text = newCode()),
+            child: Text(s.newCodeButton),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: cleanCode(_text.text) == null ? null : _save,
+          child: Text(s.save),
+        ),
+      ],
+    );
+  }
+}
+
+/// This device's code, and the way to give it another one.
+class CodeRow extends StatelessWidget {
+  const CodeRow({super.key, required this.app, this.dense = false});
+
+  final AppController app;
+
+  /// Takes as little height as it can: for a window with much in it.
+  final bool dense;
+
+  Future<void> _change(BuildContext context) async {
+    final code = await showCodeBox(context, s: app.strings, offerNew: true);
+    if (code != null) await app.setCode(code);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 4,
+      children: [
+        Text(
+          spacedCode(app.settings.code),
+          style:
+              (dense
+                      ? Theme.of(context).textTheme.titleMedium
+                      : Theme.of(context).textTheme.titleLarge)
+                  ?.copyWith(letterSpacing: 2),
+        ),
+        OutlinedButton(
+          style: dense
+              ? OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                )
+              : null,
+          onPressed: () => _change(context),
+          child: Text(app.strings.changeCode),
+        ),
+      ],
+    ),
+  );
+}
+
+/// What a new device shows before anything else: what a code is for, and
+/// the two ways to get one. [onDone] is called once the device has one.
+class CodeSetup extends StatelessWidget {
+  const CodeSetup({super.key, required this.app, this.onDone});
+
+  final AppController app;
+  final void Function()? onDone;
+
+  /// Keeps the code the device made for itself, and shows it: it has to be
+  /// typed on the other devices.
+  Future<void> _create(BuildContext context) async {
+    final s = app.strings;
+    final code = app.settings.code;
+    // Put up before the code counts as chosen: this screen goes away then.
+    final shown = showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        content: Text(s.codeCreated(spacedCode(code))),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(s.close),
+          ),
+        ],
+      ),
+    );
+    final chosen = await app.setCode(code);
+    await shown;
+    if (chosen) onDone?.call();
+  }
+
+  Future<void> _enter(BuildContext context) async {
+    final code = await showCodeBox(context, s: app.strings);
+    if (code != null && await app.setCode(code)) onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = app.strings;
+    return Center(
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                s.codeSetupText,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => _create(context),
+                child: Text(s.createCode),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => _enter(context),
+                child: Text(s.haveCode),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A one-line field for this device's name. It hands the text to [onSubmit]

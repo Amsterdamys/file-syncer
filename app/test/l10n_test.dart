@@ -73,6 +73,12 @@ void main() {
         'Ready. Last received: 3 files from S, today 14:09',
       );
       expect(s.notSynced(4), '4 not synced');
+      expect(
+        s.codeCreated('483 920'),
+        'Your code is 483 920. Enter it on your other devices. It is always '
+        "shown in File Syncer's settings.",
+      );
+      expect(s.noDevices, contains('have the same code'));
       expect(s.sent(3), 'Sent 3');
       expect(s.sentFailed(3, 1), 'Sent 3, failed 1');
       expect(s.stopped(3, 5), 'Sent 3 of 5, stopped: connection lost');
@@ -173,6 +179,16 @@ void main() {
       }
     }
   });
+
+  test('every language says the code it was given, and that an empty '
+      'search may mean another code', () {
+    for (final lang in Lang.values) {
+      final s = stringsOf(lang);
+      expect(s.codeCreated('483 920'), contains('483 920'));
+    }
+    expect(ru.noDevices, contains('код'));
+    expect(sr.noDevices, contains('kod'));
+  });
 }
 
 /// Every phrase of [s], with sample values put in.
@@ -267,6 +283,16 @@ Map<String, String> phrases(Strings s) => {
   'sendingOf': s.sendingOf(2, 5),
   'cantRead': s.cantRead('/p'),
   'notSynced': s.notSynced(3),
+  'yourCode': s.yourCode,
+  'codeNote': s.codeNote,
+  'changeCode': s.changeCode,
+  'enterCode': s.enterCode,
+  'codeHint': s.codeHint,
+  'newCodeButton': s.newCodeButton,
+  'codeSetupText': s.codeSetupText,
+  'createCode': s.createCode,
+  'haveCode': s.haveCode,
+  'codeCreated': s.codeCreated('483 920'),
 };
 
 /// Phrases that may read the same in two languages.

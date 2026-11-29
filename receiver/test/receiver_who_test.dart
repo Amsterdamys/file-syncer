@@ -20,6 +20,7 @@ void main() {
   late List<ReceiverEvent> events;
   late Wire wire;
   late Peer me;
+  late String token;
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('receiver_who_test');
@@ -28,9 +29,10 @@ void main() {
     asked = [];
     events = [];
     me = const Peer(id: 'mac1', name: 'Mac');
+    token = 't0k';
     receiver = await Receiver.start(
       folder: () => dest,
-      token: 't0k',
+      token: () => token,
       me: () => me,
       decide: (o) {
         asked.add(o);
@@ -327,5 +329,13 @@ void main() {
       expect(status, 400);
       expect(await put('t.txt', 'ok', id), 200);
     });
+  });
+
+  test('the token is the one of this moment: once it changes, requests '
+      'with the old one are refused and the new one is let in', () async {
+    expect((await wire.offer(1, 10)).$1, 200);
+    token = 'another';
+    expect((await wire.offer(1, 10)).$1, 401);
+    expect((await wire.offer(1, 10, token: 'another')).$1, 200);
   });
 }

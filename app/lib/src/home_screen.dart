@@ -125,6 +125,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            true when !widget.app.settings.codeChosen => CodeSetup(
+              app: widget.app,
+              onDone: () {
+                if (widget.send.target == null) widget.send.search();
+              },
+            ),
             // Scrolls: held sideways, the screen is shorter than its content.
             true => SingleChildScrollView(
               child: ListenableBuilder(
