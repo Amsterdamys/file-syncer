@@ -1,0 +1,239 @@
+# How File Syncer works
+
+For the rules and the list of other documents, see `AGENTS.md` in the
+project's root.
+
+## The idea in five sentences
+
+Every device runs the same app and is both a sender and a receiver. A device
+announces itself on the Wi-Fi and listens on port 8765. To send, a device
+finds the other one by its announcement, asks "may I send 3 files?", waits
+for the answer, and uploads the files one by one. Nothing goes through the
+internet or a server. Two secrets decide who may talk to whom: a token built
+into the app, and a six-digit code the user types.
+
+## The parts
+
+| Part | What it is | Depends on |
+|---|---|---|
+| `protocol/` | Constants and small functions every device must agree on. Pure Dart. | `crypto` |
+| `receiver/` | The receiving side: HTTP server, saving, asking, time limits. Pure Dart, no Flutter. | `protocol` |
+| `app/` | The Flutter app: screens, sending, finding, settings, the native glue. | both |
+
+The split is deliberate: `protocol` and `receiver` can be tested with plain
+`dart test`, quickly, with no device.
+
+### Inside `app/lib/src`
+
+| File | What it does |
+|---|---|
+| `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. |
+| `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent, the unsent text. |
+| `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. |
+| `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits. |
+| `finder.dart` | Browsing for announcements and turning one into a device with an address. |
+| `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone). |
+| `settings.dart` | The settings file and its defaults. |
+| `scanner.dart`, `sent_lists.dart` | The phone's Sync: which screenshots exist, which were already sent to which device. |
+| `shell.dart`, `phone_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. |
+| `window.dart` | The Mac's one window. |
+| `home_screen.dart`, `phone_settings.dart` | The phone's two screens. |
+| `widgets.dart` | Pieces both use: device list, send-text box, name field, code row and code set-up. |
+| `l10n.dart` | Every text, in three languages. |
+| `text.dart` | The one status line, built from the state of both directions. |
+| `vpn.dart` | Notices a VPN by its network interface name. |
+| `login_item.dart` | "Start at login" on the Mac, as a LaunchAgent file. |
+
+### Native code
+
+Mac, `app/macos/Runner/`:
+
+- `AppDelegate.swift`: starts the Flutter engine itself (so the app works
+  when started hidden), owns the menu bar icon, handles a click on a
+  notification, removes announcers left by an earlier run.
+- `MainFlutterWindow.swift`: the window. Opens at 460 × 760, no smaller than
+  460 × 720, resizable. Closing it hides it; the app keeps running.
+- `Shell.swift`: answers the channel `screensync/shell`: folder and file
+  choosers, the "ask" panel, the received-text panel, copying, notifications,
+  showing files in Finder.
+
+The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
+Apple developer account is needed.
+
+Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
+
+- `Engine.kt`: one Flutter engine for the whole process. The screen attaches
+  to it instead of owning one, so Dart keeps running with the screen gone.
+- `ReceiveService.kt`: a foreground service (type "connected device") that
+  keeps the process alive, with the permanent notification.
+- `Background.kt`: whether background receiving is on; `BootReceiver`, which
+  starts the service after a restart of the phone and after an app update;
+  `Awake`, which holds the processor and Wi-Fi only while a request is open.
+- `Notices.kt`: the notifications for files, texts and questions, and
+  `NoticeReceiver` for **Decline** and **Save** on a question.
+- `MainActivity.kt`: answers the channel `screensync/phone`: the file
+  picker, the phone's own name, telling the gallery about new files.
+
+Android permissions the app declares: all-files access
+(`MANAGE_EXTERNAL_STORAGE`, to read the screenshots folder and write to
+`Download/File Syncer`), notifications, foreground service, start at boot,
+wake lock, network.
+
+## Who may talk to whom
+
+- **The token** (`kToken` in `protocol/lib/token.dart`): 64 hex characters,
+  made once by `tool/make_token.sh`, compiled into every app of one build.
+  It never travels.
+- **The code**: six digits, one per person, typed on each of their devices.
+  It never travels either.
+
+From the two, `protocol.dart` makes:
+
+- `codeTag(token, code)`: the first 16 hex characters of
+  SHA-256(`"tag\n" + token + "\n" + code`). A device announces it. A device
+  lists only the devices that announce the same tag.
+- `codeToken(token, code)`: SHA-256(`"token\n" + token + "\n" + code`) in
+  hex. Every request carries it as `Authorization: Bearer …`, and a receiver
+  refuses any other. The receiver asks for the current value at every
+  request, so a changed code applies at once.
+- `firstCode(token)`: the code that a device set up before codes existed
+  takes silently, so such devices stay joined after an update.
+
+A new device makes itself a random code, listens with it, and shows a
+choice at first launch: **Create a new code** (keep it and show it once) or
+**I have a code** (type the one from another device). `Settings.codeChosen`
+records that the choice was made.
+
+What this protects against, and what not, is in `docs/decisions.md` under
+"Security".
+
+## Finding each other
+
+- Service type `_screensync._tcp`, port 8765.
+- The instance name is the device's id: 16 lowercase hex characters, made
+  once and kept in the settings. Anything announcing another kind of name is
+  ignored (`isDeviceId`).
+- TXT attributes: `name` (the device's name, percent-encoded, see
+  `encodeName`) and `code` (the tag).
+- The Mac announces through a child process: `dns-sd -R …`. The phone
+  announces through the `bonsoir` package. Both browse through `bonsoir`.
+- From an announcement, `foundFrom` drops this device itself, devices with
+  another tag, and addresses that cannot be connected to (loopback,
+  link-local IPv6), and prefers IPv4.
+- A search lasts 3 seconds. With nothing chosen and exactly one device
+  found, that one is chosen.
+- The chosen device is saved with the address where it last answered. A
+  send first looks for the announcement and, failing that, tries the last
+  address. An answer always says who is answering, so a stranger at an old
+  address is noticed.
+
+## A send, on the wire
+
+All requests are plain HTTP to port 8765 with the bearer described above.
+
+1. **Ask.** `POST /offer` with JSON
+   `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>"}`.
+   `kind` is `sync`, `files` or `text`. The body may be at most 4096 bytes.
+2. **Answer.** `200` with JSON `{"state": …, "id": …, "who": {"id": …, "name": …}}`:
+
+   | `state` | Meaning |
+   |---|---|
+   | `accepted` | Send the files, naming this request's `id`. |
+   | `asking` | The user is being asked. Check again. |
+   | `declined` | The user said no. |
+   | `busy` | Another sender's request is open. |
+   | `unavailable` | The receiving folder cannot be written to. |
+   | `other` | The request names another device than the one that got it. |
+   | `gone` | The request is over, or was never known. |
+
+3. **Wait.** While `asking`, the sender calls `GET /offer/<id>` every second
+   for up to 60 seconds.
+4. **Upload.** `PUT /upload/<file name>` with the headers `x-offer: <id>`
+   and `x-taken-at: <modified time in ms>`, and `Content-Length`. The answer
+   `200 saved` comes only once the file is in place. An upload outside an
+   accepted request gets `409 no offer`.
+5. **Finish.** `POST /offer/<id>/done`.
+
+A **text** is a request of kind `text` followed by one upload named like a
+`.txt` file. The receiver keeps it in memory (at most 1 MB, else `413`),
+shows it, and writes nothing.
+
+Other answers: `404` for an unknown path (checked before the token), `401`
+for a missing, wrong or doubled `Authorization` header, `400` for a
+malformed path, name, body or size, `408` for a transfer that stalled.
+
+### Time limits
+
+| Who | Limit |
+|---|---|
+| Sender: connecting | 3 s |
+| Sender: looking for the device | 5 s |
+| Sender: no bytes moving during an upload | 10 s |
+| Sender: waiting for the user's answer | 60 s, checking every 1 s |
+| Receiver: an asked or declined request nobody checks on | 5 s |
+| Receiver: an accepted request with no traffic | 10 s |
+| Device list: one search | 3 s |
+
+A receiver holds one open request at a time. A second sender gets `busy`.
+
+## Receiving
+
+- A file is written as `<name>.screensync.part` and renamed when complete.
+  Leftover parts from an earlier run are removed at start, without holding
+  up the start.
+- `kind: files`: nothing is replaced; a taken name becomes `name (2).ext`.
+  `kind: sync`: a file of the same name is replaced.
+- The file's modified time is set from `x-taken-at`, so a photo keeps its
+  date.
+- With **Ask me first** the app is asked through `Receiver.start(decide:)`;
+  a text is never asked about.
+- The receiver tells the app what happens through events: `FileSaved`,
+  `BatchFinished`, `TextReceived`, `OfferWithdrawn`, `FolderUnusable`.
+- It listens on IPv4 and IPv6 at once.
+
+## Sync (phone only)
+
+- The screenshots folder is `/storage/emulated/0/DCIM/Screenshots`.
+- A file must be at least 2 seconds old, so a screenshot still being written
+  is not sent.
+- For every device synced to, the phone keeps a list of file names already
+  sent: `sent-<device id>.txt` in the app's own storage. A name in the list
+  is never sent again to that device, even if the file was edited or the
+  copy on the other device was deleted. That is the owner's rule.
+
+## Where the apps keep things
+
+| What | Mac | Phone |
+|---|---|---|
+| Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage |
+| Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | `Download/File Syncer` |
+| Sync lists | none | `sent-<id>.txt` in the app's private storage |
+| Log | `~/Library/Logs/screensync.log` | none |
+| Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service |
+
+The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
+`askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and
+`target` (the chosen device with its last `address`). Uninstalling the phone
+app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
+
+## Languages
+
+`l10n.dart` holds a class `Strings` with one table per language: English,
+Russian, Serbian in Latin script. The app follows the system's language
+unless the user picked one. Status lines are built in controllers, which
+have no widget context; that is why the texts are plain Dart and not
+Flutter's generated files.
+
+## The phone in the background
+
+With **Receive while File Syncer is closed** on (the default), the
+foreground service keeps the engine alive and the Dart receiver keeps
+listening: app closed, screen off, after a restart of the phone, after an
+update. While the app is not on screen, what arrives becomes a
+notification. With the switch off, the phone listens only while the app is
+on screen.
+
+No lock is held while idle. The processor and Wi-Fi are held only while a
+request is open. There is no multicast lock, so a sleeping phone may not
+answer a search; the sender's "last address" covers that.

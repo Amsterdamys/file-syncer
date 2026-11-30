@@ -1,0 +1,240 @@
+# Lessons: what went wrong, and the way out
+
+Everything here was met while building File Syncer. Each entry says what
+happens, why, and what to do. The last part has the recipes for checking a
+build on real devices without disturbing the owner's own set-up.
+
+## When a device is "not found"
+
+Check in this order; it is the order of how often each was the cause.
+
+1. **A VPN is on.** A VPN app on the phone sent traffic for the home
+   network into its tunnel: the phone reached the internet but not the Mac
+   or the router. Mac to phone worked, phone to Mac timed out. The app now
+   notices a tunnel interface (`tun`, `tap`, `ppp`, `wg`, `ipsec`) and says
+   so. Fix for the user: turn the VPN off, or exclude File Syncer in the
+   VPN's split-tunnelling settings.
+2. **The codes differ,** or one device still runs a version from before
+   codes. Compare the codes in both settings.
+3. **The app is not running there.** On the Mac: is the menu bar icon
+   present. On the phone: is "Ready to receive" among the notifications.
+4. **macOS has not been allowed to use the local network**
+   (System Settings › Privacy & Security › Local Network).
+5. **The network itself.** Once, for about three minutes after an update,
+   the phone got no announcement answers from the Mac and one connection
+   timed out, while ping worked both ways. It then worked with no change.
+   Cause never found. Another time the first two requests to the phone
+   after an update got no answer and the next eight did. If it recurs,
+   capture the exact error before retrying.
+
+How to see what is announced, from a Mac:
+
+```sh
+dns-sd -B _screensync._tcp            # lists device ids that announce
+dns-sd -L <device id> _screensync._tcp  # shows the port and name=… code=…
+```
+
+Two devices see each other only when their `code=` values are equal.
+
+How to see whether a device listens: any request to port 8765 with an
+unknown path is answered `404`, without a token. `401` to a known path means
+it listens and the token or code differs.
+
+## macOS
+
+- **A window that never appears means Dart never starts.** Flutter starts
+  its engine when the view first shows. An app started hidden (at login)
+  would do nothing. The app starts the engine itself in `AppDelegate`.
+- **An unanswered notification banner counts as "denied"** after about 30
+  seconds, and macOS remembers it per bundle id, also across rebuilds. The
+  window shows a hint; the user fixes it in System Settings › Notifications.
+- **A rebuilt app is a new app to the privacy system.** With ad hoc
+  signing, every build has a new signature, and macOS asks again about the
+  Documents folder. Until the user answers, any file call into that folder
+  blocks. The receiver once swept the folder at start with a blocking call,
+  which froze the whole app behind the prompt (black window, not
+  listening). The sweep is asynchronous now. Do not add blocking file calls
+  on the start-up path.
+- **Starting a build copy disturbs the installed app.** A copy run from the
+  build folder made macOS ask the Documents question again, also for the
+  installed app, and repointed "Start at login" to the copy. Spotlight
+  lists a build copy as a second "File Syncer". `tool/install_mac.sh`
+  deletes the build copy after installing; do the same after a test.
+- **Quitting by signal leaves the announcer running.** The Mac announces
+  through a `dns-sd` child process. `pkill` ends the app without its
+  clean-up, and the child stays, announcing a device that is gone. The app
+  removes stale announcers at its next start. After testing a copy, check
+  with `pgrep -fl "dns-sd -R"`.
+- **Only one copy can listen.** Port 8765 belongs to whichever copy started
+  first; the second shows "Port 8765 is in use".
+- **A background app cannot bring Finder forward** by selecting files in
+  it. "Show them in Finder" selected the files behind the user's current
+  app. The fix: also open Finder with activation.
+- **A click on a notification activates the app,** which would show the
+  window through the "reopen" handler. The notification click must not show
+  the window.
+- **The "ask" panel must not take the keyboard.** A normal window took
+  focus, and Return meant Save: a file could be saved without the user
+  meaning it. It is a non-activating panel with no default key, shown above
+  other apps.
+- **Stopping the app from a script:** `pkill -x "File Syncer"`. An
+  AppleScript "quit" needs the Automation permission and can start the app
+  it is asked to quit.
+- **Mac builds use Swift packages,** no CocoaPods needed.
+- **A screenshot of a covered window can be a stale frame.** A captured Mac
+  window once showed the wrong radio button: an animation frozen while the
+  window was hidden. Bring the window forward before capturing.
+- **Light-mode screenshots on a Mac in dark mode** need both launch
+  arguments: `-AppleInterfaceStyle Light -NSRequiresAquaSystemAppearance YES`.
+
+## Android
+
+- **`flutter install` uninstalls first** and wipes the app's data. Always
+  `adb install -r`.
+- **`permission_handler` 13 needs compileSdk 37.** The app is pinned to
+  `^12.0.3`, which works with Flutter's defaults.
+- **All-files access cannot be granted in package mode from the shell.**
+  For the emulator: `adb shell appops set --uid dev.screensync.screensync
+  MANAGE_EXTERNAL_STORAGE allow`.
+- **The permanent notification must be posted again once notifications are
+  allowed.** On first launch it is posted before the permission exists and
+  is dropped.
+- **Android groups the app's notifications on its own.** The permanent one
+  has its own group so that it does not fold together with questions. A
+  question uses the big-text style so its sentence is not cut off.
+- **A received file is invisible to the gallery** until it is handed to the
+  media index.
+- **Leaving the app does not stop a Flutter app's server by itself.** After
+  Home and 30 seconds, a test app still answered. "Receives only while on
+  screen" (the switch off) therefore needs an explicit stop; and stop and
+  start must take turns, because a phone leaves and returns faster than a
+  port closes.
+- **A device sees its own announcement** when it browses. It must be left
+  out by id.
+- **The emulator finds the Mac through Bonjour**, and reaches the Mac's
+  loopback at `10.0.2.2`. To reach the emulator's app from the Mac, forward
+  a port: `adb forward tcp:<local> tcp:8765` (remove it afterwards).
+- **After an update from a very old version the app may not start by
+  itself.** The version before background receiving never stored the
+  switch, so nothing started until the app was opened once.
+- **Xiaomi phones stop background apps by their own rules.** If the phone
+  stops being found: Settings → Apps → File Syncer → Autostart on, Battery
+  saver → No restrictions. Whether this is needed on the owner's phone
+  after a restart is not confirmed (see `docs/open-items.md`).
+- **The phone is held sideways too.** Two real defects came from that: the
+  status line was cut off, and the Send text box was squashed to nothing by
+  the keyboard. The main screen scrolls now and the box shrinks.
+- **The phone drops off USB now and then.** Check `adb devices` before
+  every install.
+
+## Flutter and Dart
+
+- **Widget tests use a wider font than the real Mac.** A layout that fits
+  the real 460 × 760 window overflows in a test of that size. The window
+  tests pump 460 × 820 and say why. Check the real build by eye as well.
+- **The Mac window has overflowed five times,** each time a row was added
+  or a language got longer. The settings now scroll above the status line,
+  buttons are `Flexible`, and long button labels shrink to one line. When
+  adding a row, run the window tests in Russian and Serbian.
+- **A text field with a length limit rejects typing when full,** also in a
+  test: empty it first.
+- **`.timeout(onTimeout: () => null)` on a `Future<Never>` throws a type
+  error** and loses the original error. Wrap the call in an `async`
+  function with the wanted return type.
+- **A name field saves twice** (Enter, then losing focus) unless it
+  remembers what it last handed over.
+- **Records and maps do not compare with `==`** the way a test wants;
+  compare the fields.
+- **Dart's HTTP server reads away an unread request body itself.** A
+  rejected large upload still gets its answer; no draining code is needed.
+- **A malformed path or a doubled header throws inside the HTTP server**
+  (`FormatException`, `HttpException`), outside the handler's own `try`.
+  The receiver catches both and has a last safety net on `listen`, or one
+  bad request ends the receiver.
+- **`dart format` touches neighbouring files.** Format before committing,
+  and expect whitespace changes in files you did not edit.
+- **A piped `flutter analyze | tail` hides a failure.** Use
+  `set -o pipefail`.
+- **Announcer start and stop can overlap.** Number each start; after
+  awaiting the stop of the previous one, give up if a newer start exists.
+
+## Shell and tools
+
+- **zsh does not split variables into words.** `E="-s emulator-5584";
+  adb $E shell` fails with "-s requires an argument". Use
+  `export ANDROID_SERIAL=…` or a function: `a(){ adb -s <serial> "$@"; }`.
+- **`adb shell` reads the rest of a script's input.** Inside a heredoc or
+  a loop it swallows the following lines and the script stops silently.
+  Add `</dev/null` to every `adb` call in a script.
+- **`adb shell` loses inner quotes.** Wrap the whole remote command in one
+  pair of double quotes: `adb shell "run-as <package> sh -c '…'"`.
+- **An unquoted `--include=*.dart` fails in zsh** ("no matches found").
+  Quote the pattern.
+- **A multi-file edit script that stops halfway leaves half the edits.**
+  After a failed script, check every file it was meant to change.
+- **A scripted tap right after starting the app can be lost.** Wait until
+  the screen's content is there, then tap. When matching the screen's
+  content, match the exact attribute (`content-desc="Sync"`), not a word
+  that also appears in the title.
+- **There is no `am task remove`.** Swipe the app away through the recents
+  screen.
+
+## Recipes
+
+### Try a Mac build without touching the owner's settings
+
+The app reads its home folder from `HOME`, so a copy started with another
+`HOME` has its own settings, folder and log.
+
+```sh
+cd app && flutter build macos --release
+pkill -x "File Syncer"          # only one copy can hold port 8765
+HOME=/path/to/a/temp/home \
+  "build/macos/Build/Products/Release/File Syncer.app/Contents/MacOS/File Syncer"
+```
+
+Afterwards: stop the copy, check for a leftover `dns-sd -R` process, delete
+the build copy and the temporary home, and open the installed app again:
+`open "/Applications/File Syncer.app"`. A copy with a temporary home starts
+as a new device with a new random code and shows the first-launch choice.
+
+### Try the phone app without the real phone
+
+Use an Android emulator (API 35 was used). Install a debug or release
+build, grant all-files access with the `appops` line above, and put a test
+picture into `/sdcard/DCIM/Screenshots`. Uninstall the app and remove the
+test files afterwards. Things the emulator showed correctly: discovery,
+sending both ways, questions, notifications, background receiving, a
+restart, forced Doze.
+
+Background checks that were run: app on screen; Home pressed; swiped away
+from recents; never opened after an update; after a reboot; forced Doze
+(`adb shell dumpsys battery unplug`, screen off,
+`adb shell dumpsys deviceidle force-idle`; undo with
+`adb shell dumpsys battery reset`).
+
+### Check two devices against each other from the terminal
+
+- Same code? Compare the `code=` values from `dns-sd -L` (above).
+- Listening? An unknown path gives `404`.
+- Accepting? A small script reads the token and the code, computes the
+  bearer as `protocol.dart` does, calls `GET /offer/x`, and prints only the
+  status: `200` with state `gone` means accepted, `401` means refused. The
+  script must not print the token, the code or any header.
+
+### Update both of the owner's devices
+
+1. `adb devices`: the phone must be listed.
+2. `cd app && flutter build apk --release`
+3. `adb -s <serial> install -r build/app/outputs/flutter-apk/app-release.apk`
+4. `tool/install_mac.sh`
+5. Check that both announce the same `code=` value.
+
+Update both in the same sitting whenever what travels between them changed.
+
+### Take pictures for `designs/`
+
+Phone: the emulator, with sample names and the sample code. Mac: a copy
+with a temporary home (above), the light-mode arguments, the window brought
+forward, then `screencapture -l <window id>`. Never the owner's own names,
+folder or code.

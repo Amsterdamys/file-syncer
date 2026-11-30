@@ -1,30 +1,141 @@
 # File Syncer
 
-Sends files and text between your own devices over Wi-Fi: an Android phone
-and a Mac today. Every device both sends and receives.
+Sends files and text between your own devices over Wi-Fi. No internet, no
+account, no cloud: the devices find each other on the same Wi-Fi and talk
+directly.
 
-- **Send files…**: pick any files, they land in the other device's folder.
-- **Send text…**: type or paste a text; the other device shows it in a window
-  with **Copy** and **Save as file**.
-- **Sync** (phone only): sends every screenshot the chosen device hasn't got
-  yet. What was synced is remembered per device.
+Today there is an Android phone app and a Mac app. A Windows app is planned.
 
-It needs no internet: the devices talk to each other directly and only have
-to be on the same Wi-Fi.
+<p>
+  <img src="designs/screenshots/phone-01-home.png" alt="The phone's main screen" width="230">
+  &nbsp;&nbsp;
+  <img src="designs/screenshots/mac-01-window.png" alt="The Mac's window" width="330">
+</p>
 
-The apps were called "Screenshot Sync" at first; file and package names
-inside the project still say `screensync`.
+- **Send files…**: pick any files; they land in the other device's folder.
+- **Send text…**: type or paste a text (a link, a note); the other device
+  shows it in a window with **Copy** and **Save as file**.
+- **Sync** (phone only): sends every screenshot the chosen device hasn't
+  got yet. What was synced is remembered per device.
+- **Every device sends and receives.** The Mac receives from its menu bar
+  with the window closed; the phone receives with the app closed and the
+  screen off.
+- **Several people on one Wi-Fi** each see only their own devices: a
+  six-digit code tells them apart.
+- **English, Russian and Serbian.**
+
+More pictures of every screen are in [`designs/`](designs/README.md).
+
+## Before you start
+
+This is a personal project that you build yourself. There are no downloads
+and no app-store versions, for a reason: every build contains its own
+secret, and only devices from the same build talk to each other.
+
+You need:
+
+- **A Mac** with macOS 12 or newer and Xcode. No Apple developer account is
+  needed.
+- **An Android phone** and a USB cable. Tested on Android 13 (a Xiaomi
+  phone) and Android 15 (an emulator).
+- **[Flutter](https://docs.flutter.dev/get-started/install)** 3.47 or
+  newer, set up for macOS and Android (`flutter doctor` shows what is
+  missing).
+- **adb**, which comes with the Android SDK in its `platform-tools` folder.
+
+What you should know first:
+
+- **It is made for a network you trust**, like your home Wi-Fi. What is
+  sent is not encrypted. See [Security](#security).
+- **The phone app asks for access to all files.** It needs it to read the
+  screenshots folder and to save what it receives into `Download`.
+- **Both devices must be on the same Wi-Fi**, and a VPN on a device can
+  hide the others from it.
+
+## Install
+
+### 1. Get the code
+
+```sh
+git clone https://github.com/Amsterdamys/file-syncer.git
+cd file-syncer
+```
+
+### 2. The Mac app
+
+```sh
+tool/install_mac.sh
+```
+
+It creates your build's secret token (once), builds the app, puts it into
+`/Applications` and opens it. On the first run macOS asks three things;
+allow all three:
+
+- **Notifications**: a banner at the top right. Choose **Options → Allow**.
+  If the banner goes away unanswered, macOS counts that as "no"; turn
+  notifications on under System Settings → Notifications → File Syncer.
+- **Devices on the local network**: this is how devices find each other.
+- **The Documents folder**: where received files go at first.
+
+Then choose **Create a new code**. The window shows your six digits.
+
+Install the Mac app first: building the phone app needs the token that this
+step creates.
+
+### 3. The phone app
+
+Plug the phone in over USB with USB debugging turned on (on some phones
+also "Install via USB").
+
+```sh
+cd app
+flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+Open File Syncer on the phone:
+
+1. Tap **Allow file access** and turn the access on.
+2. Choose **I have a code** and type the six digits from the Mac.
+3. Allow notifications when asked.
+
+The Mac now appears under **Send to** on the phone, and the phone on the
+Mac. With only one other device around, it is chosen for you.
+
+### Updating
+
+Run the same commands again. On the phone always use `adb install -r`.
+**Never use `flutter install`, and don't uninstall the app:** both wipe the
+phone's name, its code and its memory of what was synced, and the next Sync
+sends every screenshot again.
+
+After an update that changes how devices talk, update all your devices: an
+old and a new version may not find each other.
+
+### Giving it to your family
+
+Devices must come from the same build to talk to each other.
+
+- **Another phone:** send them the file
+  `app/build/app/outputs/flutter-apk/app-release.apk` from your build and
+  let them install it.
+- **Another Mac:** copy your `protocol/lib/token.dart` to that Mac's copy
+  of the project (it is not in git, on purpose), then run
+  `tool/install_mac.sh` there.
+
+Then each person creates **their own code** on their first device and
+types it on their others. Everyone sees only the devices with their code.
+People who want to send to each other use the same code.
 
 ## How it works for you
 
 - **Your code.** Six digits that your devices share. Only devices with the
-  same code see each other, so several people on one Wi-Fi each see just
-  their own devices. A new device asks at first launch: **Create a new
-  code** on your first device, **I have a code** on the others. The code is
-  always shown in the settings and can be changed there.
+  same code see each other. A new device asks at first launch: **Create a
+  new code** on your first device, **I have a code** on the others. The
+  code is always shown in the settings and can be changed there.
 - **Names.** Each device has a name, shown on the others. It starts as the
-  system's name ("Xiaomi 11T Pro") and can be changed in the app: in the
-  window on the Mac, behind the gear on the phone.
+  system's name ("Pixel 8") and can be changed in the app: in the window on
+  the Mac, behind the gear on the phone.
 - **Send to.** The list shows the devices found on the Wi-Fi right now. The
   one you pick is remembered. With nothing picked and exactly one device
   around, that one is picked for you.
@@ -38,29 +149,18 @@ inside the project still say `screensync`.
   **Close**. Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Send text…** box the
   next time you open it.
-- **Languages.** English, Russian and Serbian (Latin script). The app follows
-  the system's language; **Language** in the settings (the window on the Mac,
-  the gear on the phone) sets another one.
-- **The phone receives in the background too**, with the app closed or the
-  screen off. A permanent notification, "Ready to receive", shows it. See
-  **Phone** below for what that needs.
+- **Languages.** English, Russian and Serbian (Latin script). The app
+  follows the system's language; **Language** in the settings sets another
+  one.
 
 ## Mac
 
-- **Install or update:** `tool/install_mac.sh`. It builds the app, puts it
-  into `/Applications` and opens it.
-- **First run:** macOS asks to allow notifications in a banner at the top
-  right; choose **Options → Allow**. If the banner goes away unanswered,
-  macOS counts that as "no": turn notifications on under System Settings →
-  Notifications → File Syncer. macOS also asks about devices on the local
-  network (that is how devices find each other) and about the Documents
-  folder; allow both.
 - **The window:** where to send, **Send files…**, **Send text…**, this
-  device's name, your code, the folder for received files, **Save automatically** or
-  **Ask me first**, and what happens after files are saved: **Just notify
-  me** or **Show them in Finder**.
-- **In the background:** closing the window keeps the app running behind its
-  menu bar icon. Open it again from the menu bar icon, Spotlight or
+  device's name, your code, the folder for received files, **Save
+  automatically** or **Ask me first**, and what happens after files are
+  saved: **Just notify me** or **Show them in Finder**.
+- **In the background:** closing the window keeps the app running behind
+  its menu bar icon. Open it again from the menu bar icon, Spotlight or
   `/Applications`. **Start at login** is a checkbox in the window.
 - **Received files** go to the folder shown in the window; at first that is
   `~/Documents/phone-screenshots`. A notification appears; clicking it
@@ -71,33 +171,20 @@ inside the project still say `screensync`.
   rm -rf "/Applications/File Syncer.app"
   rm -f ~/Library/LaunchAgents/dev.screensync.mac.plist
   rm -rf ~/Library/Application\ Support/dev.screensync.mac
+  rm -f ~/Library/Logs/screensync.log
   ```
 
 ## Phone
 
-- **Build and install** (phone plugged in over USB, with USB debugging and
-  "Install via USB" turned on; `adb` is in the Android SDK's
-  `platform-tools`):
-  ```sh
-  cd app
-  flutter build apk --release
-  adb install -r build/app/outputs/flutter-apk/app-release.apk
-  ```
-- **Never use `flutter install`.** It uninstalls the app first, and that
-  wipes its name, its chosen device and the lists of what was synced.
-- **First launch:** tap **Allow file access** and turn the access on, then
-  create a code or enter the one your other devices have.
-- **Received files** go to `Download/File Syncer` and show up in the gallery
-  and the file apps.
+- **Received files** go to `Download/File Syncer` and show up in the
+  gallery and the file apps.
 - **Settings** (the gear): this device's name, your code, **Save
-  automatically** or
-  **Ask me first**, the language, and **Receive while File Syncer is
-  closed**.
+  automatically** or **Ask me first**, the language, and **Receive while
+  File Syncer is closed**.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
-  restarted or the app updated. Android shows a permanent notification for
-  it. On first launch the app asks to allow notifications: say yes, or
-  questions and received texts only show when you open the app.
+  restarted or the app updated. Android shows a permanent notification,
+  "Ready to receive", for it.
   - While the app isn't on screen, what arrives is a notification: files
     ("3 files received from…"), a text ("Text from…", without its words;
     tap to read it), and with **Ask me first** the question, with
@@ -108,13 +195,14 @@ inside the project still say `screensync`.
     own. If the phone stops being found after a while: Settings → Apps →
     File Syncer → turn **Autostart** on and set **Battery saver** to **No
     restrictions**.
+- **Sync** sends the screenshots from `DCIM/Screenshots`.
 - **Uninstalling the app forgets what was synced.** After a reinstall the
   next Sync sends every screenshot again.
 
 ## What the status line means
 
 `X` stands for the name of the device you send to. The lines are given here
-in English; `app/lib/src/l10n.dart` has every text in all three languages.
+in English.
 
 | It says | What it means, and what to do |
 |---|---|
@@ -135,40 +223,74 @@ in English; `app/lib/src/l10n.dart` has every text in all three languages.
 | `Other devices can't find this phone. Check that Wi-Fi is on.` | The phone couldn't announce itself on the network. |
 | `Can't save to this folder. Choose another one.` | The receiving folder can't be written to. |
 | `Port 8765 is in use…` | Another program, or a second copy of File Syncer, holds the port. |
+| `Notifications are off…` (in red, on the Mac) | Files are still saved, but you aren't told. Turn notifications on in System Settings › Notifications. |
 
-## Token and code
+## Security
 
-Two things decide which devices talk to each other:
+File Syncer is made for your own devices on a network you trust. Know its
+limits before you use it anywhere else:
 
+- **Nothing is encrypted.** Files and texts travel over the Wi-Fi as they
+  are. Someone on the same network who records its traffic can read them.
+  Don't use it on a public or shared network for anything private.
 - **The token** is a secret built into the app. Every copy of one build
   has it, and a device built with another token is refused. It lives in
-  `protocol/lib/token.dart`, which is not in git. `tool/install_mac.sh`
-  creates it on its first run, so install the Mac side before building the
-  phone app. To change the token, delete that file, then rebuild and
-  reinstall every device.
+  `protocol/lib/token.dart`, which is not in git; `tool/install_mac.sh`
+  creates it on its first run. Anyone who has your built app has the token:
+  give the build only to people you trust. To change the token, delete that
+  file, then rebuild and reinstall every device.
 - **The code** is the six digits each person types. It keeps apart the
   people who use the same build: a device announces a tag made from token
   and code, shows only the devices with the same tag, and accepts only
   requests made with the same code. Neither the token nor the code is sent
   as it is.
-
-A six-digit code is for telling people apart, not for keeping a determined
-person out: someone who has your build and tries every code will find
-yours. Give the build only to people you trust with that.
+- **A six-digit code tells people apart; it does not keep a determined
+  person out.** Someone who has your build and tries every code will find
+  yours.
+- **Nothing leaves your network.** The app contacts no server, has no
+  account and collects nothing.
 
 Devices that were set up before there were codes all take the same code
 when they are updated, so they go on finding each other without a question.
 A device that isn't updated yet is not found by the updated ones.
 
-## Code
+## What it doesn't do
+
+- **No Windows, iPhone or Linux app.** Windows is planned.
+- **No sending over the internet** or between different networks.
+- **No Bluetooth.**
+- **A phone's hotspot as the shared network** has not been tried.
+- **Guest networks** that keep devices apart from each other will not work.
+
+## For developers
+
+- [`AGENTS.md`](AGENTS.md): start here. The rules, the commands, and where
+  everything is written down. It is also what coding agents read first.
+- [`docs/how-it-works.md`](docs/how-it-works.md): the parts and the
+  protocol.
+- [`docs/decisions.md`](docs/decisions.md): what was decided and why.
+- [`docs/lessons.md`](docs/lessons.md): what went wrong before and how to
+  check a build on real devices.
+- [`docs/open-items.md`](docs/open-items.md): what is not built, not
+  verified, or imperfect.
+
+The code:
 
 - `protocol/`: what all devices agree on (addresses, names of fields,
-  device names and ids).
+  device names and ids, the code).
 - `receiver/`: the receiving side, a plain Dart library.
-- `app/`: the one Flutter app for Android and macOS. `lib/main.dart` starts
-  `desktop_main.dart` or `phone_main.dart`; a little Swift (menu bar, pop-ups,
-  notifications, file chooser) and Kotlin (file picker, device name, the
-  service and notifications for receiving in the background) sit under
-  `macos/` and `android/`.
+- `app/`: the one Flutter app for Android and macOS, with a little Swift
+  and Kotlin for what only the system can do.
 - `tool/`: the Mac install script and the token maker.
-- `docs/superpowers/`: the designs and plans this was built from.
+
+Tests:
+
+```sh
+tool/make_token.sh
+(cd protocol && dart test)
+(cd receiver && dart test)
+(cd app && flutter test)
+```
+
+The apps were called "Screenshot Sync" at first; file and package names
+inside the project still say `screensync`.

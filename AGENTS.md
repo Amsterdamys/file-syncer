@@ -1,0 +1,139 @@
+# File Syncer: start here
+
+This page is for anyone, person or agent, who starts working on this
+project. Read it before touching anything. It holds the rules, and it says
+where everything else that was learned is written down.
+
+## What this is
+
+File Syncer sends files and text between one person's own devices over
+Wi-Fi, with no internet and no account. Today: an Android phone app and a
+Mac app, built from one Flutter project. A Windows app is the next project.
+The owner uses it daily; it is installed on their real phone and Mac.
+
+`README.md` is written for people who want to use the app. This page and
+`docs/` are for people who change it.
+
+## Where things are written down
+
+| Read this | When you need |
+|---|---|
+| `docs/how-it-works.md` | The parts, the wire protocol, where each thing lives in the code, where the apps keep their data. |
+| `docs/decisions.md` | What was decided and why, including the owner's own rules. Read before changing behaviour. |
+| `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
+| `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
+| `designs/README.md` | Every screen as a picture, with what it is for. |
+| `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
+
+## Layout
+
+- `protocol/`: pure Dart. What every device must agree on: port, addresses,
+  field names, device ids and names, the code. `lib/token.dart` is generated
+  and not in git.
+- `receiver/`: pure Dart. The receiving side: the HTTP server, saving files,
+  asking, time limits.
+- `app/`: the one Flutter app for Android and macOS. `lib/main.dart` starts
+  `desktop_main.dart` or `phone_main.dart`. Native parts: Swift under
+  `app/macos/Runner/`, Kotlin under
+  `app/android/app/src/main/kotlin/dev/screensync/screensync/`.
+- `tool/`: `install_mac.sh` (build and install the Mac app) and
+  `make_token.sh` (create the token once).
+- `designs/`: screenshots and the brief for a visual redesign.
+
+The app was first called "Screenshot Sync". Package names, bundle ids and
+file names still say `screensync`. That is on purpose: see rule 4.
+
+## Commands
+
+```sh
+tool/make_token.sh                      # once: writes protocol/lib/token.dart
+(cd protocol && dart test)
+(cd receiver && dart test)
+(cd app && flutter test)
+(cd app && flutter analyze)             # must be clean; also `dart analyze` in protocol/ and receiver/
+tool/install_mac.sh                     # build + install the Mac app into /Applications
+(cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+All three test suites pass and all three analyzers are clean at every
+commit. Keep it so. As of 2026-11-30: protocol 15 tests, receiver 79,
+app 395.
+
+## Rules
+
+Each of these exists because breaking it cost something once, or would cost
+the owner data.
+
+1. **The token and the codes are secrets.** `protocol/lib/token.dart` is
+   git-ignored: never commit it, print it, log it or paste it. The same for
+   any `Authorization` header and for a real user's six-digit code. A script
+   that needs the token reads it inside the script and prints only status
+   codes.
+2. **The repository is public.** Nothing personal goes into commits,
+   documents or pictures: no real device names, serial numbers, network
+   addresses, home folder paths, email addresses, codes. Screenshots use the
+   sample names "MacBook Pro" and "Pixel 8" and the sample code `483 920`.
+3. **Update the phone only with `adb install -r`.** Never `flutter install`,
+   never uninstall: both wipe the phone's name, id, code and its lists of
+   what was synced, and the next Sync sends every screenshot again.
+4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
+   id `dev.screensync.screensync`, service type `_screensync._tcp`, port
+   `8765`, the package names. Changing one loses granted permissions,
+   settings or Sync memory, or cuts installed devices off from each other.
+5. **A change to what travels between devices breaks installed devices.**
+   There is no version negotiation. Every device must then be updated
+   together. Tell the owner before, and do not update one device alone.
+6. **Do not touch the owner's live settings or files while testing.** Test
+   the Mac app as a second copy with a temporary home folder, and the phone
+   app on the emulator (`docs/lessons.md` has both recipes). Put back
+   anything you changed. Look in the owner's folders only for an exact file
+   you need.
+7. **Every text a user sees lives in `app/lib/src/l10n.dart`, in English,
+   Russian and Serbian (Latin script).** No text in widgets or controllers.
+   Russian and Serbian run up to twice as long: check that layouts hold.
+8. **Received files are never hidden and never replaced.** No hidden
+   folders for the user's files. A second file of the same name becomes
+   `name (2).ext`. Sync is the one exception: a screenshot synced again
+   replaces its copy.
+9. **Test first.** Dart code gets a failing test before the code. Swift and
+   Kotlin have no tests: they are checked by running the real app, and the
+   report says what was seen and what was not.
+10. **Say what was not checked.** A report lists what was observed on which
+    device (emulator, real phone, real Mac) and what nobody has seen yet.
+    Unverified things then go into `docs/open-items.md`.
+11. **Do not push or merge unless the owner asks.** Commit messages say what
+    changed for the user, in plain words.
+12. **Deleting needs care.** Delete with plain commands on literal paths.
+    If a safety check refuses a deletion, leave it and tell the owner.
+
+## Things that bite first
+
+The full list is in `docs/lessons.md`. These five cost the most time:
+
+- **A VPN on a device hides the others.** "Not found" with everything
+  running is most often a VPN sending home-network traffic into its tunnel.
+- **A new Mac build makes macOS ask again** about the Documents folder (the
+  signature changed). Until it is answered, saving waits.
+- **An unanswered notification banner on the Mac counts as "no"** and is
+  remembered. The window shows a hint; the fix is in System Settings.
+- **An APK built on another computer cannot update an installed app**: the
+  release build is signed with that computer's debug key. And another
+  computer has no `token.dart`: copy it by hand, or its builds will not talk
+  to the existing devices.
+- **zsh does not split `$VAR` into words.** `$ADB $DEVICE shell …` fails.
+  Use a shell function or `ANDROID_SERIAL`.
+
+## Keeping this alive
+
+When you learn something that the next person would otherwise have to find
+out again, write it down in the same change:
+
+- a decision and its reason → `docs/decisions.md`
+- a trap and its way out → `docs/lessons.md`
+- something left unbuilt, unverified or imperfect → `docs/open-items.md`
+- a change in how the parts fit → `docs/how-it-works.md`
+- a change a user sees → `README.md`, and `designs/` if a screen changed
+
+Working notes made during a task (plans, progress ledgers under
+`.superpowers/`) are not in git. What matters from them must end up in the
+files above before the task is called done.

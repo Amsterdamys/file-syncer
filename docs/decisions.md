@@ -1,0 +1,179 @@
+# Decisions, and why
+
+What was decided while File Syncer was built, with the reason and with what
+it costs if the decision turns out wrong. Read this before changing how the
+app behaves: most "obvious improvements" were considered already.
+
+Two kinds of entries:
+
+- **Owner's rule**: the owner said so. Do not change without asking them.
+- **Builder's call**: made while building, for the reason given. The owner
+  was told but did not always confirm. Open to change with a good reason.
+
+The original designs and plans are in `docs/superpowers/`. Where they and
+this page disagree, this page is newer.
+
+## What the app is
+
+- **Owner's rule: a personal tool for one's own devices, no internet, no
+  accounts, no cloud.** Devices talk directly over the home Wi-Fi.
+- **Owner's rule: every device is equal.** Each one sends and receives. The
+  phone-to-Mac direction came first; the rest followed on 2026-11-29.
+- **Owner's rule: our own app, not an existing one.** LocalSend was offered
+  and declined; the owner wants an app shaped to their own use.
+- **Owner's rule: Sync is a button, not a background job.** Continuous
+  syncing was dropped early. The user taps Sync when they want it.
+- **Owner's rule: Bluetooth is left out for now** (2026-11-29). It would
+  need separate code for each system and is 50 to 100 times slower than
+  Wi-Fi. The code keeps finding, announcing and sending behind small
+  interfaces so another transport could be added.
+- **Builder's call: one Flutter project for all systems.** One screen and
+  one logic, built once; each system adds only its own small native part.
+  Cost: Windows still needs its own native part and a build machine.
+- **Owner's rule: the name is "File Syncer"**, and the icon is a phone in
+  front of a computer screen in indigo, violet and pink (picked from four
+  candidates). Only the visible name changed; identifiers stayed, so
+  permissions, settings and Sync memory were kept.
+
+## Sync
+
+- **Owner's rule: a screenshot that was sent is never sent again** to that
+  device. An edited screenshot that keeps its name stays unsent. Deleting
+  the copy on the receiving side does not bring it back.
+- **Builder's call: Sync memory is per device.** One list of sent names for
+  every device synced to. With no device chosen, every screenshot counts as
+  not synced.
+- **Builder's call: a screenshot synced again replaces its copy.** It can
+  only happen after the phone's memory was lost (a reinstall). Cost:
+  something the user changed in the copy is overwritten.
+- **Builder's call: a file younger than 2 seconds waits** for the next
+  Sync, so a half-written screenshot is not sent.
+
+## Sending and receiving
+
+- **Owner's rule: no hidden folders for the user's files.** The first
+  folder name is `phone-screenshots` under Documents; the phone saves to
+  `Download/File Syncer`.
+- **Owner's rule: a received text is shown, not saved and not copied.** A
+  window offers Copy, Save as file and Close. Built so: a text travels like
+  a file but is kept in memory, at most 1 MB, shown one at a time, and never
+  asked about even with "Ask me first" on.
+- **Owner's rule: the Mac window can be resized**, and there is a setting
+  for what happens after files are saved: just a notification, or Finder
+  opening with the files selected. Builder's call: the notification is
+  shown in both cases.
+- **Builder's call: a device asks before it sends.** The receiver answers
+  with a state (accepted, asking, declined, busy…) before any file moves.
+  This is what makes "Ask me first", clear error messages and short time
+  limits possible. It replaced a first version that just uploaded.
+- **Builder's call: one open request per receiver.** A second sender is
+  told "busy". Cost: two people cannot send to one device at the same
+  moment.
+- **Builder's call: a failed Copy shows the text again** instead of closing
+  the window, or the text would be lost.
+- **Builder's call: a text that could not be sent stays in the Send text
+  box** for the next try.
+- **Builder's call: the chosen device is remembered with its last
+  address,** and that address is tried when the announcement is not seen.
+  Every answer names the answering device, so an old address that now
+  belongs to something else is noticed.
+- **Builder's call: on the phone, received files are handed to Android's
+  media index,** or a received photo would not show in the gallery.
+- **Builder's call: the phone keeps its screen on while a transfer or a
+  question is open,** shared between sending and receiving.
+
+## Words on the screen
+
+- **Owner's rule: "not found" explains itself.** The status says what to
+  check: same Wi-Fi, app open there. With a VPN interface present it says
+  that a VPN may be hiding the device.
+- **Owner's rule: English, Russian and Serbian; the system's language by
+  default.** Builder's calls: Serbian in Latin script only; a Language
+  choice in the settings; all texts in one Dart table (controllers build
+  status lines and have no widget context); a sent text file is named in
+  the sender's language; macOS's own permission sentences stay English.
+- **Builder's call: one status line for both directions,** up to 6 lines
+  tall on the Mac, with the settings above it scrolling to make room.
+- **Builder's call: a hint in red when notifications are off on the Mac.**
+  An unanswered permission banner silently counts as "denied", and without
+  the hint the user would never learn why nothing is announced.
+- **Builder's call: device names are at most 30 characters,** start as the
+  system's name, and can be changed in the app.
+
+## The phone in the background
+
+- **Owner's rule (2026-11-29): the phone receives without the app being
+  opened.**
+- **Builder's call: an Android foreground service keeps one Flutter engine
+  alive.** It is the only way the existing Dart receiver keeps running with
+  the app swiped away. Cost if wrong: the receiver would have to be
+  rewritten in Kotlin.
+- **Builder's call: a switch, "Receive while File Syncer is closed", on by
+  default,** also after an update. Android then shows a permanent
+  notification. With the switch off the phone receives only on screen.
+- **Builder's call: it starts by itself** after a restart of the phone and
+  after an app update.
+- **Builder's call: what arrives while the app is away is a notification.**
+  A question carries Decline and Save. A text's words are not in its
+  notification, because a notification can be read by anyone holding the
+  phone.
+- **Builder's call: battery first.** No permanent wake lock and no
+  multicast lock. Cost: a sleeping phone may not answer a search until its
+  address is known; the fix would be a multicast lock in the service.
+
+## Separate people on one Wi-Fi
+
+- **Owner's rule (2026-11-29): a six-digit code separates people.** "They
+  just want to see their own devices." Six digits, because only a few
+  people share a network.
+- **Builder's call: the code is permanent and typed once per device,** not
+  a one-time pairing code behind a longer key. It tells people apart; it is
+  not a lock (see Security).
+- **Builder's call: strict separation.** A device with another code is not
+  listed and is refused. People who want to send to each other use the same
+  code. A second list, "other people nearby", was offered and not taken up.
+- **Builder's call: the build's token is mixed into everything.** The
+  announced tag and the request's bearer are hashes of token and code, so
+  neither travels as it is, and someone without the build gets nowhere by
+  guessing codes.
+- **Builder's call: a new device asks at first launch** (Create a new code
+  / I have a code) and shows nothing else until answered.
+- **Builder's call: devices set up before codes take the same code
+  silently,** so the owner's devices stayed joined after the update. Cost:
+  people who already shared one build start with the same code until one
+  changes it.
+- **Builder's call: no compatibility with the version before codes.** An
+  updated device neither sees nor accepts one that is not updated.
+- **Builder's call: the chosen "Send to" device is kept when the code
+  changes.** It shows as not found until another is picked.
+
+## Security
+
+What the design protects against, stated plainly:
+
+- **The model is "my own devices on my own Wi-Fi".** Traffic is plain HTTP,
+  not encrypted. Someone already on the same Wi-Fi who records the traffic
+  can read what is sent, and could reuse a recorded request's bearer.
+  HTTPS was a non-goal from the first design.
+- **The token is inside every app of a build.** Anyone who has the app file
+  can take it out. One build is therefore one circle of trust: give it only
+  to people you trust.
+- **A six-digit code is not a secret.** Someone who has the build can try
+  all million codes.
+- **The token is compared in the ordinary way,** not in constant time:
+  impractical to exploit against a 256-bit value on a home network.
+- **The phone's release build is signed with the build machine's debug
+  key.** Fine for an app installed by cable. Cost: a build from another
+  machine cannot update the installed app.
+- **`404` is answered before `401`.** Route names are not secret.
+
+## Process
+
+- **Tests first** for all Dart code; native code is checked by real runs.
+- **Small direct requests from the owner are built straight away,** without
+  a design document, when the change can be stated fully in a few lines.
+  Larger ones got a design and a plan first (`docs/superpowers/`).
+- **Screenshots for `designs/` use sample names and a sample code,** taken
+  on the emulator and on a second Mac copy with a temporary home folder.
+- **Everything was built on the branch `first-version`** and merged to
+  `main` on 2026-11-30.
