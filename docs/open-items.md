@@ -33,8 +33,6 @@ the system-specific parts to add. Nothing of it is built. What it needs:
 - **Sending past a VPN.** The app could bind its connections to the Wi-Fi
   on Android so that a VPN does not hide the other devices. It needs native
   code and works only if the VPN allows it. Offered, not asked for.
-- **A licence.** See the README: the project's licence is the owner's
-  choice.
 
 ## Never seen working by anyone
 

@@ -102,7 +102,10 @@ the owner data.
     device (emulator, real phone, real Mac) and what nobody has seen yet.
     Unverified things then go into `docs/open-items.md`.
 11. **Do not push or merge unless the owner asks.** Commit messages say what
-    changed for the user, in plain words.
+    changed for the user, in plain words. Commits use the GitHub "noreply"
+    address set in this repository's git settings; check `git config
+    user.email` before the first commit on a new computer, and never
+    commit with a personal address.
 12. **Deleting needs care.** Delete with plain commands on literal paths.
     If a safety check refuses a deletion, leave it and tell the owner.
 

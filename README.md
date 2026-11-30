@@ -294,3 +294,7 @@ tool/make_token.sh
 
 The apps were called "Screenshot Sync" at first; file and package names
 inside the project still say `screensync`.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it, share it.

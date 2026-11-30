@@ -177,3 +177,7 @@ What the design protects against, stated plainly:
   on the emulator and on a second Mac copy with a temporary home folder.
 - **Everything was built on the branch `first-version`** and merged to
   `main` on 2026-11-30.
+- **Owner's rule (2026-11-30): the project is public on GitHub under the
+  MIT licence,** and commits carry GitHub's private "noreply" address, not
+  a personal one. The history was rewritten once, before the first push,
+  to make that so.
