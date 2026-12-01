@@ -1,5 +1,24 @@
 import 'l10n.dart';
 
+/// What kind of thing the status says, which decides its sign and colour.
+enum Tone {
+  /// Nothing is going on, and nothing has happened yet.
+  ready,
+
+  /// The last thing that happened went well.
+  done,
+
+  /// Files or a text are on their way out, or in.
+  sending,
+  receiving,
+
+  /// Something is wrong, or the last send did not go through.
+  warn,
+
+  /// Something the user should do first.
+  hint,
+}
+
 /// The one status line of a device, which serves both directions, in the
 /// language [s]: a [problem] that needs fixing, else what is being sent
 /// ([sending]), else what is arriving ([receiving]), else whichever is newer

@@ -1,0 +1,460 @@
+import 'package:flutter/material.dart';
+
+import 'design.dart';
+import 'sheets.dart';
+import 'symbols.dart';
+import 'text.dart';
+
+/// Whether there is little height to work with: a phone held sideways, or
+/// one with its keyboard up.
+bool isShort(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return media.size.height - media.viewInsets.bottom < 490;
+}
+
+/// The dark panel that says where things are sent, and opens the list of
+/// devices on a tap. [name] is the chosen device's name, or the invitation
+/// to choose one when nothing is [chosen]. Without [onTap] it only shows.
+class TargetPanel extends StatelessWidget {
+  const TargetPanel({
+    super.key,
+    required this.label,
+    required this.name,
+    required this.chosen,
+    required this.onTap,
+  });
+
+  final String label;
+  final String name;
+  final bool chosen;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final radius = BorderRadius.circular(phone ? 18 : 15);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: '$label, $name',
+      child: Material(
+        color: p.night,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final width = box.maxWidth;
+                // As in the design: a share of the screen's width, within
+                // limits.
+                final nameSize = phone
+                    ? ((width + 44) * 0.076).clamp(25.0, 31.0)
+                    : (width * 0.055).clamp(22.0, 31.0);
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: phone ? 160 : 109,
+                    minWidth: width,
+                  ),
+                  child: Stack(
+                    alignment: phone
+                        ? Alignment.bottomLeft
+                        : Alignment.centerLeft,
+                    children: [
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        right: 0,
+                        width: width * (phone ? 0.45 : 0.46),
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (rect) => LinearGradient(
+                            colors: const [Color(0x00000000), Color(0xFF000000)],
+                            stops: [0, phone ? 0.32 : 0.26],
+                          ).createShader(rect),
+                          child: Image.asset(
+                            kRouteAsset,
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: phone
+                            ? const EdgeInsets.all(22)
+                            : const EdgeInsets.symmetric(
+                                horizontal: 22,
+                                vertical: 19,
+                              ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: width * (phone ? 0.76 : 0.73),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (phone) ...[
+                                    SymbolIcon(
+                                      chosen ? Symbol.laptop : Symbol.search,
+                                      size: 17,
+                                      color: p.orange,
+                                    ),
+                                    const SizedBox(width: 7),
+                                  ],
+                                  Flexible(
+                                    child: Kicker(
+                                      label,
+                                      color: phone
+                                          ? p.onNight
+                                          : const Color(0xFFFFD2B6),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: phone ? 10 : 7),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      style: TextStyle(
+                                        fontSize: nameSize,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: nameSize * -0.045,
+                                        height: 1.08,
+                                        color: p.onNight,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 9),
+                                  SymbolIcon(
+                                    Symbol.chevronDown,
+                                    size: 18,
+                                    color: phone
+                                        ? p.onNight
+                                        : const Color(0xFFD5D9E0),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of the things to send: "Send file", "Send text". A wide row with an
+/// arrow on a phone, a lower button on a computer. Without [onTap] it is
+/// off.
+class ActionTile extends StatelessWidget {
+  const ActionTile({
+    super.key,
+    required this.symbol,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Symbol symbol;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final small = phone && isShort(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(phone ? 15 : 9),
+      side: BorderSide(color: p.line),
+    );
+    final Widget content;
+    if (phone) {
+      final box = small ? 38.0 : 46.0;
+      content = Padding(
+        padding: small
+            ? const EdgeInsets.symmetric(horizontal: 13, vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: box,
+              height: box,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.tint,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SymbolIcon(symbol, size: 25, color: p.accent),
+            ),
+            SizedBox(width: small ? 10 : 15),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: small ? 17 : 19,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.6,
+                  height: 1.2,
+                  color: p.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SymbolIcon(Symbol.arrowRight, size: 18, color: p.muted),
+          ],
+        ),
+      );
+    } else {
+      content = Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SymbolIcon(symbol, size: 19, color: p.accent),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  color: p.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: Opacity(
+        opacity: onTap == null ? (phone ? 0.55 : 0.48) : 1,
+        child: Material(
+          color: p.surface,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: p.accent.withValues(alpha: 0.08),
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: phone ? (small ? 61 : 84) : 45,
+                ),
+                child: Center(child: content),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How things stand, with a sign for the kind of news: at the bottom of
+/// the phone's screen under a small heading ([label]), and as the foot of a
+/// computer's window, where a [warning] can stand under it.
+class StatusView extends StatelessWidget {
+  const StatusView({
+    super.key,
+    required this.line,
+    required this.tone,
+    required this.label,
+    this.warning,
+  });
+
+  final String line;
+  final Tone tone;
+  final String label;
+  final String? warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final color = switch (tone) {
+      Tone.warn => p.danger,
+      Tone.sending || Tone.receiving => phone ? p.accent : p.good,
+      Tone.ready || Tone.done || Tone.hint => p.good,
+    };
+    final sign = switch (tone) {
+      Tone.warn => Symbol.alert,
+      Tone.hint => Symbol.info,
+      Tone.sending => phone ? Symbol.clock : Symbol.upload,
+      Tone.receiving => phone ? Symbol.clock : Symbol.download,
+      Tone.done => Symbol.check,
+      Tone.ready => phone ? Symbol.check : Symbol.wifi,
+    };
+    final Widget view;
+    if (phone) {
+      view = Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.line)),
+        ),
+        padding: const EdgeInsets.only(top: 16, bottom: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: tone == Tone.sending || tone == Tone.receiving
+                    ? p.tint
+                    : p.wash(color),
+              ),
+              child: SymbolIcon(sign, size: 16, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Kicker(label, size: 9),
+                  const SizedBox(height: 3),
+                  Text(
+                    line,
+                    style: TextStyle(fontSize: 14, height: 1.45, color: p.ink),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      Widget row(Symbol sign, double size, Color signColor, String text) =>
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: SymbolIcon(sign, size: size, color: signColor),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: identical(text, warning) ? p.danger : p.ink,
+                  ),
+                ),
+              ),
+            ],
+          );
+      view = Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border(top: BorderSide(color: p.line)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 11),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            row(sign, 16, color, line),
+            if (warning case final warning?) ...[
+              const SizedBox(height: 6),
+              row(Symbol.bell, 14, p.danger, warning),
+            ],
+          ],
+        ),
+      );
+    }
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: [label, line, ?warning].join('. '),
+      child: ExcludeSemantics(child: view),
+    );
+  }
+}
+
+/// The top of a phone's page: the app's mark and name with something at
+/// the end ([trailing]), or, with a [title], the way back and that title.
+class Masthead extends StatelessWidget {
+  const Masthead({
+    super.key,
+    this.title,
+    this.trailing,
+    this.backLabel,
+    this.onBack,
+  });
+
+  final String? title;
+  final Widget? trailing;
+  final String? backLabel;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final short = isShort(context);
+    final name = TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.2,
+      height: 1.12,
+      color: p.ink,
+    );
+    return Container(
+      constraints: BoxConstraints(minHeight: short ? 48 : 72),
+      padding: short
+          ? const EdgeInsets.only(top: 3, bottom: 5)
+          : const EdgeInsets.only(top: 15, bottom: 17),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.line)),
+      ),
+      child: Row(
+        children: [
+          if (title case final title?) ...[
+            if (onBack != null) ...[
+              IconAction(
+                symbol: Symbol.arrowLeft,
+                label: backLabel ?? '',
+                onPressed: onBack,
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: name),
+              ),
+            ),
+          ] else ...[
+            BrandMark(size: 32, color: p.ink),
+            const SizedBox(width: 9),
+            Expanded(child: Text('File Syncer', style: name)),
+          ],
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
