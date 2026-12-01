@@ -133,31 +133,22 @@ class TargetPanel extends StatelessWidget {
                                 ],
                               ),
                               SizedBox(height: phone ? 10 : 7),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      name,
-                                      textScaler: headingScaler(context),
-                                      style: TextStyle(
-                                        fontSize: nameSize,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: nameSize * -0.045,
-                                        height: 1.08,
-                                        color: p.onNight,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 9),
-                                  SymbolIcon(
-                                    Symbol.chevronDown,
-                                    size: 18,
-                                    color: phone
-                                        ? p.onNight
-                                        : const Color(0xFFD5D9E0),
-                                  ),
-                                ],
+                              _NameWithArrow(
+                                name: name,
+                                style: TextStyle(
+                                  fontSize: nameSize,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: nameSize * -0.045,
+                                  height: 1.08,
+                                  color: p.onNight,
+                                ),
+                                arrow: SymbolIcon(
+                                  Symbol.chevronDown,
+                                  size: 18,
+                                  color: phone
+                                      ? p.onNight
+                                      : const Color(0xFFD5D9E0),
+                                ),
                               ),
                             ],
                           ),
@@ -171,6 +162,64 @@ class TargetPanel extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A name with a small [arrow] right behind its last word. A name that
+/// takes several lines keeps the arrow on the last one, where a reader
+/// arrives, not somewhere beside the block.
+class _NameWithArrow extends StatelessWidget {
+  const _NameWithArrow({
+    required this.name,
+    required this.style,
+    required this.arrow,
+  });
+
+  final String name;
+  final TextStyle style;
+  final SymbolIcon arrow;
+
+  static const double _gap = 9;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = headingScaler(context);
+    final room = _gap + arrow.size;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Every line leaves room for the arrow, so it fits behind any of
+        // them. Measured the way the words below are laid out.
+        final width = (box.maxWidth - room).clamp(0.0, double.infinity);
+        final measure = TextPainter(
+          text: TextSpan(
+            text: name,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          locale: Localizations.maybeLocaleOf(context),
+        )..layout(maxWidth: width);
+        final end = measure.getOffsetForCaret(
+          TextPosition(offset: name.length),
+          Rect.zero,
+        );
+        final line = measure.preferredLineHeight;
+        measure.dispose();
+        return Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.only(right: room),
+              child: Text(name, style: style, textScaler: scaler),
+            ),
+            Positioned(
+              left: end.dx + _gap,
+              top: end.dy + (line - arrow.size) / 2,
+              child: arrow,
+            ),
+          ],
+        );
+      },
     );
   }
 }

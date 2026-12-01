@@ -154,6 +154,50 @@ void main() {
       });
     }
 
+    for (final phone in [true, false]) {
+      testWidgets('the little arrow stands right after the name\'s last '
+          'word, also when the name takes several lines (phone: $phone)', (
+        tester,
+      ) async {
+        size(tester, phone ? const Size(360, 720) : const Size(460, 720));
+        Rect arrow() => tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is SymbolIcon && w.symbol == Symbol.chevronDown,
+          ),
+        );
+        Future<void> show(String name) => tester.pumpWidget(
+          on(
+            phone: phone,
+            child: TargetPanel(
+              label: 'Send to',
+              name: name,
+              chosen: true,
+              onTap: () {},
+            ),
+          ),
+        );
+
+        await show('Pixel 8');
+        var name = tester.getRect(find.text('Pixel 8'));
+        // 9 behind the last letter; the box of the words is rounded up to
+        // whole points, so it may end a little after it.
+        expect(arrow().left - name.right, inInclusiveRange(8, 9));
+        expect(arrow().center.dy, closeTo(name.center.dy, 0.01));
+        final line = name.height;
+
+        // Several lines, the last much shorter than the longest.
+        const long = 'Living room MacBook Pro X';
+        await show(long);
+        expect(tester.takeException(), isNull);
+        name = tester.getRect(find.text(long));
+        expect(name.height, greaterThan(line * 1.5), reason: 'wraps');
+        // On the last line, not in the middle of the block...
+        expect(arrow().center.dy, closeTo(name.bottom - line / 2, 0.01));
+        // ...and behind its last word, not at the end of the longest line.
+        expect(arrow().right, lessThan(name.right - 20));
+      });
+    }
+
     testWidgets('on a computer it is lower', (tester) async {
       size(tester, const Size(460, 760));
       await tester.pumpWidget(
