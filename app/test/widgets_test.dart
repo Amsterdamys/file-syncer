@@ -472,6 +472,9 @@ void main() {
           style.systemNavigationBarColor,
           (dark ? Palette.dark : Palette.light).paper,
         );
+        // No veil of the system's behind the three buttons: the page's
+        // own colour is there.
+        expect(style.systemNavigationBarContrastEnforced, isFalse);
       }
     });
   });

@@ -4,11 +4,37 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-01. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The redesign: seen on the emulator, not on the real devices
+## The redesign: installed, hardly tried on the real devices
 
 The [approved design](../designs/redesign/GUIDE.md) was built into both
-apps on 2026-12-01, on the branch `redesign`. **No real phone and no Mac
-runs it yet.**
+apps on 2026-12-01, on the branch `redesign`. The same evening it was
+installed on the owner's Mac (`tool/install_mac.sh`) and on the HONOR
+phone (`adb install -r`, over wireless debugging).
+
+Seen on the real devices:
+
+- The phone kept its name, code and chosen device through the update and
+  shows the new main screen; the page's colour runs under the three
+  navigation buttons.
+- The Mac app started, listens and announces. Both devices announce the
+  same code tag, and the phone accepts a status request made with the
+  Mac's code.
+- The owner looked at it and said "looks good", without saying what was
+  tried.
+
+Not seen on the real devices: **a file or a text travelling between them
+in the new build**, the Mac's window and pop-ups by anyone but the owner,
+and everything in the lists below.
+
+- **The owner's Xiaomi phone was not updated.** If it still has the old
+  app, its Sync is refused by the Mac now (it will say "not found").
+  Sending files and texts from it should still work: that part of the
+  wire did not change. Update it with `adb install -r` when it is at
+  hand.
+- **The app did not start by itself on the HONOR phone after the
+  update;** it was opened by hand. Until then nothing was listening.
+- The Mac was built one commit before the phone; that commit changes
+  only Android's navigation bar.
 
 Seen on an Android emulator (Android 15, 1080 × 2400, the release build):
 
@@ -40,10 +66,10 @@ Seen only in tests and in pictures painted by Flutter on the build Mac
   `Shell.swift`: three languages, light and dark, a long name, a long
   text, clicks, and that Return and Space do nothing.
 
-Not seen by anyone:
+Not checked by the builder:
 
-- **The Mac app running.** A test copy cannot run beside the installed
-  app (`docs/lessons.md`, macOS). So: the system's own font (the pictures
+- **The Mac app's window.** It runs on the owner's Mac, but nobody
+  compared it with the design there: the system's own font (the pictures
   use the test font, and the code's "Menlo" was painted as blocks), real
   shadows, the scroll bar, resizing the window, the native title bar above
   the content, the new Dock and menu bar icons.
@@ -51,8 +77,6 @@ Not seen by anyone:
   another desktop, dragged, clicked while another app is in front, and ⌘C
   on selected text in the text panel.
 - TalkBack and VoiceOver, the notch, the phone held sideways on a device.
-- **A real phone and the real Mac talking to each other** in the new
-  build.
 
 Known and left:
 

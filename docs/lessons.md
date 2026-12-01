@@ -239,6 +239,11 @@ account and key stay out of this repository.
 - **A row that a lazy list has not built cannot be scrolled to in a test**
   (`ensureVisible`: "No element"). The phone's settings build all their
   rows at once; the page is short.
+- **Newer Androids draw the app behind the navigation bar and ignore the
+  colour asked for it.** With three buttons instead of the gesture bar
+  they lay a pale veil over the page there: a white strip under a cream
+  page. `systemNavigationBarContrastEnforced: false` takes it away. The
+  emulator did not show it (it has the gesture bar); the real phone did.
 - **Without an `AppBar` nobody tells Android which colour its clock and
   icons should have.** They stayed light over the new light background: a
   test saw it before a device did. `LocalizedApp` now sets the colours of

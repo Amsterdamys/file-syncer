@@ -1085,6 +1085,10 @@ class LocalizedApp extends StatelessWidget {
               statusBarBrightness: dark ? Brightness.dark : Brightness.light,
               systemNavigationBarColor: Palette.of(context).paper,
               systemNavigationBarIconBrightness: signs,
+              // Newer Androids draw the app behind the bar and ignore the
+              // colour; with three buttons they would lay a pale veil
+              // over the page instead.
+              systemNavigationBarContrastEnforced: false,
             ),
             child: child!,
           );
