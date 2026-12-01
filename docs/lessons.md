@@ -227,10 +227,17 @@ account and key stay out of this repository.
   Quote the pattern.
 - **A multi-file edit script that stops halfway leaves half the edits.**
   After a failed script, check every file it was meant to change.
+- **With several agents in one checkout, whatever is staged goes into the
+  next commit, whoever makes it.** `git rm` stages at once: six files
+  removed for one task ended up in another task's commit, which then does
+  not build on its own. Stage nothing ahead of time. Remove files with
+  plain `rm`, `git add` a new file only right before the commit, and name
+  the paths in the commit itself, which leaves out whatever else is
+  staged: `git commit -m "…" -- path1 path2`.
 - **A scripted tap right after starting the app can be lost.** Wait until
   the screen's content is there, then tap. When matching the screen's
-  content, match the exact attribute (`content-desc="Sync"`), not a word
-  that also appears in the title.
+  content, match the exact attribute (`content-desc="Send text…"`), not a
+  word that also appears in the title.
 - **There is no `am task remove`.** Swipe the app away through the recents
   screen.
 
@@ -257,8 +264,8 @@ as a new device with a new random code and shows the first-launch choice.
 
 Use an Android emulator (API 35 was used). Install a debug or release
 build, grant all-files access with the `appops` line above, and put a test
-picture into `/sdcard/DCIM/Screenshots`. Uninstall the app and remove the
-test files afterwards. Things the emulator showed correctly: discovery,
+picture onto it to send. Uninstall the app and remove the test files
+afterwards. Things the emulator showed correctly: discovery,
 sending both ways, questions, notifications, background receiving, a
 restart, forced Doze.
 

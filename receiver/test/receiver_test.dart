@@ -359,11 +359,22 @@ void main() {
       expect(destFile('a.jpg').readAsBytesSync(), [1, 2, 3]);
     });
 
-    test('overwrites a file with the same name', () async {
-      await put('/upload/a.jpg', [1, 2, 3]);
-      final res = await put('/upload/a.jpg', [4, 5]);
+    test('never overwrites: a second file of the same name is saved as '
+        'a (2).jpg, with its own date', () async {
+      await put('/upload/a.jpg', [1, 2, 3], takenAt: 1700000000000);
+      final res = await put('/upload/a.jpg', [4, 5], takenAt: 1700000100000);
       expect(res, (200, 'saved'));
-      expect(destFile('a.jpg').readAsBytesSync(), [4, 5]);
+      expect(destFile('a.jpg').readAsBytesSync(), [1, 2, 3]);
+      expect(destFile('a (2).jpg').readAsBytesSync(), [4, 5]);
+      expect(
+        destFile('a.jpg').lastModifiedSync().millisecondsSinceEpoch,
+        1700000000000,
+      );
+      expect(
+        destFile('a (2).jpg').lastModifiedSync().millisecondsSinceEpoch,
+        1700000100000,
+      );
+      expect(dest.listSync().length, 2);
     });
 
     test('saves without x-taken-at', () async {

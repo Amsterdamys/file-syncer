@@ -76,12 +76,12 @@ the owner data.
    addresses, home folder paths, email addresses, codes. Screenshots use the
    sample names "MacBook Pro" and "Pixel 8" and the sample code `483 920`.
 3. **Update the phone only with `adb install -r`.** Never `flutter install`,
-   never uninstall: both wipe the phone's name, id, code and its lists of
-   what was synced, and the next Sync sends every screenshot again.
+   never uninstall: both wipe the phone's name, id, code and settings, and
+   it must be set up again as a new device.
 4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
    id `dev.screensync.screensync`, service type `_screensync._tcp`, port
-   `8765`, the package names. Changing one loses granted permissions,
-   settings or Sync memory, or cuts installed devices off from each other.
+   `8765`, the package names. Changing one loses granted permissions or
+   settings, or cuts installed devices off from each other.
 5. **A change to what travels between devices breaks installed devices.**
    There is no version negotiation. Every device must then be updated
    together. Tell the owner before, and do not update one device alone.
@@ -95,8 +95,7 @@ the owner data.
    Russian and Serbian run up to twice as long: check that layouts hold.
 8. **Received files are never hidden and never replaced.** No hidden
    folders for the user's files. A second file of the same name becomes
-   `name (2).ext`. Sync is the one exception: a screenshot synced again
-   replaces its copy.
+   `name (2).ext`.
 9. **Test first.** Dart code gets a failing test before the code. Swift and
    Kotlin have no tests: they are checked by running the real app, and the
    report says what was seen and what was not.

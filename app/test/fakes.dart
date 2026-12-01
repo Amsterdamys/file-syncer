@@ -300,7 +300,7 @@ class Phone {
   Future<Map<String, dynamic>> offer(
     int count,
     int bytes, {
-    String kind = 'sync',
+    String kind = 'files',
     Map<String, String> from = const {'id': 'p1', 'name': 'Phone'},
   }) async => jsonDecode(
     (await _send(
@@ -509,7 +509,6 @@ class FakeSend extends SendController {
   bool busySending = false;
   String? sendingLine;
   (String, DateTime)? last;
-  int? count;
 
   /// What a search "finds" when it is started.
   List<FoundDevice>? searchFinds;
@@ -542,9 +541,6 @@ class FakeSend extends SendController {
   @override
   (String, DateTime)? get lastSent => last;
 
-  @override
-  int? get notSynced => count;
-
   /// Changes what the controller reports and tells the screen.
   void set({
     List<FoundDevice>? devices,
@@ -552,14 +548,12 @@ class FakeSend extends SendController {
     bool? running,
     String? sending,
     (String, DateTime)? lastSent,
-    int? notSynced,
   }) {
     found = devices ?? found;
     busySearching = searching ?? busySearching;
     busySending = running ?? busySending;
     sendingLine = sending;
     last = lastSent ?? last;
-    count = notSynced ?? count;
     notifyListeners();
   }
 
@@ -594,10 +588,4 @@ class FakeSend extends SendController {
     calls.add('sendText');
     sentText = text;
   }
-
-  @override
-  Future<void> sync() async => calls.add('sync');
-
-  @override
-  Future<void> recount() async => calls.add('recount');
 }

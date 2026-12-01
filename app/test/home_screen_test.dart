@@ -59,7 +59,7 @@ void main() {
         folder: '/storage/emulated/0/Download/File Syncer',
         target: mac,
       );
-    send = FakeSend(app)..count = 4;
+    send = FakeSend(app);
     access = true;
     asked = 0;
   });
@@ -73,8 +73,6 @@ void main() {
       'Send to',
       "Eugene's MacBook Pro",
       'Send files…',
-      'Screenshots folder',
-      '4 not synced',
       'Sent 4',
     ];
     var above = -1.0;
@@ -85,7 +83,6 @@ void main() {
       above = top;
     }
     expect(find.text('Send text…'), findsOneWidget);
-    expect(find.text('Sync'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -104,18 +101,10 @@ void main() {
         'overflows, upright or sideways', (tester) async {
       app.current = app.current.copyWith(language: code);
       final s = app.strings;
-      send.count = 325;
       send.last = (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30));
       await pump(tester);
       expect(tester.takeException(), isNull);
-      for (final label in [
-        s.sendTo,
-        s.sendFiles,
-        s.sendTextButton,
-        s.screenshotsFolder,
-        s.notSynced(325),
-        s.sync,
-      ]) {
+      for (final label in [s.sendTo, s.sendFiles, s.sendTextButton]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       // Each of the two send buttons keeps its label on one line.
@@ -155,20 +144,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('"Counting…" until counted; "1 not synced"', (tester) async {
-    send.count = null;
-    await pump(tester);
-    expect(find.text('Counting…'), findsOneWidget);
-    send.set(notSynced: 1);
-    await tester.pump();
-    expect(find.text('1 not synced'), findsOneWidget);
-  });
-
-  testWidgets('the three actions are off without a target', (tester) async {
+  testWidgets('the two actions are off without a target', (tester) async {
     app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
     await pump(tester);
     expect(find.text('Choose a device…'), findsOneWidget);
-    for (final label in ['Send files…', 'Send text…', 'Sync']) {
+    for (final label in ['Send files…', 'Send text…']) {
       expect(enabled(tester, label), isFalse, reason: label);
     }
   });
@@ -177,22 +157,15 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    for (final label in ['Send files…', 'Send text…', 'Sync']) {
+    for (final label in ['Send files…', 'Send text…']) {
       expect(enabled(tester, label), isTrue, reason: label);
     }
     send.set(running: true, sending: 'Sending 2 of 5…');
     await tester.pump();
-    for (final label in ['Send files…', 'Send text…', 'Sync']) {
+    for (final label in ['Send files…', 'Send text…']) {
       expect(enabled(tester, label), isFalse, reason: label);
     }
     expect(find.text('Sending 2 of 5…'), findsOneWidget);
-  });
-
-  testWidgets('Sync calls sync', (tester) async {
-    await pump(tester);
-    await tester.tap(find.text('Sync'));
-    await tester.pump();
-    expect(send.calls, contains('sync'));
   });
 
   testWidgets('Send files… sends what the picker returned', (tester) async {
@@ -249,12 +222,11 @@ void main() {
     access = false;
     await pump(tester);
     expect(find.text('Needs access to all files'), findsOneWidget);
-    expect(find.text('Sync'), findsNothing);
+    expect(find.text('Send files…'), findsNothing);
     await tester.tap(find.text('Allow file access'));
     await tester.pumpAndSettle();
     expect(asked, 1);
-    expect(find.text('Sync'), findsOneWidget);
-    expect(send.calls, contains('recount'));
+    expect(find.text('Send files…'), findsOneWidget);
   });
 
   testWidgets('a problem with receiving is shown in the status line', (
@@ -284,12 +256,12 @@ void main() {
     await tester.tap(find.text('Allow file access'));
     await tester.pumpAndSettle();
     expect(find.text('Create a new code'), findsOneWidget);
-    expect(find.text('Sync'), findsNothing);
+    expect(find.text('Send files…'), findsNothing);
     await tester.tap(find.text('Create a new code'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Sync'), findsOneWidget);
+    expect(find.text('Send files…'), findsOneWidget);
     expect(send.calls, contains('search'));
   });
 }

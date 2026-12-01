@@ -72,7 +72,6 @@ void main() {
         s.readyLast('3 files from S', 'today 14:09'),
         'Ready. Last received: 3 files from S, today 14:09',
       );
-      expect(s.notSynced(4), '4 not synced');
       expect(
         s.codeCreated('483 920'),
         'Your code is 483 920. Enter it on your other devices. It is always '
@@ -198,7 +197,6 @@ Map<String, String> phrases(Strings s) => {
   'macNotFindable': s.macNotFindable,
   'phoneNotFindable': s.phoneNotFindable,
   'notificationsOff': s.notificationsOff,
-  'nothingToSync': s.nothingToSync,
   'nothingToSend': s.nothingToSend,
   'textSent': s.textSent,
   'textNotSent': s.textNotSent,
@@ -241,9 +239,6 @@ Map<String, String> phrases(Strings s) => {
   'chooseFilesPrompt': s.chooseFilesPrompt,
   'chooseFilesMessage': s.chooseFilesMessage,
   'settings': s.settings,
-  'screenshotsFolder': s.screenshotsFolder,
-  'counting': s.counting,
-  'sync': s.sync,
   'needsAccess': s.needsAccess,
   'allowAccess': s.allowAccess,
   'phoneNote': s.phoneNote,
@@ -281,8 +276,6 @@ Map<String, String> phrases(Strings s) => {
   'looking': s.looking('X'),
   'waiting': s.waiting('X'),
   'sendingOf': s.sendingOf(2, 5),
-  'cantRead': s.cantRead('/p'),
-  'notSynced': s.notSynced(3),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
   'changeCode': s.changeCode,

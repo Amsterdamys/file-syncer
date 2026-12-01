@@ -5,7 +5,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/peer_client.dart';
-import 'package:screensync/src/scanner.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -87,13 +86,11 @@ void main() {
 
   late Directory tmp;
   late List<String> statuses;
-  late List<String> savedNames;
   late List<Uri> reached;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('send_runner_test');
     statuses = [];
-    savedNames = [];
     reached = [];
   });
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -127,7 +124,6 @@ void main() {
     kind: kind,
     target: to ?? target,
     onStatus: statuses.add,
-    onSaved: (f) async => savedNames.add(fileName(f)),
     onReached: (a) async => reached.add(a),
   );
 
@@ -147,7 +143,6 @@ void main() {
     expect(net.uploads, [(here, 'a.pdf', 'r1'), (here, 'b.pdf', 'r1')]);
     expect(net.doneCalls, [(here, 'r1')]);
     expect(reached, [here]);
-    expect(savedNames, ['a.pdf', 'b.pdf']);
     expect(statuses, [
       'Looking for Mac…',
       'Sending 1 of 2…',
@@ -192,7 +187,6 @@ void main() {
     expect(result.message(en), notFound);
     expect(net.uploads, isEmpty);
     expect(reached, isEmpty);
-    expect(savedNames, isEmpty);
   });
 
   test('the right device at the second address is used and reported with '
@@ -297,14 +291,17 @@ void main() {
     expect(result.message(en), notFound);
   });
 
-  test('"Sent 4, failed 1"; onSaved is called only for saved files', () async {
+  test('"Sent 4, failed 1": a file that failed doesn\'t stop the '
+      'others', () async {
     final net = FakeNet(
       offers: {before: yes},
       outcomes: [saved, saved, failed, saved, saved],
     );
     final result = await run(net, ['a', 'b', 'c', 'd', 'e']);
     expect(result.message(en), 'Sent 4, failed 1');
-    expect(savedNames, ['a', 'b', 'd', 'e']);
+    expect((result.sent, result.failed), (4, 1));
+    expect(net.uploads.map((u) => u.$2), ['a', 'b', 'c', 'd', 'e']);
+    expect(net.doneCalls, [(before, 'r1')]);
   });
 
   test('text: status "Sending text…", result "Text sent"', () async {
@@ -336,14 +333,15 @@ void main() {
     expect(result.message(en), 'Sent 2 of 5, stopped: connection lost');
     expect(net.uploads, hasLength(3));
     expect(net.doneCalls, [(before, 'r1')]);
-    expect(savedNames, ['a', 'b']);
+    expect((result.sent, result.failed), (2, 0));
   });
 
-  test('sync with no files → "Nothing to sync", nothing is called', () async {
+  test('no files → "Nothing to send", nothing is called', () async {
     final net = FakeNet(found: here, offers: {here: yes});
-    final result = await run(net, [], kind: OfferKind.sync);
-    expect(result.message(en), 'Nothing to sync');
+    final result = await run(net, []);
+    expect(result.message(en), 'Nothing to send');
     expect(net.finds, isEmpty);
+    expect(net.offerCalls, isEmpty);
     expect(statuses, isEmpty);
   });
 

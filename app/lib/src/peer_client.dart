@@ -4,7 +4,15 @@ import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
 
-import 'scanner.dart';
+/// The name [file] is sent under: the last part of its path. Both `/` and
+/// `\` end a folder's name, whatever device this runs on, so a Windows path
+/// gives the file's name too. A receiver refuses a name that has either.
+String fileName(File file) {
+  final path = file.path;
+  final slash = path.lastIndexOf('/');
+  final backslash = path.lastIndexOf(r'\');
+  return path.substring((slash > backslash ? slash : backslash) + 1);
+}
 
 enum UploadOutcome {
   /// The receiver confirmed the file is on disk.

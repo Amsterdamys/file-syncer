@@ -7,23 +7,19 @@ import 'package:screensync_protocol/protocol.dart';
 import 'controller.dart';
 import 'finder.dart';
 import 'l10n.dart';
-import 'scanner.dart';
 import 'send_runner.dart';
-import 'sent_lists.dart';
 import 'settings.dart';
 import 'shell.dart';
 
 /// The sending side of a device: which devices are around, which one is
-/// chosen, and the three things that can be sent to it (picked files, a
-/// text, and on the phone the screenshots it hasn't got yet).
+/// chosen, and the two things that can be sent to it (picked files and a
+/// text).
 class SendController extends ChangeNotifier {
   SendController({
     required this.app,
     required this.browse,
     required this.runner,
     required this.tempDir,
-    this.sentLists,
-    this.screenshots,
     this.now = DateTime.now,
     this.keepAwake,
     this.searchFor = const Duration(seconds: 3),
@@ -38,12 +34,6 @@ class SendController extends ChangeNotifier {
 
   /// Where a text waits as a file while it is being sent.
   final Directory tempDir;
-
-  /// The Sync memory per device; only the phone has one.
-  final SentLists? sentLists;
-
-  /// The folder Sync sends from; only the phone has one.
-  final Directory? screenshots;
   final DateTime Function() now;
 
   /// Keeps the screen on (`true`) while a send runs.
@@ -58,7 +48,6 @@ class SendController extends ChangeNotifier {
   String? _unsentText;
   String? _sending;
   (String Function(Strings s), DateTime)? _lastSent;
-  int? _notSynced;
   bool _disposed = false;
 
   /// The devices the last search found, by name, without this one.
@@ -82,10 +71,6 @@ class SendController extends ChangeNotifier {
     (final line, final at) => (line(app.strings), at),
     null => null,
   };
-
-  /// How many screenshots the chosen device hasn't got yet; `null` on a
-  /// device without Sync, and until counted.
-  int? get notSynced => _notSynced;
 
   void _changed() {
     if (!_disposed) notifyListeners();
@@ -144,7 +129,6 @@ class SendController extends ChangeNotifier {
   /// Makes [device] the one files are sent to.
   Future<void> choose(FoundDevice device) async {
     await app.setTarget(_saved(device));
-    await recount();
     _changed();
   }
 
@@ -197,49 +181,6 @@ class SendController extends ChangeNotifier {
     }
   }
 
-  /// Sends the screenshots the chosen device hasn't got yet, and remembers
-  /// each one it confirms.
-  Future<void> sync() async {
-    final folder = screenshots;
-    final lists = sentLists;
-    if (folder == null || lists == null || _running) return;
-    final chosen = target;
-    if (chosen == null) return _noTarget();
-    try {
-      final list = await lists.of(chosen.id);
-      final files = await filesToSend(folder, list.contains, now());
-      await _send(
-        files,
-        OfferKind.sync,
-        onSaved: (file) => list.add(fileName(file)),
-      );
-    } on FileSystemException {
-      _ended((s) => s.cantRead(folder.path));
-    }
-    await recount();
-  }
-
-  /// Counts the screenshots the chosen device hasn't got yet. With nothing
-  /// chosen, all of them count.
-  Future<void> recount() async {
-    final folder = screenshots;
-    final lists = sentLists;
-    if (folder == null || lists == null) return;
-    try {
-      final chosen = target;
-      final list = chosen == null ? null : await lists.of(chosen.id);
-      final files = await filesToSend(
-        folder,
-        (name) => list?.contains(name) ?? false,
-        now(),
-      );
-      _notSynced = files.length;
-      _changed();
-    } on FileSystemException {
-      // The count stays what it was; a Sync will say what is wrong.
-    }
-  }
-
   void _noTarget() => _ended((s) => s.chooseDeviceFirst);
 
   void _ended(String Function(Strings s) line) {
@@ -248,11 +189,7 @@ class SendController extends ChangeNotifier {
   }
 
   /// One send at a time: a call while another send runs does nothing.
-  Future<SendResult?> _send(
-    List<File> files,
-    OfferKind kind, {
-    Future<void> Function(File file)? onSaved,
-  }) async {
+  Future<SendResult?> _send(List<File> files, OfferKind kind) async {
     if (_running) return null;
     final chosen = target;
     if (chosen == null) {
@@ -272,7 +209,6 @@ class SendController extends ChangeNotifier {
           _sending = status;
           _changed();
         },
-        onSaved: onSaved,
         onReached: (address) async {
           // Under the name it has now: a search may have renamed it.
           final current = target;

@@ -31,11 +31,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
 | `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent, the unsent text. |
 | `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. |
-| `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits. |
+| `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone). |
 | `settings.dart` | The settings file and its defaults. |
-| `scanner.dart`, `sent_lists.dart` | The phone's Sync: which screenshots exist, which were already sent to which device. |
 | `shell.dart`, `phone_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. |
 | `window.dart` | The Mac's one window. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens. |
@@ -76,9 +75,8 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
   picker, the phone's own name, telling the gallery about new files.
 
 Android permissions the app declares: all-files access
-(`MANAGE_EXTERNAL_STORAGE`, to read the screenshots folder and write to
-`Download/File Syncer`), notifications, foreground service, start at boot,
-wake lock, network.
+(`MANAGE_EXTERNAL_STORAGE`, to write to `Download/File Syncer`),
+notifications, foreground service, start at boot, wake lock, network.
 
 ## Who may talk to whom
 
@@ -134,7 +132,8 @@ All requests are plain HTTP to port 8765 with the bearer described above.
 
 1. **Ask.** `POST /offer` with JSON
    `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>"}`.
-   `kind` is `sync`, `files` or `text`. The body may be at most 4096 bytes.
+   `kind` is `files` or `text`; any other kind is answered `400`. The body
+   may be at most 4096 bytes.
 2. **Answer.** `200` with JSON `{"state": …, "id": …, "who": {"id": …, "name": …}}`:
 
    | `state` | Meaning |
@@ -182,8 +181,7 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 - A file is written as `<name>.screensync.part` and renamed when complete.
   Leftover parts from an earlier run are removed at start, without holding
   up the start.
-- `kind: files`: nothing is replaced; a taken name becomes `name (2).ext`.
-  `kind: sync`: a file of the same name is replaced.
+- Nothing is replaced: a taken name becomes `name (2).ext`.
 - The file's modified time is set from `x-taken-at`, so a photo keeps its
   date.
 - With **Ask me first** the app is asked through `Receiver.start(decide:)`;
@@ -192,23 +190,12 @@ A receiver holds one open request at a time. A second sender gets `busy`.
   `BatchFinished`, `TextReceived`, `OfferWithdrawn`, `FolderUnusable`.
 - It listens on IPv4 and IPv6 at once.
 
-## Sync (phone only)
-
-- The screenshots folder is `/storage/emulated/0/DCIM/Screenshots`.
-- A file must be at least 2 seconds old, so a screenshot still being written
-  is not sent.
-- For every device synced to, the phone keeps a list of file names already
-  sent: `sent-<device id>.txt` in the app's own storage. A name in the list
-  is never sent again to that device, even if the file was edited or the
-  copy on the other device was deleted. That is the owner's rule.
-
 ## Where the apps keep things
 
 | What | Mac | Phone |
 |---|---|---|
 | Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage |
 | Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | `Download/File Syncer` |
-| Sync lists | none | `sent-<id>.txt` in the app's private storage |
 | Log | `~/Library/Logs/screensync.log` | none |
 | Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service |
 
@@ -216,6 +203,10 @@ The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and
 `target` (the chosen device with its last `address`). Uninstalling the phone
 app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
+
+A phone that had the app before 2026-12-01 may also hold `sent-<id>.txt`
+files in its private storage. They are the lists of the removed Sync
+feature; nothing reads them any more.
 
 ## Languages
 

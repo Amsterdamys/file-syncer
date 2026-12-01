@@ -23,8 +23,8 @@ this page disagree, this page is newer.
   and declined; the owner wants an app shaped to their own use.
 - **Owner's rule (2026-12-01): the redesigned interface has two send
   actions, Send file and Send text.** Both start with the user's choice of
-  content. The installed phone app's earlier screenshot feature is
-  documented below for maintenance.
+  content. The phone's earlier screenshot feature, Sync, was removed the
+  same day: see "Sync was removed" below.
 - **Owner's rule: Bluetooth is left out for now** (2026-11-29). It would
   need separate code for each system and is 50 to 100 times slower than
   Wi-Fi. The code keeps finding, announcing and sending behind small
@@ -37,19 +37,26 @@ this page disagree, this page is newer.
   candidates). Only the visible name changed; identifiers stayed, so
   permissions, settings and Sync memory were kept.
 
-## Sync in the installed phone app
+## Sync was removed
 
-- **Owner's rule: a screenshot that was sent is never sent again** to that
-  device. An edited screenshot that keeps its name stays unsent. Deleting
-  the copy on the receiving side does not bring it back.
-- **Builder's call: Sync memory is per device.** One list of sent names for
-  every device synced to. With no device chosen, every screenshot counts as
-  not synced.
-- **Builder's call: a screenshot synced again replaces its copy.** It can
-  only happen after the phone's memory was lost (a reinstall). Cost:
-  something the user changed in the copy is overwritten.
-- **Builder's call: a file younger than 2 seconds waits** for the next
-  Sync, so a half-written screenshot is not sent.
+- **Owner's rule (2026-12-01): no screenshot Sync.** In the owner's words:
+  "we don't need this synchronization of screenshots … Remove it
+  completely, complete cut out." Sync was a button on the phone's main
+  screen that sent the screenshots the chosen device had not got yet. The
+  phone kept a list per device of what it had sent, the request had a kind
+  of its own (`sync`), and for that kind alone the receiver replaced a file
+  of the same name. All of it is gone: the button, the lists' code, the
+  kind, the replacing. A screenshot is now sent like any other file, with
+  Send files.
+- **What it costs: all devices are updated together.** A phone that was
+  not updated still shows its Sync button. An updated device answers that
+  request like any other malformed one (`400`), and nothing is sent. Send
+  files and Send text did not change on the wire.
+- **What follows for receiving: nothing is ever replaced.** A second file
+  of the same name becomes `name (2).ext`, with no exception. A screenshot
+  sent twice arrives twice.
+- **Builder's call: the phone's old Sync lists are left where they are.**
+  Nothing reads them and nothing deletes them; see `docs/open-items.md`.
 
 ## Sending and receiving
 
@@ -83,6 +90,12 @@ this page disagree, this page is newer.
   media index,** or a received photo would not show in the gallery.
 - **Builder's call: the phone keeps its screen on while a transfer or a
   question is open,** shared between sending and receiving.
+- **Builder's call (2026-12-01): a file is sent under the last part of its
+  path, and both `/` and `\` end a folder's name on every system.** A
+  Windows path then gives the file's name wherever the code runs and is
+  tested. Cost: a file on a Mac whose own name contains `\` is sent under
+  what follows it. Before, no receiver took such a file at all, because a
+  name with `\` in it is refused.
 
 ## Words on the screen
 

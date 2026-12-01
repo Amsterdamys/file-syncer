@@ -40,9 +40,7 @@ class SendResult {
 
   /// The status line that tells the user how it went, in the language [s].
   String message(Strings s) {
-    if (total == 0) {
-      return kind == OfferKind.sync ? s.nothingToSync : s.nothingToSend;
-    }
+    if (total == 0) return s.nothingToSend;
     final text = kind == OfferKind.text;
     return switch (end) {
       SendEnd.notFound => vpn ? s.notFoundVpn(target) : s.notFound(target),
@@ -117,15 +115,13 @@ class SendRunner {
 
   /// Sends [files] to [target] as one request of [kind].
   ///
-  /// [onStatus] gets each line to show while the send is under way,
-  /// [onSaved] each file the receiver confirmed, and [onReached] the address
-  /// at which [target] itself answered.
+  /// [onStatus] gets each line to show while the send is under way, and
+  /// [onReached] the address at which [target] itself answered.
   Future<SendResult> run(
     List<File> files, {
     required OfferKind kind,
     required SavedDevice target,
     void Function(String status)? onStatus,
-    Future<void> Function(File file)? onSaved,
     Future<void> Function(Uri address)? onReached,
   }) async {
     final total = files.length;
@@ -250,7 +246,6 @@ class SendRunner {
       );
       switch (await upload(base, files[i], id)) {
         case UploadOutcome.saved:
-          await onSaved?.call(files[i]);
           sent++;
         case UploadOutcome.failed:
           failed++;

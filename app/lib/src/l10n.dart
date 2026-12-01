@@ -121,7 +121,6 @@ abstract class Strings {
 
   /// The name of the file a sent text travels as, in local time.
   String textFileName(DateTime now);
-  String get nothingToSync;
   String get nothingToSend;
   String notFound(String target);
   String notFoundVpn(String target);
@@ -140,7 +139,6 @@ abstract class Strings {
   String get sendingText;
   String get textTooLong;
   String get wentWrong;
-  String cantRead(String path);
   String get chooseDeviceFirst;
 
   // Both screens.
@@ -185,10 +183,6 @@ abstract class Strings {
 
   // The phone's screens.
   String get settings;
-  String get screenshotsFolder;
-  String get counting;
-  String notSynced(int count);
-  String get sync;
   String get needsAccess;
   String get allowAccess;
   String get phoneNote;
@@ -306,8 +300,6 @@ class _En extends Strings {
   @override
   String textFileName(DateTime now) => 'Text ${_stamp(now)}.txt';
   @override
-  String get nothingToSync => 'Nothing to sync';
-  @override
   String get nothingToSend => 'Nothing to send';
   @override
   String notFound(String target) =>
@@ -348,8 +340,6 @@ class _En extends Strings {
   String get textTooLong => 'Text is too long to send';
   @override
   String get wentWrong => 'Something went wrong. Try again.';
-  @override
-  String cantRead(String path) => "Can't read $path";
   @override
   String get chooseDeviceFirst => 'Choose a device first';
 
@@ -428,14 +418,6 @@ class _En extends Strings {
 
   @override
   String get settings => 'Settings';
-  @override
-  String get screenshotsFolder => 'Screenshots folder';
-  @override
-  String get counting => 'Counting…';
-  @override
-  String notSynced(int count) => '$count not synced';
-  @override
-  String get sync => 'Sync';
   @override
   String get needsAccess => 'Needs access to all files';
   @override
@@ -567,8 +549,6 @@ class _Ru extends Strings {
   @override
   String textFileName(DateTime now) => 'Текст ${_stamp(now)}.txt';
   @override
-  String get nothingToSync => 'Нечего синхронизировать';
-  @override
   String get nothingToSend => 'Нечего отправлять';
   @override
   String notFound(String target) =>
@@ -613,8 +593,6 @@ class _Ru extends Strings {
   String get textTooLong => 'Текст слишком длинный для отправки';
   @override
   String get wentWrong => 'Что-то пошло не так. Попробуйте ещё раз.';
-  @override
-  String cantRead(String path) => 'Не удаётся прочитать $path';
   @override
   String get chooseDeviceFirst => 'Сначала выберите устройство';
 
@@ -694,14 +672,6 @@ class _Ru extends Strings {
 
   @override
   String get settings => 'Настройки';
-  @override
-  String get screenshotsFolder => 'Папка со снимками экрана';
-  @override
-  String get counting => 'Подсчёт…';
-  @override
-  String notSynced(int count) => 'Не синхронизировано: $count';
-  @override
-  String get sync => 'Синхронизировать';
   @override
   String get needsAccess => 'Нужен доступ ко всем файлам';
   @override
@@ -834,8 +804,6 @@ class _Sr extends Strings {
   @override
   String textFileName(DateTime now) => 'Tekst ${_stamp(now)}.txt';
   @override
-  String get nothingToSync => 'Nema šta da se sinhronizuje';
-  @override
   String get nothingToSend => 'Nema šta da se pošalje';
   @override
   String notFound(String target) =>
@@ -879,8 +847,6 @@ class _Sr extends Strings {
   String get textTooLong => 'Tekst je predugačak za slanje';
   @override
   String get wentWrong => 'Nešto nije u redu. Pokušajte ponovo.';
-  @override
-  String cantRead(String path) => 'Nije moguće pročitati $path';
   @override
   String get chooseDeviceFirst => 'Prvo izaberite uređaj';
 
@@ -960,14 +926,6 @@ class _Sr extends Strings {
 
   @override
   String get settings => 'Podešavanja';
-  @override
-  String get screenshotsFolder => 'Fascikla sa snimcima ekrana';
-  @override
-  String get counting => 'Brojim…';
-  @override
-  String notSynced(int count) => 'Nije sinhronizovano: $count';
-  @override
-  String get sync => 'Sinhronizuj';
   @override
   String get needsAccess => 'Potreban je pristup svim fajlovima';
   @override

@@ -4,6 +4,11 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('a request is about files or about a text, and nothing else; on the '
+      'wire a kind is its name', () {
+    expect(OfferKind.values.map((kind) => kind.name), ['files', 'text']);
+  });
+
   test('isDeviceId: only what newDeviceId makes', () {
     expect(isDeviceId(newDeviceId()), isTrue);
     expect(isDeviceId('fedcba9876543210'), isTrue);

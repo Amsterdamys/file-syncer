@@ -76,7 +76,7 @@ class Wire {
     int count,
     int bytes, {
     String? token = 't0k',
-    String? kind = 'sync',
+    String? kind = 'files',
     Object? from = const {'id': 'p1', 'name': 'Phone'},
     Object? to,
   }) => _json(

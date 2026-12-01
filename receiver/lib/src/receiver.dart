@@ -444,17 +444,14 @@ class Receiver {
       return _text(request, open, asked, expected, reject);
     }
     final folder = open.folder;
-    // Synced screenshots replace a file of the same name; anything else
-    // gets a name nothing has yet.
-    final name = open.offer.kind == OfferKind.sync
-        ? asked
-        : freeName(
-            asked,
-            (candidate) =>
-                open.writing.contains(candidate) ||
-                FileSystemEntity.typeSync('${folder.path}/$candidate') !=
-                    FileSystemEntityType.notFound,
-          );
+    // Nothing is ever replaced: a file gets a name nothing has yet.
+    final name = freeName(
+      asked,
+      (candidate) =>
+          open.writing.contains(candidate) ||
+          FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+              FileSystemEntityType.notFound,
+    );
     open
       ..inFlight += 1
       ..bytes += expected

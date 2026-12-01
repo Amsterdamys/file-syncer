@@ -60,9 +60,6 @@ const String kNoOfferBody = 'no offer';
 
 /// What a request is about. On the wire: the value's name.
 enum OfferKind {
-  /// The phone's new screenshots; a file replaces one of the same name.
-  sync,
-
   /// Files the user picked; nothing on the receiver is replaced.
   files,
 

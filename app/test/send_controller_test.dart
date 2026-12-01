@@ -8,10 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/peer_client.dart';
-import 'package:screensync/src/scanner.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
-import 'package:screensync/src/sent_lists.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -75,7 +73,6 @@ void main() {
   const mac = Peer(id: 'mac1', name: 'Mac');
   late Directory tmp;
   late Directory temp;
-  late Directory shots;
   late SettingsStore store;
   late AppController app;
   late FakePeer peer;
@@ -84,7 +81,7 @@ void main() {
   late DateTime clock;
   late int browses;
 
-  Future<SendController> build({bool phone = false}) async {
+  Future<SendController> build() async {
     app = AppController(
       store: store,
       shell: FakeShell(),
@@ -113,10 +110,6 @@ void main() {
         upload: peer.upload,
       ),
       tempDir: temp,
-      sentLists: phone
-          ? SentLists(Directory('${tmp.path}/state')..createSync())
-          : null,
-      screenshots: phone ? shots : null,
       now: () => clock,
       keepAwake: awake.add,
       searchFor: const Duration(milliseconds: 50),
@@ -128,10 +121,6 @@ void main() {
     return send;
   }
 
-  File shot(String name, {int ageMinutes = 5}) => File('${shots.path}/$name')
-    ..writeAsStringSync(name)
-    ..setLastModifiedSync(clock.subtract(Duration(minutes: ageMinutes)));
-
   List<String> leftIn(Directory dir) => dir
       .listSync(recursive: true)
       .map((e) => e.path.substring(dir.path.length + 1))
@@ -140,7 +129,6 @@ void main() {
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('send_controller_test');
     temp = Directory('${tmp.path}/temp')..createSync();
-    shots = Directory('${tmp.path}/Screenshots')..createSync();
     store = SettingsStore(
       File('${tmp.path}/settings.json'),
       defaultFolder: '${tmp.path}/in',
@@ -227,13 +215,11 @@ void main() {
   group('sending', () {
     test('no target → "Choose a device first", nothing sent', () async {
       onWifi = [];
-      final send = await build(phone: true);
-      shot('a.png');
+      final send = await build();
       final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
       await send.sendFiles([PickedFile(picked)]);
       expect(send.lastSent!.$1, 'Choose a device first');
       await send.sendText('hello');
-      await send.sync();
       expect(peer.asked, isEmpty);
       expect(send.lastSent!.$1, 'Choose a device first');
       expect(leftIn(temp), isEmpty);
@@ -397,64 +383,6 @@ void main() {
         '${(await store.load()).target!.address}',
         'http://192.168.1.77:8765',
       );
-    });
-  });
-
-  group('sync', () {
-    test('sends what the target hasn\'t got and marks only saved '
-        'files', () async {
-      final send = await build(phone: true);
-      shot('a.png', ageMinutes: 3);
-      shot('b.png', ageMinutes: 2);
-      shot('c.png', ageMinutes: 1);
-      await send.search();
-      expect(send.notSynced, 3);
-      peer.outcomes.addAll([UploadOutcome.saved, UploadOutcome.failed]);
-      await send.sync();
-      expect(peer.asked.single.$1, OfferKind.sync);
-      expect(peer.uploads.map((u) => u.$1), ['a.png', 'c.png']);
-      expect(send.lastSent!.$1, 'Sent 2, failed 1');
-      expect(send.notSynced, 1);
-
-      await send.sync();
-      expect(peer.uploads.map((u) => u.$1), ['a.png', 'c.png', 'b.png']);
-      expect(send.notSynced, 0);
-      await send.sync();
-      expect(send.lastSent!.$1, 'Nothing to sync');
-    });
-
-    test('after choosing another device, notSynced counts everything '
-        'again', () async {
-      onWifi = [device('mac1', 'Mac'), device('pc2', 'PC')];
-      final send = await build(phone: true);
-      shot('a.png');
-      shot('b.png');
-      await send.search();
-      await send.choose(send.devices.first);
-      await send.sync();
-      expect(send.notSynced, 0);
-      await send.choose(send.devices.last);
-      expect(send.notSynced, 2);
-      await send.choose(send.devices.first);
-      expect(send.notSynced, 0);
-    });
-
-    test('with nothing chosen, everything counts as not synced', () async {
-      onWifi = [];
-      final send = await build(phone: true);
-      shot('a.png');
-      await send.recount();
-      expect(send.notSynced, 1);
-    });
-
-    test('a computer has no sync: notSynced stays null, sync does '
-        'nothing', () async {
-      final send = await build();
-      await send.search();
-      await send.recount();
-      await send.sync();
-      expect(send.notSynced, isNull);
-      expect(peer.asked, isEmpty);
     });
   });
 }

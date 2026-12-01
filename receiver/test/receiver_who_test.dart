@@ -93,6 +93,16 @@ void main() {
     expect(asked, isEmpty);
   });
 
+  test('a request of the kind "sync", which a device that was not updated '
+      'still sends → 400, nobody is asked, nothing is written', () async {
+    final (status, json) = await wire.offer(1, 10, kind: 'sync');
+    expect(status, 400);
+    expect(json, isNull);
+    expect(asked, isEmpty);
+    expect(events, isEmpty);
+    expect(dest.existsSync(), isFalse);
+  });
+
   test('a "to" that isn\'t text → 400', () async {
     expect((await wire.offer(1, 10, to: 7)).$1, 400);
   });
@@ -228,16 +238,6 @@ void main() {
     expect(read('a (2).png'), 'two');
     final saves = events.whereType<FileSaved>().map((e) => e.name).toList();
     expect(saves, ['a.png', 'a (2).png']);
-  });
-
-  test('synced files still replace', () async {
-    for (final content in ['old', 'new']) {
-      final id = await accepted(kind: 'sync');
-      expect(await put('shot.png', content, id), 200);
-      await wire.done(id);
-    }
-    expect(saved(), ['shot.png']);
-    expect(read('shot.png'), 'new');
   });
 
   test('no temporary file is left behind by a renamed file', () async {

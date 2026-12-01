@@ -516,7 +516,7 @@ class AppController extends ChangeNotifier {
   Future<void> setAskFirst(bool value) =>
       _save(_settings.copyWith(askFirst: value));
 
-  /// Whether Finder opens with the new files selected after each Sync.
+  /// Whether Finder opens with the new files selected after they arrive.
   Future<void> setShowOnReceive(bool value) =>
       _save(_settings.copyWith(showOnReceive: value));
 

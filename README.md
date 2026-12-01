@@ -15,8 +15,6 @@ Today there is an Android phone app and a Mac app. A Windows app is planned.
 - **Send files…**: pick any files; they land in the other device's folder.
 - **Send text…**: type or paste a text (a link, a note); the other device
   shows it in a window with **Copy** and **Save as file**.
-- **Sync** (phone only): sends every screenshot the chosen device hasn't
-  got yet. What was synced is remembered per device.
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
@@ -47,8 +45,8 @@ What you should know first:
 
 - **It is made for a network you trust**, like your home Wi-Fi. What is
   sent is not encrypted. See [Security](#security).
-- **The phone app asks for access to all files.** It needs it to read the
-  screenshots folder and to save what it receives into `Download`.
+- **The phone app asks for access to all files.** It needs it to save what
+  it receives into `Download`.
 - **Both devices must be on the same Wi-Fi**, and a VPN on a device can
   hide the others from it.
 
@@ -106,8 +104,7 @@ Mac. With only one other device around, it is chosen for you.
 
 Run the same commands again. On the phone always use `adb install -r`.
 **Never use `flutter install`, and don't uninstall the app:** both wipe the
-phone's name, its code and its memory of what was synced, and the next Sync
-sends every screenshot again.
+phone's name, its code and its settings, and it has to be set up again.
 
 After an update that changes how devices talk, update all your devices: an
 old and a new version may not find each other.
@@ -140,8 +137,7 @@ People who want to send to each other use the same code.
   one you pick is remembered. With nothing picked and exactly one device
   around, that one is picked for you.
 - **Receiving.** Files are saved under their own names; a file that is
-  already there is never replaced, the new one becomes `name (2).ext`. Sync
-  is the exception: a screenshot synced again replaces its older copy.
+  already there is never replaced, the new one becomes `name (2).ext`.
 - **Ask me first.** With this on, a device asks before it saves files. A
   text is never asked about, because it is only shown.
 - **A received text** is not saved and not copied by itself. The window
@@ -195,9 +191,6 @@ People who want to send to each other use the same code.
     own. If the phone stops being found after a while: Settings → Apps →
     File Syncer → turn **Autostart** on and set **Battery saver** to **No
     restrictions**.
-- **Sync** sends the screenshots from `DCIM/Screenshots`.
-- **Uninstalling the app forgets what was synced.** After a reinstall the
-  next Sync sends every screenshot again.
 
 ## What the status line means
 
@@ -213,10 +206,9 @@ in English.
 | `Declined on X` / `No answer from X` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
 | `X is busy. Try again in a moment.` | X is receiving from another device right now. |
 | `X can't save files` | The folder chosen on X can't be written to; open the app there to see why. |
-| `Sent 3 of 5, stopped: connection lost` | The Wi-Fi dropped or X went away. Send again; Sync continues with what is missing. |
+| `Sent 3 of 5, stopped: connection lost` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |
 | `Sent 4, failed 1` | One file couldn't be read here or saved there; the others arrived. |
 | `Text not sent` | The text didn't arrive. Open **Send text…** again: it is still in the box. |
-| `Nothing to sync` / `Nothing to send` | Everything is already there, or no file was picked. |
 | `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
 | `Text is too long to send` | A text can be up to 1 MB. Send it as a file instead. |
 | `Other devices can't find this Mac…` | Allow File Syncer under System Settings › Privacy & Security › Local Network. |

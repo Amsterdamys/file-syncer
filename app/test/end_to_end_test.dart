@@ -9,7 +9,6 @@ import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
-import 'package:screensync/src/sent_lists.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -81,7 +80,7 @@ void main() {
         base(),
         count: 2,
         bytes: 2 * 200 * 1024,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       );
       expect(reply!.state, OfferState.accepted);
@@ -113,7 +112,7 @@ void main() {
         base(),
         count: 1,
         bytes: 10,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       ),
       isNull,
@@ -131,7 +130,7 @@ void main() {
         base(),
         count: 1,
         bytes: 10,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       );
       expect(reply!.state, OfferState.declined);
@@ -153,7 +152,7 @@ void main() {
       base(),
       count: 1,
       bytes: 10,
-      kind: OfferKind.sync,
+      kind: OfferKind.files,
       from: me,
     );
     expect(reply!.state, OfferState.asking);
@@ -172,7 +171,7 @@ void main() {
         base(),
         count: 1,
         bytes: 10,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       ))!.state,
       OfferState.unavailable,
@@ -180,15 +179,11 @@ void main() {
   });
 
   group('the whole sending side against the real receiver', () {
-    late Directory shots;
-    late Directory state;
     late AppController app;
 
     /// This device's sending side, with [target] chosen; the search finds
     /// nothing, so the device is tried where it answered last.
     Future<SendController> sender({String target = 'mac1'}) async {
-      shots = Directory('${tmp.path}/shots')..createSync();
-      state = Directory('${tmp.path}/state')..createSync();
       app = AppController(
         store: SettingsStore(
           File('${tmp.path}/settings.json'),
@@ -220,8 +215,6 @@ void main() {
           upload: client.upload,
         ),
         tempDir: Directory('${tmp.path}/temp')..createSync(),
-        sentLists: SentLists(state),
-        screenshots: shots,
       );
       addTearDown(() async {
         send.dispose();
@@ -265,42 +258,16 @@ void main() {
       expect(names(dest), isEmpty);
     });
 
-    test('a sync sends the screenshots and remembers them for that '
-        'device only', () async {
-      final send = await sender();
-      final old = DateTime.now().subtract(const Duration(minutes: 5));
-      for (final name in ['Screenshot_1.jpg', 'Screenshot_2.png']) {
-        File('${shots.path}/$name')
-          ..writeAsStringSync(name)
-          ..setLastModifiedSync(old);
-      }
-      await send.sync();
-      expect(send.lastSent!.$1, 'Sent 2');
-      expect(names(dest), ['Screenshot_1.jpg', 'Screenshot_2.png']);
-      expect(send.notSynced, 0);
-      expect(names(state), ['sent-mac1.txt']);
-      final list = await SentLists(state).of('mac1');
-      expect(list.contains('Screenshot_1.jpg'), isTrue);
-      expect(list.contains('Screenshot_2.png'), isTrue);
-      expect((await SentLists(state).of('tablet7')).length, 0);
-
-      await send.sync();
-      expect(send.lastSent!.$1, 'Nothing to sync');
-    });
-
     test('another device answers at the remembered address → not found, '
-        'nothing written, nothing remembered', () async {
+        'nothing written', () async {
       final send = await sender(target: 'someoneelse');
-      File('${shots.path}/Screenshot_1.jpg')
-        ..writeAsStringSync('x')
-        ..setLastModifiedSync(
-          DateTime.now().subtract(const Duration(minutes: 5)),
-        );
-      await send.sync();
+      await send.sendFiles([
+        PickedFile(
+          File('${src.path}/Screenshot_1.jpg')..writeAsStringSync('x'),
+        ),
+      ]);
       expect(send.lastSent!.$1, startsWith('Mac not found.'));
       expect(names(dest), isEmpty);
-      expect((await SentLists(state).of('someoneelse')).length, 0);
-      expect(send.notSynced, 1);
     });
   });
 }

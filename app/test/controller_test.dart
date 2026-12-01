@@ -203,7 +203,7 @@ void main() {
   });
 
   test(
-    'after a Sync of one file: notification with its name, last arrival shown',
+    'after one file arrived: notification with its name, last arrival shown',
     () async {
       final (c, phone) = await started();
       final id = (await phone.offer(1, 10))['id'] as String;
@@ -220,7 +220,7 @@ void main() {
   );
 
   test(
-    'after a Sync of three files: one notification naming the folder',
+    'after three files arrived: one notification naming the folder',
     () async {
       final (c, phone) = await started();
       final id = (await phone.offer(3, 30))['id'] as String;
@@ -261,7 +261,7 @@ void main() {
     expect(shell.shown, isEmpty);
   });
 
-  test('show on receive: a Sync that saved nothing opens nothing', () async {
+  test('show on receive: a request that saved nothing opens nothing', () async {
     final (c, phone) = await started();
     await c.setShowOnReceive(true);
     final id = (await phone.offer(1, 10))['id'] as String;
@@ -270,7 +270,7 @@ void main() {
     expect(shell.shown, isEmpty);
   });
 
-  test('a Sync that saved nothing shows no notification', () async {
+  test('a request that saved nothing shows no notification', () async {
     final (c, phone) = await started();
     final id = (await phone.offer(1, 10))['id'] as String;
     await phone.done(id);

@@ -53,8 +53,13 @@ the system-specific parts to add. Nothing of it is built. What it needs:
 Each is covered by a unit test or was tried on the emulator in a similar
 form, but nobody watched it on the real devices.
 
-- A real Sync and a real file send between the real phone and the Mac
-  **since codes were added** (only status requests were exchanged).
+- A real file send between the real phone and the Mac **since codes were
+  added** (only status requests were exchanged).
+- **The apps without Sync** (removed on 2026-12-01). Only the test suites
+  ran. Not seen on the emulator, a real phone or a real Mac: the phone's
+  main screen without the Sync part, and an updated device refusing the
+  Sync of a phone that was not updated. By the code that phone then says
+  "X not found…", which is the wrong reason.
 - The real phone **after a restart**: whether Xiaomi lets the app start by
   itself, or Autostart must be turned on.
 - The real phone **left unplugged with the screen off for a long time**.
@@ -75,7 +80,7 @@ form, but nobody watched it on the real devices.
 - **A second real phone** (HONOR, Android 17) got the app on 2026-12-01,
   as a first install over wireless debugging. Seen: it installs, starts
   without a crash and shows its Settings screen. Not seen on it: finding
-  the Mac, a send in either direction, Sync, receiving in the background,
+  the Mac, a send in either direction, receiving in the background,
   and whether the maker's battery rules stop the app. The app targets
   Android 16 (SDK 36); this phone runs SDK 37.
 
@@ -120,14 +125,21 @@ Small things found and left, newest first.
 
 ### Sending and receiving
 
+- **The phone's old Sync lists are left on the phone.** A phone that used
+  Sync keeps its `sent-<device id>.txt` files (from the first versions
+  possibly `sent.txt`) in the app's private storage. Nothing reads them and
+  nothing deletes them; they go when the app is uninstalled.
+- The pictures in the README and in `designs/screenshots/` still show the
+  phone's Sync button.
+- The sentence "Nothing to send" cannot be reached from the screens any
+  more: picking no file sends nothing and says nothing. The string and the
+  branch in `send_runner.dart` are still there.
 - "Send to" can be changed while a send runs; the files keep going to the
   earlier device while the button shows the new one.
 - A file's free name is chosen when its upload starts. A file appearing
   under that name during a long upload would be replaced.
 - `settings.json` is written in place. A torn write would give the device
-  a new id, and the phone's Sync lists for the old id would be orphaned.
-- A Sync list that failed to load stays failed until the app restarts, with
-  a misleading message.
+  a new id.
 - The device id travels only as the announcement's instance name. If the
   network renames it on a conflict ("<id> (2)"), the device is ignored.
   Hardening: put the id into a TXT attribute too.
@@ -147,15 +159,14 @@ Small things found and left, newest first.
 - The `POST /offer` body is read whole before its size is checked. Only a
   device with the right token and code can use that.
 - "Saved" is answered without forcing the file to disk first. A crash of
-  the whole computer right after a Sync could lose files the phone already
-  counts as sent.
+  the whole computer right after a transfer could lose files the sender
+  was told are saved.
 - Nothing ties sending to the home network. On another network the last
   address is tried; a stranger there cannot answer correctly without the
   token and code, so nothing is sent, but the attempt is made.
 - No log rotation on the Mac.
-- A screenshot whose modified time is in the future waits until the clock
-  catches up. A file name longer than about 230 bytes cannot be saved,
-  because the temporary name adds a suffix.
+- A file name longer than about 230 bytes cannot be saved, because the
+  temporary name adds a suffix.
 
 ### The Mac app
 

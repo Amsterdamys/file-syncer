@@ -109,7 +109,7 @@ void main() {
           stubBase(),
           count: 3,
           bytes: 4200000,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         );
         expect(r!.state, OfferState.accepted);
@@ -120,7 +120,7 @@ void main() {
         expect(jsonDecode(utf8.decode(seen.body)), {
           'count': 3,
           'bytes': 4200000,
-          'kind': 'sync',
+          'kind': 'files',
           'from': {'id': 'p1', 'name': 'Phone'},
         });
         expect(r.who, const Peer(id: 'mac1', name: 'Mac'));
@@ -149,7 +149,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -164,7 +164,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -201,7 +201,7 @@ void main() {
         stubBase(),
         count: 1,
         bytes: 1,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       );
       expect((asking!.state, asking.id), (OfferState.asking, 'x1'));
@@ -212,7 +212,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ))!.state,
         OfferState.declined,
@@ -223,7 +223,7 @@ void main() {
         stubBase(),
         count: 1,
         bytes: 1,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
       );
       expect(
@@ -248,7 +248,7 @@ void main() {
             stubBase(),
             count: 1,
             bytes: 1,
-            kind: OfferKind.sync,
+            kind: OfferKind.files,
             from: me,
           ),
           isNull,
@@ -264,7 +264,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -280,7 +280,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -294,7 +294,7 @@ void main() {
           stubBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -307,7 +307,7 @@ void main() {
           await closedBase(),
           count: 1,
           bytes: 1,
-          kind: OfferKind.sync,
+          kind: OfferKind.files,
           from: me,
         ),
         isNull,
@@ -321,7 +321,7 @@ void main() {
         base,
         count: 1,
         bytes: 1,
-        kind: OfferKind.sync,
+        kind: OfferKind.files,
         from: me,
         timeout: const Duration(milliseconds: 300),
       );
@@ -590,6 +590,24 @@ void main() {
       );
       expect(received, 16 * 1024 * 1024);
       expect(last.sublist(last.length - 3), [7, 8, 9]);
+    });
+  });
+
+  group('fileName', () {
+    test('the last part of the path', () {
+      expect(fileName(File('/x/y/Shot 1.png')), 'Shot 1.png');
+      expect(fileName(File('Shot 1.png')), 'Shot 1.png');
+    });
+
+    test('a Windows path: a backslash ends a folder\'s name too', () {
+      expect(fileName(File(r'C:\a\b.png')), 'b.png');
+      expect(fileName(File(r'C:\a\Shot 1 (2).tar.gz')), 'Shot 1 (2).tar.gz');
+      // What a text is sent as: a folder the system named, then `/name`.
+      expect(
+        fileName(File(r'C:\Temp\text1/Text 2026-11-29 12.30.05.txt')),
+        'Text 2026-11-29 12.30.05.txt',
+      );
+      expect(fileName(File(r'C:/a\b.png')), 'b.png');
     });
   });
 }

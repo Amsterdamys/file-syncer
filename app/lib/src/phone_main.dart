@@ -16,7 +16,6 @@ import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
-import 'sent_lists.dart';
 import 'settings.dart';
 import 'vpn.dart';
 import 'widgets.dart';
@@ -98,8 +97,6 @@ Future<void> phoneMain() async {
       vpnOn: vpnOn,
     ),
     tempDir: temp,
-    sentLists: SentLists(support),
-    screenshots: Directory(kScreenshotsDir),
     keepAwake: awake.sending,
   );
   runApp(PhoneApp(app: app, send: send, navigator: navigator));
@@ -147,7 +144,6 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
         widget.app.leftScreen();
       case AppLifecycleState.resumed:
         widget.app.backOnScreen();
-        if (!widget.send.running) widget.send.recount();
       default:
         break;
     }

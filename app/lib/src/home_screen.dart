@@ -6,10 +6,7 @@ import 'phone_settings.dart';
 import 'send_controller.dart';
 import 'widgets.dart';
 
-/// Where the phone saves its screenshots.
-const String kScreenshotsDir = '/storage/emulated/0/DCIM/Screenshots';
-
-/// The phone's one screen: where to send, the three things to send, and how
+/// The phone's one screen: where to send, the two things to send, and how
 /// things stand.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -56,11 +53,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkAccess() async {
-    final had = _hasAccess;
     final has = await widget.hasAccess();
     if (!mounted) return;
     setState(() => _hasAccess = has);
-    if (has && had != true) await widget.send.recount();
   }
 
   Future<void> _askAccess() async {
@@ -159,7 +154,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final send = widget.send;
     final s = widget.app.strings;
     final canSend = send.target != null && !send.running;
-    final count = send.notSynced;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -185,34 +179,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 36),
-        Text(s.screenshotsFolder, style: text.titleSmall),
-        const SizedBox(height: 8),
-        // Side by side when they fit; in a language with longer words the
-        // button goes underneath.
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              Text(
-                count == null ? s.counting : s.notSynced(count),
-                style: text.titleLarge,
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(120, 52),
-                  textStyle: text.titleMedium,
-                ),
-                onPressed: canSend ? send.sync : null,
-                child: Text(s.sync),
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 32),
         Text(statusOf(widget.app, send), style: text.bodyLarge),
