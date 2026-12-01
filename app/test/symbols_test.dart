@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/symbols.dart';
+
+void main() {
+  for (final symbol in Symbol.values) {
+    test('${symbol.name} is drawn inside its 24-unit box', () {
+      final box = boundsOf(symbol);
+      expect(box.isEmpty, isFalse);
+      expect(box.left, greaterThanOrEqualTo(0));
+      expect(box.top, greaterThanOrEqualTo(0));
+      expect(box.right, lessThanOrEqualTo(24));
+      expect(box.bottom, lessThanOrEqualTo(24));
+      // Not a speck in a corner either.
+      expect(box.longestSide, greaterThanOrEqualTo(10));
+    });
+  }
+
+  testWidgets('every symbol paints, at the size asked for', (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Wrap(
+          children: [
+            for (final symbol in Symbol.values)
+              SymbolIcon(symbol, size: 30, key: ValueKey(symbol)),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final symbol in Symbol.values) {
+      expect(tester.getSize(find.byKey(ValueKey(symbol))), const Size(30, 30));
+    }
+  });
+
+  testWidgets('a symbol takes the colour of the icons around it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: IconTheme(
+          data: IconThemeData(color: Color(0xFF123456)),
+          child: Column(
+            children: [
+              SymbolIcon(Symbol.file),
+              SymbolIcon(Symbol.text, color: Color(0xFF654321)),
+            ],
+          ),
+        ),
+      ),
+    );
+    final painters = [
+      for (final paint in tester.widgetList<CustomPaint>(
+        find.descendant(
+          of: find.byType(SymbolIcon),
+          matching: find.byType(CustomPaint),
+        ),
+      ))
+        paint.painter! as SymbolPainter,
+    ];
+    expect(painters[0].color, const Color(0xFF123456));
+    expect(painters[1].color, const Color(0xFF654321));
+    expect(tester.getSize(find.byType(SymbolIcon).first), const Size(20, 20));
+  });
+
+  testWidgets('symbols say nothing to a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(children: [SymbolIcon(Symbol.wifi), BrandMark()]),
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SymbolIcon),
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BrandMark),
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the mark paints at the size asked for', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: BrandMark(size: 40)),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(BrandMark)), const Size(40, 40));
+  });
+}

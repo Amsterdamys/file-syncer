@@ -19,6 +19,7 @@ dependencies:
   screensync_receiver:
     path: ../receiver
   wakelock_plus: ^1.8.2
+  path_parsing: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -27,3 +28,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/route.webp
