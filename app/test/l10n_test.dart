@@ -52,9 +52,9 @@ void main() {
     });
     test('when', () {
       final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'today 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 Nov 09:05');
-      expect(s.when(DateTime(2026, 1, 3, 23, 59), now), '3 Jan 23:59');
+      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'today at 14:09');
+      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 Nov at 09:05');
+      expect(s.when(DateTime(2026, 1, 3, 23, 59), now), '3 Jan at 23:59');
     });
     test('phrases', () {
       expect(
@@ -66,21 +66,16 @@ void main() {
       expect(s.textTitle('S'), 'Text from S');
       expect(s.textSavedTitle('S'), 'Text from S saved');
       expect(s.lastReceivedFiles('S', 3), '3 files from S');
-      expect(s.lastReceivedText('S'), 'a text from S');
-      expect(s.ready, 'Ready.');
+      expect(s.lastReceivedText('S'), 'text from S');
+      expect(s.ready, 'Ready to send and receive.');
       expect(
-        s.readyLast('3 files from S', 'today 14:09'),
-        'Ready. Last received: 3 files from S, today 14:09',
+        s.readyLast('3 files from S', 'today at 14:09'),
+        'Last received: 3 files from S, today at 14:09.',
       );
-      expect(
-        s.codeCreated('483 920'),
-        'Your code is 483 920. Enter it on your other devices. It is always '
-        "shown in File Syncer's settings.",
-      );
-      expect(s.noDevices, contains('have the same code'));
-      expect(s.sent(3), 'Sent 3');
-      expect(s.sentFailed(3, 1), 'Sent 3, failed 1');
-      expect(s.stopped(3, 5), 'Sent 3 of 5, stopped: connection lost');
+      expect(s.noDevicesHelp, contains('check their codes match'));
+      expect(s.sent(3, 'Mac'), 'Sent 3 to Mac.');
+      expect(s.sentFailed(3, 1), 'Sent 3 files. 1 file could not be sent.');
+      expect(s.stopped(3, 5), 'Sent 3 of 5. The connection was lost.');
       expect(
         s.textFileName(DateTime(2026, 11, 29, 12, 30, 5)),
         'Text 2026-11-29 12.30.05.txt',
@@ -108,8 +103,8 @@ void main() {
     });
     test('when', () {
       final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'сегодня 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 ноя 09:05');
+      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'сегодня в 14:09');
+      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 ноя в 09:05');
     });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac хочет отправить 3 файла (4,2 МБ)');
@@ -118,7 +113,7 @@ void main() {
       expect(s.receivedTitle('Mac', 5), 'Получено 5 файлов от Mac');
       expect(s.receivedTitle('Mac', 21), 'Получен 21 файл от Mac');
       expect(s.textTitle('Mac'), 'Текст от Mac');
-      expect(s.ready, 'Готов к работе.');
+      expect(s.ready, 'Можно отправлять и принимать.');
       expect(
         s.textFileName(DateTime(2026, 11, 29, 12, 30, 5)),
         'Текст 2026-11-29 12.30.05.txt',
@@ -144,8 +139,8 @@ void main() {
     });
     test('when', () {
       final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'danas 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26. nov 09:05');
+      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'danas u 14:09');
+      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26. nov u 09:05');
     });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac želi da pošalje 3 fajla (4,2 MB)');
@@ -153,7 +148,7 @@ void main() {
       expect(s.receivedTitle('Mac', 3), 'Primljena 3 fajla od Mac');
       expect(s.receivedTitle('Mac', 5), 'Primljeno 5 fajlova od Mac');
       expect(s.textTitle('Mac'), 'Tekst od Mac');
-      expect(s.ready, 'Spremno.');
+      expect(s.ready, 'Spremno za slanje i prijem.');
       expect(
         s.textFileName(DateTime(2026, 11, 29, 12, 30, 5)),
         'Tekst 2026-11-29 12.30.05.txt',
@@ -179,14 +174,10 @@ void main() {
     }
   });
 
-  test('every language says the code it was given, and that an empty '
-      'search may mean another code', () {
-    for (final lang in Lang.values) {
-      final s = stringsOf(lang);
-      expect(s.codeCreated('483 920'), contains('483 920'));
-    }
-    expect(ru.noDevices, contains('код'));
-    expect(sr.noDevices, contains('kod'));
+  test('every language says that an empty search may mean another code', () {
+    expect(en.noDevicesHelp, contains('codes match'));
+    expect(ru.noDevicesHelp, contains('код'));
+    expect(sr.noDevicesHelp, contains('kod'));
   });
 }
 
@@ -198,7 +189,7 @@ Map<String, String> phrases(Strings s) => {
   'phoneNotFindable': s.phoneNotFindable,
   'notificationsOff': s.notificationsOff,
   'nothingToSend': s.nothingToSend,
-  'textSent': s.textSent,
+  'textSent': s.textSent('X'),
   'textNotSent': s.textNotSent,
   'sendingText': s.sendingText,
   'textTooLong': s.textTooLong,
@@ -212,7 +203,6 @@ Map<String, String> phrases(Strings s) => {
   'sendFiles': s.sendFiles,
   'sendTextButton': s.sendTextButton,
   'sendTextTitle': s.sendTextTitle,
-  'share': s.share,
   'deviceName': s.deviceName,
   'whenFilesArrive': s.whenFilesArrive,
   'saveAutomatically': s.saveAutomatically,
@@ -270,7 +260,7 @@ Map<String, String> phrases(Strings s) => {
   'noAnswer': s.noAnswer('X'),
   'cantSaveThere': s.cantSaveThere('X'),
   'busy': s.busy('X'),
-  'sent': s.sent(3),
+  'sent': s.sent(3, 'X'),
   'sentFailed': s.sentFailed(3, 1),
   'stopped': s.stopped(3, 5),
   'looking': s.looking('X'),
@@ -278,14 +268,42 @@ Map<String, String> phrases(Strings s) => {
   'sendingOf': s.sendingOf(2, 5),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
-  'changeCode': s.changeCode,
   'enterCode': s.enterCode,
-  'codeHint': s.codeHint,
   'newCodeButton': s.newCodeButton,
   'codeSetupText': s.codeSetupText,
   'createCode': s.createCode,
   'haveCode': s.haveCode,
-  'codeCreated': s.codeCreated('483 920'),
+  'noDevicesHelp': s.noDevicesHelp,
+  'searchAgain': s.searchAgain,
+  'deviceHint': s.deviceHint,
+  'toTarget': s.toTarget('X'),
+  'fromDevice': s.fromDevice('X'),
+  'textPlaceholder': s.textPlaceholder,
+  'textToSend': s.textToSend,
+  'send': s.send,
+  'receivedTextTitle': s.receivedTextTitle,
+  'askTitle': s.askTitle,
+  'askDetail': s.askDetail('X'),
+  'total': s.total('S'),
+  'thisPhone': s.thisPhone,
+  'thisMac': s.thisMac,
+  'receivingGroup': s.receivingGroup,
+  'general': s.general,
+  'deviceCode': s.deviceCode,
+  'nameHint': s.nameHint,
+  'changeCodeTitle': s.changeCodeTitle,
+  'sixDigitCode': s.sixDigitCode,
+  'changeCodeHelp': s.changeCodeHelp,
+  'changeCodeHelpDesktop': s.changeCodeHelpDesktop,
+  'enterCodeHelp': s.enterCodeHelp,
+  'accessTitle': s.accessTitle,
+  'codeSetupTitle': s.codeSetupTitle,
+  'codeCreatedTitle': s.codeCreatedTitle,
+  'codeCreatedText': s.codeCreatedText,
+  'codeCreatedTextDesktop': s.codeCreatedTextDesktop,
+  'continueButton': s.continueButton,
+  'done': s.done,
+  'transferStatus': s.transferStatus,
 };
 
 /// Phrases that may read the same in two languages.

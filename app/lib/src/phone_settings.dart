@@ -1,91 +1,174 @@
 import 'package:flutter/material.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
+import 'design.dart';
+import 'l10n.dart';
+import 'parts.dart';
+import 'settings_parts.dart';
+import 'sheets.dart';
+import 'symbols.dart';
 import 'widgets.dart';
 
-/// The phone's settings page: its name, and how files arrive.
+/// The phone's settings page: its name and code, and how files arrive.
 class PhoneSettings extends StatelessWidget {
   const PhoneSettings({super.key, required this.app});
 
   final AppController app;
 
+  Future<void> _rename(BuildContext context) async {
+    final name = await showNameBox(
+      context,
+      s: app.strings,
+      name: app.settings.name,
+    );
+    if (name != null) await app.setName(name);
+  }
+
+  void _chooseLanguage(BuildContext context) =>
+      showPanel<void>(context, builder: (_) => _LanguageSheet(app: app));
+
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final heading = theme.textTheme.titleSmall;
-    return ListenableBuilder(
-      listenable: app,
-      builder: (context, _) {
-        final s = app.strings;
-        return Scaffold(
-          appBar: AppBar(title: Text(s.settings)),
-          body: ListView(
-            padding: const EdgeInsets.all(20),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) {
+      final s = app.strings;
+      final p = Palette.of(context);
+      final settings = app.settings;
+      final pad = pageGutter(context);
+      return Scaffold(
+        backgroundColor: p.paper,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s.deviceName, style: heading),
-              const SizedBox(height: 8),
-              NameField(name: app.settings.name, onSubmit: app.setName),
-              const SizedBox(height: 24),
-              Text(s.yourCode, style: heading),
-              const SizedBox(height: 8),
-              CodeRow(app: app),
-              const SizedBox(height: 8),
-              Text(s.codeNote, style: theme.textTheme.bodySmall),
-              const SizedBox(height: 24),
-              Text(s.whenFilesArrive, style: heading),
-              RadioGroup<bool>(
-                groupValue: app.settings.askFirst,
-                onChanged: (value) {
-                  if (value != null) app.setAskFirst(value);
-                },
-                child: Column(
-                  children: [
-                    RadioListTile<bool>(
-                      value: false,
-                      title: Text(s.saveAutomatically),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    RadioListTile<bool>(
-                      value: true,
-                      title: Text(s.askMeFirst),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ],
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: Masthead(
+                  title: s.settings,
+                  backLabel: MaterialLocalizations.of(context)
+                      .backButtonTooltip,
+                  onBack: () => Navigator.of(context).maybePop(),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(s.language, style: heading),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: LanguagePicker(app: app),
-              ),
-              const SizedBox(height: 16),
-              Text(s.backgroundTitle, style: heading),
-              SwitchListTile(
-                value: app.settings.background,
-                onChanged: app.setBackground,
-                title: Text(s.receiveInBackground),
-                contentPadding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                app.settings.background ? s.phoneNoteBackground : s.phoneNote,
-                style: theme.textTheme.bodySmall,
-              ),
-              if (app.hint case final hint?) ...[
-                const SizedBox(height: 8),
-                Text(
-                  hint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+              Expanded(
+                // Everything is built at once: the page is short, and a
+                // screen reader finds all of it.
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    pad,
+                    isShort(context) ? 12 : 22,
+                    pad,
+                    16,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionTitle(s.thisPhone, first: true),
+                      SettingsGroup(
+                        children: [
+                          SettingRow(
+                            label: s.deviceName,
+                            value: settings.name,
+                            symbol: Symbol.edit,
+                            onTap: () => _rename(context),
+                          ),
+                          SettingRow(
+                            label: s.deviceCode,
+                            value: spacedCode(settings.code),
+                            symbol: Symbol.edit,
+                            code: true,
+                            onTap: () => changeCode(context, app),
+                          ),
+                        ],
+                      ),
+                      Note(s.codeNote),
+                      SectionTitle(s.whenFilesArrive),
+                      Semantics(
+                        container: true,
+                        label: s.whenFilesArrive,
+                        child: SettingsGroup(
+                          children: [
+                            ChoiceRow(
+                              label: s.saveAutomatically,
+                              selected: !settings.askFirst,
+                              onTap: () => app.setAskFirst(false),
+                            ),
+                            ChoiceRow(
+                              label: s.askMeFirst,
+                              selected: settings.askFirst,
+                              onTap: () => app.setAskFirst(true),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SectionTitle(s.backgroundTitle),
+                      SwitchRow(
+                        label: s.receiveInBackground,
+                        value: settings.background,
+                        onChanged: app.setBackground,
+                      ),
+                      Note(
+                        settings.background
+                            ? s.phoneNoteBackground
+                            : s.phoneNote,
+                      ),
+                      if (app.hint case final hint?)
+                        Note(hint, color: p.danger),
+                      const SizedBox(height: 18),
+                      SettingsGroup(
+                        children: [
+                          SettingRow(
+                            label: s.language,
+                            value: languageChoices(s)[languageChoice(app)]!,
+                            symbol: Symbol.globe,
+                            onTap: () => _chooseLanguage(context),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ],
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
+}
+
+/// The languages to choose from; a tap sets one and closes the sheet.
+class _LanguageSheet extends StatelessWidget {
+  const _LanguageSheet({required this.app});
+
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) {
+      final Strings s = app.strings;
+      final chosen = languageChoice(app);
+      return Panel(
+        title: s.language,
+        cancelLabel: s.cancel,
+        child: SettingsGroup(
+          children: [
+            for (final MapEntry(:key, value: words) in languageChoices(
+              s,
+            ).entries)
+              ChoiceRow(
+                label: words,
+                selected: key == chosen,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  chooseLanguage(app, key);
+                },
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

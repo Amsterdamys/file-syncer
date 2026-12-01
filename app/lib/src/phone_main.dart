@@ -152,6 +152,7 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => LocalizedApp(
     app: widget.app,
+    phone: true,
     navigatorKey: widget.navigator,
     home: HomeScreen(
       app: widget.app,

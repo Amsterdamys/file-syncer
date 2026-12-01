@@ -8,8 +8,8 @@ void main() {
     final earlier = DateTime(2026, 11, 29, 14, 9);
     final later = DateTime(2026, 11, 29, 14, 30);
 
-    test('nothing yet → Ready.', () {
-      expect(statusLine(s: en, now: now), 'Ready.');
+    test('nothing yet → ready', () {
+      expect(statusLine(s: en, now: now), 'Ready to send and receive.');
     });
 
     test('a problem comes before everything', () {
@@ -64,15 +64,15 @@ void main() {
           sent: ('Sent 5', earlier),
           received: ('3 files from Phone', later),
         ),
-        'Ready. Last received: 3 files from Phone, today 14:30',
+        'Last received: 3 files from Phone, today at 14:30.',
       );
       expect(
         statusLine(s: en, now: now, sent: ('Declined on Mac', earlier)),
         'Declined on Mac',
       );
       expect(
-        statusLine(s: en, now: now, received: ('a text from Phone', earlier)),
-        'Ready. Last received: a text from Phone, today 14:09',
+        statusLine(s: en, now: now, received: ('text from Phone', earlier)),
+        'Last received: text from Phone, today at 14:09.',
       );
     });
   });

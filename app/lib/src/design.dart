@@ -151,6 +151,12 @@ class Palette extends ThemeExtension<Palette> {
   }
 }
 
+/// How much the system's text size may enlarge a heading. Headings are
+/// large already; grown as much as ordinary text they leave a small screen
+/// with one word to a line.
+TextScaler headingScaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+
 /// The app's look for a light or a dark screen: the design's colours, and
 /// the system's own typeface.
 ThemeData appTheme(Brightness brightness) {

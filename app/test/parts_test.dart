@@ -57,7 +57,7 @@ void main() {
       expect(tester.getSize(find.byType(TargetPanel)).height, 160);
       expect(
         symbolsIn(tester, find.byType(TargetPanel)),
-        containsAll([Symbol.laptop, Symbol.chevronDown]),
+        containsAll([Symbol.arrowRight, Symbol.chevronDown]),
       );
       await tester.tap(find.byType(TargetPanel));
       expect(taps, 1);

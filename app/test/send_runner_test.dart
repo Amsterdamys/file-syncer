@@ -81,8 +81,8 @@ void main() {
   final before = Uri.parse('http://192.168.1.50:8765');
   final target = SavedDevice(id: 'mac1', name: 'Mac', address: before);
   const notFound =
-      'Mac not found. Make sure both devices are on the same Wi-Fi, and '
-      'that File Syncer is open there.';
+      'Mac wasn’t found. Check that both devices use the same Wi-Fi and '
+      'code, and open File Syncer on Mac.';
 
   late Directory tmp;
   late List<String> statuses;
@@ -135,7 +135,7 @@ void main() {
       outcomes: [saved, saved],
     );
     final result = await run(net, ['a.pdf', 'b.pdf']);
-    expect(result.message(en), 'Sent 2');
+    expect(result.message(en), 'Sent 2 to Mac.');
     expect(net.finds, ['mac1']);
     expect(net.asked.single, (OfferKind.files, me, 'mac1'));
     expect(net.offerCalls.single.$1, here);
@@ -153,7 +153,7 @@ void main() {
   test('falls back to the last address', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final result = await run(net, ['a.pdf']);
-    expect(result.message(en), 'Sent 1');
+    expect(result.message(en), 'Sent 1 to Mac.');
     expect(net.offerCalls.single.$1, before);
     expect(net.offerCalls.single.$4, const Duration(seconds: 5));
     expect(reached, [before]);
@@ -200,7 +200,7 @@ void main() {
       outcomes: [saved],
     );
     final result = await run(net, ['a.pdf']);
-    expect(result.message(en), 'Sent 1');
+    expect(result.message(en), 'Sent 1 to Mac.');
     expect(net.uploads.single.$1, before);
     expect(reached, [before]);
   });
@@ -227,7 +227,9 @@ void main() {
     final net = FakeNet(
       offers: {before: const OfferReply(OfferState.declined, 'r1', macPeer)},
     );
-    expect((await run(net, ['a.pdf'])).message(en), 'Declined on Mac');
+    final result = await run(net, ['a.pdf']);
+    expect(result.message(en), 'Declined on Mac.');
+    expect(result.ok, isFalse);
   });
 
   test('asking, then accepted: waits, then sends', () async {
@@ -237,7 +239,8 @@ void main() {
       outcomes: [saved],
     );
     final result = await run(net, ['a.pdf']);
-    expect(result.message(en), 'Sent 1');
+    expect(result.message(en), 'Sent 1 to Mac.');
+    expect(result.ok, isTrue);
     expect(statuses, [
       'Looking for Mac…',
       'Waiting for an answer on Mac…',
@@ -250,7 +253,7 @@ void main() {
       offers: {before: asking},
       checks: [OfferState.declined],
     );
-    expect((await run(net, ['a.pdf'])).message(en), 'Declined on Mac');
+    expect((await run(net, ['a.pdf'])).message(en), 'Declined on Mac.');
   });
 
   test('no answer after askWait → "No answer from Mac", done is '
@@ -258,29 +261,29 @@ void main() {
     final net = FakeNet(offers: {before: asking});
     final result = await run(net, ['a.pdf']);
     expect(result.end, SendEnd.noAnswer);
-    expect(result.message(en), 'No answer from Mac');
+    expect(result.message(en), 'No answer from Mac.');
     expect(net.doneCalls, [(before, 'r1')]);
     expect(net.uploads, isEmpty);
   });
 
   test('the request gone while waiting → no answer', () async {
     final net = FakeNet(offers: {before: asking}, checks: [OfferState.gone]);
-    expect((await run(net, ['a.pdf'])).message(en), 'No answer from Mac');
+    expect((await run(net, ['a.pdf'])).message(en), 'No answer from Mac.');
   });
 
   test('unavailable → "Mac can\'t save files"', () async {
     final net = FakeNet(
       offers: {before: const OfferReply(OfferState.unavailable, null, macPeer)},
     );
-    expect((await run(net, ['a.pdf'])).message(en), "Mac can't save files");
+    expect((await run(net, ['a.pdf'])).message(en), 'Mac can’t save files.');
   });
 
   test('not found with a VPN → the VPN message', () async {
     final result = await run(FakeNet(), ['a.pdf'], vpnOn: () async => true);
     expect(
       result.message(en),
-      'Mac not found. A VPN is on and may be hiding it. Turn it off, or '
-      "exclude this app in the VPN's settings.",
+      'Mac wasn’t found. A VPN is on and may be hiding it. Turn off the '
+      'VPN or exclude File Syncer in its settings.',
     );
   });
 
@@ -298,7 +301,8 @@ void main() {
       outcomes: [saved, saved, failed, saved, saved],
     );
     final result = await run(net, ['a', 'b', 'c', 'd', 'e']);
-    expect(result.message(en), 'Sent 4, failed 1');
+    expect(result.message(en), 'Sent 4 files. 1 file could not be sent.');
+    expect(result.ok, isFalse);
     expect((result.sent, result.failed), (4, 1));
     expect(net.uploads.map((u) => u.$2), ['a', 'b', 'c', 'd', 'e']);
     expect(net.doneCalls, [(before, 'r1')]);
@@ -309,7 +313,8 @@ void main() {
     final result = await run(net, [
       'Text 2026-11-29 12.30.05.txt',
     ], kind: OfferKind.text);
-    expect(result.message(en), 'Text sent');
+    expect(result.message(en), 'Text sent to Mac.');
+    expect(result.ok, isTrue);
     expect(statuses.last, 'Sending text…');
     expect(net.asked.single.$1, OfferKind.text);
   });
@@ -318,7 +323,11 @@ void main() {
     for (final outcome in [failed, networkError]) {
       final net = FakeNet(offers: {before: yes}, outcomes: [outcome]);
       final result = await run(net, ['t.txt'], kind: OfferKind.text);
-      expect(result.message(en), 'Text not sent');
+      expect(
+        result.message(en),
+        'Text wasn’t sent. Open Send text to try your draft again.',
+      );
+      expect(result.ok, isFalse);
     }
   });
 
@@ -330,7 +339,7 @@ void main() {
     );
     final result = await run(net, ['a', 'b', 'c', 'd', 'e']);
     expect(result.end, SendEnd.connectionLost);
-    expect(result.message(en), 'Sent 2 of 5, stopped: connection lost');
+    expect(result.message(en), 'Sent 2 of 5. The connection was lost.');
     expect(net.uploads, hasLength(3));
     expect(net.doneCalls, [(before, 'r1')]);
     expect((result.sent, result.failed), (2, 0));
@@ -339,7 +348,7 @@ void main() {
   test('no files → "Nothing to send", nothing is called', () async {
     final net = FakeNet(found: here, offers: {here: yes});
     final result = await run(net, []);
-    expect(result.message(en), 'Nothing to send');
+    expect(result.message(en), 'Nothing to send.');
     expect(net.finds, isEmpty);
     expect(net.offerCalls, isEmpty);
     expect(statuses, isEmpty);
@@ -352,7 +361,7 @@ void main() {
     final result = await runnerFor(net)
         .run(list, kind: OfferKind.files, target: target);
     expect(net.offerCalls.single.$3, 3);
-    expect(result.message(en), 'Sent 1, failed 1');
+    expect(result.message(en), 'Sent 1 file. 1 file could not be sent.');
   });
 
   test('a search that never ends is cut off', () async {
@@ -370,7 +379,7 @@ void main() {
     final result = await runner
         .run(files(['a.pdf']), kind: OfferKind.files, target: target)
         .timeout(const Duration(seconds: 2));
-    expect(result.message(en), 'Sent 1');
+    expect(result.message(en), 'Sent 1 to Mac.');
   });
 
   test('a search that fails is the same as finding nothing', () async {
@@ -389,13 +398,13 @@ void main() {
       kind: OfferKind.files,
       target: target,
     );
-    expect(result.message(en), 'Sent 1');
+    expect(result.message(en), 'Sent 1 to Mac.');
   });
 
   test('status lines and results carry the device\'s name', () async {
     const pc = SavedDevice(id: 'pc2', name: "Eugene's PC");
     final result = await run(FakeNet(), ['a.pdf'], to: pc);
     expect(statuses, ["Looking for Eugene's PC…"]);
-    expect(result.message(en), startsWith("Eugene's PC not found."));
+    expect(result.message(en), startsWith("Eugene's PC wasn’t found."));
   });
 }

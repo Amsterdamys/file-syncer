@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
+import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart';
 import 'phone_settings.dart';
 import 'send_controller.dart';
+import 'settings_parts.dart';
+import 'sheets.dart';
+import 'symbols.dart';
 import 'widgets.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
@@ -69,9 +74,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _sendText() async {
+    final target = widget.send.target;
+    if (target == null) return;
     final text = await showSendText(
       context,
       s: widget.app.strings,
+      target: target.name,
       initial: widget.send.unsentText ?? '',
     );
     if (text != null) await widget.send.sendText(text);
@@ -82,106 +90,134 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ListenableBuilder(
-      listenable: widget.app,
-      builder: (context, _) => _screen(text, widget.app.strings),
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.app,
+    builder: (context, _) {
+      final s = widget.app.strings;
+      final p = Palette.of(context);
+      return Scaffold(
+        backgroundColor: p.paper,
+        body: switch (_hasAccess) {
+          null => Center(child: CircularProgressIndicator(color: p.accent)),
+          false => IntroPage(
+            art: const Schematic(lead: Symbol.folder, end: Symbol.file),
+            title: s.accessTitle,
+            text: s.needsAccess,
+            actions: [
+              AppButton(
+                label: s.allowAccess,
+                kind: AppButtonKind.primary,
+                symbol: Symbol.folder,
+                onPressed: _askAccess,
+              ),
+            ],
+          ),
+          true when !widget.app.settings.codeChosen => CodeSetup(
+            app: widget.app,
+            onDone: () {
+              if (widget.send.target == null) widget.send.search();
+            },
+          ),
+          true => _home(context, s),
+        },
+      );
+    },
+  );
 
-  Widget _screen(TextTheme text, Strings s) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('File Syncer'),
-        actions: [
-          IconButton(
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings),
-            tooltip: s.settings,
+  Widget _home(BuildContext context, Strings s) {
+    final pad = pageGutter(context);
+    final short = isShort(context);
+    final top = short ? 12.0 : 22.0;
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Masthead(
+              trailing: IconAction(
+                symbol: Symbol.settings,
+                label: s.settings,
+                onPressed: _openSettings,
+              ),
+            ),
+          ),
+          Expanded(
+            // Scrolls: held sideways, the screen is shorter than its
+            // content. With room to spare the status stands at the bottom.
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(pad, top, pad, 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (box.maxHeight - top - 16).clamp(
+                      0,
+                      double.infinity,
+                    ),
+                  ),
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([widget.app, widget.send]),
+                    builder: (context, _) => _content(context, s),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: switch (_hasAccess) {
-            null => const Center(child: CircularProgressIndicator()),
-            false => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(s.needsAccess, style: text.titleMedium),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _askAccess,
-                    child: Text(s.allowAccess),
-                  ),
-                ],
-              ),
-            ),
-            true when !widget.app.settings.codeChosen => CodeSetup(
-              app: widget.app,
-              onDone: () {
-                if (widget.send.target == null) widget.send.search();
-              },
-            ),
-            // Scrolls: held sideways, the screen is shorter than its content.
-            true => SingleChildScrollView(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([widget.app, widget.send]),
-                builder: (context, _) => _content(text),
-              ),
-            ),
-          },
-        ),
-      ),
     );
   }
 
-  static final ButtonStyle _sendStyle = FilledButton.styleFrom(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-  );
-
-  /// A button's label that is made smaller rather than broken in two when
-  /// a language's words are long.
-  static Widget _oneLine(String label) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(label, maxLines: 1, softWrap: false),
-  );
-
-  Widget _content(TextTheme text) {
+  Widget _content(BuildContext context, Strings s) {
     final send = widget.send;
-    final s = widget.app.strings;
     final canSend = send.target != null && !send.running;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final wide = MediaQuery.sizeOf(context).width >= 580;
+    final state = statusOf(widget.app, send);
+    final target = SendToButton(send: send);
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(s.sendTo, style: text.titleSmall),
-        const SizedBox(height: 8),
-        SendToButton(send: send),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.tonal(
-                style: _sendStyle,
-                onPressed: canSend ? _sendFiles : null,
-                child: _oneLine(s.sendFiles),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.tonal(
-                style: _sendStyle,
-                onPressed: canSend ? _sendText : null,
-                child: _oneLine(s.sendTextButton),
-              ),
-            ),
-          ],
+        ActionTile(
+          symbol: Symbol.file,
+          label: s.sendFiles,
+          onTap: canSend ? _sendFiles : null,
         ),
-        const SizedBox(height: 32),
-        Text(statusOf(widget.app, send), style: text.bodyLarge),
+        SizedBox(height: wide ? 8 : 10),
+        ActionTile(
+          symbol: Symbol.text,
+          label: s.sendTextButton,
+          onTap: canSend ? _sendText : null,
+        ),
+      ],
+    );
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: target),
+              const SizedBox(width: 14),
+              Expanded(child: actions),
+            ],
+          )
+        else
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [target, const SizedBox(height: 14), actions],
+          ),
+        Padding(
+          padding: EdgeInsets.only(top: wide ? 10 : 14),
+          child: StatusView(
+            line: state.line,
+            tone: state.tone,
+            label: s.transferStatus,
+          ),
+        ),
       ],
     );
   }

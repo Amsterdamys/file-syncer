@@ -236,7 +236,7 @@ void main() {
         PickedFile(File('${src.path}/a.txt')..writeAsStringSync('new a')),
         PickedFile(File('${src.path}/b.pdf')..writeAsStringSync('b')),
       ]);
-      expect(send.lastSent!.$1, 'Sent 2');
+      expect(send.lastSent!.$1, 'Sent 2 to Mac.');
       expect(names(dest), ['a (2).txt', 'a.txt', 'b.pdf']);
       expect(File('${dest.path}/a.txt').readAsStringSync(), 'already here');
       expect(File('${dest.path}/a (2).txt').readAsStringSync(), 'new a');
@@ -250,7 +250,7 @@ void main() {
           .listen((e) => texts.add(e as TextReceived));
       final send = await sender();
       await send.sendText('Buy milk\nПривет 📱');
-      expect(send.lastSent!.$1, 'Text sent');
+      expect(send.lastSent!.$1, 'Text sent to Mac.');
       await eventually(() => texts.isNotEmpty);
       expect(texts.single.text, 'Buy milk\nПривет 📱');
       expect(texts.single.from.name, 'Xiaomi 11T Pro');
@@ -266,7 +266,7 @@ void main() {
           File('${src.path}/Screenshot_1.jpg')..writeAsStringSync('x'),
         ),
       ]);
-      expect(send.lastSent!.$1, startsWith('Mac not found.'));
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found.'));
       expect(names(dest), isEmpty);
     });
   });

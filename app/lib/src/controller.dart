@@ -305,9 +305,13 @@ class AppController extends ChangeNotifier {
     // A text is shown, not saved: its window is the question.
     if (offer.kind == OfferKind.text || !_settings.askFirst) return true;
     _asking = offer.id;
-    final question = strings.ask(offer.from.name, offer.count, offer.bytes);
+    final request = Incoming(
+      from: offer.from.name,
+      count: offer.count,
+      bytes: offer.bytes,
+    );
     return shell
-        .ask(question, strings)
+        .ask(request, strings)
         .then((save) {
           if (!save) _release(offer.id);
           return save;

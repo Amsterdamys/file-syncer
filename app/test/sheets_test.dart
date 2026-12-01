@@ -293,6 +293,55 @@ void main() {
     expect(tester.getSize(find.byType(AppButton)).height, greaterThan(60));
   });
 
+  testWidgets('on a computer a compact link is as low as its words, with a '
+      'small sign close after them', (tester) async {
+    var clicks = 0;
+    await tester.pumpWidget(
+      Device(
+        phone: false,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppButton(
+                    label: 'Change',
+                    kind: AppButtonKind.link,
+                    onPressed: () {},
+                  ),
+                  AppButton(
+                    label: 'Show in Finder',
+                    kind: AppButtonKind.link,
+                    compact: true,
+                    symbol: Symbol.arrowRight,
+                    symbolAfter: true,
+                    onPressed: () => clicks++,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSize(find.widgetWithText(TextButton, 'Change')).height,
+      26,
+    );
+    final link = find.widgetWithText(TextButton, 'Show in Finder');
+    expect(tester.getSize(link).height, lessThan(20));
+    final words = tester.getRect(find.text('Show in Finder'));
+    final sign = tester.getRect(
+      find.descendant(of: link, matching: find.byType(SymbolIcon)),
+    );
+    expect(sign.width, 12);
+    expect(sign.left - words.right, 3);
+    await tester.tap(link);
+    expect(clicks, 1);
+  });
+
   testWidgets('an icon button is big enough to hit and has a name', (
     tester,
   ) async {

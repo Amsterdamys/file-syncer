@@ -170,6 +170,7 @@ class Panel extends StatelessWidget {
                                 header: true,
                                 child: Text(
                                   title,
+                                  textScaler: headingScaler(context),
                                   style: TextStyle(
                                     fontSize: tight ? 21 : 27,
                                     fontWeight: FontWeight.w600,
@@ -288,17 +289,12 @@ class Panel extends StatelessWidget {
                   ),
                 ],
               ),
+              // Right under the title, as the design draws it: the line's
+              // own height is the gap.
               if (under != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    under,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.55,
-                      color: p.muted,
-                    ),
-                  ),
+                Text(
+                  under,
+                  style: TextStyle(fontSize: 13, height: 1.55, color: p.muted),
                 ),
               const SizedBox(height: 15),
               child,
@@ -378,6 +374,7 @@ class AppButton extends StatelessWidget {
     this.kind = AppButtonKind.base,
     this.symbol,
     this.symbolAfter = false,
+    this.compact = false,
   });
 
   final String label;
@@ -388,11 +385,17 @@ class AppButton extends StatelessWidget {
   /// Puts the [symbol] after the words instead of before them.
   final bool symbolAfter;
 
+  /// On a computer: as low as its words, with a smaller [symbol] close to
+  /// them, for a link that stands under a line of text. A phone's button
+  /// stays big enough for a finger.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final link = kind == AppButtonKind.link;
+    final tight = compact && !phone;
     final (Color back, Color front, bool framed) = switch (kind) {
       AppButtonKind.primary =>
         phone ? (p.ink, p.paper, false) : (p.accent, p.onAccent, false),
@@ -403,8 +406,12 @@ class AppButton extends StatelessWidget {
     final radius = BorderRadius.circular(phone ? 12 : 8);
     final icon = symbol == null
         ? null
-        : SymbolIcon(symbol!, size: phone ? 18 : 15, color: front);
-    final gap = SizedBox(width: phone ? 8 : 7);
+        : SymbolIcon(
+            symbol!,
+            size: phone ? 18 : (tight ? 12 : 15),
+            color: front,
+          );
+    final gap = SizedBox(width: phone ? 8 : (tight ? 3 : 7));
     return Opacity(
       opacity: onPressed == null ? (phone ? 0.55 : 0.48) : 1,
       child: TextButton(
@@ -421,10 +428,12 @@ class AppButton extends StatelessWidget {
           ),
           overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
           minimumSize: WidgetStatePropertyAll(
-            Size(0, phone ? 48 : (link ? 26 : 32)),
+            tight ? Size.zero : Size(0, phone ? 48 : (link ? 26 : 32)),
           ),
           padding: WidgetStatePropertyAll(
-            link
+            tight
+                ? const EdgeInsets.only(top: 3)
+                : link
                 ? const EdgeInsets.symmetric(vertical: 4)
                 : phone
                 ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
@@ -440,12 +449,16 @@ class AppButton extends StatelessWidget {
                 ? BorderSide(color: p.line)
                 : BorderSide.none,
           ),
+          // On top of the theme's own style, which names the font: a
+          // button takes its text style as it is given.
           textStyle: WidgetStatePropertyAll(
-            TextStyle(
-              fontSize: phone ? 15 : (link ? 11.5 : 12.5),
-              fontWeight: FontWeight.w600,
-              height: 1.22,
-            ),
+            (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+                .copyWith(
+                  fontSize: phone ? 15 : (link ? 11.5 : 12.5),
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
+                  height: 1.22,
+                ),
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,

@@ -68,9 +68,9 @@ class FakeShell implements Shell {
   }
 
   @override
-  Future<bool> ask(String question, Strings s) {
+  Future<bool> ask(Incoming request, Strings s) {
     calls.add('ask');
-    asks.add(question);
+    asks.add(request.sentence(s));
     askedIn.add(s.lang);
     return (_ask = Completer<bool>()).future;
   }
@@ -541,6 +541,12 @@ class FakeSend extends SendController {
   @override
   (String, DateTime)? get lastSent => last;
 
+  /// Whether the last send went through.
+  bool ok = true;
+
+  @override
+  bool get lastSentOk => ok;
+
   /// Changes what the controller reports and tells the screen.
   void set({
     List<FoundDevice>? devices,
@@ -548,7 +554,9 @@ class FakeSend extends SendController {
     bool? running,
     String? sending,
     (String, DateTime)? lastSent,
+    bool? lastSentOk,
   }) {
+    ok = lastSentOk ?? ok;
     found = devices ?? found;
     busySearching = searching ?? busySearching;
     busySending = running ?? busySending;

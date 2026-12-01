@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/shell.dart';
 
+const three = Incoming(from: 'Phone', count: 3, bytes: 4200000);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('screensync/shell');
@@ -51,19 +53,22 @@ void main() {
     });
   });
 
-  test('ask sends the question\'s text; returns the answer', () async {
+  test('ask sends the parts of the question; returns the answer', () async {
     answer = true;
-    expect(await shell.ask('Phone wants to send 3 files (4.2 MB)', en), isTrue);
+    expect(await shell.ask(three, en), isTrue);
     expect(calls.single.method, 'ask');
     expect(calls.single.arguments, {
-      'text': 'Phone wants to send 3 files (4.2 MB)',
+      'title': 'Save incoming files?',
+      'detail': 'Phone wants to send files to this Mac.',
+      'count': '3 files',
+      'size': '4.2 MB',
       'save': 'Save',
       'decline': 'Decline',
     });
     answer = false;
-    expect(await shell.ask('Phone wants to send a text', en), isFalse);
+    expect(await shell.ask(three, en), isFalse);
     answer = null;
-    expect(await shell.ask('x', en), isFalse);
+    expect(await shell.ask(three, en), isFalse);
   });
 
   test('copyText sends the text', () async {
@@ -74,7 +79,7 @@ void main() {
 
   test('ask without an answer from macOS counts as Decline', () async {
     answer = null;
-    expect(await shell.ask('Phone wants to send a text', en), isFalse);
+    expect(await shell.ask(three, en), isFalse);
   });
 
   test('closeAsk', () async {
@@ -170,9 +175,12 @@ void main() {
 
   test('the labels go to macOS in the language asked for', () async {
     answer = true;
-    await shell.ask('Вопрос', ru);
+    await shell.ask(three, ru);
     expect(calls.last.arguments, {
-      'text': 'Вопрос',
+      'title': 'Сохранить файлы?',
+      'detail': 'Phone хочет отправить файлы на этот Mac.',
+      'count': '3 файла',
+      'size': '4,2 МБ',
       'save': 'Сохранить',
       'decline': 'Отклонить',
     });

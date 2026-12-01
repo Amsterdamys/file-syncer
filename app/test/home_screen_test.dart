@@ -1,15 +1,22 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
+import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/symbols.dart';
+import 'package:screensync/src/text.dart';
 
 import 'fakes.dart';
 
-const mac = SavedDevice(id: 'mac1', name: "Eugene's MacBook Pro");
+const mac = SavedDevice(id: 'mac1', name: 'MacBook Pro');
 
 void main() {
   late FakeApp app;
@@ -19,43 +26,43 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    Size size = const Size(400, 800),
+    Size size = const Size(390, 844),
+    Brightness brightness = Brightness.light,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        home: HomeScreen(
-          app: app,
-          send: send,
-          hasAccess: () async => access,
-          askAccess: () async {
-            asked++;
-            access = true;
-          },
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(brightness),
+          home: HomeScreen(
+            app: app,
+            send: send,
+            hasAccess: () async => access,
+            askAccess: () async {
+              asked++;
+              access = true;
+            },
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  bool enabled(WidgetTester tester, String label) =>
-      tester
-          .widget<ButtonStyleButton>(
-            find.ancestor(
-              of: find.text(label),
-              matching: find.bySubtype<ButtonStyleButton>(),
-            ),
-          )
-          .onPressed !=
-      null;
+  ActionTile tile(WidgetTester tester, String label) =>
+      tester.widget<ActionTile>(find.widgetWithText(ActionTile, label));
+
+  StatusView status(WidgetTester tester) =>
+      tester.widget<StatusView>(find.byType(StatusView));
 
   setUp(() {
     app = FakeApp()
       ..current = const Settings(
         id: 'p1',
-        name: 'Xiaomi 11T Pro',
+        name: 'Pixel 8',
         folder: '/storage/emulated/0/Download/File Syncer',
         target: mac,
       );
@@ -64,16 +71,18 @@ void main() {
     asked = 0;
   });
 
-  testWidgets('shows the parts of the sketch, in order, and fits the '
-      'screen', (tester) async {
-    send.last = ('Sent 4', DateTime(2026, 11, 29, 14, 30));
+  testWidgets('shows where things go, the two things to send and how it '
+      'stands, in that order, and fits the screen', (tester) async {
+    send.last = ('Sent 4 to MacBook Pro.', DateTime(2026, 11, 29, 14, 30));
     await pump(tester);
     final labels = [
       'File Syncer',
-      'Send to',
-      "Eugene's MacBook Pro",
-      'Send files…',
-      'Sent 4',
+      'SEND TO',
+      'MacBook Pro',
+      'Send file',
+      'Send text',
+      'TRANSFER STATUS',
+      'Sent 4 to MacBook Pro.',
     ];
     var above = -1.0;
     for (final label in labels) {
@@ -82,162 +91,249 @@ void main() {
       expect(top, greaterThan(above), reason: '$label is below the last');
       above = top;
     }
-    expect(find.text('Send text…'), findsOneWidget);
+    expect(status(tester).tone, Tone.done);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('held sideways, nothing overflows and the status line can be '
-      'scrolled to', (tester) async {
-    send.last = ('Sent 4', DateTime(2026, 11, 29, 14, 30));
+  testWidgets('the status stands at the bottom of the screen while there '
+      'is room', (tester) async {
+    await pump(tester);
+    expect(find.text('Ready to send and receive.'), findsOneWidget);
+    expect(status(tester).tone, Tone.ready);
+    final box = tester.getRect(find.byType(StatusView));
+    expect(box.bottom, greaterThan(780));
+    expect(box.bottom, lessThanOrEqualTo(844));
+  });
+
+  testWidgets('held sideways, the destination and the two actions stand '
+      'side by side, nothing overflows and the status is in reach', (
+    tester,
+  ) async {
+    send.last = ('Sent 4 to MacBook Pro.', DateTime(2026, 11, 29, 14, 30));
     await pump(tester, size: const Size(800, 360));
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Sent 4'));
+    final target = tester.getRect(find.byType(TargetPanel));
+    final first = tester.getRect(find.widgetWithText(ActionTile, 'Send file'));
+    expect(first.left, greaterThan(target.right));
+    await tester.ensureVisible(find.text('Sent 4 to MacBook Pro.'));
     await tester.pumpAndSettle();
-    expect(find.text('Sent 4').hitTestable(), findsOneWidget);
+    expect(find.text('Sent 4 to MacBook Pro.').hitTestable(), findsOneWidget);
   });
 
-  for (final code in ['ru', 'sr']) {
+  for (final code in ['en', 'ru', 'sr']) {
     testWidgets('in "$code" the screen is in that language and nothing '
-        'overflows, upright or sideways', (tester) async {
-      app.current = app.current.copyWith(language: code);
+        'overflows: upright, narrow, sideways, dark', (tester) async {
+      app.current = app.current.copyWith(
+        language: code,
+        target: SavedDevice(id: 'mac1', name: 'W' * 30),
+      );
       final s = app.strings;
-      send.last = (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30));
+      send.set(
+        lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
+        lastSentOk: false,
+      );
       await pump(tester);
       expect(tester.takeException(), isNull);
-      for (final label in [s.sendTo, s.sendFiles, s.sendTextButton]) {
+      for (final label in [s.sendFiles, s.sendTextButton]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      // Each of the two send buttons keeps its label on one line.
-      for (final label in [s.sendFiles, s.sendTextButton]) {
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(label),
-        );
-        expect(
-          paragraph
-              .getBoxesForSelection(
-                TextSelection(baseOffset: 0, extentOffset: label.length),
-              )
-              .map((box) => box.top)
-              .toSet(),
-          hasLength(1),
-          reason: label,
-        );
-      }
-      await pump(tester, size: const Size(800, 360));
+      expect(find.text(s.sendTo.toUpperCase()), findsOneWidget);
+      expect(status(tester).tone, Tone.warn);
+      await pump(tester, size: const Size(320, 640));
+      expect(tester.takeException(), isNull);
+      await pump(
+        tester,
+        size: const Size(800, 360),
+        brightness: Brightness.dark,
+      );
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('the settings page offers the language', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byIcon(Icons.settings));
-    await tester.pumpAndSettle();
-    expect(find.text('Language'), findsOneWidget);
-    await tester.tap(find.text('System default'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Русский').last);
-    await tester.pumpAndSettle();
-    expect(app.calls, ['setLanguage ru']);
-    expect(find.text('Настройки'), findsOneWidget);
-    expect(find.text('Язык'), findsOneWidget);
-    expect(find.text('Сначала спрашивать'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('with the system\'s text twice as large, in "$code": rows '
+        'grow, nothing is cut, on the screen and in its sheets', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      send.set(
+        lastSent: (s.notFound('MacBook Pro'), DateTime(2026, 11, 29, 14, 30)),
+        lastSentOk: false,
+      );
+      for (final size in const [Size(390, 844), Size(320, 640)]) {
+        await pump(tester, size: size);
+        expect(tester.takeException(), isNull, reason: '$size');
+        await tester.ensureVisible(find.text(s.sendTextButton));
+        await tester.tap(find.text(s.sendTextButton));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size, send text');
+        await tester.tap(find.byTooltip(s.cancel));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byType(TargetPanel));
+        await tester.tap(find.byType(TargetPanel));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size, devices');
+        await tester.tap(find.byTooltip(s.cancel));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byTooltip(s.settings));
+        await tester.tap(find.byTooltip(s.settings));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size, settings');
+        await tester.tap(find.text(s.deviceName));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size, name');
+        await tester.tap(find.byTooltip(s.cancel));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(s.deviceCode));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size, code');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  }
 
-  testWidgets('the two actions are off without a target', (tester) async {
+  testWidgets('without a target: an invitation to choose one, the two '
+      'actions off, and the status says what to do first', (tester) async {
     app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
     await pump(tester);
-    expect(find.text('Choose a device…'), findsOneWidget);
-    for (final label in ['Send files…', 'Send text…']) {
-      expect(enabled(tester, label), isFalse, reason: label);
+    expect(find.text('Choose a device'), findsOneWidget);
+    for (final label in ['Send file', 'Send text']) {
+      expect(tile(tester, label).onTap, isNull, reason: label);
     }
+    expect(find.text('Choose a device to start sending.'), findsOneWidget);
+    expect(status(tester).tone, Tone.hint);
   });
 
   testWidgets('…and off while a send runs, with its line shown', (
     tester,
   ) async {
     await pump(tester);
-    for (final label in ['Send files…', 'Send text…']) {
-      expect(enabled(tester, label), isTrue, reason: label);
+    for (final label in ['Send file', 'Send text']) {
+      expect(tile(tester, label).onTap, isNotNull, reason: label);
     }
     send.set(running: true, sending: 'Sending 2 of 5…');
     await tester.pump();
-    for (final label in ['Send files…', 'Send text…']) {
-      expect(enabled(tester, label), isFalse, reason: label);
+    for (final label in ['Send file', 'Send text']) {
+      expect(tile(tester, label).onTap, isNull, reason: label);
     }
     expect(find.text('Sending 2 of 5…'), findsOneWidget);
+    expect(status(tester).tone, Tone.sending);
+    expect(
+      tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
+      isNull,
+      reason: 'the destination stays as it is while a send runs',
+    );
   });
 
-  testWidgets('Send files… sends what the picker returned', (tester) async {
+  testWidgets('Send file sends what the picker returned', (tester) async {
     app.fakeShell.nextFiles = [PickedFile(File('/sdcard/Download/a.pdf'))];
     await pump(tester);
-    await tester.tap(find.text('Send files…'));
+    await tester.tap(find.text('Send file'));
     await tester.pump();
     expect(send.calls, contains('sendFiles 1'));
   });
 
-  testWidgets('Send text… opens with the text that was not sent', (
-    tester,
-  ) async {
-    send.unsent = 'Buy milk';
+  testWidgets('Send file with nothing picked sends nothing', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Send text…'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
+    await tester.tap(find.text('Send file'));
+    await tester.pump();
+    expect(send.calls, isEmpty);
   });
 
-  testWidgets('Send text… sends the typed text', (tester) async {
+  testWidgets('Send text opens with the text that was not sent, and says '
+      'where it goes', (tester) async {
+    send.unsent = 'Buy milk';
     await pump(tester);
-    await tester.tap(find.text('Send text…'));
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
+    expect(find.text('TO MACBOOK PRO'), findsOneWidget);
+  });
+
+  testWidgets('Send text sends the typed text', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Buy milk');
     await tester.pump();
-    await tester.tap(find.text('Share'));
+    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk');
   });
 
-  testWidgets('the gear opens the settings: this device\'s name and "When '
-      'files arrive"', (tester) async {
+  testWidgets('Send text, then out again: nothing is sent', (tester) async {
     await pump(tester);
-    await tester.tap(find.byIcon(Icons.settings));
+    await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
-    expect(find.text("This device's name"), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Xiaomi 11T Pro'), findsOneWidget);
-    expect(find.text('When files arrive'), findsOneWidget);
-    expect(find.text('Save automatically'), findsOneWidget);
-    await tester.tap(find.text('Ask me first'));
-    await tester.pump();
-    expect(app.calls, ['setAskFirst true']);
-    await tester.enterText(find.byType(TextField), 'My phone');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    expect(app.calls.last, 'setName My phone');
-    expect(find.textContaining('Download/File Syncer'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.enterText(find.byType(TextField), 'Buy milk');
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(send.calls, isEmpty);
   });
 
-  testWidgets('without file access the screen offers "Allow file access", '
-      'and shows the rest once it is given', (tester) async {
+  testWidgets('the gear opens the settings, and Back returns', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsOneWidget);
+    expect(find.text('This phone'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsNothing);
+    expect(find.text('Send file'), findsOneWidget);
+  });
+
+  testWidgets('without file access the screen says why it is needed and '
+      'offers to allow it; the rest shows once it is given', (tester) async {
     access = false;
     await pump(tester);
-    expect(find.text('Needs access to all files'), findsOneWidget);
-    expect(find.text('Send files…'), findsNothing);
-    await tester.tap(find.text('Allow file access'));
+    expect(find.text(en.needsAccess), findsOneWidget);
+    expect(find.byType(Schematic), findsOneWidget);
+    expect(find.text('Send file'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
+    // The heading and the button say the same.
+    expect(find.text('Allow file access'), findsNWidgets(2));
+    await tester.tap(find.widgetWithText(AppButton, 'Allow file access'));
     await tester.pumpAndSettle();
     expect(asked, 1);
-    expect(find.text('Send files…'), findsOneWidget);
+    expect(find.text('Send file'), findsOneWidget);
   });
 
-  testWidgets('a problem with receiving is shown in the status line', (
-    tester,
-  ) async {
+  for (final lang in Lang.values) {
+    testWidgets('the request for file access fits in "${lang.code}"', (
+      tester,
+    ) async {
+      access = false;
+      app.current = app.current.copyWith(language: lang.code);
+      for (final size in const [Size(320, 640), Size(800, 360)]) {
+        await pump(tester, size: size);
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+    });
+  }
+
+  testWidgets('a problem with receiving is shown as a warning', (tester) async {
     await pump(tester);
     app.set(
       problem: "Other devices can't find this phone. Check that Wi-Fi is on.",
     );
     await tester.pump();
     expect(find.textContaining("can't find this phone"), findsOneWidget);
+    expect(status(tester).tone, Tone.warn);
+    expect(
+      tester
+          .widgetList<SymbolIcon>(
+            find.descendant(
+              of: find.byType(StatusView),
+              matching: find.byType(SymbolIcon),
+            ),
+          )
+          .map((icon) => icon.symbol),
+      [Symbol.alert],
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -245,7 +341,7 @@ void main() {
       'nothing else is on the screen until it is chosen', (tester) async {
     app.current = Settings(
       id: 'p1',
-      name: 'Xiaomi 11T Pro',
+      name: 'Pixel 8',
       folder: app.current.folder,
       code: '483920',
       codeChosen: false,
@@ -253,15 +349,16 @@ void main() {
     access = false;
     await pump(tester);
     expect(find.text('Create a new code'), findsNothing);
-    await tester.tap(find.text('Allow file access'));
+    await tester.tap(find.widgetWithText(AppButton, 'Allow file access'));
     await tester.pumpAndSettle();
     expect(find.text('Create a new code'), findsOneWidget);
-    expect(find.text('Send files…'), findsNothing);
+    expect(find.text('Send file'), findsNothing);
     await tester.tap(find.text('Create a new code'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
+    expect(find.byType(CodeTicket), findsOneWidget);
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Send files…'), findsOneWidget);
+    expect(find.text('Send file'), findsOneWidget);
     expect(send.calls, contains('search'));
   });
 }

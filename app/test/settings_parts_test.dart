@@ -1,4 +1,6 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/settings_parts.dart';
@@ -226,6 +228,42 @@ void main() {
       final value = tester.getRect(find.text('MacBook Pro'));
       expect(value.left, greaterThan(label.right));
       expect(tester.getSize(find.byType(DeskRow).first).height, 39);
+      // Every row ends at the same place: the group's inner right edge.
+      final inner = tester.getRect(find.byType(DeskRow).first).right;
+      expect(value.right, inner);
+      expect(tester.getRect(find.text('483 920')).right, inner);
+    });
+
+    testWidgets('a select and a switch end at the same right edge as a '
+        'plain row', (tester) async {
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            title: 'General',
+            children: [
+              const DeskRow(label: 'Device name', child: Text('MacBook Pro')),
+              DeskSelect<bool>(
+                label: 'When files arrive',
+                value: false,
+                options: const {false: 'Save automatically', true: 'Ask'},
+                onChanged: (_) {},
+              ),
+              DeskSwitch(
+                label: 'Start at login',
+                value: true,
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      final inner = tester.getRect(find.byType(DeskRow).first).right;
+      expect(tester.getRect(find.text('MacBook Pro')).right, inner);
+      // The select keeps 2 of air after its arrow.
+      expect(tester.getRect(find.byType(PopupMenuButton<bool>)).right, inner);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a select shows the choice and offers the others', (
@@ -295,6 +333,97 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a select shows no hint of its own, gets a frame under the '
+        'pointer, and is read with what it is for', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            title: 'Receiving',
+            children: [
+              DeskSelect<bool>(
+                label: 'When files arrive',
+                value: false,
+                options: const {false: 'Save automatically', true: 'Ask'},
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.byTooltip('When files arrive'), findsNothing);
+      expect(
+        tester.getSemantics(find.byType(DeskSelect<bool>)).label,
+        allOf(contains('When files arrive'), contains('Save automatically')),
+      );
+      HotFrame frame() => tester.widget<HotFrame>(find.byType(HotFrame));
+      expect(frame().hovered, isFalse);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Save automatically')));
+      await tester.pump();
+      expect(frame().hovered, isTrue);
+      // However long the pointer rests there, the row's name is not shown
+      // a second time.
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('When files arrive'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.text('When files arrive')));
+      await tester.pump();
+      expect(frame().hovered, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('the keyboard\'s place is marked: on a select, then on the '
+        'switch; a click marks nothing', (tester) async {
+      var on_ = false;
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: StatefulBuilder(
+            builder: (context, setState) => DeskGroup(
+              title: 'General',
+              children: [
+                DeskSelect<bool>(
+                  label: 'When files arrive',
+                  value: false,
+                  options: const {false: 'Save automatically', true: 'Ask'},
+                  onChanged: (_) {},
+                ),
+                DeskSwitch(
+                  label: 'Start at login',
+                  value: on_,
+                  onChanged: (v) => setState(() => on_ = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      List<bool> marks() => [
+        for (final f in tester.widgetList<HotFrame>(find.byType(HotFrame)))
+          f.focused,
+      ];
+      expect(marks(), [false, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(marks(), [true, false]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(marks(), [false, true]);
+      // Space flips the switch from the keyboard.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(on_, isTrue);
+      await tester.tap(find.text('Start at login'));
+      await tester.pump();
+      expect(on_, isFalse);
+      expect(marks(), [false, false]);
+    });
+
     testWidgets('long words do not push anything out of the window', (
       tester,
     ) async {
@@ -328,6 +457,11 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
+      // The long name wraps inside its row and still ends at the edge.
+      final row = tester.getRect(find.byType(DeskRow).last);
+      final name = tester.getRect(find.text('W' * 30));
+      expect(name.right, lessThanOrEqualTo(row.right));
+      expect(name.left, greaterThan(row.left));
     });
   });
 

@@ -47,7 +47,7 @@ class Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(1, 8, 1, 18),
+    padding: const EdgeInsets.fromLTRB(1, 8, 1, 0),
     child: Text(
       text,
       style: TextStyle(
@@ -386,18 +386,18 @@ class DeskRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 39),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
+        // The two share the row as their words need: neither is given a
+        // half it does not fill, so what the row holds ends at its edge.
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Flexible(child: Text(label, style: _deskLabel(p))),
             const SizedBox(width: 12),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(fontSize: 12.5, color: p.ink),
-                  textAlign: TextAlign.right,
-                  child: child,
-                ),
+            Flexible(
+              child: DefaultTextStyle.merge(
+                style: TextStyle(fontSize: 12.5, color: p.ink),
+                textAlign: TextAlign.right,
+                child: child,
               ),
             ),
           ],
@@ -405,6 +405,141 @@ class DeskRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tells its [builder] whether the pointer is over it and whether the
+/// keyboard's focus is inside it. A click or a touch does not count as the
+/// keyboard: its mark is for someone who moves with Tab.
+class _Hot extends StatefulWidget {
+  const _Hot({required this.builder});
+
+  final Widget Function(BuildContext context, bool hovered, bool focused)
+  builder;
+
+  @override
+  State<_Hot> createState() => _HotState();
+}
+
+class _HotState extends State<_Hot> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_modeChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_modeChanged);
+    super.dispose();
+  }
+
+  void _modeChanged(FocusHighlightMode _) {
+    if (mounted && _focused) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (has) => setState(() => _focused = has),
+      child: widget.builder(
+        context,
+        _hovered,
+        _focused &&
+            FocusManager.instance.highlightMode ==
+                FocusHighlightMode.traditional,
+      ),
+    ),
+  );
+}
+
+/// Draws what the pointer and the keyboard do to a control on a computer,
+/// without moving anything: a thin frame while [hovered], the accent's ring
+/// a little outside it while [focused].
+class HotFrame extends StatelessWidget {
+  const HotFrame({
+    super.key,
+    required this.hovered,
+    required this.focused,
+    required this.radius,
+    this.gap = 2,
+    required this.child,
+  });
+
+  final bool hovered;
+  final bool focused;
+  final double radius;
+
+  /// How far outside the control the ring of the focus stands.
+  final double gap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return CustomPaint(
+      foregroundPainter: _HotPainter(
+        frame: hovered ? p.line : null,
+        ring: focused ? p.accent : null,
+        radius: radius,
+        gap: gap,
+      ),
+      child: child,
+    );
+  }
+}
+
+class _HotPainter extends CustomPainter {
+  const _HotPainter({
+    required this.frame,
+    required this.ring,
+    required this.radius,
+    required this.gap,
+  });
+
+  final Color? frame;
+  final Color? ring;
+  final double radius;
+  final double gap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    if (frame case final color?) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(box.deflate(0.5), Radius.circular(radius)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = color,
+      );
+    }
+    if (ring case final color?) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          box.inflate(gap + 1),
+          Radius.circular(radius + gap + 1),
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HotPainter old) =>
+      old.frame != frame ||
+      old.ring != ring ||
+      old.radius != radius ||
+      old.gap != gap;
 }
 
 /// A row that holds one of a few [options]; a click offers them all.
@@ -427,50 +562,61 @@ class DeskSelect<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return DeskRow(
-      label: label,
-      child: PopupMenuButton<T>(
-        tooltip: label,
-        initialValue: value,
-        onSelected: onChanged,
-        position: PopupMenuPosition.under,
-        color: p.surface,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: p.line),
-        ),
-        itemBuilder: (context) => [
-          for (final MapEntry(:key, value: words) in options.entries)
-            PopupMenuItem<T>(
-              value: key,
-              height: 32,
-              child: Text(
-                words,
-                style: TextStyle(fontSize: 12.5, color: p.ink),
-              ),
-            ),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  options[value] ?? '',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
-              ),
-              const SizedBox(width: 6),
-              SymbolIcon(Symbol.chevronDown, size: 12, color: p.muted),
-            ],
+    // Read as one thing: what it is for, and what is chosen.
+    return MergeSemantics(
+      child: DeskRow(
+        label: label,
+        child: _Hot(
+          builder: (context, hovered, focused) => HotFrame(
+            hovered: hovered,
+            focused: focused,
+            radius: 4,
+            child: _menu(p),
           ),
         ),
       ),
     );
   }
+
+  Widget _menu(Palette p) => PopupMenuButton<T>(
+    // The row says what this is; a hint repeating it would only cover
+    // the choice.
+    tooltip: '',
+    initialValue: value,
+    onSelected: onChanged,
+    position: PopupMenuPosition.under,
+    color: p.surface,
+    elevation: 6,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+      side: BorderSide(color: p.line),
+    ),
+    itemBuilder: (context) => [
+      for (final MapEntry(:key, value: words) in options.entries)
+        PopupMenuItem<T>(
+          value: key,
+          height: 32,
+          child: Text(words, style: TextStyle(fontSize: 12.5, color: p.ink)),
+        ),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              options[value] ?? '',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 12, color: p.muted),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SymbolIcon(Symbol.chevronDown, size: 12, color: p.muted),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A row that is on or off.
@@ -492,20 +638,33 @@ class DeskSwitch extends StatelessWidget {
     return Semantics(
       toggled: value,
       label: label,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        hoverColor: Colors.transparent,
-        child: ExcludeSemantics(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 39),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(child: Text(label, style: _deskLabel(p))),
-                  const SizedBox(width: 12),
-                  _Toggle(on: value, size: const Size(30, 17), knob: 11),
-                ],
+      child: _Hot(
+        builder: (context, _, focused) => InkWell(
+          onTap: () => onChanged(!value),
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 39),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(label, style: _deskLabel(p))),
+                    const SizedBox(width: 12),
+                    HotFrame(
+                      hovered: false,
+                      focused: focused,
+                      radius: 17,
+                      gap: 3,
+                      child: _Toggle(
+                        on: value,
+                        size: const Size(30, 17),
+                        knob: 11,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -678,24 +837,28 @@ class Schematic extends StatelessWidget {
               vertical: short ? 8 : 28,
               horizontal: 10,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _glyph(lead, const Color(0xFFFFF2DA), -7, glyph),
-                const SizedBox(width: 9),
-                for (var i = 0; i < 3; i++)
-                  Container(
-                    width: 4,
-                    height: 4,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFFFFBD8E),
+            // Smaller where there is not the width for it.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _glyph(lead, const Color(0xFFFFF2DA), -7, glyph),
+                  const SizedBox(width: 9),
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      width: 4,
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFFFFBD8E),
+                      ),
                     ),
-                  ),
-                const SizedBox(width: 9),
-                _glyph(end, p.orange, 7, glyph),
-              ],
+                  const SizedBox(width: 9),
+                  _glyph(end, p.orange, 7, glyph),
+                ],
+              ),
             ),
           ),
         ),

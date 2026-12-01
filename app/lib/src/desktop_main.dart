@@ -107,6 +107,7 @@ class DesktopApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LocalizedApp(
     app: app,
+    phone: false,
     home: DesktopWindow(app: app, send: send, home: home),
   );
 }

@@ -128,9 +128,9 @@ abstract class Strings {
   String noAnswer(String target);
   String cantSaveThere(String target);
   String busy(String target);
-  String get textSent;
+  String textSent(String target);
   String get textNotSent;
-  String sent(int count);
+  String sent(int count, String target);
   String sentFailed(int sent, int failed);
   String stopped(int sent, int total);
   String looking(String target);
@@ -150,7 +150,6 @@ abstract class Strings {
   String get sendFiles;
   String get sendTextButton;
   String get sendTextTitle;
-  String get share;
   String get deviceName;
   String get whenFilesArrive;
   String get saveAutomatically;
@@ -211,11 +210,9 @@ abstract class Strings {
 
   /// Under the code, in the settings.
   String get codeNote;
-  String get changeCode;
 
   /// The heading of the box a code is typed into.
   String get enterCode;
-  String get codeHint;
 
   /// Puts a new code into that box.
   String get newCodeButton;
@@ -225,8 +222,54 @@ abstract class Strings {
   String get createCode;
   String get haveCode;
 
-  /// Shown once a code was created; [code] is already written in halves.
-  String codeCreated(String code);
+  // The redesign's words.
+
+  /// Under "No devices found".
+  String get noDevicesHelp;
+  String get searchAgain;
+
+  /// Under the heading of the list of devices.
+  String get deviceHint;
+
+  /// Above a text about to be sent, and above what came from a device.
+  String toTarget(String target);
+  String fromDevice(String from);
+  String get textPlaceholder;
+  String get textToSend;
+  String get send;
+
+  /// The headings of the pop-ups for a text and for a question.
+  String get receivedTextTitle;
+  String get askTitle;
+  String askDetail(String from);
+
+  /// "2.4 MB total"; [size] is already written out.
+  String total(String size);
+
+  // The headings of the settings.
+  String get thisPhone;
+  String get thisMac;
+  String get receivingGroup;
+  String get general;
+  String get deviceCode;
+  String get nameHint;
+  String get changeCodeTitle;
+  String get sixDigitCode;
+  String get changeCodeHelp;
+  String get changeCodeHelpDesktop;
+  String get enterCodeHelp;
+
+  // The first screens.
+  String get accessTitle;
+  String get codeSetupTitle;
+  String get codeCreatedTitle;
+  String get codeCreatedText;
+  String get codeCreatedTextDesktop;
+  String get continueButton;
+  String get done;
+
+  /// The small heading above the status.
+  String get transferStatus;
 }
 
 class _En extends Strings {
@@ -252,8 +295,8 @@ class _En extends Strings {
   String files(int count) => count == 1 ? '1 file' : '$count files';
   @override
   String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'today ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} ${_clock(at)}';
+      ? 'today at ${_clock(at)}'
+      : '${at.day} ${_months[at.month - 1]} at ${_clock(at)}';
 
   @override
   String ask(String from, int count, int bytes) =>
@@ -270,16 +313,15 @@ class _En extends Strings {
   String lastReceivedFiles(String from, int count) =>
       '${files(count)} from $from';
   @override
-  String lastReceivedText(String from) => 'a text from $from';
+  String lastReceivedText(String from) => 'text from $from';
   @override
   String inFolder(String folder) => 'in $folder';
   @override
-  String get ready => 'Ready.';
+  String get ready => 'Ready to send and receive.';
   @override
-  String readyLast(String what, String when) =>
-      'Ready. Last received: $what, $when';
+  String readyLast(String what, String when) => 'Last received: $what, $when.';
   @override
-  String receiving(int index, int count) => 'Receiving $index of $count…';
+  String receiving(int index, int count) => 'Receiving file $index of $count…';
   @override
   String portBusy(int port) =>
       'Port $port is in use. Quit the other copy of File Syncer.';
@@ -300,34 +342,36 @@ class _En extends Strings {
   @override
   String textFileName(DateTime now) => 'Text ${_stamp(now)}.txt';
   @override
-  String get nothingToSend => 'Nothing to send';
+  String get nothingToSend => 'Nothing to send.';
   @override
   String notFound(String target) =>
-      '$target not found. Make sure both devices are on the same '
-      'Wi-Fi, and that File Syncer is open there.';
+      '$target wasn’t found. Check that both devices use the same '
+      'Wi-Fi and code, and open File Syncer on $target.';
   @override
   String notFoundVpn(String target) =>
-      '$target not found. A VPN is on and may be hiding it. Turn it '
-      "off, or exclude this app in the VPN's settings.";
+      '$target wasn’t found. A VPN is on and may be hiding it. Turn '
+      'off the VPN or exclude File Syncer in its settings.';
   @override
-  String declined(String target) => 'Declined on $target';
+  String declined(String target) => 'Declined on $target.';
   @override
-  String noAnswer(String target) => 'No answer from $target';
+  String noAnswer(String target) => 'No answer from $target.';
   @override
-  String cantSaveThere(String target) => "$target can't save files";
+  String cantSaveThere(String target) => '$target can’t save files.';
   @override
   String busy(String target) => '$target is busy. Try again in a moment.';
   @override
-  String get textSent => 'Text sent';
+  String textSent(String target) => 'Text sent to $target.';
   @override
-  String get textNotSent => 'Text not sent';
+  String get textNotSent =>
+      'Text wasn’t sent. Open Send text to try your draft again.';
   @override
-  String sent(int count) => 'Sent $count';
+  String sent(int count, String target) => 'Sent $count to $target.';
   @override
-  String sentFailed(int sent, int failed) => 'Sent $sent, failed $failed';
+  String sentFailed(int sent, int failed) =>
+      'Sent ${files(sent)}. ${files(failed)} could not be sent.';
   @override
   String stopped(int sent, int total) =>
-      'Sent $sent of $total, stopped: connection lost';
+      'Sent $sent of $total. The connection was lost.';
   @override
   String looking(String target) => 'Looking for $target…';
   @override
@@ -337,34 +381,32 @@ class _En extends Strings {
   @override
   String get sendingText => 'Sending text…';
   @override
-  String get textTooLong => 'Text is too long to send';
+  String get textTooLong =>
+      'Text is too long. Shorten your draft in Send text and try '
+      'again.';
   @override
   String get wentWrong => 'Something went wrong. Try again.';
   @override
-  String get chooseDeviceFirst => 'Choose a device first';
+  String get chooseDeviceFirst => 'Choose a device to start sending.';
 
   @override
   String get sendTo => 'Send to';
   @override
-  String get chooseDevice => 'Choose a device…';
+  String get chooseDevice => 'Choose a device';
   @override
-  String get searching => 'Searching…';
+  String get searching => 'Searching your Wi-Fi…';
   @override
-  String get noDevices =>
-      'No devices found. Make sure both devices are on the same Wi-Fi and '
-      'have the same code, and that File Syncer is open on the other one.';
+  String get noDevices => 'No devices found';
   @override
   String get cancel => 'Cancel';
   @override
-  String get sendFiles => 'Send files…';
+  String get sendFiles => 'Send file';
   @override
-  String get sendTextButton => 'Send text…';
+  String get sendTextButton => 'Send text';
   @override
   String get sendTextTitle => 'Send text';
   @override
-  String get share => 'Share';
-  @override
-  String get deviceName => "This device's name";
+  String get deviceName => 'Device name';
   @override
   String get whenFilesArrive => 'When files arrive';
   @override
@@ -388,17 +430,17 @@ class _En extends Strings {
   String get close => 'Close';
 
   @override
-  String get saveTo => 'Save to';
+  String get saveTo => 'Save files to';
   @override
-  String get change => 'Change…';
+  String get change => 'Change';
   @override
   String get showInFinder => 'Show in Finder';
   @override
-  String get afterSaved => 'After files are saved';
+  String get afterSaved => 'After saving';
   @override
   String get justNotify => 'Just notify me';
   @override
-  String get showThemInFinder => 'Show them in Finder';
+  String get showThemInFinder => 'Show in Finder';
   @override
   String get startAtLogin => 'Start at login';
   @override
@@ -419,21 +461,23 @@ class _En extends Strings {
   @override
   String get settings => 'Settings';
   @override
-  String get needsAccess => 'Needs access to all files';
+  String get needsAccess =>
+      'Allow file access so File Syncer can save incoming files to '
+      'Download/File Syncer.';
   @override
   String get allowAccess => 'Allow file access';
   @override
   String get phoneNote =>
-      'Received files are saved to Download/File Syncer. This phone '
-      'receives only while File Syncer is open on its screen.';
+      'This phone receives only while File Syncer is on screen. Files '
+      'are saved to Download/File Syncer.';
   @override
   String get phoneNoteBackground =>
-      'Received files are saved to Download/File Syncer. A permanent '
-      'notification shows that this phone is ready to receive.';
+      'Android shows a persistent notification while File Syncer is '
+      'listening. Files are saved to Download/File Syncer.';
   @override
-  String get backgroundTitle => 'In the background';
+  String get backgroundTitle => 'Background receiving';
   @override
-  String get receiveInBackground => 'Receive while File Syncer is closed';
+  String get receiveInBackground => 'Receive when closed';
   @override
   String get listeningText => 'Ready to receive';
   @override
@@ -452,26 +496,92 @@ class _En extends Strings {
   @override
   String get codeNote => 'Only devices with the same code see each other.';
   @override
-  String get changeCode => 'Change code…';
-  @override
-  String get enterCode => 'Enter a code';
-  @override
-  String get codeHint => 'Six digits';
+  String get enterCode => 'Enter your code';
   @override
   String get newCodeButton => 'New code';
   @override
   String get codeSetupText =>
-      'File Syncer connects the devices that have the same six-digit code. '
-      'Create a code on your first device, then enter it on the '
-      'others.';
+      'Use the same six-digit code on every device. Create one on '
+      'your first device or enter the code you already have.';
   @override
   String get createCode => 'Create a new code';
   @override
   String get haveCode => 'I have a code';
+
   @override
-  String codeCreated(String code) =>
-      'Your code is $code. Enter it on your other devices. It is always '
-      "shown in File Syncer's settings.";
+  String get noDevicesHelp =>
+      'Connect both devices to the same Wi-Fi, check their codes '
+      'match and open File Syncer on the other device.';
+  @override
+  String get searchAgain => 'Search again';
+  @override
+  String get deviceHint => 'Only devices with your code appear here.';
+  @override
+  String toTarget(String target) => 'To $target';
+  @override
+  String fromDevice(String from) => 'From $from';
+  @override
+  String get textPlaceholder => 'Type or paste text…';
+  @override
+  String get textToSend => 'Text to send';
+  @override
+  String get send => 'Send';
+  @override
+  String get receivedTextTitle => 'Received text';
+  @override
+  String get askTitle => 'Save incoming files?';
+  @override
+  String askDetail(String from) => '$from wants to send files to this Mac.';
+  @override
+  String total(String size) => '$size total';
+  @override
+  String get thisPhone => 'This phone';
+  @override
+  String get thisMac => 'This Mac';
+  @override
+  String get receivingGroup => 'Receiving';
+  @override
+  String get general => 'General';
+  @override
+  String get deviceCode => 'Device code';
+  @override
+  String get nameHint => 'Shown on your other devices';
+  @override
+  String get changeCodeTitle => 'Change device code';
+  @override
+  String get sixDigitCode => 'Six-digit code';
+  @override
+  String get changeCodeHelp =>
+      'Your devices will only see this phone if they use the new code '
+      'too.';
+  @override
+  String get changeCodeHelpDesktop =>
+      'Use the same six digits on every device. After you save, '
+      'devices with the old code will no longer see this Mac.';
+  @override
+  String get enterCodeHelp =>
+      'Find it in File Syncer settings on a device you’ve already '
+      'connected.';
+  @override
+  String get accessTitle => 'Allow file access';
+  @override
+  String get codeSetupTitle => 'Connect your devices';
+  @override
+  String get codeCreatedTitle => 'Your device code';
+  @override
+  String get codeCreatedText =>
+      'Enter this code on your other devices. You can find it again '
+      'in Settings.';
+  @override
+  String get codeCreatedTextDesktop =>
+      'Enter this code in File Syncer on your other devices. You can '
+      'find it again under This Mac.';
+  @override
+  String get continueButton => 'Continue';
+  @override
+  String get done => 'Done';
+  @override
+  String get transferStatus => 'Transfer status';
 }
 
 class _Ru extends Strings {
@@ -498,8 +608,8 @@ class _Ru extends Strings {
       '$count ${_slavic(count, 'файл', 'файла', 'файлов')}';
   @override
   String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'сегодня ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} ${_clock(at)}';
+      ? 'сегодня в ${_clock(at)}'
+      : '${at.day} ${_months[at.month - 1]} в ${_clock(at)}';
 
   @override
   String ask(String from, int count, int bytes) =>
@@ -521,12 +631,12 @@ class _Ru extends Strings {
   @override
   String inFolder(String folder) => 'в папке $folder';
   @override
-  String get ready => 'Готов к работе.';
+  String get ready => 'Можно отправлять и принимать.';
   @override
   String readyLast(String what, String when) =>
-      'Готов к работе. Последнее полученное: $what, $when';
+      'Последнее получение: $what, $when.';
   @override
-  String receiving(int index, int count) => 'Приём: $index из $count…';
+  String receiving(int index, int count) => 'Получение файла $index из $count…';
   @override
   String portBusy(int port) =>
       'Порт $port занят. Закройте другую копию File Syncer.';
@@ -549,76 +659,75 @@ class _Ru extends Strings {
   @override
   String textFileName(DateTime now) => 'Текст ${_stamp(now)}.txt';
   @override
-  String get nothingToSend => 'Нечего отправлять';
+  String get nothingToSend => 'Нечего отправлять.';
   @override
   String notFound(String target) =>
-      'Устройство «$target» не найдено. Убедитесь, что оба устройства в '
-      'одной сети Wi-Fi и что File Syncer там открыт.';
+      'Не удалось найти $target. Проверьте, что устройства в одной '
+      'сети Wi-Fi и используют один код. Откройте File Syncer на '
+      '$target.';
   @override
   String notFoundVpn(String target) =>
-      'Устройство «$target» не найдено. Включён VPN, возможно, он его '
-      'скрывает. Выключите VPN или исключите это приложение в его '
-      'настройках.';
+      '$target не найден. Включённый VPN может его скрывать. '
+      'Отключите VPN или добавьте File Syncer в исключения в '
+      'настройках VPN.';
   @override
-  String declined(String target) => 'Отклонено на устройстве «$target»';
+  String declined(String target) => 'Отклонено на $target.';
   @override
-  String noAnswer(String target) => 'Нет ответа от устройства «$target»';
+  String noAnswer(String target) => 'Нет ответа от $target.';
   @override
-  String cantSaveThere(String target) =>
-      'Устройство «$target» не может сохранить файлы';
+  String cantSaveThere(String target) => '$target не может сохранить файлы.';
   @override
-  String busy(String target) =>
-      'Устройство «$target» занято. Попробуйте чуть позже.';
+  String busy(String target) => '$target занят. Попробуйте ещё раз чуть позже.';
   @override
-  String get textSent => 'Текст отправлен';
+  String textSent(String target) => 'Текст отправлен на $target.';
   @override
-  String get textNotSent => 'Текст не отправлен';
+  String get textNotSent =>
+      'Не удалось отправить текст. Откройте «Отправить текст», чтобы '
+      'повторить попытку.';
   @override
-  String sent(int count) => 'Отправлено: $count';
+  String sent(int count, String target) => 'Отправлено на $target: $count.';
   @override
   String sentFailed(int sent, int failed) =>
-      'Отправлено: $sent, не удалось: $failed';
+      'Отправлено ${files(sent)}. Не удалось отправить '
+      '${files(failed)}.';
   @override
   String stopped(int sent, int total) =>
-      'Отправлено $sent из $total, остановлено: связь потеряна';
+      'Отправлено $sent из $total. Связь прервалась.';
   @override
-  String looking(String target) => 'Поиск устройства «$target»…';
+  String looking(String target) => 'Ищем $target…';
   @override
-  String waiting(String target) => 'Ожидание ответа на устройстве «$target»…';
+  String waiting(String target) => 'Ждём ответа на $target…';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
   String get sendingText => 'Отправка текста…';
   @override
-  String get textTooLong => 'Текст слишком длинный для отправки';
+  String get textTooLong =>
+      'Текст слишком длинный. Откройте «Отправить текст», сократите '
+      'его и попробуйте ещё раз.';
   @override
   String get wentWrong => 'Что-то пошло не так. Попробуйте ещё раз.';
   @override
-  String get chooseDeviceFirst => 'Сначала выберите устройство';
+  String get chooseDeviceFirst => 'Выберите устройство для отправки.';
 
   @override
   String get sendTo => 'Куда отправить';
   @override
-  String get chooseDevice => 'Выберите устройство…';
+  String get chooseDevice => 'Выберите устройство';
   @override
-  String get searching => 'Поиск…';
+  String get searching => 'Поиск устройств в сети Wi-Fi…';
   @override
-  String get noDevices =>
-      'Устройства не найдены. Убедитесь, что оба устройства в одной сети '
-      'Wi-Fi, что на них один и тот же код и что File Syncer открыт на '
-      'другом.';
+  String get noDevices => 'Устройства не найдены';
   @override
   String get cancel => 'Отмена';
   @override
-  String get sendFiles => 'Отправить файлы…';
+  String get sendFiles => 'Отправить файл';
   @override
-  String get sendTextButton => 'Отправить текст…';
+  String get sendTextButton => 'Отправить текст';
   @override
   String get sendTextTitle => 'Отправить текст';
   @override
-  String get share => 'Отправить';
-  @override
-  String get deviceName => 'Имя этого устройства';
+  String get deviceName => 'Имя устройства';
   @override
   String get whenFilesArrive => 'Когда приходят файлы';
   @override
@@ -642,19 +751,19 @@ class _Ru extends Strings {
   String get close => 'Закрыть';
 
   @override
-  String get saveTo => 'Сохранять в';
+  String get saveTo => 'Папка для файлов';
   @override
-  String get change => 'Изменить…';
+  String get change => 'Изменить';
   @override
   String get showInFinder => 'Показать в Finder';
   @override
-  String get afterSaved => 'После сохранения файлов';
+  String get afterSaved => 'После сохранения';
   @override
   String get justNotify => 'Только уведомлять';
   @override
   String get showThemInFinder => 'Показывать в Finder';
   @override
-  String get startAtLogin => 'Запускать при входе в систему';
+  String get startAtLogin => 'Запускать при входе';
   @override
   String get menuOpen => 'Открыть File Syncer';
   @override
@@ -673,21 +782,23 @@ class _Ru extends Strings {
   @override
   String get settings => 'Настройки';
   @override
-  String get needsAccess => 'Нужен доступ ко всем файлам';
+  String get needsAccess =>
+      'Разрешите доступ к файлам, чтобы File Syncer мог сохранять '
+      'полученные файлы в папку Download/File Syncer.';
   @override
   String get allowAccess => 'Разрешить доступ к файлам';
   @override
   String get phoneNote =>
-      'Полученные файлы сохраняются в Download/File Syncer. Телефон '
-      'принимает файлы, только пока File Syncer открыт на экране.';
+      'Телефон принимает файлы, только пока File Syncer открыт на '
+      'экране. Папка для файлов — Download/File Syncer.';
   @override
   String get phoneNoteBackground =>
-      'Полученные файлы сохраняются в Download/File Syncer. Постоянное '
-      'уведомление показывает, что телефон готов принимать файлы.';
+      'Пока File Syncer ожидает файлы, Android показывает постоянное '
+      'уведомление. Папка для файлов — Download/File Syncer.';
   @override
-  String get backgroundTitle => 'В фоне';
+  String get backgroundTitle => 'Фоновый приём';
   @override
-  String get receiveInBackground => 'Принимать, когда File Syncer закрыт';
+  String get receiveInBackground => 'Принимать, когда приложение закрыто';
   @override
   String get listeningText => 'Готов принимать файлы';
   @override
@@ -707,26 +818,94 @@ class _Ru extends Strings {
   String get codeNote =>
       'Друг друга видят только устройства с одинаковым кодом.';
   @override
-  String get changeCode => 'Изменить код…';
-  @override
-  String get enterCode => 'Введите код';
-  @override
-  String get codeHint => 'Шесть цифр';
+  String get enterCode => 'Введите свой код';
   @override
   String get newCodeButton => 'Новый код';
   @override
   String get codeSetupText =>
-      'File Syncer соединяет устройства, на которых введён один и тот же '
-      'шестизначный код. Создайте код на первом устройстве, затем '
-      'введите его на остальных.';
+      'Используйте один шестизначный код на всех устройствах. '
+      'Создайте его на первом или введите уже существующий.';
   @override
   String get createCode => 'Создать новый код';
   @override
   String get haveCode => 'У меня есть код';
+
   @override
-  String codeCreated(String code) =>
-      'Ваш код: $code. Введите его на других своих устройствах. Он всегда '
-      'показан в настройках File Syncer.';
+  String get noDevicesHelp =>
+      'Подключите оба устройства к одной сети Wi-Fi, проверьте, что '
+      'их коды совпадают, и откройте File Syncer на другом '
+      'устройстве.';
+  @override
+  String get searchAgain => 'Искать снова';
+  @override
+  String get deviceHint => 'Здесь видны устройства с вашим кодом.';
+  @override
+  String toTarget(String target) => 'На $target';
+  @override
+  String fromDevice(String from) => 'От $from';
+  @override
+  String get textPlaceholder => 'Введите или вставьте текст…';
+  @override
+  String get textToSend => 'Текст для отправки';
+  @override
+  String get send => 'Отправить';
+  @override
+  String get receivedTextTitle => 'Получен текст';
+  @override
+  String get askTitle => 'Сохранить файлы?';
+  @override
+  String askDetail(String from) => '$from хочет отправить файлы на этот Mac.';
+  @override
+  String total(String size) => 'Всего $size';
+  @override
+  String get thisPhone => 'Этот телефон';
+  @override
+  String get thisMac => 'Этот Mac';
+  @override
+  String get receivingGroup => 'Приём файлов';
+  @override
+  String get general => 'Основные';
+  @override
+  String get deviceCode => 'Код устройств';
+  @override
+  String get nameHint => 'Это имя видно на других устройствах';
+  @override
+  String get changeCodeTitle => 'Изменить код устройств';
+  @override
+  String get sixDigitCode => 'Шестизначный код';
+  @override
+  String get changeCodeHelp =>
+      'Другие устройства увидят этот телефон, только если на них '
+      'будет такой же новый код.';
+  @override
+  String get changeCodeHelpDesktop =>
+      'Введите одинаковые шесть цифр на всех устройствах. После '
+      'сохранения устройства со старым кодом перестанут видеть этот '
+      'Mac.';
+  @override
+  String get enterCodeHelp =>
+      'Код указан в настройках File Syncer на устройстве, которое вы '
+      'уже подключили.';
+  @override
+  String get accessTitle => 'Разрешите доступ к файлам';
+  @override
+  String get codeSetupTitle => 'Соедините устройства';
+  @override
+  String get codeCreatedTitle => 'Ваш код устройств';
+  @override
+  String get codeCreatedText =>
+      'Введите этот код на остальных устройствах. Его всегда можно '
+      'посмотреть в настройках.';
+  @override
+  String get codeCreatedTextDesktop =>
+      'Введите этот код в File Syncer на других устройствах. Позже '
+      'его можно посмотреть в разделе «Этот Mac».';
+  @override
+  String get continueButton => 'Продолжить';
+  @override
+  String get done => 'Готово';
+  @override
+  String get transferStatus => 'Статус передачи';
 }
 
 class _Sr extends Strings {
@@ -753,8 +932,8 @@ class _Sr extends Strings {
       '$count ${_slavic(count, 'fajl', 'fajla', 'fajlova')}';
   @override
   String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'danas ${_clock(at)}'
-      : '${at.day}. ${_months[at.month - 1]} ${_clock(at)}';
+      ? 'danas u ${_clock(at)}'
+      : '${at.day}. ${_months[at.month - 1]} u ${_clock(at)}';
 
   @override
   String ask(String from, int count, int bytes) =>
@@ -770,18 +949,18 @@ class _Sr extends Strings {
   String textSavedTitle(String from) => 'Tekst od $from je sačuvan';
   @override
   String lastReceivedFiles(String from, int count) =>
-      '${files(count)} od $from';
+      '${files(count)} sa uređaja $from';
   @override
-  String lastReceivedText(String from) => 'tekst od $from';
+  String lastReceivedText(String from) => 'tekst sa uređaja $from';
   @override
   String inFolder(String folder) => 'u fascikli $folder';
   @override
-  String get ready => 'Spremno.';
+  String get ready => 'Spremno za slanje i prijem.';
   @override
   String readyLast(String what, String when) =>
-      'Spremno. Poslednje primljeno: $what, $when';
+      'Poslednje primljeno: $what, $when.';
   @override
-  String receiving(int index, int count) => 'Prijem: $index od $count…';
+  String receiving(int index, int count) => 'Prijem fajla $index od $count…';
   @override
   String portBusy(int port) =>
       'Port $port je zauzet. Zatvorite drugu kopiju aplikacije File Syncer.';
@@ -804,37 +983,41 @@ class _Sr extends Strings {
   @override
   String textFileName(DateTime now) => 'Tekst ${_stamp(now)}.txt';
   @override
-  String get nothingToSend => 'Nema šta da se pošalje';
+  String get nothingToSend => 'Nema šta da se pošalje.';
   @override
   String notFound(String target) =>
-      'Uređaj „$target“ nije pronađen. Proverite da li su oba uređaja na '
-      'istoj Wi-Fi mreži i da li je File Syncer tamo otvoren.';
+      'Uređaj $target nije pronađen. Proverite da oba uređaja koriste '
+      'istu Wi-Fi mrežu i isti kod. Otvorite File Syncer na uređaju '
+      '$target.';
   @override
   String notFoundVpn(String target) =>
-      'Uređaj „$target“ nije pronađen. VPN je uključen i možda ga sakriva. '
-      'Isključite VPN ili izuzmite ovu aplikaciju u njegovim podešavanjima.';
+      '$target nije pronađen. VPN je uključen i možda ga sakriva. '
+      'Isključite VPN ili izuzmite File Syncer u njegovim '
+      'podešavanjima.';
   @override
-  String declined(String target) => 'Odbijeno na uređaju „$target“';
+  String declined(String target) => 'Odbijeno na uređaju „$target“.';
   @override
-  String noAnswer(String target) => 'Nema odgovora od uređaja „$target“';
+  String noAnswer(String target) => 'Nema odgovora od uređaja „$target“.';
   @override
   String cantSaveThere(String target) =>
-      'Uređaj „$target“ ne može da sačuva fajlove';
+      'Uređaj „$target“ ne može da sačuva fajlove.';
   @override
   String busy(String target) =>
       'Uređaj „$target“ je zauzet. Pokušajte ponovo za koji trenutak.';
   @override
-  String get textSent => 'Tekst je poslat';
+  String textSent(String target) => 'Tekst je poslat na $target.';
   @override
-  String get textNotSent => 'Tekst nije poslat';
+  String get textNotSent =>
+      'Tekst nije poslat. Otvorite „Pošalji tekst“ da pokušate '
+      'ponovo.';
   @override
-  String sent(int count) => 'Poslato: $count';
+  String sent(int count, String target) => 'Poslato na $target: $count.';
   @override
   String sentFailed(int sent, int failed) =>
-      'Poslato: $sent, neuspešno: $failed';
+      'Poslato: ${files(sent)}. Slanje nije uspelo: ${files(failed)}.';
   @override
   String stopped(int sent, int total) =>
-      'Poslato $sent od $total, prekinuto: veza je izgubljena';
+      'Poslato $sent od $total. Veza je prekinuta.';
   @override
   String looking(String target) => 'Tražim uređaj „$target“…';
   @override
@@ -844,35 +1027,32 @@ class _Sr extends Strings {
   @override
   String get sendingText => 'Slanje teksta…';
   @override
-  String get textTooLong => 'Tekst je predugačak za slanje';
+  String get textTooLong =>
+      'Tekst je predugačak. Otvorite „Pošalji tekst“, skratite ga i '
+      'pokušajte ponovo.';
   @override
   String get wentWrong => 'Nešto nije u redu. Pokušajte ponovo.';
   @override
-  String get chooseDeviceFirst => 'Prvo izaberite uređaj';
+  String get chooseDeviceFirst => 'Izaberite uređaj za slanje.';
 
   @override
   String get sendTo => 'Pošalji na';
   @override
-  String get chooseDevice => 'Izaberite uređaj…';
+  String get chooseDevice => 'Izaberite uređaj';
   @override
-  String get searching => 'Pretraga…';
+  String get searching => 'Pretraga uređaja na Wi-Fi mreži…';
   @override
-  String get noDevices =>
-      'Nema pronađenih uređaja. Proverite da li su oba uređaja na istoj '
-      'Wi-Fi mreži, da li imaju isti kod i da li je File Syncer otvoren na '
-      'drugom.';
+  String get noDevices => 'Nema pronađenih uređaja';
   @override
   String get cancel => 'Otkaži';
   @override
-  String get sendFiles => 'Pošalji fajlove…';
+  String get sendFiles => 'Pošalji fajl';
   @override
-  String get sendTextButton => 'Pošalji tekst…';
+  String get sendTextButton => 'Pošalji tekst';
   @override
   String get sendTextTitle => 'Pošalji tekst';
   @override
-  String get share => 'Pošalji';
-  @override
-  String get deviceName => 'Ime ovog uređaja';
+  String get deviceName => 'Ime uređaja';
   @override
   String get whenFilesArrive => 'Kada stignu fajlovi';
   @override
@@ -896,25 +1076,25 @@ class _Sr extends Strings {
   String get close => 'Zatvori';
 
   @override
-  String get saveTo => 'Čuvaj u';
+  String get saveTo => 'Fascikla za fajlove';
   @override
-  String get change => 'Promeni…';
+  String get change => 'Promeni';
   @override
-  String get showInFinder => 'Prikaži u Finder-u';
+  String get showInFinder => 'Prikaži u Finderu';
   @override
-  String get afterSaved => 'Kada se fajlovi sačuvaju';
+  String get afterSaved => 'Nakon čuvanja';
   @override
   String get justNotify => 'Samo me obavesti';
   @override
-  String get showThemInFinder => 'Prikaži ih u Finder-u';
+  String get showThemInFinder => 'Prikaži u Finderu';
   @override
-  String get startAtLogin => 'Pokreni pri prijavljivanju';
+  String get startAtLogin => 'Pokreni pri prijavi';
   @override
   String get menuOpen => 'Otvori File Syncer';
   @override
   String get menuShowFolder => 'Prikaži fasciklu';
   @override
-  String get menuQuit => 'Zatvori aplikaciju';
+  String get menuQuit => 'Izađi';
   @override
   String get chooseFolderPrompt => 'Izaberi';
   @override
@@ -927,21 +1107,24 @@ class _Sr extends Strings {
   @override
   String get settings => 'Podešavanja';
   @override
-  String get needsAccess => 'Potreban je pristup svim fajlovima';
+  String get needsAccess =>
+      'Dozvolite pristup fajlovima da bi File Syncer mogao da sačuva '
+      'primljene fajlove u fascikli Download/File Syncer.';
   @override
   String get allowAccess => 'Dozvoli pristup fajlovima';
   @override
   String get phoneNote =>
-      'Primljeni fajlovi se čuvaju u Download/File Syncer. Telefon prima '
-      'fajlove samo dok je File Syncer otvoren na ekranu.';
+      'Telefon prima fajlove samo dok je File Syncer otvoren na '
+      'ekranu. Fajlovi se čuvaju u fascikli Download/File Syncer.';
   @override
   String get phoneNoteBackground =>
-      'Primljeni fajlovi se čuvaju u Download/File Syncer. Stalno '
-      'obaveštenje pokazuje da je telefon spreman za prijem.';
+      'Dok File Syncer čeka fajlove, Android prikazuje stalno '
+      'obaveštenje. Fajlovi se čuvaju u fascikli Download/File '
+      'Syncer.';
   @override
-  String get backgroundTitle => 'U pozadini';
+  String get backgroundTitle => 'Prijem u pozadini';
   @override
-  String get receiveInBackground => 'Primaj i kad je File Syncer zatvoren';
+  String get receiveInBackground => 'Primaj kada je aplikacija zatvorena';
   @override
   String get listeningText => 'Spreman za prijem';
   @override
@@ -960,24 +1143,90 @@ class _Sr extends Strings {
   @override
   String get codeNote => 'Samo uređaji sa istim kodom vide jedan drugog.';
   @override
-  String get changeCode => 'Promeni kod…';
-  @override
-  String get enterCode => 'Unesite kod';
-  @override
-  String get codeHint => 'Šest cifara';
+  String get enterCode => 'Unesite svoj kod';
   @override
   String get newCodeButton => 'Novi kod';
   @override
   String get codeSetupText =>
-      'File Syncer povezuje uređaje koji imaju isti šestocifreni kod. '
-      'Napravite kod na prvom uređaju, pa ga unesite na '
-      'ostalima.';
+      'Koristite isti šestocifreni kod na svim uređajima. Napravite '
+      'ga na prvom uređaju ili unesite kod koji već imate.';
   @override
   String get createCode => 'Napravi novi kod';
   @override
   String get haveCode => 'Imam kod';
+
   @override
-  String codeCreated(String code) =>
-      'Vaš kod je $code. Unesite ga na svojim ostalim uređajima. Uvek je '
-      'prikazan u podešavanjima File Syncera.';
+  String get noDevicesHelp =>
+      'Povežite oba uređaja na istu Wi-Fi mrežu, proverite da li '
+      'imaju isti kod i otvorite File Syncer na drugom uređaju.';
+  @override
+  String get searchAgain => 'Pretraži ponovo';
+  @override
+  String get deviceHint => 'Ovde se vide samo uređaji sa vašim kodom.';
+  @override
+  String toTarget(String target) => 'Na $target';
+  @override
+  String fromDevice(String from) => 'Sa uređaja $from';
+  @override
+  String get textPlaceholder => 'Unesite ili nalepite tekst…';
+  @override
+  String get textToSend => 'Tekst za slanje';
+  @override
+  String get send => 'Pošalji';
+  @override
+  String get receivedTextTitle => 'Primljen tekst';
+  @override
+  String get askTitle => 'Sačuvati primljene fajlove?';
+  @override
+  String askDetail(String from) => '$from želi da pošalje fajlove na ovaj Mac.';
+  @override
+  String total(String size) => 'Ukupno $size';
+  @override
+  String get thisPhone => 'Ovaj telefon';
+  @override
+  String get thisMac => 'Ovaj Mac';
+  @override
+  String get receivingGroup => 'Prijem fajlova';
+  @override
+  String get general => 'Opšte';
+  @override
+  String get deviceCode => 'Kod uređaja';
+  @override
+  String get nameHint => 'Prikazuje se na drugim uređajima';
+  @override
+  String get changeCodeTitle => 'Promenite kod uređaja';
+  @override
+  String get sixDigitCode => 'Šestocifreni kod';
+  @override
+  String get changeCodeHelp =>
+      'Drugi uređaji će videti ovaj telefon samo ako i na njima '
+      'unesete novi kod.';
+  @override
+  String get changeCodeHelpDesktop =>
+      'Koristite istih šest cifara na svakom uređaju. Kada sačuvate '
+      'novi kod, uređaji sa starim kodom više neće videti ovaj Mac.';
+  @override
+  String get enterCodeHelp =>
+      'Potražite ga u podešavanjima aplikacije File Syncer na uređaju '
+      'koji je već povezan.';
+  @override
+  String get accessTitle => 'Dozvolite pristup fajlovima';
+  @override
+  String get codeSetupTitle => 'Povežite svoje uređaje';
+  @override
+  String get codeCreatedTitle => 'Vaš kod uređaja';
+  @override
+  String get codeCreatedText =>
+      'Unesite ovaj kod na ostalim uređajima. Uvek ga možete naći u '
+      'podešavanjima.';
+  @override
+  String get codeCreatedTextDesktop =>
+      'Unesite ovaj kod u File Syncer na ostalim uređajima. Kasnije '
+      'ga možete pronaći u odeljku „Ovaj Mac“.';
+  @override
+  String get continueButton => 'Nastavi';
+  @override
+  String get done => 'Gotovo';
+  @override
+  String get transferStatus => 'Status prenosa';
 }

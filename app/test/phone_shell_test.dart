@@ -5,8 +5,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
 import 'package:screensync/src/phone_shell.dart';
+import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+
+const three = Incoming(from: 'Mac', count: 3, bytes: 4200000);
+const one = Incoming(from: 'Mac', count: 1, bytes: 100000);
 
 void main() {
   group('pickedPath', () {
@@ -157,6 +162,7 @@ void main() {
 
     Future<void> pump(WidgetTester tester) => tester.pumpWidget(
       MaterialApp(
+        theme: appTheme(Brightness.light),
         navigatorKey: navigator,
         home: const Scaffold(body: Text('home')),
       ),
@@ -241,10 +247,16 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final answer = shell.ask('Mac wants to send 3 files (4.2 MB)', en);
+      final answer = shell.ask(three, en);
       await tester.pumpAndSettle();
-      expect(find.text('Mac wants to send 3 files (4.2 MB)'), findsOneWidget);
+      expect(find.text('Save incoming files?'), findsOneWidget);
+      expect(find.text('FROM MAC'), findsOneWidget);
+      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('4.2 MB total'), findsOneWidget);
+      expect(find.text('Download/File Syncer'), findsOneWidget);
       expect(find.text('Decline'), findsOneWidget);
+      // A sheet at the bottom, as every pop-up on the phone.
+      expect(tester.getRect(find.byType(Panel)).bottom, 600);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -255,7 +267,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final answer = shell.ask('Mac хочет отправить 1 файл (0,1 МБ)', ru);
+      final answer = shell.ask(one, ru);
       await tester.pumpAndSettle();
       expect(find.text('Отклонить'), findsOneWidget);
       await tester.tap(find.text('Сохранить'));
@@ -264,7 +276,8 @@ void main() {
 
       final clicked = shell.showText(from: 'Mac', text: 'zdravo', s: sr);
       await tester.pumpAndSettle();
-      expect(find.text('Tekst od Mac'), findsOneWidget);
+      expect(find.text('Primljen tekst'), findsOneWidget);
+      expect(find.text('SA UREĐAJA MAC'), findsOneWidget);
       expect(find.text('Sačuvaj kao fajl'), findsOneWidget);
       expect(find.text('Zatvori'), findsOneWidget);
       await tester.tap(find.text('Kopiraj'));
@@ -274,7 +287,7 @@ void main() {
 
     testWidgets('Decline → false', (tester) async {
       await pump(tester);
-      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
+      final answer = shell.ask(one, en);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
@@ -285,7 +298,7 @@ void main() {
         'when none is open', (tester) async {
       await pump(tester);
       await shell.closeAsk();
-      final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
+      final answer = shell.ask(one, en);
       await tester.pumpAndSettle();
       await shell.closeAsk();
       await tester.pumpAndSettle();
@@ -294,13 +307,18 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('the question can\'t be dismissed by tapping outside', (
-      tester,
-    ) async {
+    testWidgets('the question can\'t be dismissed: not by a tap outside, a '
+        'pull or Back', (tester) async {
       await pump(tester);
-      shell.ask('Mac wants to send 1 file (0.1 MB)', en);
+      shell.ask(one, en);
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline'), findsOneWidget);
+      // Nor by pulling it down, nor with Back.
+      await tester.drag(find.text('1 file'), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Decline'), findsOneWidget);
       await shell.closeAsk();
@@ -321,23 +339,103 @@ void main() {
           s: en,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Text from Mac'), findsOneWidget);
+        expect(find.text('Received text'), findsOneWidget);
+        expect(find.text('FROM MAC'), findsOneWidget);
         expect(find.text('Buy milk\nand eggs'), findsOneWidget);
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
         expect(await clicked, action);
-        expect(find.text('Text from Mac'), findsNothing);
+        expect(find.text('Received text'), findsNothing);
       }
     });
 
     testWidgets('a very long text still fits the screen', (tester) async {
       await pump(tester);
-      shell.showText(from: 'Mac', text: 'line\n' * 2000, s: en);
+      shell.showText(
+        from: 'Mac',
+        text: '${'line\n' * 2000}https://example.com/${'a' * 300}',
+        s: ru,
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Copy'), findsOneWidget);
+      // The text scrolls in its own box, so the buttons stay in reach.
+      final panel = tester.getRect(find.byType(Panel));
+      expect(panel.top, greaterThanOrEqualTo(0));
+      expect(panel.bottom, 600);
+      await tester.ensureVisible(find.text('Закрыть'));
+      await tester.pumpAndSettle();
+      expect(find.text('Копировать').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Закрыть'));
+      await tester.pumpAndSettle();
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('a 30-letter name on a narrow phone, in "${lang.code}": the '
+          'question and the text fit, upright and sideways', (tester) async {
+        final s = stringsOf(lang);
+        addTearDown(tester.view.reset);
+        tester.view.devicePixelRatio = 1;
+        for (final size in const [Size(320, 640), Size(760, 360)]) {
+          tester.view.physicalSize = size;
+          await pump(tester);
+          shell.ask(Incoming(from: 'W' * 30, count: 112, bytes: 987654321), s);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$size, question');
+          await shell.closeAsk();
+          await tester.pumpAndSettle();
+          shell.showText(from: 'W' * 30, text: 'x', s: s);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$size, text');
+          await tester.ensureVisible(find.text(s.close));
+          await tester.tap(find.text(s.close));
+          await tester.pumpAndSettle();
+        }
+      });
+    }
+
+    testWidgets('a question that comes while another sheet is open shows on '
+        'top of it; its answer comes once and the other sheet stays', (
+      tester,
+    ) async {
+      await pump(tester);
+      showPanel<void>(
+        navigator.currentContext!,
+        builder: (_) => const Panel(
+          title: 'Device name',
+          cancelLabel: 'Cancel',
+          child: Text('the other sheet'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      var answers = 0;
+      final answer = shell.ask(one, en);
+      answer.then((_) => answers++);
+      await tester.pumpAndSettle();
+      expect(find.text('Save incoming files?').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(await answer, isTrue);
+      expect(answers, 1);
+      expect(find.text('Save incoming files?'), findsNothing);
+      expect(find.text('the other sheet').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('a question withdrawn while a received text lies over it '
+        'goes, and the text stays to be dealt with', (tester) async {
+      await pump(tester);
+      final answer = shell.ask(one, en);
+      await tester.pumpAndSettle();
+      final clicked = shell.showText(from: 'Mac', text: 'hello', s: en);
+      await tester.pumpAndSettle();
+      await shell.closeAsk();
+      await tester.pumpAndSettle();
+      expect(await answer, isFalse);
+      expect(find.text('Save incoming files?'), findsNothing);
+      expect(find.text('hello'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
+      expect(await clicked, TextAction.close);
+      expect(find.text('home'), findsOneWidget);
     });
 
     test('copyText puts the text on the clipboard', () async {
@@ -444,7 +542,7 @@ void main() {
       testWidgets('a question that comes while the app is on screen needs '
           'no notification', (tester) async {
         await pump(tester);
-        final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', en);
+        final answer = shell.ask(one, en);
         await tester.pumpAndSettle();
         expect(told(), isEmpty);
         await tester.tap(find.text('Save'));
@@ -457,12 +555,12 @@ void main() {
           'notification goes', (tester) async {
         await pump(tester);
         onScreen = false;
-        final answer = shell.ask('Mac wants to send 1 file (0.1 MB)', sr);
+        final answer = shell.ask(one, sr);
         await tester.pumpAndSettle();
         expect(told().single.method, 'notice');
         expect(told().single.arguments, {
           'id': 'ask',
-          'title': 'Mac wants to send 1 file (0.1 MB)',
+          'title': 'Mac želi da pošalje 1 fajl (0,1 MB)',
           'text': '',
           'save': sr.save,
           'decline': sr.decline,
@@ -478,7 +576,7 @@ void main() {
       testWidgets('Decline there → false', (tester) async {
         await pump(tester);
         onScreen = false;
-        final answer = shell.ask('q', en);
+        final answer = shell.ask(one, en);
         await tester.pumpAndSettle();
         await tapNotice(false);
         await tester.pumpAndSettle();
@@ -489,7 +587,7 @@ void main() {
           'with it', (tester) async {
         await pump(tester);
         onScreen = false;
-        final answer = shell.ask('q', en);
+        final answer = shell.ask(one, en);
         await tester.pumpAndSettle();
         await shell.closeAsk();
         await tester.pumpAndSettle();

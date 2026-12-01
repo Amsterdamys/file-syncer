@@ -7,14 +7,14 @@ directly.
 Today there is an Android phone app and a Mac app. A Windows app is planned.
 
 <p>
-  <img src="designs/screenshots/phone-01-home.png" alt="The phone's main screen" width="230">
+  <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
   &nbsp;&nbsp;
-  <img src="designs/screenshots/mac-01-window.png" alt="The Mac's window" width="330">
+  <img src="designs/redesign/screens/mac-01-window.png" alt="The Mac's window" width="330">
 </p>
 
-- **Send files…**: pick any files; they land in the other device's folder.
-- **Send text…**: type or paste a text (a link, a note); the other device
-  shows it in a window with **Copy** and **Save as file**.
+- **Send file**: pick any files; they land in the other device's folder.
+- **Send text**: type or paste a text (a link, a note); the other device
+  shows it with **Copy** and **Save as file**.
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
@@ -75,7 +75,8 @@ allow all three:
 - **Devices on the local network**: this is how devices find each other.
 - **The Documents folder**: where received files go at first.
 
-Then choose **Create a new code**. The window shows your six digits.
+Then choose **Create a new code**. The window shows your six digits in
+large figures; click **Done**. They stay in the window under **This Mac**.
 
 Install the Mac app first: building the phone app needs the token that this
 step creates.
@@ -143,7 +144,7 @@ People who want to send to each other use the same code.
 - **A received text** is not saved and not copied by itself. The window
   offers **Copy**, **Save as file** (into the receiving folder) and
   **Close**. Texts can be up to 1 MB.
-- **A text that couldn't be sent** is still in the **Send text…** box the
+- **A text that couldn't be sent** is still in the **Send text** box the
   next time you open it.
 - **Languages.** English, Russian and Serbian (Latin script). The app
   follows the system's language; **Language** in the settings sets another
@@ -151,13 +152,15 @@ People who want to send to each other use the same code.
 
 ## Mac
 
-- **The window:** where to send, **Send files…**, **Send text…**, this
-  device's name, your code, the folder for received files, **Save
-  automatically** or **Ask me first**, and what happens after files are
-  saved: **Just notify me** or **Show them in Finder**.
+- **The window:** where to send, **Send file**, **Send text**, then three
+  groups. **This Mac**: its name and your code. **Receiving**: the folder
+  for received files, **Save automatically** or **Ask me first**, and what
+  happens after files are saved: **Just notify me** or **Show in Finder**.
+  **General**: **Start at login** and the language. The line at the bottom
+  says how things stand.
 - **In the background:** closing the window keeps the app running behind
   its menu bar icon. Open it again from the menu bar icon, Spotlight or
-  `/Applications`. **Start at login** is a checkbox in the window.
+  `/Applications`. **Start at login** is a switch in the window.
 - **Received files** go to the folder shown in the window; at first that is
   `~/Documents/phone-screenshots`. A notification appears; clicking it
   selects the new files in Finder.
@@ -175,8 +178,8 @@ People who want to send to each other use the same code.
 - **Received files** go to `Download/File Syncer` and show up in the
   gallery and the file apps.
 - **Settings** (the gear): this device's name, your code, **Save
-  automatically** or **Ask me first**, the language, and **Receive while
-  File Syncer is closed**.
+  automatically** or **Ask me first**, **Receive when closed**, and the
+  language.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,
@@ -195,22 +198,25 @@ People who want to send to each other use the same code.
 ## What the status line means
 
 `X` stands for the name of the device you send to. The lines are given here
-in English.
+in English. The sign beside the line says what kind of news it is: a check
+when all is well, a clock while something is on its way, a triangle when
+something needs attention.
 
 | It says | What it means, and what to do |
 |---|---|
-| `X not found. Make sure both devices are on the same Wi-Fi, and that File Syncer is open there.` | The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same Wi-Fi, or X now has another code. |
-| `No devices found…` (in the **Send to** list) | Nothing with your code answered on this Wi-Fi. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. |
-| `X not found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
+| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same Wi-Fi, or X now has another code. |
+| `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tap it and pick a device. |
+| `No devices found` (in the **Choose a device** list) | Nothing with your code answered on this Wi-Fi. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. |
+| `X wasn’t found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `Waiting for an answer on X…` | X is set to "Ask me first" and is showing its question. |
-| `Declined on X` / `No answer from X` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
+| `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
 | `X is busy. Try again in a moment.` | X is receiving from another device right now. |
-| `X can't save files` | The folder chosen on X can't be written to; open the app there to see why. |
-| `Sent 3 of 5, stopped: connection lost` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |
-| `Sent 4, failed 1` | One file couldn't be read here or saved there; the others arrived. |
-| `Text not sent` | The text didn't arrive. Open **Send text…** again: it is still in the box. |
+| `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
+| `Sent 3 of 5. The connection was lost.` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |
+| `Sent 4 files. 1 file could not be sent.` | One file couldn't be read here or saved there; the others arrived. |
+| `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
 | `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
-| `Text is too long to send` | A text can be up to 1 MB. Send it as a file instead. |
+| `Text is too long. Shorten your draft in Send text and try again.` | A text can be up to 1 MB. Send it as a file instead. |
 | `Other devices can't find this Mac…` | Allow File Syncer under System Settings › Privacy & Security › Local Network. |
 | `Other devices can't find this phone. Check that Wi-Fi is on.` | The phone couldn't announce itself on the network. |
 | `Can't save to this folder. Choose another one.` | The receiving folder can't be written to. |

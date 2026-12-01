@@ -213,17 +213,20 @@ void main() {
   });
 
   group('sending', () {
-    test('no target → "Choose a device first", nothing sent', () async {
-      onWifi = [];
-      final send = await build();
-      final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
-      await send.sendFiles([PickedFile(picked)]);
-      expect(send.lastSent!.$1, 'Choose a device first');
-      await send.sendText('hello');
-      expect(peer.asked, isEmpty);
-      expect(send.lastSent!.$1, 'Choose a device first');
-      expect(leftIn(temp), isEmpty);
-    });
+    test(
+      'no target → "Choose a device to start sending.", nothing sent',
+      () async {
+        onWifi = [];
+        final send = await build();
+        final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+        await send.sendFiles([PickedFile(picked)]);
+        expect(send.lastSent!.$1, 'Choose a device to start sending.');
+        await send.sendText('hello');
+        expect(peer.asked, isEmpty);
+        expect(send.lastSent!.$1, 'Choose a device to start sending.');
+        expect(leftIn(temp), isEmpty);
+      },
+    );
 
     test('sendFiles sends kind files to the target', () async {
       final send = await build();
@@ -234,7 +237,8 @@ void main() {
       expect(peer.asked.single.$1, OfferKind.files);
       expect(peer.asked.single.$3, 'mac1');
       expect(peer.uploads, [('a.pdf', 'A'), ('b.pdf', 'B')]);
-      expect(send.lastSent, ('Sent 2', clock));
+      expect(send.lastSent, ('Sent 2 to Mac.', clock));
+      expect(send.lastSentOk, isTrue);
       expect(send.running, isFalse);
       expect(send.sending, isNull);
     });
@@ -280,16 +284,20 @@ void main() {
         'Text 2026-11-29 12.30.05.txt',
         'Привет, мир\nline 2 📱',
       ));
-      expect(send.lastSent!.$1, 'Text sent');
+      expect(send.lastSent!.$1, 'Text sent to Mac.');
       expect(leftIn(temp), isEmpty);
     });
 
-    test('a text over 1 MB is not sent: "Text is too long to send"', () async {
+    test('a text over 1 MB is not sent: "Text is too long…"', () async {
       final send = await build();
       await send.search();
       await send.sendText('a' * (1024 * 1024 + 1));
       expect(peer.asked, isEmpty);
-      expect(send.lastSent!.$1, 'Text is too long to send');
+      expect(
+        send.lastSent!.$1,
+        'Text is too long. Shorten your draft in Send text and try again.',
+      );
+      expect(send.lastSentOk, isFalse);
       expect(leftIn(temp), isEmpty);
     });
 
@@ -301,17 +309,20 @@ void main() {
       onWifi = [];
       await app.setTarget(const SavedDevice(id: 'mac1', name: 'Mac'));
       await send.sendText('Buy milk\nand bread');
-      expect(send.lastSent!.$1, startsWith('Mac not found.'));
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found.'));
       expect(send.unsentText, 'Buy milk\nand bread');
 
       onWifi = [device('mac1', 'Mac')];
       peer.outcomes.add(UploadOutcome.networkError);
       await send.sendText(send.unsentText!);
-      expect(send.lastSent!.$1, 'Text not sent');
+      expect(
+        send.lastSent!.$1,
+        'Text wasn’t sent. Open Send text to try your draft again.',
+      );
       expect(send.unsentText, 'Buy milk\nand bread');
 
       await send.sendText(send.unsentText!);
-      expect(send.lastSent!.$1, 'Text sent');
+      expect(send.lastSent!.$1, 'Text sent to Mac.');
       expect(send.unsentText, isNull);
     });
 
@@ -327,11 +338,11 @@ void main() {
       final send = await build();
       await send.search();
       await send.sendText('hello');
-      expect(send.lastSent!.$1, 'Text sent');
+      expect(send.lastSent!.$1, 'Text sent to Mac.');
       await app.setLanguage('ru');
-      expect(send.lastSent!.$1, 'Текст отправлен');
+      expect(send.lastSent!.$1, 'Текст отправлен на Mac.');
       await app.setLanguage('sr');
-      expect(send.lastSent!.$1, 'Tekst je poslat');
+      expect(send.lastSent!.$1, 'Tekst je poslat na Mac.');
     });
 
     test('blank text sends nothing', () async {

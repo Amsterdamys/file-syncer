@@ -48,6 +48,7 @@ class SendController extends ChangeNotifier {
   String? _unsentText;
   String? _sending;
   (String Function(Strings s), DateTime)? _lastSent;
+  bool _lastSentOk = true;
   bool _disposed = false;
 
   /// The devices the last search found, by name, without this one.
@@ -71,6 +72,10 @@ class SendController extends ChangeNotifier {
     (final line, final at) => (line(app.strings), at),
     null => null,
   };
+
+  /// Whether the last send went through; false when it ended with
+  /// something to put right.
+  bool get lastSentOk => _lastSentOk;
 
   void _changed() {
     if (!_disposed) notifyListeners();
@@ -185,6 +190,7 @@ class SendController extends ChangeNotifier {
 
   void _ended(String Function(Strings s) line) {
     _lastSent = (line, now());
+    _lastSentOk = false;
     _changed();
   }
 
@@ -220,10 +226,12 @@ class SendController extends ChangeNotifier {
         },
       );
       _lastSent = (result.message, now());
+      _lastSentOk = result.ok;
       return result;
     } catch (_) {
       // Whatever went wrong, the screen must not stay on a progress line.
       _lastSent = ((s) => s.wentWrong, now());
+      _lastSentOk = false;
       return null;
     } finally {
       _running = false;

@@ -25,6 +25,24 @@ enum TextAction {
   close,
 }
 
+/// Files another device wants to send: who, how many, how big.
+class Incoming {
+  const Incoming({
+    required this.from,
+    required this.count,
+    required this.bytes,
+  });
+
+  /// The name of the device that wants to send.
+  final String from;
+  final int count;
+  final int bytes;
+
+  /// The whole question in one sentence, as a notification says it:
+  /// "Pixel 8 wants to send 3 files (4.2 MB)".
+  String sentence(Strings s) => s.ask(from, count, bytes);
+}
+
 /// What the app needs from the system it runs on.
 abstract class Shell {
   /// The system's own name for this device, e.g. "Eugene's MacBook Pro".
@@ -42,9 +60,9 @@ abstract class Shell {
   /// opens the folder.
   Future<void> showInFinder(String folder, List<String> names);
 
-  /// Puts [question] ("… wants to send 3 files") to the user. `true` is
-  /// Save; `false` is Decline, or the question was closed with [closeAsk].
-  Future<bool> ask(String question, Strings s);
+  /// Asks the user whether to save the files of [request]. `true` is Save;
+  /// `false` is Decline, or the question was closed with [closeAsk].
+  Future<bool> ask(Incoming request, Strings s);
 
   /// Closes the pop-up, if it is open.
   Future<void> closeAsk();
@@ -149,9 +167,12 @@ class ChannelShell implements Shell {
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
   @override
-  Future<bool> ask(String question, Strings s) async =>
+  Future<bool> ask(Incoming request, Strings s) async =>
       await _channel.invokeMethod<bool>('ask', {
-        'text': question,
+        'title': s.askTitle,
+        'detail': s.askDetail(request.from),
+        'count': s.files(request.count),
+        'size': s.size(request.bytes),
         'save': s.save,
         'decline': s.decline,
       }) ??

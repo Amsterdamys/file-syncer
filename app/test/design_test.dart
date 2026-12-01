@@ -99,4 +99,24 @@ void main() {
     final data = await rootBundle.load(kRouteAsset);
     expect(data.lengthInBytes, greaterThan(1000));
   });
+
+  testWidgets('a heading grows with the system\'s text, but by no more than '
+      'a third', (tester) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final (system, heading) in [(1.0, 10.0), (1.15, 11.5), (2.0, 13.0)]) {
+      tester.platformDispatcher.textScaleFactorTestValue = system;
+      late TextScaler scaler;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              scaler = headingScaler(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(scaler.scale(10), closeTo(heading, 0.001), reason: '$system');
+    }
+  });
 }

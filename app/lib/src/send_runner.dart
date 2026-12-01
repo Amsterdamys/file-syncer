@@ -38,6 +38,12 @@ class SendResult {
   /// A VPN was on when the device couldn't be found.
   final bool vpn;
 
+  /// Everything that was to be sent arrived.
+  bool get ok =>
+      total > 0 &&
+      end == SendEnd.done &&
+      (kind == OfferKind.text ? sent == total : failed == 0);
+
   /// The status line that tells the user how it went, in the language [s].
   String message(Strings s) {
     if (total == 0) return s.nothingToSend;
@@ -51,8 +57,8 @@ class SendResult {
       SendEnd.connectionLost => text ? s.textNotSent : s.stopped(sent, total),
       SendEnd.done =>
         text
-            ? (sent == total ? s.textSent : s.textNotSent)
-            : (failed == 0 ? s.sent(sent) : s.sentFailed(sent, failed)),
+            ? (sent == total ? s.textSent(target) : s.textNotSent)
+            : (failed == 0 ? s.sent(sent, target) : s.sentFailed(sent, failed)),
     };
   }
 }

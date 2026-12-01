@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
+import 'design.dart';
+import 'parts.dart';
 import 'send_controller.dart';
+import 'settings_parts.dart';
+import 'sheets.dart';
+import 'symbols.dart';
 import 'widgets.dart';
 
 /// The app's one window on a computer: where to send and what, this
-/// device's name, where received files go and how they arrive, and how
-/// things stand.
+/// device's name and code, where received files go and how they arrive,
+/// and, at its foot, how things stand.
 class DesktopWindow extends StatelessWidget {
   const DesktopWindow({
     super.key,
@@ -31,9 +37,12 @@ class DesktopWindow extends StatelessWidget {
   }
 
   Future<void> _sendText(BuildContext context) async {
+    final target = send.target;
+    if (target == null) return;
     final text = await showSendText(
       context,
       s: app.strings,
+      target: target.name,
       initial: send.unsentText ?? '',
     );
     if (text != null) await send.sendText(text);
@@ -45,188 +54,271 @@ class DesktopWindow extends StatelessWidget {
     if (send.target == null) send.search();
   }
 
-  static const _tile = (
-    dense: true,
-    padding: EdgeInsets.zero,
-    density: VisualDensity.compact,
-  );
-
-  Widget _choice(String label, bool value) => RadioListTile<bool>(
-    value: value,
-    title: Text(label),
-    dense: _tile.dense,
-    contentPadding: _tile.padding,
-    visualDensity: _tile.density,
-  );
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final heading = theme.textTheme.titleSmall;
+    final p = Palette.of(context);
     return Scaffold(
+      backgroundColor: p.paper,
       body: ListenableBuilder(
         listenable: Listenable.merge([app, send]),
         builder: (context, _) {
           final s = app.strings;
           final settings = app.settings;
-          final hint = app.hint;
-          final canSend = send.target != null && !send.running;
+          // The first screens lay themselves out: the whole window is
+          // theirs.
           if (!settings.codeChosen) {
-            return Padding(
-              padding: const EdgeInsets.all(24),
-              child: CodeSetup(app: app, onDone: _codeChosen),
-            );
+            return CodeSetup(app: app, onDone: _codeChosen);
           }
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Everything but the status scrolls, so a long status in a
-                // small window pushes nothing off the screen for good.
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.sendTo, style: heading),
-                        const SizedBox(height: 6),
-                        SendToButton(send: send),
-                        const SizedBox(height: 8),
-                        Row(
+          final canSend = send.target != null && !send.running;
+          final state = statusOf(app, send);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Everything but the status scrolls, so a long status in a
+              // small window pushes nothing off the screen for good.
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(23, 22, 23, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SendToButton(send: send),
+                      const SizedBox(height: 9),
+                      // As high as the higher of the two, when the words
+                      // of one take a second line.
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Flexible(
-                              child: FilledButton.tonal(
-                                onPressed: canSend ? _sendFiles : null,
-                                child: Text(s.sendFiles),
+                            Expanded(
+                              child: ActionTile(
+                                symbol: Symbol.file,
+                                label: s.sendFiles,
+                                onTap: canSend ? _sendFiles : null,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Flexible(
-                              child: FilledButton.tonal(
-                                onPressed: canSend
+                            Expanded(
+                              child: ActionTile(
+                                symbol: Symbol.text,
+                                label: s.sendTextButton,
+                                onTap: canSend
                                     ? () => _sendText(context)
                                     : null,
-                                child: Text(s.sendTextButton),
                               ),
                             ),
                           ],
                         ),
-                        const Divider(height: 28),
-                        Text(s.deviceName, style: heading),
-                        const SizedBox(height: 6),
-                        NameField(name: settings.name, onSubmit: app.setName),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Text(s.yourCode, style: heading),
-                            const SizedBox(width: 12),
-                            Flexible(child: CodeRow(app: app, dense: true)),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(s.codeNote, style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 14),
-                        Text(s.saveTo, style: heading),
-                        const SizedBox(height: 4),
-                        Text(
-                          _short(settings.folder),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: OutlinedButton(
-                                onPressed: app.chooseFolder,
-                                child: Text(s.change),
-                              ),
+                      ),
+                      const SizedBox(height: 19),
+                      DeskGroup(
+                        title: s.thisMac,
+                        children: [
+                          DeskRow(
+                            label: s.deviceName,
+                            child: NameField(
+                              name: settings.name,
+                              label: s.deviceName,
+                              onSubmit: app.setName,
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: OutlinedButton(
-                                onPressed: app.showFolder,
-                                child: Text(s.showInFinder),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(s.whenFilesArrive, style: heading),
-                        RadioGroup<bool>(
-                          groupValue: settings.askFirst,
-                          onChanged: (value) {
-                            if (value != null) app.setAskFirst(value);
-                          },
-                          child: Column(
-                            children: [
-                              _choice(s.saveAutomatically, false),
-                              _choice(s.askMeFirst, true),
-                            ],
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(s.afterSaved, style: heading),
-                        RadioGroup<bool>(
-                          groupValue: settings.showOnReceive,
-                          onChanged: (value) {
-                            if (value != null) app.setShowOnReceive(value);
-                          },
-                          child: Column(
-                            children: [
-                              _choice(s.justNotify, false),
-                              _choice(s.showThemInFinder, true),
-                            ],
+                          DeskRow(
+                            label: s.yourCode,
+                            child: _Code(
+                              code: settings.code,
+                              change: s.change,
+                              onChange: () => changeCode(context, app),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        CheckboxListTile(
-                          value: settings.startAtLogin,
-                          onChanged: (value) {
-                            if (value != null) app.setStartAtLogin(value);
-                          },
-                          title: Text(s.startAtLogin),
-                          dense: _tile.dense,
-                          contentPadding: _tile.padding,
-                          visualDensity: _tile.density,
-                          controlAffinity: ListTileControlAffinity.leading,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Text(s.language, style: heading),
-                            const SizedBox(width: 12),
-                            Flexible(child: LanguagePicker(app: app)),
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                      const SizedBox(height: 19),
+                      DeskGroup(
+                        title: s.receivingGroup,
+                        children: [
+                          _Folder(
+                            title: s.saveTo,
+                            path: _short(settings.folder),
+                            change: s.change,
+                            onChange: app.chooseFolder,
+                            show: s.showInFinder,
+                            onShow: app.showFolder,
+                          ),
+                          DeskSelect<bool>(
+                            label: s.whenFilesArrive,
+                            value: settings.askFirst,
+                            options: {
+                              false: s.saveAutomatically,
+                              true: s.askMeFirst,
+                            },
+                            onChanged: app.setAskFirst,
+                          ),
+                          DeskSelect<bool>(
+                            label: s.afterSaved,
+                            value: settings.showOnReceive,
+                            options: {
+                              false: s.justNotify,
+                              true: s.showThemInFinder,
+                            },
+                            onChanged: app.setShowOnReceive,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 19),
+                      DeskGroup(
+                        title: s.general,
+                        children: [
+                          DeskSwitch(
+                            label: s.startAtLogin,
+                            value: settings.startAtLogin,
+                            onChanged: app.setStartAtLogin,
+                          ),
+                          DeskSelect<String>(
+                            label: s.language,
+                            value: languageChoice(app),
+                            options: languageChoices(s),
+                            onChanged: (key) => chooseLanguage(app, key),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  statusOf(app, send),
-                  // Room for the longest status in any language; the
-                  // settings above scroll to make it.
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-                if (hint != null)
-                  Text(
-                    hint,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              StatusView(
+                line: state.line,
+                tone: state.tone,
+                label: s.transferStatus,
+                warning: app.hint,
+              ),
+            ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The code in two halves, never broken in two, and the way to another one.
+class _Code extends StatelessWidget {
+  const _Code({
+    required this.code,
+    required this.change,
+    required this.onChange,
+  });
+
+  /// Six digits, unspaced.
+  final String code;
+  final String change;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        spacedCode(code),
+        softWrap: false,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          fontFamily: 'Menlo',
+          fontFamilyFallback: const ['monospace'],
+          letterSpacing: 0.85,
+          height: 1.4,
+          color: Palette.of(context).ink,
+        ),
+      ),
+      const SizedBox(width: 12),
+      Flexible(
+        child: AppButton(
+          label: change,
+          kind: AppButtonKind.link,
+          onPressed: onChange,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Where received files go: the folder's [path] under its [title], the way
+/// to another folder beside it, and the way to look into it underneath.
+class _Folder extends StatelessWidget {
+  const _Folder({
+    required this.title,
+    required this.path,
+    required this.change,
+    required this.onChange,
+    required this.show,
+    required this.onShow,
+  });
+
+  final String title;
+  final String path;
+  final String change;
+  final VoidCallback onChange;
+  final String show;
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 25),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                AppButton(
+                  label: change,
+                  kind: AppButtonKind.link,
+                  onPressed: onChange,
+                ),
+              ],
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: SymbolIcon(Symbol.folder, size: 15, color: p.muted),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  path,
+                  // A path reads from the left in every language.
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
+                ),
+              ),
+            ],
+          ),
+          AppButton(
+            label: show,
+            kind: AppButtonKind.link,
+            compact: true,
+            symbol: Symbol.arrowRight,
+            symbolAfter: true,
+            onPressed: onShow,
+          ),
+        ],
       ),
     );
   }

@@ -3,344 +3,642 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/symbols.dart';
+import 'package:screensync/src/text.dart';
+import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
 
-const phone = SavedDevice(id: 'p1', name: 'Xiaomi 11T Pro');
+const phone = SavedDevice(id: 'p1', name: 'Pixel 8');
 const notificationsOff =
     'Notifications are off. Turn them on in System Settings › Notifications.';
+const notFindable =
+    "Other devices can't find this Mac. Allow File Syncer under "
+    'System Settings › Privacy & Security › Local Network.';
+
+/// The window's usual size and its smallest one.
+const usual = Size(460, 760);
+const smallest = Size(460, 720);
 
 void main() {
   late FakeApp app;
   late FakeSend send;
 
-  Future<void> pump(
-    WidgetTester tester, {
-    Size size = const Size(460, 820),
-  }) async {
-    // Taller than the real window, which opens at 460 × 760: a test draws
-    // with a wider font and roomier controls than the Mac does, so the same
-    // content takes more height here.
+  DesktopWindow window() =>
+      DesktopWindow(app: app, send: send, home: '/Users/me');
+
+  void sized(WidgetTester tester, Size size) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+  }
+
+  /// The window as the app shows it: it is the whole page, drawn for a
+  /// computer.
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = usual,
+    Brightness brightness = Brightness.light,
+  }) async {
+    sized(tester, size);
     await tester.pumpWidget(
-      MaterialApp(
-        home: DesktopWindow(app: app, send: send, home: '/Users/me'),
+      Device(
+        phone: false,
+        child: MaterialApp(theme: appTheme(brightness), home: window()),
       ),
     );
   }
 
-  bool selected(WidgetTester tester, String label) =>
-      tester
-          .widget<RadioListTile<bool>>(
-            find.widgetWithText(RadioListTile<bool>, label),
-          )
-          .value ==
-      app.settings.askFirst;
+  /// The window in the app's own frame, which follows the language.
+  Future<void> pumpLocalized(WidgetTester tester, {Size size = usual}) async {
+    sized(tester, size);
+    await tester.pumpWidget(
+      LocalizedApp(app: app, phone: false, home: window()),
+    );
+  }
 
-  bool afterSelected(WidgetTester tester, String label) =>
-      tester
-          .widget<RadioListTile<bool>>(
-            find.widgetWithText(RadioListTile<bool>, label),
-          )
-          .value ==
-      app.settings.showOnReceive;
+  /// Scrolls to what [finder] finds, then clicks it.
+  Future<void> click(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+  }
 
-  bool enabled(WidgetTester tester, String label) =>
-      tester
-          .widget<ButtonStyleButton>(
-            find.ancestor(
-              of: find.text(label),
-              matching: find.bySubtype<ButtonStyleButton>(),
-            ),
-          )
-          .onPressed !=
-      null;
+  /// Clicks what the select named [label] shows, then picks [option] from
+  /// what it offers.
+  Future<void> choose<T>(
+    WidgetTester tester,
+    String label,
+    String option,
+  ) async {
+    final select = find.widgetWithText(DeskSelect<T>, label);
+    final shown = tester.widget<DeskSelect<T>>(select);
+    await click(
+      tester,
+      find.descendant(
+        of: select,
+        matching: find.text(shown.options[shown.value]!),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// [text] inside the group of settings headed [title].
+  Finder inGroup(String title, String text) => find.descendant(
+    of: find.widgetWithText(DeskGroup, title.toUpperCase()),
+    matching: find.text(text),
+  );
+
+  ActionTile action(WidgetTester tester, String label) =>
+      tester.widget<ActionTile>(find.widgetWithText(ActionTile, label));
+
+  StatusView status(WidgetTester tester) =>
+      tester.widget<StatusView>(find.byType(StatusView));
 
   setUp(() {
     app = FakeApp();
+    app.current = app.current.copyWith(name: 'MacBook Pro');
     send = FakeSend(app);
   });
 
-  testWidgets('shows every label, in the sketch\'s order, and fits the '
-      'window', (tester) async {
-    app.current = app.current.copyWith(target: phone);
-    await pump(tester);
-    final labels = [
-      'Send to',
-      'Send files…',
-      "This device's name",
-      'Save to',
-      'Change…',
-      'When files arrive',
-      'Save automatically',
-      'Ask me first',
-      'After files are saved',
-      'Just notify me',
-      'Show them in Finder',
-      'Start at login',
-      'Ready.',
-    ];
-    var above = -1.0;
-    for (final label in labels) {
-      expect(find.text(label), findsOneWidget, reason: label);
-      final top = tester.getTopLeft(find.text(label)).dy;
-      expect(top, greaterThan(above), reason: '$label is below the last');
-      above = top;
+  group('what the window holds', () {
+    testWidgets('from top to bottom: where to send, the two actions, the '
+        'three groups with their rows, the status', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      final labels = [
+        'SEND TO',
+        'Send file',
+        'THIS MAC',
+        'Device name',
+        'Your code',
+        'RECEIVING',
+        'Save files to',
+        '~/Documents/phone-screenshots',
+        'Show in Finder',
+        'When files arrive',
+        'After saving',
+        'GENERAL',
+        'Start at login',
+        'Language',
+        'Ready to send and receive.',
+      ];
+      var above = -1.0;
+      for (final label in labels) {
+        expect(find.text(label), findsOneWidget, reason: label);
+        final top = tester.getTopLeft(find.text(label)).dy;
+        expect(top, greaterThan(above), reason: '$label is below the last');
+        above = top;
+      }
+      for (final value in [
+        'Pixel 8',
+        'Send text',
+        'MacBook Pro',
+        '483 920',
+        'Save automatically',
+        'Just notify me',
+        'System default',
+      ]) {
+        expect(find.text(value), findsOneWidget, reason: value);
+      }
+      expect(tester.takeException(), isNull, reason: 'fits the window');
+    });
+
+    testWidgets('each row stands in its group', (tester) async {
+      await pump(tester);
+      expect(find.byType(DeskGroup), findsNWidgets(3));
+      for (final (title, rows) in [
+        ('This Mac', ['Device name', 'MacBook Pro', 'Your code', '483 920']),
+        (
+          'Receiving',
+          [
+            'Save files to',
+            '~/Documents/phone-screenshots',
+            'Show in Finder',
+            'When files arrive',
+            'After saving',
+          ],
+        ),
+        ('General', ['Start at login', 'Language']),
+      ]) {
+        for (final row in rows) {
+          expect(inGroup(title, row), findsOneWidget, reason: '$title: $row');
+        }
+      }
+    });
+
+    testWidgets('is laid out as drawn: 23 at the sides, the two actions side '
+        'by side and alike, 19 above each group, the status at the foot', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      final panel = tester.getRect(find.byType(SendToButton));
+      expect(panel.topLeft, const Offset(23, 22));
+      expect(panel.right, 460 - 23);
+
+      final file = tester.getRect(find.widgetWithText(ActionTile, 'Send file'));
+      final text = tester.getRect(find.widgetWithText(ActionTile, 'Send text'));
+      expect(file.top, panel.bottom + 9);
+      expect(file.left, 23);
+      expect(text.left, file.right + 8);
+      expect(text.right, 460 - 23);
+      expect(text.top, file.top);
+      expect(text.size, file.size);
+
+      var above = file.bottom;
+      for (var i = 0; i < 3; i++) {
+        final group = tester.getRect(find.byType(DeskGroup).at(i));
+        expect(group.top, closeTo(above + 19, 0.01), reason: 'group $i');
+        expect(group.left, 23);
+        expect(group.right, 460 - 23);
+        above = group.bottom;
+      }
+
+      final foot = tester.getRect(find.byType(StatusView));
+      expect(foot.left, 0);
+      expect(foot.right, 460);
+      expect(foot.bottom, 760);
+      expect(foot.top, greaterThanOrEqualTo(above));
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('in the ${brightness.name} look it lays out without errors, '
+          'on that look\'s paper', (tester) async {
+        app.current = app.current.copyWith(target: phone);
+        await pump(tester, size: smallest, brightness: brightness);
+        app.set(problem: notFindable, hint: notificationsOff);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(DeskGroup), findsNWidgets(3));
+        expect(find.text(notFindable), findsOneWidget);
+        expect(find.text(notificationsOff), findsOneWidget);
+        final page = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(DesktopWindow),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(
+          page.color,
+          brightness == Brightness.dark
+              ? Palette.dark.paper
+              : Palette.light.paper,
+        );
+      });
     }
-    expect(find.text('Send text…'), findsOneWidget);
-    expect(find.text('Show in Finder'), findsOneWidget);
-    expect(find.text('Xiaomi 11T Pro'), findsOneWidget);
-    expect(find.text('~/Documents/phone-screenshots'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'fits the window');
+
+    testWidgets('a much larger window lays out without errors', (tester) async {
+      await pump(tester, size: const Size(1400, 900));
+      app.set(
+        lastReceived: ('3 files from Pixel 8', DateTime(2026, 11, 29, 14, 9)),
+        hint: notificationsOff,
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('After saving'), findsOneWidget);
+      expect(tester.getRect(find.byType(StatusView)).bottom, 900);
+    });
   });
 
-  testWidgets('a folder outside the home folder is shown in full', (
-    tester,
-  ) async {
-    app.current = app.current.copyWith(folder: '/Volumes/Big Disk/shots');
-    await pump(tester);
-    expect(find.text('/Volumes/Big Disk/shots'), findsOneWidget);
-  });
-
-  testWidgets('Send files… and Send text… are off without a target', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.text('Choose a device…'), findsOneWidget);
-    expect(enabled(tester, 'Send files…'), isFalse);
-    expect(enabled(tester, 'Send text…'), isFalse);
-  });
-
-  testWidgets('…and off while a send runs', (tester) async {
-    app.current = app.current.copyWith(target: phone);
-    await pump(tester);
-    expect(enabled(tester, 'Send files…'), isTrue);
-    expect(enabled(tester, 'Send text…'), isTrue);
-    send.set(running: true, sending: 'Sending 1 of 2…');
-    await tester.pump();
-    expect(enabled(tester, 'Send files…'), isFalse);
-    expect(enabled(tester, 'Send text…'), isFalse);
-    expect(find.text('Sending 1 of 2…'), findsOneWidget);
-  });
-
-  testWidgets('Send files… sends what the file chooser returned', (
-    tester,
-  ) async {
-    app.current = app.current.copyWith(target: phone);
-    app.fakeShell.nextFiles = [
-      PickedFile(File('/Users/me/a.pdf')),
-      PickedFile(File('/Users/me/b.pdf')),
-    ];
-    await pump(tester);
-    await tester.tap(find.text('Send files…'));
-    await tester.pump();
-    expect(app.fakeShell.calls, ['chooseFiles']);
-    expect(send.calls, ['sendFiles 2']);
-    expect(send.sentFiles.map((f) => f.file.path), [
-      '/Users/me/a.pdf',
-      '/Users/me/b.pdf',
-    ]);
-  });
-
-  testWidgets('Send files… cancelled sends nothing', (tester) async {
-    app.current = app.current.copyWith(target: phone);
-    await pump(tester);
-    await tester.tap(find.text('Send files…'));
-    await tester.pump();
-    expect(app.fakeShell.calls, ['chooseFiles']);
-    expect(send.calls, isEmpty);
-  });
-
-  testWidgets('Send text… opens with the text that was not sent', (
-    tester,
-  ) async {
-    app.current = app.current.copyWith(target: phone);
-    send.unsent = 'Buy milk';
-    await pump(tester);
-    await tester.tap(find.text('Send text…'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
-  });
-
-  testWidgets('Send text… sends the typed text', (tester) async {
-    app.current = app.current.copyWith(target: phone);
-    await pump(tester);
-    await tester.tap(find.text('Send text…'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Buy milk');
-    await tester.pump();
-    await tester.tap(find.text('Share'));
-    await tester.pumpAndSettle();
-    expect(send.calls, ['sendText']);
-    expect(send.sentText, 'Buy milk');
-  });
-
-  testWidgets('Send text… cancelled sends nothing', (tester) async {
-    app.current = app.current.copyWith(target: phone);
-    await pump(tester);
-    await tester.tap(find.text('Send text…'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(send.calls, isEmpty);
-  });
-
-  testWidgets(
-    'Save automatically is selected by default; Ask me first sets it',
-    (tester) async {
+  group('sending', () {
+    testWidgets('Send file and Send text are off without a target', (
+      tester,
+    ) async {
       await pump(tester);
-      expect(selected(tester, 'Save automatically'), isTrue);
-      expect(selected(tester, 'Ask me first'), isFalse);
-      await tester.tap(find.text('Ask me first'));
-      await tester.pump();
-      expect(app.calls, ['setAskFirst true']);
-      expect(selected(tester, 'Ask me first'), isTrue);
-      await tester.tap(find.text('Save automatically'));
-      await tester.pump();
-      expect(app.calls.last, 'setAskFirst false');
-    },
-  );
+      expect(find.text('Choose a device'), findsOneWidget);
+      expect(action(tester, 'Send file').onTap, isNull);
+      expect(action(tester, 'Send text').onTap, isNull);
+      await tester.tap(find.text('Send file'));
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.calls, isEmpty);
+      expect(send.calls, isEmpty);
+      expect(find.byType(TextField), findsOneWidget, reason: 'no text box');
+    });
 
-  testWidgets(
-    'after saving: Just notify me by default; Show them in Finder sets it',
-    (tester) async {
+    testWidgets('…and off while a send runs', (tester) async {
+      app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      expect(afterSelected(tester, 'Just notify me'), isTrue);
-      expect(afterSelected(tester, 'Show them in Finder'), isFalse);
-      await tester.tap(find.text('Show them in Finder'));
+      expect(action(tester, 'Send file').onTap, isNotNull);
+      expect(action(tester, 'Send text').onTap, isNotNull);
+      send.set(running: true, sending: 'Sending 1 of 2…');
       await tester.pump();
-      expect(app.calls, ['setShowOnReceive true']);
-      expect(afterSelected(tester, 'Show them in Finder'), isTrue);
-      await tester.tap(find.text('Just notify me'));
+      expect(action(tester, 'Send file').onTap, isNull);
+      expect(action(tester, 'Send text').onTap, isNull);
+      expect(find.text('Sending 1 of 2…'), findsOneWidget);
+    });
+
+    testWidgets('the two actions carry the design\'s signs', (tester) async {
+      await pump(tester);
+      expect(action(tester, 'Send file').symbol, Symbol.file);
+      expect(action(tester, 'Send text').symbol, Symbol.text);
+    });
+
+    testWidgets('Send file sends what the file chooser returned', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      app.fakeShell.nextFiles = [
+        PickedFile(File('/Users/me/a.pdf')),
+        PickedFile(File('/Users/me/b.pdf')),
+      ];
+      await pump(tester);
+      await tester.tap(find.text('Send file'));
       await tester.pump();
-      expect(app.calls.last, 'setShowOnReceive false');
-    },
-  );
+      expect(app.fakeShell.calls, ['chooseFiles']);
+      expect(send.calls, ['sendFiles 2']);
+      expect(send.sentFiles.map((f) => f.file.path), [
+        '/Users/me/a.pdf',
+        '/Users/me/b.pdf',
+      ]);
+    });
 
-  testWidgets('a much larger window lays out without errors', (tester) async {
-    await pump(tester, size: const Size(1400, 900));
-    app.set(
-      lastReceived: (
-        '3 files from Xiaomi 11T Pro',
-        DateTime(2026, 11, 29, 14, 9),
-      ),
-      hint: notificationsOff,
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Show them in Finder'), findsOneWidget);
+    testWidgets('Send file cancelled sends nothing', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      await tester.tap(find.text('Send file'));
+      await tester.pump();
+      expect(app.fakeShell.calls, ['chooseFiles']);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('Send text says where the text goes, and opens with the text '
+        'that was not sent', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.unsent = 'Buy milk';
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      expect(find.text('To Pixel 8'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
+    });
+
+    testWidgets('Send text sends the typed text', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Buy milk');
+      await tester.pump();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['sendText']);
+      expect(send.sentText, 'Buy milk');
+    });
+
+    testWidgets('Send text cancelled sends nothing', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+    });
   });
 
-  testWidgets('the Start at login checkbox calls setStartAtLogin', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-      isTrue,
+  group('this Mac', () {
+    testWidgets('the name field shows the name and saves on submit', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.widgetWithText(TextField, 'MacBook Pro'), findsOne);
+      await tester.enterText(find.byType(TextField), 'Work Mac');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(app.calls, ['setName Work Mac']);
+    });
+
+    testWidgets('the name field saves on losing focus, and not when '
+        'unchanged', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      expect(app.calls, isEmpty, reason: 'nothing changed');
+
+      await tester.enterText(find.byType(TextField), 'Desk');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      expect(app.calls, ['setName Desk']);
+    });
+
+    testWidgets('the code is in the window, in two halves, with a way to '
+        'change it', (tester) async {
+      await pump(tester);
+      expect(inGroup('This Mac', 'Your code'), findsOneWidget);
+      expect(inGroup('This Mac', '483 920'), findsOneWidget);
+      await click(tester, inGroup('This Mac', 'Change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change device code'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, '654321');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setCode 654321']);
+      expect(inGroup('This Mac', '654 321'), findsOneWidget);
+    });
+
+    testWidgets('leaving the code box changes nothing', (tester) async {
+      await pump(tester);
+      await click(tester, inGroup('This Mac', 'Change'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.calls, isEmpty);
+      expect(find.text('483 920'), findsOneWidget);
+    });
+  });
+
+  group('receiving', () {
+    testWidgets('a folder outside the home folder is shown in full', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(folder: '/Volumes/Big Disk/shots');
+      await pump(tester);
+      expect(find.text('/Volumes/Big Disk/shots'), findsOneWidget);
+    });
+
+    testWidgets('the home folder itself is "~", and a folder that only '
+        'starts like it is shown in full', (tester) async {
+      app.current = app.current.copyWith(folder: '/Users/me');
+      await pump(tester);
+      expect(inGroup('Receiving', '~'), findsOneWidget);
+      app.current = app.current.copyWith(folder: '/Users/media/shots');
+      app.set();
+      await tester.pump();
+      expect(find.text('/Users/media/shots'), findsOneWidget);
+    });
+
+    testWidgets('a long folder goes on in the next line instead of being '
+        'cut', (tester) async {
+      app.current = app.current.copyWith(
+        folder: '/Users/me/${'long-folder-name/' * 8}',
+      );
+      await pump(tester);
+      final path = find.text('~/${'long-folder-name/' * 8}');
+      expect(path, findsOneWidget);
+      final shown = tester.renderObject<RenderParagraph>(path);
+      expect(shown.didExceedMaxLines, isFalse);
+      expect(shown.size.height, greaterThan(12 * 1.45 * 2 - 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the folder: what it is for with Change at the end of the '
+        'line, the path under it, Show in Finder under the path', (
+      tester,
+    ) async {
+      await pump(tester);
+      final group = tester.getRect(find.widgetWithText(DeskGroup, 'RECEIVING'));
+      final title = tester.getRect(find.text('Save files to'));
+      final change = tester.getRect(inGroup('Receiving', 'Change'));
+      final path = tester.getRect(find.text('~/Documents/phone-screenshots'));
+      final show = tester.getRect(find.text('Show in Finder'));
+      // The frame's line and the room inside it.
+      const inset = 1 + 13;
+      expect(title.left, group.left + inset);
+      expect(change.right, group.right - inset);
+      expect(change.center.dy, closeTo(title.center.dy, 1));
+      expect(path.top, greaterThan(title.bottom));
+      expect(path.left, greaterThan(title.left), reason: 'after its icon');
+      expect(show.top, greaterThan(path.bottom));
+      expect(show.left, title.left);
+      expect(
+        tester.getRect(find.text('When files arrive')).top,
+        greaterThan(show.bottom),
+      );
+    });
+
+    testWidgets('Change calls chooseFolder and the new folder appears', (
+      tester,
+    ) async {
+      await pump(tester);
+      app.nextFolder = '/Users/me/Pictures/From phone';
+      await click(tester, inGroup('Receiving', 'Change'));
+      await tester.pump();
+      expect(app.calls, ['chooseFolder']);
+      expect(find.text('~/Pictures/From phone'), findsOneWidget);
+    });
+
+    testWidgets('Show in Finder calls showFolder', (tester) async {
+      await pump(tester);
+      await click(tester, find.text('Show in Finder'));
+      expect(app.calls, ['showFolder']);
+    });
+
+    testWidgets(
+      'Save automatically is chosen by default; Ask me first sets it',
+      (tester) async {
+        await pump(tester);
+        expect(find.text('Save automatically'), findsOneWidget);
+        expect(find.text('Ask me first'), findsNothing);
+        await choose<bool>(tester, 'When files arrive', 'Ask me first');
+        expect(app.calls, ['setAskFirst true']);
+        expect(find.text('Ask me first'), findsOneWidget);
+        expect(find.text('Save automatically'), findsNothing);
+        await choose<bool>(tester, 'When files arrive', 'Save automatically');
+        expect(app.calls.last, 'setAskFirst false');
+      },
     );
-    await tester.tap(find.text('Start at login'));
-    await tester.pump();
-    expect(app.calls, ['setStartAtLogin false']);
-    expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-      isFalse,
+
+    testWidgets(
+      'after saving: Just notify me by default; Show in Finder sets it',
+      (tester) async {
+        await pump(tester);
+        final select = find.widgetWithText(DeskSelect<bool>, 'After saving');
+        Finder shows(String words) =>
+            find.descendant(of: select, matching: find.text(words));
+        expect(shows('Just notify me'), findsOneWidget);
+        expect(shows('Show in Finder'), findsNothing);
+        await choose<bool>(tester, 'After saving', 'Show in Finder');
+        expect(app.calls, ['setShowOnReceive true']);
+        expect(shows('Show in Finder'), findsOneWidget);
+        await choose<bool>(tester, 'After saving', 'Just notify me');
+        expect(app.calls.last, 'setShowOnReceive false');
+        expect(shows('Just notify me'), findsOneWidget);
+      },
     );
   });
 
-  testWidgets('Change… calls chooseFolder and the new folder appears', (
-    tester,
-  ) async {
-    await pump(tester);
-    app.nextFolder = '/Users/me/Pictures/From phone';
-    await tester.tap(find.text('Change…'));
-    await tester.pump();
-    expect(app.calls, ['chooseFolder']);
-    expect(find.text('~/Pictures/From phone'), findsOneWidget);
+  group('general', () {
+    testWidgets('the Start at login switch calls setStartAtLogin', (
+      tester,
+    ) async {
+      await pump(tester);
+      DeskSwitch toggle() => tester.widget<DeskSwitch>(find.byType(DeskSwitch));
+      expect(toggle().value, isTrue);
+      await click(tester, find.text('Start at login'));
+      await tester.pump();
+      expect(app.calls, ['setStartAtLogin false']);
+      expect(toggle().value, isFalse);
+    });
+
+    testWidgets('the language can be changed in the window', (tester) async {
+      await pumpLocalized(tester);
+      await choose<String>(tester, 'Language', 'Srpski');
+      expect(app.calls, ['setLanguage sr']);
+      expect(find.text('POŠALJI NA'), findsOneWidget);
+      expect(inGroup('Opšte', 'Srpski'), findsOneWidget);
+      await choose<String>(tester, 'Jezik', 'Kao u sistemu');
+      expect(app.calls.last, 'setLanguage null');
+      expect(find.text('SEND TO'), findsOneWidget);
+    });
   });
 
-  testWidgets('Show in Finder calls showFolder', (tester) async {
-    await pump(tester);
-    await tester.tap(find.text('Show in Finder'));
-    expect(app.calls, ['showFolder']);
-  });
+  group('the status', () {
+    testWidgets('is the one line for both directions, and its sign follows '
+        'the kind of news', (tester) async {
+      await pump(tester);
+      expect(status(tester).label, 'Transfer status');
+      expect(find.text('Choose a device to start sending.'), findsOneWidget);
+      expect(status(tester).tone, Tone.hint);
 
-  testWidgets('the last line is the status of both directions', (tester) async {
-    await pump(tester);
-    app.set(receiving: 'Receiving 2 of 5…');
-    await tester.pump();
-    expect(find.text('Receiving 2 of 5…'), findsOneWidget);
-    expect(find.text('Ready.'), findsNothing);
+      app.current = app.current.copyWith(target: phone);
+      app.set();
+      await tester.pump();
+      expect(find.text('Ready to send and receive.'), findsOneWidget);
+      expect(status(tester).tone, Tone.ready);
 
-    app.set(
-      lastReceived: (
-        '3 files from Xiaomi 11T Pro',
-        DateTime(2026, 11, 29, 14, 9),
-      ),
-    );
-    await tester.pump();
-    expect(
-      find.text(
-        'Ready. Last received: 3 files from Xiaomi 11T Pro, today 14:09',
-      ),
-      findsOneWidget,
-    );
+      app.set(receiving: 'Receiving file 2 of 5…');
+      await tester.pump();
+      expect(find.text('Receiving file 2 of 5…'), findsOneWidget);
+      expect(find.text('Ready to send and receive.'), findsNothing);
+      expect(status(tester).tone, Tone.receiving);
 
-    send.set(lastSent: ('Sent 4', DateTime(2026, 11, 29, 14, 30)));
-    await tester.pump();
-    expect(find.text('Sent 4'), findsOneWidget, reason: 'the newer one');
+      app.set(
+        lastReceived: ('3 files from Pixel 8', DateTime(2026, 11, 29, 14, 9)),
+      );
+      await tester.pump();
+      expect(
+        find.text('Last received: 3 files from Pixel 8, today at 14:09.'),
+        findsOneWidget,
+      );
+      expect(status(tester).tone, Tone.done);
 
-    app.set(
-      problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
-    );
-    await tester.pump();
-    expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
-    expect(find.text('Sent 4'), findsNothing);
-  });
+      send.set(running: true, sending: 'Sending 1 of 4…');
+      await tester.pump();
+      expect(find.text('Sending 1 of 4…'), findsOneWidget);
+      expect(status(tester).tone, Tone.sending);
 
-  testWidgets('the hint follows the controller', (tester) async {
-    await pump(tester);
-    app.set(hint: notificationsOff);
-    await tester.pump();
-    expect(find.text(notificationsOff), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'still fits the window');
-  });
+      send.set(
+        running: false,
+        lastSent: ('Sent 4 to Pixel 8.', DateTime(2026, 11, 29, 14, 30)),
+      );
+      await tester.pump();
+      expect(find.text('Sent 4 to Pixel 8.'), findsOneWidget, reason: 'newer');
+      expect(status(tester).tone, Tone.done);
 
-  testWidgets('the longest lines still fit the window', (tester) async {
-    app.current = app.current.copyWith(
-      name: 'W' * 30,
-      target: SavedDevice(id: 'p1', name: 'W' * 30),
-      folder: '/Users/me/${'long-folder-name/' * 8}',
-    );
-    await pump(tester);
-    app.set(
-      problem:
-          "Other devices can't find this Mac. Allow File Syncer under "
-          'System Settings › Privacy & Security › Local Network.',
-      hint: notificationsOff,
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    app.set();
-    send.set(
-      lastSent: (
-        '${'W' * 30} not found. A VPN is on and may be hiding it. Turn it '
-            "off, or exclude this app in the VPN's settings.",
-        DateTime(2026, 11, 29, 14, 30),
-      ),
-    );
-    await tester.pump();
-    expect(tester.takeException(), isNull);
+      send.set(
+        lastSent: ('No answer from Pixel 8.', DateTime(2026, 11, 29, 14, 40)),
+        lastSentOk: false,
+      );
+      await tester.pump();
+      expect(find.text('No answer from Pixel 8.'), findsOneWidget);
+      expect(status(tester).tone, Tone.warn);
+
+      app.set(
+        problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
+      );
+      await tester.pump();
+      expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
+      expect(find.text('No answer from Pixel 8.'), findsNothing);
+      expect(status(tester).tone, Tone.warn);
+    });
+
+    testWidgets('the hint follows the controller, and stands under the '
+        'status', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      expect(status(tester).warning, isNull);
+      app.set(hint: notificationsOff);
+      await tester.pump();
+      expect(status(tester).warning, notificationsOff);
+      expect(
+        tester.getRect(find.text(notificationsOff)).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text('Ready to send and receive.')).bottom,
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: 'still fits the window');
+      app.set();
+      await tester.pump();
+      expect(find.text(notificationsOff), findsNothing);
+    });
+
+    testWidgets('stays at the foot while the settings scroll', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester, size: const Size(460, 420));
+      final before = tester.getRect(find.byType(StatusView));
+      expect(before.bottom, 420);
+      await tester.ensureVisible(find.text('Language'));
+      await tester.pump();
+      expect(tester.getRect(find.byType(StatusView)), before);
+      expect(
+        tester.getRect(find.text('Language')).bottom,
+        lessThanOrEqualTo(before.top),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   for (final code in ['en', 'ru', 'sr']) {
-    testWidgets('in "$code" the window is in that language and its longest '
-        'lines still fit', (tester) async {
+    testWidgets('in "$code" the window is in that language, and at its '
+        'smallest its longest lines fit with the status in sight', (
+      tester,
+    ) async {
       app.current = app.current.copyWith(
         language: code,
         name: 'W' * 30,
@@ -349,127 +647,134 @@ void main() {
       );
       final s = app.strings;
       expect(s.lang.code, code);
-      await pump(tester);
+      await pumpLocalized(tester, size: smallest);
       expect(tester.takeException(), isNull);
       for (final label in [
-        s.sendTo,
+        s.sendTo.toUpperCase(),
         s.sendFiles,
         s.sendTextButton,
+        s.thisMac.toUpperCase(),
         s.deviceName,
+        s.yourCode,
+        s.receivingGroup.toUpperCase(),
         s.saveTo,
-        s.change,
         s.showInFinder,
         s.whenFilesArrive,
         s.saveAutomatically,
-        s.askMeFirst,
         s.afterSaved,
         s.justNotify,
-        s.showThemInFinder,
+        s.general.toUpperCase(),
         s.startAtLogin,
         s.language,
-        s.yourCode,
-        s.changeCode,
-        s.codeNote,
+        s.languageName,
         s.ready,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
+      expect(find.text(s.change), findsNWidgets(2), reason: 'code and folder');
+      expect(status(tester).label, s.transferStatus);
+
+      // The two actions stay alike however their words fall.
+      expect(
+        tester.getSize(find.widgetWithText(ActionTile, s.sendTextButton)),
+        tester.getSize(find.widgetWithText(ActionTile, s.sendFiles)),
+      );
+      // The code is never broken in two.
+      expect(
+        tester.getSize(find.text('483 920')).height,
+        lessThan(13 * 1.4 * 2 - 1),
+      );
+
+      /// Both lines of the foot are whole and on the screen.
+      void inSight(String line, String warning) {
+        final foot = tester.getRect(find.byType(StatusView));
+        expect(foot.bottom, smallest.height);
+        expect(foot.top, greaterThan(0));
+        for (final words in [line, warning]) {
+          final shown = tester.renderObject<RenderParagraph>(find.text(words));
+          expect(shown.didExceedMaxLines, isFalse, reason: words);
+          final at = tester.getRect(find.text(words));
+          expect(at.top, greaterThanOrEqualTo(foot.top), reason: words);
+          expect(at.bottom, lessThanOrEqualTo(foot.bottom), reason: words);
+        }
+      }
+
       app.set(problem: s.macNotFindable, hint: s.notificationsOff);
       await tester.pump();
       expect(tester.takeException(), isNull);
-      app.set();
+      inSight(s.macNotFindable, s.notificationsOff);
+
+      final longest = s.notFoundVpn('W' * 30);
+      app.set(hint: s.notificationsOff);
       send.set(
-        lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
+        lastSent: (longest, DateTime(2026, 11, 29, 14, 30)),
+        lastSentOk: false,
       );
       await tester.pump();
       expect(tester.takeException(), isNull);
-      // The whole of the longest status is on screen, not cut off.
-      final status = tester.widget<Text>(find.text(s.notFoundVpn('W' * 30)));
-      final shown = tester.renderObject<RenderParagraph>(
-        find.text(s.notFoundVpn('W' * 30)),
+      inSight(longest, s.notificationsOff);
+      expect(status(tester).tone, Tone.warn);
+
+      // The settings above scroll to make the room.
+      await tester.ensureVisible(find.text(s.language));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.text(s.language)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(StatusView)).top),
       );
-      expect(shown.didExceedMaxLines, isFalse, reason: '${status.maxLines}');
+      inSight(longest, s.notificationsOff);
     });
   }
 
-  testWidgets('the language can be changed in the window', (tester) async {
-    await pump(tester);
-    await tester.tap(find.text('System default'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Srpski').last);
-    await tester.pumpAndSettle();
-    expect(app.calls, ['setLanguage sr']);
-    expect(find.text('Pošalji na'), findsOneWidget);
-  });
+  group('a new device', () {
+    testWidgets('asks about the code first: nothing else is in the window '
+        'until it is chosen, then a search starts', (tester) async {
+      app.current = app.current.copyWith(codeChosen: false);
+      await pump(tester);
+      expect(find.text('Create a new code'), findsOneWidget);
+      expect(find.text('Send file'), findsNothing);
+      expect(find.text('Your code'), findsNothing);
+      expect(find.byType(StatusView), findsNothing);
+      expect(
+        tester.getSize(find.byType(CodeSetup)),
+        usual,
+        reason: 'the whole window is its',
+      );
+      await tester.tap(find.text('Create a new code'));
+      await tester.pumpAndSettle();
+      expect(find.text('483 920'), findsOneWidget);
+      expect(send.calls, isEmpty, reason: 'not chosen yet');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create a new code'), findsNothing);
+      expect(find.text('Send file'), findsOneWidget);
+      expect(send.calls, contains('search'));
+    });
 
-  testWidgets('the name field shows the name and saves on submit', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.widgetWithText(TextField, "Eugene's MacBook Pro"), findsOne);
-    await tester.enterText(find.byType(TextField), 'Work Mac');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump();
-    expect(app.calls, ['setName Work Mac']);
-  });
+    testWidgets('with a device already chosen, choosing the code starts no '
+        'search', (tester) async {
+      app.current = app.current.copyWith(codeChosen: false, target: phone);
+      await pump(tester);
+      await tester.tap(find.text('I have a code'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '654321');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setCode 654321']);
+      expect(find.text('Send file'), findsOneWidget);
+      expect(send.calls, isNot(contains('search')));
+    });
 
-  testWidgets('the name field saves on losing focus, and not when '
-      'unchanged', (tester) async {
-    await pump(tester);
-    await tester.tap(find.byType(TextField));
-    await tester.pump();
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    expect(app.calls, isEmpty, reason: 'nothing changed');
-
-    await tester.enterText(find.byType(TextField), 'Desk');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-    expect(app.calls, ['setName Desk']);
-  });
-
-  testWidgets('the code is in the window, with a way to change it', (
-    tester,
-  ) async {
-    await pump(tester);
-    expect(find.text('Your code'), findsOneWidget);
-    expect(find.text('483 920'), findsOneWidget);
-    await tester.ensureVisible(find.text('Change code…'));
-    await tester.tap(find.text('Change code…'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '654321');
-    await tester.pump();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(app.calls, ['setCode 654321']);
-  });
-
-  testWidgets('a new device asks about the code first: nothing else is in '
-      'the window until it is chosen, then a search starts', (tester) async {
-    app.current = app.current.copyWith(codeChosen: false);
-    await pump(tester);
-    expect(find.text('Create a new code'), findsOneWidget);
-    expect(find.text('Send files…'), findsNothing);
-    expect(find.text('Your code'), findsNothing);
-    await tester.tap(find.text('Create a new code'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create a new code'), findsNothing);
-    expect(find.text('Send files…'), findsOneWidget);
-    expect(send.calls, contains('search'));
-  });
-
-  testWidgets('with a device already chosen, choosing the code starts no '
-      'search', (tester) async {
-    app.current = app.current.copyWith(codeChosen: false, target: phone);
-    await pump(tester);
-    await tester.tap(find.text('I have a code'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '654321');
-    await tester.pump();
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(send.calls, isNot(contains('search')));
+    for (final brightness in Brightness.values) {
+      testWidgets('its first screen fits the smallest window in the '
+          '${brightness.name} look', (tester) async {
+        app.current = app.current.copyWith(codeChosen: false);
+        await pump(tester, size: smallest, brightness: brightness);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Connect your devices'), findsOneWidget);
+      });
+    }
   });
 }

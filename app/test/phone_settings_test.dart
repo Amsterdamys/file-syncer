@@ -1,38 +1,154 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/sheets.dart';
 
 import 'fakes.dart';
 
 void main() {
   late FakeApp app;
 
-  setUp(() => app = FakeApp());
+  setUp(
+    () =>
+        app = FakeApp()..current = FakeApp().current.copyWith(name: 'Pixel 8'),
+  );
 
-  Future<void> pump(WidgetTester tester, {Size size = const Size(360, 780)}) {
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    Brightness brightness = Brightness.light,
+  }) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    return tester.pumpWidget(MaterialApp(home: PhoneSettings(app: app)));
+    return tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(brightness),
+          home: PhoneSettings(app: app),
+        ),
+      ),
+    );
   }
+
+  SwitchRow background(WidgetTester tester) =>
+      tester.widget<SwitchRow>(find.byType(SwitchRow));
+
+  ChoiceRow choice(WidgetTester tester, String label) =>
+      tester.widget<ChoiceRow>(find.widgetWithText(ChoiceRow, label));
+
+  testWidgets('the page has its parts, in the design\'s order', (tester) async {
+    await pump(tester);
+    final labels = [
+      'Settings',
+      'This phone',
+      'Device name',
+      'Device code',
+      en.codeNote,
+      'When files arrive',
+      'Save automatically',
+      'Ask me first',
+      'Background receiving',
+      'Receive when closed',
+      en.phoneNoteBackground,
+      'Language',
+    ];
+    var above = -1.0;
+    for (final label in labels) {
+      await tester.ensureVisible(find.text(label));
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    // Scrolled back to the top to compare where things stand.
+    await tester.ensureVisible(find.text('This phone'));
+    await tester.pump();
+    for (final label in labels.take(8)) {
+      final top = tester.getTopLeft(find.text(label)).dy;
+      expect(top, greaterThan(above), reason: '$label is below the last');
+      above = top;
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name is on the page; a tap opens the box, and Save hands '
+      'the new name to the app', (tester) async {
+    await pump(tester);
+    expect(find.text('Pixel 8'), findsOneWidget);
+    await tester.tap(find.text('Pixel 8'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shown on your other devices'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'My phone');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setName My phone']);
+    expect(find.text('My phone'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('leaving the name box changes nothing', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Pixel 8'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'My phone');
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(app.calls, isEmpty);
+    expect(find.text('Pixel 8'), findsOneWidget);
+  });
+
+  testWidgets('the code is on the page, with what it is for and a way to '
+      'change it', (tester) async {
+    await pump(tester);
+    expect(find.text('483 920'), findsOneWidget);
+    expect(find.text(en.codeNote), findsOneWidget);
+    await tester.tap(find.text('483 920'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change device code'), findsOneWidget);
+    expect(find.text('New code'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '654321');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setCode 654321']);
+    expect(find.text('654 321'), findsOneWidget);
+  });
+
+  testWidgets('"When files arrive": the choice in force is marked, and a tap '
+      'on the other tells the app', (tester) async {
+    await pump(tester);
+    expect(choice(tester, 'Save automatically').selected, isTrue);
+    expect(choice(tester, 'Ask me first').selected, isFalse);
+    await tester.tap(find.text('Ask me first'));
+    await tester.pump();
+    expect(app.calls, ['setAskFirst true']);
+    expect(choice(tester, 'Ask me first').selected, isTrue);
+    await tester.tap(find.text('Save automatically'));
+    await tester.pump();
+    expect(app.calls.last, 'setAskFirst false');
+  });
 
   testWidgets('receiving in the background is a switch, on at first, with '
       'a note that says what it means', (tester) async {
     await pump(tester);
     expect(find.text(en.backgroundTitle), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(background(tester).value, isTrue);
     expect(find.text(en.phoneNoteBackground), findsOneWidget);
     expect(find.text(en.phoneNote), findsNothing);
+    expect(find.textContaining('Download/File Syncer'), findsOneWidget);
   });
 
   testWidgets('turning it off tells the app, and the note says the phone '
       'receives only while the app is open', (tester) async {
     await pump(tester);
-    await tester.tap(find.byType(Switch));
+    await tester.ensureVisible(find.byType(SwitchRow));
+    await tester.tap(find.byType(SwitchRow));
     await tester.pumpAndSettle();
     expect(app.calls, ['setBackground false']);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(background(tester).value, isFalse);
     expect(find.text(en.phoneNote), findsOneWidget);
     expect(find.text(en.phoneNoteBackground), findsNothing);
   });
@@ -47,32 +163,50 @@ void main() {
     expect(find.text(en.noticesOff), findsOneWidget);
   });
 
+  testWidgets('the language: the row shows the choice, the sheet offers the '
+      'system\'s and the three by their own names', (tester) async {
+    await pump(tester);
+    await tester.ensureVisible(find.text('Language'));
+    expect(find.text('System default'), findsOneWidget);
+    await tester.tap(find.text('System default'));
+    await tester.pumpAndSettle();
+    for (final name in ['System default', 'English', 'Русский', 'Srpski']) {
+      expect(find.widgetWithText(ChoiceRow, name), findsOneWidget);
+    }
+    expect(choice(tester, 'System default').selected, isTrue);
+    await tester.tap(find.text('Русский'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['setLanguage ru']);
+    // The sheet is gone and the page is in Russian.
+    expect(find.text('English'), findsNothing);
+    expect(find.text('Настройки'), findsOneWidget);
+    expect(find.text('Язык'), findsOneWidget);
+    expect(find.text('Русский'), findsOneWidget);
+    expect(find.text('Сначала спрашивать'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final lang in Lang.values) {
-    testWidgets('everything fits in "${lang.code}", upright and sideways', (
-      tester,
-    ) async {
-      app.current = app.current.copyWith(language: lang.code);
+    testWidgets('everything fits in "${lang.code}": upright, narrow, '
+        'sideways, dark, with a long name', (tester) async {
+      app.current = app.current.copyWith(language: lang.code, name: 'W' * 30);
       app.set(hint: stringsOf(lang).noticesOff);
+      await pump(tester);
+      expect(tester.takeException(), isNull);
       await pump(tester, size: const Size(320, 640));
       expect(tester.takeException(), isNull);
-      await pump(tester, size: const Size(800, 360));
+      await pump(
+        tester,
+        size: const Size(800, 360),
+        brightness: Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+      // The sheets too.
+      final s = stringsOf(lang);
+      await tester.ensureVisible(find.text(s.language));
+      await tester.tap(find.text(s.language));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }
-
-  testWidgets('the code is on the page, with what it is for and a way to '
-      'change it', (tester) async {
-    await pump(tester);
-    expect(find.text(en.yourCode), findsOneWidget);
-    expect(find.text('483 920'), findsOneWidget);
-    expect(find.text(en.codeNote), findsOneWidget);
-    await tester.tap(find.text(en.changeCode));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '654321');
-    await tester.pump();
-    await tester.tap(find.text(en.save));
-    await tester.pumpAndSettle();
-    expect(app.calls, ['setCode 654321']);
-    expect(find.text('654 321'), findsOneWidget);
-  });
 }

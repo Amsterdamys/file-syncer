@@ -12,6 +12,12 @@ bool isShort(BuildContext context) {
   return media.size.height - media.viewInsets.bottom < 490;
 }
 
+/// How far the phone's pages stand from the sides of a screen this wide.
+double pageGutter(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  return width >= 580 ? 30 : (width <= 345 ? 15 : 22);
+}
+
 /// The dark panel that says where things are sent, and opens the list of
 /// devices on a tap. [name] is the chosen device's name, or the invitation
 /// to choose one when nothing is [chosen]. Without [onTap] it only shows.
@@ -55,7 +61,9 @@ class TargetPanel extends StatelessWidget {
                     : (width * 0.055).clamp(22.0, 31.0);
                 return ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: phone ? 160 : 109,
+                    // Lower where the screen is: beside the two actions
+                    // of a phone held sideways.
+                    minHeight: phone ? (isShort(context) ? 130 : 160) : 109,
                     minWidth: width,
                   ),
                   child: Stack(
@@ -104,7 +112,11 @@ class TargetPanel extends StatelessWidget {
                                 children: [
                                   if (phone) ...[
                                     SymbolIcon(
-                                      chosen ? Symbol.laptop : Symbol.search,
+                                      // Not a picture of the device: the app does not know
+                                      // whether it is a phone or a computer.
+                                      chosen
+                                          ? Symbol.arrowRight
+                                          : Symbol.search,
                                       size: 17,
                                       color: p.orange,
                                     ),
@@ -127,6 +139,7 @@ class TargetPanel extends StatelessWidget {
                                   Flexible(
                                     child: Text(
                                       name,
+                                      textScaler: headingScaler(context),
                                       style: TextStyle(
                                         fontSize: nameSize,
                                         fontWeight: FontWeight.w600,
@@ -444,12 +457,25 @@ class Masthead extends StatelessWidget {
               const SizedBox(width: 14),
             ],
             Expanded(
-              child: Semantics(header: true, child: Text(title, style: name)),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: name,
+                  textScaler: headingScaler(context),
+                ),
+              ),
             ),
           ] else ...[
             BrandMark(size: 32, color: p.ink),
             const SizedBox(width: 9),
-            Expanded(child: Text('File Syncer', style: name)),
+            Expanded(
+              child: Text(
+                'File Syncer',
+                style: name,
+                textScaler: headingScaler(context),
+              ),
+            ),
           ],
           ?trailing,
         ],
