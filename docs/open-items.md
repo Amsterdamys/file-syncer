@@ -144,10 +144,16 @@ the system-specific parts to add. Nothing of it is built. What it needs:
     app and breaks the analyzer; delete it.
   - A file's name was cut at `/` only, which loses the name of a file
     picked from `C:\…`. Fixed on 2026-12-01 (`fileName`).
-  - The clone on that computer still holds the experiment: changed
-    `app/.metadata`, `app/analysis_options.yaml` and `app/pubspec.lock`,
-    and the new `app/windows/` and `app/test/widget_test.dart`. Put it
-    back to the branch before real work starts there.
+  - The clone on that computer is on the branch `redesign` since
+    2026-12-01, copied there as a git bundle over SSH (the branch is not
+    on GitHub). It still holds what the experiment generated and is not in
+    git: `app/windows/`, `app/test/widget_test.dart`, and changes to
+    `app/analysis_options.yaml` and `app/pubspec.lock`; the first changes
+    are in a stash named "windows experiment on main".
+  - **The redesign compiles for Windows too** (`screensync.exe`,
+    2026-12-01), but the binary is not an app yet: it would start the
+    phone's screens in a window, with nothing behind the file chooser and
+    an Android folder to save into. It was not installed.
 - **The token, copied by hand.** `protocol/lib/token.dart` is not in git.
   A Windows build with a token of its own will not find the existing
   devices. Copy the file from the Mac over a private way.
