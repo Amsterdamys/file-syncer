@@ -1,16 +1,66 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-11-30. Remove an entry when it is done or checked; add one when you
+2026-12-01. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Interface redesign preview
+## The redesign: built, not yet seen on a device
 
-The [Android and Mac design handoff](../designs/redesign/GUIDE.md) is an
-editable browser prototype. A future native implementation still needs
-checks on an Android emulator and an isolated Mac app copy, including
-keyboard insets, large system text, assistive technology, floating-panel
-focus and background notifications.
+The [approved design](../designs/redesign/GUIDE.md) was built into both
+apps on 2026-12-01, on the branch `redesign`. **No device runs it yet.**
+
+Seen so far, all on the build Mac:
+
+- The test suites, which lay every screen out in three languages, light
+  and dark, upright and sideways, with a 30-letter name and the longest
+  status.
+- Every phone screen, the Mac window and its pop-ups painted into pictures
+  by Flutter (`docs/lessons.md`, "Look at a screen without a device") and
+  compared by eye with the design's pictures: three languages, light and
+  dark, the smallest window with the longest name, path, status and
+  warning, the pointer over a select, and the keyboard's mark moving with
+  Tab.
+- The Mac's two native panels in a small harness that compiles the real
+  `Shell.swift`: three languages, light and dark, a long name, a long
+  text, clicks, and that Return and Space do nothing.
+- Debug builds of both apps compile.
+
+Not seen by anyone:
+
+- **The app running on a phone, on an emulator or as a Mac app.** This Mac
+  has no Android emulator installed, and a Mac test copy cannot run beside
+  the installed app (`docs/lessons.md`, macOS).
+- What the design's guide asks to be checked on a build: TalkBack and
+  VoiceOver, the real keyboard over a sheet, the notch and the gesture
+  bar. Large system text and moving with Tab were seen in tests and
+  pictures only.
+- On the Mac: the system's own font (the pictures use the test font, and
+  the code's "Menlo" was painted as blocks), real shadows, the scroll bar,
+  resizing the window, and the native title bar above the content.
+- The Mac panels called by the running app, over a full-screen app, on
+  another desktop, dragged, clicked while another app is in front, and ⌘C
+  on selected text in the text panel.
+- The new icons where the systems draw them: the launcher and the
+  notification bar on Android, the Dock and the menu bar on the Mac.
+
+Known and left:
+
+- **Installed devices must all be updated in one sitting.** Sync was
+  removed, which changes what travels between devices.
+- **Every device is drawn with the same mark.** A device does not announce
+  whether it is a phone or a computer (`docs/decisions.md`, "The look").
+  Announcing the kind is a small addition for the day the wire changes
+  anyway, such as with the Windows app.
+- **The README's two pictures are the design's,** not captures of the
+  built apps; they differ in the small sign before "Send to".
+  `designs/screenshots/` still shows the interface before the redesign.
+- On a computer the code is set in the font "Menlo". Windows has none of
+  that name and will fall back to its own fixed-width font.
+- A long device name in the Mac's name field is cut at the field's edge
+  until it is clicked, as in any text field; the design shows only short
+  names there.
+- Each group of the Mac's settings is 1 pt taller per dividing line than
+  in the design, and its heading 1 pt taller.
 
 ## Next: the Windows app
 
@@ -22,9 +72,27 @@ the system-specific parts to add. Nothing of it is built. What it needs:
   Mac over SSH (see `docs/lessons.md`, "A Windows build computer"). Checked
   on 2026-12-01: Windows 10, Flutter 3.50.1, Visual Studio Build Tools
   2022, Developer Mode on, `flutter doctor` without issues. The repository
-  is cloned there, `main` at the same commit as on GitHub. Not done yet:
-  the token is not on it, and nothing was built or tested there. Its
-  Flutter is newer than the Mac's (3.47.6).
+  is cloned there and the token was copied to it. Its Flutter is newer
+  than the Mac's (3.47.6).
+- **What a first build there showed (2026-12-01, `main` before the
+  redesign).** After `flutter create --platforms=windows .` a Windows
+  release build compiles. Nobody has started it. Found on the way:
+  - `lib/main.dart` starts the desktop app only on macOS; Windows needs a
+    branch of its own.
+  - `login_item_test.dart` is about the Mac's LaunchAgent and the
+    `pickedPath` tests about Android paths: both need to be kept off a
+    Windows test run or made to pass there.
+  - Flutter 3.50.1 marks `package:flutter/material.dart` as deprecated in
+    favour of a package `material_ui`: 13 analyzer notes there, none on
+    the Mac's 3.47.6.
+  - `flutter create` adds a `test/widget_test.dart` that does not fit this
+    app and breaks the analyzer; delete it.
+  - A file's name was cut at `/` only, which loses the name of a file
+    picked from `C:\…`. Fixed on 2026-12-01 (`fileName`).
+  - The clone on that computer still holds the experiment: changed
+    `app/.metadata`, `app/analysis_options.yaml` and `app/pubspec.lock`,
+    and the new `app/windows/` and `app/test/widget_test.dart`. Put it
+    back to the branch before real work starts there.
 - **The token, copied by hand.** `protocol/lib/token.dart` is not in git.
   A Windows build with a token of its own will not find the existing
   devices. Copy the file from the Mac over a private way.
@@ -93,15 +161,6 @@ code**. A fresh review of both is worth doing before they are relied on.
 ## Known imperfections
 
 Small things found and left, newest first.
-
-### The code
-
-- After "Create a new code" the code is shown in ordinary text size; it
-  deserves to be large.
-- "Change code…" → "New code" → Save gives no warning that the other
-  devices stop seeing this one.
-- The status "X not found…" does not mention that X may have another code.
-  The empty device list and the README do.
 
 ### The phone in the background
 

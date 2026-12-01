@@ -60,6 +60,13 @@ it listens and the token or code differs.
   installed app, and repointed "Start at login" to the copy. Spotlight
   lists a build copy as a second "File Syncer". `tool/install_mac.sh`
   deletes the build copy after installing; do the same after a test.
+- **Starting any copy silences the copy that is already running.** At its
+  start the app removes announcers left by a crash with
+  `pkill -f 'dns-sd -R … _screensync._tcp'`, which also ends the announcer
+  of a copy that is alive. So a test copy cannot run beside the installed
+  app, not even under another bundle id or home folder: the installed app
+  would stop being found until it is restarted. Stop the installed app
+  first and open it again afterwards, with the owner knowing.
 - **Quitting by signal leaves the announcer running.** The Mac announces
   through a `dns-sd` child process. `pkill` ends the app without its
   clean-up, and the child stays, announcing a device that is gone. The app
@@ -212,6 +219,56 @@ account and key stay out of this repository.
   `set -o pipefail`.
 - **Announcer start and stop can overlap.** Number each start; after
   awaiting the stop of the previous one, give up if a newer start exists.
+- **A button takes its text style as it is given.** A `TextButton` whose
+  style sets `textStyle` to a bare `TextStyle` loses the theme's font: the
+  given style replaces the theme's, it is not laid over it. In a rendered
+  test picture the label came out as blocks. Start from the theme's
+  `labelLarge` and change what differs.
+- **"Short" is not "held sideways".** A small phone held upright with its
+  keyboard up has as little height as a phone on its side. Lay things out
+  side by side only when the screen is wide as well; a first screen once
+  put its buttons into a column 109 wide.
+- **A tap right after a pop-up was closed lands on what is under it.** A
+  closing pop-up ignores taps while it moves away. In a test, keep the
+  button that opened it away from under it, or the second tap opens it
+  again.
+- **A sign that never stops turning never "settles".** With the search
+  spinner on screen `pumpAndSettle` runs into its time limit; pump a fixed
+  time instead. The spinner stands still where the system asks for less
+  motion.
+- **A row that a lazy list has not built cannot be scrolled to in a test**
+  (`ensureVisible`: "No element"). The phone's settings build all their
+  rows at once; the page is short.
+- **Without an `AppBar` nobody tells Android which colour its clock and
+  icons should have.** They stayed light over the new light background: a
+  test saw it before a device did. `LocalizedApp` now sets the colours of
+  the system's bars for light and dark.
+- **Very large system text and large headings.** A heading that grows as
+  much as ordinary text breaks a device's name in the middle of a word at
+  200 %. Headings take `headingScaler`, which stops at a third more.
+- **Two flexible children split the free room in halves.** A row of a
+  `Flexible` label and an `Expanded` value gives each half of what is
+  left, and a short label does not hand its unused half over: every value
+  ended somewhere in the middle of its row. Two `Flexible`s with
+  `spaceBetween` put the value at the edge. The test compares the value's
+  right edge with the row's, not just "right of the label".
+- **A rule of the design's stylesheet may be overruled further up.**
+  `.m-desc` asks for 10 above a dialog's description, but
+  `.m-root :is(h1,h2,p,hr) { margin: 0 }` is stronger, so the browser
+  draws none. When a number from the stylesheet and the design's picture
+  disagree, the picture is what was approved: measure it.
+- **A picture taken right after a key press can show an unfinished
+  animation.** A text field's frame seemed to keep the keyboard's focus
+  after Tab had moved on: the test had pumped no time. Pump a few hundred
+  milliseconds before the picture.
+- **A hover or focus effect of an `InkWell` is painted on the nearest
+  `Material`,** which may lie under an opaque box and never be seen. The
+  Mac's selects and switch draw their own frame and ring (`HotFrame`).
+- **A golden comparison that fails leaves a `test/failures/` folder.**
+  Delete it; it is not in git.
+- **A frame with sides of different widths cannot have round corners.**
+  The bar down the side of a received text is a box of its own, clipped by
+  the frame.
 
 ## Shell and tools
 
@@ -236,7 +293,7 @@ account and key stay out of this repository.
   staged: `git commit -m "…" -- path1 path2`.
 - **A scripted tap right after starting the app can be lost.** Wait until
   the screen's content is there, then tap. When matching the screen's
-  content, match the exact attribute (`content-desc="Send text…"`), not a
+  content, match the exact attribute (`content-desc="Send text"`), not a
   word that also appears in the title.
 - **There is no `am task remove`.** Swipe the app away through the recents
   screen.
@@ -293,6 +350,22 @@ from recents; never opened after an update; after a reboot; forced Doze
 5. Check that both announce the same `code=` value.
 
 Update both in the same sitting whenever what travels between them changed.
+
+### Look at a screen without a device
+
+Flutter can paint the real screens into pictures on the build computer. A
+throwaway test (named so that the suite does not pick it up, such as
+`test/preview.dart`, and run by its path) loads the Roboto fonts from Flutter's own cache
+(`bin/cache/artifacts/material_fonts`) with `FontLoader`, pumps the screen
+with the fake controllers of `app/test/fakes.dart` at the size of a phone
+or of the window, and ends with
+`expectLater(find.byType(MaterialApp), matchesGoldenFile('<a path outside the project>/home.png'))`,
+run with `flutter test --update-goldens`. Open the pictures beside those in
+`designs/redesign/screens/`. This shows layout, colours, long words and the
+dark appearance; it does not show the system's own parts (status bar,
+keyboard, notifications, the Mac's title bar and native panels), and
+without its fonts loaded a text is painted as blocks. Do not commit the
+test.
 
 ### Take pictures for `designs/`
 

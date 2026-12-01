@@ -107,13 +107,66 @@ this page disagree, this page is newer.
   choice in the settings; all texts in one Dart table (controllers build
   status lines and have no widget context); a sent text file is named in
   the sender's language; macOS's own permission sentences stay English.
-- **Builder's call: one status line for both directions,** up to 6 lines
-  tall on the Mac, with the settings above it scrolling to make room.
+- **Builder's call: one status line for both directions,** as tall as its
+  sentence needs, with the settings above it scrolling to make room.
 - **Builder's call: a hint in red when notifications are off on the Mac.**
   An unanswered permission banner silently counts as "denied", and without
   the hint the user would never learn why nothing is announced.
 - **Builder's call: device names are at most 30 characters,** start as the
   system's name, and can be changed in the app.
+
+## The look (redesign of 2026-12-01)
+
+- **Owner's rule (2026-12-01): the approved design in `designs/redesign/`
+  is how both apps look.** Its guide says what each screen holds. The
+  prototype there is a simulation: where it and the app's logic disagree,
+  the logic wins. The departures, all builder's calls:
+  - **Sending shows the count on both devices** ("Sending 2 of 5…", "Sent 3
+    to Pixel 8."). The Mac prototype's "Sending files to Pixel 8…" drops it.
+  - **One "ready" sentence for both:** "Ready to send and receive." The Mac
+    prototype says "Ready to receive".
+  - **The device list fills as devices answer,** with the searching row
+    under it. The prototype shows only the spinner until the search ends.
+  - **No status for a decline or a saved text on the receiving Mac.** The
+    prototype shows one; the status keeps to sends and arrivals.
+  - **The phone keeps the hint "notifications are off"** in its settings,
+    which the prototype does not draw.
+  - **A device is shown by the app's own mark, not by a picture of a phone
+    or a laptop.** The prototype draws a laptop for the Mac and a phone for
+    the phone, but a device announces only its id, name and code tag: the
+    app cannot tell a phone from a computer. A wrong picture (a laptop
+    beside a second phone) would be worse than a neutral one. The small
+    sign before "Send to" is an arrow for the same reason.
+  - **Russian says "от" before a device's name** ("3 файла от MacBook
+    Pro"), where the prototype says "с": "от" is right before any name. The
+    Serbian sentence for a partly failed send ("Poslato: 2 fajla. Slanje
+    nije uspelo: 1 fajl.") is built so that no word has to agree with the
+    number.
+  - **The first screens say the same on both devices.** The Mac prototype
+    words "Connect your devices" a little differently from the phone's;
+    the app keeps one sentence, and one for typing a code in.
+  - **A select on the Mac shows no hint when pointed at.** The row beside
+    it already says what it is; it gets the design's thin frame instead.
+- **Builder's call: every pop-up is one part, `Panel`:** a sheet from the
+  bottom on a phone, a box in the middle on a computer. `Device` above the
+  app says which; the parts draw themselves for one or the other. Colours
+  come only from `Palette` (light and dark, following the system).
+- **Builder's call: a question about incoming files and a received text
+  cannot be dismissed by a tap beside them.** The question also ignores
+  Back: only Save, Decline, its notification's buttons or the sender giving
+  up close it. For a received text Back counts as Close.
+- **Builder's call: the status has a tone as well as a sentence** (ready,
+  done, sending, receiving, warning, hint), which picks its sign and
+  colour. A send counts as "done" only when everything arrived.
+- **Builder's call: with no device chosen the two actions are off** and the
+  status says "Choose a device to start sending." While a send runs, the
+  actions and the destination are off.
+- **Builder's call: the code a new device made for itself counts once its
+  big-digits screen was left with Continue (Done on the Mac).** Before, it
+  counted at the tap on "Create a new code". Leaving the app on that screen
+  shows the two ways again at the next start, with the same code.
+- **Builder's call: a code is typed and shown in two groups of three,**
+  in one field that lets only six digits in.
 
 ## The phone in the background
 
@@ -123,7 +176,7 @@ this page disagree, this page is newer.
   alive.** It is the only way the existing Dart receiver keeps running with
   the app swiped away. Cost if wrong: the receiver would have to be
   rewritten in Kotlin.
-- **Builder's call: a switch, "Receive while File Syncer is closed", on by
+- **Builder's call: a switch, "Receive when closed", on by
   default,** also after an update. Android then shows a permanent
   notification. With the switch off the phone receives only on screen.
 - **Builder's call: it starts by itself** after a restart of the phone and

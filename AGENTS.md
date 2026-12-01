@@ -58,8 +58,8 @@ tool/install_mac.sh                     # build + install the Mac app into /Appl
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-11-30: protocol 15 tests, receiver 79,
-app 395.
+commit. Keep it so. As of 2026-12-01: protocol 16 tests, receiver 79,
+app 544.
 
 ## Rules
 

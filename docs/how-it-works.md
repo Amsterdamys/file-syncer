@@ -38,9 +38,14 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `shell.dart`, `phone_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. |
 | `window.dart` | The Mac's one window. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens. |
-| `widgets.dart` | Pieces both use: device list, send-text box, name field, code row and code set-up. |
+| `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
+| `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
+| `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
+| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign, the top of a phone page. |
+| `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
 | `l10n.dart` | Every text, in three languages. |
-| `text.dart` | The one status line, built from the state of both directions. |
+| `text.dart` | The one status, built from the state of both directions: its sentence and its tone (ready, done, sending, receiving, warning, hint). |
 | `vpn.dart` | Notices a VPN by its network interface name. |
 | `login_item.dart` | "Start at login" on the Mac, as a LaunchAgent file. |
 
@@ -55,7 +60,11 @@ Mac, `app/macos/Runner/`:
   460 × 720, resizable. Closing it hides it; the app keeps running.
 - `Shell.swift`: answers the channel `screensync/shell`: folder and file
   choosers, the "ask" panel, the received-text panel, copying, notifications,
-  showing files in Finder.
+  showing files in Finder. The two panels are borderless floating cards,
+  425 pt wide and wider when their buttons need it, in the design's colours
+  for light and dark; their buttons answer only a click, never the
+  keyboard. `ask` gets its words in parts: `title`, `detail`, `count`,
+  `size`, `save`, `decline`.
 
 The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
 Apple developer account is needed.
@@ -218,7 +227,7 @@ Flutter's generated files.
 
 ## The phone in the background
 
-With **Receive while File Syncer is closed** on (the default), the
+With **Receive when closed** on (the default), the
 foreground service keeps the engine alive and the Dart receiver keeps
 listening: app closed, screen off, after a restart of the phone, after an
 update. While the app is not on screen, what arrives becomes a
