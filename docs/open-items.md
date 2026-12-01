@@ -33,8 +33,8 @@ and everything in the lists below.
   hand.
 - **The app did not start by itself on the HONOR phone after the
   update;** it was opened by hand. Until then nothing was listening.
-- The Mac was built one commit before the phone; that commit changes
-  only Android's navigation bar.
+- The Mac was built two commits before the phone; those commits change
+  only the phone: Android's navigation bar, and the folder chooser.
 
 Seen on an Android emulator (Android 15, 1080 × 2400, the release build):
 
@@ -103,7 +103,9 @@ Built on 2026-12-01 and tried on the emulator: the row in the settings,
 Android's chooser, "Documents" picked, files saved there, the question
 naming it.
 
-- **Not on the owner's phone yet,** and not tried there.
+- **Installed on the owner's HONOR phone the same evening**
+  (`adb install -r`); the app starts. Nobody has opened the chooser
+  there yet.
 - Seen only in tests: a folder in a cloud being refused with its sheet, a
   memory card (`/storage/XXXX-XXXX/…`), a long path in the row, Russian
   and Serbian.
