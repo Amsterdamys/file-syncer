@@ -254,6 +254,14 @@ What the design protects against, stated plainly:
   machine cannot update the installed app.
 - **`404` is answered before `401`.** Route names are not secret.
 
+## Windows
+
+- **Owner's rule (2026-12-01): the first Windows version is "window
+  only".** No tray icon, no running hidden, no Windows notifications;
+  files, folders, the question and received texts all inside the window.
+  The Mac-like version can come after it. The design is in
+  `docs/superpowers/specs/2026-12-01-windows-app-design.md`.
+
 ## Process
 
 - **Tests first** for all Dart code; native code is checked by real runs.

@@ -120,7 +120,19 @@ naming it.
 ## Next: the Windows app
 
 The design from 2026-11-29 prepared for it: one Flutter project, with only
-the system-specific parts to add. Nothing of it is built. What it needs:
+the system-specific parts to add. Nothing of it is built.
+
+**Where it stands (2026-12-01).** The owner chose a first version that is
+"window only": no tray icon, no Windows notifications, everything inside
+the window. The design for it is written:
+`docs/superpowers/specs/2026-12-01-windows-app-design.md`. The owner has
+not read it yet, and an independent read of it was started and not
+finished. The owner then put the work off ("let's do it later"). To pick
+it up: have the owner approve the design, write the plan, and before
+anything else do the design's first check on the laptop (does the Mac see
+the laptop's announcement, and the laptop the Mac).
+
+What it needs:
 
 - **A Windows computer with Flutter and Visual Studio's C++ tools.** A
   Windows app cannot be built on a Mac. The owner has one, reached from the
