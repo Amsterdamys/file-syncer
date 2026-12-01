@@ -31,12 +31,16 @@ class Incoming {
     required this.from,
     required this.count,
     required this.bytes,
+    required this.folder,
   });
 
   /// The name of the device that wants to send.
   final String from;
   final int count;
   final int bytes;
+
+  /// The path of the folder the files would be saved to.
+  final String folder;
 
   /// The whole question in one sentence, as a notification says it:
   /// "Pixel 8 wants to send 3 files (4.2 MB)".

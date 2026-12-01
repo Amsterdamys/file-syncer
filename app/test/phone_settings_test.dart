@@ -52,6 +52,7 @@ void main() {
       'When files arrive',
       'Save automatically',
       'Ask me first',
+      'Save files to',
       'Background receiving',
       'Receive when closed',
       en.phoneNoteBackground,
@@ -65,7 +66,7 @@ void main() {
     // Scrolled back to the top to compare where things stand.
     await tester.ensureVisible(find.text('This phone'));
     await tester.pump();
-    for (final label in labels.take(8)) {
+    for (final label in labels.take(9)) {
       final top = tester.getTopLeft(find.text(label)).dy;
       expect(top, greaterThan(above), reason: '$label is below the last');
       above = top;
@@ -138,7 +139,26 @@ void main() {
     expect(background(tester).value, isTrue);
     expect(find.text(en.phoneNoteBackground), findsOneWidget);
     expect(find.text(en.phoneNote), findsNothing);
+  });
+
+  testWidgets('where files are saved is on the page, the way the phone\'s '
+      'file manager shows it; a tap lets the user choose another folder', (
+    tester,
+  ) async {
+    app.current = app.current.copyWith(
+      folder: '/storage/emulated/0/Download/File Syncer',
+    );
+    await pump(tester);
+    expect(find.text('Save files to'), findsOneWidget);
+    // Said once, by its row: the notes no longer name a folder.
     expect(find.textContaining('Download/File Syncer'), findsOneWidget);
+    app.nextFolder = '/storage/emulated/0/Documents/Received';
+    await tester.ensureVisible(find.text('Download/File Syncer'));
+    await tester.tap(find.text('Download/File Syncer'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['chooseFolder']);
+    expect(find.text('Documents/Received'), findsOneWidget);
+    expect(find.text('Download/File Syncer'), findsNothing);
   });
 
   testWidgets('turning it off tells the app, and the note says the phone '
@@ -189,7 +209,11 @@ void main() {
   for (final lang in Lang.values) {
     testWidgets('everything fits in "${lang.code}": upright, narrow, '
         'sideways, dark, with a long name', (tester) async {
-      app.current = app.current.copyWith(language: lang.code, name: 'W' * 30);
+      app.current = app.current.copyWith(
+        language: lang.code,
+        name: 'W' * 30,
+        folder: '/storage/1A2B-3C4D/${'A long folder name/' * 4}Received',
+      );
       app.set(hint: stringsOf(lang).noticesOff);
       await pump(tester);
       expect(tester.takeException(), isNull);

@@ -175,11 +175,14 @@ People who want to send to each other use the same code.
 
 ## Phone
 
-- **Received files** go to `Download/File Syncer` and show up in the
-  gallery and the file apps.
+- **Received files** go to `Download/File Syncer` at first and show up in
+  the gallery and the file apps. **Save files to** in the settings opens
+  Android's folder chooser: pick any folder of the phone's own storage or
+  of its memory card (Android itself does not let an app take the top of
+  the storage or `Download` as a whole; a folder inside them is fine).
 - **Settings** (the gear): this device's name, your code, **Save
-  automatically** or **Ask me first**, **Receive when closed**, and the
-  language.
+  automatically** or **Ask me first**, **Save files to**, **Receive when
+  closed**, and the language.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,

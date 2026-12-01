@@ -5,6 +5,7 @@ import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'phone_settings.dart';
+import 'phone_shell.dart';
 import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
@@ -102,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           false => IntroPage(
             art: const Schematic(lead: Symbol.folder, end: Symbol.file),
             title: s.accessTitle,
-            text: s.needsAccess,
+            text: s.needsAccess(phoneFolderShown(widget.app.settings.folder)),
             actions: [
               AppButton(
                 label: s.allowAccess,

@@ -97,6 +97,24 @@ Known and left:
 - Each group of the Mac's settings is 1 pt taller per dividing line than
   in the design, and its heading 1 pt taller.
 
+## The phone's folder for received files
+
+Built on 2026-12-01 and tried on the emulator: the row in the settings,
+Android's chooser, "Documents" picked, files saved there, the question
+naming it.
+
+- **Not on the owner's phone yet,** and not tried there.
+- Seen only in tests: a folder in a cloud being refused with its sheet, a
+  memory card (`/storage/XXXX-XXXX/…`), a long path in the row, Russian
+  and Serbian.
+- Not tried at all: an Android older than 11, where the chooser offers
+  other folders; a chosen folder that disappears later (a card taken
+  out). The status then says that the phone can't save, as on the Mac.
+- A new phone is not asked for a folder at first launch (see
+  `docs/decisions.md`); the owner said "on the first time or in the
+  settings".
+- The design's pictures of the phone's settings do not show the row.
+
 ## Next: the Windows app
 
 The design from 2026-11-29 prepared for it: one Flutter project, with only

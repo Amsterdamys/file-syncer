@@ -10,8 +10,18 @@ import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 
-const three = Incoming(from: 'Mac', count: 3, bytes: 4200000);
-const one = Incoming(from: 'Mac', count: 1, bytes: 100000);
+const three = Incoming(
+  from: 'Mac',
+  count: 3,
+  bytes: 4200000,
+  folder: kPhoneFolder,
+);
+const one = Incoming(
+  from: 'Mac',
+  count: 1,
+  bytes: 100000,
+  folder: kPhoneFolder,
+);
 
 void main() {
   group('pickedPath', () {
@@ -90,6 +100,66 @@ void main() {
         pickedPath(
           authority: 'com.android.externalstorage.documents',
           docId: 'primary:../../data/secret',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('a folder for received files', () {
+    test('is shown the way the phone\'s file manager shows it', () {
+      expect(
+        phoneFolderShown('/storage/emulated/0/Download/File Syncer'),
+        'Download/File Syncer',
+      );
+      expect(phoneFolderShown('/storage/emulated/0/Documents'), 'Documents');
+      // Anything else is shown whole.
+      expect(
+        phoneFolderShown('/storage/1A2B-3C4D/Received'),
+        '/storage/1A2B-3C4D/Received',
+      );
+      expect(phoneFolderShown('/storage/emulated/0'), '/storage/emulated/0');
+    });
+
+    test('has a name by which the system\'s chooser can open at it', () {
+      expect(
+        folderDocId('/storage/emulated/0/Download/File Syncer'),
+        'primary:Download/File Syncer',
+      );
+      expect(folderDocId('/storage/emulated/0'), 'primary:');
+      expect(folderDocId('/storage/1A2B-3C4D/Received'), '1A2B-3C4D:Received');
+      expect(folderDocId('/storage/1A2B-3C4D'), '1A2B-3C4D:');
+      expect(folderDocId('/data/user/0/somewhere'), isNull);
+    });
+
+    test('picked in the chooser has a real path, or none', () {
+      const storage = 'com.android.externalstorage.documents';
+      expect(
+        pickedFolder(authority: storage, docId: 'primary:Documents/Received'),
+        '/storage/emulated/0/Documents/Received',
+      );
+      expect(
+        pickedFolder(authority: storage, docId: 'primary:'),
+        '/storage/emulated/0',
+      );
+      expect(
+        pickedFolder(authority: storage, docId: '1A2B-3C4D:Received'),
+        '/storage/1A2B-3C4D/Received',
+      );
+      // Older phones offer "Downloads" through a provider of its own.
+      expect(
+        pickedFolder(
+          authority: 'com.android.providers.downloads.documents',
+          docId: 'downloads',
+        ),
+        '/storage/emulated/0/Download',
+      );
+      expect(pickedFolder(authority: storage, docId: 'primary:../x'), isNull);
+      // A folder in a cloud has no path on the phone.
+      expect(
+        pickedFolder(
+          authority: 'com.google.android.apps.docs.storage',
+          docId: 'acc=1;doc=2',
         ),
         isNull,
       );
@@ -219,6 +289,71 @@ void main() {
         'content://drive/doc/7',
         'content://media/9',
       ]);
+    });
+
+    group('chooseFolder', () {
+      Object? answer;
+      setUp(() {
+        answer = null;
+        messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+          calls.add(call);
+          return call.method == 'pickFolder' ? answer : null;
+        });
+      });
+
+      test('opens the system\'s chooser at the folder in force and returns '
+          'the picked folder\'s path', () async {
+        answer = {
+          'authority': 'com.android.externalstorage.documents',
+          'docId': 'primary:Documents/Received',
+        };
+        expect(
+          await shell.chooseFolder(kPhoneFolder, en),
+          '/storage/emulated/0/Documents/Received',
+        );
+        expect(calls.single.method, 'pickFolder');
+        expect(calls.single.arguments, {
+          'docId': 'primary:Download/File Syncer',
+        });
+      });
+
+      test('a chooser left without a choice → nothing', () async {
+        expect(await shell.chooseFolder(kPhoneFolder, en), isNull);
+      });
+
+      testWidgets('a folder without a path on the phone → nothing, and a '
+          'sheet says why', (tester) async {
+        await pump(tester);
+        answer = {
+          'authority': 'com.google.android.apps.docs.storage',
+          'docId': 'acc=1;doc=2',
+        };
+        final chosen = shell.chooseFolder(kPhoneFolder, en);
+        await tester.pumpAndSettle();
+        expect(find.text(en.folderUnusableTitle), findsOneWidget);
+        expect(find.text(en.folderUnusableText), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(await chosen, isNull);
+        expect(find.text(en.folderUnusableTitle), findsNothing);
+        expect(find.text('home'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the question says where the files would go', (tester) async {
+      await pump(tester);
+      shell.ask(
+        const Incoming(
+          from: 'Mac',
+          count: 3,
+          bytes: 4200000,
+          folder: '/storage/emulated/0/Documents/Received',
+        ),
+        en,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Documents/Received'), findsOneWidget);
+      expect(find.text('Download/File Syncer'), findsNothing);
     });
 
     test('a cancelled picker → no files', () async {
@@ -378,7 +513,15 @@ void main() {
         for (final size in const [Size(320, 640), Size(760, 360)]) {
           tester.view.physicalSize = size;
           await pump(tester);
-          shell.ask(Incoming(from: 'W' * 30, count: 112, bytes: 987654321), s);
+          shell.ask(
+            Incoming(
+              from: 'W' * 30,
+              count: 112,
+              bytes: 987654321,
+              folder: '/storage/emulated/0/Documents/${'Long folder ' * 6}',
+            ),
+            s,
+          );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: '$size, question');
           await shell.closeAsk();
@@ -483,9 +626,7 @@ void main() {
       );
     });
 
-    test('what a phone has no use for: no folder chooser, nothing to '
-        'show in Finder', () async {
-      expect(await shell.chooseFolder('/x', en), isNull);
+    test('what a phone has no use for: nothing to show in Finder', () async {
       await shell.showInFinder('/f', ['a']);
       expect(calls, isEmpty);
     });

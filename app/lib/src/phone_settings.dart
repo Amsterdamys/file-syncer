@@ -5,6 +5,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
+import 'phone_shell.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -101,6 +102,17 @@ class PhoneSettings extends StatelessWidget {
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      SettingsGroup(
+                        children: [
+                          SettingRow(
+                            label: s.saveTo,
+                            value: phoneFolderShown(settings.folder),
+                            symbol: Symbol.folder,
+                            onTap: app.chooseFolder,
+                          ),
+                        ],
                       ),
                       SectionTitle(s.backgroundTitle),
                       SwitchRow(

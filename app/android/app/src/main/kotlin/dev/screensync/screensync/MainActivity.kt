@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -14,9 +15,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** The app's screen, and what needs one: the system's file picker. */
+/** The app's screen, and what needs one: the system's file and folder pickers. */
 class MainActivity : FlutterActivity() {
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingFolder: MethodChannel.Result? = null
 
     /** The screen shows the app's one engine and doesn't end it. */
     override fun provideFlutterEngine(context: Context): FlutterEngine = Engine.get(context)
@@ -30,7 +32,51 @@ class MainActivity : FlutterActivity() {
         if (Engine.activity === this) Engine.activity = null
         pendingPick?.success(emptyList<Any>())
         pendingPick = null
+        pendingFolder?.success(null)
+        pendingFolder = null
         super.onDestroy()
+    }
+
+    /**
+     * Opens the system's folder chooser, at the folder the phone's storage
+     * knows as [docId] when there is one. Answers with the picked folder's
+     * provider and its id there, or with nothing.
+     */
+    fun pickFolder(docId: String?, result: MethodChannel.Result) {
+        if (pendingFolder != null) {
+            result.success(null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        if (docId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.putExtra(
+                DocumentsContract.EXTRA_INITIAL_URI,
+                DocumentsContract.buildDocumentUri(STORAGE, docId),
+            )
+        }
+        pendingFolder = result
+        try {
+            startActivityForResult(intent, PICK_FOLDER)
+        } catch (e: ActivityNotFoundException) {
+            pendingFolder = null
+            result.success(null)
+        }
+    }
+
+    private fun folderPicked(resultCode: Int, data: Intent?) {
+        val result = pendingFolder ?: return
+        pendingFolder = null
+        val tree = if (resultCode == Activity.RESULT_OK) data?.data else null
+        val docId = try {
+            tree?.let { DocumentsContract.getTreeDocumentId(it) }
+        } catch (e: Exception) {
+            null
+        }
+        if (tree == null || docId == null) {
+            result.success(null)
+            return
+        }
+        result.success(mapOf("authority" to (tree.authority ?: ""), "docId" to docId))
     }
 
     /** Opens the system's picker: any kind of file, any number at once. */
@@ -55,6 +101,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PICK_FOLDER) {
+            folderPicked(resultCode, data)
+            return
+        }
         if (requestCode != PICK_FILES) return
         val result = pendingPick ?: return
         pendingPick = null
@@ -149,5 +199,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val PICK_FILES = 4711
+        const val PICK_FOLDER = 4712
+        const val STORAGE = "com.android.externalstorage.documents"
     }
 }

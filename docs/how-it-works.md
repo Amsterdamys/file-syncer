@@ -81,10 +81,13 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
 - `Notices.kt`: the notifications for files, texts and questions, and
   `NoticeReceiver` for **Decline** and **Save** on a question.
 - `MainActivity.kt`: answers the channel `screensync/phone`: the file
-  picker, the phone's own name, telling the gallery about new files.
+  picker, the folder chooser (`pickFolder`: it answers with the picked
+  folder's provider and id, and Dart turns those into a path,
+  `pickedFolder`), the phone's own name, telling the gallery about new
+  files.
 
 Android permissions the app declares: all-files access
-(`MANAGE_EXTERNAL_STORAGE`, to write to `Download/File Syncer`),
+(`MANAGE_EXTERNAL_STORAGE`, to write to the folder for received files),
 notifications, foreground service, start at boot, wake lock, network.
 
 ## Who may talk to whom
@@ -204,7 +207,7 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 | What | Mac | Phone |
 |---|---|---|
 | Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage |
-| Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | `Download/File Syncer` |
+| Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | the folder chosen in the settings; at first `Download/File Syncer` |
 | Log | `~/Library/Logs/screensync.log` | none |
 | Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service |
 

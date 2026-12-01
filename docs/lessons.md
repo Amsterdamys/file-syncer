@@ -300,6 +300,13 @@ account and key stay out of this repository.
   the screen's content is there, then tap. When matching the screen's
   content, match the exact attribute (`content-desc="Send text"`), not a
   word that also appears in the title.
+- **Android's folder chooser refuses some folders itself:** the top of
+  the storage and `Download` as a whole ("Can't use this folder"); a
+  folder inside them is fine. It opens at the top when the folder it was
+  asked to open at does not exist yet, as on a new phone before the first
+  file. What it returns is a tree id of the same form as a document's
+  (`primary:Documents/Received`), and it asks the user once more ("Allow
+  File Syncer to access files in …?") although the app writes by path.
 - **`adb shell` splits a quoted value again.**
   `adb shell settings put global device_name "Pixel 8"` stores "Pixel":
   the phone's shell sees two words. Quote twice: `'"Pixel 8"'`.

@@ -3,7 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/shell.dart';
 
-const three = Incoming(from: 'Phone', count: 3, bytes: 4200000);
+const three = Incoming(
+  from: 'Phone',
+  count: 3,
+  bytes: 4200000,
+  folder: '/Users/me/Documents/Received',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

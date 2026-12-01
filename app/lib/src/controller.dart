@@ -309,6 +309,7 @@ class AppController extends ChangeNotifier {
       from: offer.from.name,
       count: offer.count,
       bytes: offer.bytes,
+      folder: _settings.folder,
     );
     return shell
         .ask(request, strings)

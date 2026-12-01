@@ -289,8 +289,17 @@ void main() {
   testWidgets('without file access the screen says why it is needed and '
       'offers to allow it; the rest shows once it is given', (tester) async {
     access = false;
+    app.current = app.current.copyWith(
+      folder: '/storage/emulated/0/Download/File Syncer',
+    );
     await pump(tester);
-    expect(find.text(en.needsAccess), findsOneWidget);
+    expect(
+      find.text(
+        'Allow file access so File Syncer can save incoming files to '
+        'Download/File Syncer.',
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(Schematic), findsOneWidget);
     expect(find.text('Send file'), findsNothing);
     expect(find.byTooltip('Settings'), findsNothing);

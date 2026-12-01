@@ -174,6 +174,30 @@ void main() {
     }
   });
 
+  test('every language names the folder it is given when it asks for file '
+      'access, and the notes of the phone\'s settings name none', () {
+    for (final lang in Lang.values) {
+      final s = stringsOf(lang);
+      expect(
+        s.needsAccess('Documents/Received'),
+        contains('Documents/Received'),
+      );
+      expect(s.needsAccess('Documents/Received'), isNot(contains('Download')));
+      expect(s.phoneNote, isNot(contains('Download')));
+      expect(s.phoneNoteBackground, isNot(contains('Download')));
+    }
+    expect(
+      en.phoneNote,
+      'This phone receives only while File Syncer is on screen.',
+    );
+    expect(
+      en.phoneNoteBackground,
+      'Android shows a persistent notification while File Syncer is '
+      'listening.',
+    );
+    expect(en.folderUnusableTitle, 'This folder can’t be used');
+  });
+
   test('every language says that an empty search may mean another code', () {
     expect(en.noDevicesHelp, contains('codes match'));
     expect(ru.noDevicesHelp, contains('код'));
@@ -229,7 +253,9 @@ Map<String, String> phrases(Strings s) => {
   'chooseFilesPrompt': s.chooseFilesPrompt,
   'chooseFilesMessage': s.chooseFilesMessage,
   'settings': s.settings,
-  'needsAccess': s.needsAccess,
+  'needsAccess': s.needsAccess('Download/File Syncer'),
+  'folderUnusableTitle': s.folderUnusableTitle,
+  'folderUnusableText': s.folderUnusableText,
   'allowAccess': s.allowAccess,
   'phoneNote': s.phoneNote,
   'phoneNoteBackground': s.phoneNoteBackground,

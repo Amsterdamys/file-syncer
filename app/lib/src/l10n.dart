@@ -182,8 +182,16 @@ abstract class Strings {
 
   // The phone's screens.
   String get settings;
-  String get needsAccess;
+
+  /// Why the phone asks for access to files; [folder] is where received
+  /// files go, as the phone's file manager shows it.
+  String needsAccess(String folder);
   String get allowAccess;
+
+  /// Said when the folder picked for received files is not one the phone
+  /// can write to by a path (a folder in a cloud, say).
+  String get folderUnusableTitle;
+  String get folderUnusableText;
   String get phoneNote;
 
   /// [phoneNote] for a phone that receives in the background.
@@ -461,19 +469,23 @@ class _En extends Strings {
   @override
   String get settings => 'Settings';
   @override
-  String get needsAccess =>
+  String needsAccess(String folder) =>
       'Allow file access so File Syncer can save incoming files to '
-      'Download/File Syncer.';
+      '$folder.';
+  @override
+  String get folderUnusableTitle => 'This folder can’t be used';
+  @override
+  String get folderUnusableText =>
+      'Choose a folder in the phone’s own storage or on its memory card.';
   @override
   String get allowAccess => 'Allow file access';
   @override
   String get phoneNote =>
-      'This phone receives only while File Syncer is on screen. Files '
-      'are saved to Download/File Syncer.';
+      'This phone receives only while File Syncer is on screen.';
   @override
   String get phoneNoteBackground =>
       'Android shows a persistent notification while File Syncer is '
-      'listening. Files are saved to Download/File Syncer.';
+      'listening.';
   @override
   String get backgroundTitle => 'Background receiving';
   @override
@@ -782,19 +794,24 @@ class _Ru extends Strings {
   @override
   String get settings => 'Настройки';
   @override
-  String get needsAccess =>
+  String needsAccess(String folder) =>
       'Разрешите доступ к файлам, чтобы File Syncer мог сохранять '
-      'полученные файлы в папку Download/File Syncer.';
+      'полученные файлы в папку $folder.';
+  @override
+  String get folderUnusableTitle => 'Эту папку нельзя использовать';
+  @override
+  String get folderUnusableText =>
+      'Выберите папку в памяти телефона или на его карте памяти.';
   @override
   String get allowAccess => 'Разрешить доступ к файлам';
   @override
   String get phoneNote =>
       'Телефон принимает файлы, только пока File Syncer открыт на '
-      'экране. Папка для файлов — Download/File Syncer.';
+      'экране.';
   @override
   String get phoneNoteBackground =>
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
-      'уведомление. Папка для файлов — Download/File Syncer.';
+      'уведомление.';
   @override
   String get backgroundTitle => 'Фоновый приём';
   @override
@@ -1107,20 +1124,24 @@ class _Sr extends Strings {
   @override
   String get settings => 'Podešavanja';
   @override
-  String get needsAccess =>
+  String needsAccess(String folder) =>
       'Dozvolite pristup fajlovima da bi File Syncer mogao da sačuva '
-      'primljene fajlove u fascikli Download/File Syncer.';
+      'primljene fajlove u fascikli $folder.';
+  @override
+  String get folderUnusableTitle => 'Ova fascikla ne može da se koristi';
+  @override
+  String get folderUnusableText =>
+      'Izaberite fasciklu u memoriji telefona ili na memorijskoj kartici.';
   @override
   String get allowAccess => 'Dozvoli pristup fajlovima';
   @override
   String get phoneNote =>
       'Telefon prima fajlove samo dok je File Syncer otvoren na '
-      'ekranu. Fajlovi se čuvaju u fascikli Download/File Syncer.';
+      'ekranu.';
   @override
   String get phoneNoteBackground =>
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '
-      'obaveštenje. Fajlovi se čuvaju u fascikli Download/File '
-      'Syncer.';
+      'obaveštenje.';
   @override
   String get backgroundTitle => 'Prijem u pozadini';
   @override

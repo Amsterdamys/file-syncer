@@ -62,7 +62,22 @@ this page disagree, this page is newer.
 
 - **Owner's rule: no hidden folders for the user's files.** The first
   folder name is `phone-screenshots` under Documents; the phone saves to
-  `Download/File Syncer`.
+  `Download/File Syncer` at first.
+- **Owner's rule (2026-12-01): the folder for received files can be
+  chosen on the phone too,** "on the first time or in the settings".
+  Builder's calls:
+  - **In the settings, not at first launch.** The row "Save files to"
+    opens Android's own folder chooser. A new phone starts with
+    `Download/File Syncer` and is not asked: one more question before the
+    first use, for something most people leave alone. The Mac is the same:
+    its folder is changed in the window.
+  - **The folder is used by its path,** with the all-files access the app
+    already has, exactly like the first folder. So only a folder that has
+    a path can be taken: the phone's own storage and its memory card. A
+    folder in a cloud is refused, and a sheet says so.
+  - **The folder is said once, by its row.** The notes under the settings
+    no longer name it; the question about incoming files and the screen
+    that asks for file access name the folder in force.
 - **Owner's rule: a received text is shown, not saved and not copied.** A
   window offers Copy, Save as file and Close. Built so: a text travels like
   a file but is kept in memory, at most 1 MB, shown one at a time, and never

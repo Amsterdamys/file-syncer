@@ -25,6 +25,9 @@ class FakeShell implements Shell {
   final calls = <String>[];
   final asks = <String>[];
 
+  /// The questions as they were handed over.
+  final askedAbout = <Incoming>[];
+
   /// Everything put on the clipboard.
   final copied = <String>[];
   final notifications =
@@ -71,6 +74,7 @@ class FakeShell implements Shell {
   Future<bool> ask(Incoming request, Strings s) {
     calls.add('ask');
     asks.add(request.sentence(s));
+    askedAbout.add(request);
     askedIn.add(s.lang);
     return (_ask = Completer<bool>()).future;
   }

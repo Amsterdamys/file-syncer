@@ -15,8 +15,41 @@ const MethodChannel phoneChannel = MethodChannel('screensync/phone');
 /// Where the phone saves what it receives; visible in any file manager.
 const String kPhoneFolder = '/storage/emulated/0/Download/File Syncer';
 
-/// The same folder as the phone's file manager shows it.
-const String kPhoneFolderShown = 'Download/File Syncer';
+/// Where every folder of the phone's own storage begins.
+const String _ownStorage = '/storage/emulated/0';
+
+/// A folder as the phone's file manager shows it: one of the phone's own
+/// storage without the start they all share ("Download/File Syncer"),
+/// any other with its whole path.
+String phoneFolderShown(String path) => path.startsWith('$_ownStorage/')
+    ? path.substring(_ownStorage.length + 1)
+    : path;
+
+/// What the system's folder chooser calls the folder at [path], so that
+/// it can open there; `null` for a folder it has no name for.
+String? folderDocId(String path) {
+  if (path == _ownStorage) return 'primary:';
+  if (path.startsWith('$_ownStorage/')) {
+    return 'primary:${path.substring(_ownStorage.length + 1)}';
+  }
+  final card = RegExp(r'^/storage/([^/]+)(?:/(.*))?$').firstMatch(path);
+  if (card == null || card.group(1) == 'emulated') return null;
+  return '${card.group(1)}:${card.group(2) ?? ''}';
+}
+
+/// The real path of a folder the user picked in the system's chooser, so
+/// that files can be written into it; `null` when it has none (a folder
+/// in a cloud). [authority] and [docId] are the folder's provider and its
+/// id there.
+String? pickedFolder({required String authority, required String docId}) {
+  if (authority == 'com.android.providers.downloads.documents' &&
+      docId == 'downloads') {
+    return '$_ownStorage/Download';
+  }
+  final path = pickedPath(authority: authority, docId: docId);
+  if (path == null) return null;
+  return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+}
 
 /// What the phone calls itself in its own settings, e.g. "Xiaomi 11T Pro".
 Future<String> phoneDeviceName() async =>
@@ -124,8 +157,48 @@ class PhoneShell implements Shell {
   @override
   Future<String> deviceName() => phoneDeviceName();
 
+  /// The system's folder chooser, opened at [current]. A folder the
+  /// phone cannot write to by a path is not taken, and a sheet says so.
   @override
-  Future<String?> chooseFolder(String current, Strings s) async => null;
+  Future<String?> chooseFolder(String current, Strings s) async {
+    final picked = await phoneChannel.invokeMapMethod<String, Object?>(
+      'pickFolder',
+      {'docId': folderDocId(current)},
+    );
+    if (picked == null) return null;
+    final path = pickedFolder(
+      authority: picked['authority'] as String? ?? '',
+      docId: picked['docId'] as String? ?? '',
+    );
+    if (path != null) return path;
+    final context = navigator.currentContext;
+    if (context != null && context.mounted) {
+      await showPanel<void>(
+        context,
+        builder: (context) => Panel(
+          title: s.folderUnusableTitle,
+          symbol: Symbol.folder,
+          cancelLabel: s.close,
+          actions: [
+            AppButton(
+              label: s.close,
+              kind: AppButtonKind.primary,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+          child: Text(
+            s.folderUnusableText,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.45,
+              color: Palette.of(context).muted,
+            ),
+          ),
+        ),
+      );
+    }
+    return null;
+  }
 
   @override
   Future<void> setMenu(Strings s) async {}
@@ -259,6 +332,7 @@ class PhoneShell implements Shell {
           child: _Offer(
             count: s.files(request.count),
             size: s.total(s.size(request.bytes)),
+            folder: phoneFolderShown(request.folder),
           ),
         ),
       ),
@@ -335,10 +409,13 @@ class PhoneShell implements Shell {
 /// What is offered in a question: how many files and how big, and where
 /// they would be saved.
 class _Offer extends StatelessWidget {
-  const _Offer({required this.count, required this.size});
+  const _Offer({required this.count, required this.size, required this.folder});
 
   final String count;
   final String size;
+
+  /// The folder, as the phone's file manager shows it.
+  final String folder;
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +479,7 @@ class _Offer extends StatelessWidget {
             const SizedBox(width: 7),
             Expanded(
               child: Text(
-                kPhoneFolderShown,
+                folder,
                 style: TextStyle(fontSize: 14, height: 1.42, color: p.muted),
               ),
             ),

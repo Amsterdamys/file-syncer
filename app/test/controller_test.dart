@@ -109,6 +109,8 @@ void main() {
       final id = reply['id'] as String;
       expect(reply['state'], 'asking');
       expect(shell.asks, ['Phone wants to send 3 files (4.2 MB)']);
+      // ...and says where they would be saved.
+      expect(shell.askedAbout.single.folder, folder.path);
       shell.answer(true);
       await pumpEventQueue();
       expect(await phone.state(id), 'accepted');
