@@ -21,8 +21,10 @@ this page disagree, this page is newer.
   phone-to-Mac direction came first; the rest followed on 2026-11-29.
 - **Owner's rule: our own app, not an existing one.** LocalSend was offered
   and declined; the owner wants an app shaped to their own use.
-- **Owner's rule: Sync is a button, not a background job.** Continuous
-  syncing was dropped early. The user taps Sync when they want it.
+- **Owner's rule (2026-12-01): the redesigned interface has two send
+  actions, Send file and Send text.** Both start with the user's choice of
+  content. The installed phone app's earlier screenshot feature is
+  documented below for maintenance.
 - **Owner's rule: Bluetooth is left out for now** (2026-11-29). It would
   need separate code for each system and is 50 to 100 times slower than
   Wi-Fi. The code keeps finding, announcing and sending behind small
@@ -35,7 +37,7 @@ this page disagree, this page is newer.
   candidates). Only the visible name changed; identifiers stayed, so
   permissions, settings and Sync memory were kept.
 
-## Sync
+## Sync in the installed phone app
 
 - **Owner's rule: a screenshot that was sent is never sent again** to that
   device. An edited screenshot that keeps its name stays unsent. Deleting

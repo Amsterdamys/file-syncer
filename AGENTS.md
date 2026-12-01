@@ -22,7 +22,7 @@ The owner uses it daily; it is installed on their real phone and Mac.
 | `docs/decisions.md` | What was decided and why, including the owner's own rules. Read before changing behaviour. |
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
-| `designs/README.md` | Every screen as a picture, with what it is for. |
+| [Design handoff](designs/README.md) | The approved Android and Mac design, editable preview, exported screens and instructions for the next agent. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
 ## Layout
@@ -38,7 +38,9 @@ The owner uses it daily; it is installed on their real phone and Mac.
   `app/android/app/src/main/kotlin/dev/screensync/screensync/`.
 - `tool/`: `install_mac.sh` (build and install the Mac app) and
   `make_token.sh` (create the token once).
-- `designs/`: screenshots and the brief for a visual redesign.
+- `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
+  maps **Send file**, **Send text** and receiving flows to the app and its native checks.
+  `designs/screenshots/` holds captures of the earlier installed interface.
 
 The app was first called "Screenshot Sync". Package names, bundle ids and
 file names still say `screensync`. That is on purpose: see rule 4.

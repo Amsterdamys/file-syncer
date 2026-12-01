@@ -4,13 +4,27 @@ What is not built, not verified, or known to be imperfect, as of
 2026-11-30. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Interface redesign preview
+
+The [Android and Mac design handoff](../designs/redesign/GUIDE.md) is an
+editable browser prototype. A future native implementation still needs
+checks on an Android emulator and an isolated Mac app copy, including
+keyboard insets, large system text, assistive technology, floating-panel
+focus and background notifications.
+
 ## Next: the Windows app
 
 The design from 2026-11-29 prepared for it: one Flutter project, with only
 the system-specific parts to add. Nothing of it is built. What it needs:
 
 - **A Windows computer with Flutter and Visual Studio's C++ tools.** A
-  Windows app cannot be built on a Mac.
+  Windows app cannot be built on a Mac. The owner has one, reached from the
+  Mac over SSH (see `docs/lessons.md`, "A Windows build computer"). Checked
+  on 2026-12-01: Windows 10, Flutter 3.50.1, Visual Studio Build Tools
+  2022, Developer Mode on, `flutter doctor` without issues. The repository
+  is cloned there, `main` at the same commit as on GitHub. Not done yet:
+  the token is not on it, and nothing was built or tested there. Its
+  Flutter is newer than the Mac's (3.47.6).
 - **The token, copied by hand.** `protocol/lib/token.dart` is not in git.
   A Windows build with a token of its own will not find the existing
   devices. Copy the file from the Mac over a private way.
@@ -58,6 +72,12 @@ form, but nobody watched it on the real devices.
   (`?`, `:`, `"`).
 - A very large file (around 1 GB). The owner said the nine-item check
   "works good" without saying which items were tried.
+- **A second real phone** (HONOR, Android 17) got the app on 2026-12-01,
+  as a first install over wireless debugging. Seen: it installs, starts
+  without a crash and shows its Settings screen. Not seen on it: finding
+  the Mac, a send in either direction, Sync, receiving in the background,
+  and whether the maker's battery rules stop the app. The app targets
+  Android 16 (SDK 36); this phone runs SDK 37.
 
 ## No independent review yet
 
@@ -80,6 +100,17 @@ Small things found and left, newest first.
 
 ### The phone in the background
 
+- **A HONOR phone does not receive while the app is off screen.** The
+  system freezes the app within seconds (see `docs/lessons.md`), while the
+  permanent notification still says that the phone is ready. Not confirmed:
+  that the phone's "App launch" switch cures it, and what happens when the
+  app is swiped out of the recent apps. The app neither notices the freeze
+  nor tells the user which switch to turn.
+- **The owner's Xiaomi phone is not found while its screen is locked**
+  (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
+  like HONOR does, or it is the missing multicast lock below. The receiver
+  check in `docs/lessons.md` tells the two apart: `404` with the screen
+  locked means that only the search fails.
 - A question's notification shows one line until it is expanded; a long
   device name cuts the sentence.
 - A question that is already on screen when the user leaves the app gets

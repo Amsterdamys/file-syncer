@@ -121,11 +121,66 @@ it listens and the token or code differs.
   stops being found: Settings → Apps → File Syncer → Autostart on, Battery
   saver → No restrictions. Whether this is needed on the owner's phone
   after a restart is not confirmed (see `docs/open-items.md`).
+- **HONOR freezes the app about five seconds after it leaves the screen,**
+  foreground service or not. Measured on Android 17 on 2026-12-01, with the
+  app only sent to the background, still in the recent apps: the process
+  stays alive and the permanent notification stays, but the process's
+  `cgroup.freeze` turns to 1 and the receiver answers nothing, not even
+  after 20 seconds, until the app is opened again. All permissions were
+  granted. An exemption from battery optimisation changed nothing. The
+  suspected way out is the phone's own switch, which adb cannot read or
+  set: Settings → Apps → App launch → File Syncer → manage manually, with
+  "Run in background" on. Not confirmed yet (see `docs/open-items.md`).
+- **How to see whether a phone's receiver is alive,** without the token:
+  `adb forward tcp:18765 tcp:8765`, then `curl -m 3 -s -o /dev/null -w
+  '%{http_code}' http://127.0.0.1:18765/x`. `404` means the receiver
+  answers; `000` means it is frozen or gone. For the freeze itself:
+  `adb shell cat /sys/fs/cgroup/apps/uid_<uid>/pid_<pid>/cgroup.freeze`.
+  Remove the forward afterwards.
 - **The phone is held sideways too.** Two real defects came from that: the
   status line was cut off, and the Send text box was squashed to nothing by
   the keyboard. The main screen scrolls now and the box shrinks.
 - **The phone drops off USB now and then.** Check `adb devices` before
   every install.
+- **Installing over Wi-Fi works as well as over the cable.** On the phone:
+  Developer options → Wireless debugging on, same Wi-Fi as the computer. A
+  phone that was paired with this computer before (`adb pair`, once) is
+  found by adb by itself: `adb devices` lists it under a name that ends in
+  `_adb-tls-connect._tcp`. Then `adb install -r` as usual; 53 MB took a
+  few seconds.
+- **`adb` may not be on the PATH.** It is in the Android SDK:
+  `~/Library/Android/sdk/platform-tools/adb` on a Mac.
+
+## A Windows build computer
+
+Reached from the Mac over SSH, on the home network. Its address, name,
+account and key stay out of this repository.
+
+- **Its address changes** when it is switched off and on. Find it every
+  time before connecting: look for port 22 on the Mac's own network and
+  read each greeting (`nc -w 2 <address> 22 </dev/null | head -1`). The
+  Windows computer says `OpenSSH_for_Windows`. Asking mDNS for the name
+  behind the address gave no answer.
+- **Tie its identity to a name, not to the address:** connect with
+  `-o HostKeyAlias=<a name>`. Then a new address needs no new approval,
+  and another machine at that address is noticed.
+- **Do not guess the account name.** After five refused logins the
+  computer dropped every further connection from the Mac for a while.
+- **ssh refuses a private key that others can read.** `chmod 600` it.
+- **It needs no GitHub key to get the code.** The repository is public:
+  clone it over HTTPS. Keep keys that can write to GitHub off it.
+- **Clone with `-c core.autocrlf=false`.** Git for Windows otherwise turns
+  every line end into CRLF on checkout. With it off the files are the
+  Mac's, byte for byte. (A precaution: what CRLF would break was not
+  tried.)
+- **Set the commit address in the new clone** before anything else (rule
+  11): a fresh Windows git has none, and the first commit would ask for
+  one.
+- **The shell at the other end is `cmd`.** Several commands are joined with
+  `&`; PowerShell is `powershell -NoProfile -Command "…"`.
+- **Windows shows no window for a program started over SSH.** Building and
+  testing work; looking at the app needs a person at the computer.
+  (Known behaviour of Windows, not yet tried here.)
 
 ## Flutter and Dart
 

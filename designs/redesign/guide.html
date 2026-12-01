@@ -1,0 +1,169 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>File Syncer · Design guide</title><link rel="icon" href="assets/app-icon.svg"><link rel="stylesheet" href="resources.css"></head><body class="guide"><nav class="top"><a class="wordmark" href="index.html"><img src="assets/app-icon.svg" alt="">File Syncer</a><a href="index.html">Interactive preview</a><a href="atlas.html">All screens</a></nav><main><h1>File Syncer design guide</h1>
+<p>Approved for implementation on 1 December 2026. Open the <a href="index.html">interactive design</a> and choose <strong>Android</strong>, <strong>Mac</strong> or <strong>Icon</strong>. The screen list lets you try an incoming request or a failed transfer directly. <strong>Language</strong>, <strong>Theme</strong> and <strong>Size</strong> change the preview. Each platform runs a local sample session. Device discovery, transfers, file pickers, file saves, clipboard writes, Finder and notifications are simulated. Use sample text and the fixture code <code>483 920</code> when reviewing the flows.</p>
+<p>For a quick review, start with <a href="index.html#phone/access">Android setup</a>, then try <a href="index.html#phone/home">the Android sending controls</a>, <a href="index.html#mac/home">Mac receiving preferences</a> and a <a href="index.html#mac/ask">Mac file request</a>. The <a href="atlas.html">screen atlas</a> pairs every PNG with its interactive state. The <a href="../README.md">handoff entry point</a> lists the deliverables. Production source and project-document links below resolve in the File Syncer checkout.</p>
+<h2>Pair your first two devices</h2>
+<ol>
+<li>Open File Syncer on both devices on the same Wi-Fi. On Android, allow file access in the system settings and return to File Syncer. The phone uses this permission to save the files it receives.</li>
+<li>On <strong>one</strong> device, create a code. On the other, choose the option to enter an existing code and type the same six digits. The large, grouped number is easy to read across two screens. You can look it up later in the phone’s settings or the Mac window.</li>
+<li>Look at <strong>Send to</strong>. If there is one matching device and you have never selected a recipient, the app chooses it for you. Tap or click the destination to search again or change it. The check mark identifies your selection. Only devices using your code and a compatible build appear.</li>
+<li>If the list is empty, bring File Syncer to the foreground on the other device, check the Wi-Fi and compare the codes. A VPN can hide the other device. The app remembers where the next send will go and checks reachability when you send.</li>
+</ol>
+<h2>Use it day to day</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>I want to…</th>
+<th>Where to go</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Send a file</td>
+<td>Choose a destination, then <strong>Send file</strong> on either device. Choose one or more items in the system picker.</td>
+<td>The status shows lookup, any wait for approval, file progress and the result. Canceling the picker returns to the app.</td>
+</tr>
+<tr>
+<td>Send a note or link</td>
+<td>Choose <strong>Send text</strong>, enter or paste text, then activate the send action.</td>
+<td>A failed attempt leaves the text available next time the composer opens in this session. A successful send clears the draft. The limit is 1 MiB (1,048,576 bytes) of UTF-8 text.</td>
+</tr>
+<tr>
+<td>Read a text</td>
+<td>Open the incoming text panel, or tap its Android notification.</td>
+<td><strong>Copy</strong> places the text on the clipboard. <strong>Save as file</strong> writes a text file in the receiving folder. <strong>Close</strong> dismisses it. Text waits for a choice even when files are saved automatically. A failed clipboard action offers the text again.</td>
+</tr>
+<tr>
+<td>Decide before saving files</td>
+<td>Choose <strong>Ask me first</strong> under receiving settings.</td>
+<td>A request names the sender, file count and size. <strong>Save</strong> accepts the batch. <strong>Decline</strong> rejects it. An unanswered request expires. Text arrives directly in its reading panel.</td>
+</tr>
+<tr>
+<td>Find something received</td>
+<td>On Android, open <strong>Download → File Syncer</strong> in the file manager. On Mac, reveal the receiving folder from the window or its menu bar item.</td>
+<td>The Mac preview uses <strong>Documents → Received</strong> as its sample folder. Clicking a received-file notification selects the new files in Finder. A repeated ordinary file name gets a suffix such as <code>notes (2).txt</code>.</td>
+</tr>
+</tbody></table></div>
+<h2>Read the screen</h2>
+<p><strong>Android.</strong> The recipient panel shows the destination for both actions. Tap <strong>Send file</strong> to choose files or <strong>Send text</strong> to compose a message. The gear opens device name, code, file approval, language and background receiving. Background receiving starts enabled. With notification permission, Android shows its persistent service notification. Some phones can suspend the service after the app leaves the foreground even while the notification is visible. Reopen File Syncer on the receiving phone to try again.</p>
+<p><strong>Mac.</strong> Below the recipient and send actions, <strong>This Mac</strong> holds the local name and code. <strong>Receiving</strong> holds the folder, approval policy and after-save behavior. Both platforms save incoming files automatically by default. <strong>Ask me first</strong> enables approval <em>before</em> they arrive. On Mac the default after-save action is to notify. Enabling Finder reveal also selects the saved files in Finder. <strong>General</strong> holds language and startup. The app follows the system language initially. <strong>Start at login</strong> is on by default and starts the Mac app in the menu bar at login. Closing the window keeps the receiver running. <strong>Quit</strong> stops it.</p>
+<p><strong>Status.</strong> First show any problem needing attention, then an active send, then an active receive. When both directions are idle, show whichever happened last. Keep the result visible until it is superseded. The Mac can show a separate notification-permission warning below it. A partial result must retain both counts. A busy receiver, a decline and an expired request each get their own words. The sender waits up to one minute for approval.</p>
+<p><strong>Code and name.</strong> On a fresh install the app generates a candidate code. The first-run screen asks whether to use it or enter the code from another device. A migrated installation with an existing identity can adopt the legacy code without showing this prompt. Display a chosen code as two groups of three. Use one numeric entry field with six-digit validation so paste, backspace, keyboard Done and assistive technologies work naturally. <strong>New code</strong> in settings stages a value until <strong>Save</strong>. Explain there that other devices must use the new code to find this one. Preserve the remembered destination when the code changes. Allow names up to 30 characters and retain the previous name when an edit is blank.</p>
+<h2>Screen coverage</h2>
+<p>The numbers below identify the updated images in the <a href="screens/">screen exports</a>. A locale variant uses the same component and constraints as the English state.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Review surface</th>
+<th>What to inspect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Phone 00, 11, 12, 13 · Mac 07</td>
+<td>File access on Android, code choice, created code, numeric entry</td>
+<td>One clear next action at each gate. The existing-code path never requires creating a second code.</td>
+</tr>
+<tr>
+<td>Phone 01, 02 · Mac 01</td>
+<td>Main screen and device chooser</td>
+<td>Check that the recipient and both sending actions are easy to find. The device chooser shows the selection and explains an empty result.</td>
+</tr>
+<tr>
+<td>Phone 03, 04</td>
+<td>Text composer and send result</td>
+<td>Text stays legible above the keyboard. Whitespace alone cannot be sent. The result appears in the common status area.</td>
+</tr>
+<tr>
+<td>Phone 05, 06 · Mac 04</td>
+<td>Settings and Russian layout</td>
+<td>Distinguish the local device name from the destination. Changing the save policy affects the next incoming request.</td>
+</tr>
+<tr>
+<td>Phone 07, 08, 09 · Mac 02, 03, 05, 06</td>
+<td>Text received, file approval and last arrival</td>
+<td>The text is selectable, long content scrolls, and all three text actions remain reachable. Request and receipt have distinct headings.</td>
+</tr>
+<tr>
+<td>Phone 10 · Mac menu and notification</td>
+<td>Off-screen delivery</td>
+<td>Android owns notification grouping, expansion, shade and action layout. The received-text notice names its sender and omits its contents. File-approval actions work directly on the expanded notice.</td>
+</tr>
+<tr>
+<td>Icon</td>
+<td>Launcher, menu bar and Android small icon</td>
+<td>Keep the owner-selected phone-in-front-of-monitor motif and indigo, violet and pink launcher palette. Check the <a href="assets/app-icon.svg">launcher artwork</a> and <a href="assets/status-symbol.svg">one-color symbol</a> at actual launcher, menu bar and notification scale.</td>
+</tr>
+</tbody></table></div>
+<h2>Build from the design</h2>
+<p>Show the destination name first in a navy panel. Place the two sending actions immediately below. Give <strong>Send file</strong> and <strong>Send text</strong> equal weight. Keep the name and disclosure chevron readable over the <a href="assets/route.webp">decorative route artwork</a>. Exclude that artwork from the accessibility tree.</p>
+<p>Edit shared colors, appearance and preview sizing in <a href="studio.css">studio.css</a>. <a href="phone.js">Phone screens</a> and <a href="mac.js">Mac screens</a> hold the editable demo copy, states and interactions. Their <a href="phone.css">Android</a> and <a href="mac.css">Mac</a> stylesheets define component geometry. In production, resolve the semantic colors through system appearance.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Handoff measurement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Page, text and accent</td>
+<td>Light paper <code>#F8F6F1</code> with <code>#19283B</code> ink. Dark paper <code>#19212D</code> with <code>#F3F1E9</code> ink. Use the accent token for action iconography. Use the muted, success and problem tokens for secondary text and feedback.</td>
+</tr>
+<tr>
+<td>Phone hierarchy</td>
+<td>Start with a 390 × 844 logical viewport. The recipient leads, followed by two equally prominent labeled actions. Use the system sans family, scalable text and room for a wrapped label. In landscape keep both actions reachable in the shorter viewport.</td>
+</tr>
+<tr>
+<td>Mac hierarchy</td>
+<td>The 460 × 760 preview frame includes its simulated title bar. The dark recipient button is at least 109 units high. Settings sit in bordered groups with row dividers. The status footer uses 12-unit type and wraps. Expanded windows give controls more room.</td>
+</tr>
+</tbody></table></div>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Production owner</th>
+<th>Implementation detail</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Android home and settings</td>
+<td><a href="../../app/lib/src/home_screen.dart">Home screen</a>, <a href="../../app/lib/src/phone_settings.dart">phone settings</a></td>
+<td>Bind the destination to the selected device. Connect <strong>Send file</strong> to the system picker and <strong>Send text</strong> to the composer. Disable both while sending or awaiting a destination.</td>
+</tr>
+<tr>
+<td>Shared controls and Mac main window</td>
+<td><a href="../../app/lib/src/widgets.dart">Shared widgets</a>, <a href="../../app/lib/src/window.dart">Mac window</a></td>
+<td>Reuse selection, code parsing, draft retention and name normalization. Tie in-flight feedback to the recipient captured when sending began. Leave space for wrapped status at the bottom as the settings region scrolls.</td>
+</tr>
+<tr>
+<td>Text, state and themes</td>
+<td><a href="../../app/lib/src/l10n.dart">Strings</a>, <a href="../../app/lib/src/text.dart">status selection</a>, <a href="../../app/lib/src/send_controller.dart">send controller</a>, <a href="../../app/lib/src/controller.dart">app controller</a></td>
+<td>Transfer sample copy into English, Russian and Serbian Latin string tables. Use localized counts, sizes and relative times. Follow system appearance and the existing system-default language setting.</td>
+</tr>
+<tr>
+<td>Android prompts and notifications</td>
+<td><a href="../../app/lib/src/phone_shell.dart">Phone shell</a>, <a href="../../app/android/app/src/main/kotlin/dev/screensync/screensync/Notices.kt">notification bridge</a>, <a href="../../app/android/app/src/main/res/drawable/ic_notice.xml">small icon</a></td>
+<td>Keep a pending approval attached to its request. An answer from either surface consumes it on both. Use OS permission and picker flows. Redraw only the app-owned icon and in-app surfaces.</td>
+</tr>
+<tr>
+<td>Mac panels and integration</td>
+<td><a href="../../app/macos/Runner/Shell.swift">Shell</a>, <a href="../../app/macos/Runner/AppDelegate.swift">App delegate</a>, <a href="../../app/macos/Runner/Assets.xcassets/">native assets</a></td>
+<td>Preserve floating, nonactivating panels above other apps and in full screen. A keystroke intended for another app must never accept a transfer. macOS owns the title bar, choosers and notification appearance.</td>
+</tr>
+</tbody></table></div>
+<h2>Acceptance on an implemented build</h2>
+<ul>
+<li>Review every locale in both appearances. Use a 30-character name, the longest status, a long folder path, and multi-paragraph text with a long unbroken URL. Let rows grow and button labels wrap or stack before reducing type size.</li>
+<li>Check Android portrait and landscape with the keyboard open, large system text and screen insets. Keep the active input and its submit action reachable by scrolling. Target at least 48 × 48 dp for phone actions, including icon-only controls.</li>
+<li>The <a href="../../app/macos/Runner/MainFlutterWindow.swift">native Mac window</a> starts with a <strong>content</strong> size of 460 × 760 pt and permits shrinking to 460 × 720 pt of content. AppKit adds title-bar chrome. The current file-approval and text panels use content areas of 420 × 132 pt and 480 × 320 pt respectively. At minimum size, confirm the settings can scroll, the result and warning remain readable, and translated button labels fit. Let the panel grow if the localized layout needs more room.</li>
+<li>Use TalkBack, VoiceOver and keyboard navigation. Read the destination, both sending actions, and transfer status in visual order. Announce file counts when a batch is offered or transferred. Name each icon action, retain a visible focus indicator, return focus to the opener after dismissal, and announce meaningful status changes once. Check normal text against a 4.5:1 contrast target in both appearances.</li>
+<li>Exercise disconnected, waiting, partial and success states. Verify that a new transfer uses the selected recipient, an unsuccessful text send retains the draft, unanswered approval withdraws the request, and received text reaches the clipboard or disk only after an explicit action.</li>
+<li>Exercise native delivery using the emulator and an isolated Mac copy. Check notifications with the app foregrounded and backgrounded, Finder reveal, the menu bar, and keyboard focus while another app is active. Record real-device findings separately. Current device limitations and test recipes are in <a href="../../docs/open-items.md">open items</a> and <a href="../../docs/lessons.md">lessons</a>.</li>
+</ul>
+<h2>Editing and exporting</h2>
+<p>Update the <a href="GUIDE.md">guide source</a>, editable screens and styles first. Edit the <a href="assets/app-icon.svg">launcher master</a> and <a href="assets/status-symbol.svg">monochrome master</a> for icon changes. The <a href="export.cjs">export script</a> renders the sample states for the <a href="atlas.html">gallery</a>. Its <a href="screens/">PNG output folder</a> contains the individual screens.</p>
+<p>The exporter renders the PNGs, rebuilds the atlas and browser guide, and writes <code>designs/file-syncer-design-handoff.zip</code>. It packages the editable sources, illustrations, icons, screens and instructions with project-relative paths. To re-export on macOS, use Google Chrome, the system <code>zip</code> command and Node.js with the npm packages <code>playwright</code> and <code>marked</code>. From the repository root, the following commands keep the export dependencies in a temporary directory.</p>
+<pre><code class="language-sh">npm install --prefix /tmp/file-syncer-design-tools --no-save playwright marked
+NODE_PATH=/tmp/file-syncer-design-tools/node_modules node designs/redesign/export.cjs
+</code></pre>
+</main></body></html>

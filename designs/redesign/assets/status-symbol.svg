@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>File Syncer status symbol</title>
+  <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M6.4 8.3V5.8c0-1 .8-1.8 1.8-1.8h12c1 0 1.8.8 1.8 1.8v9c0 1-.8 1.8-1.8 1.8h-8M15.6 16.8v2.6m-2.9 0h5.8"/>
+    <path d="m13 7.6 2.9 2.8-2.9 2.8"/>
+  </g>
+  <path fill="currentColor" fill-rule="evenodd" d="M3.5 10h5A1.9 1.9 0 0 1 10.4 12v7.7a1.9 1.9 0 0 1-1.9 1.9h-5a1.9 1.9 0 0 1-1.9-1.9V12a1.9 1.9 0 0 1 1.9-2zm1.7 8.7a.66.66 0 0 0 0 1.3h1.6a.66.66 0 0 0 0-1.3z"/>
+</svg>

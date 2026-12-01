@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File Syncer · Design preview</title>
+  <link rel="icon" href="assets/app-icon.svg">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="phone.css">
+  <link rel="stylesheet" href="mac.css">
+  <script defer src="icons.js"></script>
+  <script defer src="phone.js"></script>
+  <script defer src="mac.js"></script>
+  <script defer src="studio.js"></script>
+</head>
+<body>
+  <header class="studio-header">
+    <a class="studio-brand" href="#phone/home"><img src="assets/app-icon.svg" alt="">File Syncer</a>
+    <span class="studio-divider"></span><span class="studio-heading">Design preview</span>
+    <nav class="studio-links" aria-label="Design resources"><a href="atlas.html">All screens</a><a href="guide.html">Guide <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <div class="studio-layout">
+    <aside class="studio-side">
+      <nav class="studio-platforms" aria-label="Platform"><a href="#phone/home" data-platform="phone">Android</a><a href="#mac/home" data-platform="mac">Mac</a><a href="#icon/app-icon" data-platform="icon">Icon</a></nav>
+      <label class="studio-jump">Screen<select id="jump"></select></label>
+      <nav id="screen-list" aria-label="Preview screens"></nav>
+    </aside>
+    <main class="studio-main">
+      <header class="studio-tools">
+        <div class="studio-location"><span id="platform-label"></span><span aria-hidden="true">/</span><strong id="screen-label"></strong></div>
+        <div class="studio-options">
+          <label>Language<select id="language"><option value="en">English</option><option value="ru">Русский</option><option value="sr">Srpski</option></select></label>
+          <label>Theme<select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Size<select id="size"></select></label>
+        </div>
+      </header>
+      <div class="studio-stage">
+        <div id="device" class="device-viewport"></div>
+      </div>
+    </main>
+  </div>
+  <noscript>Open the <a href="atlas.html">screen atlas</a> for the static designs.</noscript>
+</body>
+</html>
