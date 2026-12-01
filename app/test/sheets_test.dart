@@ -84,9 +84,7 @@ void main() {
   ) async {
     phoneSize(tester);
     final results = <Object?>[];
-    await tester.pumpWidget(
-      host(phone: true, panel: sample, results: results),
-    );
+    await tester.pumpWidget(host(phone: true, panel: sample, results: results));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Cancel'));
@@ -292,10 +290,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(
-      tester.getSize(find.byType(AppButton)).height,
-      greaterThan(60),
-    );
+    expect(tester.getSize(find.byType(AppButton)).height, greaterThan(60));
   });
 
   testWidgets('an icon button is big enough to hit and has a name', (

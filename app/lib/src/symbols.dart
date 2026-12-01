@@ -167,10 +167,7 @@ const Map<Symbol, List<_Piece>> _pieces = {
     ),
     _Piece.oval(12, 19, 0.9, 0.9, filled: true),
   ],
-  Symbol.info: [
-    _Piece.oval(12, 12, 9, 9),
-    _Piece.path('M12 11.3v5m0-9h.01'),
-  ],
+  Symbol.info: [_Piece.oval(12, 12, 9, 9), _Piece.path('M12 11.3v5m0-9h.01')],
   Symbol.alert: [
     _Piece.path(
       'm10.5 4-8 14a1.6 1.6 0 0 0 1.4 2.4h16.2a1.6 1.6 0 0 0 1.4-2.4l-8-14'
@@ -198,20 +195,14 @@ const Map<Symbol, List<_Piece>> _pieces = {
       'a4.2 4.2 0 0 0-6-6l-3 3a4.2 4.2 0 0 0 0 6',
     ),
   ],
-  Symbol.search: [
-    _Piece.oval(10.5, 10.5, 6.7, 6.7),
-    _Piece.path('m16 16 5 5'),
-  ],
+  Symbol.search: [_Piece.oval(10.5, 10.5, 6.7, 6.7), _Piece.path('m16 16 5 5')],
   Symbol.bell: [
     _Piece.path(
       'M4.5 17c2-2.2 2.2-4.5 2.2-7a5.3 5.3 0 0 1 10.6 0c0 2.5.2 4.8 2.2 7Z'
       'm5.3 3a2.7 2.7 0 0 0 4.4 0',
     ),
   ],
-  Symbol.clock: [
-    _Piece.oval(12, 12, 9, 9),
-    _Piece.path('M12 6.5V12l3.5 2'),
-  ],
+  Symbol.clock: [_Piece.oval(12, 12, 9, 9), _Piece.path('M12 6.5V12l3.5 2')],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.
@@ -242,9 +233,10 @@ final List<(Path, bool)> _markPaths = [
 /// The box that holds everything [symbol] draws, in grid units, without
 /// the width of its lines.
 @visibleForTesting
-Rect boundsOf(Symbol symbol) => _pathsOf(
-  symbol,
-).map((p) => p.$1.getBounds()).reduce((a, b) => a.expandToInclude(b));
+Rect boundsOf(Symbol symbol) =>
+    _pathsOf(symbol)
+        .map((p) => p.$1.getBounds())
+        .reduce((a, b) => a.expandToInclude(b));
 
 /// Paints an icon's pieces, scaled from the 24-unit grid to the size given.
 class SymbolPainter extends CustomPainter {

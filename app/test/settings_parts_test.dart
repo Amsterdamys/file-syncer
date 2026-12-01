@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/symbols.dart';
+
+Widget on({required bool phone, required Widget child, double? width}) =>
+    Device(
+      phone: phone,
+      child: MaterialApp(
+        theme: appTheme(Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: SingleChildScrollView(child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+
+void main() {
+  group('on the phone', () {
+    testWidgets('a row shows what it is and what it holds, and opens', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: SettingsGroup(
+            children: [
+              SettingRow(
+                label: 'Device name',
+                value: 'Pixel 8',
+                symbol: Symbol.edit,
+                onTap: () => taps++,
+              ),
+              SettingRow(
+                label: 'Device code',
+                value: '483 920',
+                symbol: Symbol.edit,
+                code: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Device name'), findsOneWidget);
+      expect(find.text('Pixel 8'), findsOneWidget);
+      expect(find.text('483 920'), findsOneWidget);
+      final first = find.byType(SettingRow).first;
+      expect(tester.getSize(first).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(first),
+        matchesSemantics(
+          label: 'Device name, Pixel 8',
+          isButton: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      await tester.tap(find.text('Pixel 8'));
+      expect(taps, 1);
+      // One below the other, with a line between.
+      final a = tester.getRect(first);
+      final b = tester.getRect(find.byType(SettingRow).last);
+      expect(b.top, greaterThan(a.bottom));
+      handle.dispose();
+    });
+
+    testWidgets('a choice says whether it is the chosen one', (tester) async {
+      final handle = tester.ensureSemantics();
+      final chosen = <String>[];
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: SettingsGroup(
+            children: [
+              ChoiceRow(
+                label: 'Save automatically',
+                selected: true,
+                onTap: () => chosen.add('auto'),
+              ),
+              ChoiceRow(
+                label: 'Ask me first',
+                selected: false,
+                onTap: () => chosen.add('ask'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final rows = find.byType(ChoiceRow);
+      expect(tester.getSize(rows.first).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSemantics(rows.first),
+        matchesSemantics(
+          label: 'Save automatically',
+          isInMutuallyExclusiveGroup: true,
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(rows.last),
+        matchesSemantics(
+          label: 'Ask me first',
+          isInMutuallyExclusiveGroup: true,
+          hasCheckedState: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      await tester.tap(find.text('Ask me first'));
+      expect(chosen, ['ask']);
+      handle.dispose();
+    });
+
+    testWidgets('a switch says its position and flips on a tap', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final values = <bool>[];
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: SwitchRow(
+            label: 'Receive when closed',
+            value: true,
+            onChanged: values.add,
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(SwitchRow)),
+        matchesSemantics(
+          label: 'Receive when closed',
+          hasToggledState: true,
+          isToggled: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(SwitchRow)).height,
+        greaterThanOrEqualTo(48),
+      );
+      await tester.tap(find.text('Receive when closed'));
+      expect(values, [false]);
+      handle.dispose();
+    });
+
+    testWidgets('long words in a narrow phone break into lines', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 680);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: Column(
+            children: [
+              const SectionTitle('Когда приходят файлы'),
+              SettingsGroup(
+                children: [
+                  SettingRow(
+                    label: 'Имя устройства',
+                    value: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+                    symbol: Symbol.edit,
+                    onTap: () {},
+                  ),
+                  ChoiceRow(
+                    label: 'Сохранять автоматически и никогда не спрашивать',
+                    selected: true,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+              SwitchRow(
+                label: 'Принимать, когда приложение закрыто',
+                value: false,
+                onChanged: (_) {},
+              ),
+              const Note(
+                'Телефон принимает файлы, только пока File Syncer открыт.',
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('on a computer', () {
+    testWidgets('a group has its name in capitals above its rows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: const DeskGroup(
+            title: 'This Mac',
+            children: [
+              DeskRow(label: 'Device name', child: Text('MacBook Pro')),
+              DeskRow(label: 'Your code', child: Text('483 920')),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('THIS MAC'), findsOneWidget);
+      final label = tester.getRect(find.text('Device name'));
+      final value = tester.getRect(find.text('MacBook Pro'));
+      expect(value.left, greaterThan(label.right));
+      expect(tester.getSize(find.byType(DeskRow).first).height, 39);
+    });
+
+    testWidgets('a select shows the choice and offers the others', (
+      tester,
+    ) async {
+      final picked = <bool>[];
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            title: 'Receiving',
+            children: [
+              DeskSelect<bool>(
+                label: 'When files arrive',
+                value: false,
+                options: const {
+                  false: 'Save automatically',
+                  true: 'Ask me first',
+                },
+                onChanged: picked.add,
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(find.text('Save automatically'), findsOneWidget);
+      expect(find.text('Ask me first'), findsNothing);
+      await tester.tap(find.text('Save automatically'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ask me first').last);
+      await tester.pumpAndSettle();
+      expect(picked, [true]);
+    });
+
+    testWidgets('a switch flips on a click', (tester) async {
+      final handle = tester.ensureSemantics();
+      final values = <bool>[];
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            title: 'General',
+            children: [
+              DeskSwitch(
+                label: 'Start at login',
+                value: false,
+                onChanged: values.add,
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(DeskSwitch)),
+        matchesSemantics(
+          label: 'Start at login',
+          hasToggledState: true,
+          hasTapAction: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      await tester.tap(find.text('Start at login'));
+      expect(values, [true]);
+      handle.dispose();
+    });
+
+    testWidgets('long words do not push anything out of the window', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            title: 'Приём файлов',
+            children: [
+              DeskSelect<bool>(
+                label: 'При получении файлов',
+                value: false,
+                options: const {
+                  false: 'Сохранять автоматически',
+                  true: 'Сначала спрашивать',
+                },
+                onChanged: (_) {},
+              ),
+              DeskSwitch(
+                label: 'Запускать при входе в систему каждый раз',
+                value: true,
+                onChanged: (_) {},
+              ),
+              const DeskRow(
+                label: 'Имя устройства',
+                child: Text('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('pictures of the first screens', () {
+    testWidgets('the code stands in two halves and is read as one', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      for (final phone in [true, false]) {
+        await tester.pumpWidget(
+          on(phone: phone, width: 300, child: const CodeTicket('483920')),
+        );
+        expect(tester.takeException(), isNull);
+        expect(tester.getSemantics(find.byType(CodeTicket)).label, '483 920');
+      }
+      handle.dispose();
+    });
+
+    testWidgets('the phone\'s ticket shows the halves apart', (tester) async {
+      await tester.pumpWidget(
+        on(phone: true, width: 346, child: const CodeTicket('483920')),
+      );
+      expect(find.text('483'), findsOneWidget);
+      expect(find.text('920'), findsOneWidget);
+    });
+
+    testWidgets('the drawings paint and say nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          width: 346,
+          child: const Column(
+            children: [
+              Schematic(lead: Symbol.folder, end: Symbol.file),
+              PairArt(),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(Schematic),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsWidgets,
+      );
+      handle.dispose();
+    });
+  });
+}

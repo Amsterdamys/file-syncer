@@ -186,10 +186,10 @@ void main() {
         ),
       );
       expect(tester.getSize(find.byType(ActionTile)).height, 84);
-      expect(
-        symbolsIn(tester, find.byType(ActionTile)),
-        [Symbol.file, Symbol.arrowRight],
-      );
+      expect(symbolsIn(tester, find.byType(ActionTile)), [
+        Symbol.file,
+        Symbol.arrowRight,
+      ]);
       await tester.tap(find.text('Send file'));
       expect(taps, 1);
     });
@@ -275,8 +275,7 @@ void main() {
       Tone.warn: (Symbol.alert, Symbol.alert),
       Tone.hint: (Symbol.info, Symbol.info),
     };
-    for (final MapEntry(key: tone, value: (onPhone, onDesk))
-        in signs.entries) {
+    for (final MapEntry(key: tone, value: (onPhone, onDesk)) in signs.entries) {
       testWidgets('${tone.name} has its sign on each device', (tester) async {
         for (final (phone, sign) in [(true, onPhone), (false, onDesk)]) {
           await tester.pumpWidget(
@@ -375,10 +374,7 @@ void main() {
     ) async {
       size(tester, const Size(390, 844));
       await tester.pumpWidget(
-        on(
-          phone: true,
-          child: const Masthead(trailing: Text('gear')),
-        ),
+        on(phone: true, child: const Masthead(trailing: Text('gear'))),
       );
       expect(find.text('File Syncer'), findsOneWidget);
       expect(find.byType(BrandMark), findsOneWidget);

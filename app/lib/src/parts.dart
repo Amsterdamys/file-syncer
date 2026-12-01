@@ -71,7 +71,10 @@ class TargetPanel extends StatelessWidget {
                         child: ShaderMask(
                           blendMode: BlendMode.dstIn,
                           shaderCallback: (rect) => LinearGradient(
-                            colors: const [Color(0x00000000), Color(0xFF000000)],
+                            colors: const [
+                              Color(0x00000000),
+                              Color(0xFF000000),
+                            ],
                             stops: [0, phone ? 0.32 : 0.26],
                           ).createShader(rect),
                           child: Image.asset(
@@ -346,27 +349,26 @@ class StatusView extends StatelessWidget {
         ),
       );
     } else {
-      Widget row(Symbol sign, double size, Color signColor, String text) =>
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: SymbolIcon(sign, size: size, color: signColor),
+      Widget row(Symbol sign, double size, Color signColor, String text) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: SymbolIcon(sign, size: size, color: signColor),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: identical(text, warning) ? p.danger : p.ink,
               ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    color: identical(text, warning) ? p.danger : p.ink,
-                  ),
-                ),
-              ),
-            ],
-          );
+            ),
+          ),
+        ],
+      );
       view = Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -442,10 +444,7 @@ class Masthead extends StatelessWidget {
               const SizedBox(width: 14),
             ],
             Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(title, style: name),
-              ),
+              child: Semantics(header: true, child: Text(title, style: name)),
             ),
           ] else ...[
             BrandMark(size: 32, color: p.ink),

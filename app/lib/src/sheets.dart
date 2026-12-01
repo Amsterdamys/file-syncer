@@ -59,7 +59,10 @@ Route<T> panelRoute<T>(
     barrierDismissible: dismissible,
     barrierColor: const Color(0x45121E2D),
     builder: (context) => Center(
-      child: Padding(padding: const EdgeInsets.all(16), child: builder(context)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: builder(context),
+      ),
     ),
   );
 }
@@ -70,9 +73,8 @@ Future<T?> showPanel<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool dismissible = true,
-}) => Navigator.of(
-  context,
-).push(panelRoute<T>(context, builder: builder, dismissible: dismissible));
+}) => Navigator.of(context)
+    .push(panelRoute<T>(context, builder: builder, dismissible: dismissible));
 
 /// What a pop-up holds: a heading, something in the middle, buttons.
 ///
