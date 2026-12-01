@@ -295,6 +295,12 @@ account and key stay out of this repository.
   the screen's content is there, then tap. When matching the screen's
   content, match the exact attribute (`content-desc="Send text"`), not a
   word that also appears in the title.
+- **`adb shell` splits a quoted value again.**
+  `adb shell settings put global device_name "Pixel 8"` stores "Pixel":
+  the phone's shell sees two words. Quote twice: `'"Pixel 8"'`.
+- **`uiautomator dump` right after a tap may keep the old screen's file**
+  when the screen is still moving. Wait, dump, and check that the dump
+  holds what was expected before tapping by it.
 - **There is no `am task remove`.** Swipe the app away through the recents
   screen.
 
@@ -319,7 +325,16 @@ as a new device with a new random code and shows the first-launch choice.
 
 ### Try the phone app without the real phone
 
-Use an Android emulator (API 35 was used). Install a debug or release
+Use an Android emulator (API 35 was used). If the computer has none:
+`sdkmanager "emulator" "system-images;android-35;google_apis;arm64-v8a"`,
+then `avdmanager create avd`, with `JAVA_HOME` set to the JDK that
+`flutter doctor -v` names (the SDK's tools do not find it themselves).
+Start it with `-no-window` and take pictures with
+`adb exec-out screencap -p`. With a real phone also connected, set
+`ANDROID_SERIAL=emulator-5554` first so that nothing reaches the phone. A
+new install makes a code of its own, so the emulator's app and the
+owner's devices do not see each other; keep it so by typing the sample
+code, never the real one. Install a debug or release
 build, grant all-files access with the `appops` line above, and put a test
 picture onto it to send. Uninstall the app and remove the test files
 afterwards. Things the emulator showed correctly: discovery,
@@ -331,6 +346,20 @@ from recents; never opened after an update; after a reboot; forced Doze
 (`adb shell dumpsys battery unplug`, screen off,
 `adb shell dumpsys deviceidle force-idle`; undo with
 `adb shell dumpsys battery reset`).
+
+### Play the sender from the terminal
+
+To see what the phone app does when something arrives, without a second
+device: a throwaway Dart script outside the project imports the app's own
+`PeerClient` (`package:screensync/src/peer_client.dart`, pure Dart), the
+protocol and the token, and does what `SendRunner` does: `offer`, `check`
+once a second while the answer is "asking", `upload` each file, `done`.
+Run it with the app's packages:
+`dart --packages=app/.dart_tool/package_config.json <script> …`, against
+`adb forward tcp:<local> tcp:8765`. Give the emulator's app the sample
+code and compute the bearer from that code. The script prints states
+only ("asking", "accepted", "saved"), never the token or a header. Remove
+the forward afterwards.
 
 ### Check two devices against each other from the terminal
 

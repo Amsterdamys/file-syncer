@@ -4,44 +4,55 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-01. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The redesign: built, not yet seen on a device
+## The redesign: seen on the emulator, not on the real devices
 
 The [approved design](../designs/redesign/GUIDE.md) was built into both
-apps on 2026-12-01, on the branch `redesign`. **No device runs it yet.**
+apps on 2026-12-01, on the branch `redesign`. **No real phone and no Mac
+runs it yet.**
 
-Seen so far, all on the build Mac:
+Seen on an Android emulator (Android 15, 1080 × 2400, the release build):
 
-- The test suites, which lay every screen out in three languages, light
-  and dark, upright and sideways, with a 30-letter name and the longest
-  status.
-- Every phone screen, the Mac window and its pop-ups painted into pictures
-  by Flutter (`docs/lessons.md`, "Look at a screen without a device") and
-  compared by eye with the design's pictures: three languages, light and
+- The first screen; typing the code over the real keyboard; the main
+  screen with no device chosen; the settings; the language sheet; the
+  empty list of devices. In light and dark, in English and Russian, with
+  the system's text at twice its size. The clock and the system's icons
+  stay readable over both backgrounds.
+- Receiving over the real wire, from a script that plays the sender with
+  the app's own client (`docs/lessons.md`, "Play the sender from the
+  terminal"): a text (the sheet, then Copy); three files with "Ask me
+  first" (the question, Save, the files in `Download/File Syncer`, the
+  status "Last received: 3 files from …"); the same with the app away (a
+  notification with Decline and Save; Save there stored the second set as
+  `name (2).txt`).
+- The new icons in the launcher and in the notification bar.
+- An update with `adb install -r` kept the code and the language.
+
+Seen only in tests and in pictures painted by Flutter on the build Mac
+(`docs/lessons.md`, "Look at a screen without a device"):
+
+- **Everything that needs a second device with the same code:** the list
+  with devices in it, a chosen device, Send file, Send text with the real
+  keyboard, the statuses of a send.
+- **The whole Mac window** and its pop-ups: three languages, light and
   dark, the smallest window with the longest name, path, status and
-  warning, the pointer over a select, and the keyboard's mark moving with
-  Tab.
-- The Mac's two native panels in a small harness that compiles the real
+  warning, the pointer over a select, the keyboard's mark moving with Tab.
+- The Mac's two native panels, in a small harness that compiles the real
   `Shell.swift`: three languages, light and dark, a long name, a long
   text, clicks, and that Return and Space do nothing.
-- Debug builds of both apps compile.
 
 Not seen by anyone:
 
-- **The app running on a phone, on an emulator or as a Mac app.** This Mac
-  has no Android emulator installed, and a Mac test copy cannot run beside
-  the installed app (`docs/lessons.md`, macOS).
-- What the design's guide asks to be checked on a build: TalkBack and
-  VoiceOver, the real keyboard over a sheet, the notch and the gesture
-  bar. Large system text and moving with Tab were seen in tests and
-  pictures only.
-- On the Mac: the system's own font (the pictures use the test font, and
-  the code's "Menlo" was painted as blocks), real shadows, the scroll bar,
-  resizing the window, and the native title bar above the content.
+- **The Mac app running.** A test copy cannot run beside the installed
+  app (`docs/lessons.md`, macOS). So: the system's own font (the pictures
+  use the test font, and the code's "Menlo" was painted as blocks), real
+  shadows, the scroll bar, resizing the window, the native title bar above
+  the content, the new Dock and menu bar icons.
 - The Mac panels called by the running app, over a full-screen app, on
   another desktop, dragged, clicked while another app is in front, and ⌘C
   on selected text in the text panel.
-- The new icons where the systems draw them: the launcher and the
-  notification bar on Android, the Dock and the menu bar on the Mac.
+- TalkBack and VoiceOver, the notch, the phone held sideways on a device.
+- **A real phone and the real Mac talking to each other** in the new
+  build.
 
 Known and left:
 

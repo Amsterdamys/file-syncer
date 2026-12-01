@@ -145,6 +145,10 @@ this page disagree, this page is newer.
   - **The first screens say the same on both devices.** The Mac prototype
     words "Connect your devices" a little differently from the phone's;
     the app keeps one sentence, and one for typing a code in.
+  - **The small arrow of "Send to" follows the name's last word,** also
+    on the last of several lines. The prototype shows only short names;
+    beside a block of lines the arrow stood on the picture, apart from
+    the name.
   - **A select on the Mac shows no hint when pointed at.** The row beside
     it already says what it is; it gets the design's thin frame instead.
 - **Builder's call: every pop-up is one part, `Panel`:** a sheet from the
