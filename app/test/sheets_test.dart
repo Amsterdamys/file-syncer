@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/symbols.dart';
+
+/// An app with one button that opens [panel]; what the panel was closed
+/// with ends up in [results].
+Widget host({
+  required bool phone,
+  required WidgetBuilder panel,
+  bool dismissible = true,
+  List<Object?>? results,
+}) => Device(
+  phone: phone,
+  child: MaterialApp(
+    theme: appTheme(Brightness.light),
+    home: Scaffold(
+      body: Builder(
+        builder: (context) => Center(
+          child: TextButton(
+            onPressed: () async {
+              final result = await showPanel<Object>(
+                context,
+                dismissible: dismissible,
+                builder: panel,
+              );
+              results?.add(result);
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+Widget sample(BuildContext context) => Panel(
+  title: 'Send text',
+  kicker: 'To MacBook Pro',
+  description: 'A note under it.',
+  symbol: Symbol.text,
+  cancelLabel: 'Cancel',
+  actions: [
+    AppButton(
+      label: 'Send',
+      kind: AppButtonKind.primary,
+      onPressed: () => Navigator.of(context).pop('sent'),
+    ),
+    AppButton(label: 'Other', onPressed: () {}),
+  ],
+  child: const Text('the body'),
+);
+
+void phoneSize(WidgetTester tester, [Size size = const Size(390, 844)]) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  testWidgets('on a phone a panel is a sheet at the bottom', (tester) async {
+    phoneSize(tester);
+    await tester.pumpWidget(host(phone: true, panel: sample));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Send text'), findsOneWidget);
+    expect(find.text('TO MACBOOK PRO'), findsOneWidget);
+    expect(find.text('the body'), findsOneWidget);
+    expect(find.text('A note under it.'), findsOneWidget);
+    // It sits on the bottom edge and is as wide as the screen.
+    final sheet = tester.getRect(find.byType(Panel));
+    expect(sheet.bottom, 844);
+    expect(sheet.width, 390);
+    expect(sheet.top, greaterThan(300));
+    // No Cancel button: the cross closes it.
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.byTooltip('Cancel'), findsOneWidget);
+  });
+
+  testWidgets('on a phone the cross closes the sheet with nothing', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    final results = <Object?>[];
+    await tester.pumpWidget(
+      host(phone: true, panel: sample, results: results),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('the body'), findsNothing);
+    expect(results, [null]);
+  });
+
+  testWidgets('on a phone the buttons are stacked, the main one on top', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    await tester.pumpWidget(host(phone: true, panel: sample));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final send = tester.getRect(find.widgetWithText(AppButton, 'Send'));
+    final other = tester.getRect(find.widgetWithText(AppButton, 'Other'));
+    expect(send.bottom, lessThanOrEqualTo(other.top));
+    expect(send.width, other.width);
+    expect(send.width, greaterThan(300));
+    expect(send.height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('on a computer a panel is a box in the middle', (tester) async {
+    phoneSize(tester, const Size(460, 760));
+    final results = <Object?>[];
+    await tester.pumpWidget(
+      host(phone: false, panel: sample, results: results),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final box = tester.getRect(find.byType(Panel));
+    expect(box.width, lessThanOrEqualTo(354));
+    expect(box.center.dx, closeTo(230, 1));
+    expect(box.top, greaterThan(100));
+    expect(box.bottom, lessThan(660));
+    // One line under the heading: the description wins over the kicker.
+    expect(find.text('A note under it.'), findsOneWidget);
+    expect(find.text('TO MACBOOK PRO'), findsNothing);
+    // Cancel is a button here, and the main button is the rightmost.
+    final cancel = tester.getRect(find.widgetWithText(AppButton, 'Cancel'));
+    final other = tester.getRect(find.widgetWithText(AppButton, 'Other'));
+    final send = tester.getRect(find.widgetWithText(AppButton, 'Send'));
+    expect(cancel.right, lessThanOrEqualTo(other.left));
+    expect(other.right, lessThanOrEqualTo(send.left));
+    expect(send.height, greaterThanOrEqualTo(32));
+    expect(send.height, lessThan(48));
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+  });
+
+  testWidgets('a button of the panel closes it with its answer', (
+    tester,
+  ) async {
+    phoneSize(tester, const Size(460, 760));
+    final results = <Object?>[];
+    await tester.pumpWidget(
+      host(phone: false, panel: sample, results: results),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(results, ['sent']);
+  });
+
+  for (final phone in [true, false]) {
+    testWidgets(
+      'a panel that must be answered has no way out (phone: $phone)',
+      (tester) async {
+        phoneSize(tester);
+        final results = <Object?>[];
+        await tester.pumpWidget(
+          host(
+            phone: phone,
+            dismissible: false,
+            results: results,
+            panel: (context) => Panel(
+              title: 'Save incoming files?',
+              actions: [
+                AppButton(
+                  label: 'Save',
+                  kind: AppButtonKind.primary,
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ],
+              child: const Text('3 files'),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(IconAction), findsNothing);
+        // A tap beside it, and a drag down, leave it where it is.
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await tester.drag(find.text('3 files'), const Offset(0, 500));
+        await tester.pumpAndSettle();
+        expect(find.text('3 files'), findsOneWidget);
+        expect(results, isEmpty);
+      },
+    );
+  }
+
+  testWidgets('a sheet stays above the keyboard', (tester) async {
+    phoneSize(tester);
+    await tester.pumpWidget(host(phone: true, panel: sample));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final other = tester.getRect(find.widgetWithText(AppButton, 'Other'));
+    expect(other.bottom, lessThanOrEqualTo(844 - 300));
+  });
+
+  testWidgets('a tall panel scrolls instead of leaving the screen', (
+    tester,
+  ) async {
+    phoneSize(tester, const Size(760, 360));
+    await tester.pumpWidget(
+      host(
+        phone: true,
+        panel: (context) => Panel(
+          title: 'Received text',
+          kicker: 'From MacBook Pro',
+          actions: [
+            AppButton(
+              label: 'Copy',
+              kind: AppButtonKind.primary,
+              onPressed: () {},
+            ),
+            AppButton(label: 'Save as file', onPressed: () {}),
+            AppButton(
+              label: 'Close',
+              kind: AppButtonKind.quiet,
+              onPressed: () {},
+            ),
+          ],
+          child: Text('line\n' * 60),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final sheet = tester.getRect(find.byType(Panel));
+    expect(sheet.top, greaterThanOrEqualTo(0));
+    expect(sheet.bottom, 360);
+    // Held sideways a sheet is not wider than it needs to be.
+    expect(sheet.width, lessThanOrEqualTo(565));
+    // The buttons are reached by scrolling.
+    await tester.scrollUntilVisible(find.text('Close'), 200);
+    expect(find.text('Close'), findsOneWidget);
+  });
+
+  testWidgets('a button without an action is off', (tester) async {
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: const Scaffold(
+            body: Center(
+              child: AppButton(
+                label: 'Save',
+                kind: AppButtonKind.primary,
+                onPressed: null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final button = tester.widget<TextButton>(find.byType(TextButton));
+    expect(button.enabled, isFalse);
+  });
+
+  testWidgets('a long label breaks into lines instead of overflowing', (
+    tester,
+  ) async {
+    phoneSize(tester, const Size(320, 680));
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 180,
+                child: AppButton(
+                  label: 'Разрешить доступ ко всем файлам телефона',
+                  symbol: Symbol.folder,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(AppButton)).height,
+      greaterThan(60),
+    );
+  });
+
+  testWidgets('an icon button is big enough to hit and has a name', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: IconAction(
+                symbol: Symbol.settings,
+                label: 'Settings',
+                onPressed: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final size = tester.getSize(find.byType(IconAction));
+    expect(size.width, greaterThanOrEqualTo(48));
+    expect(size.height, greaterThanOrEqualTo(48));
+    await tester.tap(find.byTooltip('Settings'));
+    expect(taps, 1);
+  });
+
+  testWidgets('without a Device above, the platform decides', (tester) async {
+    late bool phone;
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) {
+          phone = Device.phoneOf(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    // Tests run as Android unless told otherwise.
+    expect(phone, isTrue);
+  });
+}

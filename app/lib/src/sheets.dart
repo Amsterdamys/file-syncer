@@ -1,0 +1,504 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'design.dart';
+import 'symbols.dart';
+
+/// Says whether the app runs on a phone or on a computer. The two share
+/// their parts, which look and behave a little differently on each: a
+/// pop-up is a sheet at the bottom of a phone and a box in the middle of a
+/// computer's window.
+class Device extends InheritedWidget {
+  const Device({super.key, required this.phone, required super.child});
+
+  final bool phone;
+
+  /// Without a [Device] above, the system the app runs on decides.
+  static bool phoneOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Device>()?.phone ??
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  @override
+  bool updateShouldNotify(Device oldWidget) => oldWidget.phone != phone;
+}
+
+/// The route that shows the [Panel] made by [builder]: a sheet that comes
+/// up from the bottom on a phone, a box in the middle on a computer. One
+/// that is not [dismissible] stays until one of its buttons closes it: a
+/// tap beside it or a pull downwards does nothing.
+Route<T> panelRoute<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool dismissible = true,
+}) {
+  if (Device.phoneOf(context)) {
+    return ModalBottomSheetRoute<T>(
+      isScrollControlled: true,
+      isDismissible: dismissible,
+      enableDrag: dismissible,
+      showDragHandle: false,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      modalBarrierColor: const Color(0x780C1725),
+      // Held sideways, a sheet is not as wide as the screen.
+      constraints: const BoxConstraints(maxWidth: 565),
+      builder: (context) => Padding(
+        // Above the keyboard, and never quite to the top.
+        padding: EdgeInsets.only(
+          top: 25,
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: builder(context),
+      ),
+    );
+  }
+  return DialogRoute<T>(
+    context: context,
+    barrierDismissible: dismissible,
+    barrierColor: const Color(0x45121E2D),
+    builder: (context) => Center(
+      child: Padding(padding: const EdgeInsets.all(16), child: builder(context)),
+    ),
+  );
+}
+
+/// Shows the [Panel] made by [builder]; completes with what it was closed
+/// with, `null` when it was just dismissed.
+Future<T?> showPanel<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool dismissible = true,
+}) => Navigator.of(
+  context,
+).push(panelRoute<T>(context, builder: builder, dismissible: dismissible));
+
+/// What a pop-up holds: a heading, something in the middle, buttons.
+///
+/// On a phone the [kicker] stands above the [title] in small capitals, the
+/// [description] under the [child], and the buttons are stacked with the
+/// first of [actions] on top. On a computer the [symbol] stands before the
+/// title, one line (the description, else the kicker) under it, and the
+/// buttons are in a row with the first of [actions] rightmost.
+///
+/// With a [cancelLabel] the panel can be left without an answer: through a
+/// cross on a phone, a button with that label on a computer.
+class Panel extends StatelessWidget {
+  const Panel({
+    super.key,
+    required this.title,
+    required this.child,
+    this.kicker,
+    this.description,
+    this.symbol,
+    this.actions = const [],
+    this.aside,
+    this.cancelLabel,
+  });
+
+  final String title;
+  final String? kicker;
+  final String? description;
+  final Symbol? symbol;
+  final Widget child;
+
+  /// The buttons, the most important first.
+  final List<Widget> actions;
+
+  /// A lesser action, set apart from the others.
+  final Widget? aside;
+  final String? cancelLabel;
+
+  @override
+  Widget build(BuildContext context) =>
+      Device.phoneOf(context) ? _sheet(context) : _box(context);
+
+  Widget _sheet(BuildContext context) {
+    final p = Palette.of(context);
+    final media = MediaQuery.of(context);
+    // Held sideways, or with the keyboard up: everything a little tighter.
+    final tight = media.size.height - media.viewInsets.bottom < 490;
+    final buttons = [...actions, ?aside];
+    return Material(
+      color: p.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 33,
+              height: 4,
+              margin: const EdgeInsets.only(top: 10, bottom: 4),
+              decoration: BoxDecoration(
+                color: p.line,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: tight
+                    ? const EdgeInsets.fromLTRB(20, 5, 20, 15)
+                    : const EdgeInsets.fromLTRB(22, 13, 22, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (kicker case final kicker?)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 2,
+                                    bottom: 6,
+                                  ),
+                                  child: Kicker(kicker, color: p.accent),
+                                ),
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontSize: tight ? 21 : 27,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: tight ? -1.1 : -1.5,
+                                    height: 1.1,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (cancelLabel case final label?) ...[
+                          const SizedBox(width: 10),
+                          IconAction(
+                            symbol: Symbol.close,
+                            label: label,
+                            round: true,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ],
+                      ],
+                    ),
+                    SizedBox(height: tight ? 7 : 16),
+                    child,
+                    if (description case final description?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 11),
+                        child: Text(
+                          description,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.42,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                    if (buttons.isNotEmpty) SizedBox(height: tight ? 9 : 19),
+                    if (tight)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final (i, button) in buttons.indexed) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(child: button),
+                          ],
+                        ],
+                      )
+                    else
+                      for (final (i, button) in buttons.indexed) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        button,
+                      ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _box(BuildContext context) {
+    final p = Palette.of(context);
+    final under = description ?? kicker;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 354),
+      child: Material(
+        color: p.surface,
+        elevation: 14,
+        shadowColor: const Color(0x66142133),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(19),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  if (symbol case final symbol?) ...[
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Color.alphaBlend(
+                          p.accent.withValues(alpha: 0.08),
+                          p.surface,
+                        ),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: SymbolIcon(symbol, size: 21, color: p.accent),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.7,
+                          height: 1.15,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (under != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    under,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.55,
+                      color: p.muted,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 15),
+              child,
+              const SizedBox(height: 19),
+              Row(
+                children: [
+                  ?aside,
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        if (cancelLabel case final label?)
+                          AppButton(
+                            label: label,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        ...actions.reversed,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small heading in spaced capitals: "SEND TO", "TRANSFER STATUS".
+class Kicker extends StatelessWidget {
+  const Kicker(this.text, {super.key, this.color, this.size = 10});
+
+  final String text;
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      letterSpacing: size * 0.105,
+      height: 1.4,
+      color: color ?? Palette.of(context).muted,
+    ),
+  );
+}
+
+enum AppButtonKind {
+  /// The one thing to do here.
+  primary,
+
+  /// Something else to do.
+  base,
+
+  /// The way out.
+  quiet,
+
+  /// Looks like a link in a line of text.
+  link,
+}
+
+/// A button with words on it, in the design's look for a phone or for a
+/// computer. Without [onPressed] it is off. A label too long for one line
+/// goes on in the next.
+class AppButton extends StatelessWidget {
+  const AppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.kind = AppButtonKind.base,
+    this.symbol,
+    this.symbolAfter = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final AppButtonKind kind;
+  final Symbol? symbol;
+
+  /// Puts the [symbol] after the words instead of before them.
+  final bool symbolAfter;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final link = kind == AppButtonKind.link;
+    final (Color back, Color front, bool framed) = switch (kind) {
+      AppButtonKind.primary =>
+        phone ? (p.ink, p.paper, false) : (p.accent, p.onAccent, false),
+      AppButtonKind.base => (p.surface, p.ink, true),
+      AppButtonKind.quiet => (Colors.transparent, p.ink, false),
+      AppButtonKind.link => (Colors.transparent, p.accent, false),
+    };
+    final radius = BorderRadius.circular(phone ? 12 : 8);
+    final icon = symbol == null
+        ? null
+        : SymbolIcon(symbol!, size: phone ? 18 : 15, color: front);
+    final gap = SizedBox(width: phone ? 8 : 7);
+    return Opacity(
+      opacity: onPressed == null ? (phone ? 0.55 : 0.48) : 1,
+      child: TextButton(
+        onPressed: onPressed,
+        style: ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(front),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) =>
+                !phone &&
+                    kind == AppButtonKind.base &&
+                    states.contains(WidgetState.hovered)
+                ? Color.alphaBlend(p.accent.withValues(alpha: 0.08), p.surface)
+                : back,
+          ),
+          overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
+          minimumSize: WidgetStatePropertyAll(
+            Size(0, phone ? 48 : (link ? 26 : 32)),
+          ),
+          padding: WidgetStatePropertyAll(
+            link
+                ? const EdgeInsets.symmetric(vertical: 4)
+                : phone
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+                : const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: radius),
+          ),
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: p.accent, width: 2)
+                : framed
+                ? BorderSide(color: p.line)
+                : BorderSide.none,
+          ),
+          textStyle: WidgetStatePropertyAll(
+            TextStyle(
+              fontSize: phone ? 15 : (link ? 11.5 : 12.5),
+              fontWeight: FontWeight.w600,
+              height: 1.22,
+            ),
+          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null && !symbolAfter) ...[icon, gap],
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+            if (icon != null && symbolAfter) ...[gap, icon],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A button that is only an icon; [label] is what it tells a screen reader
+/// and shows when pointed at. Square with a border, or [round] and quiet.
+class IconAction extends StatelessWidget {
+  const IconAction({
+    super.key,
+    required this.symbol,
+    required this.label,
+    required this.onPressed,
+    this.round = false,
+  });
+
+  final Symbol symbol;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool round;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return IconButton(
+      tooltip: label,
+      onPressed: onPressed,
+      icon: SymbolIcon(symbol, size: 21, color: p.ink),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(48, 48),
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        backgroundColor: round ? p.soft : p.surface,
+        shape: round
+            ? const CircleBorder()
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(13),
+                side: BorderSide(color: p.line),
+              ),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
+      ),
+    );
+  }
+}
