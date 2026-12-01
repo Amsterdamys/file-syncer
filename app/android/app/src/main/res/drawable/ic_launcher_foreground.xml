@@ -1,33 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon: a phone in front of a computer screen, with arrows from one to the other. -->
+<!-- Launcher icon: a phone in front of a computer screen, with arrows from one
+     to the other. The shapes are those of designs/redesign/assets/app-icon.svg,
+     on its 256 grid; the group brings them into the middle of the 108 canvas,
+     inside the 66 dp circle that every launcher shows. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="0.07957"
-        android:scaleY="0.07957"
-        android:translateX="12.785"
-        android:translateY="13.421">
+        android:scaleX="0.3"
+        android:scaleY="0.3"
+        android:translateX="15.6"
+        android:translateY="15.6">
+        <!-- The screen and its stand. The clip leaves a gap around the phone:
+             everything except a rounded box a little larger than the phone. -->
+        <group>
+            <clip-path
+                android:pathData="M0,0 H256 V256 H0 Z M56,102 A17,17 0 0 0 39,119 V187 A17,17 0 0 0 56,204 H93 A17,17 0 0 0 110,187 V119 A17,17 0 0 0 93,102 Z" />
+            <path
+                android:pathData="M85,66 H197 A11,11 0 0 1 208,77 V148 A11,11 0 0 1 197,159 H85 A11,11 0 0 1 74,148 V77 A11,11 0 0 1 85,66 Z"
+                android:strokeColor="#FFFFFAF9"
+                android:strokeWidth="8"
+                android:strokeLineJoin="round">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="74"
+                        android:startY="66"
+                        android:endX="208"
+                        android:endY="154.35"
+                        android:startColor="#69DDD5FF"
+                        android:endColor="#0FEBBDFF" />
+                </aapt:attr>
+            </path>
+            <path
+                android:pathData="M142,160 V177 M119,178 H166"
+                android:strokeColor="#FFFFFAF9"
+                android:strokeWidth="8"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+        </group>
+        <!-- The two arrows. -->
         <path
-            android:pathData="M396,282 H738 A44,44 0 0 1 782,326 V538 A44,44 0 0 1 738,582 H396 A44,44 0 0 1 352,538 V326 A44,44 0 0 1 396,282 Z"
-            android:fillColor="#38FFFFFF"
-            android:strokeColor="#F2FFFFFF"
-            android:strokeWidth="26" />
-        <path
-            android:pathData="M567,595 L567,668 M470,680 L664,680"
-            android:strokeColor="#F2FFFFFF"
-            android:strokeWidth="26"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M545,372 L605,432 L545,492 M640,372 L700,432 L640,492"
+            android:pathData="M134,97 l16,16 l-16,16"
             android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="30"
+            android:strokeWidth="9"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
-            android:pathData="M284,400 H400 A42,42 0 0 1 442,442 V708 A42,42 0 0 1 400,750 H284 A42,42 0 0 1 242,708 V442 A42,42 0 0 1 284,400 Z"
-            android:fillColor="#FFFFFFFF" />
+            android:pathData="M154,97 l16,16 l-16,16"
+            android:strokeColor="#FFF2CFFF"
+            android:strokeWidth="9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- The phone, with its home bar cut out. -->
+        <path
+            android:pathData="M60,110 h29 a13,13 0 0 1 13,13 v60 a13,13 0 0 1 -13,13 H60 a13,13 0 0 1 -13,-13 v-60 a13,13 0 0 1 13,-13 z M68,183 a3,3 0 0 0 0,6 h13 a3,3 0 0 0 0,-6 z"
+            android:fillColor="#FFFFFAF9"
+            android:fillType="evenOdd" />
     </group>
 </vector>

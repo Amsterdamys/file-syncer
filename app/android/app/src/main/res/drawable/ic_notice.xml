@@ -1,33 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status bar icon: the launcher icon's phone and screen, in one colour. -->
+<!-- Status bar icon: the design's one-colour symbol, a phone in front of a
+     screen (designs/redesign/assets/status-symbol.svg, the same 24 grid). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:scaleX="0.0345"
-        android:scaleY="0.0345"
-        android:translateX="-5.7"
-        android:translateY="-5.8">
-        <path
-            android:pathData="M396,282 H738 A44,44 0 0 1 782,326 V538 A44,44 0 0 1 738,582 H470"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="44"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M567,595 L567,668 M490,680 L664,680"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="44"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M545,372 L605,432 L545,492 M640,372 L700,432 L640,492"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="40"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round" />
-        <path
-            android:pathData="M284,400 H400 A42,42 0 0 1 442,442 V708 A42,42 0 0 1 400,750 H284 A42,42 0 0 1 242,708 V442 A42,42 0 0 1 284,400 Z"
-            android:fillColor="#FFFFFFFF" />
-    </group>
+    <!-- The screen, open where the phone stands, and its stand. -->
+    <path
+        android:pathData="M6.4,8.3 V5.8 c0,-1 0.8,-1.8 1.8,-1.8 h12 c1,0 1.8,0.8 1.8,1.8 v9 c0,1 -0.8,1.8 -1.8,1.8 h-8 M15.6,16.8 v2.6 M12.7,19.4 h5.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.85"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- The arrow on the screen. -->
+    <path
+        android:pathData="M13,7.6 l2.9,2.8 l-2.9,2.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.85"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- The phone, with its home bar cut out. -->
+    <path
+        android:pathData="M3.5,10 h5 A1.9,1.9 0 0 1 10.4,12 v7.7 a1.9,1.9 0 0 1 -1.9,1.9 h-5 a1.9,1.9 0 0 1 -1.9,-1.9 V12 a1.9,1.9 0 0 1 1.9,-2 z M5.2,18.7 a0.66,0.66 0 0 0 0,1.3 h1.6 a0.66,0.66 0 0 0 0,-1.3 z"
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd" />
 </vector>
