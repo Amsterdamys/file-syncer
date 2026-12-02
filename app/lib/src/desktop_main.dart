@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 
 import 'announcer.dart';
+import 'awake.dart';
 import 'computer.dart';
 import 'controller.dart';
 import 'finder.dart';
@@ -70,6 +71,8 @@ Future<void> _macMain() async {
   }
 
   final shell = ChannelShell();
+  // A film takes longer than a Mac waits before it sleeps.
+  final awake = Awake(caffeinate, log: log);
   final controller = AppController(
     store: SettingsStore(
       File(
@@ -87,9 +90,14 @@ Future<void> _macMain() async {
     ),
     secret: kToken,
     log: log,
+    keepAwake: awake.receiving,
   );
   await _run(
-    DesktopApp(app: controller, send: _sender(controller), home: home),
+    DesktopApp(
+      app: controller,
+      send: _sender(controller, keepAwake: awake.sending),
+      home: home,
+    ),
   );
 }
 
@@ -128,8 +136,12 @@ Future<void> _windowsMain() async {
   );
 }
 
-/// What sends from this computer, on either system.
-SendController _sender(AppController controller) {
+/// What sends from this computer, on either system. [keepAwake] hears when
+/// a send starts and when it is over.
+SendController _sender(
+  AppController controller, {
+  void Function(bool on)? keepAwake,
+}) {
   final client = PeerClient(token: () => controller.token);
   return SendController(
     app: controller,
@@ -145,6 +157,7 @@ SendController _sender(AppController controller) {
       vpnOn: vpnOn,
     ),
     tempDir: Directory.systemTemp,
+    keepAwake: keepAwake,
   );
 }
 
