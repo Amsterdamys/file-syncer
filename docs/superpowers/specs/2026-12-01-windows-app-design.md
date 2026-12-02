@@ -164,6 +164,41 @@ on the laptop the checks are: it builds, it starts, and what is seen.
 - Which Windows calls bring the window forward.
 - Everything the first check of finding and announcing turns up.
 
+## Open questions
+
+From an independent read of this design (2026-12-02). None is answered
+yet; each changes what gets built.
+
+1. **How does the user quit?** Closing minimises and there is no tray or
+   menu, so the only ways out would be Task Manager and signing out. And
+   a click on the Start menu entry while the app is minimised starts a
+   second copy, which says that the port is in use and cannot be quit
+   either. Decide: a Quit control in the window, or one close path that
+   really exits; whether a second start brings the first window forward;
+   and how the install script stops a running copy without cutting a
+   transfer.
+2. **File names Windows cannot store.** A Mac or a phone can send a name
+   with `? " * < > |`, a dot or space at its end, or a reserved name such
+   as `NUL`; the receiver refuses none of these today, and Windows would
+   fail on them. A name with `:` would be written into a hidden stream of
+   another file, against the rule that nothing received is hidden. Decide:
+   refuse (and what the sender is told, with nothing new on the wire) or
+   save under a changed name (by which rule).
+3. **Getting the app onto the laptop's screen from SSH.** Never tried. A
+   scheduled task in the signed-in session is the likely way; it needs the
+   owner signed in. The firewall question needs a click at the first
+   start, and Windows may remember "blocked" for a program path that was
+   started unseen; the build folder's copy and the installed copy have
+   different paths. This decides what can be done unattended and what
+   needs a sitting with the owner.
+4. **The first folder.** `Documents` in the user's own folder, or the
+   folder Windows itself calls Documents? With OneDrive backup on, those
+   differ: the first is not where Explorer's "Documents" leads, the second
+   sends received files to a cloud.
+5. **Show in Explorer for several files.** Starting Explorer selects one
+   file. Selecting a whole batch, as Finder does, needs a Windows call
+   that cannot be tested on the Mac.
+
 ## What would be next
 
 A tray icon and running hidden, Windows notifications, a guard against a
