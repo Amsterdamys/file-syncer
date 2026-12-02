@@ -124,6 +124,7 @@ class Receiver {
     this.idleTimeout,
     this.pollTimeout,
     this._log,
+    this._windowsNames,
   );
 
   final HttpServer _server;
@@ -134,6 +135,9 @@ class Receiver {
   final Duration idleTimeout;
   final Duration pollTimeout;
   final void Function(String line) _log;
+
+  /// Whether files are saved under names Windows can store.
+  final bool _windowsNames;
   final _events = StreamController<ReceiverEvent>.broadcast();
   final _random = Random.secure();
   _Open? _open;
@@ -149,6 +153,7 @@ class Receiver {
     Duration idleTimeout = const Duration(seconds: 10),
     Duration pollTimeout = const Duration(seconds: 5),
     void Function(String line) log = print,
+    bool? windowsNames,
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -167,6 +172,7 @@ class Receiver {
       idleTimeout,
       pollTimeout,
       log,
+      windowsNames ?? Platform.isWindows,
     );
     server.listen((request) {
       receiver._handle(request).catchError((Object e) async {
@@ -446,7 +452,7 @@ class Receiver {
     final folder = open.folder;
     // Nothing is ever replaced: a file gets a name nothing has yet.
     final name = freeName(
-      asked,
+      _windowsNames ? windowsFileName(asked) : asked,
       (candidate) =>
           open.writing.contains(candidate) ||
           FileSystemEntity.typeSync('${folder.path}/$candidate') !=

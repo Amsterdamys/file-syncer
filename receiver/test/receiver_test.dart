@@ -21,9 +21,11 @@ void main() {
   Future<Receiver> startWith(
     Directory Function() folder, {
     InternetAddress? address,
+    bool? windowsNames,
   }) async {
     final r = await Receiver.start(
       folder: folder,
+      windowsNames: windowsNames,
       token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
       decide: (o) {
@@ -85,6 +87,49 @@ void main() {
       offerId: id,
     );
   }
+
+  group('names Windows cannot store', () {
+    test('here they are kept as they come', () async {
+      expect(await put('/upload/a%3Ab%3F.txt', [1]), (200, 'saved'));
+      expect(destFile('a:b?.txt').readAsBytesSync(), [1]);
+    });
+
+    test('on Windows the file is saved under a changed name, and a second '
+        'one beside it', () async {
+      final windows = await startWith(
+        () => dest,
+        address: InternetAddress.loopbackIPv4,
+        windowsNames: true,
+      );
+      final seen = <ReceiverEvent>[];
+      windows.events.listen(seen.add);
+      final to = Wire(windows.port);
+      final id = (await to.offer(2, 100)).$2!['id'] as String;
+
+      expect(
+        await to.send('PUT', '/upload/a%3Ab%3F.txt', [1], offerId: id),
+        (200, 'saved'),
+      );
+      expect(
+        await to.send('PUT', '/upload/a%3Fb%3A.txt', [2], offerId: id),
+        (200, 'saved'),
+      );
+      await to.done(id);
+
+      expect(destFile('a_b_.txt').readAsBytesSync(), [1]);
+      expect(destFile('a_b_ (2).txt').readAsBytesSync(), [2]);
+      expect(destFile('a:b?.txt').existsSync(), isFalse);
+      await eventually(() => seen.whereType<BatchFinished>().isNotEmpty);
+      expect(seen.whereType<FileSaved>().map((e) => e.name), [
+        'a_b_.txt',
+        'a_b_ (2).txt',
+      ]);
+      expect(seen.whereType<BatchFinished>().single.names, [
+        'a_b_.txt',
+        'a_b_ (2).txt',
+      ]);
+    });
+  });
 
   group('requests', () {
     test('decide returns true → accepted with an id', () async {
