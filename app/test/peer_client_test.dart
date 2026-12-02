@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -591,6 +592,143 @@ void main() {
       expect(received, 16 * 1024 * 1024);
       expect(last.sublist(last.length - 3), [7, 8, 9]);
     });
+  });
+
+  group('how far an upload is, and stopping it', () {
+    File big(int bytes) {
+      final file = File('${tmp.path}/big.bin');
+      final raf = file.openSync(mode: FileMode.write);
+      raf.truncateSync(bytes);
+      raf.closeSync();
+      return file;
+    }
+
+    /// A receiver that takes everything and counts it.
+    Future<(Uri, int Function())> taker() async {
+      var received = 0;
+      final sink = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => sink.close(force: true));
+      sink.listen((req) async {
+        try {
+          await for (final chunk in req) {
+            received += chunk.length;
+          }
+          req.response.write('saved');
+          await req.response.close();
+        } catch (_) {
+          // The sender went away in the middle.
+        }
+      });
+      return (Uri.parse('http://127.0.0.1:${sink.port}'), () => received);
+    }
+
+    test('it says how much the network has taken: more each time, and at '
+        'the end all of it', () async {
+      final (base, _) = await taker();
+      final sent = <int>[];
+      const size = 8 * 1024 * 1024;
+      expect(
+        await client.upload(base, big(size), 'abc123', onProgress: sent.add),
+        UploadOutcome.saved,
+      );
+      expect(sent.length, greaterThan(1));
+      expect(sent.last, size);
+      for (var i = 1; i < sent.length; i++) {
+        expect(sent[i], greaterThan(sent[i - 1]));
+      }
+    });
+
+    test('stopped in the middle → cancelled, and the receiver does not get '
+        'the rest', () async {
+      final (base, received) = await taker();
+      final cancel = CancelSignal();
+      const size = 32 * 1024 * 1024;
+      expect(
+        await client.upload(
+          base,
+          big(size),
+          'abc123',
+          cancel: cancel,
+          onProgress: (sent) {
+            if (sent >= 1024 * 1024) cancel.cancel();
+          },
+        ),
+        UploadOutcome.cancelled,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(received(), lessThan(size));
+    });
+
+    test('stopped while the network takes nothing → cancelled at once, not '
+        'after the wait for a stalled network', () async {
+      final deaf = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final held = <Socket>[];
+      final listening = deaf.listen(held.add);
+      addTearDown(() async {
+        for (final s in held) {
+          s.destroy();
+        }
+        await listening.cancel();
+        await deaf.close();
+      });
+      final cancel = CancelSignal();
+      Timer(const Duration(milliseconds: 300), cancel.cancel);
+      final sw = Stopwatch()..start();
+      expect(
+        await client.upload(
+          Uri.parse('http://127.0.0.1:${deaf.port}'),
+          big(64 * 1024 * 1024),
+          'abc123',
+          cancel: cancel,
+        ),
+        UploadOutcome.cancelled,
+      );
+      // The client's own patience with a stalled network is 10 seconds.
+      expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+
+    test(
+      'stopped before it starts → cancelled, and nothing goes out',
+      () async {
+        final file = File('${tmp.path}/a.txt')..writeAsStringSync('hello');
+        final cancel = CancelSignal()..cancel();
+        expect(
+          await client.upload(stubBase(), file, 'abc123', cancel: cancel),
+          UploadOutcome.cancelled,
+        );
+        expect(seen.method, isNull);
+      },
+    );
+
+    test(
+      'the signal: off, then on for good, and whoever waits is told',
+      () async {
+        final cancel = CancelSignal();
+        expect(cancel.cancelled, isFalse);
+        var told = 0;
+        cancel.whenCancelled.then((_) => told++);
+        cancel
+          ..cancel()
+          ..cancel();
+        await pumpEventQueue();
+        expect(cancel.cancelled, isTrue);
+        expect(told, 1);
+      },
+    );
+
+    test(
+      'an upload that ran to its end is not disturbed by a later stop',
+      () async {
+        final (base, _) = await taker();
+        final cancel = CancelSignal();
+        expect(
+          await client.upload(base, big(1024), 'abc123', cancel: cancel),
+          UploadOutcome.saved,
+        );
+        cancel.cancel();
+        await pumpEventQueue();
+      },
+    );
   });
 
   group('fileName', () {

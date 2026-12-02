@@ -14,9 +14,28 @@ String fileName(File file) {
   return path.substring((slash > backslash ? slash : backslash) + 1);
 }
 
+/// The way to stop a send that is under way: whoever holds it calls
+/// [cancel], and whoever does the work looks at [cancelled] or waits for
+/// [whenCancelled]. Once on, it stays on.
+class CancelSignal {
+  final _done = Completer<void>();
+
+  bool get cancelled => _done.isCompleted;
+
+  /// Completes when the send is stopped; never when it isn't.
+  Future<void> get whenCancelled => _done.future;
+
+  void cancel() {
+    if (!_done.isCompleted) _done.complete();
+  }
+}
+
 enum UploadOutcome {
   /// The receiver confirmed the file is on disk.
   saved,
+
+  /// The user of this device stopped the send before the file was through.
+  cancelled,
 
   /// This file didn't make it (rejected, or gone from this device); others
   /// may.
@@ -228,18 +247,30 @@ class PeerClient {
   /// memory as a whole. The transfer ends with `networkError` as soon as the
   /// network won't take the next piece for [stallTimeout], whatever the
   /// file's size, or when the answer doesn't come within [answerDeadline].
-  Future<UploadOutcome> upload(Uri base, File file, String offerId) async {
+  ///
+  /// [onProgress] hears how many bytes of the file the network has taken,
+  /// after every piece. [cancel] stops the upload at once, also while the
+  /// network takes nothing; the outcome is then `cancelled`.
+  Future<UploadOutcome> upload(
+    Uri base,
+    File file,
+    String offerId, {
+    void Function(int sent)? onProgress,
+    CancelSignal? cancel,
+  }) async {
+    bool stopped() => cancel?.cancelled ?? false;
+    if (stopped()) return UploadOutcome.cancelled;
     try {
       final length = await file.length();
-      return await _send(base, file, offerId, length);
+      return await _send(base, file, offerId, length, onProgress, cancel);
     } on FileSystemException {
-      return UploadOutcome.failed;
+      return stopped() ? UploadOutcome.cancelled : UploadOutcome.failed;
     } on SocketException {
-      return UploadOutcome.networkError;
+      return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
     } on HttpException {
-      return UploadOutcome.networkError;
+      return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
     } on TimeoutException {
-      return UploadOutcome.networkError;
+      return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
     }
   }
 
@@ -248,6 +279,8 @@ class PeerClient {
     File file,
     String offerId,
     int length,
+    void Function(int sent)? onProgress,
+    CancelSignal? cancel,
   ) async {
     final modified = await file.lastModified();
     final request = await _client
@@ -256,16 +289,29 @@ class PeerClient {
           base.replace(pathSegments: [kUploadSegment, fileName(file)]),
         )
         .timeout(stallTimeout);
+    // A stop ends the request wherever it stands, also in the middle of a
+    // wait for the network. Once the upload is over, a stop is not for it.
+    var over = false;
+    unawaited(
+      cancel?.whenCancelled.then((_) {
+        if (!over) request.abort();
+      }),
+    );
     try {
+      if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
       request.headers
         ..set(HttpHeaders.authorizationHeader, 'Bearer ${token()}')
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
       request.contentLength = length;
+      var sent = 0;
       await for (final chunk in file.openRead()) {
+        if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
         request.add(chunk);
         // Completes once the network has taken the piece.
         await request.flush().timeout(stallTimeout);
+        sent += chunk.length;
+        onProgress?.call(sent);
       }
       final response = await request.close().timeout(
         answerDeadline(length, stallTimeout),
@@ -277,6 +323,8 @@ class PeerClient {
     } on TimeoutException {
       request.abort();
       rethrow;
+    } finally {
+      over = true;
     }
   }
 

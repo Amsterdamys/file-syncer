@@ -338,6 +338,9 @@ class AppController extends ChangeNotifier {
           unawaited(shell.closeAsk());
         }
         _release(id);
+      case Arriving():
+        // Shown from the next change on.
+        break;
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
         _changed();

@@ -255,7 +255,7 @@ class SendRunner {
           sent++;
         case UploadOutcome.failed:
           failed++;
-        case UploadOutcome.networkError:
+        case UploadOutcome.networkError || UploadOutcome.cancelled:
           await done(base, id);
           return result(SendEnd.connectionLost, sent: sent, failed: failed);
       }
