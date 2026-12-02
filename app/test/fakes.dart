@@ -503,7 +503,7 @@ class FakeSend extends SendController {
           offer: _noOffer,
           check: (_, _) async => null,
           done: (_, _) async {},
-          upload: (_, _, _) async => UploadOutcome.failed,
+          upload: (_, _, _, {onProgress, cancel}) async => UploadOutcome.failed,
         ),
         tempDir: Directory.systemTemp,
       );

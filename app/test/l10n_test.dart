@@ -268,6 +268,66 @@ void main() {
     });
   });
 
+  group('a transfer under way', () {
+    const gb = 1000 * 1000 * 1000;
+
+    test('from a thousand megabytes on, sizes are in gigabytes', () {
+      expect(en.size(999900000), '999.9 MB');
+      expect(en.size(999960000), '1.0 GB');
+      expect(en.size(1500000000), '1.5 GB');
+      expect(en.size(20 * gb), '20.0 GB');
+      expect(ru.size(20 * gb), '20,0 ГБ');
+      expect(sr.size(1500000000), '1,5 GB');
+    });
+
+    test('how much of how much', () {
+      expect(en.progressOf(1200000000, 10 * gb), '1.2 GB of 10.0 GB');
+      expect(ru.progressOf(4200000, 10 * gb), '4,2 МБ из 10,0 ГБ');
+      expect(sr.progressOf(4200000, 10 * gb), '4,2 MB od 10,0 GB');
+    });
+
+    test('how fast', () {
+      expect(en.speed(31000000), '31.0 MB/s');
+      expect(ru.speed(31000000), '31,0 МБ/с');
+      expect(sr.speed(31000000), '31,0 MB/s');
+    });
+
+    test('how long still: under a minute, in minutes rounded up, in hours '
+        'and minutes', () {
+      const s59 = Duration(seconds: 59);
+      const m4 = Duration(minutes: 3, seconds: 10);
+      const h1 = Duration(hours: 1, minutes: 19, seconds: 30);
+      expect(en.timeLeft(s59), 'less than a minute left');
+      expect(en.timeLeft(const Duration(seconds: 60)), 'about 1 min left');
+      expect(en.timeLeft(m4), 'about 4 min left');
+      expect(en.timeLeft(const Duration(minutes: 60)), 'about 1 h left');
+      expect(en.timeLeft(h1), 'about 1 h 20 min left');
+      expect(ru.timeLeft(s59), 'осталось меньше минуты');
+      expect(ru.timeLeft(m4), 'осталось около 4 мин');
+      expect(ru.timeLeft(h1), 'осталось около 1 ч 20 мин');
+      expect(sr.timeLeft(s59), 'još manje od minuta');
+      expect(sr.timeLeft(m4), 'još oko 4 min');
+      expect(sr.timeLeft(h1), 'još oko 1 h 20 min');
+    });
+
+    test('all of it in one line; what is not known yet is left out', () {
+      expect(
+        en.transfer(
+          done: 4200000000,
+          total: 10 * gb,
+          speed: 31000000,
+          left: const Duration(minutes: 3, seconds: 10),
+        ),
+        '42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left',
+      );
+      expect(ru.transfer(done: 0, total: 10 * gb), '0% · 0,0 МБ из 10,0 ГБ');
+      // Not "100%" before it is through, and nothing odd for an empty file.
+      expect(en.transfer(done: gb - 1, total: gb), startsWith('99% · '));
+      expect(en.transfer(done: 0, total: 0), startsWith('0% · '));
+      expect(en.transfer(done: 5, total: 3), startsWith('100% · '));
+    });
+  });
+
   test('every language says that an empty search may mean another code', () {
     expect(en.noDevicesHelp, contains('codes match'));
     expect(ru.noDevicesHelp, contains('код'));
@@ -401,6 +461,13 @@ Map<String, String> phrases(Strings s) => {
   'done': s.done,
   'transferStatus': s.transferStatus,
   'keepsRunning': s.keepsRunning,
+  'cancelled': s.cancelled(2, 5),
+  'cancelledNothing': s.cancelled(0, 5),
+  'stoppedThere': s.stoppedThere('X', 2, 5),
+  'progressOf': s.progressOf(4200000, 20000000000),
+  'timeLeftShort': s.timeLeft(const Duration(seconds: 5)),
+  'timeLeftMinutes': s.timeLeft(const Duration(minutes: 5)),
+  'timeLeftHours': s.timeLeft(const Duration(hours: 2, minutes: 5)),
   'quit': s.quit,
 };
 

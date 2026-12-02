@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
@@ -14,6 +15,28 @@ enum SendEnd {
   noAnswer,
   cantSave,
   busy,
+
+  /// The user of this device stopped the send.
+  cancelled,
+
+  /// The user of the other device stopped it while files were arriving.
+  cancelledThere,
+}
+
+/// How far a send of files is: file number [index] of [count] is going
+/// out, and [sent] of all the files' [bytes] are through.
+class SendProgress {
+  const SendProgress({
+    required this.index,
+    required this.count,
+    required this.sent,
+    required this.bytes,
+  });
+
+  final int index;
+  final int count;
+  final int sent;
+  final int bytes;
 }
 
 /// How one send went.
@@ -55,6 +78,9 @@ class SendResult {
       SendEnd.cantSave => s.cantSaveThere(target),
       SendEnd.busy => s.busy(target),
       SendEnd.connectionLost => text ? s.textNotSent : s.stopped(sent, total),
+      SendEnd.cancelled => text ? s.textNotSent : s.cancelled(sent, total),
+      SendEnd.cancelledThere =>
+        text ? s.textNotSent : s.stoppedThere(target, sent, total),
       SendEnd.done =>
         text
             ? (sent == total ? s.textSent(target) : s.textNotSent)
@@ -104,7 +130,14 @@ class SendRunner {
   offer;
   final Future<OfferState?> Function(Uri base, String id) check;
   final Future<void> Function(Uri base, String id) done;
-  final Future<UploadOutcome> Function(Uri base, File file, String id) upload;
+  final Future<UploadOutcome> Function(
+    Uri base,
+    File file,
+    String id, {
+    void Function(int sent)? onProgress,
+    CancelSignal? cancel,
+  })
+  upload;
 
   /// How long to wait for the person at the other device to answer.
   final Duration askWait;
@@ -121,16 +154,31 @@ class SendRunner {
 
   /// Sends [files] to [target] as one request of [kind].
   ///
-  /// [onStatus] gets each line to show while the send is under way, and
-  /// [onReached] the address at which [target] itself answered.
+  /// [onStatus] gets each line to show while the send is under way,
+  /// [onReached] the address at which [target] itself answered, and
+  /// [onProgress] how far the files are (not for a text, which is through
+  /// before anyone could look).
+  ///
+  /// [cancel] stops the send wherever it stands: while it looks for the
+  /// device, while the other device asks its user (the request is then
+  /// taken back, which closes the question there), or in the middle of a
+  /// file, which the receiver then drops.
   Future<SendResult> run(
     List<File> files, {
     required OfferKind kind,
     required SavedDevice target,
     void Function(String status)? onStatus,
     Future<void> Function(Uri address)? onReached,
+    void Function(SendProgress progress)? onProgress,
+    CancelSignal? cancel,
   }) async {
     final total = files.length;
+    bool stopped() => cancel?.cancelled ?? false;
+
+    /// [wait], or sooner when the send is stopped.
+    Future<T?> unlessStopped<T>(Future<T?> wait) => cancel == null
+        ? wait
+        : Future.any([wait, cancel.whenCancelled.then((_) => null)]);
     SendResult result(
       SendEnd end, {
       int sent = 0,
@@ -156,6 +204,7 @@ class SendRunner {
     }
 
     if (total == 0) return result(SendEnd.done);
+    if (stopped()) return result(SendEnd.cancelled);
 
     onStatus?.call(strings().looking(target.name));
     Uri? found;
@@ -163,10 +212,13 @@ class SendRunner {
       // Awaited in a function of its own, so the time limit is put on a
       // future of the right type whatever [find] hands back.
       Future<Uri?> search() async => await find(target.id);
-      found = await search().timeout(findTimeout, onTimeout: () => null);
+      found = await unlessStopped(
+        search().timeout(findTimeout, onTimeout: () => null),
+      );
     } catch (_) {
       // A search that can't run finds nothing.
     }
+    if (stopped()) return result(SendEnd.cancelled);
     // Where the device may be: where it announces itself now, then where it
     // answered last time.
     final last = target.address;
@@ -174,12 +226,16 @@ class SendRunner {
     if (candidates.isEmpty) return notFound();
 
     var bytes = 0;
+    final sizes = <int>[];
     for (final file in files) {
+      var size = 0;
       try {
-        bytes += await file.length();
+        size = await file.length();
       } on FileSystemException {
         // Gone since it was picked; its upload will count as failed.
       }
+      sizes.add(size);
+      bytes += size;
     }
 
     // The first answer from the chosen device decides. An answer from any
@@ -190,6 +246,7 @@ class SendRunner {
     Uri? base;
     OfferReply? reply;
     for (final candidate in candidates) {
+      if (stopped()) return result(SendEnd.cancelled);
       final answer = await offer(
         candidate,
         count: total,
@@ -213,15 +270,21 @@ class SendRunner {
 
     var state = reply.state;
     final id = reply.id;
+
+    /// Ends the request on the other device and this send with it.
+    Future<SendResult> stop(SendEnd end, {int sent = 0, int failed = 0}) async {
+      if (id != null) await done(base!, id);
+      return result(end, sent: sent, failed: failed);
+    }
+
+    if (stopped()) return stop(SendEnd.cancelled);
     if (state == OfferState.asking && id != null) {
       onStatus?.call(strings().waiting(target.name));
       final waited = Stopwatch()..start();
       while (state == OfferState.asking) {
-        if (waited.elapsed >= askWait) {
-          await done(base, id);
-          return result(SendEnd.noAnswer);
-        }
-        await Future<void>.delayed(pollEvery);
+        if (waited.elapsed >= askWait) return stop(SendEnd.noAnswer);
+        await unlessStopped(Future<void>.delayed(pollEvery));
+        if (stopped()) return stop(SendEnd.cancelled);
         // One check without an answer doesn't end the wait.
         state = await check(base, id) ?? OfferState.asking;
       }
@@ -242,22 +305,57 @@ class SendRunner {
         return result(SendEnd.noAnswer);
     }
 
+    /// Whether the user of the other device stopped the transfer: only
+    /// then does an accepted request say "declined".
+    Future<bool> stoppedThere() async =>
+        await check(base!, id) == OfferState.declined;
+
     var sent = 0;
     var failed = 0;
+    var through = 0;
     for (var i = 0; i < total; i++) {
+      if (stopped()) return stop(SendEnd.cancelled, sent: sent, failed: failed);
       onStatus?.call(
         kind == OfferKind.text
             ? strings().sendingText
             : strings().sendingOf(i + 1, total),
       );
-      switch (await upload(base, files[i], id)) {
+      void say(int ofThisFile) => onProgress?.call(
+        SendProgress(
+          index: i + 1,
+          count: total,
+          sent: through + ofThisFile,
+          bytes: bytes,
+        ),
+      );
+      final shows = kind != OfferKind.text;
+      if (shows) say(0);
+      final outcome = await upload(
+        base,
+        files[i],
+        id,
+        onProgress: shows ? say : null,
+        cancel: cancel,
+      );
+      switch (outcome) {
         case UploadOutcome.saved:
           sent++;
+          through += sizes[i];
+        case UploadOutcome.cancelled:
+          return stop(SendEnd.cancelled, sent: sent, failed: failed);
         case UploadOutcome.failed:
+          if (await stoppedThere()) {
+            return stop(SendEnd.cancelledThere, sent: sent, failed: failed);
+          }
           failed++;
-        case UploadOutcome.networkError || UploadOutcome.cancelled:
-          await done(base, id);
-          return result(SendEnd.connectionLost, sent: sent, failed: failed);
+        case UploadOutcome.networkError:
+          return stop(
+            await stoppedThere()
+                ? SendEnd.cancelledThere
+                : SendEnd.connectionLost,
+            sent: sent,
+            failed: failed,
+          );
       }
     }
     await done(base, id);

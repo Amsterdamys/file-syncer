@@ -57,7 +57,13 @@ class FakePeer {
 
   Future<void> done(Uri base, String id) async {}
 
-  Future<UploadOutcome> upload(Uri base, File file, String id) async {
+  Future<UploadOutcome> upload(
+    Uri base,
+    File file,
+    String id, {
+    void Function(int sent)? onProgress,
+    CancelSignal? cancel,
+  }) async {
     await hold?.future;
     final outcome = outcomes.isEmpty
         ? UploadOutcome.saved

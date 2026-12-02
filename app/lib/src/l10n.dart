@@ -58,6 +58,23 @@ bool _sameDay(DateTime a, DateTime b) =>
   return (shown ~/ 10, shown % 10);
 }
 
+/// [bytes] with one decimal as (whole, tenth, gigabytes): megabytes up to
+/// a thousand of them, gigabytes from there on.
+(int, int, bool) _sized(int bytes) {
+  final (whole, tenth) = _megabytes(bytes);
+  if (whole < 1000) return (whole, tenth, false);
+  final tenths = (bytes / 100000000).round();
+  return (tenths ~/ 10, tenths % 10, true);
+}
+
+/// How long is left, as (hours, minutes) with the minutes rounded up, or
+/// `null` for less than a minute.
+(int, int)? _left(Duration left) {
+  if (left < const Duration(minutes: 1)) return null;
+  final minutes = (left.inSeconds / 60).ceil();
+  return (minutes ~/ 60, minutes % 60);
+}
+
 String _stamp(DateTime now) =>
     '${now.year}-${_two(now.month)}-${_two(now.day)} '
     '${_two(now.hour)}.${_two(now.minute)}.${_two(now.second)}';
@@ -94,6 +111,39 @@ abstract class Strings {
 
   /// "3 files" / "1 file".
   String files(int count);
+
+  // A transfer under way.
+
+  /// "1.2 GB of 10.0 GB".
+  String progressOf(int done, int total);
+
+  /// "31.0 MB/s".
+  String speed(int bytesPerSecond);
+
+  /// "about 4 min left", "about 1 h 20 min left", "less than a minute
+  /// left".
+  String timeLeft(Duration left);
+
+  /// "42%". Never a hundred before all of it is through.
+  String percent(int done, int total) {
+    if (total <= 0 || done <= 0) return '0%';
+    return '${done >= total ? 100 : done * 100 ~/ total}%';
+  }
+
+  /// Everything about a transfer under way in one line: "42% · 4.2 GB of
+  /// 10.0 GB · 31.0 MB/s · about 4 min left". The speed and the time are
+  /// left out until they are known.
+  String transfer({
+    required int done,
+    required int total,
+    int? speed,
+    Duration? left,
+  }) => [
+    percent(done, total),
+    progressOf(done, total),
+    if (speed != null) this.speed(speed),
+    if (left != null) timeLeft(left),
+  ].join(' · ');
 
   /// "today 14:09", or "26 Nov 09:05" for another day.
   String when(DateTime at, DateTime now);
@@ -146,6 +196,13 @@ abstract class Strings {
   String sent(int count, String target);
   String sentFailed(int sent, int failed);
   String stopped(int sent, int total);
+
+  /// How a send ended that the user of this device stopped.
+  String cancelled(int sent, int total);
+
+  /// How a send ended that the user of the device named [target] stopped
+  /// while its files were arriving there.
+  String stoppedThere(String target, int sent, int total);
   String looking(String target);
   String waiting(String target);
   String sendingOf(int index, int total);
@@ -316,9 +373,21 @@ class _En extends Strings {
 
   @override
   String size(int bytes) {
-    final (whole, tenth) = _megabytes(bytes);
-    return '$whole.$tenth MB';
+    final (whole, tenth, giga) = _sized(bytes);
+    return '$whole.$tenth ${giga ? 'GB' : 'MB'}';
   }
+
+  @override
+  String progressOf(int done, int total) => '${size(done)} of ${size(total)}';
+  @override
+  String speed(int bytesPerSecond) => '${size(bytesPerSecond)}/s';
+  @override
+  String timeLeft(Duration left) => switch (_left(left)) {
+    null => 'less than a minute left',
+    (0, final m) => 'about $m min left',
+    (final h, 0) => 'about $h h left',
+    (final h, final m) => 'about $h h $m min left',
+  };
 
   @override
   String files(int count) => count == 1 ? '1 file' : '$count files';
@@ -402,6 +471,13 @@ class _En extends Strings {
   @override
   String stopped(int sent, int total) =>
       'Sent $sent of $total. The connection was lost.';
+  @override
+  String cancelled(int sent, int total) => sent == 0
+      ? 'Cancelled. Nothing was sent.'
+      : 'Cancelled. Sent $sent of $total.';
+  @override
+  String stoppedThere(String target, int sent, int total) =>
+      'Stopped on $target. Sent $sent of $total.';
   @override
   String looking(String target) => 'Looking for $target…';
   @override
@@ -640,9 +716,21 @@ class _Ru extends Strings {
 
   @override
   String size(int bytes) {
-    final (whole, tenth) = _megabytes(bytes);
-    return '$whole,$tenth МБ';
+    final (whole, tenth, giga) = _sized(bytes);
+    return '$whole,$tenth ${giga ? 'ГБ' : 'МБ'}';
   }
+
+  @override
+  String progressOf(int done, int total) => '${size(done)} из ${size(total)}';
+  @override
+  String speed(int bytesPerSecond) => '${size(bytesPerSecond)}/с';
+  @override
+  String timeLeft(Duration left) => switch (_left(left)) {
+    null => 'осталось меньше минуты',
+    (0, final m) => 'осталось около $m мин',
+    (final h, 0) => 'осталось около $h ч',
+    (final h, final m) => 'осталось около $h ч $m мин',
+  };
 
   @override
   String files(int count) =>
@@ -736,6 +824,13 @@ class _Ru extends Strings {
   @override
   String stopped(int sent, int total) =>
       'Отправлено $sent из $total. Связь прервалась.';
+  @override
+  String cancelled(int sent, int total) => sent == 0
+      ? 'Отменено. Ничего не отправлено.'
+      : 'Отменено. Отправлено $sent из $total.';
+  @override
+  String stoppedThere(String target, int sent, int total) =>
+      'Остановлено на $target. Отправлено $sent из $total.';
   @override
   String looking(String target) => 'Ищем $target…';
   @override
@@ -979,9 +1074,21 @@ class _Sr extends Strings {
 
   @override
   String size(int bytes) {
-    final (whole, tenth) = _megabytes(bytes);
-    return '$whole,$tenth MB';
+    final (whole, tenth, giga) = _sized(bytes);
+    return '$whole,$tenth ${giga ? 'GB' : 'MB'}';
   }
+
+  @override
+  String progressOf(int done, int total) => '${size(done)} od ${size(total)}';
+  @override
+  String speed(int bytesPerSecond) => '${size(bytesPerSecond)}/s';
+  @override
+  String timeLeft(Duration left) => switch (_left(left)) {
+    null => 'još manje od minuta',
+    (0, final m) => 'još oko $m min',
+    (final h, 0) => 'još oko $h h',
+    (final h, final m) => 'još oko $h h $m min',
+  };
 
   @override
   String files(int count) =>
@@ -1077,6 +1184,13 @@ class _Sr extends Strings {
   @override
   String stopped(int sent, int total) =>
       'Poslato $sent od $total. Veza je prekinuta.';
+  @override
+  String cancelled(int sent, int total) => sent == 0
+      ? 'Otkazano. Ništa nije poslato.'
+      : 'Otkazano. Poslato $sent od $total.';
+  @override
+  String stoppedThere(String target, int sent, int total) =>
+      'Zaustavljeno na uređaju „$target“. Poslato $sent od $total.';
   @override
   String looking(String target) => 'Tražim uređaj „$target“…';
   @override

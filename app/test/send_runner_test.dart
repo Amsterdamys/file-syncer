@@ -43,6 +43,7 @@ class FakeNet {
 
   Future<Uri?> find(String id) async {
     finds.add(id);
+    if (findHangs) return Completer<Uri?>().future;
     return found;
   }
 
@@ -65,8 +66,26 @@ class FakeNet {
 
   Future<void> done(Uri base, String id) async => doneCalls.add((base, id));
 
-  Future<UploadOutcome> upload(Uri base, File file, String id) async {
+  /// What happens inside upload number n (from 0), before it answers: it
+  /// may say how far it is, or stop the send.
+  final during = <int, FutureOr<void> Function(void Function(int sent) say)>{};
+
+  /// The stop signal each upload was handed.
+  final signals = <CancelSignal?>[];
+
+  /// A search that never ends, for a send that is stopped while looking.
+  bool findHangs = false;
+
+  Future<UploadOutcome> upload(
+    Uri base,
+    File file,
+    String id, {
+    void Function(int sent)? onProgress,
+    CancelSignal? cancel,
+  }) async {
     uploads.add((base, fileName(file), id));
+    signals.add(cancel);
+    await during[_answered]?.call(onProgress ?? (_) {});
     return outcomes[_answered++];
   }
 }
@@ -406,5 +425,234 @@ void main() {
     final result = await run(FakeNet(), ['a.pdf'], to: pc);
     expect(statuses, ["Looking for Eugene's PC…"]);
     expect(result.message(en), startsWith("Eugene's PC wasn’t found."));
+  });
+
+  group('how far a send is', () {
+    test('each file says where the whole send stands: it starts where the '
+        'files before it ended', () async {
+      final net = FakeNet(offers: {before: yes}, outcomes: [saved, saved])
+        ..during[0] = (say) {
+          say(1);
+          say(3);
+        }
+        ..during[1] = (say) => say(2);
+      final seen = <SendProgress>[];
+      await runnerFor(net).run(
+        files(['a', 'b']),
+        kind: OfferKind.files,
+        target: target,
+        onProgress: seen.add,
+      );
+      expect(
+        [for (final p in seen) (p.index, p.count, p.sent, p.bytes)],
+        [(1, 2, 0, 6), (1, 2, 1, 6), (1, 2, 3, 6), (2, 2, 3, 6), (2, 2, 5, 6)],
+      );
+    });
+
+    test('a file that did not go through is not counted as sent', () async {
+      final net = FakeNet(offers: {before: yes}, outcomes: [failed, saved])
+        ..during[0] = (say) => say(2);
+      final seen = <SendProgress>[];
+      await runnerFor(net).run(
+        files(['a', 'b']),
+        kind: OfferKind.files,
+        target: target,
+        onProgress: seen.add,
+      );
+      expect(seen.last.index, 2);
+      expect(seen.last.sent, 0);
+    });
+
+    test('a text has nothing to show a bar for', () async {
+      final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
+      final seen = <SendProgress>[];
+      await runnerFor(net).run(
+        files(['t.txt']),
+        kind: OfferKind.text,
+        target: target,
+        onProgress: seen.add,
+      );
+      expect(seen, isEmpty);
+    });
+  });
+
+  group('stopped on this device', () {
+    Future<SendResult> runWith(
+      FakeNet net,
+      CancelSignal cancel,
+      List<String> names, {
+      OfferKind kind = OfferKind.files,
+    }) => runnerFor(net).run(
+      files(names),
+      kind: kind,
+      target: target,
+      onStatus: statuses.add,
+      cancel: cancel,
+    );
+
+    test('in the middle of a file: the request is ended, no more files go, '
+        'and it says how many went', () async {
+      final cancel = CancelSignal();
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: [saved, UploadOutcome.cancelled],
+      )..during[1] = (_) => cancel.cancel();
+      final result = await runWith(net, cancel, ['a', 'b', 'c']);
+      expect(result.end, SendEnd.cancelled);
+      expect(result.ok, isFalse);
+      expect((result.sent, result.failed), (1, 0));
+      expect(result.message(en), 'Cancelled. Sent 1 of 3.');
+      expect(net.uploads, hasLength(2));
+      expect(net.doneCalls, [(before, 'r1')]);
+      // The upload was handed the same signal, to stop in the middle.
+      expect(net.signals, everyElement(same(cancel)));
+    });
+
+    test('between two files: the next one is not started', () async {
+      final cancel = CancelSignal();
+      final net = FakeNet(offers: {before: yes}, outcomes: [saved, saved])
+        ..during[0] = (_) => cancel.cancel();
+      final result = await runWith(net, cancel, ['a', 'b']);
+      expect(result.end, SendEnd.cancelled);
+      expect(net.uploads, hasLength(1));
+      expect(result.sent, 1);
+      expect(net.doneCalls, [(before, 'r1')]);
+    });
+
+    test('with nothing sent yet it says so', () async {
+      final cancel = CancelSignal();
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: [UploadOutcome.cancelled],
+      )..during[0] = (_) => cancel.cancel();
+      final result = await runWith(net, cancel, ['a']);
+      expect(result.message(en), 'Cancelled. Nothing was sent.');
+      expect(result.message(ru), 'Отменено. Ничего не отправлено.');
+      expect(result.message(sr), 'Otkazano. Ništa nije poslato.');
+    });
+
+    test('before it began: nothing is looked for or asked', () async {
+      final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
+      final result = await runWith(net, CancelSignal()..cancel(), ['a']);
+      expect(result.end, SendEnd.cancelled);
+      expect(net.finds, isEmpty);
+      expect(net.offerCalls, isEmpty);
+      expect(net.doneCalls, isEmpty);
+    });
+
+    test('while looking for the device: at once, without waiting for the '
+        'search, and nothing is asked', () async {
+      final cancel = CancelSignal();
+      final net = FakeNet(offers: {before: yes}, outcomes: [saved])
+        ..findHangs = true;
+      Timer(const Duration(milliseconds: 20), cancel.cancel);
+      final sw = Stopwatch()..start();
+      final result = await runWith(net, cancel, ['a']);
+      expect(result.end, SendEnd.cancelled);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(net.offerCalls, isEmpty);
+    });
+
+    test('while the other device is asking its user: the request is taken '
+        'back, so the question there closes', () async {
+      final cancel = CancelSignal();
+      final slow = SendRunner(
+        me: () => me,
+        strings: () => en,
+        find: (_) async => null,
+        offer: FakeNet(offers: {before: asking}).offer,
+        check: (_, _) async => OfferState.asking,
+        done: (base, id) async => reached.add(base),
+        upload: (_, _, _, {onProgress, cancel}) async => saved,
+        askWait: const Duration(seconds: 30),
+        pollEvery: const Duration(seconds: 10),
+      );
+      Timer(const Duration(milliseconds: 30), cancel.cancel);
+      final sw = Stopwatch()..start();
+      final result = await slow.run(
+        files(['a']),
+        kind: OfferKind.files,
+        target: target,
+        cancel: cancel,
+      );
+      expect(result.end, SendEnd.cancelled);
+      // Not after the next look at the answer, ten seconds away.
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(reached, [before], reason: 'done was called');
+    });
+
+    test(
+      'a text: the draft is kept, as after any text that did not go',
+      () async {
+        final cancel = CancelSignal();
+        final net = FakeNet(
+          offers: {before: yes},
+          outcomes: [UploadOutcome.cancelled],
+        )..during[0] = (_) => cancel.cancel();
+        final result = await runWith(net, cancel, [
+          't.txt',
+        ], kind: OfferKind.text);
+        expect(
+          result.message(en),
+          'Text wasn’t sent. Open Send text to try your draft again.',
+        );
+      },
+    );
+  });
+
+  group('stopped on the other device', () {
+    test('a file that breaks off, and the receiver then says "declined": it '
+        'was stopped there, and the send ends', () async {
+      for (final outcome in [networkError, failed]) {
+        final net = FakeNet(
+          offers: {before: yes},
+          checks: [OfferState.declined],
+          outcomes: [saved, outcome],
+        );
+        final result = await run(net, ['a', 'b', 'c']);
+        expect(result.end, SendEnd.cancelledThere, reason: outcome.name);
+        expect(result.ok, isFalse);
+        expect(result.message(en), 'Stopped on Mac. Sent 1 of 3.');
+        expect(net.uploads, hasLength(2));
+        expect(net.doneCalls, [(before, 'r1')]);
+      }
+    });
+
+    test('in every language', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        checks: [OfferState.declined],
+        outcomes: [networkError],
+      );
+      final result = await run(net, ['a', 'b']);
+      expect(result.message(ru), 'Остановлено на Mac. Отправлено 0 из 2.');
+      expect(
+        result.message(sr),
+        'Zaustavljeno na uređaju „Mac“. Poslato 0 od 2.',
+      );
+    });
+
+    test('a file that fails while the request still stands does not end the '
+        'send, as before', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        checks: [OfferState.accepted],
+        outcomes: [failed, saved],
+      );
+      final result = await run(net, ['a', 'b']);
+      expect(result.end, SendEnd.done);
+      expect((result.sent, result.failed), (1, 1));
+    });
+
+    test('a lost connection with no answer about the request is a lost '
+        'connection', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        checks: [null],
+        outcomes: [networkError],
+      );
+      final result = await run(net, ['a', 'b']);
+      expect(result.end, SendEnd.connectionLost);
+    });
   });
 }
