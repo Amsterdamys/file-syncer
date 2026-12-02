@@ -198,6 +198,76 @@ void main() {
     expect(en.folderUnusableTitle, 'This folder can’t be used');
   });
 
+  group('on Windows', () {
+    test('the tables the Mac and the phones use are what they were', () {
+      expect(stringsOf(Lang.en), same(en));
+      expect(en.windows, isFalse);
+      expect(en.thisComputer, 'This Mac');
+      expect(en.showInFinder, 'Show in Finder');
+      expect(en.showThemInFinder, 'Show in Finder');
+      expect(en.justNotify, 'Just notify me');
+      expect(en.computerNotFindable, contains('System Settings'));
+      expect(en.codeCreatedTextDesktop, endsWith('under This Mac.'));
+      expect(ru.thisComputer, 'Этот Mac');
+      expect(sr.thisComputer, 'Ovaj Mac');
+    });
+
+    test('every language has a table for Windows', () {
+      for (final lang in Lang.values) {
+        final s = stringsOf(lang, windows: true);
+        expect(s.windows, isTrue);
+        expect(s.lang, lang);
+        expect(s.languageName, stringsOf(lang).languageName);
+      }
+    });
+
+    test('in English it says PC and Explorer', () {
+      final s = stringsOf(Lang.en, windows: true);
+      expect(s.thisComputer, 'This PC');
+      expect(s.showInFinder, 'Show in Explorer');
+      expect(s.showThemInFinder, 'Show in Explorer');
+      expect(s.justNotify, 'Do nothing');
+      expect(
+        s.computerNotFindable,
+        "Other devices can't find this PC. Check that Wi-Fi is on.",
+      );
+      expect(s.changeCodeHelpDesktop, endsWith('no longer see this PC.'));
+      expect(s.codeCreatedTextDesktop, endsWith('under This PC.'));
+      expect(s.askDetail('Pixel 8'), 'Pixel 8 wants to send files to this PC.');
+      expect(s.keepsRunning, 'Closing the window keeps the app running');
+      expect(s.quit, 'Quit');
+    });
+
+    test('in Russian and Serbian too', () {
+      final r = stringsOf(Lang.ru, windows: true);
+      expect(r.thisComputer, 'Этот компьютер');
+      expect(r.showInFinder, 'Показать в Проводнике');
+      expect(r.showThemInFinder, 'Показывать в Проводнике');
+      expect(r.justNotify, 'Ничего не делать');
+      expect(r.codeCreatedTextDesktop, endsWith('«Этот компьютер».'));
+      expect(r.quit, 'Выйти');
+      final z = stringsOf(Lang.sr, windows: true);
+      expect(z.thisComputer, 'Ovaj računar');
+      expect(z.showInFinder, 'Prikaži u Exploreru');
+      expect(z.justNotify, 'Ne radi ništa');
+      expect(z.codeCreatedTextDesktop, endsWith('„Ovaj računar“.'));
+      expect(z.quit, 'Izađi');
+    });
+
+    test('no phrase names the Mac or Finder, and none is left in English', () {
+      final english = phrases(stringsOf(Lang.en, windows: true));
+      for (final lang in Lang.values) {
+        final theirs = phrases(stringsOf(lang, windows: true));
+        for (final MapEntry(:key, :value) in theirs.entries) {
+          expect(value, isNot(contains('Mac')), reason: '$lang $key');
+          expect(value, isNot(contains('Finder')), reason: '$lang $key');
+          if (lang == Lang.en) continue;
+          expect(value, isNot(english[key]), reason: '$lang $key');
+        }
+      }
+    });
+  });
+
   test('every language says that an empty search may mean another code', () {
     expect(en.noDevicesHelp, contains('codes match'));
     expect(ru.noDevicesHelp, contains('код'));
@@ -209,7 +279,7 @@ void main() {
 Map<String, String> phrases(Strings s) => {
   'ready': s.ready,
   'cantSave': s.cantSave,
-  'macNotFindable': s.macNotFindable,
+  'computerNotFindable': s.computerNotFindable,
   'phoneNotFindable': s.phoneNotFindable,
   'notificationsOff': s.notificationsOff,
   'nothingToSend': s.nothingToSend,
@@ -312,7 +382,7 @@ Map<String, String> phrases(Strings s) => {
   'askDetail': s.askDetail('X'),
   'total': s.total('S'),
   'thisPhone': s.thisPhone,
-  'thisMac': s.thisMac,
+  'thisComputer': s.thisComputer,
   'receivingGroup': s.receivingGroup,
   'general': s.general,
   'deviceCode': s.deviceCode,
@@ -330,6 +400,8 @@ Map<String, String> phrases(Strings s) => {
   'continueButton': s.continueButton,
   'done': s.done,
   'transferStatus': s.transferStatus,
+  'keepsRunning': s.keepsRunning,
+  'quit': s.quit,
 };
 
 /// Phrases that may read the same in two languages.

@@ -24,7 +24,7 @@ class AppController extends ChangeNotifier {
     this.port = kPort,
     this.address,
     required this.announcer,
-    this.notFindable = macNotFindable,
+    this.notFindable = computerNotFindable,
     this.notificationsOff = macNotificationsOff,
     this.keepAwake,
     this.systemLanguages = _systemLanguages,
@@ -62,8 +62,8 @@ class AppController extends ChangeNotifier {
       locale.languageCode,
   ];
 
-  /// [notFindable] on a Mac.
-  static String macNotFindable(Strings s) => s.macNotFindable;
+  /// [notFindable] on a computer.
+  static String computerNotFindable(Strings s) => s.computerNotFindable;
 
   /// What the second line says while notifications are turned off.
   final String Function(Strings s) notificationsOff;

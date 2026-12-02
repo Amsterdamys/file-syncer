@@ -25,15 +25,22 @@ Lang langOf(String? choice, List<String> system) {
   return Lang.en;
 }
 
-Strings stringsOf(Lang lang) => switch (lang) {
-  Lang.en => en,
-  Lang.ru => ru,
-  Lang.sr => sr,
+/// The texts in [lang]. A Windows computer has a table of its own
+/// ([windows]): the sentences that name the Mac and Finder name the PC and
+/// Explorer there.
+Strings stringsOf(Lang lang, {bool windows = false}) => switch (lang) {
+  Lang.en => windows ? _enWindows : en,
+  Lang.ru => windows ? _ruWindows : ru,
+  Lang.sr => windows ? _srWindows : sr,
 };
 
 const Strings en = _En();
 const Strings ru = _Ru();
 const Strings sr = _Sr();
+
+const Strings _enWindows = _En(windows: true);
+const Strings _ruWindows = _Ru(windows: true);
+const Strings _srWindows = _Sr(windows: true);
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -70,7 +77,10 @@ String _slavic(int n, String one, String few, String many) {
 /// The texts of one language. A device's name ([from], [target]) is put in
 /// as it is.
 abstract class Strings {
-  const Strings();
+  const Strings({this.windows = false});
+
+  /// Whether these are the texts of a Windows computer.
+  final bool windows;
 
   Lang get lang;
 
@@ -113,7 +123,10 @@ abstract class Strings {
   String receiving(int index, int count);
   String portBusy(int port);
   String get cantSave;
-  String get macNotFindable;
+
+  /// What the status says while the other devices can't find this
+  /// computer.
+  String get computerNotFindable;
   String get phoneNotFindable;
   String get notificationsOff;
 
@@ -175,6 +188,12 @@ abstract class Strings {
   String get menuOpen;
   String get menuShowFolder;
   String get menuQuit;
+
+  /// Beside [quit] in a window whose close button only minimises it.
+  String get keepsRunning;
+
+  /// Ends the app.
+  String get quit;
   String get chooseFolderPrompt;
   String get chooseFolderMessage;
   String get chooseFilesPrompt;
@@ -256,7 +275,9 @@ abstract class Strings {
 
   // The headings of the settings.
   String get thisPhone;
-  String get thisMac;
+
+  /// "This Mac", or "This PC" on Windows.
+  String get thisComputer;
   String get receivingGroup;
   String get general;
   String get deviceCode;
@@ -281,7 +302,7 @@ abstract class Strings {
 }
 
 class _En extends Strings {
-  const _En();
+  const _En({super.windows});
 
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -336,9 +357,10 @@ class _En extends Strings {
   @override
   String get cantSave => "Can't save to this folder. Choose another one.";
   @override
-  String get macNotFindable =>
-      "Other devices can't find this Mac. Allow File Syncer under "
-      'System Settings › Privacy & Security › Local Network.';
+  String get computerNotFindable => windows
+      ? "Other devices can't find this PC. Check that Wi-Fi is on."
+      : "Other devices can't find this Mac. Allow File Syncer under "
+            'System Settings › Privacy & Security › Local Network.';
   @override
   String get phoneNotFindable =>
       "Other devices can't find this phone. Check that Wi-Fi is on.";
@@ -442,13 +464,14 @@ class _En extends Strings {
   @override
   String get change => 'Change';
   @override
-  String get showInFinder => 'Show in Finder';
+  String get showInFinder => windows ? 'Show in Explorer' : 'Show in Finder';
   @override
   String get afterSaved => 'After saving';
   @override
-  String get justNotify => 'Just notify me';
+  String get justNotify => windows ? 'Do nothing' : 'Just notify me';
   @override
-  String get showThemInFinder => 'Show in Finder';
+  String get showThemInFinder =>
+      windows ? 'Show in Explorer' : 'Show in Finder';
   @override
   String get startAtLogin => 'Start at login';
   @override
@@ -457,6 +480,10 @@ class _En extends Strings {
   String get menuShowFolder => 'Show folder';
   @override
   String get menuQuit => 'Quit';
+  @override
+  String get keepsRunning => 'Closing the window keeps the app running';
+  @override
+  String get quit => 'Quit';
   @override
   String get chooseFolderPrompt => 'Choose';
   @override
@@ -543,13 +570,14 @@ class _En extends Strings {
   @override
   String get askTitle => 'Save incoming files?';
   @override
-  String askDetail(String from) => '$from wants to send files to this Mac.';
+  String askDetail(String from) =>
+      '$from wants to send files to this ${windows ? 'PC' : 'Mac'}.';
   @override
   String total(String size) => '$size total';
   @override
   String get thisPhone => 'This phone';
   @override
-  String get thisMac => 'This Mac';
+  String get thisComputer => windows ? 'This PC' : 'This Mac';
   @override
   String get receivingGroup => 'Receiving';
   @override
@@ -569,7 +597,8 @@ class _En extends Strings {
   @override
   String get changeCodeHelpDesktop =>
       'Use the same six digits on every device. After you save, '
-      'devices with the old code will no longer see this Mac.';
+      'devices with the old code will no longer see this '
+      '${windows ? 'PC' : 'Mac'}.';
   @override
   String get enterCodeHelp =>
       'Find it in File Syncer settings on a device you’ve already '
@@ -587,7 +616,7 @@ class _En extends Strings {
   @override
   String get codeCreatedTextDesktop =>
       'Enter this code in File Syncer on your other devices. You can '
-      'find it again under This Mac.';
+      'find it again under $thisComputer.';
   @override
   String get continueButton => 'Continue';
   @override
@@ -597,7 +626,7 @@ class _En extends Strings {
 }
 
 class _Ru extends Strings {
-  const _Ru();
+  const _Ru({super.windows});
 
   static const _months = [
     'янв', 'фев', 'мар', 'апр', 'мая', 'июн', //
@@ -655,10 +684,12 @@ class _Ru extends Strings {
   @override
   String get cantSave => 'Не удаётся сохранить в эту папку. Выберите другую.';
   @override
-  String get macNotFindable =>
-      'Другие устройства не видят этот Mac. Разрешите File Syncer в '
-      '«Системные настройки › Конфиденциальность и безопасность › '
-      'Локальная сеть».';
+  String get computerNotFindable => windows
+      ? 'Другие устройства не видят этот компьютер. Проверьте, включён '
+            'ли Wi-Fi.'
+      : 'Другие устройства не видят этот Mac. Разрешите File Syncer в '
+            '«Системные настройки › Конфиденциальность и безопасность › '
+            'Локальная сеть».';
   @override
   String get phoneNotFindable =>
       'Другие устройства не видят этот телефон. Проверьте, включён ли '
@@ -767,13 +798,15 @@ class _Ru extends Strings {
   @override
   String get change => 'Изменить';
   @override
-  String get showInFinder => 'Показать в Finder';
+  String get showInFinder =>
+      windows ? 'Показать в Проводнике' : 'Показать в Finder';
   @override
   String get afterSaved => 'После сохранения';
   @override
-  String get justNotify => 'Только уведомлять';
+  String get justNotify => windows ? 'Ничего не делать' : 'Только уведомлять';
   @override
-  String get showThemInFinder => 'Показывать в Finder';
+  String get showThemInFinder =>
+      windows ? 'Показывать в Проводнике' : 'Показывать в Finder';
   @override
   String get startAtLogin => 'Запускать при входе';
   @override
@@ -782,6 +815,11 @@ class _Ru extends Strings {
   String get menuShowFolder => 'Показать папку';
   @override
   String get menuQuit => 'Завершить';
+  @override
+  String get keepsRunning =>
+      'После закрытия окна приложение продолжает работать';
+  @override
+  String get quit => 'Выйти';
   @override
   String get chooseFolderPrompt => 'Выбрать';
   @override
@@ -871,13 +909,14 @@ class _Ru extends Strings {
   @override
   String get askTitle => 'Сохранить файлы?';
   @override
-  String askDetail(String from) => '$from хочет отправить файлы на этот Mac.';
+  String askDetail(String from) =>
+      '$from хочет отправить файлы на этот ${windows ? 'компьютер' : 'Mac'}.';
   @override
   String total(String size) => 'Всего $size';
   @override
   String get thisPhone => 'Этот телефон';
   @override
-  String get thisMac => 'Этот Mac';
+  String get thisComputer => windows ? 'Этот компьютер' : 'Этот Mac';
   @override
   String get receivingGroup => 'Приём файлов';
   @override
@@ -898,7 +937,7 @@ class _Ru extends Strings {
   String get changeCodeHelpDesktop =>
       'Введите одинаковые шесть цифр на всех устройствах. После '
       'сохранения устройства со старым кодом перестанут видеть этот '
-      'Mac.';
+      '${windows ? 'компьютер' : 'Mac'}.';
   @override
   String get enterCodeHelp =>
       'Код указан в настройках File Syncer на устройстве, которое вы '
@@ -916,7 +955,7 @@ class _Ru extends Strings {
   @override
   String get codeCreatedTextDesktop =>
       'Введите этот код в File Syncer на других устройствах. Позже '
-      'его можно посмотреть в разделе «Этот Mac».';
+      'его можно посмотреть в разделе «$thisComputer».';
   @override
   String get continueButton => 'Продолжить';
   @override
@@ -926,7 +965,7 @@ class _Ru extends Strings {
 }
 
 class _Sr extends Strings {
-  const _Sr();
+  const _Sr({super.windows});
 
   static const _months = [
     'jan', 'feb', 'mar', 'apr', 'maj', 'jun', //
@@ -985,9 +1024,12 @@ class _Sr extends Strings {
   String get cantSave =>
       'Nije moguće sačuvati u ovu fasciklu. Izaberite drugu.';
   @override
-  String get macNotFindable =>
-      'Drugi uređaji ne vide ovaj Mac. Dozvolite File Syncer u Sistemska '
-      'podešavanja › Privatnost i bezbednost › Lokalna mreža.';
+  String get computerNotFindable => windows
+      ? 'Drugi uređaji ne vide ovaj računar. Proverite da li je Wi-Fi '
+            'uključen.'
+      : 'Drugi uređaji ne vide ovaj Mac. Dozvolite File Syncer u '
+            'Sistemska podešavanja › Privatnost i bezbednost › Lokalna '
+            'mreža.';
   @override
   String get phoneNotFindable =>
       'Drugi uređaji ne vide ovaj telefon. Proverite da li je Wi-Fi '
@@ -1097,13 +1139,15 @@ class _Sr extends Strings {
   @override
   String get change => 'Promeni';
   @override
-  String get showInFinder => 'Prikaži u Finderu';
+  String get showInFinder =>
+      windows ? 'Prikaži u Exploreru' : 'Prikaži u Finderu';
   @override
   String get afterSaved => 'Nakon čuvanja';
   @override
-  String get justNotify => 'Samo me obavesti';
+  String get justNotify => windows ? 'Ne radi ništa' : 'Samo me obavesti';
   @override
-  String get showThemInFinder => 'Prikaži u Finderu';
+  String get showThemInFinder =>
+      windows ? 'Prikaži u Exploreru' : 'Prikaži u Finderu';
   @override
   String get startAtLogin => 'Pokreni pri prijavi';
   @override
@@ -1112,6 +1156,11 @@ class _Sr extends Strings {
   String get menuShowFolder => 'Prikaži fasciklu';
   @override
   String get menuQuit => 'Izađi';
+  @override
+  String get keepsRunning =>
+      'Kad zatvorite prozor, aplikacija nastavlja da radi';
+  @override
+  String get quit => 'Izađi';
   @override
   String get chooseFolderPrompt => 'Izaberi';
   @override
@@ -1199,13 +1248,14 @@ class _Sr extends Strings {
   @override
   String get askTitle => 'Sačuvati primljene fajlove?';
   @override
-  String askDetail(String from) => '$from želi da pošalje fajlove na ovaj Mac.';
+  String askDetail(String from) =>
+      '$from želi da pošalje fajlove na ovaj ${windows ? 'računar' : 'Mac'}.';
   @override
   String total(String size) => 'Ukupno $size';
   @override
   String get thisPhone => 'Ovaj telefon';
   @override
-  String get thisMac => 'Ovaj Mac';
+  String get thisComputer => windows ? 'Ovaj računar' : 'Ovaj Mac';
   @override
   String get receivingGroup => 'Prijem fajlova';
   @override
@@ -1225,7 +1275,8 @@ class _Sr extends Strings {
   @override
   String get changeCodeHelpDesktop =>
       'Koristite istih šest cifara na svakom uređaju. Kada sačuvate '
-      'novi kod, uređaji sa starim kodom više neće videti ovaj Mac.';
+      'novi kod, uređaji sa starim kodom više neće videti ovaj '
+      '${windows ? 'računar' : 'Mac'}.';
   @override
   String get enterCodeHelp =>
       'Potražite ga u podešavanjima aplikacije File Syncer na uređaju '
@@ -1243,7 +1294,7 @@ class _Sr extends Strings {
   @override
   String get codeCreatedTextDesktop =>
       'Unesite ovaj kod u File Syncer na ostalim uređajima. Kasnije '
-      'ga možete pronaći u odeljku „Ovaj Mac“.';
+      'ga možete pronaći u odeljku „$thisComputer“.';
   @override
   String get continueButton => 'Nastavi';
   @override

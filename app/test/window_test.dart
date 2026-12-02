@@ -653,7 +653,7 @@ void main() {
         s.sendTo.toUpperCase(),
         s.sendFiles,
         s.sendTextButton,
-        s.thisMac.toUpperCase(),
+        s.thisComputer.toUpperCase(),
         s.deviceName,
         s.yourCode,
         s.receivingGroup.toUpperCase(),
@@ -699,10 +699,10 @@ void main() {
         }
       }
 
-      app.set(problem: s.macNotFindable, hint: s.notificationsOff);
+      app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
       await tester.pump();
       expect(tester.takeException(), isNull);
-      inSight(s.macNotFindable, s.notificationsOff);
+      inSight(s.computerNotFindable, s.notificationsOff);
 
       final longest = s.notFoundVpn('W' * 30);
       app.set(hint: s.notificationsOff);

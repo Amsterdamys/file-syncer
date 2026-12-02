@@ -112,7 +112,7 @@ class DesktopWindow extends StatelessWidget {
                       ),
                       const SizedBox(height: 19),
                       DeskGroup(
-                        title: s.thisMac,
+                        title: s.thisComputer,
                         children: [
                           DeskRow(
                             label: s.deviceName,
