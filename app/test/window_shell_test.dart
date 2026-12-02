@@ -294,6 +294,28 @@ void main() {
       expect(exits, isEmpty);
     });
 
+    test(
+      'asked by Windows to quit (another copy was started with --quit), '
+      'it does what the Quit button does; asked anything else, nothing',
+      () async {
+        var quits = 0;
+        real.onQuitAsked = () async => quits++;
+        Future<void> fromWindows(String method) =>
+            messenger.handlePlatformMessage(
+              channel.name,
+              channel.codec.encodeMethodCall(MethodCall(method)),
+              (_) {},
+            );
+        await fromWindows('quit');
+        expect(quits, 1);
+        await fromWindows('something else');
+        expect(quits, 1);
+        real.onQuitAsked = null;
+        await fromWindows('quit');
+        expect(quits, 1);
+      },
+    );
+
     test('with nothing answering: show does nothing, quit ends the program '
         'by itself', () async {
       messenger.setMockMethodCallHandler(channel, null);

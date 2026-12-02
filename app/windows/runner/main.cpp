@@ -2,11 +2,59 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <cwchar>
+
 #include "flutter_window.h"
 #include "utils.h"
 
+namespace {
+
+// Held by the one running copy of the app for as long as it runs.
+constexpr const wchar_t kOneCopyMutex[] = L"Local\\dev.screensync.file-syncer";
+
+// The first copy's window; a copy that was started a moment ago may not have
+// made it yet, so this waits a little for it.
+HWND FirstCopyWindow() {
+  for (int attempt = 0; attempt < 50; ++attempt) {
+    HWND window = ::FindWindowW(kWindowClassName, nullptr);
+    if (window != nullptr) {
+      return window;
+    }
+    ::Sleep(100);
+  }
+  return nullptr;
+}
+
+}  // namespace
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // "--quit" asks a running copy to quit and starts nothing; "--minimized"
+  // is how the app is started at login.
+  const bool quit_requested = std::wcsstr(command_line, L"--quit") != nullptr;
+  const bool start_minimized =
+      std::wcsstr(command_line, L"--minimized") != nullptr;
+
+  // One copy only: two could not both listen on the app's port. A second
+  // start brings the first copy's window forward instead; this process may
+  // do that, because it is the one the user has just started.
+  HANDLE one_copy = ::CreateMutexW(nullptr, TRUE, kOneCopyMutex);
+  if (one_copy != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (HWND first = FirstCopyWindow()) {
+      if (quit_requested) {
+        ::PostMessageW(first, QuitRequestMessage(), 0, 0);
+      } else if (!start_minimized) {
+        ::ShowWindow(first, ::IsIconic(first) ? SW_RESTORE : SW_SHOW);
+        ::SetForegroundWindow(first);
+      }
+    }
+    return EXIT_SUCCESS;
+  }
+  if (quit_requested) {
+    // Nothing is running, so there is nothing to quit.
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -25,9 +73,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.Create(L"screensync", origin, size)) {
+  Win32Window::Point origin(80, 40);
+  // The size of the design's window, and the smallest it lays out in.
+  Win32Window::Size size(460, 760);
+  window.SetMinimumSize(Win32Window::Size(460, 720));
+  if (start_minimized) {
+    window.SetShowCommand(SW_SHOWMINNOACTIVE);
+  }
+  if (!window.Create(L"File Syncer", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
@@ -39,5 +92,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   ::CoUninitialize();
+  if (one_copy != nullptr) {
+    ::ReleaseMutex(one_copy);
+    ::CloseHandle(one_copy);
+  }
   return EXIT_SUCCESS;
 }

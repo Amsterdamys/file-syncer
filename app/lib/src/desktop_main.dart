@@ -115,6 +115,7 @@ Future<void> _windowsMain() async {
     windows: true,
     log: log,
   );
+  window.onQuitAsked = () => quitApp(controller, window);
   await _run(
     DesktopApp(
       app: controller,

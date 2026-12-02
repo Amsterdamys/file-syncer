@@ -1,0 +1,83 @@
+# Builds File Syncer and installs it for the current Windows user. The
+# counterpart of install_mac.sh. No administrator rights are needed.
+#
+#   powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
+#
+# Run it at the computer itself. Over SSH it builds and copies, but it
+# cannot ask a running copy to quit politely and does not start the app:
+# a program started from SSH has no screen, and Windows could not ask its
+# firewall question.
+#
+# This file is plain ASCII on purpose: Windows PowerShell 5 reads anything
+# else in the wrong alphabet.
+
+$ErrorActionPreference = 'Stop'
+
+$name = 'File Syncer'
+$root = Split-Path -Parent $PSScriptRoot
+$app = Join-Path $root 'app'
+$built = Join-Path $app 'build\windows\x64\runner\Release'
+$dest = Join-Path $env:LOCALAPPDATA "Programs\$name"
+$exe = Join-Path $dest 'screensync.exe'
+$atTheScreen = (Get-Process -Id $PID).SessionId -ne 0
+
+function Running { Get-Process -Name screensync -ErrorAction SilentlyContinue }
+
+if (-not (Test-Path (Join-Path $root 'protocol\lib\token.dart'))) {
+    throw ('protocol\lib\token.dart is missing. Copy it by hand from the ' +
+        'computer the other devices were built on (see AGENTS.md). A new ' +
+        'one would cut this computer off from them.')
+}
+
+Push-Location $app
+try {
+    & flutter build windows --release
+    if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+}
+finally {
+    Pop-Location
+}
+
+# A running copy is asked to quit, so that it stops announcing itself to
+# the other devices first; it is ended by force only if it does not go.
+if (Running) {
+    if ($atTheScreen -and (Test-Path $exe)) {
+        & $exe --quit
+        for ($i = 0; $i -lt 20 -and (Running); $i++) {
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    Running | Stop-Process -Force
+    Start-Sleep -Seconds 1
+}
+
+# The program's folder is made the same as what was built. robocopy
+# answers 8 or more when something went wrong.
+& robocopy $built $dest /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "Copying to $dest failed." }
+
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+$link.TargetPath = $exe
+$link.WorkingDirectory = $dest
+$link.Description = $name
+$link.Save()
+
+Write-Host ''
+Write-Host "Installed: $dest"
+if ($atTheScreen) {
+    Start-Process -FilePath $exe -WorkingDirectory $dest
+    Write-Host "$name is starting."
+}
+else {
+    Write-Host "Not started: this is not a session at the screen. Start"
+    Write-Host "$name from the Start menu."
+}
+Write-Host 'First run: Windows asks whether File Syncer may be reached from'
+Write-Host 'the network. Allow it for private networks, or the other devices'
+Write-Host 'can send nothing to this computer.'
+Write-Host 'Closing the window only minimises it. Quit is at the bottom of'
+Write-Host 'the window.'
+Write-Host "Received files go to the folder shown in the app (at first:"
+Write-Host "$env:USERPROFILE\Downloads\$name)."
+Write-Host "Log: $env:LOCALAPPDATA\$name\file-syncer.log"

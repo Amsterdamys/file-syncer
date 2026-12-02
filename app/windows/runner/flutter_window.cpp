@@ -1,8 +1,16 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+UINT QuitRequestMessage() {
+  static const UINT message =
+      ::RegisterWindowMessageW(L"dev.screensync.file-syncer.quit");
+  return message;
+}
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,6 +35,28 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "screensync/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "show") {
+          BringForward();
+          result->Success();
+        } else if (call.method_name() == "quit") {
+          result->Success();
+          // Not from inside this call: closing takes the engine down, and
+          // the engine is still busy answering.
+          quitting_ = true;
+          ::PostMessage(GetHandle(), WM_CLOSE, 0, 0);
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -39,7 +69,24 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::BringForward() {
+  HWND window = GetHandle();
+  if (window == nullptr) {
+    return;
+  }
+  ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
+  ::SetForegroundWindow(window);
+  if (::GetForegroundWindow() != window) {
+    FLASHWINFO flash = {};
+    flash.cbSize = sizeof(flash);
+    flash.hwnd = window;
+    flash.dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG;
+    ::FlashWindowEx(&flash);
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +98,22 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // The close button, Alt+F4 and the taskbar's "Close window" all arrive
+  // here. Until the app itself asked to quit they only minimise.
+  if (message == WM_CLOSE && !quitting_) {
+    ::ShowWindow(hwnd, SW_MINIMIZE);
+    return 0;
+  }
+
+  // Another copy was started with --quit: the app is asked to quit the way
+  // its own Quit does, so that it stops announcing itself first.
+  if (message == QuitRequestMessage() && message != 0) {
+    if (window_channel_) {
+      window_channel_->InvokeMethod("quit", nullptr);
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

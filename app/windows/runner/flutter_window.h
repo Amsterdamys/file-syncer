@@ -2,18 +2,33 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
 #include "win32_window.h"
 
-// A window that does nothing but host a Flutter view.
+// The message by which another copy of the program ("screensync.exe
+// --quit", as the install script starts it) asks this one to quit.
+UINT QuitRequestMessage();
+
+// File Syncer's one window, hosting its Flutter view.
+//
+// Its close button only minimises it: the app receives for as long as it
+// runs, and a closed window would leave an app nobody can find. The way out
+// is the app's own Quit, which comes in over the channel "screensync/window".
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
+
+  // Restores the window if it is minimised and brings it forward. Where
+  // Windows won't take the keyboard from the program in use, the window's
+  // button on the taskbar flashes instead.
+  void BringForward();
 
  protected:
   // Win32Window:
@@ -28,6 +43,14 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // What the app's Dart side asks of its window ("show", "quit"), and how it
+  // is told that another copy asked it to quit.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      window_channel_;
+
+  // Set once the app itself asked to quit: from then on closing closes.
+  bool quitting_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

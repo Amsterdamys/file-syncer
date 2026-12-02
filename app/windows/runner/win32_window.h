@@ -10,6 +10,10 @@
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling
+// The class of File Syncer's window. A second copy of the app finds the
+// first one by it.
+constexpr const wchar_t kWindowClassName[] = L"FILE_SYNCER_WINDOW";
+
 class Win32Window {
  public:
   struct Point {
@@ -38,6 +42,14 @@ class Win32Window {
 
   // Show the current window. Returns true if the window was successfully shown.
   bool Show();
+
+  // How |Show| shows the window: SW_SHOWNORMAL, or SW_SHOWMINNOACTIVE for an
+  // app that was started at login and should stay out of the way.
+  void SetShowCommand(int show_command);
+
+  // The smallest size the user can drag the window's content to, in logical
+  // pixels.
+  void SetMinimumSize(const Size& size);
 
   // Release OS resources associated with window.
   void Destroy();
@@ -91,6 +103,12 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+
+  int show_command_ = SW_SHOWNORMAL;
+
+  // Zero for no limit.
+  unsigned int min_width_ = 0;
+  unsigned int min_height_ = 0;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

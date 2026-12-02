@@ -32,6 +32,23 @@ class ChannelWindow implements WindowControl {
   /// Ends the program when Windows' own part doesn't answer.
   final void Function(int code) end;
 
+  /// Called when Windows asks the app to quit: another copy of the program
+  /// was started with `--quit`, as the install script does before it
+  /// replaces the program.
+  Future<void> Function()? get onQuitAsked => _onQuitAsked;
+  Future<void> Function()? _onQuitAsked;
+
+  set onQuitAsked(Future<void> Function()? handler) {
+    _onQuitAsked = handler;
+    _channel.setMethodCallHandler(
+      handler == null
+          ? null
+          : (call) async {
+              if (call.method == 'quit') await handler();
+            },
+    );
+  }
+
   @override
   Future<void> show() async {
     try {
