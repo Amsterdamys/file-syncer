@@ -27,12 +27,23 @@ Lang langOf(String? choice, List<String> system) {
 
 /// The texts in [lang]. A Windows computer has a table of its own
 /// ([windows]): the sentences that name the Mac and Finder name the PC and
-/// Explorer there.
-Strings stringsOf(Lang lang, {bool windows = false}) => switch (lang) {
-  Lang.en => windows ? _enWindows : en,
-  Lang.ru => windows ? _ruWindows : ru,
-  Lang.sr => windows ? _srWindows : sr,
-};
+/// Explorer there. So has an iPhone or iPad ([apple], "iPhone" or "iPad"):
+/// the sentences that name the phone name it there.
+Strings stringsOf(Lang lang, {bool windows = false, String? apple}) {
+  if (apple != null) {
+    final pad = apple == 'iPad';
+    return switch (lang) {
+      Lang.en => pad ? _enPad : _enIPhone,
+      Lang.ru => pad ? _ruPad : _ruIPhone,
+      Lang.sr => pad ? _srPad : _srIPhone,
+    };
+  }
+  return switch (lang) {
+    Lang.en => windows ? _enWindows : en,
+    Lang.ru => windows ? _ruWindows : ru,
+    Lang.sr => windows ? _srWindows : sr,
+  };
+}
 
 const Strings en = _En();
 const Strings ru = _Ru();
@@ -41,6 +52,13 @@ const Strings sr = _Sr();
 const Strings _enWindows = _En(windows: true);
 const Strings _ruWindows = _Ru(windows: true);
 const Strings _srWindows = _Sr(windows: true);
+
+const Strings _enPad = _En(apple: 'iPad');
+const Strings _ruPad = _Ru(apple: 'iPad');
+const Strings _srPad = _Sr(apple: 'iPad');
+const Strings _enIPhone = _En(apple: 'iPhone');
+const Strings _ruIPhone = _Ru(apple: 'iPhone');
+const Strings _srIPhone = _Sr(apple: 'iPhone');
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -94,10 +112,14 @@ String _slavic(int n, String one, String few, String many) {
 /// The texts of one language. A device's name ([from], [target]) is put in
 /// as it is.
 abstract class Strings {
-  const Strings({this.windows = false});
+  const Strings({this.windows = false, this.apple});
 
   /// Whether these are the texts of a Windows computer.
   final bool windows;
+
+  /// "iPhone" or "iPad" in the texts of one of these; `null` on any other
+  /// device.
+  final String? apple;
 
   Lang get lang;
 
@@ -270,6 +292,18 @@ abstract class Strings {
   String get folderUnusableText;
   String get phoneNote;
 
+  // An iPhone or iPad only.
+
+  /// The two places files to send come from.
+  String get photosAndVideos;
+  String get fromFiles;
+
+  /// Said while picked photos are copied out of the library.
+  String get preparingFiles;
+
+  /// Where received files are: the app's folder as the Files app has it.
+  String get filesFolder;
+
   /// [phoneNote] for a phone that receives in the background.
   String get phoneNoteBackground;
   String get backgroundTitle;
@@ -359,7 +393,7 @@ abstract class Strings {
 }
 
 class _En extends Strings {
-  const _En({super.windows});
+  const _En({super.windows, super.apple});
 
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -431,8 +465,11 @@ class _En extends Strings {
       : "Other devices can't find this Mac. Allow File Syncer under "
             'System Settings › Privacy & Security › Local Network.';
   @override
-  String get phoneNotFindable =>
-      "Other devices can't find this phone. Check that Wi-Fi is on.";
+  String get phoneNotFindable => apple == null
+      ? "Other devices can't find this phone. Check that Wi-Fi is on."
+      : "Other devices can't find this $apple. Check that Wi-Fi is on, "
+            'and allow File Syncer under Settings › Privacy & Security › '
+            'Local Network.';
   @override
   String get notificationsOff =>
       'Notifications are off. Turn them on in System Settings › '
@@ -584,7 +621,16 @@ class _En extends Strings {
   String get allowAccess => 'Allow file access';
   @override
   String get phoneNote =>
-      'This phone receives only while File Syncer is on screen.';
+      'This ${apple ?? 'phone'} receives only while File Syncer is on '
+      'screen.';
+  @override
+  String get photosAndVideos => 'Photos and videos';
+  @override
+  String get fromFiles => 'Files';
+  @override
+  String get preparingFiles => 'Getting the files ready…';
+  @override
+  String get filesFolder => 'Files app › File Syncer';
   @override
   String get phoneNoteBackground =>
       'Android shows a persistent notification while File Syncer is '
@@ -651,7 +697,7 @@ class _En extends Strings {
   @override
   String total(String size) => '$size total';
   @override
-  String get thisPhone => 'This phone';
+  String get thisPhone => 'This ${apple ?? 'phone'}';
   @override
   String get thisComputer => windows ? 'This PC' : 'This Mac';
   @override
@@ -668,8 +714,8 @@ class _En extends Strings {
   String get sixDigitCode => 'Six-digit code';
   @override
   String get changeCodeHelp =>
-      'Your devices will only see this phone if they use the new code '
-      'too.';
+      'Your devices will only see this ${apple ?? 'phone'} if they use '
+      'the new code too.';
   @override
   String get changeCodeHelpDesktop =>
       'Use the same six digits on every device. After you save, '
@@ -702,7 +748,7 @@ class _En extends Strings {
 }
 
 class _Ru extends Strings {
-  const _Ru({super.windows});
+  const _Ru({super.windows, super.apple});
 
   static const _months = [
     'янв', 'фев', 'мар', 'апр', 'мая', 'июн', //
@@ -779,9 +825,12 @@ class _Ru extends Strings {
             '«Системные настройки › Конфиденциальность и безопасность › '
             'Локальная сеть».';
   @override
-  String get phoneNotFindable =>
-      'Другие устройства не видят этот телефон. Проверьте, включён ли '
-      'Wi-Fi.';
+  String get phoneNotFindable => apple == null
+      ? 'Другие устройства не видят этот телефон. Проверьте, включён ли '
+            'Wi-Fi.'
+      : 'Другие устройства не видят этот $apple. Проверьте, включён ли '
+            'Wi-Fi, и разрешите File Syncer в «Настройки › '
+            'Конфиденциальность и безопасность › Локальная сеть».';
   @override
   String get notificationsOff =>
       'Уведомления выключены. Включите их в «Системные настройки › '
@@ -939,8 +988,16 @@ class _Ru extends Strings {
   String get allowAccess => 'Разрешить доступ к файлам';
   @override
   String get phoneNote =>
-      'Телефон принимает файлы, только пока File Syncer открыт на '
-      'экране.';
+      '${apple ?? 'Телефон'} принимает файлы, только пока File Syncer '
+      'открыт на экране.';
+  @override
+  String get photosAndVideos => 'Фото и видео';
+  @override
+  String get fromFiles => 'Файлы';
+  @override
+  String get preparingFiles => 'Подготовка файлов…';
+  @override
+  String get filesFolder => 'Приложение «Файлы» › File Syncer';
   @override
   String get phoneNoteBackground =>
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
@@ -1009,7 +1066,7 @@ class _Ru extends Strings {
   @override
   String total(String size) => 'Всего $size';
   @override
-  String get thisPhone => 'Этот телефон';
+  String get thisPhone => 'Этот ${apple ?? 'телефон'}';
   @override
   String get thisComputer => windows ? 'Этот компьютер' : 'Этот Mac';
   @override
@@ -1026,8 +1083,8 @@ class _Ru extends Strings {
   String get sixDigitCode => 'Шестизначный код';
   @override
   String get changeCodeHelp =>
-      'Другие устройства увидят этот телефон, только если на них '
-      'будет такой же новый код.';
+      'Другие устройства увидят этот ${apple ?? 'телефон'}, только если '
+      'на них будет такой же новый код.';
   @override
   String get changeCodeHelpDesktop =>
       'Введите одинаковые шесть цифр на всех устройствах. После '
@@ -1060,7 +1117,7 @@ class _Ru extends Strings {
 }
 
 class _Sr extends Strings {
-  const _Sr({super.windows});
+  const _Sr({super.windows, super.apple});
 
   static const _months = [
     'jan', 'feb', 'mar', 'apr', 'maj', 'jun', //
@@ -1138,9 +1195,12 @@ class _Sr extends Strings {
             'Sistemska podešavanja › Privatnost i bezbednost › Lokalna '
             'mreža.';
   @override
-  String get phoneNotFindable =>
-      'Drugi uređaji ne vide ovaj telefon. Proverite da li je Wi-Fi '
-      'uključen.';
+  String get phoneNotFindable => apple == null
+      ? 'Drugi uređaji ne vide ovaj telefon. Proverite da li je Wi-Fi '
+            'uključen.'
+      : 'Drugi uređaji ne vide ovaj $apple. Proverite da li je Wi-Fi '
+            'uključen i dozvolite File Syncer u Podešavanja › Privatnost '
+            'i bezbednost › Lokalna mreža.';
   @override
   String get notificationsOff =>
       'Obaveštenja su isključena. Uključite ih u Sistemska podešavanja › '
@@ -1299,8 +1359,16 @@ class _Sr extends Strings {
   String get allowAccess => 'Dozvoli pristup fajlovima';
   @override
   String get phoneNote =>
-      'Telefon prima fajlove samo dok je File Syncer otvoren na '
-      'ekranu.';
+      '${apple ?? 'Telefon'} prima fajlove samo dok je File Syncer otvoren '
+      'na ekranu.';
+  @override
+  String get photosAndVideos => 'Fotografije i video';
+  @override
+  String get fromFiles => 'Fajlovi';
+  @override
+  String get preparingFiles => 'Priprema fajlova…';
+  @override
+  String get filesFolder => 'Aplikacija Files › File Syncer';
   @override
   String get phoneNoteBackground =>
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '
@@ -1367,7 +1435,7 @@ class _Sr extends Strings {
   @override
   String total(String size) => 'Ukupno $size';
   @override
-  String get thisPhone => 'Ovaj telefon';
+  String get thisPhone => 'Ovaj ${apple ?? 'telefon'}';
   @override
   String get thisComputer => windows ? 'Ovaj računar' : 'Ovaj Mac';
   @override
@@ -1384,8 +1452,8 @@ class _Sr extends Strings {
   String get sixDigitCode => 'Šestocifreni kod';
   @override
   String get changeCodeHelp =>
-      'Drugi uređaji će videti ovaj telefon samo ako i na njima '
-      'unesete novi kod.';
+      'Drugi uređaji će videti ovaj ${apple ?? 'telefon'} samo ako i na '
+      'njima unesete novi kod.';
   @override
   String get changeCodeHelpDesktop =>
       'Koristite istih šest cifara na svakom uređaju. Kada sačuvate '

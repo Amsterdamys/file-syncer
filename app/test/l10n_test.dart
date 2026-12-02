@@ -268,6 +268,109 @@ void main() {
     });
   });
 
+  group('on an iPhone or iPad', () {
+    test('the tables of the other devices are what they were', () {
+      expect(stringsOf(Lang.en), same(en));
+      expect(en.apple, isNull);
+      expect(en.thisPhone, 'This phone');
+      expect(
+        en.phoneNotFindable,
+        "Other devices can't find this phone. Check that Wi-Fi is on.",
+      );
+      expect(
+        en.phoneNote,
+        'This phone receives only while File Syncer is on screen.',
+      );
+      expect(en.changeCodeHelp, contains('see this phone'));
+      expect(ru.thisPhone, 'Этот телефон');
+      expect(sr.thisPhone, 'Ovaj telefon');
+    });
+
+    test('every language has a table for each of the two', () {
+      for (final lang in Lang.values) {
+        for (final apple in ['iPad', 'iPhone']) {
+          final s = stringsOf(lang, apple: apple);
+          expect(s.apple, apple);
+          expect(s.windows, isFalse);
+          expect(s.lang, lang);
+          expect(stringsOf(lang, apple: apple), same(s));
+        }
+      }
+    });
+
+    test('in English it names the device and where to allow the network', () {
+      final s = stringsOf(Lang.en, apple: 'iPad');
+      expect(s.thisPhone, 'This iPad');
+      expect(
+        s.phoneNote,
+        'This iPad receives only while File Syncer is on screen.',
+      );
+      expect(
+        s.phoneNotFindable,
+        "Other devices can't find this iPad. Check that Wi-Fi is on, and "
+        'allow File Syncer under Settings › Privacy & Security › Local '
+        'Network.',
+      );
+      expect(
+        s.changeCodeHelp,
+        'Your devices will only see this iPad if they use the new code '
+        'too.',
+      );
+      expect(stringsOf(Lang.en, apple: 'iPhone').thisPhone, 'This iPhone');
+    });
+
+    test('in Russian and Serbian too', () {
+      final r = stringsOf(Lang.ru, apple: 'iPhone');
+      expect(r.thisPhone, 'Этот iPhone');
+      expect(r.phoneNote, startsWith('iPhone принимает файлы'));
+      expect(r.phoneNotFindable, contains('Локальная сеть'));
+      expect(r.changeCodeHelp, contains('этот iPhone'));
+      final z = stringsOf(Lang.sr, apple: 'iPad');
+      expect(z.thisPhone, 'Ovaj iPad');
+      expect(z.phoneNote, startsWith('iPad prima fajlove'));
+      expect(z.phoneNotFindable, contains('Lokalna mreža'));
+      expect(z.changeCodeHelp, contains('ovaj iPad'));
+    });
+
+    test('the four sentences about the device say nothing of a phone', () {
+      for (final lang in Lang.values) {
+        for (final apple in ['iPad', 'iPhone']) {
+          final s = stringsOf(lang, apple: apple);
+          for (final sentence in [
+            s.thisPhone,
+            s.phoneNote,
+            s.phoneNotFindable,
+            s.changeCodeHelp,
+          ]) {
+            expect(sentence, contains(apple), reason: '$lang $apple');
+            for (final word in ['phone', 'телефон', 'elefon']) {
+              expect(
+                sentence.replaceAll('iPhone', ''),
+                isNot(contains(word)),
+                reason: '$lang $apple: $sentence',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('what only these devices show: where files come from and go to', () {
+      expect(en.photosAndVideos, 'Photos and videos');
+      expect(en.fromFiles, 'Files');
+      expect(en.preparingFiles, 'Getting the files ready…');
+      expect(en.filesFolder, 'Files app › File Syncer');
+      expect(ru.photosAndVideos, 'Фото и видео');
+      expect(ru.fromFiles, 'Файлы');
+      expect(ru.preparingFiles, 'Подготовка файлов…');
+      expect(ru.filesFolder, 'Приложение «Файлы» › File Syncer');
+      expect(sr.photosAndVideos, 'Fotografije i video');
+      expect(sr.fromFiles, 'Fajlovi');
+      expect(sr.preparingFiles, 'Priprema fajlova…');
+      expect(sr.filesFolder, 'Aplikacija Files › File Syncer');
+    });
+  });
+
   group('a transfer under way', () {
     const gb = 1000 * 1000 * 1000;
 
@@ -442,6 +545,10 @@ Map<String, String> phrases(Strings s) => {
   'askDetail': s.askDetail('X'),
   'total': s.total('S'),
   'thisPhone': s.thisPhone,
+  'photosAndVideos': s.photosAndVideos,
+  'fromFiles': s.fromFiles,
+  'preparingFiles': s.preparingFiles,
+  'filesFolder': s.filesFolder,
   'thisComputer': s.thisComputer,
   'receivingGroup': s.receivingGroup,
   'general': s.general,

@@ -1028,6 +1028,31 @@ void main() {
     expect(c.listeningPort, isNotNull);
   });
 
+  test('on an iPhone or iPad the words name it: what can\'t find it, and in '
+      'every language', () async {
+    system = ['en'];
+    final c = controller = AppController(
+      apple: 'iPad',
+      store: store,
+      shell: shell,
+      announcer: announcer,
+      secret: 't0k',
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      notFindable: (s) => s.phoneNotFindable,
+      systemLanguages: () => system,
+      log: (_) {},
+    );
+    await c.start();
+    expect(c.strings.apple, 'iPad');
+    expect(c.strings.thisPhone, 'This iPad');
+    announcer.say(false);
+    expect(c.status, contains("can't find this iPad"));
+    expect(c.status, contains('Local Network'));
+    await c.setLanguage('ru');
+    expect(c.strings.thisPhone, 'Этот iPad');
+  });
+
   test('the not-findable text is the one given', () async {
     final c = controller = AppController(
       store: store,

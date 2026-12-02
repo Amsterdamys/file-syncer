@@ -33,6 +33,7 @@ class AppController extends ChangeNotifier {
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
     this.windows = false,
+    this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
   }) : _settings = Settings(folder: store.defaultFolder);
 
@@ -43,6 +44,10 @@ class AppController extends ChangeNotifier {
   /// Whether this is a Windows computer: its words name the PC and
   /// Explorer, and what it saves gets a name Windows can store.
   final bool windows;
+
+  /// "iPhone" or "iPad" on one of these, whose words name it; `null` on
+  /// any other device.
+  final String? apple;
 
   final SettingsStore store;
   final Shell shell;
@@ -120,8 +125,11 @@ class AppController extends ChangeNotifier {
 
   /// The texts of the language the interface is shown in: the one chosen
   /// in the settings, else the system's.
-  Strings get strings =>
-      stringsOf(langOf(settings.language, systemLanguages()), windows: windows);
+  Strings get strings => stringsOf(
+    langOf(settings.language, systemLanguages()),
+    windows: windows,
+    apple: apple,
+  );
 
   /// What this device's requests carry and what it wants to see in the
   /// ones it gets: only a device of the same build with the same code

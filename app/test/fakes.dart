@@ -350,11 +350,13 @@ Future<void> eventually(
 /// An [AppController] that only shows what a test sets and remembers what
 /// the screen asked of it.
 class FakeApp extends AppController {
-  FakeApp({bool windows = false}) : this._(FakeShell(), windows);
+  FakeApp({bool windows = false, String? apple})
+    : this._(FakeShell(), windows, apple);
 
-  FakeApp._(this.fakeShell, bool windows)
+  FakeApp._(this.fakeShell, bool windows, String? apple)
     : super(
         windows: windows,
+        apple: apple,
         store: SettingsStore(
           File('/nowhere/settings.json'),
           defaultFolder: '/Users/me/Documents/phone-screenshots',
