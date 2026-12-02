@@ -3,6 +3,9 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 #
+# Where Flutter is not on the PATH, say where it is:
+#   ... -File tool\install_windows.ps1 -Flutter C:\path\to\flutter\bin\flutter.bat
+#
 # Run it at the computer itself. Over SSH it builds and copies, but it
 # cannot ask a running copy to quit politely and does not start the app:
 # a program started from SSH has no screen, and Windows could not ask its
@@ -10,6 +13,8 @@
 #
 # This file is plain ASCII on purpose: Windows PowerShell 5 reads anything
 # else in the wrong alphabet.
+
+param([string]$Flutter = 'flutter')
 
 $ErrorActionPreference = 'Stop'
 
@@ -29,9 +34,13 @@ if (-not (Test-Path (Join-Path $root 'protocol\lib\token.dart'))) {
         'one would cut this computer off from them.')
 }
 
+if (-not (Get-Command $Flutter -ErrorAction SilentlyContinue)) {
+    throw "Flutter was not found as '$Flutter'. Give its place with -Flutter."
+}
+
 Push-Location $app
 try {
-    & flutter build windows --release
+    & $Flutter build windows --release
     if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 }
 finally {
