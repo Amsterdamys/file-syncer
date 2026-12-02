@@ -16,6 +16,7 @@ void main() {
   late Receiver receiver;
   late FutureOr<bool> Function(Offer offer) answer;
   late List<ReceiverEvent> events;
+  late List<String> logged;
   late Wire wire;
 
   setUp(() async {
@@ -23,6 +24,7 @@ void main() {
     dest = Directory('${tmp.path}/phone-screenshots');
     answer = (_) => true;
     events = [];
+    logged = [];
     receiver = await Receiver.start(
       folder: () => dest,
       token: () => 't0k',
@@ -32,7 +34,7 @@ void main() {
       address: InternetAddress.loopbackIPv4,
       idleTimeout: idle,
       pollTimeout: poll,
-      log: (_) {},
+      log: logged.add,
     );
     receiver.events.listen(events.add);
     wire = Wire(receiver.port);
@@ -133,6 +135,33 @@ void main() {
       200,
       'saved',
     ));
+  });
+
+  test('a transfer that stalled has its connection closed, and it is '
+      'written down as stalled, not as an error of the disk', () async {
+    final id = (await wire.offer(1, 1000)).$2!['id'] as String;
+    final socket = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      receiver.port,
+    );
+    addTearDown(socket.destroy);
+    final closed = Completer<void>();
+    socket.listen((_) {}, onError: (Object _) {}, onDone: closed.complete);
+    socket.write(
+      'PUT /upload/stuck.jpg HTTP/1.1\r\n'
+      'Host: 127.0.0.1\r\n'
+      'Authorization: Bearer t0k\r\n'
+      'x-offer: $id\r\n'
+      'Content-Length: 1000\r\n'
+      '\r\n',
+    );
+    socket.add(List.filled(500, 7));
+    await socket.flush();
+    await closed.future.timeout(const Duration(seconds: 2));
+    await eventually(() => logged.any((l) => l.contains('/upload/stuck.jpg')));
+    final line = logged.lastWhere((l) => l.contains('/upload/stuck.jpg'));
+    expect(line, contains('stalled'));
+    expect(line, isNot(contains('File closed')));
   });
 
   test('a slow but moving transfer is not dropped', () async {

@@ -281,12 +281,22 @@ account and key stay out of this repository.
   `request.abort()` ends the wait at once; the stop signal therefore
   calls it, and the errors that follow are read as "cancelled" when the
   signal is set.
-- **A file that is arriving cannot be stopped from outside by cancelling
-  the request.** The receiver feeds the request's body through a stream
-  of its own and puts an error into it; the write then ends like any
-  broken upload and the half file is deleted in one place. The answer
-  closes the connection (`persistentConnection = false`), or the server
-  would politely read the gigabytes that are still coming.
+- **A file that is arriving is stopped by putting an error into its
+  stream.** The receiver feeds the request's body through a stream of its
+  own; an error put into it ends the write like any broken upload, and
+  the half file is deleted in one place.
+- **Ending the reading of a request drops its connection, and no answer
+  gets out.** When the write to disk stops listening (stopped, stalled),
+  Dart's server destroys the connection at once. The `408` and `409`
+  written afterwards reach nobody; tests that read the raw socket showed
+  it. That suits the sender (its upload fails at once instead of waiting
+  out its 10 seconds), but nothing may be built on such an answer.
+- **`await sink.close()` in a `finally` after a failed `addStream` throws
+  "File closed" and replaces the real error.** The failure has closed the
+  file already. For as long as the app existed, every broken upload was
+  logged as `500 FileSystemException: File closed`, which reads like a
+  bad disk. Found on the emulator's log on 2026-12-02; the close after a
+  failure now swallows its own error.
 - **Loopback is too fast for "in the middle".** The app's code moves
   about 230 MB a second on one Mac, so a timer cannot hit a transfer half
   way. The tests cancel from inside the progress callback, at a byte

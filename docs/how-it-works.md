@@ -199,7 +199,14 @@ shows it, and writes nothing.
 
 Other answers: `404` for an unknown path (checked before the token), `401`
 for a missing, wrong or doubled `Authorization` header, `400` for a
-malformed path, name, body or size, `408` for a transfer that stalled.
+malformed path, name, body or size.
+
+An upload that stalls (no bytes for 10 seconds) or is stopped on the
+receiving device **gets no answer: its connection is closed**, and the
+half file is deleted. The receiver's code prepares a `408` or `409` for
+it, but ending the reading of a request makes Dart's server drop the
+connection first. The sender therefore reads a broken upload as "lost",
+and asks how the request stands to learn more (below).
 
 ### Stopping a transfer
 
@@ -212,10 +219,10 @@ older build still understands a newer one.
   that arrived whole. While the other device is still asking its user,
   `done` alone takes the request back and the question there closes.
 - **Stopped on the receiving device** (`Receiver.cancel()`). The request
-  goes to `declined`, the upload that is arriving is answered
-  `409 no offer` and its connection closed, and the half file is deleted.
-  The request then stays `declined` for the usual 5 seconds so that the
-  sender can hear it. The sender, whose upload broke off, asks
+  goes to `declined`, the connection of the upload that is arriving is
+  closed at once, and the half file is deleted. An upload that starts
+  after that is answered `409 no offer`. The request stays `declined` for
+  the usual 5 seconds so that the sender can hear it. The sender, whose upload broke off, asks
   `GET /offer/<id>` once: `declined` means "stopped there", anything else
   is a lost connection. A sender with an older build does not ask and
   says that the connection was lost.

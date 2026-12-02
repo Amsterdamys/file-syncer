@@ -13,6 +13,7 @@ void main() {
   late Directory dest;
   late Receiver receiver;
   late List<ReceiverEvent> events;
+  late List<String> logged;
   late Wire wire;
 
   Future<Receiver> start({
@@ -28,7 +29,7 @@ void main() {
       address: InternetAddress.loopbackIPv4,
       progressEvery: progressEvery,
       pollTimeout: pollTimeout,
-      log: (_) {},
+      log: logged.add,
     );
     r.events.listen(events.add);
     return r;
@@ -38,6 +39,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('receiver_progress_test');
     dest = Directory('${tmp.path}/in');
     events = [];
+    logged = [];
     receiver = await start();
     wire = Wire(receiver.port);
   });
@@ -155,6 +157,37 @@ void main() {
       final finished = events.whereType<BatchFinished>().single;
       expect(finished.id, id);
       expect(finished.names, ['a.bin']);
+    });
+
+    test('the connection of the upload that was cut off is closed at '
+        'once, so that the sender does not wait, and it is written down as '
+        'stopped here, not as an error', () async {
+      final id = (await wire.offer(1, 1000)).$2!['id'] as String;
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+      );
+      addTearDown(socket.destroy);
+      final closed = Completer<void>();
+      socket.listen((_) {}, onError: (Object _) {}, onDone: closed.complete);
+      socket.write(
+        'PUT /upload/a.bin HTTP/1.1\r\n'
+        'host: 127.0.0.1\r\n'
+        'authorization: Bearer t0k\r\n'
+        'x-offer: $id\r\n'
+        'content-length: 1000\r\n\r\n',
+      );
+      socket.add(List.filled(400, 2));
+      await socket.flush();
+      await eventually(() => inFolder().isNotEmpty);
+
+      receiver.cancel();
+
+      await closed.future.timeout(const Duration(seconds: 2));
+      await eventually(() => logged.any((l) => l.contains('/upload/a.bin')));
+      final line = logged.lastWhere((l) => l.contains('/upload/a.bin'));
+      expect(line, contains('stopped here'));
+      expect(line, isNot(contains('File closed')));
     });
 
     test('the sender that asks is told "declined", gets no more files in, '

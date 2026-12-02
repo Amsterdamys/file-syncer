@@ -584,10 +584,16 @@ class Receiver {
       open.stops.add(stop);
       try {
         await sink.addStream(pieces.stream);
+      } catch (_) {
+        // What broke the stream has closed the file already, and closing
+        // it again fails with "File closed". That must not take the place
+        // of what really happened: stopped here, stalled, connection lost.
+        await sink.close().then((_) {}, onError: (Object _) {});
+        rethrow;
       } finally {
         open.stops.remove(stop);
-        await sink.close();
       }
+      await sink.close();
       final received = part.lengthSync();
       if (received != expected) {
         part.deleteSync();
@@ -620,7 +626,10 @@ class Receiver {
             : '500 $e: $where',
       );
       try {
-        // The rest of the body will never be read: drop the connection.
+        // An upload that broke off in the middle has lost its connection
+        // with its stream, and this answer reaches nobody: the sender sees
+        // the connection close and asks how the request stands. The answer
+        // is for what fails with the connection whole.
         request.response.persistentConnection = false;
         await _reply(
           request,
