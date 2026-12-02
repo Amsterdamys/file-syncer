@@ -1,7 +1,7 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-01. Remove an entry when it is done or checked; add one when you
+2026-12-02. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
 ## The redesign: installed, hardly tried on the real devices
@@ -97,12 +97,26 @@ Known and left:
 - Each group of the Mac's settings is 1 pt taller per dividing line than
   in the design, and its heading 1 pt taller.
 
-## Progress and Cancel: seen on the emulator, not on the real devices
+## Progress and Cancel: installed, no transfer seen on the real devices
 
 Built on 2026-12-02 on the branch `redesign`: a bar, megabytes of the
 total, speed and time left on both devices; Cancel on both devices; the
-Mac kept awake during a transfer. **The owner's Mac and phones still
-have the build from before;** none of them has run this.
+Mac kept awake during a transfer.
+
+**Installed the same day on the owner's Mac (`tool/install_mac.sh`) and
+HONOR phone (`adb install -r`, over wireless debugging).** Seen there:
+both started (the phone's app was opened from the Mac with `adb`), both
+listen and announce the same code tag, each answers a status request made
+with the Mac's code and refuses one made with a wrong code, and the
+phone's log shows no crash. **No file has travelled between them in this
+build yet,** so nothing of the bar, the numbers, Cancel or the Mac staying
+awake has been seen on them. The Xiaomi phone still has the build of
+before 2026-12-01.
+
+With the phone's screen off for a few minutes the app's process and
+service were alive and it did not answer a request at all; with the
+screen woken it answered at once. That is the HONOR freeze under "The
+phone in the background", unchanged.
 
 Seen on the Android emulator (Android 15, release build, the sample
 code), with the app's own sending code run from the Mac's terminal as
@@ -128,7 +142,8 @@ What nobody has seen:
 
 - **The phone app as the sending side**: its bar and its Cancel while a
   file goes out. The emulator cannot find a computer to send to.
-- **The Mac app with any of this.** It was not built or started.
+- **The Mac app with any of this.** It is installed and running; nobody
+  has watched a transfer in its window.
 - Any of it on a real phone, and over real Wi-Fi: whether the speed and
   the time left are believable there. (The 245 MB/s above is one
   computer talking to itself.)
