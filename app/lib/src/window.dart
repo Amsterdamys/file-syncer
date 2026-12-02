@@ -79,7 +79,6 @@ class DesktopWindow extends StatelessWidget {
             return CodeSetup(app: app, onDone: _codeChosen);
           }
           final canSend = send.target != null && !send.running;
-          final state = statusOf(app, send);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -204,12 +203,7 @@ class DesktopWindow extends StatelessWidget {
                   ),
                 ),
               ),
-              StatusView(
-                line: state.line,
-                tone: state.tone,
-                label: s.transferStatus,
-                warning: app.hint,
-              ),
+              statusView(app, send, warning: app.hint),
             ],
           );
         },

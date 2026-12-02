@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/parts.dart';
@@ -391,6 +392,149 @@ void main() {
       expect(node.label, contains('Transfer status'));
       expect(node.label, contains('Sent 3 to Pixel 8.'));
       handle.dispose();
+    });
+
+    group('with a transfer under way', () {
+      const detail = '42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left';
+
+      Widget view({
+        required bool phone,
+        double? fraction = 0.42,
+        String? detail = detail,
+        VoidCallback? onCancel,
+        String line = 'Sending 1 of 1…',
+        Tone tone = Tone.sending,
+        double? width,
+      }) => on(
+        phone: phone,
+        width: width,
+        child: StatusView(
+          line: line,
+          tone: tone,
+          label: 'Transfer status',
+          fraction: fraction,
+          detail: detail,
+          onCancel: onCancel,
+          cancelLabel: 'Cancel',
+        ),
+      );
+
+      for (final phone in [true, false]) {
+        final where = phone ? 'a phone' : 'a computer';
+
+        testWidgets('on $where: a bar as far as the transfer is, and under '
+            'it how much, how fast and how long', (tester) async {
+          await tester.pumpWidget(view(phone: phone));
+          final bar = tester.getRect(find.byType(TransferBar));
+          final filled = tester.getRect(
+            find.byKey(const ValueKey('transfer-bar-fill')),
+          );
+          expect(filled.left, bar.left);
+          expect(filled.width / bar.width, closeTo(0.42, 0.005));
+          expect(bar.height, lessThanOrEqualTo(6));
+          expect(find.text(detail), findsOneWidget);
+          final line = tester.getRect(find.text('Sending 1 of 1…'));
+          expect(bar.top, greaterThanOrEqualTo(line.bottom));
+          expect(
+            tester.getRect(find.text(detail)).top,
+            greaterThanOrEqualTo(bar.bottom),
+          );
+        });
+
+        testWidgets('on $where: nothing of it without a transfer', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            view(
+              phone: phone,
+              fraction: null,
+              detail: null,
+              line: 'Ready.',
+              tone: Tone.ready,
+            ),
+          );
+          expect(find.byType(TransferBar), findsNothing);
+          expect(find.text('Cancel'), findsNothing);
+        });
+
+        testWidgets('on $where: Cancel stands beside the status and stops '
+            'the transfer; also before there is anything to measure', (
+          tester,
+        ) async {
+          var cancelled = 0;
+          await tester.pumpWidget(
+            view(
+              phone: phone,
+              fraction: null,
+              detail: null,
+              line: 'Looking for Pixel 8…',
+              onCancel: () => cancelled++,
+            ),
+          );
+          expect(find.byType(TransferBar), findsNothing);
+          final line = tester.getRect(find.text('Looking for Pixel 8…'));
+          final button = tester.getRect(find.text('Cancel'));
+          expect(button.left, greaterThanOrEqualTo(line.right));
+          await tester.tap(find.text('Cancel'));
+          expect(cancelled, 1);
+        });
+
+        testWidgets('on $where: a bar that is full or empty stays inside '
+            'its track', (tester) async {
+          for (final fraction in [0.0, 1.0]) {
+            await tester.pumpWidget(view(phone: phone, fraction: fraction));
+            final bar = tester.getRect(find.byType(TransferBar));
+            final filled = tester.getRect(
+              find.byKey(const ValueKey('transfer-bar-fill')),
+            );
+            expect(filled.width, closeTo(bar.width * fraction, 0.5));
+            expect(tester.takeException(), isNull);
+          }
+        });
+      }
+
+      testWidgets('Cancel can be reached by someone who cannot see it, and '
+          'the numbers that change four times a second are not read out '
+          'each time', (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(view(phone: true, onCancel: () {}));
+        expect(find.bySemanticsLabel('Cancel'), findsOneWidget);
+        final node = tester.getSemantics(find.byType(StatusView));
+        expect(node.flagsCollection.isLiveRegion, isTrue);
+        expect(node.label, contains('Sending 1 of 1…'));
+        expect(node.label, isNot(contains('42%')));
+        handle.dispose();
+      });
+
+      testWidgets('on a narrow phone the long Russian line wraps and Cancel '
+          'stays whole', (tester) async {
+        size(tester, const Size(320, 680));
+        await tester.pumpWidget(
+          on(
+            phone: true,
+            child: StatusView(
+              line: 'Отправка 1 из 1…',
+              tone: Tone.sending,
+              label: 'Статус передачи',
+              fraction: 0.42,
+              detail:
+                  '42% · 4,2 ГБ из 10,0 ГБ · 31,0 МБ/с · осталось около '
+                  '1 ч 20 мин',
+              onCancel: () {},
+              cancelLabel: 'Отмена',
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final cancel = tester.renderObject<RenderParagraph>(
+          find.text('Отмена'),
+        );
+        expect(cancel.didExceedMaxLines, isFalse);
+        expect(
+          tester.getRect(find.text('Отмена')).right,
+          lessThanOrEqualTo(320),
+        );
+      });
     });
 
     testWidgets('the longest sentence wraps', (tester) async {

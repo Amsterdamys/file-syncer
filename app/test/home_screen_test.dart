@@ -13,6 +13,7 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/text.dart';
+import 'package:screensync/src/transfer.dart';
 
 import 'fakes.dart';
 
@@ -369,5 +370,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Send file'), findsOneWidget);
     expect(send.calls, contains('search'));
+  });
+
+  group('a transfer under way', () {
+    const far = Transfer(
+      done: 4200000000,
+      total: 10000000000,
+      speed: 31000000,
+      left: Duration(minutes: 3, seconds: 10),
+    );
+
+    testWidgets('while a send runs it shows how far it is, and Cancel stops '
+        'the send', (tester) async {
+      await pump(tester);
+      expect(find.text('Cancel'), findsNothing);
+      expect(status(tester).fraction, isNull);
+
+      send.shownProgress = far;
+      send.set(running: true, sending: 'Sending 1 of 1…');
+      await tester.pump();
+      expect(status(tester).fraction, 0.42);
+      expect(
+        find.text('42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancel'));
+      expect(app.calls, isNot(contains('cancelReceiving')));
+    });
+
+    testWidgets('a send can be stopped before there is anything to '
+        'measure', (tester) async {
+      await pump(tester);
+      send.set(running: true, sending: 'Looking for MacBook Pro…');
+      await tester.pump();
+      expect(status(tester).fraction, isNull);
+      expect(status(tester).detail, isNull);
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancel'));
+    });
+
+    testWidgets('while files arrive it shows how far they are, and Cancel '
+        'stops them', (tester) async {
+      await pump(tester);
+      app.arriving = const Transfer(done: 1000000000, total: 4000000000);
+      app.set(receiving: 'Receiving file 1 of 2…');
+      await tester.pump();
+      expect(status(tester).fraction, 0.25);
+      expect(find.text('25% · 1.0 GB of 4.0 GB'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      expect(app.calls, contains('cancelReceiving'));
+      expect(send.calls, isNot(contains('cancel')));
+    });
+
+    testWidgets('when it is over the bar and Cancel are gone', (tester) async {
+      await pump(tester);
+      send.shownProgress = far;
+      send.set(running: true, sending: 'Sending 1 of 1…');
+      await tester.pump();
+      send.shownProgress = null;
+      send.set(
+        running: false,
+        lastSent: ('Cancelled. Nothing was sent.', DateTime(2026, 12, 2, 10)),
+        lastSentOk: false,
+      );
+      await tester.pump();
+      expect(find.text('Cancelled. Nothing was sent.'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      expect(find.byType(TransferBar), findsNothing);
+    });
+
+    testWidgets('in Russian: the numbers and the button', (tester) async {
+      app.current = app.current.copyWith(language: 'ru');
+      await pump(tester);
+      app.arriving = const Transfer(done: 1000000000, total: 4000000000);
+      app.set(receiving: app.strings.receiving(1, 2));
+      await tester.pump();
+      expect(find.text('25% · 1,0 ГБ из 4,0 ГБ'), findsOneWidget);
+      expect(find.text('Отмена'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

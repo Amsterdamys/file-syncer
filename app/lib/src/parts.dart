@@ -340,6 +340,45 @@ class ActionTile extends StatelessWidget {
 /// How things stand, with a sign for the kind of news: at the bottom of
 /// the phone's screen under a small heading ([label]), and as the foot of a
 /// computer's window, where a [warning] can stand under it.
+/// How far a transfer is, as a thin bar: [fraction] of it, from 0 to 1, is
+/// filled.
+class TransferBar extends StatelessWidget {
+  const TransferBar({super.key, required this.fraction, required this.color});
+
+  final double fraction;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final height = Device.phoneOf(context) ? 4.0 : 3.0;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height),
+      child: Container(
+        height: height,
+        color: p.line,
+        alignment: AlignmentDirectional.centerStart,
+        child: FractionallySizedBox(
+          widthFactor: fraction.clamp(0, 1).toDouble(),
+          heightFactor: 1,
+          child: ColoredBox(
+            key: const ValueKey('transfer-bar-fill'),
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The status of the device: a sign, the [line] and, on a computer, a
+/// [warning] under it.
+///
+/// While files are on their way it also shows how far they are: a bar
+/// filled to [fraction] and under it the [detail] (how much, how fast, how
+/// long). With [onCancel], a button named [cancelLabel] stands beside the
+/// line; it is there from the first moment of a transfer, also before
+/// there is anything to measure.
 class StatusView extends StatelessWidget {
   const StatusView({
     super.key,
@@ -347,12 +386,20 @@ class StatusView extends StatelessWidget {
     required this.tone,
     required this.label,
     this.warning,
-  });
+    this.fraction,
+    this.detail,
+    this.onCancel,
+    this.cancelLabel,
+  }) : assert(onCancel == null || cancelLabel != null);
 
   final String line;
   final Tone tone;
   final String label;
   final String? warning;
+  final double? fraction;
+  final String? detail;
+  final VoidCallback? onCancel;
+  final String? cancelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +418,35 @@ class StatusView extends StatelessWidget {
       Tone.done => Symbol.check,
       Tone.ready => phone ? Symbol.check : Symbol.wifi,
     };
+    // The line is read out through the label of the whole; the numbers
+    // under it change several times a second, so they are a thing of their
+    // own that is read only when someone goes to it.
+    Widget unread(Widget child) => ExcludeSemantics(child: child);
+    final cancel = onCancel == null
+        ? null
+        : AppButton(
+            label: cancelLabel!,
+            kind: AppButtonKind.link,
+            compact: true,
+            onPressed: onCancel,
+          );
+    final bar = fraction == null
+        ? null
+        : TransferBar(fraction: fraction!, color: color);
+    final numbers = detail == null
+        ? null
+        : Semantics(
+            container: true,
+            child: Text(
+              detail!,
+              style: TextStyle(
+                fontSize: phone ? 12 : 11,
+                height: 1.4,
+                color: p.muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          );
     final Widget view;
     if (phone) {
       view = Container(
@@ -381,29 +457,55 @@ class StatusView extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tone == Tone.sending || tone == Tone.receiving
-                    ? p.tint
-                    : p.wash(color),
+            unread(
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: tone == Tone.sending || tone == Tone.receiving
+                      ? p.tint
+                      : p.wash(color),
+                ),
+                child: SymbolIcon(sign, size: 16, color: color),
               ),
-              child: SymbolIcon(sign, size: 16, color: color),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Kicker(label, size: 9),
-                  const SizedBox(height: 3),
-                  Text(
-                    line,
-                    style: TextStyle(fontSize: 14, height: 1.45, color: p.ink),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: unread(
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Kicker(label, size: 9),
+                              const SizedBox(height: 3),
+                              Text(
+                                line,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  height: 1.45,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (cancel != null) ...[
+                        const SizedBox(width: 12),
+                        cancel,
+                      ],
+                    ],
                   ),
+                  if (bar != null) ...[const SizedBox(height: 8), bar],
+                  if (numbers != null) ...[const SizedBox(height: 6), numbers],
                 ],
               ),
             ),
@@ -411,25 +513,41 @@ class StatusView extends StatelessWidget {
         ),
       );
     } else {
-      Widget row(Symbol sign, double size, Color signColor, String text) => Row(
+      Widget row(
+        Symbol sign,
+        double size,
+        Color signColor,
+        String text, {
+        Widget? end,
+      }) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: SymbolIcon(sign, size: size, color: signColor),
+          unread(
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: SymbolIcon(sign, size: size, color: signColor),
+            ),
           ),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.45,
-                color: identical(text, warning) ? p.danger : p.ink,
+            child: unread(
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: identical(text, warning) ? p.danger : p.ink,
+                ),
               ),
             ),
           ),
+          if (end != null) ...[const SizedBox(width: 12), end],
         ],
+      );
+      // Under the line, in step with its words: past the sign.
+      Widget under(Widget child, double gap) => Padding(
+        padding: EdgeInsets.only(left: 25, top: gap),
+        child: child,
       );
       view = Container(
         width: double.infinity,
@@ -440,8 +558,11 @@ class StatusView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 23, vertical: 11),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            row(sign, 16, color, line),
+            row(sign, 16, color, line, end: cancel),
+            if (bar != null) under(bar, 7),
+            if (numbers != null) under(numbers, 5),
             if (warning case final warning?) ...[
               const SizedBox(height: 6),
               row(Symbol.bell, 14, p.danger, warning),
@@ -454,7 +575,7 @@ class StatusView extends StatelessWidget {
       container: true,
       liveRegion: true,
       label: [label, line, ?warning].join('. '),
-      child: ExcludeSemantics(child: view),
+      child: view,
     );
   }
 }

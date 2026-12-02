@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/text.dart';
+import 'package:screensync/src/transfer.dart';
 
 void main() {
   group('statusLine', () {
@@ -74,6 +75,54 @@ void main() {
         statusLine(s: en, now: now, received: ('text from Phone', earlier)),
         'Last received: text from Phone, today at 14:09.',
       );
+    });
+  });
+
+  group('how far a transfer is, in the status', () {
+    const out = Transfer(done: 1, total: 4);
+    const inward = Transfer(done: 3, total: 4);
+    final now = DateTime(2026, 12, 2, 10);
+
+    test('a send that runs brings its own', () {
+      final state = status(
+        s: en,
+        now: now,
+        sending: 'Sending 1 of 2…',
+        sendingProgress: out,
+        receivingProgress: inward,
+      );
+      expect(state.tone, Tone.sending);
+      expect(state.progress, same(out));
+    });
+
+    test('files that arrive bring theirs', () {
+      final state = status(
+        s: en,
+        now: now,
+        receiving: 'Receiving file 1 of 2…',
+        receivingProgress: inward,
+      );
+      expect(state.tone, Tone.receiving);
+      expect(state.progress, same(inward));
+    });
+
+    test('a problem is said alone, and so is everything that is over', () {
+      expect(
+        status(
+          s: en,
+          now: now,
+          problem: 'Port 8765 is in use.',
+          sending: 'Sending 1 of 2…',
+          sendingProgress: out,
+        ).progress,
+        isNull,
+      );
+      expect(
+        status(s: en, now: now, sendingProgress: out).progress,
+        isNull,
+        reason: 'no send runs',
+      );
+      expect(status(s: en, now: now).progress, isNull);
     });
   });
 }

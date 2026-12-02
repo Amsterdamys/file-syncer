@@ -173,7 +173,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final send = widget.send;
     final canSend = send.target != null && !send.running;
     final wide = MediaQuery.sizeOf(context).width >= 580;
-    final state = statusOf(widget.app, send);
     final target = SendToButton(send: send);
     final actions = Column(
       mainAxisSize: MainAxisSize.min,
@@ -213,11 +212,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         Padding(
           padding: EdgeInsets.only(top: wide ? 10 : 14),
-          child: StatusView(
-            line: state.line,
-            tone: state.tone,
-            label: s.transferStatus,
-          ),
+          child: statusView(widget.app, send),
         ),
       ],
     );

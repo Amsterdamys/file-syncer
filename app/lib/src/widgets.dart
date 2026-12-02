@@ -20,11 +20,39 @@ Status statusOf(AppController app, SendController send) => status(
   problem: app.problem,
   sending: send.sending,
   receiving: app.receiving,
+  sendingProgress: send.progress,
+  receivingProgress: app.receivingProgress,
   sent: send.lastSent,
   sentOk: send.lastSentOk,
   received: app.lastReceived,
   hasTarget: send.target != null,
 );
+
+/// The status of the device as both kinds of device show it, with what a
+/// transfer under way adds: how far it is, and the Cancel that stops what
+/// the line is about: the send that runs, or the files that arrive.
+StatusView statusView(
+  AppController app,
+  SendController send, {
+  String? warning,
+}) {
+  final s = app.strings;
+  final state = statusOf(app, send);
+  return StatusView(
+    line: state.line,
+    tone: state.tone,
+    label: s.transferStatus,
+    warning: warning,
+    fraction: state.progress?.fraction,
+    detail: state.progress?.line(s),
+    onCancel: switch (state.tone) {
+      Tone.sending when send.canCancel => send.cancel,
+      Tone.receiving when app.canCancelReceiving => app.cancelReceiving,
+      _ => null,
+    },
+    cancelLabel: s.cancel,
+  );
+}
 
 /// How a field to type into looks: on a phone and on a computer.
 InputDecoration fieldDecoration(BuildContext context, {String? hint}) {

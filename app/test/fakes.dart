@@ -12,6 +12,7 @@ import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 /// Records what the app asks of macOS and lets a test play the user.
@@ -395,6 +396,18 @@ class FakeApp extends AppController {
   @override
   String? get hint => note;
 
+  /// How far the arriving files are, when a test says they are arriving.
+  Transfer? arriving;
+
+  @override
+  Transfer? get receivingProgress => arriving;
+
+  @override
+  bool get canCancelReceiving => receivingLine != null;
+
+  @override
+  void cancelReceiving() => calls.add('cancelReceiving');
+
   /// Changes what the controller reports and tells the screen.
   void set({
     String? problem,
@@ -545,6 +558,18 @@ class FakeSend extends SendController {
 
   @override
   (String, DateTime)? get lastSent => last;
+
+  /// How far the send is, when a test says one runs.
+  Transfer? shownProgress;
+
+  @override
+  Transfer? get progress => shownProgress;
+
+  @override
+  bool get canCancel => busySending;
+
+  @override
+  void cancel() => calls.add('cancel');
 
   /// Whether the last send went through.
   bool ok = true;
