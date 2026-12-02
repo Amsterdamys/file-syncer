@@ -66,6 +66,61 @@ void main() {
     });
   });
 
+  group('a device that gives the app one folder and stops it off screen (an '
+      'iPhone, an iPad)', () {
+    const folder = '/var/mobile/Containers/Data/Application/NOW/Documents';
+    late SettingsStore own;
+
+    setUp(() {
+      own = SettingsStore(
+        store.file,
+        defaultFolder: folder,
+        defaultName: () async => 'iPad',
+        newId: () => 'id${++made}',
+        fixedFolder: true,
+        canBackground: false,
+      );
+    });
+
+    Future<void> write(Map<String, Object?> values) async {
+      await own.file.parent.create(recursive: true);
+      await own.file.writeAsString(jsonEncode(values));
+    }
+
+    test('the folder is the one of this start, whatever the file says: the '
+        'system moves it between installs', () async {
+      await write({
+        'id': 'a1b2c3d4',
+        'name': 'iPad',
+        'code': '483920',
+        'folder': '/var/mobile/Containers/Data/Application/THEN/Documents',
+      });
+      expect((await own.load()).folder, folder);
+    });
+
+    test('it never receives in the background: not at first, and not when '
+        'the file says so', () async {
+      expect((await own.load()).background, isFalse);
+      await write({
+        'id': 'a1b2c3d4',
+        'name': 'iPad',
+        'code': '483920',
+        'background': true,
+      });
+      expect((await own.load()).background, isFalse);
+    });
+
+    test('everything else is kept as on any device', () async {
+      final first = await own.load();
+      await own.save(first.copyWith(name: 'Kitchen iPad', askFirst: true));
+      final again = await own.load();
+      expect(again.name, 'Kitchen iPad');
+      expect(again.askFirst, isTrue);
+      expect(again.id, first.id);
+      expect(again.code, first.code);
+    });
+  });
+
   test('showOnReceive is saved and loaded', () async {
     await store.save(const Settings(folder: '/x', showOnReceive: true));
     expect((await store.load()).showOnReceive, isTrue);

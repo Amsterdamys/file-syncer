@@ -136,6 +136,8 @@ class SettingsStore {
     this.newCode = _newCode,
     this.oldCode,
     this.defaultShowOnReceive = false,
+    this.fixedFolder = false,
+    this.canBackground = true,
   });
 
   final File file;
@@ -145,6 +147,15 @@ class SettingsStore {
   /// its folder. A Mac and a phone say it with a notification; a Windows
   /// PC has none, so there the folder is opened.
   final bool defaultShowOnReceive;
+
+  /// Whether received files always go to [defaultFolder], whatever was
+  /// saved: an iPhone or iPad gives the app one folder of its own, whose
+  /// path is another one after every install.
+  final bool fixedFolder;
+
+  /// Whether the device can receive while the app is not on screen. One
+  /// that can't (an iPhone, an iPad) never has `background` on.
+  final bool canBackground;
 
   /// The system's own name for this device, used until the user sets one.
   final Future<String> Function() defaultName;
@@ -196,7 +207,9 @@ class SettingsStore {
     final settings = Settings(
       id: hasId ? id : newId(),
       name: hasName ? cleanName(name, fallback: kUnnamed) : await _systemName(),
-      folder: folder is String && folder.isNotEmpty ? folder : defaultFolder,
+      folder: !fixedFolder && folder is String && folder.isNotEmpty
+          ? folder
+          : defaultFolder,
       askFirst: askFirst is bool ? askFirst : false,
       startAtLogin: startAtLogin is bool ? startAtLogin : true,
       showOnReceive: showOnReceive is bool
@@ -204,7 +217,7 @@ class SettingsStore {
           : defaultShowOnReceive,
       target: SavedDevice.fromJson(map['target']),
       language: language is String && language.isNotEmpty ? language : null,
-      background: background is bool ? background : true,
+      background: canBackground && (background is bool ? background : true),
       code: savedCode ?? adopted ?? newCode(),
       codeChosen: savedCode != null
           ? (codeChosen is bool ? codeChosen : true)
