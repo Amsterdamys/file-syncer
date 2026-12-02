@@ -4,7 +4,8 @@ Sends files and text between your own devices over Wi-Fi. No internet, no
 account, no cloud: the devices find each other on the same Wi-Fi and talk
 directly.
 
-Today there is an Android phone app and a Mac app. A Windows app is planned.
+Today there is an Android phone app, a Mac app and a first Windows app
+(tried on one Windows 10 PC so far).
 
 <p>
   <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
@@ -101,6 +102,33 @@ Open File Syncer on the phone:
 The Mac now appears under **Send to** on the phone, and the phone on the
 Mac. With only one other device around, it is chosen for you.
 
+### 4. A Windows PC
+
+The Windows app is new: it was built and tried on one Windows 10 PC.
+
+The PC needs git and Flutter set up for Windows (`flutter doctor` asks for
+Visual Studio's C++ build tools). Get the code there as in step 1. Then
+copy the file `protocol/lib/token.dart` from the Mac into the same place
+on the PC, by hand: it is not in git, on purpose, and without it the PC's
+build cannot talk to your other devices. Then, in the project's folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
+```
+
+It builds the app, puts it into your own programs folder, adds **File
+Syncer** to the Start menu and starts it. No administrator rights are
+needed.
+
+- **Windows asks whether File Syncer may be reached from the network.**
+  Choose **Allow access**, with the box for the kind of network your
+  Wi-Fi is ticked: Windows calls many home networks "Public". If the
+  question was closed without Allow, the other devices still list the PC
+  but can send nothing to it. Then allow File Syncer under Windows
+  Security → Firewall & network protection → Allow an app through
+  firewall.
+- Choose **I have a code** and type your six digits.
+
 ### Updating
 
 Run the same commands again. On the phone always use `adb install -r`.
@@ -179,6 +207,24 @@ People who want to send to each other use the same code.
   rm -rf ~/Library/Application\ Support/dev.screensync.mac
   rm -f ~/Library/Logs/screensync.log
   ```
+
+## Windows
+
+- **The window** is the Mac's, with **This PC** and **Show in Explorer**.
+  The question about incoming files and a received text appear inside
+  the window. There are no Windows notifications and no tray icon.
+- **In the background:** closing the window minimises it to the taskbar
+  and the app keeps running. **Quit** is the last row of the window.
+  Starting File Syncer a second time brings the running window back.
+- **Received files** go to the folder shown in the window; at first that
+  is `Downloads\File Syncer`. A name that Windows cannot store is
+  changed: `a:b?.txt` is saved as `a_b_.txt`.
+- **The PC is not kept awake** while files travel; the Mac is.
+- **Log:** `%LOCALAPPDATA%\File Syncer\file-syncer.log`
+- **Uninstall:** turn **Start at login** off, click **Quit**, then delete
+  the folders `%LOCALAPPDATA%\Programs\File Syncer`,
+  `%LOCALAPPDATA%\File Syncer` and `%APPDATA%\File Syncer`, and **File
+  Syncer** in the Start menu.
 
 ## Phone
 
@@ -267,7 +313,7 @@ A device that isn't updated yet is not found by the updated ones.
 
 ## What it doesn't do
 
-- **No Windows, iPhone or Linux app.** Windows is planned.
+- **No iPhone or Linux app.**
 - **No sending over the internet** or between different networks.
 - **No resuming.** A file whose transfer broke off or was cancelled is
   sent again from its start.

@@ -7,9 +7,10 @@ where everything else that was learned is written down.
 ## What this is
 
 File Syncer sends files and text between one person's own devices over
-Wi-Fi, with no internet and no account. Today: an Android phone app and a
-Mac app, built from one Flutter project. A Windows app is written but has
-never been compiled or run: `docs/open-items.md` says where it stands.
+Wi-Fi, with no internet and no account. Today: an Android phone app, a Mac
+app and a Windows app, built from one Flutter project. The Windows app was
+built and tried on one laptop with the sample code on 2026-12-02; nobody
+has used it yet: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
 
 `README.md` is written for people who want to use the app. This page and

@@ -83,8 +83,10 @@ else {
     Write-Host "$name from the Start menu."
 }
 Write-Host 'First run: Windows asks whether File Syncer may be reached from'
-Write-Host 'the network. Allow it for private networks, or the other devices'
-Write-Host 'can send nothing to this computer.'
+Write-Host 'the network. Choose "Allow access" with the box for the kind of'
+Write-Host 'network this Wi-Fi is ticked: Windows calls many home networks'
+Write-Host '"Public". Without it the other devices list this computer and'
+Write-Host 'can send nothing to it.'
 Write-Host 'Closing the window only minimises it. Quit is at the bottom of'
 Write-Host 'the window.'
 Write-Host "Received files go to the folder shown in the app (at first:"

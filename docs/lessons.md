@@ -185,9 +185,25 @@ account and key stay out of this repository.
   one.
 - **The shell at the other end is `cmd`.** Several commands are joined with
   `&`; PowerShell is `powershell -NoProfile -Command "…"`.
-- **Windows shows no window for a program started over SSH.** Building and
-  testing work; looking at the app needs a person at the computer.
-  (Known behaviour of Windows, not yet tried here.)
+- **Windows shows no window for a program started over SSH,** and a
+  program there cannot see the windows on the screen either: their titles
+  come back empty. Whatever must be at the screen is started as a
+  scheduled task of the signed-in user (`New-ScheduledTaskPrincipal
+  -LogonType Interactive`), run once and removed again; it writes what it
+  found to a file that the SSH side reads. The owner must be signed in.
+  See "Look at the Windows app from the Mac".
+- **In `cmd`, a `.bat` called without `call` ends the line:** after
+  `flutter.bat build windows & echo done` nothing more runs. Write
+  `call`, or put the batch last.
+- **Windows asks its firewall question at the app's first listen and
+  blocks until it is answered.** It makes two Block rules for the program
+  (TCP and UDP), for the kind of network the computer is on; "Allow
+  access" turns them into Allow. Many home networks are "Public" to
+  Windows. Meanwhile the device is still announced (Windows does that
+  itself), so the others list a computer they cannot reach: `curl` to its
+  port runs into its time limit. Look with `Get-NetFirewallApplicationFilter`
+  for the program's path and `Get-NetFirewallRule`; an administrator's SSH
+  session may change the rules.
 
 ## Flutter and Dart
 
@@ -447,6 +463,44 @@ cannot show is listed in `docs/open-items.md`. Traps met on the way:
   copy must never run beside the owner's installed app (it would take
   that app's announcement down for a few seconds). Stop the installed app
   first, as the recipe above says, or do not run a test copy.
+
+### Look at the Windows app from the Mac
+
+With the owner signed in at the laptop, a PowerShell script run as a
+scheduled task in their session ("A Windows build computer") can do what
+a person at the screen does. What worked on 2026-12-02:
+
+- **A picture of the app's window alone,** not of the screen: find the
+  window by its class `FILE_SYNCER_WINDOW` among the windows of the
+  process (`EnumWindows`, `GetWindowThreadProcessId`), then
+  `PrintWindow(hwnd, hdc, 2)` into a bitmap. It also works while another
+  window covers it. Call `SetProcessDPIAware()` first, or the sizes are
+  wrong on a scaled screen. Copy the PNG back with `scp`.
+- **A click:** put the window on top (`SetWindowPos` to topmost, then to
+  not topmost), then `SetCursorPos` and `mouse_event` at the window's
+  corner plus the point read from the picture. A click on the title bar
+  first makes it the window in front.
+- **Typing:** `[System.Windows.Forms.SendKeys]::SendWait`, with each of
+  `+ ^ % ~ ( ) { } [ ]` put in braces. Refuse to type unless a window of
+  `screensync.exe` is in front, so that nothing goes into the owner's
+  other programs.
+- **Windows' own dialogs** belong to the app's process (class `#32770`).
+  In "Open", a full path and Enter picks the file. In "Select Folder",
+  Enter after the path only goes into the folder; a second Enter picks
+  it.
+- **The task's own hidden PowerShell window is in front when the script
+  starts,** so "is the app in front?" cannot be answered from a later
+  run.
+- A big file to send is made at once with
+  `fsutil file createnew <path> <bytes>`.
+- The other device is played from the Mac: "Play the sender from the
+  terminal" against the laptop's address; and, for the laptop to find
+  something, the `receiver` package started on another port with the
+  sample code and announced with `dns-sd -R <an id> _screensync._tcp
+  local <port> name=<encoded name> code=<tag>`. End only that `dns-sd`
+  afterwards.
+- Put the app back as it was found: quit it, delete the test files by
+  name and the test `settings.json`, start it again.
 
 ### Play the sender from the terminal
 
