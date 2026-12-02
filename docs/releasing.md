@@ -17,10 +17,13 @@ four files:
 
 **The iPhone and iPad app is not published.** iOS installs an app only
 from the App Store, from TestFlight or from Xcode, each with Apple's
-signature; a file on the Releases page could not be installed by anybody.
-Publishing it would need a paid Apple developer account and Apple's
-review. Until then it is built from the code (`README.md`, "An iPhone or
-iPad"). Its bundle id `dev.screensync.ios` joins the identifiers that
+signature; a downloaded file cannot be installed by tapping it, as on
+Android. Publishing it would need a paid Apple developer account and
+Apple's review. Until then it is built from the code (`README.md`, "An
+iPhone or iPad"). One lesser way exists and the owner declined it on
+2026-12-02: an unsigned file for people who sign it themselves with a
+sideloading tool on a computer, every seven days. Do not add such a file
+to a release without asking again. Its bundle id `dev.screensync.ios` joins the identifiers that
 must not change once a device has the app.
 
 The file names carry no version on purpose: the README links to

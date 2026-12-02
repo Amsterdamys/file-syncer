@@ -395,6 +395,12 @@ What the design protects against, stated plainly:
 - **Owner's fact (2026-12-02): the owner's Apple ID is a free one.** The
   app is therefore installed from this Mac for seven days at a time, and
   nothing can be published for iPhone or iPad.
+- **Owner's rule (2026-12-02): no iPhone or iPad file among the
+  downloads.** Offered: an unsigned file for sideloading tools, which
+  would have been the only way for a stranger's iPhone to join the
+  downloaded apps, but needs a computer, a weekly renewal, and could not
+  be tried here. Declined. A real install link needs a paid Apple
+  developer account.
 - **What iOS sets, not a choice:** the app runs only while it is on the
   screen; it has one folder of its own; the first start asks about the
   local network; installing needs Apple's signature, so there is no
