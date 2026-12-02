@@ -21,6 +21,13 @@ abstract interface class WindowControl {
 
   /// Ends the program.
   Future<void> quit();
+
+  /// Shows [names] of [folder] selected in Explorer: in the window that
+  /// already shows the folder when there is one, else in a new one. The
+  /// window is put on top of the others; while somebody types in another
+  /// program, Windows leaves the keyboard there. `false` when Windows' own
+  /// part can't be asked: then nothing was shown.
+  Future<bool> reveal(String folder, List<String> names);
 }
 
 /// [WindowControl] through the method channel `screensync/window`.
@@ -61,6 +68,21 @@ class ChannelWindow implements WindowControl {
   }
 
   @override
+  Future<bool> reveal(String folder, List<String> names) async {
+    try {
+      return await _channel.invokeMethod<bool>('reveal', {
+            'folder': folder,
+            'names': names,
+          }) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
   Future<void> quit() async {
     try {
       await _channel.invokeMethod<void>('quit');
@@ -75,7 +97,8 @@ class ChannelWindow implements WindowControl {
 /// [Shell] on Windows. Files and folders are chosen in Windows' own
 /// dialogs; the question about incoming files and a received text are
 /// boxes inside the app's window, which is brought forward for them; what
-/// arrived is said by the window's status line, not by a notification.
+/// arrived is said by the window's status line and, unless the user turned
+/// that off, by Explorer showing the files; not by a notification.
 class WindowShell implements Shell {
   WindowShell(
     this.navigator, {
@@ -147,11 +170,14 @@ class WindowShell implements Shell {
     }
   }
 
-  /// Opens [folder] in Explorer with the first of [names] selected; with
-  /// no names, just opens the folder.
+  /// Shows [names] of [folder] selected in Explorer; with no names, just
+  /// opens the folder. Windows itself is asked first ([WindowControl.reveal]):
+  /// started as a program, Explorer opens one more window every time and
+  /// can select only one file, so then the first of [names] is selected.
   @override
   Future<void> showInFinder(String folder, List<String> names) async {
     final where = folder.replaceAll('/', r'\');
+    if (names.isNotEmpty && await _window.reveal(where, names)) return;
     try {
       // Explorer's answer says nothing: it is 1 even when all went well.
       await run('explorer.exe', [

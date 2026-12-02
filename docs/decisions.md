@@ -303,7 +303,23 @@ What the design protects against, stated plainly:
   minimises (closing would stop receiving), so without these there would
   be no way out but Task Manager, and a click on the Start menu entry
   would start a second copy that cannot be used.
+- **Owner's rule (2026-12-02): on Windows, what arrives is shown in
+  Explorer, unless the user turns that off.** The owner's first real send
+  to the PC arrived with no sign of it, and the same photo was sent three
+  times: this version has no notifications, and the one line in the window
+  is easy to miss. So a new PC starts with "After saving: Show in
+  Explorer". The Mac and the phone keep "just notify", they have
+  notifications. A choice that was saved stays as it is.
 - **Builder's calls for Windows (2026-12-02), each with its reason:**
+  - *Arrived files are shown in one Explorer window, on top, and the
+    keyboard is left to Windows.* A window that already shows the folder
+    is used and the new files are selected in it; a new one is opened only
+    when there is none. (Started as a program, Explorer opened one more
+    window for every file.) The window is lifted over the others, because
+    a window that opens behind them says as little as no window. It gets
+    the keyboard only when Windows gives it: not while somebody types in
+    another program, where a key meant for a letter would otherwise hit
+    the selected files.
   - *What only Windows can do is C++ in the runner, not plugins.* A plugin
     for windows or a tray is linked into the Mac app too and could change
     how that hides and shows its window. The one new package,
@@ -314,8 +330,9 @@ What the design protects against, stated plainly:
     may travel between devices.
   - *The first folder is `Downloads\File Syncer`*, not Documents: Windows
     can move Documents into OneDrive, and the app's promise is no cloud.
-  - *"Show in Explorer" selects the first file of several.* Selecting all
-    needs a Windows call that cannot be tested on the Mac.
+  - *Showing files is C++ in the runner too* (`reveal.cpp`). Only where
+    that part does not answer is Explorer started as a program, and then
+    the first file of several is selected: it can select one only.
   - *One copy per signed-in user*, not per computer: two people on one PC
     each have their own.
   - *Quit stops announcing before the program ends*, so the other devices

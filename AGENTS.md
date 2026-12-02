@@ -9,8 +9,8 @@ where everything else that was learned is written down.
 File Syncer sends files and text between one person's own devices over
 Wi-Fi, with no internet and no account. Today: an Android phone app, a Mac
 app and a Windows app, built from one Flutter project. The Windows app was
-built and tried on one laptop with the sample code on 2026-12-02; nobody
-has used it yet: `docs/open-items.md` says where it stands.
+built and tried on one laptop on 2026-12-02, and the owner received a text
+and a photo on it that day: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
 
 `README.md` is written for people who want to use the app. This page and
@@ -64,7 +64,7 @@ tool/install_mac.sh                     # build + install the Mac app into /Appl
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-02: protocol 16 tests, receiver 99,
-app 701. They are judged on the Mac: several use Mac paths and tools.
+app 709. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

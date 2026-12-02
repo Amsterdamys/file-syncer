@@ -219,6 +219,12 @@ People who want to send to each other use the same code.
 - **Received files** go to the folder shown in the window; at first that
   is `Downloads\File Syncer`. A name that Windows cannot store is
   changed: `a:b?.txt` is saved as `a_b_.txt`.
+- **When files arrive,** their folder opens in Explorer on top of the
+  other windows, with the new files selected. If the folder is open
+  already, that window is used. While you are typing in another program
+  the keyboard stays there. To switch this off, set **After saving** to
+  **Do nothing**; then only the line at the bottom of the window says
+  what arrived.
 - **The PC is not kept awake** while files travel; the Mac is.
 - **Log:** `%LOCALAPPDATA%\File Syncer\file-syncer.log`
 - **Uninstall:** turn **Start at login** off, click **Quit**, then delete

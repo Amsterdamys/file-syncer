@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/computer.dart';
 import 'package:screensync/src/window_shell.dart';
@@ -17,6 +19,9 @@ class _Window implements WindowControl {
 
   @override
   Future<void> quit() async => stopsAtQuit = announcer.stops;
+
+  @override
+  Future<bool> reveal(String folder, List<String> names) async => true;
 }
 
 void main() {
@@ -56,6 +61,28 @@ void main() {
       );
       expect(bare.home, r'D:\Users\sample');
       expect(bare.folder, r'D:\Users\sample\Downloads\File Syncer');
+    });
+  });
+
+  group('the settings of a Windows PC', () {
+    late Directory tmp;
+    setUp(() => tmp = Directory.systemTemp.createTempSync('computer_test'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    test('a new PC: files go to Downloads, it is named as Windows names it, '
+        'and what arrives is shown in Explorer, because nothing else on '
+        'Windows says that a file came', () async {
+      final places = windowsPlaces(
+        (name) =>
+            {'USERPROFILE': r'C:\Users\sample', 'APPDATA': tmp.path}[name],
+      );
+      final store = windowsStore(places, name: () async => 'SAMPLE-PC');
+      // On the Mac that judges the tests a backslash is part of a name.
+      expect(store.file.path, places.settings);
+      final settings = await store.load();
+      expect(settings.folder, r'C:\Users\sample\Downloads\File Syncer');
+      expect(settings.name, 'SAMPLE-PC');
+      expect(settings.showOnReceive, isTrue);
     });
   });
 

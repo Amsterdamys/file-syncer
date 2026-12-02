@@ -3,8 +3,13 @@
 #include <flutter/standard_method_codec.h>
 
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "reveal.h"
+#include "utils.h"
 
 UINT QuitRequestMessage() {
   static const UINT message =
@@ -46,6 +51,34 @@ bool FlutterWindow::OnCreate() {
         if (call.method_name() == "show") {
           BringForward();
           result->Success();
+        } else if (call.method_name() == "reveal") {
+          const auto* arguments =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          const std::string* folder = nullptr;
+          const flutter::EncodableList* names = nullptr;
+          if (arguments != nullptr) {
+            auto found = arguments->find(flutter::EncodableValue("folder"));
+            if (found != arguments->end()) {
+              folder = std::get_if<std::string>(&found->second);
+            }
+            found = arguments->find(flutter::EncodableValue("names"));
+            if (found != arguments->end()) {
+              names = std::get_if<flutter::EncodableList>(&found->second);
+            }
+          }
+          if (folder == nullptr || folder->empty() || names == nullptr) {
+            result->Error("arguments", "A folder and names are needed.");
+            return;
+          }
+          std::vector<std::wstring> wide_names;
+          for (const flutter::EncodableValue& name : *names) {
+            const std::string* text = std::get_if<std::string>(&name);
+            if (text != nullptr && !text->empty()) {
+              wide_names.push_back(Utf16FromUtf8(*text));
+            }
+          }
+          RevealInExplorer(Utf16FromUtf8(*folder), std::move(wide_names));
+          result->Success(flutter::EncodableValue(true));
         } else if (call.method_name() == "quit") {
           result->Success();
           // Not from inside this call: closing takes the engine down, and

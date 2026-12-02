@@ -44,8 +44,9 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
 
-  // What the app's Dart side asks of its window ("show", "quit"), and how it
-  // is told that another copy asked it to quit.
+  // What the app's Dart side asks of Windows ("show", "quit", and "reveal":
+  // show files in Explorer), and how it is told that another copy asked it
+  // to quit.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
 

@@ -2,7 +2,10 @@
 /// PC.
 library;
 
+import 'dart:io';
+
 import 'controller.dart';
+import 'settings.dart';
 import 'window_shell.dart';
 
 /// Where the app keeps its things on Windows.
@@ -44,6 +47,20 @@ WindowsPlaces windowsPlaces(String? Function(String name) env) {
     folder: '$home\\Downloads\\File Syncer',
   );
 }
+
+/// What a Windows PC remembers, kept in [places]; [name] is what Windows
+/// calls the computer. A new PC shows what arrives in Explorer: Windows has
+/// no notifications from this app, and without that only one line in the
+/// window, which may be minimised, says that a file came.
+SettingsStore windowsStore(
+  WindowsPlaces places, {
+  required Future<String> Function() name,
+}) => SettingsStore(
+  File(places.settings),
+  defaultFolder: places.folder,
+  defaultName: name,
+  defaultShowOnReceive: true,
+);
 
 /// Ends the app for good. Announcing is stopped first, so that the other
 /// devices stop offering this computer; only then is the program ended.

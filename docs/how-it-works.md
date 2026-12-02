@@ -101,8 +101,18 @@ changed in five places):
 - `flutter_window.cpp`: the close button, Alt+F4 and the taskbar's "Close
   window" only minimise, until the app itself asked to quit. Answers the
   channel `screensync/window`: `show` (restore, bring forward, flash the
-  taskbar button when Windows will not hand over the keyboard) and `quit`.
+  taskbar button when Windows will not hand over the keyboard), `quit`
+  and `reveal` (a folder and file names: show them in Explorer).
   Tells Dart `quit` on the same channel when another copy asked for it.
+- `reveal.cpp`: shows arrived files in Explorer, on a thread of its own.
+  It looks for an Explorer window that already shows the folder
+  (`IShellWindows`), selects the files in it (`IShellView::SelectItem`,
+  tried for three seconds, because a file that arrived a moment ago may
+  not be in the list yet) and lifts the window over the others. With no
+  such window it asks Windows for one (`SHOpenFolderAndSelectItems`) and
+  lifts that. `WindowShell.showInFinder` calls it for arrived files; for
+  the folder alone, and where the runner does not answer, it starts
+  `explorer.exe` as before.
 - `win32_window.cpp`: the window's own class name (`FILE_SYNCER_WINDOW`,
   by which a second copy finds the first), sizes meant as the size of the
   content, the smallest size.
@@ -307,7 +317,10 @@ a changed name (`windowsFileName` in `receiver/`): `a:b?.txt` becomes
 
 The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and
-`target` (the chosen device with its last `address`). Uninstalling the phone
+`target` (the chosen device with its last `address`). A value that is
+missing takes its first value: `showOnReceive` is off on a Mac and a phone
+and on on a Windows PC (`windowsStore` in `computer.dart`), which has no
+notifications. Uninstalling the phone
 app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
 
 A phone that had the app before 2026-12-01 may also hold `sent-<id>.txt`

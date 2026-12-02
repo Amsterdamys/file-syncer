@@ -111,11 +111,7 @@ Future<void> _windowsMain() async {
   final window = ChannelWindow();
   final shell = WindowShell(navigator, home: places.home, window: window);
   final controller = AppController(
-    store: SettingsStore(
-      File(places.settings),
-      defaultFolder: places.folder,
-      defaultName: shell.deviceName,
-    ),
+    store: windowsStore(places, name: shell.deviceName),
     shell: shell,
     announcer: BonsoirAnnouncer(),
     loginItem: RunKeyLoginItem(exePath: Platform.resolvedExecutable, log: log),

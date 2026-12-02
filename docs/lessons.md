@@ -205,6 +205,44 @@ account and key stay out of this repository.
   for the program's path and `Get-NetFirewallRule`; an administrator's SSH
   session may change the rules.
 
+## Windows: Explorer and whose turn the keyboard is
+
+Found on a Windows 10 laptop on 2026-12-02, while making arrived files
+show in Explorer (`app/windows/runner/reveal.cpp`).
+
+- **`explorer.exe /select,<file>` opens one more window every time,** also
+  when a window of that folder is open, and selects one file only. Its
+  exit code is 1 when all went well.
+- **`SHOpenFolderAndSelectItems` used again a window it had opened itself,
+  and put a second one beside a window that was there before.** With no
+  items it opens the folder *above* and selects the folder. It wants the
+  files as the last part of their parsed paths (`ILFindLastID`).
+- **To use whatever window is open:** go through `IShellWindows`, turn
+  each `LocationURL` into a path (`PathCreateFromUrlW`) and compare
+  without regard to capitals; then `IUnknown_QueryService(…,
+  SID_STopLevelBrowser)`, `QueryActiveShellView`, `IShellView::SelectItem`.
+  All of it works from another process.
+- **A file that arrived a moment ago is not in Explorer's list yet,** and
+  selecting it does nothing and says nothing. Ask the list which file has
+  the mark (`IFolderView::GetFocusedItem`, `IShellFolder::CompareIDs`)
+  and try again.
+- **A program that is not in use does not get the keyboard for the asking**
+  (`SetForegroundWindow`). Seen: refused while letters were typed into
+  another program; given when nobody was typing, and when the asking
+  program was the one in front. A refused window is not lifted either: it
+  opens behind and its taskbar button flashes.
+- **Lifting a window without the keyboard:** `SetWindowPos` to
+  `HWND_TOPMOST` and at once to `HWND_NOTOPMOST`, both with
+  `SWP_NOACTIVATE`. It works on another program's window too.
+- **Watching it from a script:** `(New-Object -ComObject
+  Shell.Application).Windows()` gives every Explorer window with its
+  folder (`Document.Folder.Self.Path`), its `HWND` and what is selected
+  (`Document.SelectedItems()`); `EnumWindows` gives the windows from the
+  top one down. The script must first put another program in front, or it
+  is itself the program in use and everything is allowed. A person typing
+  is played with `SendKeys`, sent only while the script's own Notepad has
+  the keyboard.
+
 ## Flutter and Dart
 
 - **Widget tests use a wider font than the real Mac.** A layout that fits
@@ -501,6 +539,12 @@ a person at the screen does. What worked on 2026-12-02:
   afterwards.
 - Put the app back as it was found: quit it, delete the test files by
   name and the test `settings.json`, start it again.
+- **Once the laptop has the owner's code,** the sample code no longer
+  reaches it, and only one copy of the app can run. The sender script then
+  reads the code from the Mac app's settings file inside the script and
+  prints nothing of it. Give the test files a name of their own
+  (`fs-test-…`) and remove exactly those from the owner's folder
+  afterwards; leave the owner's settings alone.
 
 ### Play the sender from the terminal
 

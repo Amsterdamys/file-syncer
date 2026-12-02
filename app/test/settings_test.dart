@@ -30,6 +30,42 @@ void main() {
     expect(s.showOnReceive, isFalse);
   });
 
+  group('a device where arrived files are shown by default (a Windows PC, '
+      'which has no notifications)', () {
+    late SettingsStore showing;
+
+    setUp(() {
+      showing = SettingsStore(
+        store.file,
+        defaultFolder: r'C:\Users\sample\Downloads\File Syncer',
+        defaultName: () async => 'SAMPLE-PC',
+        newId: () => 'id${++made}',
+        defaultShowOnReceive: true,
+      );
+    });
+
+    test('a new device shows them', () async {
+      expect((await showing.load()).showOnReceive, isTrue);
+    });
+
+    test('what the user chose stays: switched off, it is off at the next '
+        'start', () async {
+      final first = await showing.load();
+      await showing.save(first.copyWith(showOnReceive: false));
+      expect((await showing.load()).showOnReceive, isFalse);
+    });
+
+    test('a file that says nothing about it, or nonsense: shown', () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString('{"id":"a1","name":"PC","folder":"/x"}');
+      expect((await showing.load()).showOnReceive, isTrue);
+      await store.file.writeAsString(
+        '{"id":"a1","name":"PC","folder":"/x","showOnReceive":"yes"}',
+      );
+      expect((await showing.load()).showOnReceive, isTrue);
+    });
+  });
+
   test('showOnReceive is saved and loaded', () async {
     await store.save(const Settings(folder: '/x', showOnReceive: true));
     expect((await store.load()).showOnReceive, isTrue);

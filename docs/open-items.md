@@ -180,7 +180,7 @@ naming it.
   settings".
 - The design's pictures of the phone's settings do not show the row.
 
-## The Windows app: built and tried with the sample code, not yet used
+## The Windows app: installed on one laptop, used once by the owner
 
 **Where it stands (2026-12-02).** The owner chose a first version that is
 "window only" (no tray icon, no Windows notifications, everything inside
@@ -191,8 +191,17 @@ the window), with a Quit button and no second copy. Design:
 It was written on the Mac with the laptop switched off. On 2026-12-02 it
 was built, installed and tried on the owner's Windows 10 laptop, from the
 Mac over SSH. **The C++ compiled at the first try and the install script
-ran through; no line of code had to be changed.** The installed app runs
-there at its first screen and waits for the owner's code.
+ran through; no line of code had to be changed.**
+
+**The owner's first use, the same day.** The owner typed their own code
+on the laptop and sent it a text and a photo from another device. The
+laptop's log has them saved; the owner saw no sign of it ("no messages,
+no nothing") and sent the photo three times. The app was at "After
+saving: Do nothing", and one line at the bottom of the window was all
+that said so. Since then a new PC shows what arrives in Explorer
+(`docs/decisions.md`, "Windows"), and that build is installed on the
+laptop. The laptop's own setting was already at "Show in Explorer": the
+owner had switched it by hand.
 
 Seen on the laptop, with the sample code, the app's own sending code run
 on the Mac as the other device, and clicks and keys sent to the window by
@@ -229,6 +238,23 @@ a script (`docs/lessons.md`, "Look at the Windows app from the Mac"):
 - **Start at login:** on from the first start; the registry value is
   `"<path>\screensync.exe" --minimized`, with its quotes.
 - **Show in Explorer** opens Explorer on the folder.
+- **Arrived files shown in Explorer,** with the owner's code on the laptop
+  and small test files sent from the Mac by the app's own sending code
+  (removed again afterwards), watched by a script on the laptop:
+  - No window of the folder open: one opens on top, the files selected.
+  - A window of the folder open, whoever opened it: no second one; the
+    new files are selected in it (one, two, three at once) and it comes
+    on top. Minimised, it is brought back.
+  - Two windows of the folder open: the files are selected in one of
+    them and that one comes on top.
+  - While a script typed letters into a Notepad in front: the window came
+    on top with the files selected, and every letter stayed in the
+    Notepad. With nobody typing, or File Syncer in front, Explorer also
+    got the keyboard.
+  - Names with a comma, spaces, brackets and Russian letters: selected.
+  - Before the fix was written: started as a program
+    (`explorer.exe /select,`), Explorer opened one more window for every
+    file.
 - **The install script,** run over SSH: build, copy, Start menu entry.
 
 Met on the way:
@@ -246,8 +272,18 @@ Met on the way:
 
 Not seen by anyone:
 
-- **The owner's own code on the laptop,** the owner's phone and Mac
-  listing it, and a send between them.
+- **The owner has not yet seen a file arrive with the new build:** the
+  folder opening by itself was seen by a script only. Nor has anybody seen
+  the laptop send to the owner's phone or Mac, or the three devices
+  listing each other.
+- **Explorer on Windows 11,** where one window holds several folders in
+  tabs. The code skips a folder that is in a tab not showing and asks
+  Windows for a window instead; whether that then opens a second window,
+  or which tab comes forward, nobody has seen. The laptop has Windows 10.
+- Showing files of a folder on a network drive or of a path longer than
+  about a thousand letters; a folder that is gone.
+- A film being watched full screen when a file arrives: the Explorer
+  window is expected to come over it.
 - A real start at login, after signing in.
 - Whether the window comes **in front** of other programs when a question
   or a text arrives, or only flashes in the taskbar: the script that
@@ -255,8 +291,6 @@ Not seen by anyone:
 - **Copy** on a received text (it would have replaced what the owner had
   copied), Alt+F4 and the taskbar's "Close window", the dark title bar,
   Serbian.
-- Whether "Show in Explorer" also selects the file, above all one with a
-  comma in its name: the window opened on the right folder.
 - The device list with more than one device; the name field; Change code.
 - Whether an announcement stays behind when the program is ended by
   force.
@@ -270,12 +304,13 @@ Not seen by anyone:
 
 Left on the laptop by the builder: helper scripts in a folder beside the
 project (not in git), the first experiment's `app/windows` moved aside
-beside the project, and two stashes in the clone.
+beside the project, and two stashes in the clone. The window's last line
+names "Test sender", the name the test files were sent under, until the
+next file arrives.
 
 Not in this version, by the owner's choice: a tray icon, running with no
 window, Windows notifications. Also not: an installer file, the VPN
-notice, selecting every received file in Explorer, keeping the PC awake
-during a transfer.
+notice, keeping the PC awake during a transfer.
 
 ## Asked but not answered by the owner
 

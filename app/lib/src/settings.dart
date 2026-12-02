@@ -71,8 +71,9 @@ class Settings {
 
   final bool startAtLogin;
 
-  /// After files arrive, open the folder in Finder with them selected
-  /// (`true`), or only show the notification.
+  /// After files arrive, open the folder in Finder or Explorer with them
+  /// selected (`true`), or only show the notification (on Windows, which
+  /// has none: do nothing more than the window's status line).
   final bool showOnReceive;
 
   /// The device this one sends to, once one was chosen.
@@ -134,10 +135,16 @@ class SettingsStore {
     this.newId = newDeviceId,
     this.newCode = _newCode,
     this.oldCode,
+    this.defaultShowOnReceive = false,
   });
 
   final File file;
   final String defaultFolder;
+
+  /// Whether a device that was never told otherwise shows what arrives in
+  /// its folder. A Mac and a phone say it with a notification; a Windows
+  /// PC has none, so there the folder is opened.
+  final bool defaultShowOnReceive;
 
   /// The system's own name for this device, used until the user sets one.
   final Future<String> Function() defaultName;
@@ -192,7 +199,9 @@ class SettingsStore {
       folder: folder is String && folder.isNotEmpty ? folder : defaultFolder,
       askFirst: askFirst is bool ? askFirst : false,
       startAtLogin: startAtLogin is bool ? startAtLogin : true,
-      showOnReceive: showOnReceive is bool ? showOnReceive : false,
+      showOnReceive: showOnReceive is bool
+          ? showOnReceive
+          : defaultShowOnReceive,
       target: SavedDevice.fromJson(map['target']),
       language: language is String && language.isNotEmpty ? language : null,
       background: background is bool ? background : true,

@@ -58,6 +58,15 @@ class FakeWindow implements WindowControl {
 
   @override
   Future<void> quit() async => calls.add('quit');
+
+  /// Whether Windows' own part answers.
+  bool reveals = true;
+
+  @override
+  Future<bool> reveal(String folder, List<String> names) async {
+    calls.add('reveal $folder: ${names.join(', ')}');
+    return reveals;
+  }
 }
 
 void main() {
@@ -161,16 +170,18 @@ void main() {
   });
 
   group('showing files in Explorer', () {
-    test('one file: Explorer opens with it selected', () async {
-      await shell.showInFinder(folder, ['a b.txt']);
-      expect(started, [
-        ['explorer.exe', '/select,', '$folder\\a b.txt'],
-      ]);
+    test('files that arrived: Windows itself is asked to show them, all of '
+        'them, so that a window already showing the folder is used and no '
+        'new one opens for every file', () async {
+      await shell.showInFinder(folder, ['one.txt', 'two.txt']);
+      expect(window.calls, ['reveal $folder: one.txt, two.txt']);
+      expect(started, isEmpty);
     });
 
-    test('several: the first is selected', () async {
-      await shell.showInFinder(folder, ['one.txt', 'two.txt']);
-      expect(started.single.last, '$folder\\one.txt');
+    test('a folder written with the other slash is given as Windows '
+        'writes it', () async {
+      await shell.showInFinder('C:/Users/sample/in', ['a.txt']);
+      expect(window.calls, [r'reveal C:\Users\sample\in: a.txt']);
     });
 
     test('none: the folder is opened', () async {
@@ -178,24 +189,44 @@ void main() {
       expect(started, [
         ['explorer.exe', folder],
       ]);
+      expect(window.calls, isEmpty);
     });
 
-    test('a folder written with the other slash is given as Windows '
-        'writes it', () async {
-      await shell.showInFinder('C:/Users/sample/in', ['a.txt']);
-      expect(started.single.last, r'C:\Users\sample\in\a.txt');
-    });
+    group('where Windows\' own part does not answer, Explorer is started', () {
+      setUp(() => window.reveals = false);
 
-    test('no Explorer to start: nothing happens, nothing is thrown', () async {
-      final none = WindowShell(
-        navigator,
-        home: home,
-        picker: picker,
-        window: window,
-        run: (exe, args) async =>
-            throw const ProcessException('explorer.exe', []),
+      test('one file: Explorer opens with it selected', () async {
+        await shell.showInFinder(folder, ['a b.txt']);
+        expect(started, [
+          ['explorer.exe', '/select,', '$folder\\a b.txt'],
+        ]);
+      });
+
+      test('several: the first is selected', () async {
+        await shell.showInFinder(folder, ['one.txt', 'two.txt']);
+        expect(started.single.last, '$folder\\one.txt');
+      });
+
+      test('a folder written with the other slash is given as Windows '
+          'writes it', () async {
+        await shell.showInFinder('C:/Users/sample/in', ['a.txt']);
+        expect(started.single.last, r'C:\Users\sample\in\a.txt');
+      });
+
+      test(
+        'no Explorer to start: nothing happens, nothing is thrown',
+        () async {
+          final none = WindowShell(
+            navigator,
+            home: home,
+            picker: picker,
+            window: window,
+            run: (exe, args) async =>
+                throw const ProcessException('explorer.exe', []),
+          );
+          await none.showInFinder(folder, ['a.txt']);
+        },
       );
-      await none.showInFinder(folder, ['a.txt']);
     });
   });
 
@@ -286,6 +317,37 @@ void main() {
       });
     });
     tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    test('showing files hands Windows the folder and the names, and says '
+        'what Windows answered', () async {
+      final asked = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        asked.add(call.method);
+        asked.add(call.arguments);
+        return true;
+      });
+      expect(await real.reveal(r'C:\in', ['a.txt', 'b.txt']), isTrue);
+      expect(asked, [
+        'reveal',
+        {
+          'folder': r'C:\in',
+          'names': ['a.txt', 'b.txt'],
+        },
+      ]);
+    });
+
+    test('showing files with nothing answering, or an answer that is an '
+        'error: not shown, and nothing is thrown', () async {
+      // The handler of this group answers nothing.
+      expect(await real.reveal(r'C:\in', ['a.txt']), isFalse);
+      messenger.setMockMethodCallHandler(channel, null);
+      expect(await real.reveal(r'C:\in', ['a.txt']), isFalse);
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => throw PlatformException(code: 'arguments'),
+      );
+      expect(await real.reveal(r'C:\in', ['a.txt']), isFalse);
+    });
 
     test('show and quit are handed to Windows', () async {
       await real.show();
