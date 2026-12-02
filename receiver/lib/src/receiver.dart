@@ -38,6 +38,26 @@ class OfferWithdrawn extends ReceiverEvent {
   final String id;
 }
 
+/// File number [index] (from 1) of the accepted request [id] for [count]
+/// files is on its way in: [received] of the request's [bytes] have
+/// arrived so far, over all its files. Said when a file starts and then no
+/// more often than the receiver was asked to say it.
+class Arriving extends ReceiverEvent {
+  Arriving({
+    required this.id,
+    required this.index,
+    required this.count,
+    required this.received,
+    required this.bytes,
+  });
+
+  final String id;
+  final int index;
+  final int count;
+  final int received;
+  final int bytes;
+}
+
 /// File number [index] (from 1) of a request for [count] files is on disk.
 class FileSaved extends ReceiverEvent {
   FileSaved(this.index, this.count, this.name);
@@ -100,8 +120,19 @@ class _Open {
   int inFlight = 0;
   int bytes = 0;
 
+  /// How many bytes of files have come in, the one arriving included.
+  int received = 0;
+
+  /// Each ends one upload that is arriving right now.
+  final Set<void Function()> stops = {};
+
   /// Ends the request when the phone has been silent for too long.
   Timer? silence;
+}
+
+/// Why an upload ended when the user of this device stopped the transfer.
+class _Stopped implements Exception {
+  const _Stopped();
 }
 
 /// A device's upload endpoint.
@@ -125,6 +156,7 @@ class Receiver {
     this.pollTimeout,
     this._log,
     this._windowsNames,
+    this._progressEvery,
   );
 
   final HttpServer _server;
@@ -138,6 +170,10 @@ class Receiver {
 
   /// Whether files are saved under names Windows can store.
   final bool _windowsNames;
+
+  /// The shortest time between two [Arriving] events of one file.
+  final Duration _progressEvery;
+  final _sinceProgress = Stopwatch();
   final _events = StreamController<ReceiverEvent>.broadcast();
   final _random = Random.secure();
   _Open? _open;
@@ -154,6 +190,7 @@ class Receiver {
     Duration pollTimeout = const Duration(seconds: 5),
     void Function(String line) log = print,
     bool? windowsNames,
+    Duration progressEvery = const Duration(milliseconds: 250),
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -173,6 +210,7 @@ class Receiver {
       pollTimeout,
       log,
       windowsNames ?? Platform.isWindows,
+      progressEvery,
     );
     server.listen((request) {
       receiver._handle(request).catchError((Object e) async {
@@ -192,6 +230,51 @@ class Receiver {
 
   /// What happens, for the app to show. A broadcast stream.
   Stream<ReceiverEvent> get events => _events.stream;
+
+  /// The user of this device stops the transfer that is under way. The
+  /// file that is arriving is dropped at once; what arrived whole stays
+  /// and is told as a [BatchFinished]. A sender that asks is told
+  /// "declined", which it can only hear after "accepted" when this
+  /// happened; nothing new travels for it. Nothing when no accepted
+  /// request is open.
+  void cancel() {
+    final open = _open;
+    if (open == null || open.state != kStateAccepted) return;
+    _log('request ${open.offer.id}: stopped here');
+    _emit(
+      BatchFinished(
+        open.offer.id,
+        open.folder,
+        List.unmodifiable(open.names),
+        open.offer.from,
+        open.offer.kind,
+      ),
+    );
+    open.state = kStateDeclined;
+    for (final stop in open.stops.toList()) {
+      stop();
+    }
+    _heard(open);
+  }
+
+  /// Says how far [open] is, with file number [index] arriving; [always]
+  /// when a file starts, else only when the last time is long enough ago.
+  void _arriving(_Open open, int index, {bool always = false}) {
+    if (!always && _sinceProgress.elapsed < _progressEvery) return;
+    _sinceProgress
+      ..reset()
+      ..start();
+    if (!identical(_open, open)) return;
+    _emit(
+      Arriving(
+        id: open.offer.id,
+        index: index,
+        count: open.offer.count,
+        received: open.received,
+        bytes: open.offer.bytes,
+      ),
+    );
+  }
 
   /// Ends the open request, if any, and stops listening.
   Future<void> close() async {
@@ -465,14 +548,44 @@ class Receiver {
     _heard(open);
 
     final part = File('${folder.path}/$name$_partSuffix');
+    final index = open.names.length + open.inFlight;
     var saved = false;
+    var arrived = 0;
+    _arriving(open, index, always: true);
     try {
       folder.createSync(recursive: true);
       final sink = part.openWrite();
+      // What comes in goes through a stream of this method's own, so that
+      // it can be counted and, when the user stops the transfer, ended at
+      // once and not at the next piece. When the disk is slower than the
+      // network, the wait is passed on to the network.
+      final pieces = StreamController<List<int>>(sync: true);
+      // A transfer where nothing arrives for [idleTimeout] is dropped.
+      final incoming = request
+          .timeout(idleTimeout)
+          .listen(
+            (piece) {
+              arrived += piece.length;
+              open.received += piece.length;
+              pieces.add(piece);
+              _arriving(open, index);
+            },
+            onError: pieces.addError,
+            onDone: pieces.close,
+          );
+      pieces
+        ..onPause = incoming.pause
+        ..onResume = incoming.resume
+        ..onCancel = incoming.cancel;
+      void stop() {
+        if (!pieces.isClosed) pieces.addError(const _Stopped());
+      }
+
+      open.stops.add(stop);
       try {
-        // A transfer where nothing arrives for [idleTimeout] is dropped.
-        await sink.addStream(request.timeout(idleTimeout));
+        await sink.addStream(pieces.stream);
       } finally {
+        open.stops.remove(stop);
         await sink.close();
       }
       final received = part.lengthSync();
@@ -498,14 +611,29 @@ class Receiver {
     } catch (e) {
       if (part.existsSync()) part.deleteSync();
       final stalled = e is TimeoutException;
-      _log(stalled ? '408 stalled: $where' : '500 $e: $where');
+      final stopped = e is _Stopped;
+      _log(
+        stopped
+            ? '409 stopped here: $where'
+            : stalled
+            ? '408 stalled: $where'
+            : '500 $e: $where',
+      );
       try {
         // The rest of the body will never be read: drop the connection.
         request.response.persistentConnection = false;
         await _reply(
           request,
-          stalled ? 408 : 500,
-          stalled ? 'stalled' : 'error',
+          stopped
+              ? 409
+              : stalled
+              ? 408
+              : 500,
+          stopped
+              ? kNoOfferBody
+              : stalled
+              ? 'stalled'
+              : 'error',
         );
       } catch (_) {
         // The phone is gone; nothing left to tell it.
@@ -515,7 +643,8 @@ class Receiver {
       if (!saved) {
         open
           ..inFlight -= 1
-          ..bytes -= expected;
+          ..bytes -= expected
+          ..received -= arrived;
       }
       _heard(open);
     }

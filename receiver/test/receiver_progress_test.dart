@@ -1,0 +1,215 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_receiver/screensync_receiver.dart';
+import 'package:test/test.dart';
+
+import 'helpers.dart';
+
+/// A file on its way in: how far it is, and stopping it from this side.
+void main() {
+  late Directory tmp;
+  late Directory dest;
+  late Receiver receiver;
+  late List<ReceiverEvent> events;
+  late Wire wire;
+
+  Future<Receiver> start({
+    Duration progressEvery = Duration.zero,
+    Duration pollTimeout = const Duration(seconds: 5),
+  }) async {
+    final r = await Receiver.start(
+      folder: () => dest,
+      token: () => 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
+      decide: (_) => true,
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      progressEvery: progressEvery,
+      pollTimeout: pollTimeout,
+      log: (_) {},
+    );
+    r.events.listen(events.add);
+    return r;
+  }
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('receiver_progress_test');
+    dest = Directory('${tmp.path}/in');
+    events = [];
+    receiver = await start();
+    wire = Wire(receiver.port);
+  });
+
+  tearDown(() async {
+    await receiver.close();
+    tmp.deleteSync(recursive: true);
+  });
+
+  List<String> inFolder() => dest.existsSync()
+      ? (dest.listSync().map((e) => e.uri.pathSegments.last).toList()..sort())
+      : [];
+
+  /// Starts an upload of [length] bytes and sends only [first] of them;
+  /// the socket stays open for the rest.
+  Future<Socket> half(
+    String name,
+    String id,
+    int length,
+    List<int> first,
+  ) async {
+    final socket = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      receiver.port,
+    );
+    socket.write(
+      'PUT /upload/$name HTTP/1.1\r\n'
+      'host: 127.0.0.1\r\n'
+      'authorization: Bearer t0k\r\n'
+      'x-offer: $id\r\n'
+      'content-length: $length\r\n\r\n',
+    );
+    socket.add(first);
+    await socket.flush();
+    // Whatever the receiver answers is not this test's business.
+    socket.listen((_) {}, onError: (Object _) {});
+    return socket;
+  }
+
+  Iterable<Arriving> arriving() => events.whereType<Arriving>();
+
+  test('while a file arrives the app hears how far the whole request is: '
+      'from nothing to all of it', () async {
+    final id = (await wire.offer(1, 5000)).$2!['id'] as String;
+    final body = List.filled(5000, 7);
+    expect(await wire.send('PUT', '/upload/a.bin', body, offerId: id), (
+      200,
+      'saved',
+    ));
+    final seen = arriving().toList();
+    expect(seen.first.received, 0);
+    expect(seen.last.received, 5000);
+    for (final e in seen) {
+      expect((e.id, e.index, e.count, e.bytes), (id, 1, 1, 5000));
+    }
+    // It never goes backwards.
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i].received, greaterThanOrEqualTo(seen[i - 1].received));
+    }
+    // The file is said to be on its way before it is said to be saved.
+    expect(
+      events.indexOf(seen.first),
+      lessThan(events.indexWhere((e) => e is FileSaved)),
+    );
+  });
+
+  test('the second file goes on where the first ended', () async {
+    final id = (await wire.offer(2, 300)).$2!['id'] as String;
+    await wire.send('PUT', '/upload/a.bin', List.filled(100, 1), offerId: id);
+    events.clear();
+    await wire.send('PUT', '/upload/b.bin', List.filled(200, 2), offerId: id);
+    final seen = arriving().toList();
+    expect((seen.first.index, seen.first.received), (2, 100));
+    expect(
+      (seen.last.index, seen.last.received, seen.last.bytes),
+      (2, 300, 300),
+    );
+  });
+
+  test('it is not said more often than asked for: with a long pause, once '
+      'when a file starts and no more', () async {
+    await receiver.close();
+    events.clear();
+    receiver = await start(progressEvery: const Duration(hours: 1));
+    wire = Wire(receiver.port);
+    final id = (await wire.offer(1, 5000)).$2!['id'] as String;
+    await wire.send('PUT', '/upload/a.bin', List.filled(5000, 7), offerId: id);
+    expect(arriving().map((e) => e.received), [0]);
+  });
+
+  test('a text is not a file on its way: nothing is said', () async {
+    final id = (await wire.offer(1, 5, kind: 'text')).$2!['id'] as String;
+    await wire.send('PUT', '/upload/t.txt', 'hello'.codeUnits, offerId: id);
+    expect(arriving(), isEmpty);
+  });
+
+  group('stopped on this device', () {
+    test('the file that is arriving is dropped at once, and what arrived '
+        'whole stays and is told', () async {
+      final id = (await wire.offer(3, 3000)).$2!['id'] as String;
+      await wire.send(
+        'PUT',
+        '/upload/a.bin',
+        List.filled(1000, 1),
+        offerId: id,
+      );
+      final socket = await half('b.bin', id, 1000, List.filled(400, 2));
+      addTearDown(socket.destroy);
+      await eventually(() => inFolder().contains('b.bin.screensync.part'));
+
+      receiver.cancel();
+
+      await eventually(() => inFolder().length == 1);
+      expect(inFolder(), ['a.bin']);
+      final finished = events.whereType<BatchFinished>().single;
+      expect(finished.id, id);
+      expect(finished.names, ['a.bin']);
+    });
+
+    test('the sender that asks is told "declined", gets no more files in, '
+        'and the request is forgotten in its time', () async {
+      await receiver.close();
+      events.clear();
+      receiver = await start(pollTimeout: const Duration(milliseconds: 200));
+      wire = Wire(receiver.port);
+      final id = (await wire.offer(2, 2000)).$2!['id'] as String;
+      final socket = await half('a.bin', id, 1000, List.filled(10, 1));
+      addTearDown(socket.destroy);
+      await eventually(() => inFolder().isNotEmpty);
+
+      receiver.cancel();
+
+      expect((await wire.check(id)).$2!['state'], 'declined');
+      expect(
+        (await wire.send('PUT', '/upload/c.bin', [1], offerId: id)).$1,
+        409,
+      );
+      await eventually(() => inFolder().isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect((await wire.check(id)).$2!['state'], 'gone');
+      // Told once that it is over, with nothing saved.
+      expect(events.whereType<BatchFinished>().single.names, isEmpty);
+    });
+
+    test('with nothing arriving it does nothing', () async {
+      receiver.cancel();
+      expect(events, isEmpty);
+      final id = (await wire.offer(1, 10)).$2!['id'] as String;
+      expect(await wire.send('PUT', '/upload/a.bin', [1, 2], offerId: id), (
+        200,
+        'saved',
+      ));
+    });
+
+    test('a new request after it is taken as usual', () async {
+      final id = (await wire.offer(1, 1000)).$2!['id'] as String;
+      final socket = await half('a.bin', id, 1000, List.filled(10, 1));
+      addTearDown(socket.destroy);
+      await eventually(() => inFolder().isNotEmpty);
+      receiver.cancel();
+      final next = (await wire.offer(1, 3)).$2!;
+      expect(next['state'], 'accepted');
+      expect(
+        await wire.send('PUT', '/upload/z.bin', [
+          1,
+          2,
+          3,
+        ], offerId: next['id'] as String),
+        (200, 'saved'),
+      );
+      await eventually(() => inFolder().length == 1);
+      expect(inFolder(), ['z.bin']);
+    });
+  });
+}
