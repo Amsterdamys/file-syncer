@@ -539,7 +539,7 @@ class _CodeBoxState extends State<_CodeBox> {
         fontSize: size,
         fontWeight: FontWeight.w600,
         fontFamily: phone ? null : 'Menlo',
-        fontFamilyFallback: phone ? null : const ['monospace'],
+        fontFamilyFallback: phone ? null : kFixedWidthFallback,
         fontFeatures: const [FontFeature.tabularFigures()],
         letterSpacing: size * (phone ? 0.135 : 0.17),
         height: 1.2,

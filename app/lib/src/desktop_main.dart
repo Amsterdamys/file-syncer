@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 
 import 'announcer.dart';
+import 'computer.dart';
 import 'controller.dart';
 import 'finder.dart';
 import 'login_item.dart';
@@ -17,6 +18,7 @@ import 'shell.dart';
 import 'vpn.dart';
 import 'widgets.dart';
 import 'window.dart';
+import 'window_shell.dart';
 
 /// The `.app` this program runs from, e.g.
 /// `/Applications/File Syncer.app`.
@@ -26,22 +28,38 @@ String appBundlePath() {
   return end < 0 ? exe : exe.substring(0, end + '.app'.length);
 }
 
-/// Starts the app on a computer.
-Future<void> desktopMain() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  final home = Platform.environment['HOME']!;
-
-  final logFile = File('$home/Library/Logs/screensync.log');
-  void log(String line) {
+/// A log that is written to [file], a line at a time.
+void Function(String line) _logTo(File file) {
+  try {
+    file.parent.createSync(recursive: true);
+  } on FileSystemException {
+    // Then nothing is logged; see below.
+  }
+  return (line) {
     try {
-      logFile.writeAsStringSync(
+      file.writeAsStringSync(
         '${DateTime.now().toIso8601String()} $line\n',
         mode: FileMode.append,
       );
     } on FileSystemException {
       // Logging must never stop the app.
     }
+  };
+}
+
+/// Starts the app on a computer: a Mac or a Windows PC.
+Future<void> desktopMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    await _windowsMain();
+  } else {
+    await _macMain();
   }
+}
+
+Future<void> _macMain() async {
+  final home = Platform.environment['HOME']!;
+  final log = _logTo(File('$home/Library/Logs/screensync.log'));
 
   // An announcement left behind by a copy that crashed would keep telling
   // the phone about a Mac that isn't listening.
@@ -70,8 +88,49 @@ Future<void> desktopMain() async {
     secret: kToken,
     log: log,
   );
+  await _run(
+    DesktopApp(app: controller, send: _sender(controller), home: home),
+  );
+}
+
+/// On Windows the question and a received text are boxes inside the
+/// window, so the shell needs the app's navigator; the window's close
+/// button only minimises it, so the window offers Quit itself.
+Future<void> _windowsMain() async {
+  final places = windowsPlaces((name) => Platform.environment[name]);
+  final log = _logTo(File(places.log));
+  final navigator = GlobalKey<NavigatorState>();
+  final window = ChannelWindow();
+  final shell = WindowShell(navigator, home: places.home, window: window);
+  final controller = AppController(
+    store: SettingsStore(
+      File(places.settings),
+      defaultFolder: places.folder,
+      defaultName: shell.deviceName,
+    ),
+    shell: shell,
+    announcer: BonsoirAnnouncer(),
+    loginItem: RunKeyLoginItem(exePath: Platform.resolvedExecutable, log: log),
+    secret: kToken,
+    windows: true,
+    log: log,
+  );
+  await _run(
+    DesktopApp(
+      app: controller,
+      send: _sender(controller),
+      home: places.home,
+      windows: true,
+      navigatorKey: navigator,
+      onQuit: () => quitApp(controller, window),
+    ),
+  );
+}
+
+/// What sends from this computer, on either system.
+SendController _sender(AppController controller) {
   final client = PeerClient(token: () => controller.token);
-  final send = SendController(
+  return SendController(
     app: controller,
     browse: () => browse(tag: controller.tag),
     runner: SendRunner(
@@ -86,10 +145,13 @@ Future<void> desktopMain() async {
     ),
     tempDir: Directory.systemTemp,
   );
-  runApp(DesktopApp(app: controller, send: send, home: home));
-  await controller.start();
+}
+
+Future<void> _run(DesktopApp app) async {
+  runApp(app);
+  await app.app.start();
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
-  if (send.target == null) unawaited(send.search());
+  if (app.send.target == null) unawaited(app.send.search());
 }
 
 class DesktopApp extends StatelessWidget {
@@ -98,16 +160,35 @@ class DesktopApp extends StatelessWidget {
     required this.app,
     required this.send,
     required this.home,
+    this.windows = false,
+    this.navigatorKey,
+    this.onQuit,
   });
 
   final AppController app;
   final SendController send;
   final String home;
 
+  /// Whether this is a Windows computer.
+  final bool windows;
+
+  /// For a shell that shows its boxes inside the window.
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  /// Ends the app, where the window has to offer that itself.
+  final VoidCallback? onQuit;
+
   @override
   Widget build(BuildContext context) => LocalizedApp(
     app: app,
     phone: false,
-    home: DesktopWindow(app: app, send: send, home: home),
+    navigatorKey: navigatorKey,
+    home: DesktopWindow(
+      app: app,
+      send: send,
+      home: home,
+      windows: windows,
+      onQuit: onQuit,
+    ),
   );
 }

@@ -22,9 +22,11 @@ void main() {
   late DateTime clock;
   late List<bool> awake;
   late List<String> system;
+  late bool windows;
   AppController? controller;
 
   AppController build({int port = 0}) => controller = AppController(
+    windows: windows,
     store: store,
     shell: shell,
     loginItem: loginItem,
@@ -64,6 +66,7 @@ void main() {
     announcer = FakeAnnouncer();
     awake = [];
     system = ['en'];
+    windows = false;
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -461,6 +464,56 @@ void main() {
     await c.setName('   ');
     expect(c.settings.name, "Eugene's MacBook Pro");
   });
+
+  group('on Windows', () {
+    setUp(() => windows = true);
+
+    test('the words are Windows\' own, in the language in force', () {
+      final c = build();
+      expect(c.strings.windows, isTrue);
+      expect(c.strings.thisComputer, 'This PC');
+      system = ['ru'];
+      expect(c.strings.thisComputer, 'Этот компьютер');
+    });
+
+    test('a file whose name Windows cannot store is saved under one it '
+        'can, and that is the name the status and Explorer get', () async {
+      final (_, phone) = await started(
+        saved: Settings(folder: folder.path, showOnReceive: true),
+      );
+      final id = (await phone.offer(1, 3))['id'] as String;
+      expect(await phone.put('a%3Ab%3F.txt', [1, 2, 3], id), 200);
+      await phone.done(id);
+      await eventually(() => shell.shown.isNotEmpty);
+      expect(File('${folder.path}/a_b_.txt').readAsBytesSync(), [1, 2, 3]);
+      expect(shell.shown.single.$2, ['a_b_.txt']);
+    });
+
+    test('a text saved as a file under such a name too', () async {
+      final (_, phone) = await started();
+      final bytes = utf8.encode('hello');
+      final id =
+          (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
+      expect(await phone.put('Text%2012%3A30.txt', bytes, id), 200);
+      await phone.done(id);
+      await eventually(() => shell.shownTexts.isNotEmpty);
+      shell.clickText(TextAction.save);
+      await eventually(() => shell.notifications.isNotEmpty);
+      expect(File('${folder.path}/Text 12_30.txt').readAsStringSync(), 'hello');
+    });
+  });
+
+  test(
+    'on a Mac the words name the Mac, and names are kept as they come',
+    () async {
+      final (c, phone) = await started();
+      expect(c.strings.windows, isFalse);
+      final id = (await phone.offer(1, 3))['id'] as String;
+      expect(await phone.put('a%3Ab.txt', [1, 2, 3], id), 200);
+      await phone.done(id);
+      expect(File('${folder.path}/a:b.txt').existsSync(), isTrue);
+    },
+  );
 
   group('a received text', () {
     Future<(AppController, Phone)> withText(

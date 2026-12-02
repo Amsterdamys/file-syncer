@@ -777,4 +777,111 @@ void main() {
       });
     }
   });
+
+  group('on Windows', () {
+    late int quits;
+    const home = r'C:\Users\me';
+
+    DesktopWindow pc() => DesktopWindow(
+      app: app,
+      send: send,
+      home: home,
+      windows: true,
+      onQuit: () => quits++,
+    );
+
+    Future<void> pumpPc(WidgetTester tester, {Size size = usual}) async {
+      sized(tester, size);
+      await tester.pumpWidget(LocalizedApp(app: app, phone: false, home: pc()));
+    }
+
+    setUp(() {
+      quits = 0;
+      app = FakeApp(windows: true);
+      app.current = app.current.copyWith(
+        name: 'SAMPLE-PC',
+        folder: '$home\\Downloads\\File Syncer',
+      );
+      send = FakeSend(app);
+    });
+
+    testWidgets('the window names the PC and Explorer, and shows the folder '
+        'as Explorer would call it', (tester) async {
+      await pumpPc(tester);
+      expect(find.text('THIS PC'), findsOneWidget);
+      expect(find.text('Show in Explorer'), findsOneWidget);
+      expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
+      expect(inGroup('Receiving', 'Do nothing'), findsOneWidget);
+      expect(find.textContaining('Mac'), findsNothing);
+      expect(find.textContaining('Finder'), findsNothing);
+    });
+
+    testWidgets('a folder outside the user\'s own is shown whole', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(folder: r'D:\Films');
+      await pumpPc(tester);
+      expect(find.text(r'D:\Films'), findsOneWidget);
+    });
+
+    testWidgets('the last row of General says that closing keeps the app '
+        'running, with Quit beside it; Quit quits', (tester) async {
+      await pumpPc(tester);
+      expect(
+        inGroup('General', 'Closing the window keeps the app running'),
+        findsOneWidget,
+      );
+      final quit = inGroup('General', 'Quit');
+      expect(
+        tester.getTopLeft(quit).dy,
+        greaterThan(tester.getTopLeft(find.text('Language')).dy),
+      );
+      await click(tester, quit);
+      await tester.pump();
+      expect(quits, 1);
+    });
+
+    for (final code in ['en', 'ru', 'sr']) {
+      testWidgets('in "$code" the smallest window still lays out, with the '
+          'row of Quit whole', (tester) async {
+        app.current = app.current.copyWith(language: code);
+        final s = app.strings;
+        await pumpPc(tester, size: smallest);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text(s.quit));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final row = tester.getRect(
+          find.ancestor(
+            of: find.text(s.keepsRunning),
+            matching: find.byType(DeskRow),
+          ),
+        );
+        final words = tester.getRect(find.text(s.keepsRunning));
+        final button = tester.getRect(find.text(s.quit));
+        expect(words.right, lessThanOrEqualTo(button.left));
+        expect(button.right, lessThanOrEqualTo(row.right));
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(s.keepsRunning))
+              .didExceedMaxLines,
+          isFalse,
+        );
+      });
+    }
+
+    testWidgets('the code is in a type Windows has', (tester) async {
+      await pumpPc(tester);
+      final code = tester.widget<Text>(find.text('483 920'));
+      expect(code.style!.fontFamilyFallback, contains('Consolas'));
+    });
+  });
+
+  testWidgets('on a Mac the window has no Quit: the menu bar has it', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Quit'), findsNothing);
+    expect(find.text('Closing the window keeps the app running'), findsNothing);
+  });
 }

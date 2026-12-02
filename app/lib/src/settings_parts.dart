@@ -706,7 +706,7 @@ class CodeTicket extends StatelessWidget {
               fontSize: 36,
               fontWeight: FontWeight.w600,
               fontFamily: 'Menlo',
-              fontFamilyFallback: const ['monospace'],
+              fontFamilyFallback: kFixedWidthFallback,
               letterSpacing: 3,
               height: 1.1,
               color: p.ink,

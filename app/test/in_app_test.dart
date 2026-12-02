@@ -186,12 +186,15 @@ void main() {
     expect(await clicked, TextAction.close);
   });
 
-  test('before the app has a window nothing can be shown: no, and Close', () async {
-    expect(inApp.ready, isFalse);
-    expect(await ask(en), isFalse);
-    expect(
-      await inApp.showText(from: 'Pixel 8', text: 'x', s: en),
-      TextAction.close,
-    );
-  });
+  test(
+    'before the app has a window nothing can be shown: no, and Close',
+    () async {
+      expect(inApp.ready, isFalse);
+      expect(await ask(en), isFalse);
+      expect(
+        await inApp.showText(from: 'Pixel 8', text: 'x', s: en),
+        TextAction.close,
+      );
+    },
+  );
 }

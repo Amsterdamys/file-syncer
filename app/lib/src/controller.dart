@@ -31,7 +31,12 @@ class AppController extends ChangeNotifier {
     this.now = DateTime.now,
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
+    this.windows = false,
   }) : _settings = Settings(folder: store.defaultFolder);
+
+  /// Whether this is a Windows computer: its words name the PC and
+  /// Explorer, and what it saves gets a name Windows can store.
+  final bool windows;
 
   final SettingsStore store;
   final Shell shell;
@@ -108,7 +113,7 @@ class AppController extends ChangeNotifier {
   /// The texts of the language the interface is shown in: the one chosen
   /// in the settings, else the system's.
   Strings get strings =>
-      stringsOf(langOf(settings.language, systemLanguages()));
+      stringsOf(langOf(settings.language, systemLanguages()), windows: windows);
 
   /// What this device's requests carry and what it wants to see in the
   /// ones it gets: only a device of the same build with the same code
@@ -260,6 +265,7 @@ class AppController extends ChangeNotifier {
         port: port,
         address: address,
         log: log,
+        windowsNames: windows,
       );
       if (_closed || _suspended) {
         await receiver.close();
@@ -415,8 +421,9 @@ class AppController extends ChangeNotifier {
     final String name;
     try {
       await folder.create(recursive: true);
+      final asked = safeFileName(received.name) ?? strings.textFileName(now());
       name = freeName(
-        safeFileName(received.name) ?? strings.textFileName(now()),
+        windows ? windowsFileName(asked) : asked,
         (candidate) =>
             FileSystemEntity.typeSync('${folder.path}/$candidate') !=
             FileSystemEntityType.notFound,

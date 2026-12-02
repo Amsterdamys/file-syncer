@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'computer.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'parts.dart';
@@ -19,17 +20,25 @@ class DesktopWindow extends StatelessWidget {
     required this.app,
     required this.send,
     required this.home,
+    this.windows = false,
+    this.onQuit,
   });
 
   final AppController app;
   final SendController send;
 
-  /// The user's home folder, shown as `~`.
+  /// The user's home folder: shown as `~` on a Mac, left out on Windows.
   final String home;
 
-  String _short(String folder) => folder == home || folder.startsWith('$home/')
-      ? '~${folder.substring(home.length)}'
-      : folder;
+  /// Whether this is a Windows computer.
+  final bool windows;
+
+  /// Ends the app. Where the window's close button only minimises it
+  /// (Windows), the window itself has to offer the way out; a Mac has it
+  /// in its menu bar.
+  final VoidCallback? onQuit;
+
+  String _short(String folder) => shortFolder(folder, home, windows: windows);
 
   Future<void> _sendFiles() async {
     final picked = await app.shell.chooseFiles(app.strings);
@@ -179,6 +188,15 @@ class DesktopWindow extends StatelessWidget {
                             options: languageChoices(s),
                             onChanged: (key) => chooseLanguage(app, key),
                           ),
+                          if (onQuit case final onQuit?)
+                            DeskRow(
+                              label: s.keepsRunning,
+                              child: AppButton(
+                                label: s.quit,
+                                kind: AppButtonKind.link,
+                                onPressed: onQuit,
+                              ),
+                            ),
                         ],
                       ),
                     ],
@@ -223,7 +241,7 @@ class _Code extends StatelessWidget {
           fontSize: 13,
           fontWeight: FontWeight.w600,
           fontFamily: 'Menlo',
-          fontFamilyFallback: const ['monospace'],
+          fontFamilyFallback: kFixedWidthFallback,
           letterSpacing: 0.85,
           height: 1.4,
           color: Palette.of(context).ink,

@@ -154,6 +154,10 @@ class Palette extends ThemeExtension<Palette> {
 /// How much the system's text size may enlarge a heading. Headings are
 /// large already; grown as much as ordinary text they leave a small screen
 /// with one word to a line.
+/// What draws the code's digits where there is no Menlo: Windows has
+/// Consolas.
+const List<String> kFixedWidthFallback = ['Consolas', 'monospace'];
+
 TextScaler headingScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
 
