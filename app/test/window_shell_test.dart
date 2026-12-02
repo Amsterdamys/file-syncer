@@ -1,0 +1,319 @@
+import 'dart:io';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/window_shell.dart';
+
+const home = r'C:\Users\sample';
+const folder = r'C:\Users\sample\Downloads\File Syncer';
+
+const three = Incoming(
+  from: 'Pixel 8',
+  count: 3,
+  bytes: 4200000,
+  folder: folder,
+);
+
+/// The system's dialogs, answering what the test tells them to.
+class FakePicker extends FileSelectorPlatform {
+  String? picksFolder;
+  List<String> picksFiles = [];
+  bool refusesStart = false;
+  final asked = <String>[];
+
+  @override
+  Future<String?> getDirectoryPathWithOptions(FileDialogOptions options) async {
+    final initialDirectory = options.initialDirectory;
+    asked.add(
+      'folder at $initialDirectory with "${options.confirmButtonText}"',
+    );
+    if (refusesStart && initialDirectory != null) {
+      throw PlatformException(code: 'no such folder');
+    }
+    return picksFolder;
+  }
+
+  @override
+  Future<List<XFile>> openFiles({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    asked.add('files with "$confirmButtonText"');
+    return [for (final path in picksFiles) XFile(path)];
+  }
+}
+
+class FakeWindow implements WindowControl {
+  final calls = <String>[];
+
+  @override
+  Future<void> show() async => calls.add('show');
+
+  @override
+  Future<void> quit() async => calls.add('quit');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late FakePicker picker;
+  late FakeWindow window;
+  late List<List<String>> started;
+  late GlobalKey<NavigatorState> navigator;
+  late WindowShell shell;
+  late Map<String, String> environment;
+
+  setUp(() {
+    picker = FakePicker();
+    window = FakeWindow();
+    started = [];
+    navigator = GlobalKey<NavigatorState>();
+    environment = {'COMPUTERNAME': 'SAMPLE-PC'};
+    shell = WindowShell(
+      navigator,
+      home: home,
+      picker: picker,
+      window: window,
+      environment: (name) => environment[name],
+      run: (exe, args) async {
+        started.add([exe, ...args]);
+        // Explorer answers 1 even when all went well.
+        return ProcessResult(1, 1, '', '');
+      },
+    );
+  });
+
+  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
+    Device(
+      phone: false,
+      child: MaterialApp(
+        theme: appTheme(Brightness.light),
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('home')),
+      ),
+    ),
+  );
+
+  test('the device\'s name is the computer\'s own', () async {
+    expect(await shell.deviceName(), 'SAMPLE-PC');
+    environment.clear();
+    expect(await shell.deviceName(), Platform.localHostname);
+    environment['COMPUTERNAME'] = '  ';
+    expect(await shell.deviceName(), Platform.localHostname);
+  });
+
+  group('choosing a folder', () {
+    test('opens Windows\' own dialog at the folder in force, with the '
+        'button in the language given', () async {
+      picker.picksFolder = r'D:\Films';
+      expect(await shell.chooseFolder(folder, ru), r'D:\Films');
+      expect(picker.asked, [
+        'folder at $folder with "${ru.chooseFolderPrompt}"',
+      ]);
+    });
+
+    test('left without a choice → nothing', () async {
+      expect(await shell.chooseFolder(folder, en), isNull);
+    });
+
+    test('a dialog that cannot start at that folder is opened where '
+        'Windows likes', () async {
+      picker
+        ..refusesStart = true
+        ..picksFolder = r'D:\Films';
+      expect(await shell.chooseFolder(folder, en), r'D:\Films');
+      expect(picker.asked.last, 'folder at null with "Choose"');
+    });
+  });
+
+  group('choosing files to send', () {
+    test(
+      'what was picked comes back as files to send from where they are',
+      () async {
+        picker.picksFiles = [r'C:\Users\sample\a.txt', r'D:\Films\b c.mkv'];
+        final files = await shell.chooseFiles(en);
+        expect(files.map((f) => f.file.path), picker.picksFiles);
+        expect(files.every((f) => !f.temporary), isTrue);
+        expect(picker.asked, ['files with "${en.chooseFilesPrompt}"']);
+      },
+    );
+
+    test('nothing picked → nothing', () async {
+      expect(await shell.chooseFiles(en), isEmpty);
+    });
+
+    test('a dialog that fails → nothing, and the app goes on', () async {
+      final failing = WindowShell(
+        navigator,
+        home: home,
+        picker: _Broken(),
+        window: window,
+      );
+      expect(await failing.chooseFiles(en), isEmpty);
+      expect(await failing.chooseFolder(folder, en), isNull);
+    });
+  });
+
+  group('showing files in Explorer', () {
+    test('one file: Explorer opens with it selected', () async {
+      await shell.showInFinder(folder, ['a b.txt']);
+      expect(started, [
+        ['explorer.exe', '/select,', '$folder\\a b.txt'],
+      ]);
+    });
+
+    test('several: the first is selected', () async {
+      await shell.showInFinder(folder, ['one.txt', 'two.txt']);
+      expect(started.single.last, '$folder\\one.txt');
+    });
+
+    test('none: the folder is opened', () async {
+      await shell.showInFinder(folder, []);
+      expect(started, [
+        ['explorer.exe', folder],
+      ]);
+    });
+
+    test('a folder written with the other slash is given as Windows '
+        'writes it', () async {
+      await shell.showInFinder('C:/Users/sample/in', ['a.txt']);
+      expect(started.single.last, r'C:\Users\sample\in\a.txt');
+    });
+
+    test('no Explorer to start: nothing happens, nothing is thrown', () async {
+      final none = WindowShell(
+        navigator,
+        home: home,
+        picker: picker,
+        window: window,
+        run: (exe, args) async =>
+            throw const ProcessException('explorer.exe', []),
+      );
+      await none.showInFinder(folder, ['a.txt']);
+    });
+  });
+
+  testWidgets('a question brings the window forward and is asked inside it, '
+      'with the folder as the window shows it', (tester) async {
+    await pump(tester);
+    final answer = shell.ask(three, en);
+    await tester.pumpAndSettle();
+    expect(window.calls, ['show']);
+    expect(find.text('Save incoming files?'), findsOneWidget);
+    expect(find.text('From Pixel 8'), findsOneWidget);
+    expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
+    expect(tester.getRect(find.byType(Panel)).bottom, lessThan(600));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await answer, isTrue);
+  });
+
+  testWidgets('closeAsk closes the question → false', (tester) async {
+    await pump(tester);
+    final answer = shell.ask(three, en);
+    await tester.pumpAndSettle();
+    await shell.closeAsk();
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
+    expect(find.text('Save incoming files?'), findsNothing);
+    // With none open it does nothing.
+    await shell.closeAsk();
+  });
+
+  testWidgets('a received text brings the window forward and is shown '
+      'inside it', (tester) async {
+    await pump(tester);
+    final clicked = shell.showText(from: 'Pixel 8', text: 'hello', s: en);
+    await tester.pumpAndSettle();
+    expect(window.calls, ['show']);
+    expect(find.text('hello'), findsOneWidget);
+    await tester.tap(find.text('Save as file'));
+    await tester.pumpAndSettle();
+    expect(await clicked, TextAction.save);
+  });
+
+  test('copyText puts the text on the clipboard', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Object? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'];
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await shell.copyText('a text');
+    expect(copied, 'a text');
+  });
+
+  test('there are no notifications to allow or to show: the status line '
+      'says what arrived', () async {
+    expect(await shell.allowNotifications(), isTrue);
+    expect(
+      await shell.notify(title: 't', body: 'b', folder: folder, names: ['a']),
+      isTrue,
+    );
+    await shell.setMenu(en);
+    await shell.setBackground(true, en);
+    expect(started, isEmpty);
+    expect(window.calls, isEmpty);
+  });
+
+  group('the window, through its channel', () {
+    const channel = MethodChannel('screensync/window');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late List<String> calls;
+    late List<int> exits;
+    late ChannelWindow real;
+
+    setUp(() {
+      calls = [];
+      exits = [];
+      real = ChannelWindow(end: exits.add);
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+    });
+    tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    test('show and quit are handed to Windows', () async {
+      await real.show();
+      await real.quit();
+      expect(calls, ['show', 'quit']);
+      expect(exits, isEmpty);
+    });
+
+    test('with nothing answering: show does nothing, quit ends the program '
+        'by itself', () async {
+      messenger.setMockMethodCallHandler(channel, null);
+      await real.show();
+      await real.quit();
+      expect(exits, [0]);
+    });
+  });
+}
+
+class _Broken extends FileSelectorPlatform {
+  @override
+  Future<String?> getDirectoryPathWithOptions(
+    FileDialogOptions options,
+  ) async => throw PlatformException(code: 'broken');
+
+  @override
+  Future<List<XFile>> openFiles({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => throw PlatformException(code: 'broken');
+}

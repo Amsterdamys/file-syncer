@@ -20,6 +20,8 @@ dependencies:
     path: ../receiver
   wakelock_plus: ^1.8.2
   path_parsing: ^1.1.0
+  file_selector_windows: ^0.9.3+6
+  file_selector_platform_interface: ^2.7.0
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,193 @@
+import 'dart:io';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:file_selector_windows/file_selector_windows.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'computer.dart';
+import 'in_app.dart';
+import 'l10n.dart';
+import 'login_item.dart';
+import 'shell.dart';
+
+/// What only Windows itself can do with the app's window. The runner
+/// (`windows/runner/flutter_window.cpp`) answers it.
+abstract interface class WindowControl {
+  /// Restores the window if it is minimised and brings it forward. Where
+  /// Windows won't take the keyboard from another program, the window's
+  /// button on the taskbar flashes instead.
+  Future<void> show();
+
+  /// Ends the program.
+  Future<void> quit();
+}
+
+/// [WindowControl] through the method channel `screensync/window`.
+class ChannelWindow implements WindowControl {
+  ChannelWindow({this.end = exit});
+
+  static const _channel = MethodChannel('screensync/window');
+
+  /// Ends the program when Windows' own part doesn't answer.
+  final void Function(int code) end;
+
+  @override
+  Future<void> show() async {
+    try {
+      await _channel.invokeMethod<void>('show');
+    } on PlatformException {
+      // The box is in the window all the same.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
+
+  @override
+  Future<void> quit() async {
+    try {
+      await _channel.invokeMethod<void>('quit');
+    } on PlatformException {
+      end(0);
+    } on MissingPluginException {
+      end(0);
+    }
+  }
+}
+
+/// [Shell] on Windows. Files and folders are chosen in Windows' own
+/// dialogs; the question about incoming files and a received text are
+/// boxes inside the app's window, which is brought forward for them; what
+/// arrived is said by the window's status line, not by a notification.
+class WindowShell implements Shell {
+  WindowShell(
+    this.navigator, {
+    required this.home,
+    FileSelectorPlatform? picker,
+    WindowControl? window,
+    this.run = Process.run,
+    String? Function(String name)? environment,
+  }) : _picker = picker ?? FileSelectorWindows(),
+       _window = window ?? ChannelWindow(),
+       _environment = environment ?? _fromSystem,
+       _inApp = InApp(navigator);
+
+  /// The app's navigator, to put the boxes over whatever is showing.
+  final GlobalKey<NavigatorState> navigator;
+
+  /// The user's own folder, e.g. `C:\Users\name`.
+  final String home;
+
+  /// Starts Explorer.
+  final RunProcess run;
+
+  final FileSelectorPlatform _picker;
+  final WindowControl _window;
+  final String? Function(String name) _environment;
+  final InApp _inApp;
+
+  static String? _fromSystem(String name) => Platform.environment[name];
+
+  @override
+  void Function()? onShowFolder;
+
+  @override
+  Future<String> deviceName() async {
+    final name = _environment('COMPUTERNAME')?.trim() ?? '';
+    return name.isNotEmpty ? name : Platform.localHostname;
+  }
+
+  @override
+  Future<String?> chooseFolder(String current, Strings s) async {
+    try {
+      return await _picker.getDirectoryPathWithOptions(
+        FileDialogOptions(
+          initialDirectory: current,
+          confirmButtonText: s.chooseFolderPrompt,
+        ),
+      );
+    } on PlatformException {
+      // A folder that is gone can't be where the dialog starts.
+    }
+    try {
+      return await _picker.getDirectoryPathWithOptions(
+        FileDialogOptions(confirmButtonText: s.chooseFolderPrompt),
+      );
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<PickedFile>> chooseFiles(Strings s) async {
+    try {
+      final picked = await _picker.openFiles(
+        confirmButtonText: s.chooseFilesPrompt,
+      );
+      return [for (final file in picked) PickedFile(File(file.path))];
+    } on PlatformException {
+      return const [];
+    }
+  }
+
+  /// Opens [folder] in Explorer with the first of [names] selected; with
+  /// no names, just opens the folder.
+  @override
+  Future<void> showInFinder(String folder, List<String> names) async {
+    final where = folder.replaceAll('/', r'\');
+    try {
+      // Explorer's answer says nothing: it is 1 even when all went well.
+      await run('explorer.exe', [
+        if (names.isEmpty) where else ...['/select,', '$where\\${names.first}'],
+      ]);
+    } on ProcessException {
+      // The files are saved all the same.
+    }
+  }
+
+  @override
+  Future<bool> ask(Incoming request, Strings s) async {
+    await _window.show();
+    return _inApp.ask(
+      request,
+      s,
+      folder: shortFolder(request.folder, home, windows: true),
+    );
+  }
+
+  @override
+  Future<void> closeAsk() async => _inApp.answer(false);
+
+  @override
+  Future<TextAction> showText({
+    required String from,
+    required String text,
+    required Strings s,
+  }) async {
+    await _window.show();
+    return _inApp.showText(from: from, text: text, s: s);
+  }
+
+  @override
+  Future<void> copyText(String text) =>
+      Clipboard.setData(ClipboardData(text: text));
+
+  /// Nothing to allow: this version shows no notifications.
+  @override
+  Future<bool> allowNotifications() async => true;
+
+  /// The window's status line says what arrived.
+  @override
+  Future<bool> notify({
+    required String title,
+    required String body,
+    required String folder,
+    required List<String> names,
+  }) async => true;
+
+  @override
+  Future<void> setMenu(Strings s) async {}
+
+  @override
+  Future<void> setBackground(bool on, Strings s) async {}
+}
