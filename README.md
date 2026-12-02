@@ -223,8 +223,11 @@ You need a Mac with Xcode and the project set up as in steps 1 and 2.
    `app/ios/Runner.xcworkspace` in Xcode, click the blue **Runner** at the
    top of the left column, then **Runner** under **Targets**, then the tab
    **Signing & Capabilities**, and choose your name at **Team**. Signing
-   in under Accounts is not enough without this choice. Quit Xcode
-   afterwards.
+   in under Accounts is not enough without this choice. If Xcode then
+   says that the identifier is not available (an identifier belongs to
+   the first Apple account that used it), change **Bundle Identifier**
+   just below to one of your own, for example with your name at the end.
+   Quit Xcode afterwards.
 4. Build and install:
 
    ```sh
@@ -375,7 +378,8 @@ People who want to send to each other use the same code.
 ## iPhone and iPad
 
 The phone's app, with what iOS sets. **Tried mostly in Apple's simulator
-so far;** on one real iPad it starts and is found by the other devices.
+so far;** on one real iPad it finds the other devices, sends and
+receives.
 
 - **It receives only while File Syncer is open on the screen.** iOS stops
   an app soon after it leaves the screen; there is no switch for that.

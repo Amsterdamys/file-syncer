@@ -391,6 +391,9 @@ owner saw its screen:
   with the same code as the Mac, and the Mac could open a connection to
   its port. So the local-network question was asked and allowed, and
   finding works over real Wi-Fi.
+- **The owner's word, the same evening: "It went good, it worked."** They
+  had been asked to send a photo from the iPad to the Mac and a file
+  back. Which files they sent, and how the screens looked, is not known.
 
 **Seen on 2026-12-02** in the simulated iPad Air 11-inch and iPhone 17
 (iOS 27.2) on the Mac, with the sample code, against a played device:
@@ -413,8 +416,13 @@ owner saw its screen:
 
 **Not seen by anyone:**
 
-- **A transfer to or from the real iPad,** and how its screens look
-  there. The owner was asked to try both directions; no word yet.
+- **How the screens look on the real iPad,** and any transfer there
+  besides the owner's own first try: a large file, many files, a video
+  from the library.
+- **Whether another person can build it as the README says.** An
+  identifier (`dev.screensync.ios`) belongs to the first Apple account
+  that used it, which is now the owner's; the README tells others to
+  change it when Xcode refuses. Nobody else has tried.
 - **What the app says after a "no" to the local-network question** of the
   first start (the owner allowed it). The status should then show "Other devices can't
   find this iPad… Settings › Privacy & Security › Local Network", but
@@ -467,9 +475,7 @@ owner saw its screen:
 
 ## Asked of the owner, not answered yet
 
-- **Do sending and receiving work on the real iPad?** (asked on
-  2026-12-02, after the install). The owner was asked to send a photo
-  from the iPad to the Mac and a file back.
+Nothing at the moment.
 
 ## Asked but not answered by the owner
 
