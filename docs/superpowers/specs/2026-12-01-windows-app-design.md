@@ -1,7 +1,10 @@
 # File Syncer for Windows: the first version
 
-Design, 2026-12-01. Not built yet, and not yet read or approved by the
-owner, who chose the approach ("window only") and then put the work off.
+Design, 2026-12-01, completed 2026-12-02. The owner chose the approach
+("window only") and, after an independent read of this page, added two
+things to it: a way to quit, and no second copy. With that the owner said
+to build it. Everything marked "builder's call" was decided by the
+builder and can be overruled.
 
 ## What the owner wants, and why
 
@@ -24,6 +27,9 @@ the computer side is written for macOS only.
 - The other devices find the laptop and it finds them, with the same code
   rule as everywhere.
 - Name, code, language and **Start at login** work as on the Mac.
+- **Quit** in the window ends the app (owner, 2026-12-02).
+- **Starting the app a second time brings the first window forward**
+  instead of starting a second copy (owner, 2026-12-02).
 - One command on the laptop builds the app and installs it for the
   current user.
 
@@ -31,9 +37,10 @@ the computer side is written for macOS only.
 
 - A tray icon, running with no window, and Windows notifications. The
   owner chose "window only" for the first version (see Approaches).
-- An installer file, automatic updates, a guard against starting the app
-  twice (the second copy says that the port is in use, as on the Mac).
+- An installer file, automatic updates.
 - Noticing a VPN on Windows. Windows on ARM.
+- Anything about large files (progress, cancelling): that is its own
+  piece of work for every device.
 
 ## Must not happen
 
@@ -60,9 +67,12 @@ Two were put to the owner on 2026-12-01:
    plugins or hand-written Windows code, more to check on a computer that
    is reached only over SSH.
 
-**The owner picked 1.** Version 2 can be built on top of it later: the
-question and the text already go through one door (`Shell`), which a
-later version can answer differently.
+**The owner picked 1**, and kept it on 2026-12-02 after hearing what the
+second costs besides time (a tray icon Windows hides by default,
+notifications that focus assist silences, plugins linked into the Mac app
+too, more that only a person at the screen can check). Version 2 can be
+built on top of it later: the question and the text already go through
+one door (`Shell`), which a later version can answer differently.
 
 ## How it is built (builder's calls)
 
@@ -81,10 +91,14 @@ what the Mac does today.
 |---|---|
 | Settings | `%APPDATA%\File Syncer\settings.json` |
 | Log | `%LOCALAPPDATA%\File Syncer\file-syncer.log` |
-| Received files, at first | `Documents\File Syncer` in the user's own folder |
+| Received files, at first | `Downloads\File Syncer` in the user's own folder |
+
+`Downloads` and not `Documents`: Windows can move Documents into OneDrive,
+and then received files would go to a cloud. Downloads stays on the
+computer, and it is where the phone saves too (`Download/File Syncer`).
 
 In the window a folder inside the user's own folder is shown without that
-start (`Documents\File Syncer`), as `~` is used on the Mac.
+start (`Downloads\File Syncer`), as `~` is used on the Mac.
 
 **The shell on Windows** (`WindowShell`, Dart). It answers the same
 questions as the Mac's and the phone's shells:
@@ -100,17 +114,27 @@ questions as the Mac's and the phone's shells:
   to bring it forward; Windows then lets its taskbar button flash when it
   will not hand over the keyboard. An unanswered question expires as
   everywhere.
-- *Show in Explorer:* starts Explorer with the files selected.
+- *Show in Explorer:* starts Explorer with the file selected; of several
+  files, the first. (Selecting all of them needs a Windows call that
+  cannot be tested on the Mac; not in this version.)
 - *This computer's name:* the computer's own name.
 - *Notifications:* none. The status line says what arrived. The setting
-  "After saving" offers "Only show it in the window" and "Show in
-  Explorer" on Windows.
+  "After saving" offers "Do nothing" and "Show in Explorer" on Windows.
 - *Menu bar items:* none.
 
 **Words.** Every sentence that names the Mac or Finder gets a Windows
-form in all three languages: "This PC", "Show in Explorer", "… wants to
-send files to this PC", and whatever else turns up when the texts are
-read through. No text outside `l10n.dart`.
+form in all three languages: "This PC", "Show in Explorer", "… will no
+longer see this PC", and whatever else turns up when the texts are read
+through. Each language is one table with two forms, chosen once at the
+start. No text outside `l10n.dart`.
+
+**File names Windows cannot store.** A Mac or a phone can send
+`report: draft?.txt`, `notes.` or `NUL.txt`. On Windows the file is saved
+under a changed name instead of being refused: each of `< > : " | ? *`
+and every control character becomes `_`, dots and spaces at the end are
+dropped, and a name Windows reserves (`CON`, `NUL`, `COM1` …) gets `_` in
+front. The sender is told "saved" as always; nothing new travels. The Mac
+and the phones keep names as they come.
 
 **Finding and announcing.** The plugin the phone uses (`bonsoir`) has a
 Windows side that uses Windows' own service discovery (Windows 10 from
@@ -126,13 +150,25 @@ registry, written and removed with Windows' own `reg` command, starting
 the app minimised. No administrator rights.
 
 **The window.** 460 × 760, no smaller than 460 × 720, titled "File
-Syncer", with the design's icon. The close button minimises. These are a
-few lines in the Windows runner that Flutter generates (`app/windows/`),
-which goes into git now.
+Syncer", with the design's icon. The close button minimises, because an
+app with no window would be an app nobody can find. This lives in the
+Windows runner that Flutter generates (`app/windows/`, C++), which goes
+into git now. C++ has no tests here: it is checked by running the app.
+
+**Quit.** The last row of "General" says that the app keeps running when
+its window is closed, with **Quit** beside it. Quit stops announcing
+first, so the other devices stop offering this computer, then ends the
+program.
+
+**One copy.** A second start finds the first copy, restores its window,
+brings it forward and ends. `screensync.exe --quit` asks a running copy
+to quit the same way the button does; the install script uses it and
+ends the program by force only when that got no answer.
 
 **Installing.** `tool/install_windows.ps1`, the counterpart of
-`tool/install_mac.sh`: builds, stops a running copy, copies the program
-to the current user's programs folder, makes a Start menu entry, starts
+`tool/install_mac.sh`: builds, asks a running copy to quit, copies the
+program to the current user's programs folder
+(`%LOCALAPPDATA%\Programs\File Syncer`), makes a Start menu entry, starts
 it. At its first start Windows asks whether the app may be reached from
 the network: the owner answers "Allow" for private networks. Until then
 the laptop can send but cannot be found or receive.
@@ -164,42 +200,22 @@ on the laptop the checks are: it builds, it starts, and what is seen.
 - Which Windows calls bring the window forward.
 - Everything the first check of finding and announcing turns up.
 
-## Open questions
+## What the independent read asked, and the answers
 
-From an independent read of this design (2026-12-02). None is answered
-yet; each changes what gets built.
-
-1. **How does the user quit?** Closing minimises and there is no tray or
-   menu, so the only ways out would be Task Manager and signing out. And
-   a click on the Start menu entry while the app is minimised starts a
-   second copy, which says that the port is in use and cannot be quit
-   either. Decide: a Quit control in the window, or one close path that
-   really exits; whether a second start brings the first window forward;
-   and how the install script stops a running copy without cutting a
-   transfer.
-2. **File names Windows cannot store.** A Mac or a phone can send a name
-   with `? " * < > |`, a dot or space at its end, or a reserved name such
-   as `NUL`; the receiver refuses none of these today, and Windows would
-   fail on them. A name with `:` would be written into a hidden stream of
-   another file, against the rule that nothing received is hidden. Decide:
-   refuse (and what the sender is told, with nothing new on the wire) or
-   save under a changed name (by which rule).
-3. **Getting the app onto the laptop's screen from SSH.** Never tried. A
-   scheduled task in the signed-in session is the likely way; it needs the
-   owner signed in. The firewall question needs a click at the first
-   start, and Windows may remember "blocked" for a program path that was
-   started unseen; the build folder's copy and the installed copy have
-   different paths. This decides what can be done unattended and what
-   needs a sitting with the owner.
-4. **The first folder.** `Documents` in the user's own folder, or the
-   folder Windows itself calls Documents? With OneDrive backup on, those
-   differ: the first is not where Explorer's "Documents" leads, the second
-   sends received files to a cloud.
-5. **Show in Explorer for several files.** Starting Explorer selects one
-   file. Selecting a whole batch, as Finder does, needs a Windows call
-   that cannot be tested on the Mac.
+1. *How does the user quit, and what about a second copy?* The owner:
+   a Quit button, and no second copy. See "Quit" and "One copy".
+2. *File names Windows cannot store.* Builder's call: saved under a
+   changed name. See above.
+3. *Getting the app onto the laptop's screen from SSH.* Builder's call:
+   whatever needs a person at the laptop is collected into one sitting
+   with the owner: the firewall question at the first start, the code,
+   the dialogs, a send in each direction. Only the installed copy is
+   ever started, so that Windows asks about one program path only.
+4. *The first folder.* Builder's call: `Downloads\File Syncer`.
+5. *Show in Explorer for several files.* Builder's call: the first one
+   is selected.
 
 ## What would be next
 
-A tray icon and running hidden, Windows notifications, a guard against a
-second copy, an installer file, the VPN notice.
+A tray icon and running hidden, Windows notifications, an installer file,
+the VPN notice, selecting every received file in Explorer.

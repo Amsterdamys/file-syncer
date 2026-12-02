@@ -261,6 +261,11 @@ What the design protects against, stated plainly:
   files, folders, the question and received texts all inside the window.
   The Mac-like version can come after it. The design is in
   `docs/superpowers/specs/2026-12-01-windows-app-design.md`.
+- **Owner's rule (2026-12-02): the Windows window has a Quit button, and
+  a second start brings the first window forward.** The close button only
+  minimises (closing would stop receiving), so without these there would
+  be no way out but Task Manager, and a click on the Start menu entry
+  would start a second copy that cannot be used.
 
 ## Process
 

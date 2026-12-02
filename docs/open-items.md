@@ -122,17 +122,12 @@ naming it.
 The design from 2026-11-29 prepared for it: one Flutter project, with only
 the system-specific parts to add. Nothing of it is built.
 
-**Where it stands (2026-12-01).** The owner chose a first version that is
-"window only": no tray icon, no Windows notifications, everything inside
-the window. The design for it is written:
-`docs/superpowers/specs/2026-12-01-windows-app-design.md`. The owner has
-not read it yet. An independent read of it left five open questions,
-written at its end (the first: how the user quits an app whose close
-button only minimises). The owner put the work off on 2026-12-01 and came
-back to it the next day. To pick it up: answer those questions with the
-owner, have the owner approve the design, write the plan, and before
-anything else do the design's first check on the laptop (does the Mac see
-the laptop's announcement, and the laptop the Mac).
+**Where it stands (2026-12-02).** The owner chose a first version that is
+"window only" (no tray icon, no Windows notifications, everything inside
+the window), with a Quit button and no second copy. The design is
+`docs/superpowers/specs/2026-12-01-windows-app-design.md`; the questions
+an independent read left are answered in it. It is being built; until
+this paragraph says otherwise, nothing of it has run on Windows.
 
 What it needs:
 
