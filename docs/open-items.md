@@ -4,6 +4,58 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-02. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The downloads: published, nobody has installed from them
+
+Version 1.0.0 was published on 2026-12-02 (`docs/releasing.md`,
+`docs/decisions.md` "Public downloads"). The branch `redesign` became
+`main` that day.
+
+Seen by the builder:
+
+- **The Windows installer,** run without its windows on the owner's
+  laptop over the copy installed there: the running app was asked to quit
+  and went, the files were replaced, the three runtime files lie beside
+  the program, Windows' list of apps has "File Syncer 1.0.0", the Start
+  menu entry and "Start at login" are still there, and the app started
+  again with its code and settings.
+- **The Mac disk image:** it verifies, holds the app and the shortcut to
+  Applications, the app inside runs on both kinds of Mac and its ad hoc
+  signature holds.
+- **The Android file:** signed with the same key as the app on the
+  owner's phone, version 1.0.0, for Android 7 and up.
+- The three download links of the README give the files, with the
+  checksums of `SHA256SUMS.txt`.
+
+Not seen by anyone:
+
+- **Installing from a download, on any system.** What macOS says to an
+  app from the internet that Apple has not checked, and whether "Open
+  Anyway" is where the README says on every macOS version; Windows'
+  SmartScreen and the pages of the installer; Android's questions and
+  Play Protect. The README's steps are written from how these systems
+  are known to behave.
+- **The installer on a PC that never had Visual Studio.** The three
+  runtime files were added for it; no such PC was at hand.
+- **The uninstaller,** and installing in Russian.
+- The downloaded Android file installed over the owner's installed app.
+  The keys are the same, which is what Android checks.
+- The owner's own devices do not run the published files: they run builds
+  of the same day from the same code.
+
+Left for the owner:
+
+- **Keep a copy of two files somewhere safe:** `protocol/lib/token.dart`
+  and `~/.config/file-syncer/android-signing.keystore` on the build Mac.
+  `docs/releasing.md` says what is lost with each.
+- **Anyone on the same Wi-Fi who has the app can find a six-digit code
+  and send to that device.** The owner chose this knowingly. Making the
+  code a real lock (a longer key that the six digits only help to pass
+  on) was offered and is not built; it would change what travels between
+  devices.
+- Signing with paid certificates (Apple Developer ID, a Windows code
+  signing certificate) would remove the warnings.
+- Automatic builds on GitHub for every version.
+
 ## The redesign: installed, hardly tried on the real devices
 
 The [approved design](../designs/redesign/GUIDE.md) was built into both
@@ -97,7 +149,13 @@ Known and left:
 - Each group of the Mac's settings is 1 pt taller per dividing line than
   in the design, and its heading 1 pt taller.
 
-## Progress and Cancel: installed, no transfer seen on the real devices
+## Progress and Cancel: installed, one transfer seen by the owner
+
+**Seen by the owner on 2026-12-02,** on their Mac: a file of 8.6 GB on
+its way to the phone, with the bar, "27% · 2.3 GB of 8.6 GB · 42.2 MB/s ·
+about 3 min left" and **Cancel**. Whether it arrived whole, and anything
+on the phone's side, was not said. The rest of this section is what the
+builder saw.
 
 Built on 2026-12-02 on the branch `redesign`: a bar, megabytes of the
 total, speed and time left on both devices; Cancel on both devices; the
@@ -312,6 +370,18 @@ Not in this version, by the owner's choice: a tray icon, running with no
 window, Windows notifications. Also not: an installer file, the VPN
 notice, keeping the PC awake during a transfer.
 
+## Asked of the owner, not answered yet
+
+- **An iPad app** (asked for on 2026-12-02). Nothing is built. This Mac
+  has Xcode with iPad simulators, no iOS part in the project, no Apple
+  signing certificate and no CocoaPods. What iPadOS sets: an app there
+  receives only while it is open on the screen; received files go to the
+  app's own folder, shown in the Files app; with a free Apple ID an
+  installed app stops opening after seven days. Proposed first version:
+  the phone's screen, receiving while open, files into the Files app.
+  The owner was asked whether their Apple ID is free or paid and whether
+  that first version is right.
+
 ## Asked but not answered by the owner
 
 - **Sending to another person's device.** Codes separate people strictly.
@@ -461,6 +531,13 @@ What is still so, read from the code:
   cancelled: the send has not started yet.
 - **Cancel asks nothing.** A slip of the finger near the end of a film
   costs the whole film.
+- **Speed is the Wi-Fi's.** The owner sent 8.6 GB from the Mac to a phone
+  at 42 MB/s and asked why so slow. The app's own sending and receiving
+  code moves about 800 MB/s on the Mac with no Wi-Fi in between
+  (2026-12-02, 3 GB, twice). The Mac's link was 720 Mbit/s, and a file
+  between two Wi-Fi devices crosses the air twice (`docs/lessons.md`,
+  "Speed"). Nothing in the app was changed. Not tried: several
+  connections at once, or a direct Wi-Fi link between two devices.
 - **While a problem is shown in the status** (port taken, folder not
   writable, device not findable), a transfer that runs shows neither its
   bar nor Cancel.

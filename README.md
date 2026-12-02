@@ -4,8 +4,8 @@ Sends files and text between your own devices over Wi-Fi. No internet, no
 account, no cloud: the devices find each other on the same Wi-Fi and talk
 directly.
 
-Today there is an Android phone app, a Mac app and a first Windows app
-(tried on one Windows 10 PC so far).
+There is an Android phone app, a Mac app and a Windows app (new: tried on
+one Windows 10 PC so far). [Download them here](#download).
 
 <p>
   <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
@@ -25,33 +25,107 @@ Today there is an Android phone app, a Mac app and a first Windows app
 
 More pictures of every screen are in [`designs/`](designs/README.md).
 
-## Before you start
+## Download
 
-This is a personal project that you build yourself. There are no downloads
-and no app-store versions, for a reason: every build contains its own
-secret, and only devices from the same build talk to each other.
+| For | Download | Then |
+|---|---|---|
+| **Windows** 10 or 11, 64-bit | [FileSyncer-windows-setup.exe](https://github.com/Amsterdamys/file-syncer/releases/latest/download/FileSyncer-windows-setup.exe) | Run it. |
+| **Mac**, macOS 12 or newer | [FileSyncer-macos.dmg](https://github.com/Amsterdamys/file-syncer/releases/latest/download/FileSyncer-macos.dmg) | Open it and drag File Syncer onto Applications. |
+| **Android** phone, Android 7 or newer | [FileSyncer-android.apk](https://github.com/Amsterdamys/file-syncer/releases/latest/download/FileSyncer-android.apk) | Open the file on the phone. |
+
+These links always give the newest version. Every version, with what
+changed in it, is on the [Releases](https://github.com/Amsterdamys/file-syncer/releases) page.
+
+What you should know first:
+
+- **It is made for a network you trust**, like your home Wi-Fi. What is
+  sent is not encrypted, and on a network with strangers someone who also
+  has the app could send files to your devices. See
+  [Security](#security).
+- **The apps are not signed with a paid developer certificate,** so each
+  system warns once before it lets you install. The steps below say what
+  to click.
+- **All devices must be on the same Wi-Fi**, and a VPN on a device can
+  hide the others from it.
+- **There is no app-store version.**
+
+## Install
+
+Install it on the first device and choose **Create a new code**: it shows
+six digits. On every other device choose **I have a code** and type those
+digits. Devices with the same code see each other, and only those.
+
+### Windows
+
+1. Run `FileSyncer-windows-setup.exe`. Windows may say **Windows protected
+   your PC**: click **More info**, then **Run anyway**.
+2. It installs for you alone, without administrator rights, adds **File
+   Syncer** to the Start menu and starts it.
+3. **Windows asks whether File Syncer may be reached from the network.**
+   Choose **Allow access**, with the box for the kind of network your
+   Wi-Fi is ticked: Windows calls many home networks "Public". If the
+   question was closed without Allow, the other devices still list the PC
+   but can send nothing to it. Then allow File Syncer under Windows
+   Security → Firewall & network protection → Allow an app through
+   firewall.
+
+To remove it: Settings → Apps → File Syncer → Uninstall.
+
+### Mac
+
+1. Open `FileSyncer-macos.dmg` and drag **File Syncer** onto
+   **Applications**. Then open it from Applications.
+2. macOS says that it cannot check the app. Close that message, open
+   **System Settings → Privacy & Security**, scroll down to the line about
+   File Syncer and click **Open Anyway**. This is needed once.
+3. On the first run macOS asks three things; allow all three:
+   - **Notifications**: a banner at the top right. Choose **Options →
+     Allow**. If the banner goes away unanswered, macOS counts that as
+     "no"; turn notifications on under System Settings → Notifications →
+     File Syncer.
+   - **Devices on the local network**: this is how devices find each
+     other.
+   - **The Documents folder**: where received files go at first.
+
+### Android
+
+1. Open `FileSyncer-android.apk` on the phone. Android asks whether the
+   browser or the file app may install apps: allow it. If Play Protect
+   warns about an unknown app, choose to install anyway.
+2. Open File Syncer and tap **Allow file access**, then turn the access
+   on. The app needs it to save what it receives into `Download`.
+3. Allow notifications when asked.
+
+Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
+
+### Updating
+
+Download the newest file and install it over what you have: run the new
+setup on Windows, replace the app in Applications on a Mac, open the new
+file on Android. Names, codes and settings stay.
+
+Don't uninstall the phone app to update it: that wipes the phone's name,
+its code and its settings, and it has to be set up again.
+
+After an update that changes how devices talk, update all your devices: an
+old and a new version may not find each other.
+
+## Build it yourself
+
+You don't need this to use the app. Build it yourself to change it, or to
+have a closed circle of your own: an app you build carries its own secret
+key and talks only to apps from the same build, not to the downloads
+above.
 
 You need:
 
 - **A Mac** with macOS 12 or newer and Xcode. No Apple developer account is
   needed.
-- **An Android phone** and a USB cable. Tested on Android 13 (a Xiaomi
-  phone) and Android 15 (an emulator).
+- **An Android phone** and a USB cable.
 - **[Flutter](https://docs.flutter.dev/get-started/install)** 3.47 or
   newer, set up for macOS and Android (`flutter doctor` shows what is
   missing).
 - **adb**, which comes with the Android SDK in its `platform-tools` folder.
-
-What you should know first:
-
-- **It is made for a network you trust**, like your home Wi-Fi. What is
-  sent is not encrypted. See [Security](#security).
-- **The phone app asks for access to all files.** It needs it to save what
-  it receives into `Download`.
-- **Both devices must be on the same Wi-Fi**, and a VPN on a device can
-  hide the others from it.
-
-## Install
 
 ### 1. Get the code
 
@@ -129,16 +203,13 @@ needed.
   firewall.
 - Choose **I have a code** and type your six digits.
 
-### Updating
+### Updating your own build
 
 Run the same commands again. On the phone always use `adb install -r`.
 **Never use `flutter install`, and don't uninstall the app:** both wipe the
 phone's name, its code and its settings, and it has to be set up again.
 
-After an update that changes how devices talk, update all your devices: an
-old and a new version may not find each other.
-
-### Giving it to your family
+### Giving your own build to your family
 
 Devices must come from the same build to talk to each other.
 
@@ -227,10 +298,13 @@ People who want to send to each other use the same code.
   what arrived.
 - **The PC is not kept awake** while files travel; the Mac is.
 - **Log:** `%LOCALAPPDATA%\File Syncer\file-syncer.log`
-- **Uninstall:** turn **Start at login** off, click **Quit**, then delete
-  the folders `%LOCALAPPDATA%\Programs\File Syncer`,
-  `%LOCALAPPDATA%\File Syncer` and `%APPDATA%\File Syncer`, and **File
-  Syncer** in the Start menu.
+- **Uninstall:** Settings → Apps → File Syncer → Uninstall. Your settings
+  and the log stay behind in `%APPDATA%\File Syncer` and
+  `%LOCALAPPDATA%\File Syncer`; delete those folders by hand. (A copy
+  installed with `tool\install_windows.ps1` has no entry there: turn
+  **Start at login** off, click **Quit**, then delete
+  `%LOCALAPPDATA%\Programs\File Syncer` and **File Syncer** in the Start
+  menu as well.)
 
 ## Phone
 
@@ -296,20 +370,24 @@ limits before you use it anywhere else:
 - **Nothing is encrypted.** Files and texts travel over the Wi-Fi as they
   are. Someone on the same network who records its traffic can read them.
   Don't use it on a public or shared network for anything private.
-- **The token** is a secret built into the app. Every copy of one build
-  has it, and a device built with another token is refused. It lives in
-  `protocol/lib/token.dart`, which is not in git; `tool/install_mac.sh`
-  creates it on its first run. Anyone who has your built app has the token:
-  give the build only to people you trust. To change the token, delete that
-  file, then rebuild and reinstall every device.
 - **The code** is the six digits each person types. It keeps apart the
-  people who use the same build: a device announces a tag made from token
-  and code, shows only the devices with the same tag, and accepts only
-  requests made with the same code. Neither the token nor the code is sent
-  as it is.
+  people who use the same app: a device shows only the devices with the
+  same code and accepts only requests made with the same code.
 - **A six-digit code tells people apart; it does not keep a determined
-  person out.** Someone who has your build and tries every code will find
-  yours.
+  person out.** Everybody who downloads the app has the same app. Someone
+  on your Wi-Fi who has it, and the skill, can try every code, find yours
+  and then send files and texts to your devices. They cannot take files
+  from your devices: a device only receives.
+- **So on a network with people you don't know** (an office, a hotel, a
+  cafe), set **Ask me first**: then nothing is saved until you say so. Or
+  close the app there.
+- **A key is built into every app** (the "token"). Apps with another key
+  are refused. All downloads carry the same key, so among them it protects
+  nothing; it only shuts out programs that are not File Syncer. An app you
+  [build yourself](#build-it-yourself) gets a key of its own, made on the
+  first run of `tool/install_mac.sh` and kept in `protocol/lib/token.dart`,
+  which is not in git. Such a build is a closed circle: only the people
+  you give it to can reach your devices at all.
 - **Nothing leaves your network.** The app contacts no server, has no
   account and collects nothing.
 

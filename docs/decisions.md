@@ -280,16 +280,61 @@ What the design protects against, stated plainly:
   can read what is sent, and could reuse a recorded request's bearer.
   HTTPS was a non-goal from the first design.
 - **The token is inside every app of a build.** Anyone who has the app file
-  can take it out. One build is therefore one circle of trust: give it only
-  to people you trust.
+  can take it out. One build is therefore one circle of trust. Since
+  2026-12-02 the published build is everybody's ("Public downloads"): among
+  its users the token protects nothing.
 - **A six-digit code is not a secret.** Someone who has the build can try
-  all million codes.
+  all million codes, or work the code out from the tag a device announces.
+  With the published build that is anyone on the same Wi-Fi who has the
+  app. What they gain is sending to the device; a device gives nothing
+  out. "Ask me first" keeps what they send from being saved unasked.
 - **The token is compared in the ordinary way,** not in constant time:
   impractical to exploit against a 256-bit value on a home network.
 - **The phone's release build is signed with the build machine's debug
-  key.** Fine for an app installed by cable. Cost: a build from another
+  key,** also the published one (`docs/releasing.md`). Cost: a build from another
   machine cannot update the installed app.
 - **`404` is answered before `401`.** Route names are not secret.
+
+## Public downloads
+
+- **Owner's rule (2026-12-02): the apps are published for anybody to
+  download, and it is one app for everyone, the owner included.** Until
+  then every build had its own token and was "one circle of trust". The
+  owner was told what changes: everybody who downloads has the same token,
+  so between them only the six-digit code is left, and someone on the same
+  Wi-Fi who has the app and the skill can find a code and send files and
+  texts to that device (not take any). Offered instead and not taken: a
+  second, private build for the owner's own devices; making the code a
+  real lock first; no downloads. The published apps carry the token the
+  owner's devices already had, so nothing had to be updated together.
+- **Owner's rule (2026-12-02): the Android download is signed with the key
+  the owner's phones were installed with** (the build Mac's debug key), so
+  that they update in place. Offered and not taken: a new release key and
+  one uninstall per phone.
+- **Owner's rule (2026-12-02): published right away,** with the redesign
+  and the Windows app made `main` on GitHub.
+- **Builder's calls, each with its reason:**
+  - *The downloads live on the GitHub Releases page and the README links
+    to "latest".* That is where people look for them. The file names
+    carry no version, so the README's links never go stale.
+  - *Windows gets an installer* (Inno Setup, for the current user, no
+    administrator rights, the same folder as `tool\install_windows.ps1`):
+    it gives a Start menu entry and an entry in Windows' list of apps, and
+    it updates a running copy by asking it to quit in its own way. The
+    three C++ runtime files travel with the app: a PC without Visual
+    Studio may not have them.
+  - *The Mac gets a disk image with the app and a shortcut to
+    Applications.* It is not signed with an Apple Developer ID: that needs
+    a paid account, which the owner has not said they have. macOS
+    therefore has to be told once to open it.
+  - *A mark of the token is in git* (`tool/release_key_mark.txt`: twelve
+    letters of its SHA-256), and the packaging scripts refuse any other
+    token. A release built on a computer with another token would look
+    fine and reach nobody. The mark says nothing about the token.
+  - *The build-it-yourself way stays in the README,* now as the way to a
+    closed circle of one's own.
+  - *No automatic builds on GitHub yet:* they would need the token and the
+    signing key stored there, which is the owner's to decide.
 
 ## Windows
 

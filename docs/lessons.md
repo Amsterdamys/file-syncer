@@ -243,6 +243,55 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   is played with `SendKeys`, sent only while the script's own Notepad has
   the keyboard.
 
+## Speed
+
+- **The app shows megabytes; internet plans are sold in megabits.**
+  42 MB/s is 338 Mbit/s. And the internet line plays no part: the file
+  goes from device to device inside the home.
+- **Between two Wi-Fi devices a file crosses the air twice,** to the
+  router and from it, on the same channel when both are on the same band.
+  About two thirds of the link rate is usable, and two hops halve that: a
+  link of 720 Mbit/s gave 42 MB/s. A cable for one of the two devices
+  takes one hop away.
+- **The Mac's link rate:** `system_profiler SPAirPortDataType`, "Transmit
+  Rate", "PHY Mode" and "Channel" of the current network.
+- **The app's own ceiling** is measured with the receiver and the app's
+  sender in one Dart process on `127.0.0.1` and a file made with
+  `truncate`: about 800 MB/s on the build Mac. If a real transfer is far
+  below the Wi-Fi's share of the link rate, look at the app; otherwise
+  don't.
+
+## Publishing
+
+- **`gh` may be signed in as somebody else.** A computer can hold several
+  GitHub sign-ins, and an environment variable can put another one in
+  front. `gh api repos/<owner>/<repo> -q .permissions.push` says whether
+  the one in use may write. To act as another stored account for one
+  command without changing which is active:
+  `GH_TOKEN="$(gh auth token -h github.com -u <account>)" gh …`.
+- **Inno Setup's own "close the application" does not end this app:** its
+  close button only minimises. The installer runs `screensync.exe --quit`
+  and waits for the app's mutex to go (`tool/windows/installer.iss`).
+- **Inno Setup installs for one user with `/CURRENTUSER`,** into
+  `%LOCALAPPDATA%\Programs\Inno Setup 6`. Its download is linked from
+  jrsoftware.org and lives on GitHub; check the file's signature
+  (`Get-AuthenticodeSignature`) before running it.
+- **An installer started over SSH cannot ask the app to quit** (it is in
+  another session). To try it, run it inside the signed-in session
+  ("Look at the Windows app from the Mac"), with `/VERYSILENT
+  /SUPPRESSMSGBOXES /LOG=<file>`.
+- **A Flutter app for Windows needs three files of the C++ runtime**
+  (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`). A PC with
+  Visual Studio has them and hides the lack; they are taken from Visual
+  Studio's `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT`.
+- **`apksigner` and `aapt2` need `JAVA_HOME`** set to the JDK that
+  `flutter doctor -v` names. `apksigner verify --print-certs <apk>` shows
+  which key signed a file; `aapt2 dump badging <apk>` its version and the
+  lowest Android.
+- **A disk image without extra tools:** a folder with the app and a link
+  to `/Applications`, then `hdiutil create -srcfolder`. `ls | grep -c
+  "File Syncer.app"` also counts the `.dSYM` folder beside it.
+
 ## Flutter and Dart
 
 - **Widget tests use a wider font than the real Mac.** A layout that fits

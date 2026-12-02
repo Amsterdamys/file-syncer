@@ -315,6 +315,12 @@ On Windows a received file whose name Windows cannot store is saved under
 a changed name (`windowsFileName` in `receiver/`): `a:b?.txt` becomes
 `a_b_.txt`. The Mac and the phones keep names as they come.
 
+The apps that people download are built from this same code by the three
+packaging scripts in `tool/` and put on the GitHub Releases page:
+`docs/releasing.md`. They differ from an app built with
+`tool/install_mac.sh` in one thing only: all of them carry one and the
+same token.
+
 The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and
 `target` (the chosen device with its last `address`). A value that is

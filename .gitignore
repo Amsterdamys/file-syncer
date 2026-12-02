@@ -1,3 +1,4 @@
 protocol/lib/token.dart
 .dart_tool/
 build/
+dist/

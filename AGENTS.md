@@ -13,6 +13,10 @@ built and tried on one laptop on 2026-12-02, and the owner received a text
 and a photo on it that day: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
 
+Since 2026-12-02 the three apps are also published for anybody to
+download, on the repository's GitHub Releases page. What you change now
+reaches strangers with the next release: `docs/releasing.md`.
+
 `README.md` is written for people who want to use the app. This page and
 `docs/` are for people who change it.
 
@@ -24,6 +28,7 @@ The owner uses it daily; it is installed on their real phone and Mac.
 | `docs/decisions.md` | What was decided and why, including the owner's own rules. Read before changing behaviour. |
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
+| `docs/releasing.md` | How a version is published, and the two keys that must never change or be lost. Read before building anything that is given to people. |
 | [Design handoff](designs/README.md) | The approved Android and Mac design, editable preview, exported screens and instructions for the next agent. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
@@ -40,7 +45,10 @@ The owner uses it daily; it is installed on their real phone and Mac.
   under `app/android/app/src/main/kotlin/dev/screensync/screensync/`, C++
   under `app/windows/runner/`.
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
-  the app on that system), `make_token.sh` (create the token once),
+  the app on that system), `package_android.sh`, `package_mac.sh` and
+  `package_windows.ps1` with `windows/installer.iss` (build the files that
+  are published, into `dist/`), `release_key_check.sh` (refuses another
+  key than the published one), `make_token.sh` (create the token once),
   `make_ico.py` (the Windows icon file).
 - `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
   maps **Send file**, **Send text** and receiving flows to the app and its native checks.
@@ -60,6 +68,7 @@ tool/make_token.sh                      # once: writes protocol/lib/token.dart
 tool/install_mac.sh                     # build + install the Mac app into /Applications
 # on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 (cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
+tool/package_android.sh; tool/package_mac.sh   # the files that are published: docs/releasing.md
 ```
 
 All three test suites pass and all three analyzers are clean at every
@@ -75,7 +84,10 @@ the owner data.
    git-ignored: never commit it, print it, log it or paste it. The same for
    any `Authorization` header and for a real user's six-digit code. A script
    that needs the token reads it inside the script and prints only status
-   codes.
+   codes. Since the first release this token is inside every published
+   app, by the owner's choice; it still stays out of git and out of sight,
+   and it must never be replaced or lost: a published app built with
+   another one cannot talk to the apps people have (`docs/releasing.md`).
 2. **The repository is public.** Nothing personal goes into commits,
    documents or pictures: no real device names, serial numbers, network
    addresses, home folder paths, email addresses, codes. Screenshots use the
@@ -125,8 +137,10 @@ The full list is in `docs/lessons.md`. These five cost the most time:
   signature changed). Until it is answered, saving waits.
 - **An unanswered notification banner on the Mac counts as "no"** and is
   remembered. The window shows a hint; the fix is in System Settings.
-- **An APK built on another computer cannot update an installed app**: the
-  release build is signed with that computer's debug key. And another
+- **An APK built on another computer cannot update an installed app**
+  unless it is signed with the same key (`docs/releasing.md` says where
+  the key is; without `app/android/key.properties` the build signs with
+  that computer's own debug key). And another
   computer has no `token.dart`: copy it by hand, or its builds will not talk
   to the existing devices.
 - **zsh does not split `$VAR` into words.** `$ADB $DEVICE shell …` fails.
