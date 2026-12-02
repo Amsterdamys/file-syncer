@@ -352,6 +352,14 @@ account and key stay out of this repository.
   holds what was expected before tapping by it.
 - **There is no `am task remove`.** Swipe the app away through the recents
   screen.
+- **`uiautomator dump` waits until the screen stands still.** While a
+  progress bar moves it hands back the screen from before or after. For
+  a moving screen take a picture (`adb exec-out screencap -p`) and tap
+  by coordinates read from a still screen.
+- **`adb forward` moves about 250 MB a second** between the Mac and the
+  emulator: a file must be several GB for a transfer to last long enough
+  to look at. A sparse file (`truncate`) costs the Mac nothing; the
+  emulator has about 8 GB free.
 
 ## Recipes
 

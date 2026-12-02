@@ -97,32 +97,42 @@ Known and left:
 - Each group of the Mac's settings is 1 pt taller per dividing line than
   in the design, and its heading 1 pt taller.
 
-## Progress and Cancel: built, seen only in tests
+## Progress and Cancel: seen on the emulator, not on the real devices
 
 Built on 2026-12-02 on the branch `redesign`: a bar, megabytes of the
 total, speed and time left on both devices; Cancel on both devices; the
-Mac kept awake during a transfer. **No device has run it.** The Mac and
-the phones still have the build from before.
+Mac kept awake during a transfer. **The owner's Mac and phones still
+have the build from before;** none of them has run this.
 
-What was seen, all on the Mac that builds:
+Seen on the Android emulator (Android 15, release build, the sample
+code), with the app's own sending code run from the Mac's terminal as
+the other device:
 
-- The tests: the real sending code against the real receiving code over
-  the Mac's own network, with a 256 MB file cancelled in the middle from
-  each side (the half file gone, the earlier file kept, the sender saying
-  "Cancelled. Sent 1 of 2." or "Stopped on Mac. Sent 1 of 2."), a 48 MB
-  file with both sides counting to the same end, and Cancel while the
-  other side is asking.
-- Rendered pictures of both screens in three languages, light and dark,
-  and a 320-wide phone: the bar, the numbers and Cancel fit.
-- `caffeinate` starts and ends as it should (a test runs the real tool).
+- A 3 GB file arrived whole. While it came in, the phone's screen showed
+  "Receiving file 2 of 2…", the bar, "71% · 2.1 GB of 3.0 GB ·
+  245.8 MB/s · less than a minute left" and Cancel.
+- **Cancel tapped on the phone** in the middle of a 4 GB file: the
+  1.5 GB half file that was in the folder was gone, the small file sent
+  before it stayed, the phone said "Last received: 1 file from MacBook
+  Pro…", and the sending side said "Stopped on Pixel 8. Sent 1 of 2."
+  within a second. The phone's log says "stopped here".
+- **Cancel on the sending side** at 40 % of a 4 GB file: "Cancelled.
+  Sent 1 of 2.", and no half file on the phone.
+
+Seen in tests on the Mac that builds: the same three things between the
+real sending code and the real receiving code, Cancel while the other
+side is asking, the pictures of both screens in three languages, light
+and dark and 320 wide, and `caffeinate` starting and ending.
 
 What nobody has seen:
 
-- The bar moving on a real phone or the real Mac, and whether the speed
-  and the time left are believable over Wi-Fi.
-- Cancel on a real device, in each direction, and the half file gone
-  from the phone's folder and from the Mac's.
-- A file of several GB at all, in either direction.
+- **The phone app as the sending side**: its bar and its Cancel while a
+  file goes out. The emulator cannot find a computer to send to.
+- **The Mac app with any of this.** It was not built or started.
+- Any of it on a real phone, and over real Wi-Fi: whether the speed and
+  the time left are believable there. (The 245 MB/s above is one
+  computer talking to itself.)
+- A file of 10 to 20 GB.
 - The Mac staying awake through a long transfer (`pmset -g assertions`
   should name `caffeinate` while one runs).
 - A new build talking to an old one. By the code it works, with less:
