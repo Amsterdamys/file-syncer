@@ -97,6 +97,43 @@ Known and left:
 - Each group of the Mac's settings is 1 pt taller per dividing line than
   in the design, and its heading 1 pt taller.
 
+## Progress and Cancel: built, seen only in tests
+
+Built on 2026-12-02 on the branch `redesign`: a bar, megabytes of the
+total, speed and time left on both devices; Cancel on both devices; the
+Mac kept awake during a transfer. **No device has run it.** The Mac and
+the phones still have the build from before.
+
+What was seen, all on the Mac that builds:
+
+- The tests: the real sending code against the real receiving code over
+  the Mac's own network, with a 256 MB file cancelled in the middle from
+  each side (the half file gone, the earlier file kept, the sender saying
+  "Cancelled. Sent 1 of 2." or "Stopped on Mac. Sent 1 of 2."), a 48 MB
+  file with both sides counting to the same end, and Cancel while the
+  other side is asking.
+- Rendered pictures of both screens in three languages, light and dark,
+  and a 320-wide phone: the bar, the numbers and Cancel fit.
+- `caffeinate` starts and ends as it should (a test runs the real tool).
+
+What nobody has seen:
+
+- The bar moving on a real phone or the real Mac, and whether the speed
+  and the time left are believable over Wi-Fi.
+- Cancel on a real device, in each direction, and the half file gone
+  from the phone's folder and from the Mac's.
+- A file of several GB at all, in either direction.
+- The Mac staying awake through a long transfer (`pmset -g assertions`
+  should name `caffeinate` while one runs).
+- A new build talking to an old one. By the code it works, with less:
+  an old receiver cannot cancel; an old sender whose transfer is
+  cancelled on the receiver says "The connection was lost".
+- A screen reader on the status: the line is read out when it changes,
+  the numbers only when one goes to them, Cancel is a button.
+
+The editable design (`designs/redesign/`) and its exported screens do
+not show the bar, the numbers or Cancel: see `designs/README.md`.
+
 ## The phone's folder for received files
 
 Built on 2026-12-01 and tried on the emulator: the row in the settings,
@@ -191,15 +228,6 @@ notice, selecting every received file in Explorer.
 people who use the app, and nobody can use this until it has run.
 
 ## Asked but not answered by the owner
-
-- **Large files (asked 2026-12-02).** The owner asked what happens with a
-  file of 10 to 20 GB and how doable a progress bar and a Cancel button
-  are. Answered: doable without changing what travels (progress on both
-  sides, Cancel on both sides, keeping the Mac awake); a free-space check
-  is a piece per system; resuming a broken file changes the protocol.
-  Offered as the next piece of work after Windows: progress, Cancel and
-  keeping the Mac awake. No answer yet. The facts are under "Large
-  files" below.
 
 - **Sending to another person's device.** Codes separate people strictly.
   A second list, "other people nearby", was offered. Not asked for so far.
@@ -320,23 +348,38 @@ Small things found and left, newest first.
 
 ### Large files
 
-Read from the code on 2026-12-02; none of it has been tried with a large
-file (the largest ever sent is unknown, about 1 GB was never tried):
+Progress, Cancel and keeping the Mac awake were built on 2026-12-02 (see
+"Progress and Cancel: built, seen only in tests" above). What is still
+so, read from the code; none of it has been tried with a large file on
+real devices:
 
-- **No progress.** The sender says "Sending 1 of 1…" until the file is
-  through: it counts files, not bytes. The receiver shows nothing for a
-  single file until it is saved.
-- **No way to cancel** but quitting the app or losing the Wi-Fi.
-- A broken transfer leaves no half file (it arrives as
+- A broken or cancelled transfer leaves no half file (it arrives as
   `name.screensync.part` and is deleted), keeps the files already
-  complete, and cannot be resumed: the file starts from zero.
-- The receiver does not check free space first; a full disk shows as a
-  failed file.
-- The Mac is not kept awake during a transfer (the phone is).
+  complete, and **cannot be resumed**: the file starts from zero.
+  Resuming would change what travels between devices.
+- **The receiver does not check free space first;** a full disk shows as
+  a failed file, after everything before it was written.
 - A phone file with no path of its own (a cloud document) is copied whole
-  before it is sent, with nothing shown meanwhile.
-- The speed was never measured. No encryption or compression is added, so
-  the Wi-Fi and the slower disk set it.
+  before it is sent. During that copy nothing is shown and nothing can be
+  cancelled: the send has not started yet.
+- **Cancel asks nothing.** A slip of the finger near the end of a film
+  costs the whole film.
+- **While a problem is shown in the status** (port taken, folder not
+  writable, device not findable), a transfer that runs shows neither its
+  bar nor Cancel.
+- When the sending device cancels, the receiving device says nothing
+  about it: it shows what arrived whole, or nothing.
+- On the phone the numbers are only in the app. The notification of
+  background receiving does not show them.
+- **A Windows PC is not kept awake** during a transfer; the Mac and the
+  phone are. It needs a few lines in the runner (C++).
+- The Mac is kept from sleeping, but macOS may still slow an app whose
+  window is closed ("App Nap"). Whether that slows a long transfer was
+  never measured.
+- The speed over Wi-Fi was never measured. The app's own code moves
+  about 230 MB a second between its two halves on one Mac (2 GB,
+  2026-12-02), so the Wi-Fi and the slower disk set the speed. No
+  encryption or compression is added.
 
 ### The Mac app
 

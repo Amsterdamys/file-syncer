@@ -139,6 +139,13 @@ People who want to send to each other use the same code.
   around, that one is picked for you.
 - **Receiving.** Files are saved under their own names; a file that is
   already there is never replaced, the new one becomes `name (2).ext`.
+- **Big files.** While files travel, both devices show a bar, how much
+  is through ("4.2 GB of 10.0 GB"), the speed and the time left.
+  **Cancel** stops the transfer on either device: the file that was not
+  finished is removed from the receiving device, files that arrived whole
+  stay. A transfer that broke off starts that file again from the
+  beginning. The Mac and the phone stay awake while files travel; closing
+  the Mac's lid still stops it.
 - **Ask me first.** With this on, a device asks before it saves files. A
   text is never asked about, because it is only shown.
 - **A received text** is not saved and not copied by itself. The window
@@ -215,6 +222,9 @@ something needs attention.
 | `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
 | `X is busy. Try again in a moment.` | X is receiving from another device right now. |
 | `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
+| `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. |
+| `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
+| `Stopped on X. Sent 1 of 3.` | Someone tapped Cancel on X while the files were arriving. The unfinished file is removed there; the first one stays. |
 | `Sent 3 of 5. The connection was lost.` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |
 | `Sent 4 files. 1 file could not be sent.` | One file couldn't be read here or saved there; the others arrived. |
 | `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
@@ -259,6 +269,9 @@ A device that isn't updated yet is not found by the updated ones.
 
 - **No Windows, iPhone or Linux app.** Windows is planned.
 - **No sending over the internet** or between different networks.
+- **No resuming.** A file whose transfer broke off or was cancelled is
+  sent again from its start.
+- **No check for free space** before a file is received.
 - **No Bluetooth.**
 - **A phone's hotspot as the shared network** has not been tried.
 - **Guest networks** that keep devices apart from each other will not work.

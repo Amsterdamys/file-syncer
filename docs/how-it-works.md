@@ -30,9 +30,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent, the unsent text. |
-| `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. |
-| `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent and how far it is, the way to stop it, the unsent text. |
+| `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. It reports how many bytes of all the files are through and can be stopped at every step. |
+| `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
+| `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. Used for both directions. |
+| `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults. |
@@ -44,10 +46,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign, the top of a phone page. |
+| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign (and, during a transfer, its bar, its numbers and Cancel), the top of a phone page. |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer. |
-| `text.dart` | The one status, built from the state of both directions: its sentence and its tone (ready, done, sending, receiving, warning, hint). |
+| `text.dart` | The one status, built from the state of both directions: its sentence, its tone (ready, done, sending, receiving, warning, hint) and, during a transfer, how far it is. `statusView` in `widgets.dart` turns it into what both kinds of device draw. |
 | `vpn.dart` | Notices a VPN by its network interface name. |
 | `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
 
@@ -199,6 +201,40 @@ Other answers: `404` for an unknown path (checked before the token), `401`
 for a missing, wrong or doubled `Authorization` header, `400` for a
 malformed path, name, body or size, `408` for a transfer that stalled.
 
+### Stopping a transfer
+
+Nothing travels for it that did not travel before, so a device with an
+older build still understands a newer one.
+
+- **Stopped on the sending device.** The upload's connection is cut in
+  the middle, then `POST /offer/<id>/done`. The receiver drops the half
+  file, as it does for any upload that breaks off, and keeps the files
+  that arrived whole. While the other device is still asking its user,
+  `done` alone takes the request back and the question there closes.
+- **Stopped on the receiving device** (`Receiver.cancel()`). The request
+  goes to `declined`, the upload that is arriving is answered
+  `409 no offer` and its connection closed, and the half file is deleted.
+  The request then stays `declined` for the usual 5 seconds so that the
+  sender can hear it. The sender, whose upload broke off, asks
+  `GET /offer/<id>` once: `declined` means "stopped there", anything else
+  is a lost connection. A sender with an older build does not ask and
+  says that the connection was lost.
+
+### How far a transfer is
+
+Each device counts for itself; no numbers travel.
+
+- The sender counts the bytes the network has taken from it, after every
+  piece of a file (64 KB). The total is the sum of the files' sizes, the
+  same number the request carries as `bytes`.
+- The receiver counts the bytes that have arrived and tells the app with
+  an `Arriving` event: at a file's start and then at most four times a
+  second. Its total is the `bytes` of the request.
+- The speed is what moved in the last five seconds, and is not named
+  before two seconds have passed. The time left is the rest at that
+  speed. The screen is redrawn at most about five times a second.
+- A text shows no bar: it is through before anyone could look.
+
 ### Time limits
 
 | Who | Limit |
@@ -223,8 +259,11 @@ A receiver holds one open request at a time. A second sender gets `busy`.
   date.
 - With **Ask me first** the app is asked through `Receiver.start(decide:)`;
   a text is never asked about.
-- The receiver tells the app what happens through events: `FileSaved`,
-  `BatchFinished`, `TextReceived`, `OfferWithdrawn`, `FolderUnusable`.
+- The receiver tells the app what happens through events: `Arriving`
+  (how far the files of a request are), `FileSaved`, `BatchFinished`,
+  `TextReceived`, `OfferWithdrawn`, `FolderUnusable`.
+- `Receiver.cancel()` stops the files that are arriving: see "Stopping a
+  transfer".
 - It listens on IPv4 and IPv6 at once.
 
 ## Where the apps keep things

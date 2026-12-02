@@ -105,6 +105,36 @@ this page disagree, this page is newer.
   media index,** or a received photo would not show in the gallery.
 - **Builder's call: the phone keeps its screen on while a transfer or a
   question is open,** shared between sending and receiving.
+- **Owner's rule (2026-12-02): a transfer shows how far it is and can be
+  cancelled.** A progress bar, megabytes of the total, the speed and the
+  time left, and a Cancel button; a file that was not finished is removed
+  from the receiving device. Asked for with films of 10 to 20 GB in mind.
+  Builder's calls:
+  - **Both devices show it and both can cancel.** Each counts for itself;
+    nothing new travels, so devices need not be updated together.
+  - **Only the unfinished file is removed. Files that arrived whole stay,**
+    and are said as after any arrival. Removing them would delete
+    something the receiver may already have opened.
+  - **Cancel on the receiving device ends the whole request,** not only
+    the file that is arriving: the sender stops and says "Stopped on X.
+    Sent 1 of 3." The receiver says so with the existing `declined`.
+  - **Cancel is there from the first moment of a send,** also while the
+    other device is being looked for or is asking its user.
+  - **Cancel asks nothing.** One tap stops. Cost: a slip of the finger at
+    95 % of a film sends it from the start again.
+  - **A problem still comes first in the status.** While a problem is
+    shown (the port is taken, the folder cannot be written to), a
+    transfer that runs shows neither its bar nor Cancel.
+  - **Sizes count in thousands** (1 GB = 1000 MB, as phones and macOS
+    show them) and switch to gigabytes from 1000 MB on. The speed is that
+    of the last five seconds and is not named in the first two; the time
+    left is rounded up to whole minutes, "less than a minute" below one.
+  - **The bar is drawn in the status area, not in a window of its own,**
+    and was not in the approved design: see `designs/README.md`.
+- **Builder's call (2026-12-02): the Mac is kept awake while files
+  travel,** with the system's own `caffeinate`, tied to the app so that
+  it ends with it. It stops the Mac from sleeping because nobody touches
+  it; closing the lid still puts it to sleep.
 - **Builder's call (2026-12-01): a file is sent under the last part of its
   path, and both `/` and `\` end a folder's name on every system.** A
   Windows path then gives the file's name wherever the code runs and is

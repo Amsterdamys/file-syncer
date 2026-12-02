@@ -274,6 +274,33 @@ account and key stay out of this repository.
 - **A frame with sides of different widths cannot have round corners.**
   The bar down the side of a received text is a box of its own, clipped by
   the frame.
+- **An upload that waits for the network does not notice a flag.** The
+  sender's loop looks at its stop signal between two pieces of a file,
+  but while `request.flush()` waits on a network that takes nothing it
+  looks at nothing, for up to the 10 seconds of the stall limit.
+  `request.abort()` ends the wait at once; the stop signal therefore
+  calls it, and the errors that follow are read as "cancelled" when the
+  signal is set.
+- **A file that is arriving cannot be stopped from outside by cancelling
+  the request.** The receiver feeds the request's body through a stream
+  of its own and puts an error into it; the write then ends like any
+  broken upload and the half file is deleted in one place. The answer
+  closes the connection (`persistentConnection = false`), or the server
+  would politely read the gigabytes that are still coming.
+- **Loopback is too fast for "in the middle".** The app's code moves
+  about 230 MB a second on one Mac, so a timer cannot hit a transfer half
+  way. The tests cancel from inside the progress callback, at a byte
+  count, with a sparse file made by `truncateSync` (any size, at once, no
+  disk used until the receiver writes).
+- **`ExcludeSemantics` around a whole view hides a button inside it.**
+  The status is one labelled live region; its Cancel is reachable because
+  only the texts and the sign are excluded, each for itself. And
+  `tester.getSemantics(find.byType(X))` walks up from X's first render
+  object: X's own `Semantics` has to be its outermost widget, or the test
+  reads a parent's node.
+- **Numbers that change several times a second do not belong in a live
+  region's label,** or a screen reader reads every change. The numbers of
+  a transfer are a node of their own, read only when one goes to them.
 
 ## Shell and tools
 

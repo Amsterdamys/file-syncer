@@ -108,6 +108,20 @@ simply not in the list.
    line (phone). Nothing there is ever replaced; a second file of the same
    name becomes "name (2)".
 
+**While files travel (added in the app on 2026-12-02, after this design).**
+The status area of both devices grows: under the line ("Sending 1 of 2…",
+"Receiving file 1 of 2…") a thin bar filled as far as the transfer is, and
+under the bar one small line: "42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about
+4 min left" (the speed and the time appear after two seconds). Beside the
+line stands **Cancel**, as a link in the accent colour, from the first
+moment of a send ("Looking for MacBook Pro…") to its end. Afterwards:
+"Cancelled. Sent 1 of 3." or, when the other device cancelled, "Stopped on
+MacBook Pro. Sent 1 of 3." The bar takes the colour of the status sign.
+**The editable preview and its exported screens (`phone-state-looking`,
+`-waiting`, `-sending`, `-receiving`, `mac-state-sending`) do not show
+this yet;** the app is ahead of them here. Nobody has approved this look:
+it was built to fit the existing status area.
+
 **Sending a text**
 
 1. Choose **Send text**, type or paste, then send.
