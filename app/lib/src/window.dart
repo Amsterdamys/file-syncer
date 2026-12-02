@@ -191,6 +191,7 @@ class DesktopWindow extends StatelessWidget {
                           if (onQuit case final onQuit?)
                             DeskRow(
                               label: s.keepsRunning,
+                              sentence: true,
                               child: AppButton(
                                 label: s.quit,
                                 kind: AppButtonKind.link,

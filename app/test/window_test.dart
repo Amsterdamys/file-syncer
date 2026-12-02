@@ -841,6 +841,20 @@ void main() {
       expect(quits, 1);
     });
 
+    testWidgets('the sentence beside Quit takes all the room Quit leaves, '
+        'not just half the row', (tester) async {
+      await pumpPc(tester);
+      final words = tester.getRect(
+        find.text('Closing the window keeps the app running'),
+      );
+      final button = tester.getRect(inGroup('General', 'Quit'));
+      final row = tester.getRect(
+        find.ancestor(of: find.text('Quit'), matching: find.byType(DeskRow)),
+      );
+      expect(words.width, greaterThan(row.width * 0.7));
+      expect(button.left - words.right, greaterThanOrEqualTo(12));
+    });
+
     for (final code in ['en', 'ru', 'sr']) {
       testWidgets('in "$code" the smallest window still lays out, with the '
           'row of Quit whole', (tester) async {

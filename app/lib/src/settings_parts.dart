@@ -374,14 +374,30 @@ TextStyle _deskLabel(Palette p) =>
 /// One row of a [DeskGroup]: what it is on the left, what it holds on the
 /// right.
 class DeskRow extends StatelessWidget {
-  const DeskRow({super.key, required this.label, required this.child});
+  const DeskRow({
+    super.key,
+    required this.label,
+    required this.child,
+    this.sentence = false,
+  });
 
   final String label;
   final Widget child;
 
+  /// Whether the label is a whole sentence beside something small: it
+  /// then takes all the room the [child] leaves, instead of sharing the
+  /// row evenly.
+  final bool sentence;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final words = Text(label, style: _deskLabel(p));
+    final value = DefaultTextStyle.merge(
+      style: TextStyle(fontSize: 12.5, color: p.ink),
+      textAlign: TextAlign.right,
+      child: child,
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 39),
       child: Padding(
@@ -391,15 +407,9 @@ class DeskRow extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(child: Text(label, style: _deskLabel(p))),
+            if (sentence) Expanded(child: words) else Flexible(child: words),
             const SizedBox(width: 12),
-            Flexible(
-              child: DefaultTextStyle.merge(
-                style: TextStyle(fontSize: 12.5, color: p.ink),
-                textAlign: TextAlign.right,
-                child: child,
-              ),
-            ),
+            if (sentence) value else Flexible(child: value),
           ],
         ),
       ),
