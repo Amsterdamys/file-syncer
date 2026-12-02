@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design.dart';
+import 'in_app.dart';
 import 'l10n.dart';
 import 'sheets.dart';
 import 'shell.dart';
@@ -89,10 +90,11 @@ class PhoneShell implements Shell {
     bool Function()? onScreen,
     Future<bool> Function()? allowNotices,
   }) : _onScreen = onScreen ?? _resumed,
-       _allowNotices = allowNotices ?? _yes {
+       _allowNotices = allowNotices ?? _yes,
+       _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
       // A button of the question's notification was tapped.
-      if (call.method == 'answer') _answer(call.arguments == true);
+      if (call.method == 'answer') _inApp.answer(call.arguments == true);
     });
   }
 
@@ -148,8 +150,8 @@ class PhoneShell implements Shell {
   /// The app's navigator, to put dialogs on whatever screen is showing.
   final GlobalKey<NavigatorState> navigator;
 
-  /// The route of the question that is open now, if any.
-  Route<bool>? _ask;
+  /// The question and a received text, as sheets inside the app.
+  final InApp _inApp;
 
   @override
   void Function()? onShowFolder;
@@ -307,35 +309,13 @@ class PhoneShell implements Shell {
 
   @override
   Future<bool> ask(Incoming request, Strings s) async {
-    final state = navigator.currentState;
-    if (state == null) return false;
-    _answer(false); // one question at a time
-    final route = _ask = panelRoute<bool>(
-      state.context,
-      // It stays until it is answered: by a button here, by one of the
-      // notification, or by the sender giving up.
-      dismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: Panel(
-          title: s.askTitle,
-          kicker: s.fromDevice(request.from),
-          actions: [
-            AppButton(
-              label: s.save,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.download,
-              onPressed: () => _answer(true),
-            ),
-            AppButton(label: s.decline, onPressed: () => _answer(false)),
-          ],
-          child: _Offer(
-            count: s.files(request.count),
-            size: s.total(s.size(request.bytes)),
-            folder: phoneFolderShown(request.folder),
-          ),
-        ),
-      ),
+    if (!_inApp.ready) return false;
+    // It stays until it is answered: by a button here, by one of the
+    // notification, or by the sender giving up.
+    final asked = _inApp.ask(
+      request,
+      s,
+      folder: phoneFolderShown(request.folder),
     );
     final noticed = _notice(
       'ask',
@@ -344,21 +324,13 @@ class PhoneShell implements Shell {
       save: s.save,
       decline: s.decline,
     );
-    final save = await state.push(route);
-    if (identical(_ask, route)) _ask = null;
+    final save = await asked;
     if (noticed) _cancelNotice('ask');
-    return save ?? false;
-  }
-
-  void _answer(bool save) {
-    final route = _ask;
-    if (route == null || !route.isActive) return;
-    _ask = null;
-    navigator.currentState?.removeRoute(route, save);
+    return save;
   }
 
   @override
-  Future<void> closeAsk() async => _answer(false);
+  Future<void> closeAsk() async => _inApp.answer(false);
 
   @override
   Future<TextAction> showText({
@@ -366,177 +338,12 @@ class PhoneShell implements Shell {
     required String text,
     required Strings s,
   }) async {
-    final state = navigator.currentState;
-    if (state == null) return TextAction.close;
+    if (!_inApp.ready) return TextAction.close;
     // Without the text itself: a notification can be read by anyone who
     // picks up the phone.
     final noticed = _notice('text', s.textTitle(from), s.tapToOpen);
-    final clicked = await state.push(
-      panelRoute<TextAction>(
-        state.context,
-        // Only its buttons close it; Back counts as Close.
-        dismissible: false,
-        builder: (context) => Panel(
-          title: s.receivedTextTitle,
-          kicker: s.fromDevice(from),
-          actions: [
-            AppButton(
-              label: s.copy,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.copy,
-              onPressed: () => Navigator.of(context).pop(TextAction.copy),
-            ),
-            AppButton(
-              label: s.saveAsFile,
-              symbol: Symbol.file,
-              onPressed: () => Navigator.of(context).pop(TextAction.save),
-            ),
-            AppButton(
-              label: s.close,
-              kind: AppButtonKind.quiet,
-              onPressed: () => Navigator.of(context).pop(TextAction.close),
-            ),
-          ],
-          child: _Message(text),
-        ),
-      ),
-    );
+    final clicked = await _inApp.showText(from: from, text: text, s: s);
     if (noticed) _cancelNotice('text');
-    return clicked ?? TextAction.close;
-  }
-}
-
-/// What is offered in a question: how many files and how big, and where
-/// they would be saved.
-class _Offer extends StatelessWidget {
-  const _Offer({required this.count, required this.size, required this.folder});
-
-  final String count;
-  final String size;
-
-  /// The folder, as the phone's file manager shows it.
-  final String folder;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.line),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 45,
-                height: 45,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.soft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SymbolIcon(Symbol.file, size: 24, color: p.ink),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      count,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                        color: p.ink,
-                      ),
-                    ),
-                    Text(
-                      size,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: p.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 11),
-        Row(
-          children: [
-            SymbolIcon(Symbol.folder, size: 16, color: p.muted),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                folder,
-                style: TextStyle(fontSize: 14, height: 1.42, color: p.muted),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// A text that arrived, to read and to select from. A long one scrolls
-/// inside its box, so the buttons under it stay in reach.
-class _Message extends StatelessWidget {
-  const _Message(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final media = MediaQuery.of(context);
-    final room = media.size.height - media.viewInsets.bottom;
-    return Container(
-      constraints: BoxConstraints(maxHeight: (room * 0.32).clamp(96, 420)),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: const BorderRadius.horizontal(
-          left: Radius.circular(4),
-          right: Radius.circular(12),
-        ),
-        border: Border.all(color: p.line),
-      ),
-      child: Stack(
-        children: [
-          Scrollbar(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 15, 16, 15),
-              child: SizedBox(
-                width: double.infinity,
-                child: SelectableText(
-                  text,
-                  style: TextStyle(fontSize: 17, height: 1.5, color: p.ink),
-                ),
-              ),
-            ),
-          ),
-          // The mark down the side that sets a message apart.
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 3,
-            child: ColoredBox(color: p.accent),
-          ),
-        ],
-      ),
-    );
+    return clicked;
   }
 }
