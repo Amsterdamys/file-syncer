@@ -215,6 +215,7 @@ void main() {
           upload: client.upload,
         ),
         tempDir: Directory('${tmp.path}/temp')..createSync(),
+        progressEvery: Duration.zero,
       );
       addTearDown(() async {
         send.dispose();
@@ -256,6 +257,109 @@ void main() {
       expect(texts.single.from.name, 'Xiaomi 11T Pro');
       expect(texts.single.name, endsWith('.txt'));
       expect(names(dest), isEmpty);
+    });
+
+    group('a big file', () {
+      const mb = 1024 * 1024;
+
+      PickedFile big(String name, int bytes) {
+        final file = File('${src.path}/$name');
+        final raf = file.openSync(mode: FileMode.write);
+        raf.truncateSync(bytes);
+        raf.closeSync();
+        return PickedFile(file);
+      }
+
+      PickedFile small(String name) =>
+          PickedFile(File('${src.path}/$name')..writeAsStringSync('small'));
+
+      test('both devices see it grow, to the same end, and it arrives '
+          'whole', () async {
+        const size = 48 * mb;
+        final send = await sender();
+        final out = <int>[];
+        send.addListener(() {
+          final p = send.progress;
+          if (p != null) out.add(p.done);
+        });
+        final arriving = <Arriving>[];
+        receiver.events
+            .where((e) => e is Arriving)
+            .listen((e) => arriving.add(e as Arriving));
+
+        await send.sendFiles([big('film.bin', size)]);
+
+        expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+        expect(File('${dest.path}/film.bin').lengthSync(), size);
+        expect(out.first, 0);
+        expect(out.last, size);
+        expect(out.length, greaterThan(3));
+        await eventually(() => arriving.isNotEmpty);
+        expect(arriving.first.received, 0);
+        expect(arriving.last.bytes, size);
+        expect(send.progress, isNull);
+      });
+
+      test('Cancel on the sending device in the middle: the half file is '
+          'gone from the receiver, the file before it stays', () async {
+        final send = await sender();
+        final batches = <BatchFinished>[];
+        receiver.events
+            .where((e) => e is BatchFinished)
+            .listen((e) => batches.add(e as BatchFinished));
+        send.addListener(() {
+          if ((send.progress?.done ?? 0) > 8 * mb) send.cancel();
+        });
+
+        await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
+
+        expect(send.lastSent!.$1, 'Cancelled. Sent 1 of 2.');
+        expect(send.lastSentOk, isFalse);
+        await eventually(() => batches.isNotEmpty);
+        expect(batches.single.names, ['a.txt']);
+        await eventually(() => names(dest).length == 1);
+        expect(names(dest), ['a.txt']);
+      });
+
+      test(
+        'Cancel on the receiving device in the middle: the half file is '
+        'gone there, and the sending device says where it was stopped',
+        () async {
+          final send = await sender();
+          var stopped = false;
+          receiver.events.where((e) => e is Arriving).listen((e) {
+            if (!stopped && (e as Arriving).received > 8 * mb) {
+              stopped = true;
+              receiver.cancel();
+            }
+          });
+
+          await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
+
+          expect(stopped, isTrue);
+          expect(send.lastSent!.$1, 'Stopped on Mac. Sent 1 of 2.');
+          expect(send.lastSentOk, isFalse);
+          await eventually(() => names(dest).length == 1);
+          expect(names(dest), ['a.txt']);
+        },
+      );
+
+      test('Cancel while the other device is still asking its user: the '
+          'question there is taken back', () async {
+        final asked = Completer<bool>();
+        answer = (_) => asked.future;
+        final send = await sender();
+        final sending = send.sendFiles([big('film.bin', mb)]);
+        await eventually(() => send.sending == en.waiting('Mac'));
+
+        send.cancel();
+        await sending;
+
+        expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+        asked.complete(true);
+        await pumpEventQueue();
+        expect(names(dest), isEmpty);
+      });
     });
 
     test('another device answers at the remembered address → not found, '
