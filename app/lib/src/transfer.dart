@@ -59,7 +59,7 @@ class Pace {
     final (first, from) = _marks.first;
     final (last, to) = _marks.last;
     final span = to.difference(from);
-    if (span < settle) return null;
+    if (span < settle || span.inMilliseconds == 0) return null;
     return (last - first) * 1000 ~/ span.inMilliseconds;
   }
 

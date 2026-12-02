@@ -51,6 +51,15 @@ void main() {
       expect(pace.left(100 * mb), isNull);
     });
 
+    test('two counts in the same instant give no speed, whatever the '
+        'settings', () {
+      final pace = Pace(settle: Duration.zero)
+        ..at(0, at(0))
+        ..at(10 * mb, at(0));
+      expect(pace.speed, isNull);
+      expect(pace.left(mb), isNull);
+    });
+
     test('a count that goes back (a file did not go through) starts the '
         'reckoning again', () {
       final pace = Pace()
