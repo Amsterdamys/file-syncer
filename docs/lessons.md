@@ -261,6 +261,31 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   below the Wi-Fi's share of the link rate, look at the app; otherwise
   don't.
 
+## "The file arrived but will not open"
+
+- **Look at the file on the sending device first.** On 2026-12-02 an
+  8.6 GB film sent from the Mac would not open on the phone. The film was
+  broken on the Mac already: its first 20 MB held only zeros, where a
+  video file says what it is. A torrent program had made the file at its
+  full size and not filled that part yet. The app had copied it as it
+  was.
+- **How to see it:** `xxd -l 16 <file>` shows the first bytes (a Matroska
+  film starts `1a45 dfa3`, an MP4 has `ftyp` at byte 4, a JPEG starts
+  `ffd8`); `ffprobe <file>` says "Invalid data" for a file no player will
+  take. A file that a download program is still filling has its final
+  size from the start, so the size says nothing.
+- **What the app itself makes sure of:** a file is saved only when
+  exactly as many bytes arrived as were announced; a transfer that broke
+  off leaves no file. It does not compare the content at both ends. To
+  check that by hand: send a file of random bytes through the receiver
+  and the app's sender in one Dart process and compare `shasum -a 256` of
+  both (done that day with 1.5 GB: the same).
+- **Whether the phone froze the app during a long transfer** can be seen
+  from the Mac without adb: ask the phone's app every two seconds for the
+  state of a request that does not exist, and read the Mac's sent bytes
+  from `netstat -ib`. That day it answered every time and the Mac sent
+  steadily.
+
 ## Publishing
 
 - **`gh` may be signed in as somebody else.** A computer can hold several

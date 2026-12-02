@@ -531,6 +531,20 @@ What is still so, read from the code:
   cancelled: the send has not started yet.
 - **Cancel asks nothing.** A slip of the finger near the end of a film
   costs the whole film.
+- **What is sent is not compared at both ends.** The receiver counts
+  the bytes and keeps nothing that came short; it does not check that the
+  content is the same. On 2026-12-02 the owner's film would not open on
+  the phone and they asked how to be sure of a transfer. That film was
+  broken on the Mac before it was sent (`docs/lessons.md`, "The file
+  arrived but will not open"), so a check of the transfer would not have
+  caught it. Offered to the owner and not built: a fingerprint of each
+  file worked out on both devices and compared, with "verified" in the
+  status. It can be added so that old and new versions still work
+  together (the receiver would name its fingerprint in its answer, which
+  an old sender does not read). Not seen: the phone's copy of that film
+  compared with the Mac's; the phone's wireless debugging was off.
+- **The app does not notice a file that is not finished** on the sending
+  device (a download still running). It sends what is there.
 - **Speed is the Wi-Fi's.** The owner sent 8.6 GB from the Mac to a phone
   at 42 MB/s and asked why so slow. The app's own sending and receiving
   code moves about 800 MB/s on the Mac with no Wi-Fi in between
