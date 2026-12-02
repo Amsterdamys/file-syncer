@@ -129,6 +129,13 @@ this page disagree, this page is newer.
     show them) and switch to gigabytes from 1000 MB on. The speed is that
     of the last five seconds and is not named in the first two; the time
     left is rounded up to whole minutes, "less than a minute" below one.
+  - **A big upload that belongs to no accepted request is not read:**
+    its connection is closed. Otherwise a sender pushes the whole next
+    film after Cancel on the receiver. Cost: the sender gets no "409" for
+    it and asks how the request stands instead; an older sender says "The
+    connection was lost". A small one (up to 64 KB) is answered as before.
+  - **A request that is over on the other device ends the send.** Before,
+    every file after it was tried and refused.
   - **The bar is drawn in the status area, not in a window of its own,**
     and was not in the approved design: see `designs/README.md`.
 - **Builder's call (2026-12-02): the Mac is kept awake while files

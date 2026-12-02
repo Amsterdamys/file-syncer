@@ -297,6 +297,20 @@ account and key stay out of this repository.
   logged as `500 FileSystemException: File closed`, which reads like a
   bad disk. Found on the emulator's log on 2026-12-02; the close after a
   failure now swallows its own error.
+- **Dart's server reads a request to its end before it answers one that
+  nobody listened to.** Refusing an upload with a plain `409` therefore
+  costs the sender the whole file: it pushed 16 GB to hear "no" twice.
+  To refuse without reading, listen to the request and throw the pieces
+  away, then answer: the answer goes out at once and the connection is
+  closed after it.
+- **An event that is sent "when it is over" must wait for what is still
+  finishing.** Cancel told the app "over" while a file was being put in
+  place; "file saved" came afterwards and the status stuck on
+  "Receiving…". The end is now told when nothing is in flight any more.
+- **Show that a new end-to-end test can fail.** The one for "the next
+  film is not pushed" passed at once, because the fix was already in. It
+  was run once more with the fix switched off (one constant) and failed
+  with the expected number, then the file was restored.
 - **Loopback is too fast for "in the middle".** The app's code moves
   about 230 MB a second on one Mac, so a timer cannot hit a transfer half
   way. The tests cancel from inside the progress callback, at a byte

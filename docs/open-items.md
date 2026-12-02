@@ -225,6 +225,12 @@ Not seen by anyone, to look at on the laptop:
 - The value `reg` writes for start at login, with its quotes.
 - The type: Segoe UI for words, Consolas for the code.
 - The install script, from the build to the Start menu entry.
+- **A transfer cancelled or broken in the middle on Windows: is the
+  `name.screensync.part` gone?** The half file is deleted while its
+  closing may still be under way, and Windows refuses to delete an open
+  file (a reviewer's suspicion from the code, 2026-12-02). If it stays:
+  delete again after a moment. It would be removed at the next start
+  anyway.
 - The laptop's Flutter (3.50.1) is newer than the Mac's (3.47.6): it
   changes `app/pubspec.lock` there and marks
   `package:flutter/material.dart` as deprecated in favour of a package
@@ -281,11 +287,24 @@ form, but nobody watched it on the real devices.
   and whether the maker's battery rules stop the app. The app targets
   Android 16 (SDK 36); this phone runs SDK 37.
 
-## No independent review yet
+## Independent review
 
-Two features were built after the last whole-branch review and were checked
-only by their author: **receiving in the background** and **the six-digit
-code**. A fresh review of both is worth doing before they are relied on.
+**Progress and Cancel were read by a fresh reviewer on 2026-12-02,** who
+ran the real sending and receiving code against each other on the Mac.
+Six defects were found and are fixed, each with a test: a film pushed for
+nothing after Cancel on the receiver between two files; the status stuck
+on "Receiving file…" when Cancel landed just as a file was through;
+Cancel taking five seconds and ending as "wasn't found" while the device
+had not answered yet; a speed near zero and hundreds of hours left after
+a pause; a network connection left open; a bar that could not reach its
+end after a failed file. One suspicion is left, for Windows (see "The
+Windows app"). Found clean: half files, memory when the disk is slower
+than the network, errors nobody catches, old builds on the other side.
+
+**No independent review yet** for two features built after the last
+whole-branch review and checked only by their author: **receiving in the
+background** and **the six-digit code**. Nor for the Windows work. A
+fresh review is worth doing before they are relied on.
 
 ## Known imperfections
 
@@ -379,6 +398,14 @@ real devices:
   bar nor Cancel.
 - When the sending device cancels, the receiving device says nothing
   about it: it shows what arrived whole, or nothing.
+- **While a transfer stands still the numbers stand still too:** the
+  last speed and time left stay on the screen until bytes move again or
+  the 10-second limit ends the transfer. Nothing redraws them.
+- On the receiving device the total still includes a file that failed,
+  so its bar can end short of full. (The sending device's does not.)
+- An upload refused for another reason than "no request" (a name that
+  starts with a dot, a file that grew after it was picked) is still read
+  to its end before the sender hears "no".
 - On the phone the numbers are only in the app. The notification of
   background receiving does not show them.
 - **A Windows PC is not kept awake** during a transfer; the Mac and the

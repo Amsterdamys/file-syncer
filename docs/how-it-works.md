@@ -220,12 +220,26 @@ older build still understands a newer one.
   `done` alone takes the request back and the question there closes.
 - **Stopped on the receiving device** (`Receiver.cancel()`). The request
   goes to `declined`, the connection of the upload that is arriving is
-  closed at once, and the half file is deleted. An upload that starts
-  after that is answered `409 no offer`. The request stays `declined` for
-  the usual 5 seconds so that the sender can hear it. The sender, whose upload broke off, asks
+  closed at once, and the half file is deleted. A file that is past
+  stopping (all of it has arrived and it is being put in place) is kept,
+  and the app is told that the request is over only when that file has
+  ended. The request stays `declined` for the usual 5 seconds so that the
+  sender can hear it. The sender, whose upload broke off, asks
   `GET /offer/<id>` once: `declined` means "stopped there", anything else
   is a lost connection. A sender with an older build does not ask and
   says that the connection was lost.
+- **An upload that belongs to no accepted request** (the request was
+  stopped, is over, or never was) is answered `409 no offer` when it is
+  small (up to 64 KB). A bigger one is not read at all: its connection is
+  closed. Dart's server reads a request to its end before it answers one
+  that nobody listened to, and the sender would push a whole film only
+  to hear "no".
+- **The sender after a file that did not go through** asks
+  `GET /offer/<id>` once. `declined`: stopped there, the send ends.
+  `gone`: the request is over there and no later file would be taken, so
+  the send ends as a lost connection. Otherwise a file that was refused
+  counts as failed and the next one goes, and a file whose connection
+  broke ends the send.
 
 ### How far a transfer is
 
@@ -238,8 +252,12 @@ Each device counts for itself; no numbers travel.
   an `Arriving` event: at a file's start and then at most four times a
   second. Its total is the `bytes` of the request.
 - The speed is what moved in the last five seconds, and is not named
-  before two seconds have passed. The time left is the rest at that
-  speed. The screen is redrawn at most about five times a second.
+  before two seconds have passed. After a pause of more than two seconds
+  the reckoning starts again, so the pause does not count as slowness.
+  The time left is the rest at that speed. The screen is redrawn at most
+  about five times a second.
+- On the sender, a file that could not be sent leaves the total: the bar
+  reaches its end with the files that went.
 - A text shows no bar: it is through before anyone could look.
 
 ### Time limits
