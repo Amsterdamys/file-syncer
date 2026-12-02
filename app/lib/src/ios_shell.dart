@@ -34,12 +34,17 @@ Future<String> iosModel() async {
 /// send come from two places, the photo library and the Files app, and
 /// are handed over as copies.
 class IosShell implements Shell {
-  IosShell(this.navigator) : _inApp = InApp(navigator) {
+  IosShell(this.navigator, {this.busy}) : _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
       // The picked photos are being copied out of the library.
       if (call.method == 'preparing') _showPreparing();
     });
   }
+
+  /// Hears `true` when picked photos begin to be copied out of the library
+  /// and `false` when that is over: a long video takes longer than the
+  /// screen stays on by itself, and a device that locks stops the app.
+  final void Function(bool on)? busy;
 
   /// The app's navigator, to put sheets on whatever screen is showing.
   final GlobalKey<NavigatorState> navigator;
@@ -97,30 +102,70 @@ class IosShell implements Shell {
     );
     if (from == null) return const [];
     _picking = s;
+    Object? answer;
     try {
-      final paths = await phoneChannel.invokeListMethod<String>('pickFiles', {
+      answer = await phoneChannel.invokeMethod<Object?>('pickFiles', {
         'from': from,
       });
-      return [
-        for (final path in paths ?? const <String>[])
-          PickedFile(File(path), temporary: true),
-      ];
     } on PlatformException {
-      return const [];
+      answer = null;
     } on MissingPluginException {
-      return const [];
+      answer = null;
     } finally {
       _picking = null;
       _closePreparing();
     }
+    final picked = answer is Map ? answer : const <Object?, Object?>{};
+    final paths = picked['paths'];
+    final failed = picked['failed'];
+    if (failed is int && failed > 0) await _sayNotRead(failed, s);
+    return [
+      if (paths is List)
+        for (final path in paths.whereType<String>())
+          PickedFile(File(path), temporary: true),
+    ];
+  }
+
+  /// Says that [count] of the picked items could not be handed over, and
+  /// waits until that was read. Without it they would be left out of the
+  /// send in silence: a photo that is only in iCloud can't be fetched on a
+  /// Wi-Fi without internet, which is where this app is at home.
+  Future<void> _sayNotRead(int count, Strings s) async {
+    final context = navigator.currentContext;
+    if (context == null || !context.mounted) return;
+    await showPanel<void>(
+      context,
+      builder: (context) => Panel(
+        title: s.notRead(count),
+        symbol: Symbol.alert,
+        cancelLabel: s.close,
+        actions: [
+          AppButton(
+            label: s.close,
+            kind: AppButtonKind.primary,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        child: Text(
+          s.notReadText,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.45,
+            color: Palette.of(context).muted,
+          ),
+        ),
+      ),
+    );
   }
 
   /// A sheet that stays until the copies are made: a video of some length
   /// takes a while, and nothing else would show that the tap was heard.
+  /// Its one button gives the pick up; iOS then answers it with nothing.
   void _showPreparing() {
     final s = _picking;
     final state = navigator.currentState;
     if (s == null || state == null || _preparing != null) return;
+    busy?.call(true);
     final route = _preparing = panelRoute<void>(
       state.context,
       dismissible: false,
@@ -128,6 +173,7 @@ class IosShell implements Shell {
         canPop: false,
         child: Panel(
           title: s.preparingFiles,
+          actions: [AppButton(label: s.cancel, onPressed: _cancelPick)],
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 18),
             child: Center(
@@ -142,12 +188,24 @@ class IosShell implements Shell {
     state.push(route);
   }
 
+  /// Tells iOS to stop copying. The sheet stays until iOS has answered
+  /// the pick, which it then does at once.
+  Future<void> _cancelPick() async {
+    try {
+      await phoneChannel.invokeMethod<void>('cancelPick');
+    } on PlatformException {
+      // The pick goes on, and its sheet with it.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
+
   void _closePreparing() {
     final route = _preparing;
+    if (route == null) return;
     _preparing = null;
-    if (route != null && route.isActive) {
-      navigator.currentState?.removeRoute(route);
-    }
+    busy?.call(false);
+    if (route.isActive) navigator.currentState?.removeRoute(route);
   }
 
   /// Opens [folder] in the Files app. A device that can't is none of the

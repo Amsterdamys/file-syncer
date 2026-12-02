@@ -31,15 +31,20 @@ import 'widgets.dart';
 class _Awake {
   bool _sending = false;
   bool _receiving = false;
+  bool _preparing = false;
 
   void sending(bool on) => _apply(() => _sending = on);
 
   void receiving(bool on) => _apply(() => _receiving = on);
 
+  /// Picked photos are being copied out of an iPhone's or iPad's library,
+  /// or that is over.
+  void preparing(bool on) => _apply(() => _preparing = on);
+
   void _apply(void Function() change) {
     change();
     // The screen lock is the system's to sort out if this fails.
-    final on = _sending || _receiving;
+    final on = _sending || _receiving || _preparing;
     WakelockPlus.toggle(enable: on).catchError((Object _) {});
     phoneChannel
         .invokeMethod<void>('hold', {'on': on})
@@ -87,10 +92,12 @@ Future<void> iosMain() async {
   final documents = await getApplicationDocumentsDirectory();
   final model = await iosModel();
   final navigator = GlobalKey<NavigatorState>();
-  final shell = IosShell(navigator);
+  final awake = _Awake();
+  final shell = IosShell(navigator, busy: awake.preparing);
   await _run(
     navigator: navigator,
     shell: shell,
+    awake: awake,
     store: SettingsStore(
       File('${support.path}/settings.json'),
       defaultFolder: documents.path,
@@ -109,6 +116,7 @@ Future<void> _run({
   required GlobalKey<NavigatorState> navigator,
   required Shell shell,
   required SettingsStore store,
+  _Awake? awake,
   String? apple,
   required Future<bool> Function() hasAccess,
   required Future<void> Function() askAccess,
@@ -121,7 +129,7 @@ Future<void> _run({
     // Nothing there.
   }
 
-  final awake = _Awake();
+  awake ??= _Awake();
   final app = AppController(
     store: store,
     shell: shell,

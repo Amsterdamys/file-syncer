@@ -385,7 +385,9 @@ far.**
   library, **Files** the Files app. Pick as many as you like. File Syncer
   needs no permission for either: iOS hands over only what you picked.
   A photo or video goes as your library has it now, in its own format
-  (also HEIC), with your edits.
+  (also HEIC), with your edits. If iOS cannot hand over something you
+  picked (a photo that is only in iCloud, with no internet), File Syncer
+  says how many it could not read and sends the others.
 - **Settings** (the gear): this device's name, your code, **Save
   automatically** or **Ask me first**, and the language. A new iPhone or
   iPad is called "iPhone" or "iPad": change the name there.

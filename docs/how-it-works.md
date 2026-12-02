@@ -85,10 +85,13 @@ simulator so far):
   - `deviceName`: the system's name for the device.
   - `pickFiles` with `from` `photos` or `files`: the system's photo picker
     (`PHPickerViewController`, without library access, nothing converted)
-    or document picker (`UIDocumentPickerViewController`, handing over
-    copies). It answers with paths of copies under `Library/Caches/picked`,
-    one folder per file. Before it copies photos out of the library it
-    calls `preparing` back.
+    or document picker (`UIDocumentPickerViewController`, files only,
+    handing over copies). It answers with `paths`, the copies under
+    `Library/Caches/picked` (one folder per file), and `failed`, how many
+    picked items iOS could not hand over. Before it copies photos out of
+    the library it calls `preparing` back.
+  - `cancelPick`: stops that copying, removes what was copied and answers
+    the pick with nothing.
   - `hold` with `on`: begins or ends a background task, the short extra
     time iOS gives an app that left the screen.
   - `openFolder` with `path`: opens `shareddocuments://<path>`, the Files
@@ -111,9 +114,12 @@ its own:
 
 - `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Send file**
   first shows a sheet, **Photos and videos** or **Files**; while `preparing`
-  was said and `pickFiles` has not answered, a sheet that cannot be closed
-  says "Getting the files ready…". Picked files are `temporary`: deleted
-  after the send. No notifications, no folder chooser, no background.
+  was said and `pickFiles` has not answered, a sheet says "Getting the
+  files ready…", the device is kept awake (`busy`), and the sheet's one
+  button, **Cancel**, calls `cancelPick`. When `failed` is not zero a sheet
+  says how many items could not be read and why that may be, before the
+  others are sent. Picked files are `temporary`: deleted after the send.
+  No notifications, no folder chooser, no background.
 - A `SettingsStore` with `fixedFolder` and without `canBackground`: the
   folder is the app's Documents folder of this start, whatever the file
   says (iOS moves the app's folders between installs), and `background`

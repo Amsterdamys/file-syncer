@@ -412,6 +412,16 @@ What the design protects against, stated plainly:
   - *Picked files are sent as copies* that the app deletes afterwards. On
     the device's own storage a copy takes no time and no room. Cost: a
     file that is only in iCloud is downloaded first, by iOS.
+  - *A picked item that iOS cannot hand over is named, not dropped:* a
+    sheet says how many could not be read and that they may be in iCloud.
+    A photo that is only in iCloud cannot be fetched on a Wi-Fi without
+    internet, which is exactly where this app is used.
+  - *"Getting the files ready…" can be given up with Cancel and keeps the
+    device awake:* a long video takes longer to come out of the library
+    than the screen stays on, and a locked device stops the app.
+  - *Only files can be picked in the Files app,* not documents that are
+    really folders ("packages", such as `.rtfd`): one of those could not
+    be sent as one file.
   - *The folder cannot be changed,* and **Save files to** opens the Files
     app instead of a chooser. Another folder would need iOS's
     security-scoped bookmarks; nobody asked.

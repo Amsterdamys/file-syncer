@@ -415,8 +415,17 @@ first, and was asked whether it is a free one or a paid developer account
   unknown. A long transfer is expected to fail when the app is left.
 - **A long video from the photo library.** iOS has to get it out of the
   library first, which takes time on a device; the sheet "Getting the
-  files ready…" exists for that and was only ever shown in tests. A
-  photo or file that is only in iCloud was not tried either.
+  files ready…", its **Cancel** and the device staying awake meanwhile
+  exist for that and were only ever exercised in tests: in the simulator
+  the copying took no time.
+- **A photo or file that is only in iCloud.** The sheet "Couldn't read 2
+  files" is shown in tests; that iOS really reports such an item as
+  failed, and how long it tries first, was not seen.
+- **A system picker that covers the whole screen** (an iPhone held
+  sideways may show it so). Flutter then tells the app it left the
+  screen, and the app would stop receiving until the picker closes. Read
+  from Flutter's code by the reviewer, not seen. To check: open a picker
+  sideways while a file is arriving.
 - **Receiving on a simulated iPhone**, the Serbian screens on iOS, an
   iPad's Split View and Slide Over, a keyboard and a pointer on an iPad,
   the system's larger text sizes on a device.
@@ -437,6 +446,9 @@ first, and was asked whether it is a free one or a paid developer account
   developer account (`docs/releasing.md`). A plugin that asks for
   permissions on Android is compiled into the iOS app unused; Apple's
   review may ask about it.
+- **With "Ask me first", a question that arrives while a system picker
+  is open lies under the picker.** The sender waits until the picker is
+  closed; there is no notification to carry the question, as on Android.
 - **The folder's row opens the Files app one level above the folder,**
   and not at all usefully while the folder is still empty (the Files app
   hides an empty app folder).
@@ -505,6 +517,19 @@ a pause; a network connection left open; a bar that could not reach its
 end after a failed file. The one suspicion left, about Windows, was
 cleared on the laptop (see "The Windows app"). Found clean: half files, memory when the disk is slower
 than the network, errors nobody catches, old builds on the other side.
+
+**The iPhone and iPad work was read by a fresh reviewer on 2026-12-02,**
+from the code, Apple's headers and Flutter's engine source; nothing was
+run. No crash, no call left unanswered and no way to lose a user's file
+was found. Four weaknesses of the photo path were found and are fixed:
+picked items iOS could not hand over were left out in silence (now a
+sheet says so); "Getting the files ready…" had no way out and did not
+keep the device awake (now it has Cancel and does); the half-second wait
+after a picker was pulled down could answer the next pick (now each pick
+is counted); a document that is really a folder could be picked (now only
+files can). Two things it pointed out are not changed and are listed
+under "The iPhone and iPad app": the question under a picker, and a
+picker that covers the whole screen.
 
 **No independent review yet** for two features built after the last
 whole-branch review and checked only by their author: **receiving in the

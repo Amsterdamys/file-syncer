@@ -304,6 +304,11 @@ abstract class Strings {
   /// Where received files are: the app's folder as the Files app has it.
   String get filesFolder;
 
+  /// The heading when [count] of the picked items could not be handed
+  /// over by the system, and what the user can do about it.
+  String notRead(int count);
+  String get notReadText;
+
   /// [phoneNote] for a phone that receives in the background.
   String get phoneNoteBackground;
   String get backgroundTitle;
@@ -631,6 +636,12 @@ class _En extends Strings {
   String get preparingFiles => 'Getting the files ready…';
   @override
   String get filesFolder => 'Files app › File Syncer';
+  @override
+  String notRead(int count) => "Couldn't read ${files(count)}";
+  @override
+  String get notReadText =>
+      'They may be in iCloud and not on this device. Connect to the '
+      'internet, open them in Photos, then send them again.';
   @override
   String get phoneNoteBackground =>
       'Android shows a persistent notification while File Syncer is '
@@ -998,6 +1009,12 @@ class _Ru extends Strings {
   String get preparingFiles => 'Подготовка файлов…';
   @override
   String get filesFolder => 'Приложение «Файлы» › File Syncer';
+  @override
+  String notRead(int count) => 'Не удалось прочитать: ${files(count)}';
+  @override
+  String get notReadText =>
+      'Возможно, они хранятся в iCloud, а не на устройстве. Подключитесь '
+      'к интернету, откройте их в «Фото» и отправьте снова.';
   @override
   String get phoneNoteBackground =>
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
@@ -1369,6 +1386,12 @@ class _Sr extends Strings {
   String get preparingFiles => 'Priprema fajlova…';
   @override
   String get filesFolder => 'Aplikacija Files › File Syncer';
+  @override
+  String notRead(int count) => 'Nije pročitano: ${files(count)}';
+  @override
+  String get notReadText =>
+      'Možda su u iCloud-u, a ne na uređaju. Povežite se na internet, '
+      'otvorite ih u aplikaciji Photos, pa ih pošaljite ponovo.';
   @override
   String get phoneNoteBackground =>
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '

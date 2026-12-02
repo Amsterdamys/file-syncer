@@ -9,10 +9,13 @@ import UniformTypeIdentifiers
 /// - `deviceName`: the system's name for the device (since iOS 16 that is
 ///   "iPad" or "iPhone" for every app without Apple's special leave).
 /// - `pickFiles` with `from` "photos" or "files": the system's picker for
-///   the photo library or for the Files app. Answers with the paths of
-///   copies in `Caches/picked`, in the order they were picked; nothing
-///   picked is an empty list. While photos are copied out of the library
-///   it calls `preparing` back, so that the app can say so.
+///   the photo library or for the Files app. Answers with `paths`, the
+///   copies in `Caches/picked` in the order they were picked, and
+///   `failed`, how many picked items iOS could not hand over (a photo
+///   that is only in iCloud, with no internet). Before photos are copied
+///   out of the library it calls `preparing` back, so that the app can
+///   say so.
+/// - `cancelPick`: stops that copying; the pick is answered with nothing.
 /// - `hold` with `on`: asks iOS for the short while it gives an app that
 ///   left the screen with work under way, or gives it back.
 /// - `openFolder` with `path`: the Files app, at that folder of the app.
@@ -25,6 +28,14 @@ final class Phone: NSObject {
   /// Whether a picker has said what was picked and the answer is being
   /// made: from then on a picker that goes away means nothing.
   private var answering = false
+
+  /// Counts the picks, so that what an earlier one still has to say is
+  /// not taken for the one under way.
+  private var pickNumber = 0
+
+  /// The photos being copied out of the library right now, and the way
+  /// to stop them.
+  private var copying: Copying?
 
   private var background: UIBackgroundTaskIdentifier = .invalid
 
@@ -45,6 +56,9 @@ final class Phone: NSObject {
       result(UIDevice.current.name)
     case "pickFiles":
       pick(from: arguments?["from"] as? String, result)
+    case "cancelPick":
+      cancelPick()
+      result(nil)
     case "hold":
       hold(arguments?["on"] as? Bool == true)
       result(nil)
@@ -59,9 +73,11 @@ final class Phone: NSObject {
 
   private func pick(from: String?, _ result: @escaping FlutterResult) {
     guard pending == nil, let screen = topScreen() else {
-      result([String]())
+      result(Phone.answer([], failed: 0))
       return
     }
+    pickNumber += 1
+    answering = false
     let picker: UIViewController
     if from == "photos" {
       // Without the library itself: the picker runs outside the app and
@@ -77,8 +93,10 @@ final class Phone: NSObject {
     } else {
       // Copies, so that the app can read them by a path for as long as
       // the send takes; on the device's own storage a copy costs nothing.
+      // Files only (`.data`): a document that is really a folder (a
+      // "package") could not be sent as one file.
       let documents = UIDocumentPickerViewController(
-        forOpeningContentTypes: [.item], asCopy: true)
+        forOpeningContentTypes: [.data], asCopy: true)
       documents.allowsMultipleSelection = true
       documents.delegate = self
       picker = documents
@@ -91,14 +109,28 @@ final class Phone: NSObject {
     picker.presentationController?.delegate = self
   }
 
+  /// What a pick is answered with.
+  private static func answer(_ paths: [String], failed: Int) -> [String: Any] {
+    ["paths": paths, "failed": failed]
+  }
+
   /// Answers the pick under way, once.
-  private func finish(_ paths: [String]) {
+  private func finish(_ paths: [String], failed: Int = 0) {
     DispatchQueue.main.async {
       guard let result = self.pending else { return }
       self.pending = nil
       self.answering = false
-      result(paths)
+      self.copying = nil
+      result(Phone.answer(paths, failed: failed))
     }
+  }
+
+  /// The user gave up waiting for the copies: the loads are stopped, what
+  /// was copied so far is removed, and the pick is answered with nothing.
+  private func cancelPick() {
+    guard let copying = copying else { return }
+    copying.stop()
+    finish([])
   }
 
   /// The view controller on top of the app's window, to present on.
@@ -169,6 +201,55 @@ final class Phone: NSObject {
   }
 }
 
+/// Photos on their way out of the library: what was copied so far, and
+/// whether the user gave up. Used from several threads at once.
+final class Copying {
+  private let lock = NSLock()
+  private var stopped = false
+  private var loads: [Progress] = []
+  private var copies: [Int: URL] = [:]
+
+  /// Remembers a load, to stop it with the others; one that begins after
+  /// the stop is stopped at once.
+  func add(_ load: Progress) {
+    lock.lock()
+    let late = stopped
+    if !late { loads.append(load) }
+    lock.unlock()
+    if late { load.cancel() }
+  }
+
+  /// Keeps the copy of the item picked as number [index]; `false` when
+  /// the user has given up, and the copy is not wanted.
+  func keep(_ copy: URL, at index: Int) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    if stopped { return false }
+    copies[index] = copy
+    return true
+  }
+
+  /// The copies, in the order their items were picked.
+  var paths: [String] {
+    lock.lock()
+    defer { lock.unlock() }
+    return copies.keys.sorted().compactMap { copies[$0]?.path }
+  }
+
+  /// Stops every load and removes what was copied.
+  func stop() {
+    lock.lock()
+    stopped = true
+    let running = loads
+    let made = Array(copies.values)
+    loads = []
+    copies = [:]
+    lock.unlock()
+    running.forEach { $0.cancel() }
+    made.forEach { try? FileManager.default.removeItem(at: $0.deletingLastPathComponent()) }
+  }
+}
+
 extension Phone: PHPickerViewControllerDelegate {
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     answering = true
@@ -178,8 +259,8 @@ extension Phone: PHPickerViewControllerDelegate {
       return
     }
     channel.invokeMethod("preparing", arguments: nil)
-    var paths = [String?](repeating: nil, count: results.count)
-    let lock = NSLock()
+    let copying = Copying()
+    self.copying = copying
     let all = DispatchGroup()
     for (index, picked) in results.enumerated() {
       let provider = picked.itemProvider
@@ -191,9 +272,11 @@ extension Phone: PHPickerViewControllerDelegate {
         }?.identifier ?? provider.registeredTypeIdentifiers.first
       guard let kind = kind else { continue }
       all.enter()
-      provider.loadFileRepresentation(forTypeIdentifier: kind) { url, _ in
+      let load = provider.loadFileRepresentation(forTypeIdentifier: kind) { url, _ in
         defer { all.leave() }
         // The file is gone when this returns: it is copied here and now.
+        // Without one (the photo is only in iCloud and there is no
+        // internet, or the device is full) the item counts as failed.
         guard let url = url, let folder = Phone.place(index) else { return }
         let ending = url.pathExtension
         var name = provider.suggestedName ?? url.deletingPathExtension().lastPathComponent
@@ -201,16 +284,21 @@ extension Phone: PHPickerViewControllerDelegate {
         let copy = folder.appendingPathComponent(Phone.safeName(name))
         do {
           try FileManager.default.copyItem(at: url, to: copy)
-          lock.lock()
-          paths[index] = copy.path
-          lock.unlock()
         } catch {
-          // This one can't be read; the others are still sent.
+          try? FileManager.default.removeItem(at: folder)
+          return
+        }
+        if !copying.keep(copy, at: index) {
+          try? FileManager.default.removeItem(at: folder)
         }
       }
+      copying.add(load)
     }
     all.notify(queue: .main) {
-      self.finish(paths.compactMap { $0 })
+      // After a stop this answers nothing: the pick was answered then.
+      guard self.copying === copying else { return }
+      let paths = copying.paths
+      self.finish(paths, failed: results.count - paths.count)
     }
   }
 }
@@ -246,8 +334,10 @@ extension Phone: UIAdaptivePresentationControllerDelegate {
   /// The picker was pulled down. Its own delegate may still say what was
   /// picked: it gets a moment, and only then does this count as nothing.
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    let number = pickNumber
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-      if !self.answering { self.finish([]) }
+      // Only for the pick whose picker it was: another may have begun.
+      if self.pickNumber == number && !self.answering { self.finish([]) }
     }
   }
 }

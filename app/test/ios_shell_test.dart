@@ -30,6 +30,10 @@ void main() {
   late GlobalKey<NavigatorState> navigator;
   late IosShell shell;
 
+  /// Each time the shell said that it began, or ended, work that the
+  /// device must stay awake for.
+  late List<bool> busy;
+
   /// iOS says that it is copying the picked photos out of the library.
   Future<void> sayPreparing() => messenger.handlePlatformMessage(
     phoneChannel.name,
@@ -42,11 +46,15 @@ void main() {
     answer = (call) async => switch (call.method) {
       'model' => 'iPad',
       'deviceName' => 'iPad',
-      'pickFiles' => ['/tmp/picked/1/IMG_0001.HEIC', '/tmp/picked/2/film.mov'],
+      'pickFiles' => {
+        'paths': ['/tmp/picked/1/IMG_0001.HEIC', '/tmp/picked/2/film.mov'],
+        'failed': 0,
+      },
       _ => null,
     };
     navigator = GlobalKey<NavigatorState>();
-    shell = IosShell(navigator);
+    busy = [];
+    shell = IosShell(navigator, busy: busy.add);
     messenger.setMockMethodCallHandler(phoneChannel, (call) {
       calls.add(call);
       return answer(call);
@@ -156,8 +164,9 @@ void main() {
         'files', (tester) async {
       await pump(tester);
       for (final Future<Object?> Function(MethodCall) said in [
-        (_) async => <String>[],
+        (_) async => {'paths': <String>[], 'failed': 0},
         (_) async => null,
+        (_) async => 'nonsense',
         (_) async => throw PlatformException(code: 'pick', message: 'busy'),
       ]) {
         answer = said;
@@ -220,7 +229,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Getting the files ready…'), findsOneWidget);
 
-      copied.complete(['/tmp/picked/1/film.mov']);
+      copied.complete({
+        'paths': ['/tmp/picked/1/film.mov'],
+        'failed': 0,
+      });
       await tester.pumpAndSettle();
       expect(find.text('Getting the files ready…'), findsNothing);
       expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
@@ -245,7 +257,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Getting the files ready…'), findsOneWidget);
 
-      copied.complete(<String>[]);
+      copied.complete({'paths': <String>[], 'failed': 0});
       await tester.pumpAndSettle();
       expect(await chosen, isEmpty);
       expect(find.text('home'), findsOneWidget);
@@ -263,10 +275,70 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Getting the files ready…'), findsOneWidget);
-      copied.complete(<String>[]);
+      copied.complete({'paths': <String>[], 'failed': 0});
       await tester.pumpAndSettle();
       await chosen;
       expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('Cancel tells iOS to stop; the pick then ends with nothing', (
+      tester,
+    ) async {
+      holdTheAnswer();
+      final held = answer;
+      answer = (call) async {
+        if (call.method != 'cancelPick') return held(call);
+        // iOS answers the pick with nothing once it has stopped.
+        copied.complete({'paths': <String>[], 'failed': 0});
+        return null;
+      };
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      await sayPreparing();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(calls.last.method, 'cancelPick');
+      expect(await chosen, isEmpty);
+      expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('the device is kept awake from the first word of it to the '
+        'answer: a long video takes longer than the screen stays on', (
+      tester,
+    ) async {
+      holdTheAnswer();
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      expect(busy, isEmpty);
+      await sayPreparing();
+      await sayPreparing();
+      await tester.pump();
+      expect(busy, [true]);
+      copied.complete({'paths': <String>[], 'failed': 0});
+      await tester.pumpAndSettle();
+      await chosen;
+      expect(busy, [true, false]);
+    });
+
+    testWidgets('a pick that needs no copying keeps nothing awake', (
+      tester,
+    ) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Files'));
+      await tester.pumpAndSettle();
+      await chosen;
+      expect(busy, isEmpty);
     });
 
     testWidgets('said while nothing is being picked, nothing shows', (
@@ -277,6 +349,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Panel), findsNothing);
     });
+  });
+
+  group('picked items that iOS could not hand over (still in iCloud, say)', () {
+    testWidgets('a sheet says how many and what to do; the others are '
+        'sent all the same', (tester) async {
+      answer = (_) async => {
+        'paths': ['/tmp/picked/1/IMG_0001.HEIC'],
+        'failed': 2,
+      };
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't read 2 files"), findsOneWidget);
+      expect(find.text(en.notReadText), findsOneWidget);
+      expect(en.notReadText, contains('iCloud'));
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect((await chosen).single.file.path, '/tmp/picked/1/IMG_0001.HEIC');
+      expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('none could be read: the sheet, and nothing to send', (
+      tester,
+    ) async {
+      answer = (_) async => {'paths': <String>[], 'failed': 1};
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't read 1 file"), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(await chosen, isEmpty);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('on the narrowest iPhone, in "${lang.code}": the sheet '
+          'holds, and says it in that language', (tester) async {
+        final s = stringsOf(lang, apple: 'iPhone');
+        answer = (_) async => {'paths': <String>[], 'failed': 12};
+        await pump(tester, size: const Size(320, 568));
+        final chosen = shell.chooseFiles(s);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(s.photosAndVideos));
+        await tester.pumpAndSettle();
+        expect(find.text(s.notRead(12)), findsOneWidget);
+        expect(find.text(s.notReadText), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text(s.close));
+        await tester.pumpAndSettle();
+        await chosen;
+      });
+    }
   });
 
   group('the folder', () {

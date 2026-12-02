@@ -368,6 +368,13 @@ void main() {
       expect(sr.fromFiles, 'Fajlovi');
       expect(sr.preparingFiles, 'Priprema fajlova…');
       expect(sr.filesFolder, 'Aplikacija Files › File Syncer');
+      expect(en.notRead(1), "Couldn't read 1 file");
+      expect(en.notRead(3), "Couldn't read 3 files");
+      expect(ru.notRead(3), 'Не удалось прочитать: 3 файла');
+      expect(sr.notRead(3), 'Nije pročitano: 3 fajla');
+      for (final s in [en, ru, sr]) {
+        expect(s.notReadText, contains('iCloud'));
+      }
     });
   });
 
@@ -549,6 +556,8 @@ Map<String, String> phrases(Strings s) => {
   'fromFiles': s.fromFiles,
   'preparingFiles': s.preparingFiles,
   'filesFolder': s.filesFolder,
+  'notRead': s.notRead(3),
+  'notReadText': s.notReadText,
   'thisComputer': s.thisComputer,
   'receivingGroup': s.receivingGroup,
   'general': s.general,
