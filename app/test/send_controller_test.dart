@@ -39,6 +39,13 @@ class FakePeer {
   /// When set, a request throws.
   bool broken = false;
 
+  /// What an upload does before it answers: it is handed the way to say
+  /// how far it is.
+  FutureOr<void> Function(void Function(int sent) say)? during;
+
+  /// The stop signal the last upload was handed.
+  CancelSignal? signal;
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -64,7 +71,11 @@ class FakePeer {
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {
+    signal = cancel;
+    await during?.call(onProgress ?? (_) {});
     await hold?.future;
+    // As the real upload: stopped is stopped, whatever else would be.
+    if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
     final outcome = outcomes.isEmpty
         ? UploadOutcome.saved
         : outcomes.removeAt(0);
@@ -400,6 +411,136 @@ void main() {
         '${(await store.load()).target!.address}',
         'http://192.168.1.77:8765',
       );
+    });
+  });
+
+  group('how far a send is, and stopping it', () {
+    const mb = 1000 * 1000;
+
+    PickedFile sized(String name, int bytes) {
+      final file = File('${tmp.path}/$name');
+      final raf = file.openSync(mode: FileMode.write);
+      raf.truncateSync(bytes);
+      raf.closeSync();
+      return PickedFile(file);
+    }
+
+    test('while a file goes out the screen knows how far it is; before and '
+        'after there is nothing to show', () async {
+      final send = await build();
+      await send.search();
+      expect(send.progress, isNull);
+      peer.hold = Completer<void>();
+      peer.during = (say) => say(2 * mb);
+      final sending = send.sendFiles([sized('a.bin', 10 * mb)]);
+      await pumpEventQueue();
+      final shown = send.progress!;
+      expect((shown.done, shown.total), (2 * mb, 10 * mb));
+      expect(shown.fraction, 0.2);
+      // Too early to name a speed.
+      expect((shown.speed, shown.left), (null, null));
+      peer.hold!.complete();
+      await sending;
+      expect(send.progress, isNull);
+    });
+
+    test('once two seconds have passed it names the speed and the time '
+        'left', () async {
+      final send = await build();
+      await send.search();
+      peer.hold = Completer<void>();
+      peer.during = (say) {
+        say(0);
+        clock = clock.add(const Duration(seconds: 2));
+        say(4 * mb);
+      };
+      final sending = send.sendFiles([sized('a.bin', 10 * mb)]);
+      await pumpEventQueue();
+      final shown = send.progress!;
+      expect(shown.speed, 2 * mb);
+      expect(shown.left, const Duration(seconds: 3));
+      expect(
+        shown.line(en),
+        '40% · 4.0 MB of 10.0 MB · 2.0 MB/s · less than a minute left',
+      );
+      peer.hold!.complete();
+      await sending;
+    });
+
+    test('the screen is not told more than five times a second, however '
+        'often the network takes a piece', () async {
+      final send = await build();
+      await send.search();
+      peer.hold = Completer<void>();
+      var told = 0;
+      peer.during = (say) {
+        send.addListener(() => told++);
+        for (var i = 1; i <= 1000; i++) {
+          say(i * 1000);
+        }
+        clock = clock.add(const Duration(milliseconds: 250));
+        say(2 * mb);
+      };
+      final sending = send.sendFiles([sized('a.bin', 10 * mb)]);
+      await pumpEventQueue();
+      // The thousand came in the same instant as the file's start, which
+      // was told; then a quarter of a second passed.
+      expect(told, 1);
+      // What it shows is the latest all the same.
+      expect(send.progress!.done, 2 * mb);
+      peer.hold!.complete();
+      await sending;
+    });
+
+    test('Cancel stops the send: the upload is told, the status says so, '
+        'and the device may sleep again', () async {
+      final send = await build();
+      await send.search();
+      expect(send.canCancel, isFalse);
+      peer.hold = Completer<void>();
+      final sending = send.sendFiles([sized('a.bin', mb), sized('b.bin', mb)]);
+      await pumpEventQueue();
+      expect(send.canCancel, isTrue);
+      expect(peer.signal!.cancelled, isFalse);
+
+      send.cancel();
+
+      expect(peer.signal!.cancelled, isTrue);
+      peer.hold!.complete();
+      await sending;
+      expect(send.running, isFalse);
+      expect(send.canCancel, isFalse);
+      expect(send.progress, isNull);
+      expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+      expect(send.lastSentOk, isFalse);
+      expect(peer.uploads, isEmpty);
+      expect(awake, [true, false]);
+    });
+
+    test('Cancel with nothing under way does nothing, and does not stop '
+        'the next send', () async {
+      final send = await build();
+      await send.search();
+      send.cancel();
+      await send.sendFiles([sized('a.bin', 10)]);
+      expect(send.lastSentOk, isTrue);
+      send.cancel();
+      await send.sendFiles([sized('b.bin', 10)]);
+      expect(send.lastSentOk, isTrue);
+      expect(peer.uploads.map((u) => u.$1), ['a.bin', 'b.bin']);
+    });
+
+    test('a text can be stopped too, and stays to be sent again', () async {
+      final send = await build();
+      await send.search();
+      peer.hold = Completer<void>();
+      final sending = send.sendText('do not lose me');
+      await pumpEventQueue();
+      send.cancel();
+      peer.hold!.complete();
+      await sending;
+      expect(send.unsentText, 'do not lose me');
+      expect(send.lastSentOk, isFalse);
     });
   });
 }

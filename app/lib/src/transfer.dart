@@ -1,0 +1,81 @@
+import 'l10n.dart';
+
+/// How far a transfer of files is, for the screen: [done] of [total] bytes
+/// are through, and, once they can be told, how fast it goes ([speed], in
+/// bytes a second) and how long the rest will take ([left]).
+class Transfer {
+  const Transfer({
+    required this.done,
+    required this.total,
+    this.speed,
+    this.left,
+  });
+
+  final int done;
+  final int total;
+  final int? speed;
+  final Duration? left;
+
+  /// The part that is through, from 0 to 1.
+  double get fraction => total <= 0 ? 0 : (done / total).clamp(0, 1).toDouble();
+
+  /// All of it in one line: "42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about
+  /// 4 min left".
+  String line(Strings s) =>
+      s.transfer(done: done, total: total, speed: speed, left: left);
+}
+
+/// Works out how fast a transfer goes from how far it was at which moment.
+///
+/// Only the last [window] counts, so the speed follows the network as it is
+/// now; and nothing is said before [settle] has passed, because the first
+/// numbers jump about.
+class Pace {
+  Pace({
+    this.window = const Duration(seconds: 5),
+    this.settle = const Duration(seconds: 2),
+  });
+
+  final Duration window;
+  final Duration settle;
+
+  final _marks = <(int, DateTime)>[];
+
+  /// Notes that [done] bytes were through at [when].
+  void at(int done, DateTime when) {
+    // A file that did not go through takes its bytes back: start again.
+    if (_marks.isNotEmpty && done < _marks.last.$1) _marks.clear();
+    _marks.add((done, when));
+    // The newest mark that is a whole window old stays as the far end.
+    while (_marks.length > 2 && when.difference(_marks[1].$2) >= window) {
+      _marks.removeAt(0);
+    }
+  }
+
+  /// Bytes a second over the last [window], or `null` while it is too
+  /// early to say.
+  int? get speed {
+    if (_marks.length < 2) return null;
+    final (first, from) = _marks.first;
+    final (last, to) = _marks.last;
+    final span = to.difference(from);
+    if (span < settle) return null;
+    return (last - first) * 1000 ~/ span.inMilliseconds;
+  }
+
+  /// How long [remaining] bytes take at this speed; `null` while the speed
+  /// is unknown or nothing moves.
+  Duration? left(int remaining) {
+    final speed = this.speed;
+    if (speed == null || speed <= 0) return null;
+    return Duration(milliseconds: remaining * 1000 ~/ speed);
+  }
+
+  /// The transfer as the screen shows it, with this pace.
+  Transfer transfer({required int done, required int total}) => Transfer(
+    done: done,
+    total: total,
+    speed: speed,
+    left: left(total - done),
+  );
+}

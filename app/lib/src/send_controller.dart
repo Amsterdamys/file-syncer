@@ -7,9 +7,11 @@ import 'package:screensync_protocol/protocol.dart';
 import 'controller.dart';
 import 'finder.dart';
 import 'l10n.dart';
+import 'peer_client.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'transfer.dart';
 
 /// The sending side of a device: which devices are around, which one is
 /// chosen, and the two things that can be sent to it (picked files and a
@@ -23,6 +25,7 @@ class SendController extends ChangeNotifier {
     this.now = DateTime.now,
     this.keepAwake,
     this.searchFor = const Duration(seconds: 3),
+    this.progressEvery = const Duration(milliseconds: 200),
   });
 
   /// Holds the settings, the chosen device among them.
@@ -42,11 +45,18 @@ class SendController extends ChangeNotifier {
   /// How long one search for devices takes.
   final Duration searchFor;
 
+  /// The shortest time between two redraws for the progress of a send: the
+  /// network takes a piece far more often than anyone can read.
+  final Duration progressEvery;
+
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
   bool _running = false;
   String? _unsentText;
   String? _sending;
+  Transfer? _progress;
+  DateTime? _progressTold;
+  CancelSignal? _cancel;
   (String Function(Strings s), DateTime)? _lastSent;
   bool _lastSentOk = true;
   bool _disposed = false;
@@ -66,6 +76,18 @@ class SendController extends ChangeNotifier {
 
   /// The line to show while a send runs.
   String? get sending => _sending;
+
+  /// How far the files of the running send are, how fast they go and how
+  /// long they still take; `null` when no files are going out.
+  Transfer? get progress => _progress;
+
+  /// Whether there is a send to stop.
+  bool get canCancel => _cancel != null;
+
+  /// Stops the send that runs, wherever it stands. The file that is going
+  /// out is dropped by the receiver; the files that went through stay
+  /// there. Nothing when no send runs.
+  void cancel() => _cancel?.cancel();
 
   /// How the last send ended, and when.
   (String, DateTime)? get lastSent => switch (_lastSent) {
@@ -204,6 +226,8 @@ class SendController extends ChangeNotifier {
     }
     _running = true;
     _sending = app.strings.looking(chosen.name);
+    final cancel = _cancel = CancelSignal();
+    final pace = Pace();
     _changed();
     keepAwake?.call(true);
     try {
@@ -211,8 +235,18 @@ class SendController extends ChangeNotifier {
         files,
         kind: kind,
         target: chosen,
+        cancel: cancel,
         onStatus: (status) {
           _sending = status;
+          _changed();
+        },
+        onProgress: (progress) {
+          final at = now();
+          pace.at(progress.sent, at);
+          _progress = pace.transfer(done: progress.sent, total: progress.bytes);
+          final told = _progressTold;
+          if (told != null && at.difference(told) < progressEvery) return;
+          _progressTold = at;
           _changed();
         },
         onReached: (address) async {
@@ -236,6 +270,9 @@ class SendController extends ChangeNotifier {
     } finally {
       _running = false;
       _sending = null;
+      _progress = null;
+      _progressTold = null;
+      _cancel = null;
       keepAwake?.call(false);
       _changed();
     }
