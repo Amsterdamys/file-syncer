@@ -1,0 +1,394 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/ios_shell.dart';
+import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/phone_shell.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/shell.dart';
+
+const _folder = '/var/mobile/Containers/Data/Application/NOW/Documents';
+
+const _three = Incoming(
+  from: 'MacBook Pro',
+  count: 3,
+  bytes: 4200000,
+  folder: _folder,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late List<MethodCall> calls;
+
+  /// What iOS answers to a call; a test sets its own.
+  late Future<Object?> Function(MethodCall call) answer;
+  late GlobalKey<NavigatorState> navigator;
+  late IosShell shell;
+
+  /// iOS says that it is copying the picked photos out of the library.
+  Future<void> sayPreparing() => messenger.handlePlatformMessage(
+    phoneChannel.name,
+    phoneChannel.codec.encodeMethodCall(const MethodCall('preparing')),
+    (_) {},
+  );
+
+  setUp(() {
+    calls = [];
+    answer = (call) async => switch (call.method) {
+      'model' => 'iPad',
+      'deviceName' => 'iPad',
+      'pickFiles' => ['/tmp/picked/1/IMG_0001.HEIC', '/tmp/picked/2/film.mov'],
+      _ => null,
+    };
+    navigator = GlobalKey<NavigatorState>();
+    shell = IosShell(navigator);
+    messenger.setMockMethodCallHandler(phoneChannel, (call) {
+      calls.add(call);
+      return answer(call);
+    });
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(phoneChannel, null));
+
+  Future<void> pump(WidgetTester tester, {Size size = const Size(390, 844)}) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          navigatorKey: navigator,
+          home: const Scaffold(body: Text('home')),
+        ),
+      ),
+    );
+  }
+
+  group('iosModel', () {
+    test('an iPad is an iPad', () async {
+      expect(await iosModel(), 'iPad');
+    });
+
+    test('anything else is an iPhone: one, an iPod, nothing, a device that '
+        'can\'t say', () async {
+      for (final said in <Object?>['iPhone', 'iPod touch', '', null]) {
+        answer = (_) async => said;
+        expect(await iosModel(), 'iPhone', reason: '$said');
+      }
+      answer = (_) async => throw PlatformException(code: 'no');
+      expect(await iosModel(), 'iPhone');
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      expect(await iosModel(), 'iPhone');
+    });
+  });
+
+  test(
+    'deviceName asks the device; one that says nothing has no name',
+    () async {
+      expect(await shell.deviceName(), 'iPad');
+      answer = (_) async => null;
+      expect(await shell.deviceName(), '');
+    },
+  );
+
+  group('choosing files to send', () {
+    testWidgets('first asks where from: photos and videos, or files', (
+      tester,
+    ) async {
+      await pump(tester);
+      unawaited(shell.chooseFiles(en));
+      await tester.pumpAndSettle();
+      expect(find.text('Send file'), findsOneWidget);
+      expect(find.text('Photos and videos'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
+      // Nothing was asked of iOS yet.
+      expect(calls, isEmpty);
+      // A sheet at the bottom, as every pop-up on the phone.
+      expect(tester.getRect(find.byType(Panel)).bottom, 844);
+    });
+
+    testWidgets('photos: the system\'s photo picker; what comes back are '
+        'copies made for sending', (tester) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      final files = await chosen;
+      expect(calls.single.method, 'pickFiles');
+      expect(calls.single.arguments, {'from': 'photos'});
+      expect(
+        [for (final f in files) f.file.path],
+        ['/tmp/picked/1/IMG_0001.HEIC', '/tmp/picked/2/film.mov'],
+      );
+      expect(files.every((f) => f.temporary), isTrue);
+      expect(find.text('Photos and videos'), findsNothing);
+    });
+
+    testWidgets('files: the system\'s document picker', (tester) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Files'));
+      await tester.pumpAndSettle();
+      await chosen;
+      expect(calls.single.arguments, {'from': 'files'});
+    });
+
+    testWidgets('the sheet left without a choice → no files, and iOS is not '
+        'asked', (tester) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(195, 60));
+      await tester.pumpAndSettle();
+      expect(await chosen, isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('a picker left without a choice, or one that fails → no '
+        'files', (tester) async {
+      await pump(tester);
+      for (final Future<Object?> Function(MethodCall) said in [
+        (_) async => <String>[],
+        (_) async => null,
+        (_) async => throw PlatformException(code: 'pick', message: 'busy'),
+      ]) {
+        answer = said;
+        final chosen = shell.chooseFiles(en);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Files'));
+        await tester.pumpAndSettle();
+        expect(await chosen, isEmpty);
+      }
+    });
+
+    test('with no screen to ask on → no files', () async {
+      expect(await shell.chooseFiles(en), isEmpty);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('the words are in the language given', (tester) async {
+      await pump(tester);
+      unawaited(shell.chooseFiles(ru));
+      await tester.pumpAndSettle();
+      expect(find.text('Отправить файл'), findsOneWidget);
+      expect(find.text('Фото и видео'), findsOneWidget);
+      expect(find.text('Файлы'), findsOneWidget);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('on the narrowest iPhone, in "${lang.code}": nothing runs '
+          'over', (tester) async {
+        await pump(tester, size: const Size(320, 568));
+        unawaited(shell.chooseFiles(stringsOf(lang, apple: 'iPhone')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('while picked photos are copied out of the library', () {
+    late Completer<Object?> copied;
+
+    /// iOS answers only when the test says so. Called inside each test: a
+    /// future made outside it is not driven by the test's clock.
+    void holdTheAnswer() {
+      copied = Completer<Object?>();
+      answer = (call) => copied.future;
+    }
+
+    testWidgets('a sheet says so, and goes when the copies are there', (
+      tester,
+    ) async {
+      holdTheAnswer();
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Getting the files ready…'), findsNothing);
+
+      await sayPreparing();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Getting the files ready…'), findsOneWidget);
+
+      copied.complete(['/tmp/picked/1/film.mov']);
+      await tester.pumpAndSettle();
+      expect(find.text('Getting the files ready…'), findsNothing);
+      expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
+    });
+
+    testWidgets('it can\'t be closed: not by Back, not by a tap beside it', (
+      tester,
+    ) async {
+      holdTheAnswer();
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      await sayPreparing();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tapAt(const Offset(195, 60));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Getting the files ready…'), findsOneWidget);
+
+      copied.complete(<String>[]);
+      await tester.pumpAndSettle();
+      expect(await chosen, isEmpty);
+      expect(find.text('home'), findsOneWidget);
+    });
+
+    testWidgets('said twice, it is one sheet', (tester) async {
+      holdTheAnswer();
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Photos and videos'));
+      await tester.pumpAndSettle();
+      await sayPreparing();
+      await sayPreparing();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Getting the files ready…'), findsOneWidget);
+      copied.complete(<String>[]);
+      await tester.pumpAndSettle();
+      await chosen;
+      expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('said while nothing is being picked, nothing shows', (
+      tester,
+    ) async {
+      await pump(tester);
+      await sayPreparing();
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsNothing);
+    });
+  });
+
+  group('the folder', () {
+    test('is opened in the Files app', () async {
+      await shell.showInFinder(_folder, const ['a.jpg']);
+      expect(calls.single.method, 'openFolder');
+      expect(calls.single.arguments, {'path': _folder});
+    });
+
+    test('a device that can\'t open it doesn\'t stop the app', () async {
+      answer = (_) async => throw PlatformException(code: 'open');
+      await shell.showInFinder(_folder, const []);
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      await shell.showInFinder(_folder, const []);
+    });
+
+    test('there is no other one to choose', () async {
+      expect(await shell.chooseFolder(_folder, en), isNull);
+      expect(calls, isEmpty);
+    });
+  });
+
+  group('what arrives', () {
+    testWidgets('the question names the folder as the Files app shows it; '
+        'Save → true', (tester) async {
+      await pump(tester);
+      final saved = shell.ask(_three, en);
+      await tester.pumpAndSettle();
+      expect(find.text('Save incoming files?'), findsOneWidget);
+      expect(find.text('FROM MACBOOK PRO'), findsOneWidget);
+      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('Files app › File Syncer'), findsOneWidget);
+      expect(find.textContaining('Containers'), findsNothing);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(await saved, isTrue);
+    });
+
+    testWidgets('Decline → false; closeAsk closes the question → false', (
+      tester,
+    ) async {
+      await pump(tester);
+      final declined = shell.ask(_three, en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(await declined, isFalse);
+
+      final withdrawn = shell.ask(_three, en);
+      await tester.pumpAndSettle();
+      await shell.closeAsk();
+      await tester.pumpAndSettle();
+      expect(await withdrawn, isFalse);
+      expect(find.text('Decline'), findsNothing);
+    });
+
+    test('a question with no screen to ask on → false', () async {
+      expect(await shell.ask(_three, en), isFalse);
+    });
+
+    testWidgets('a text shows with its sender; each button says what was '
+        'tapped', (tester) async {
+      await pump(tester);
+      for (final (label, action) in [
+        ('Copy', TextAction.copy),
+        ('Save as file', TextAction.save),
+        ('Close', TextAction.close),
+      ]) {
+        final clicked = shell.showText(
+          from: 'Pixel 8',
+          text: 'Buy milk',
+          s: en,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Buy milk'), findsOneWidget);
+        expect(find.text('FROM PIXEL 8'), findsOneWidget);
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(await clicked, action);
+      }
+    });
+
+    test('there is nothing to notify with, and nothing to ask about it: the '
+        'app runs only on the screen', () async {
+      expect(await shell.allowNotifications(), isTrue);
+      expect(
+        await shell.notify(
+          title: '3 files from MacBook Pro',
+          body: 'in Documents',
+          folder: _folder,
+          names: const ['a.jpg'],
+        ),
+        isTrue,
+      );
+      await shell.setBackground(true, en);
+      await shell.setMenu(en);
+      expect(calls, isEmpty);
+    });
+  });
+
+  test('copyText puts the text on the clipboard', () async {
+    final copied = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await shell.copyText('Buy milk');
+    expect(copied, ['Buy milk']);
+  });
+}

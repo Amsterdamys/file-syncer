@@ -27,6 +27,7 @@ enum Symbol {
   search,
   bell,
   clock,
+  photo,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -203,6 +204,11 @@ const Map<Symbol, List<_Piece>> _pieces = {
     ),
   ],
   Symbol.clock: [_Piece.oval(12, 12, 9, 9), _Piece.path('M12 6.5V12l3.5 2')],
+  Symbol.photo: [
+    _Piece.rect(3, 4.5, 18, 15, 2.2),
+    _Piece.oval(8.4, 9.7, 1.6, 1.6),
+    _Piece.path('m3.6 17.4 4.8-4.6 3.3 3 3.5-4.2 5.2 5.6'),
+  ],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.
