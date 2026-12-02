@@ -359,6 +359,36 @@ from recents; never opened after an update; after a reboot; forced Doze
 `adb shell dumpsys deviceidle force-idle`; undo with
 `adb shell dumpsys battery reset`).
 
+### Writing for Windows on the Mac
+
+Most of the Windows app is Dart and is tested on the Mac with fakes for
+what Windows does (the dialogs, `reg`, Explorer, the window). What that
+cannot show is listed in `docs/open-items.md`. Traps met on the way:
+
+- **A list inside a record is compared by identity.** `expect(calls,
+  [('reg', ['add'])])` fails with two lines that read the same. Compare
+  the record's fields one by one.
+- **The test type is as wide as it is high.** A test that says "this
+  sentence fits on one line" fails for any sentence of ordinary length,
+  whatever the layout. Measure the layout (who gets how much room), and
+  judge line breaks in a rendered picture ("Look at a screen without a
+  device").
+- **The digits of the code are black boxes in a rendered picture**: the
+  test has no Menlo or Consolas. That is the picture, not the app.
+- **`flutter pub get` on the Mac rewrites the Windows plugin lists** under
+  `app/windows/flutter/` when `app/windows` exists: commit them, or the
+  first build on Windows changes them.
+- **A Windows icon file without a picture library:** `tool/make_ico.py`
+  reads PNGs (made with `sips -z`) and writes the `.ico`, small sizes as
+  plain bitmaps. Check an entry by packing it alone and turning it back
+  into a PNG with `sips -s format png`.
+- **Windows PowerShell 5 reads a script without a mark as the system's
+  own alphabet.** Keep `.ps1` files plain ASCII.
+- **The Mac app kills every `dns-sd` announcer when it starts**, so a test
+  copy must never run beside the owner's installed app (it would take
+  that app's announcement down for a few seconds). Stop the installed app
+  first, as the recipe above says, or do not run a test copy.
+
 ### Play the sender from the terminal
 
 To see what the phone app does when something arrives, without a second

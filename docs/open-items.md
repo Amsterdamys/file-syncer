@@ -117,68 +117,89 @@ naming it.
   settings".
 - The design's pictures of the phone's settings do not show the row.
 
-## Next: the Windows app
-
-The design from 2026-11-29 prepared for it: one Flutter project, with only
-the system-specific parts to add. Nothing of it is built.
+## The Windows app: written, never compiled, never run
 
 **Where it stands (2026-12-02).** The owner chose a first version that is
 "window only" (no tray icon, no Windows notifications, everything inside
-the window), with a Quit button and no second copy. The design is
-`docs/superpowers/specs/2026-12-01-windows-app-design.md`; the questions
-an independent read left are answered in it. It is being built; until
-this paragraph says otherwise, nothing of it has run on Windows.
+the window), with a Quit button and no second copy. Design:
+`docs/superpowers/specs/2026-12-01-windows-app-design.md`. Task list:
+`docs/superpowers/plans/2026-12-02-windows-app.md`.
 
-What it needs:
+Everything was written on the Mac while the Windows laptop was switched
+off:
 
-- **A Windows computer with Flutter and Visual Studio's C++ tools.** A
-  Windows app cannot be built on a Mac. The owner has one, reached from the
-  Mac over SSH (see `docs/lessons.md`, "A Windows build computer"). Checked
-  on 2026-12-01: Windows 10, Flutter 3.50.1, Visual Studio Build Tools
-  2022, Developer Mode on, `flutter doctor` without issues. The repository
-  is cloned there and the token was copied to it. Its Flutter is newer
-  than the Mac's (3.47.6).
-- **What a first build there showed (2026-12-01, `main` before the
-  redesign).** After `flutter create --platforms=windows .` a Windows
-  release build compiles. Nobody has started it. Found on the way:
-  - `lib/main.dart` starts the desktop app only on macOS; Windows needs a
-    branch of its own.
-  - `login_item_test.dart` is about the Mac's LaunchAgent and the
-    `pickedPath` tests about Android paths: both need to be kept off a
-    Windows test run or made to pass there.
-  - Flutter 3.50.1 marks `package:flutter/material.dart` as deprecated in
-    favour of a package `material_ui`: 13 analyzer notes there, none on
-    the Mac's 3.47.6.
-  - `flutter create` adds a `test/widget_test.dart` that does not fit this
-    app and breaks the analyzer; delete it.
-  - A file's name was cut at `/` only, which loses the name of a file
-    picked from `C:\…`. Fixed on 2026-12-01 (`fileName`).
-  - The clone on that computer is on the branch `redesign` since
-    2026-12-01, copied there as a git bundle over SSH (the branch is not
-    on GitHub). It still holds what the experiment generated and is not in
-    git: `app/windows/`, `app/test/widget_test.dart`, and changes to
-    `app/analysis_options.yaml` and `app/pubspec.lock`; the first changes
-    are in a stash named "windows experiment on main".
-  - **The redesign compiles for Windows too** (`screensync.exe`,
-    2026-12-01), but the binary is not an app yet: it would start the
-    phone's screens in a window, with nothing behind the file chooser and
-    an Android folder to save into. It was not installed.
-- **The token, copied by hand.** `protocol/lib/token.dart` is not in git.
-  A Windows build with a token of its own will not find the existing
-  devices. Copy the file from the Mac over a private way.
-- **The window** is the Mac's (`window.dart`) and should work as it is.
-- **A native part** for what `Shell.swift` does on the Mac: file and folder
-  choosers, the "ask" panel, the received-text panel, notifications, the
-  tray icon, "show in Explorer", start at login.
-- **Announcing.** The Mac announces through the `dns-sd` command, which
-  Windows does not have. Whether the `bonsoir` package can announce on
-  Windows as it does on Android has not been checked; check it first, as a
-  small experiment, before planning the rest.
-- **Paths.** `desktop_main.dart` builds the Mac's paths
-  (`~/Library/…`, `~/Documents/phone-screenshots`); Windows needs its own.
-- **The firewall** will ask about port 8765 at first start.
+- **The Dart side is done and tested on the Mac** (tasks 1 to 6 of the
+  plan): the words, the places on disk, the shell, the boxes inside the
+  window, start at login, names Windows can store, the Quit row.
+- **The C++ in `app/windows/runner/` and `tool/install_windows.ps1` have
+  never been compiled or run** (tasks 7 and 8). Expect compile errors.
+- **Nothing has run on Windows** (task 9). Not one screen of it has been
+  seen there; the pictures looked at were drawn by a test on the Mac.
+
+To pick it up, with the laptop on (how to reach it: `docs/lessons.md`, "A
+Windows build computer"):
+
+1. Carry the branch over. It is not on GitHub: a git bundle over SSH, as
+   on 2026-12-01. The clone there holds leftovers of the first experiment
+   that now collide with what is in git: untracked `app/windows/` and
+   `app/test/widget_test.dart`, and changed `app/analysis_options.yaml`
+   and `app/pubspec.lock`. Move `app/windows` aside, delete
+   `widget_test.dart`, and put the two changed files back before checking
+   out.
+2. `flutter build windows --release`, and correct the C++ until it builds.
+3. **First, before anything else is judged: finding.** Does the Mac see
+   the laptop's announcement (`dns-sd -B _screensync._tcp`), and does the
+   laptop list the Mac? Announcing and browsing go through the `bonsoir`
+   package's Windows side, which nobody here has seen work. If it does
+   not, stop and tell the owner what the alternatives cost.
+4. Then, with the owner at the laptop, in one sitting: the firewall
+   question at the first start, the code, the file and folder dialogs, a
+   send each way, a question, a received text, close and Quit, a second
+   start, start at login.
+
+A program started over SSH has no screen, so the app cannot simply be
+started from the Mac; a scheduled task in the signed-in session is the
+likely way, and it needs the owner signed in. Start only the installed
+copy, so that Windows asks its firewall question about one program path.
+
+Not seen by anyone, to look at on the laptop:
+
+- The window: its title, size, smallest size, icon, the dark title bar.
+- Close, Alt+F4 and the taskbar's "Close window" minimising; **Quit**;
+  a second start raising the first window; `--quit`; `--minimized`,
+  and whether an app that starts minimised draws its first picture.
+- A question or a text arriving while the window is minimised or behind
+  another program: restored, raised, or the taskbar button flashing.
+- Announcing and browsing; whether an announcement stays behind when the
+  program is ended by force; whether a network Windows calls "Public"
+  hides the laptop.
+- The file and folder dialogs; Explorer opening with a file selected, also
+  with spaces or a comma in its name.
+- The value `reg` writes for start at login, with its quotes.
+- The type: Segoe UI for words, Consolas for the code.
+- The install script, from the build to the Start menu entry.
+- The laptop's Flutter (3.50.1) is newer than the Mac's (3.47.6): it
+  changes `app/pubspec.lock` there and marks
+  `package:flutter/material.dart` as deprecated in favour of a package
+  `material_ui` (13 analyzer notes there, none on the Mac).
+
+Not in this version, by the owner's choice: a tray icon, running with no
+window, Windows notifications. Also not: an installer file, the VPN
+notice, selecting every received file in Explorer.
+
+`README.md` says nothing about Windows yet, on purpose: it is written for
+people who use the app, and nobody can use this until it has run.
 
 ## Asked but not answered by the owner
+
+- **Large files (asked 2026-12-02).** The owner asked what happens with a
+  file of 10 to 20 GB and how doable a progress bar and a Cancel button
+  are. Answered: doable without changing what travels (progress on both
+  sides, Cancel on both sides, keeping the Mac awake); a free-space check
+  is a piece per system; resuming a broken file changes the protocol.
+  Offered as the next piece of work after Windows: progress, Cancel and
+  keeping the Mac awake. No answer yet. The facts are under "Large
+  files" below.
 
 - **Sending to another person's device.** Codes separate people strictly.
   A second list, "other people nearby", was offered. Not asked for so far.
@@ -297,7 +318,33 @@ Small things found and left, newest first.
 - A file name longer than about 230 bytes cannot be saved, because the
   temporary name adds a suffix.
 
+### Large files
+
+Read from the code on 2026-12-02; none of it has been tried with a large
+file (the largest ever sent is unknown, about 1 GB was never tried):
+
+- **No progress.** The sender says "Sending 1 of 1…" until the file is
+  through: it counts files, not bytes. The receiver shows nothing for a
+  single file until it is saved.
+- **No way to cancel** but quitting the app or losing the Wi-Fi.
+- A broken transfer leaves no half file (it arrives as
+  `name.screensync.part` and is deleted), keeps the files already
+  complete, and cannot be resumed: the file starts from zero.
+- The receiver does not check free space first; a full disk shows as a
+  failed file.
+- The Mac is not kept awake during a transfer (the phone is).
+- A phone file with no path of its own (a cloud document) is copied whole
+  before it is sent, with nothing shown meanwhile.
+- The speed was never measured. No encryption or compression is added, so
+  the Wi-Fi and the slower disk set it.
+
 ### The Mac app
+
+- **The start-up code was reorganised on 2026-12-02** for Windows
+  (`desktop_main.dart`: a Mac part, a Windows part, a shared tail). The
+  Mac part does what it did, line for line, and the tests pass, but no Mac
+  build made after it has been started. The installed Mac app is older.
+  Look at it at the next `tool/install_mac.sh`.
 
 Recorded on 2026-11-29 and not looked at again since; some may be gone.
 

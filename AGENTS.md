@@ -8,7 +8,8 @@ where everything else that was learned is written down.
 
 File Syncer sends files and text between one person's own devices over
 Wi-Fi, with no internet and no account. Today: an Android phone app and a
-Mac app, built from one Flutter project. A Windows app is the next project.
+Mac app, built from one Flutter project. A Windows app is written but has
+never been compiled or run: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
 
 `README.md` is written for people who want to use the app. This page and
@@ -32,12 +33,14 @@ The owner uses it daily; it is installed on their real phone and Mac.
   and not in git.
 - `receiver/`: pure Dart. The receiving side: the HTTP server, saving files,
   asking, time limits.
-- `app/`: the one Flutter app for Android and macOS. `lib/main.dart` starts
-  `desktop_main.dart` or `phone_main.dart`. Native parts: Swift under
-  `app/macos/Runner/`, Kotlin under
-  `app/android/app/src/main/kotlin/dev/screensync/screensync/`.
-- `tool/`: `install_mac.sh` (build and install the Mac app) and
-  `make_token.sh` (create the token once).
+- `app/`: the one Flutter app for Android, macOS and Windows.
+  `lib/main.dart` starts `desktop_main.dart` (Mac, Windows) or
+  `phone_main.dart`. Native parts: Swift under `app/macos/Runner/`, Kotlin
+  under `app/android/app/src/main/kotlin/dev/screensync/screensync/`, C++
+  under `app/windows/runner/`.
+- `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
+  the app on that system), `make_token.sh` (create the token once),
+  `make_ico.py` (the Windows icon file).
 - `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
   maps **Send file**, **Send text** and receiving flows to the app and its native checks.
   `designs/screenshots/` holds captures of the earlier installed interface.
@@ -54,12 +57,13 @@ tool/make_token.sh                      # once: writes protocol/lib/token.dart
 (cd app && flutter test)
 (cd app && flutter analyze)             # must be clean; also `dart analyze` in protocol/ and receiver/
 tool/install_mac.sh                     # build + install the Mac app into /Applications
+# on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 (cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-01: protocol 16 tests, receiver 79,
-app 555.
+commit. Keep it so. As of 2026-12-02: protocol 16 tests, receiver 86,
+app 614. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -96,9 +100,9 @@ the owner data.
 8. **Received files are never hidden and never replaced.** No hidden
    folders for the user's files. A second file of the same name becomes
    `name (2).ext`.
-9. **Test first.** Dart code gets a failing test before the code. Swift and
-   Kotlin have no tests: they are checked by running the real app, and the
-   report says what was seen and what was not.
+9. **Test first.** Dart code gets a failing test before the code. Swift,
+   Kotlin and C++ have no tests: they are checked by running the real app,
+   and the report says what was seen and what was not.
 10. **Say what was not checked.** A report lists what was observed on which
     device (emulator, real phone, real Mac) and what nobody has seen yet.
     Unverified things then go into `docs/open-items.md`.

@@ -27,16 +27,18 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 
 | File | What it does |
 |---|---|
-| `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. |
+| `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail. |
+| `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
 | `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent, the unsent text. |
 | `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address. |
-| `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone). |
+| `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults. |
-| `shell.dart`, `phone_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. |
-| `window.dart` | The Mac's one window. |
+| `shell.dart`, `phone_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the phone's (through Kotlin), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
+| `in_app.dart` (`InApp`) | The question about incoming files and a received text shown inside the app: sheets on the phone, boxes in the window on Windows. The Mac has floating panels of its own instead. |
+| `window.dart` | The computer's one window. On Windows it names the PC and Explorer and has a last row with **Quit**. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens. |
 | `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
@@ -44,10 +46,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
 | `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign, the top of a phone page. |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
-| `l10n.dart` | Every text, in three languages. |
+| `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer. |
 | `text.dart` | The one status, built from the state of both directions: its sentence and its tone (ready, done, sending, receiving, warning, hint). |
 | `vpn.dart` | Notices a VPN by its network interface name. |
-| `login_item.dart` | "Start at login" on the Mac, as a LaunchAgent file. |
+| `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
 
 ### Native code
 
@@ -85,6 +87,29 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
   folder's provider and id, and Dart turns those into a path,
   `pickedFolder`), the phone's own name, telling the gallery about new
   files.
+
+Windows, `app/windows/runner/` (C++, the runner `flutter create` makes,
+changed in five places):
+
+- `main.cpp`: one copy only (a mutex named for the session). A second
+  start restores and raises the first copy's window and ends; started with
+  `--quit` it asks the first copy to quit instead; with `--minimized`
+  (start at login) the window comes up minimised. The window is created at
+  460 x 760 and may not get smaller than 460 x 720.
+- `flutter_window.cpp`: the close button, Alt+F4 and the taskbar's "Close
+  window" only minimise, until the app itself asked to quit. Answers the
+  channel `screensync/window`: `show` (restore, bring forward, flash the
+  taskbar button when Windows will not hand over the keyboard) and `quit`.
+  Tells Dart `quit` on the same channel when another copy asked for it.
+- `win32_window.cpp`: the window's own class name (`FILE_SYNCER_WINDOW`,
+  by which a second copy finds the first), sizes meant as the size of the
+  content, the smallest size.
+- `Runner.rc`, `resources/app_icon.ico`: the name "File Syncer" and the
+  design's icon. The icon file is made by `tool/make_ico.py` from pictures
+  of the sizes Windows asks for.
+
+The program file is `screensync.exe` (the project's name, frozen); every
+name a user sees is "File Syncer".
 
 Android permissions the app declares: all-files access
 (`MANAGE_EXTERNAL_STORAGE`, to write to the folder for received files),
@@ -204,12 +229,17 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 
 ## Where the apps keep things
 
-| What | Mac | Phone |
-|---|---|---|
-| Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage |
-| Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | the folder chosen in the settings; at first `Download/File Syncer` |
-| Log | `~/Library/Logs/screensync.log` | none |
-| Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service |
+| What | Mac | Phone | Windows |
+|---|---|---|---|
+| Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage | `%APPDATA%\File Syncer\` |
+| Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | the folder chosen in the settings; at first `Download/File Syncer` | the folder chosen in the window; at first `Downloads\File Syncer` in the user's own folder |
+| Log | `~/Library/Logs/screensync.log` | none | `%LOCALAPPDATA%\File Syncer\file-syncer.log` |
+| Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service | the value `File Syncer` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| The program | `/Applications/File Syncer.app` | the installed app | `%LOCALAPPDATA%\Programs\File Syncer\` |
+
+On Windows a received file whose name Windows cannot store is saved under
+a changed name (`windowsFileName` in `receiver/`): `a:b?.txt` becomes
+`a_b_.txt`. The Mac and the phones keep names as they come.
 
 The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and

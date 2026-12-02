@@ -63,15 +63,15 @@ task named:
 **Produces:** `String windowsFileName(String name)`;
 `Receiver.start(..., bool? windowsNames)` (default `Platform.isWindows`).
 
-- [ ] Tests for `windowsFileName`: `a:b?.txt` → `a_b_.txt`; each of
+- [x] Tests for `windowsFileName`: `a:b?.txt` → `a_b_.txt`; each of
   `< > : " | ? *` and a control character → `_`; `notes.` → `notes`;
   `notes. . ` → `notes`; `NUL.txt` → `_NUL.txt`; `com1` → `_com1`;
   `CONSOLE.txt` unchanged; three spaces → `_`; `photo.jpg` unchanged.
-- [ ] Test in `receiver_test.dart`: with `windowsNames: true` an upload
+- [x] Test in `receiver_test.dart`: with `windowsNames: true` an upload
   named `a:b?.txt` is answered `200 saved`, the file `a_b_.txt` exists,
   the events carry that name, and a second one becomes `a_b_ (2).txt`.
   With the default on the Mac the name is kept.
-- [ ] Implement; `dart test` and `dart analyze` in `receiver/`; commit.
+- [x] Implement; `dart test` and `dart analyze` in `receiver/`; commit.
 
 ### Task 2: Two forms of every sentence that names the computer (l10n)
 
@@ -92,9 +92,9 @@ new `keepsRunning`, `quit`.
 | `keepsRunning` (both forms) | Closing the window keeps the app running |
 | `quit` (both forms) | Quit / Выйти / Izađi |
 
-- [ ] Tests: the Mac forms are what they were; no Windows form in any
+- [x] Tests: the Mac forms are what they were; no Windows form in any
   language contains "Mac" or "Finder"; `stringsOf(lang, windows: true).windows`.
-- [ ] Implement; rename at the callers; `flutter test`, `flutter analyze`; commit.
+- [x] Implement; rename at the callers; `flutter test`, `flutter analyze`; commit.
 
 ### Task 3: Start at login through the registry
 
@@ -107,11 +107,11 @@ new `keepsRunning`, `quit`.
 with `typedef RunProcess = Future<ProcessResult> Function(String exe, List<String> args)`.
 `AppController.loginItem` is a `StartAtLogin?`.
 
-- [ ] Tests: on → `reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+- [x] Tests: on → `reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run
   /v "File Syncer" /t REG_SZ /d "\"<exe>\" --minimized" /f` (as one argument
   list); off → `reg delete … /v "File Syncer" /f`; a failing `reg` is logged
   and does not throw.
-- [ ] Implement; tests; commit.
+- [x] Implement; tests; commit.
 
 ### Task 4: The question and a received text inside the app, shared
 
@@ -123,11 +123,11 @@ request, Strings s, {required String folder}); void answer(bool save);
 Future<TextAction> showText({required String from, required String text,
 required Strings s}); }`. `PhoneShell` uses it and keeps its notices.
 
-- [ ] Tests (computer layout, `Device(phone: false)`): Save → `true`,
+- [x] Tests (computer layout, `Device(phone: false)`): Save → `true`,
   Decline → `false`; `answer(false)` closes an open question; a second
   question answers the first with no; a question over another open box
   leaves that box in place; the three buttons of a text.
-- [ ] Move the code; the phone's tests pass unchanged; commit.
+- [x] Move the code; the phone's tests pass unchanged; commit.
 
 ### Task 5: The Windows shell
 
@@ -139,15 +139,15 @@ Future<void> quit(); }`; `ChannelWindow` on the channel `screensync/window`;
 `WindowShell(navigator, {required String home, FileSelectorPlatform? picker,
 RunProcess? run, WindowControl? window, String? Function(String)? environment})`.
 
-- [ ] `flutter pub add file_selector_windows file_selector_platform_interface`.
-- [ ] Tests with fakes: the folder chooser starts at the current folder
+- [x] `flutter pub add file_selector_windows file_selector_platform_interface`.
+- [x] Tests with fakes: the folder chooser starts at the current folder
   and returns the pick or `null`; chosen files come back as `PickedFile`s;
   Explorer is started with `/select,<folder>\<first name>`, or with the
   folder alone when there are no names; `ask` and `showText` call
   `window.show()` first and show the box with the folder shortened;
   `notify` and `allowNotifications` answer `true` and do nothing;
   the name is `COMPUTERNAME`.
-- [ ] Implement; tests; commit.
+- [x] Implement; tests; commit.
 
 ### Task 6: Start the computer app on Windows
 
@@ -161,15 +161,18 @@ String home, {required bool windows})`; `AppController(windows: …)`
 (chooses the table of words; makes saved text names storable);
 `DesktopWindow(windows: …, onQuit: …)`.
 
-- [ ] Tests: the places from a sample environment; `shortFolder` on both
+- [x] Tests: the places from a sample environment; `shortFolder` on both
   systems, inside and outside the home folder; the window on Windows says
   "This PC", "Show in Explorer", shows `Downloads\File Syncer` and has the
   row with Quit, which stops announcing and then calls `onQuit`; the Mac
   window has no such row; a text saved as `a:b.txt` on Windows becomes
   `a_b.txt`; monospace digits fall back to Consolas.
-- [ ] Implement; all three suites and analyzers; commit.
+- [x] Implement; all three suites and analyzers; commit.
 
 ### Task 7: The Windows runner (C++)
+
+All of it was written on 2026-12-02 without a compiler. No box is ticked:
+a box here means "seen working on Windows".
 
 **Files:** `app/windows/**` (generated by `flutter create --platforms=windows`
 on the laptop, kept in the scratchpad copy), `app/analysis_options.yaml`,
@@ -183,9 +186,11 @@ on the laptop, kept in the scratchpad copy), `app/analysis_options.yaml`,
   window and ends; `--quit` asks the first to quit.
 - [ ] Channel `screensync/window`: `show` (restore, raise, flash the
   taskbar button), `quit`.
-- [ ] Build on the laptop; fix until it builds; commit.
+- [ ] Build on the laptop; fix until it builds; commit. **Not done: the laptop was off. Everything above is written and has never been compiled.**
 
 ### Task 8: Install script
+
+Written on 2026-12-02; never run.
 
 **Files:** new `tool/install_windows.ps1`
 

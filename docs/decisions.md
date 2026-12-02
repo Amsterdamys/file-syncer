@@ -266,6 +266,25 @@ What the design protects against, stated plainly:
   minimises (closing would stop receiving), so without these there would
   be no way out but Task Manager, and a click on the Start menu entry
   would start a second copy that cannot be used.
+- **Builder's calls for Windows (2026-12-02), each with its reason:**
+  - *What only Windows can do is C++ in the runner, not plugins.* A plugin
+    for windows or a tray is linked into the Mac app too and could change
+    how that hides and shows its window. The one new package,
+    `file_selector_windows`, is named directly instead of through
+    `file_selector`, so nothing is added to the Mac and Android builds.
+  - *A name Windows cannot store is changed, not refused.* A refusal would
+    reach the sender as "failed" with no way to say why, and nothing new
+    may travel between devices.
+  - *The first folder is `Downloads\File Syncer`*, not Documents: Windows
+    can move Documents into OneDrive, and the app's promise is no cloud.
+  - *"Show in Explorer" selects the first file of several.* Selecting all
+    needs a Windows call that cannot be tested on the Mac.
+  - *One copy per signed-in user*, not per computer: two people on one PC
+    each have their own.
+  - *Quit stops announcing before the program ends*, so the other devices
+    stop offering a computer that is gone.
+  - *Tests are judged on the Mac.* Several of them use Mac paths and Mac
+    tools; on Windows the checks are: it builds, it runs, what is seen.
 
 ## Process
 
