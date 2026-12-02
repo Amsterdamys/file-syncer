@@ -32,9 +32,10 @@ void main() {
     });
 
     test('only the last five seconds count: a fast start is forgotten', () {
-      final pace = Pace()
-        ..at(0, at(0))
-        ..at(500 * mb, at(5));
+      final pace = Pace();
+      for (var s = 0; s <= 5; s++) {
+        pace.at(s * 100 * mb, at(s));
+      }
       expect(pace.speed, 100 * mb);
       for (var s = 6; s <= 10; s++) {
         pace.at(500 * mb + (s - 5) * 10 * mb, at(s));
@@ -49,6 +50,23 @@ void main() {
       }
       expect(pace.speed, 0);
       expect(pace.left(100 * mb), isNull);
+    });
+
+    test('after a pause the reckoning starts again: the pause is not '
+        'counted as slowness, and no time left is made up from it', () {
+      final pace = Pace();
+      for (var s = 0; s <= 10; s++) {
+        pace.at(s * 30 * mb, at(s));
+      }
+      expect(pace.speed, 30 * mb);
+      // Eight seconds in which nothing moved, then it goes on as before.
+      pace.at(300 * mb + 8 * mb, at(18.25));
+      expect(pace.speed, isNull);
+      expect(pace.left(20000 * mb), isNull);
+      pace.at(300 * mb + 38 * mb, at(19.25));
+      expect(pace.speed, isNull, reason: 'one second is too little again');
+      pace.at(300 * mb + 68 * mb, at(20.25));
+      expect(pace.speed, 30 * mb);
     });
 
     test('two counts in the same instant give no speed, whatever the '

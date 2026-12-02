@@ -29,7 +29,9 @@ class Transfer {
 ///
 /// Only the last [window] counts, so the speed follows the network as it is
 /// now; and nothing is said before [settle] has passed, because the first
-/// numbers jump about.
+/// numbers jump about. Counts come several times a second while a transfer
+/// moves: a gap longer than [settle] between two of them is a pause, after
+/// which the reckoning starts again.
 class Pace {
   Pace({
     this.window = const Duration(seconds: 5),
@@ -43,8 +45,13 @@ class Pace {
 
   /// Notes that [done] bytes were through at [when].
   void at(int done, DateTime when) {
-    // A file that did not go through takes its bytes back: start again.
-    if (_marks.isNotEmpty && done < _marks.last.$1) _marks.clear();
+    if (_marks.isNotEmpty) {
+      final (before, then) = _marks.last;
+      // A file that did not go through takes its bytes back, and after a
+      // pause the time in which nothing moved must not count as slowness:
+      // in both cases the reckoning starts again.
+      if (done < before || when.difference(then) > settle) _marks.clear();
+    }
     _marks.add((done, when));
     // The newest mark that is a whole window old stays as the far end.
     while (_marks.length > 2 && when.difference(_marks[1].$2) >= window) {

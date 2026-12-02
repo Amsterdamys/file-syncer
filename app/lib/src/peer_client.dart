@@ -298,7 +298,12 @@ class PeerClient {
       }),
     );
     try {
-      if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
+      if (cancel?.cancelled ?? false) {
+        // Stopped while the request was being opened: nothing was sent,
+        // but its connection is open and would stay so.
+        request.abort();
+        return UploadOutcome.cancelled;
+      }
       request.headers
         ..set(HttpHeaders.authorizationHeader, 'Bearer ${token()}')
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')

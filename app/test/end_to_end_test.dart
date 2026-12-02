@@ -344,6 +344,33 @@ void main() {
         },
       );
 
+      test('Cancel on the receiving device between two files: the next '
+          'film is not pushed for nothing', () async {
+        final send = await sender();
+        // The stop lands when the first file is saved, before the second
+        // one starts.
+        receiver.events.where((e) => e is FileSaved).first.then((_) {
+          receiver.cancel();
+        });
+        var most = 0;
+        send.addListener(() {
+          final done = send.progress?.done ?? 0;
+          if (done > most) most = done;
+        });
+
+        await send.sendFiles([
+          small('a.txt'),
+          big('film.bin', 256 * mb),
+          big('film2.bin', 256 * mb),
+        ]);
+
+        expect(send.lastSent!.$1, 'Stopped on Mac. Sent 1 of 3.');
+        // Not the film: at most what was on its way when the answer came.
+        expect(most, lessThan(64 * mb));
+        await eventually(() => names(dest).length == 1);
+        expect(names(dest), ['a.txt']);
+      });
+
       test('Cancel while the other device is still asking its user: the '
           'question there is taken back', () async {
         final asked = Completer<bool>();

@@ -700,6 +700,38 @@ void main() {
       },
     );
 
+    test('stopped while the upload is being set up → cancelled, and the '
+        'connection made for it is closed, not left open', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final closed = Completer<void>();
+      final listening = server.listen((socket) {
+        socket.listen(
+          (_) {},
+          onError: (Object _) {},
+          onDone: () {
+            if (!closed.isCompleted) closed.complete();
+            socket.destroy();
+          },
+        );
+      });
+      addTearDown(() async {
+        await listening.cancel();
+        await server.close();
+      });
+      final file = File('${tmp.path}/a.txt')..writeAsStringSync('hello');
+      final cancel = CancelSignal();
+      final uploading = client.upload(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        file,
+        'abc123',
+        cancel: cancel,
+      );
+      // Not stopped when it began, stopped before its request is open.
+      cancel.cancel();
+      expect(await uploading, UploadOutcome.cancelled);
+      await closed.future.timeout(const Duration(seconds: 2));
+    });
+
     test(
       'the signal: off, then on for good, and whoever waits is told',
       () async {

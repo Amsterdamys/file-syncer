@@ -461,6 +461,9 @@ void main() {
       );
       expect(seen.last.index, 2);
       expect(seen.last.sent, 0);
+      // What is left to send is the second file alone, so the bar can
+      // reach its end and the time left counts no file that is over.
+      expect(seen.last.bytes, 3);
     });
 
     test('a text has nothing to show a bar for', () async {
@@ -581,6 +584,61 @@ void main() {
       expect(reached, [before], reason: 'done was called');
     });
 
+    /// A runner whose request to send is answered when [answer] completes.
+    SendRunner waiting(Completer<OfferReply?> answer, List<String> taken) =>
+        SendRunner(
+          me: () => me,
+          strings: () => en,
+          find: (_) async => null,
+          offer: (
+            base, {
+            required count,
+            required bytes,
+            required kind,
+            required from,
+            to,
+            timeout = Duration.zero,
+          }) => answer.future,
+          check: (_, _) async => OfferState.asking,
+          done: (base, id) async => taken.add(id),
+          upload: (_, _, _, {onProgress, cancel}) async => saved,
+        );
+
+    test('while the request to send waits for the device\'s first answer: '
+        'at once, and as cancelled, not as "not found"', () async {
+      final cancel = CancelSignal();
+      final taken = <String>[];
+      Timer(const Duration(milliseconds: 20), cancel.cancel);
+      final sw = Stopwatch()..start();
+      final result = await waiting(Completer<OfferReply?>(), taken).run(
+        files(['a']),
+        kind: OfferKind.files,
+        target: target,
+        cancel: cancel,
+      );
+      expect(result.end, SendEnd.cancelled);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(taken, isEmpty);
+    });
+
+    test('a request the device takes after the stop is taken back, so no '
+        'question stays open there', () async {
+      final cancel = CancelSignal();
+      final answer = Completer<OfferReply?>();
+      final taken = <String>[];
+      Timer(const Duration(milliseconds: 20), cancel.cancel);
+      final result = await waiting(answer, taken).run(
+        files(['a']),
+        kind: OfferKind.files,
+        target: target,
+        cancel: cancel,
+      );
+      expect(result.end, SendEnd.cancelled);
+      answer.complete(asking);
+      await pumpEventQueue();
+      expect(taken, ['r1']);
+    });
+
     test(
       'a text: the draft is kept, as after any text that did not go',
       () async {
@@ -643,6 +701,23 @@ void main() {
       expect(result.end, SendEnd.done);
       expect((result.sent, result.failed), (1, 1));
     });
+
+    test(
+      'a file that fails because the request is over there ("gone"): '
+      'the send ends, and the files after it are not pushed for nothing',
+      () async {
+        final net = FakeNet(
+          offers: {before: yes},
+          checks: [OfferState.gone],
+          outcomes: [saved, failed],
+        );
+        final result = await run(net, ['a', 'b', 'c', 'd']);
+        expect(result.end, SendEnd.connectionLost);
+        expect(result.message(en), 'Sent 1 of 4. The connection was lost.');
+        expect(net.uploads, hasLength(2));
+        expect(net.doneCalls, [(before, 'r1')]);
+      },
+    );
 
     test('a lost connection with no answer about the request is a lost '
         'connection', () async {

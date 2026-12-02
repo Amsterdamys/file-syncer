@@ -247,7 +247,7 @@ class SendRunner {
     OfferReply? reply;
     for (final candidate in candidates) {
       if (stopped()) return result(SendEnd.cancelled);
-      final answer = await offer(
+      final asked = offer(
         candidate,
         count: total,
         bytes: bytes,
@@ -256,6 +256,20 @@ class SendRunner {
         to: target.id,
         timeout: patience,
       );
+      final answer = await unlessStopped(asked);
+      if (stopped()) {
+        // The device may take the request after all: then it is taken
+        // back, or a question would stay open there.
+        unawaited(
+          asked
+              .then<void>((late) async {
+                final id = late?.id;
+                if (id != null) await done(candidate, id);
+              })
+              .catchError((Object _) {}),
+        );
+        return result(SendEnd.cancelled);
+      }
       if (answer == null ||
           answer.who?.id != target.id ||
           answer.state == OfferState.other) {
@@ -305,14 +319,12 @@ class SendRunner {
         return result(SendEnd.noAnswer);
     }
 
-    /// Whether the user of the other device stopped the transfer: only
-    /// then does an accepted request say "declined".
-    Future<bool> stoppedThere() async =>
-        await check(base!, id) == OfferState.declined;
-
     var sent = 0;
     var failed = 0;
+    // What is through of the files that went, and what all the files that
+    // went or may still go come to: a file that failed is in neither.
     var through = 0;
+    var toSend = bytes;
     for (var i = 0; i < total; i++) {
       if (stopped()) return stop(SendEnd.cancelled, sent: sent, failed: failed);
       onStatus?.call(
@@ -325,7 +337,7 @@ class SendRunner {
           index: i + 1,
           count: total,
           sent: through + ofThisFile,
-          bytes: bytes,
+          bytes: toSend,
         ),
       );
       final shows = kind != OfferKind.text;
@@ -337,26 +349,27 @@ class SendRunner {
         onProgress: shows ? say : null,
         cancel: cancel,
       );
-      switch (outcome) {
-        case UploadOutcome.saved:
-          sent++;
-          through += sizes[i];
-        case UploadOutcome.cancelled:
-          return stop(SendEnd.cancelled, sent: sent, failed: failed);
-        case UploadOutcome.failed:
-          if (await stoppedThere()) {
-            return stop(SendEnd.cancelledThere, sent: sent, failed: failed);
-          }
-          failed++;
-        case UploadOutcome.networkError:
-          return stop(
-            await stoppedThere()
-                ? SendEnd.cancelledThere
-                : SendEnd.connectionLost,
-            sent: sent,
-            failed: failed,
-          );
+      if (outcome == UploadOutcome.saved) {
+        sent++;
+        through += sizes[i];
+        continue;
       }
+      if (outcome == UploadOutcome.cancelled) {
+        return stop(SendEnd.cancelled, sent: sent, failed: failed);
+      }
+      // The file did not go through. How the request stands there says
+      // why: "declined" is only said after "accepted" when the user of the
+      // other device stopped the transfer; "gone" means the request is
+      // over there, and no file after this one would be taken.
+      final there = await check(base, id);
+      if (there == OfferState.declined) {
+        return stop(SendEnd.cancelledThere, sent: sent, failed: failed);
+      }
+      if (there == OfferState.gone || outcome == UploadOutcome.networkError) {
+        return stop(SendEnd.connectionLost, sent: sent, failed: failed);
+      }
+      failed++;
+      toSend -= sizes[i];
     }
     await done(base, id);
     return result(SendEnd.done, sent: sent, failed: failed);
