@@ -190,6 +190,110 @@ void main() {
       expect(line, isNot(contains('File closed')));
     });
 
+    test('a big file that starts after the stop is not read to its end: '
+        'its connection is closed, so the sender does not push a film '
+        'nobody takes', () async {
+      final id = (await wire.offer(2, 2000000000)).$2!['id'] as String;
+      final first = await half('a.bin', id, 1000, List.filled(10, 1));
+      addTearDown(first.destroy);
+      await eventually(() => inFolder().isNotEmpty);
+      receiver.cancel();
+
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+      );
+      addTearDown(socket.destroy);
+      final closed = Completer<void>();
+      socket.listen((_) {}, onError: (Object _) {}, onDone: closed.complete);
+      socket.write(
+        'PUT /upload/film.bin HTTP/1.1\r\n'
+        'host: 127.0.0.1\r\n'
+        'authorization: Bearer t0k\r\n'
+        'x-offer: $id\r\n'
+        'content-length: 1000000000\r\n\r\n',
+      );
+      // The first piece of a gigabyte; the rest would follow.
+      socket.add(List.filled(100000, 2));
+      await socket.flush();
+
+      await closed.future.timeout(const Duration(seconds: 2));
+      expect(inFolder().where((n) => n.startsWith('film')), isEmpty);
+    });
+
+    test('a small file that comes after the stop is still answered '
+        '"409 no offer"', () async {
+      final id = (await wire.offer(2, 2000)).$2!['id'] as String;
+      final first = await half('a.bin', id, 1000, List.filled(10, 1));
+      addTearDown(first.destroy);
+      await eventually(() => inFolder().isNotEmpty);
+      receiver.cancel();
+      expect(
+        await wire.send(
+          'PUT',
+          '/upload/c.bin',
+          List.filled(500, 1),
+          offerId: id,
+        ),
+        (409, 'no offer'),
+      );
+    });
+
+    test('a stop that lands just as a file is through: whatever is kept is '
+        'told, and nothing is said after the request was told over', () async {
+      for (var round = 0; round < 40; round++) {
+        await receiver.close();
+        events.clear();
+        receiver = await start();
+        wire = Wire(receiver.port);
+        final name = 'f$round.bin';
+        final id = (await wire.offer(2, 2000)).$2!['id'] as String;
+        // The stop comes a moment after the last byte, earlier or later
+        // from round to round, to fall on every side of the file's end.
+        final sub = receiver.events.listen((e) {
+          if (e is Arriving && e.received == 1000) {
+            switch (round % 4) {
+              case 0:
+                Timer.run(receiver.cancel);
+              case 1:
+                Timer(const Duration(microseconds: 200), receiver.cancel);
+              case 2:
+                Timer(const Duration(microseconds: 600), receiver.cancel);
+              default:
+                Timer(const Duration(milliseconds: 1), receiver.cancel);
+            }
+          }
+        });
+        try {
+          await wire.send(
+            'PUT',
+            '/upload/$name',
+            List.filled(1000, 1),
+            offerId: id,
+          );
+        } on Object {
+          // Cut off in the middle: also a fair end.
+        }
+        await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await sub.cancel();
+
+        final reason = 'round $round: ${events.map((e) => e.runtimeType)}';
+        final finished = events.whereType<BatchFinished>().single;
+        expect(events.last, same(finished), reason: reason);
+        expect(
+          finished.names,
+          inFolder().contains(name) ? [name] : isEmpty,
+          reason: reason,
+        );
+        expect(
+          inFolder().where((n) => n.endsWith('.part')),
+          isEmpty,
+          reason: reason,
+        );
+      }
+    });
+
     test('the sender that asks is told "declined", gets no more files in, '
         'and the request is forgotten in its time', () async {
       await receiver.close();

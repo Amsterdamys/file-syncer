@@ -126,6 +126,11 @@ class _Open {
   /// Each ends one upload that is arriving right now.
   final Set<void Function()> stops = {};
 
+  /// The user of this device stopped the request while a file was still
+  /// arriving: the app is told that it is over once that file has ended,
+  /// kept or dropped, so that what it is told is what is in the folder.
+  bool tellWhenStill = false;
+
   /// Ends the request when the phone has been silent for too long.
   Timer? silence;
 }
@@ -241,21 +246,30 @@ class Receiver {
     final open = _open;
     if (open == null || open.state != kStateAccepted) return;
     _log('request ${open.offer.id}: stopped here');
-    _emit(
-      BatchFinished(
-        open.offer.id,
-        open.folder,
-        List.unmodifiable(open.names),
-        open.offer.from,
-        open.offer.kind,
-      ),
-    );
     open.state = kStateDeclined;
     for (final stop in open.stops.toList()) {
       stop();
     }
+    // A file may be past stopping: all of it has arrived and it is being
+    // put in place. It is kept, and told with the rest.
+    if (open.inFlight == 0) {
+      _finished(open);
+    } else {
+      open.tellWhenStill = true;
+    }
     _heard(open);
   }
+
+  /// Tells the app that [open] is over and what it left in the folder.
+  void _finished(_Open open) => _emit(
+    BatchFinished(
+      open.offer.id,
+      open.folder,
+      List.unmodifiable(open.names),
+      open.offer.from,
+      open.offer.kind,
+    ),
+  );
 
   /// Says how far [open] is, with file number [index] arriving; [always]
   /// when a file starts, else only when the last time is long enough ago.
@@ -264,7 +278,7 @@ class Receiver {
     _sinceProgress
       ..reset()
       ..start();
-    if (!identical(_open, open)) return;
+    if (!identical(_open, open) || open.state != kStateAccepted) return;
     _emit(
       Arriving(
         id: open.offer.id,
@@ -340,15 +354,7 @@ class Receiver {
       case kStateAsking:
         _emit(OfferWithdrawn(open.offer.id));
       case kStateAccepted:
-        _emit(
-          BatchFinished(
-            open.offer.id,
-            open.folder,
-            List.unmodifiable(open.names),
-            open.offer.from,
-            open.offer.kind,
-          ),
-        );
+        _finished(open);
     }
     open.state = kStateGone;
   }
@@ -524,8 +530,10 @@ class Receiver {
     final open = _open;
     if (open == null ||
         open.state != kStateAccepted ||
-        request.headers.value(kOfferHeader) != open.offer.id ||
-        open.names.length + open.texts + open.inFlight >= open.offer.count ||
+        request.headers.value(kOfferHeader) != open.offer.id) {
+      return _refuse(request, where);
+    }
+    if (open.names.length + open.texts + open.inFlight >= open.offer.count ||
         open.bytes + expected > open.offer.bytes) {
       return reject(409, kNoOfferBody);
     }
@@ -655,9 +663,38 @@ class Receiver {
           ..bytes -= expected
           ..received -= arrived;
       }
+      if (open.tellWhenStill && open.inFlight == 0) {
+        open.tellWhenStill = false;
+        _finished(open);
+      }
       _heard(open);
     }
   }
+
+  /// Says no to an upload that belongs to no accepted request: the request
+  /// is over, was stopped here, or never was.
+  ///
+  /// A small upload is read and answered as any other. A big one is not
+  /// read: Dart's server reads a request to its end before it answers one
+  /// that nobody listened to, and the sender would push a whole film only
+  /// to hear "no". Its connection is closed instead, after the answer for
+  /// a sender that happens to listen; the sender then asks how the request
+  /// stands.
+  Future<void> _refuse(HttpRequest request, String where) async {
+    _log('409 $kNoOfferBody: $where');
+    if (request.contentLength > _readAnyway) {
+      request.listen((_) {}, onError: (Object _) {}, cancelOnError: true);
+      request.response.persistentConnection = false;
+    }
+    try {
+      await _reply(request, 409, kNoOfferBody);
+    } catch (_) {
+      // The sender is gone; nothing left to tell it.
+    }
+  }
+
+  /// An upload up to this size is read before it is refused.
+  static const _readAnyway = 64 * 1024;
 
   /// Takes a text into memory and hands it to the app; nothing is written.
   Future<void> _text(
