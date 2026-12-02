@@ -1,8 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Starts the app at login through a LaunchAgent file: present means on.
-class LoginItem {
+/// Starts the app when the user logs in, or stops doing so.
+abstract interface class StartAtLogin {
+  Future<void> set(bool on);
+}
+
+/// Starts a program and waits for it to end.
+typedef RunProcess = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments,
+);
+
+/// On a Mac: starts the app at login through a LaunchAgent file; present
+/// means on.
+class LoginItem implements StartAtLogin {
   LoginItem({required this.launchAgentsDir, required this.appPath});
 
   static const String label = 'dev.screensync.mac';
@@ -39,12 +51,57 @@ class LoginItem {
 ''';
   }
 
+  @override
   Future<void> set(bool on) async {
     if (on) {
       await launchAgentsDir.create(recursive: true);
       await plist.writeAsString(plistXml(), flush: true);
     } else if (await plist.exists()) {
       await plist.delete();
+    }
+  }
+}
+
+/// On Windows: starts the app at login through an entry under the user's
+/// own "Run" key in the registry, written with Windows' `reg` command. No
+/// administrator rights are needed for that key.
+class RunKeyLoginItem implements StartAtLogin {
+  RunKeyLoginItem({
+    required this.exePath,
+    this.run = Process.run,
+    this.log = print,
+  });
+
+  static const String key =
+      r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
+
+  /// The entry's name, as the user sees it in Windows' list of startup apps.
+  static const String name = 'File Syncer';
+
+  /// The installed program, e.g. `C:\…\File Syncer\screensync.exe`.
+  final String exePath;
+  final RunProcess run;
+  final void Function(String line) log;
+
+  /// What Windows runs at login: the program, in quotes because its path
+  /// may have spaces, started with its window minimised.
+  String get command => '"$exePath" --minimized';
+
+  @override
+  Future<void> set(bool on) async {
+    try {
+      final result = await run(
+        'reg',
+        on
+            ? ['add', key, '/v', name, '/t', 'REG_SZ', '/d', command, '/f']
+            : ['delete', key, '/v', name, '/f'],
+      );
+      // Removing an entry that isn't there is no trouble.
+      if (on && result.exitCode != 0) {
+        log('start at login: ${'${result.stderr}'.trim()}');
+      }
+    } on ProcessException catch (e) {
+      log('start at login: ${e.message}');
     }
   }
 }

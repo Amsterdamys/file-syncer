@@ -37,7 +37,7 @@ class AppController extends ChangeNotifier {
   final Shell shell;
 
   /// Starts the app at login; `null` on a device that has no such thing.
-  final LoginItem? loginItem;
+  final StartAtLogin? loginItem;
 
   /// What every copy of one build shares. With the code it gives the
   /// [token] and the [tag].
