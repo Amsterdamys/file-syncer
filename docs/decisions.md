@@ -385,6 +385,50 @@ What the design protects against, stated plainly:
   - *Tests are judged on the Mac.* Several of them use Mac paths and Mac
     tools; on Windows the checks are: it builds, it runs, what is seen.
 
+## iPhone and iPad
+
+- **Owner's rule (2026-12-02): the app is also built for the owner's
+  iPad, and for iPhone "as the same one".** The first version was put to
+  the owner the same day: the phone's screens, receiving while the app is
+  open, files into the Files app. The design is in
+  `docs/superpowers/specs/2026-12-02-ios-app-design.md`.
+- **What iOS sets, not a choice:** the app runs only while it is on the
+  screen; it has one folder of its own; the first start asks about the
+  local network; installing needs Apple's signature, so there is no
+  download.
+- **Builder's calls:**
+  - *The same Flutter app with an iOS part*, not a second app in Swift:
+    one set of screens, words and rules.
+  - *Bundle id `dev.screensync.ios`,* frozen like the others once a real
+    device has the app.
+  - ***Send file* asks "Photos and videos" or "Files".** iOS has two
+    separate pickers, and its document picker does not show the photo
+    library, which is what a phone or tablet sends most. Cost: one more
+    tap than on Android.
+  - *A photo or video goes as the library has it now:* in its own format
+    (HEIC stays HEIC), with the user's edits. Nothing is converted for
+    the other device. Cost: a Windows PC without the HEIC add-on cannot
+    open such a photo.
+  - *Picked files are sent as copies* that the app deletes afterwards. On
+    the device's own storage a copy takes no time and no room. Cost: a
+    file that is only in iCloud is downloaded first, by iOS.
+  - *The folder cannot be changed,* and **Save files to** opens the Files
+    app instead of a chooser. Another folder would need iOS's
+    security-scoped bookmarks; nobody asked.
+  - *No notifications, and no switch for the background:* off the screen
+    the app does not run. The settings say so in one sentence.
+  - *The app asks iOS for its short extra time* when it leaves the screen
+    during a transfer, so that a text or a photo sent just before still
+    goes out. A long transfer does not survive leaving the app; the
+    screen is kept on while one runs.
+  - *On a tablet the pages are 720 wide, in the middle,* on Android
+    tablets too. A phone held sideways keeps the full width the design
+    has for it.
+  - *The signing team is not in the project:* it is read from an
+    untracked file, like the Android key, because the repository is
+    public.
+  - *iOS 15 or newer:* what Flutter's template sets; the pickers need 14.
+
 ## Process
 
 - **Tests first** for all Dart code; native code is checked by real runs.

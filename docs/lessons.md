@@ -158,6 +158,59 @@ it listens and the token or code differs.
 - **`adb` may not be on the PATH.** It is in the Android SDK:
   `~/Library/Android/sdk/platform-tools/adb` on a Mac.
 
+## iPhone and iPad
+
+Learned on 2026-12-02, all of it in the simulator; no real device yet.
+
+- **`flutter create --platforms=ios .` does more than add `ios/`.** It
+  also wrote `test/widget_test.dart` (a test of a counter app, which
+  fails), replaced "android" by "ios" in `.metadata`, and moved one
+  package to a newer version in `pubspec.lock`. Delete the first and
+  restore the other two.
+- **No CocoaPods is needed.** With Flutter 3.47 every plugin the app uses
+  builds for iOS through Swift Package Manager.
+- **The method channel is set up in `didInitializeImplicitFlutterEngine`,**
+  from `engineBridge.applicationRegistrar.messenger()`. Flutter's current
+  template uses scenes, and the engine does not exist yet in
+  `didFinishLaunching`.
+- **`getTemporaryDirectory()` on iOS is `Library/Caches`,** not `tmp`.
+  Swift puts the copies of picked files there, in `picked/`, which is
+  what Dart empties at start.
+- **The device's name is "iPad" or "iPhone"** for every app without a
+  special entitlement (since iOS 16). The simulator gives its model's
+  name instead ("iPad Air 11-inch (M4)").
+- **The photo picker hands over "the current version", not "the
+  original".** A HEIC photo arrived byte for byte. A JPEG whose date had
+  been changed in the library arrived written anew by Photos (smaller,
+  other metadata). That is what the user sees in their library, so it is
+  right; do not promise identical bytes for photos. A video and files
+  from the Files app did arrive byte for byte.
+- **The photo picker shows its own spinner on its Done button** while it
+  gets the picked items ready, and only then tells the app. In the
+  simulator the app's own copying then took no time, so the app's sheet
+  "Getting the files ready…" was never seen on a screen, only in tests.
+- **A picker pulled down does not always tell its delegate.** `Phone.swift`
+  also listens to the presentation controller; that delegate must be set
+  after `present`, which is what creates the controller.
+- **`shareddocuments://<path>` opens the Files app.** For a folder it
+  shows the folder's parent with the folder in it; for a file it opens
+  the file. And the Files app leaves out an app's folder that is empty
+  (its picker lists it, with "0 items").
+- **An icon with transparency is refused,** also a fully opaque picture
+  that still has the channel. `tool/make_ios_icon.sh` writes them
+  without it.
+- **A text of `Info.plist` is translated in `*.lproj/InfoPlist.strings`.**
+  The files count only if the Xcode project lists them: a variant group
+  in `project.pbxproj`, a line in the Resources phase, and the languages
+  in `knownRegions`.
+- **A phone held sideways is as wide as a small tablet** (874 points for
+  an iPhone, 744 for an iPad mini upright). "Tablet" is decided by the
+  shorter side (600 or more), never by the width alone.
+- **In a widget test a `Completer` made in `setUp` is never completed as
+  far as the test can see:** it belongs to another zone than the test's
+  clock, and `pumpAndSettle` then waits until it times out. Make it
+  inside the test body.
+
 ## A Windows build computer
 
 Reached from the Mac over SSH, on the home network. Its address, name,
@@ -545,6 +598,51 @@ from recents; never opened after an update; after a reboot; forced Doze
 (`adb shell dumpsys battery unplug`, screen off,
 `adb shell dumpsys deviceidle force-idle`; undo with
 `adb shell dumpsys battery reset`).
+
+### Try the iPhone and iPad app in the simulator
+
+Nothing shows on the Mac's screen: the simulator runs without a window.
+
+```sh
+xcrun simctl list devices available        # pick an iPad and an iPhone
+xcrun simctl boot <id> && xcrun simctl bootstatus <id> -b
+(cd app && flutter build ios --simulator --debug)
+xcrun simctl install <id> app/build/ios/iphonesimulator/Runner.app
+xcrun simctl launch <id> dev.screensync.ios
+xcrun simctl io <id> screenshot <a path outside the project>.png
+tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=I have a code|tap=Six-digit code|type=483920|tapx=Save|wait=3|shot=home|dump=home"
+```
+
+- **`tool/ios_drive`** taps, types, rotates, goes to the home screen and
+  writes pictures and a list of everything on the screen with its label
+  and place (`dump`). It finds Flutter's parts and the system's pickers
+  by their words; inside a picker, read the places from a dump and use
+  `tapat=x,y`. Its steps are at the top of `Drive.swift`.
+- **The simulator shares the Mac's network.** The app finds a played
+  device ("Look at the Windows app from the Mac": the `receiver` package
+  on another port, announced with `dns-sd -R` under the sample code) and
+  sends to it with the owner's Mac app running. But **port 8765 belongs
+  to the Mac app**: the simulated app then says "Port 8765 is in use" and
+  cannot receive. For the receiving checks stop the Mac app for those
+  minutes (first make sure it holds no connection), play the sender
+  against `http://127.0.0.1:8765`, and start the Mac app again with
+  `open -g`. Two simulators cannot both receive either.
+- **Starting the Mac app ends the announcement of a played device** (it
+  removes every `dns-sd -R`): start the played device again afterwards,
+  or the simulator finds nothing.
+- **Files to send:** `xcrun simctl addmedia <id> <file>` puts a photo or
+  video into the library (six sample photos are there already). A file
+  for the Files app goes into the folder `File Provider Storage` under
+  `~/Library/Developer/CoreSimulator/Devices/<id>/data/Containers/Shared/AppGroup/`.
+- **What arrived** is in `Documents` under
+  `xcrun simctl get_app_container <id> dev.screensync.ios data`;
+  the clipboard is read with `xcrun simctl pbpaste <id>`.
+- **Dark mode:** `xcrun simctl ui <id> appearance dark`.
+- Afterwards: `xcrun simctl uninstall <id> dev.screensync.ios`, remove
+  the test files by name, `xcrun simctl shutdown <id>`.
+- **What the simulator cannot show:** the local-network question (it
+  never asks), real Wi-Fi, what iOS does to the app off the screen, how
+  long a big video takes to come out of the library, signing.
 
 ### Writing for Windows on the Mac
 

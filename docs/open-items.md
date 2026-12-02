@@ -370,17 +370,83 @@ Not in this version, by the owner's choice: a tray icon, running with no
 window, Windows notifications. Also not: an installer file, the VPN
 notice, keeping the PC awake during a transfer.
 
+## The iPhone and iPad app: built, seen only in the simulator
+
+Built on 2026-12-02 (`docs/superpowers/specs/2026-12-02-ios-app-design.md`).
+**It has never been on a real iPhone or iPad.** This Mac has no Apple
+signing certificate: the owner has to sign in to Xcode with their Apple ID
+first, and was asked whether it is a free one or a paid developer account
+(free: the app stops opening after seven days and is installed again).
+
+**Seen on 2026-12-02** in the simulated iPad Air 11-inch and iPhone 17
+(iOS 27.2) on the Mac, with the sample code, against a played device:
+
+- The first screen, the code typed in, the home page, the settings; in
+  English and Russian; light and dark; upright and sideways; the iPad's
+  middle column.
+- It found the played device and sent it: a text; two photos (a HEIC
+  byte for byte, a JPEG as the library had it); a 74 MB video, byte for
+  byte; from the Files app a small file with Russian text and 300 MB of
+  random bytes, both byte for byte. The copies made for sending were gone
+  afterwards.
+- It received (iPad only): two small files; a text, and **Copy** put it on
+  the clipboard; with **Ask me first** the question, **Save** and
+  **Decline**; a 300 MB file. Sent to the home screen it gave up the port;
+  brought back it listened and received again.
+- **Save files to** opened the Files app at "On My iPad", with the File
+  Syncer folder in it.
+- The app also compiles for a real device (unsigned, 17.7 MB).
+
+**Not seen by anyone:**
+
+- **Anything on a real device:** installing with an Apple ID, the trust
+  and Developer Mode steps. The README's steps for it are written from
+  how Apple's tools normally behave, not from doing it.
+- **The local-network question** of the first start, and what the app
+  says after a "no". The status should then show "Other devices can't
+  find this iPad… Settings › Privacy & Security › Local Network", but
+  that depends on the announcing plugin reporting the refusal, which the
+  simulator cannot show. If it does not, the app would say "Ready" and
+  find nothing.
+- **Real Wi-Fi** between an iPhone or iPad and the other devices: the
+  simulator uses the Mac's network.
+- **Leaving the app during a transfer.** The app asks iOS for its short
+  extra time; how long that is and what the status says afterwards is
+  unknown. A long transfer is expected to fail when the app is left.
+- **A long video from the photo library.** iOS has to get it out of the
+  library first, which takes time on a device; the sheet "Getting the
+  files ready…" exists for that and was only ever shown in tests. A
+  photo or file that is only in iCloud was not tried either.
+- **Receiving on a simulated iPhone**, the Serbian screens on iOS, an
+  iPad's Split View and Slide Over, a keyboard and a pointer on an iPad,
+  the system's larger text sizes on a device.
+- **The screen staying on** during a transfer, and a transfer of many
+  gigabytes.
+
+**Known imperfect:**
+
+- **The VPN notice** knows the tunnel names Android uses. On iOS some
+  VPNs use another name (`utun…`), which every iPhone also has without a
+  VPN; such a VPN is not noticed.
+- **A received photo stays in the Files app.** Putting it into the Photos
+  library, and "Share → File Syncer" from other apps, are not built.
+- **A picked file is copied before it is sent.** On the device's own
+  storage that costs nothing; a file on a memory stick or in iCloud is
+  copied in full first and needs that much free room.
+- **Nothing is published** and nothing can be without a paid Apple
+  developer account (`docs/releasing.md`). A plugin that asks for
+  permissions on Android is compiled into the iOS app unused; Apple's
+  review may ask about it.
+- **The folder's row opens the Files app one level above the folder,**
+  and not at all usefully while the folder is still empty (the Files app
+  hides an empty app folder).
+
 ## Asked of the owner, not answered yet
 
-- **An iPad app** (asked for on 2026-12-02). Nothing is built. This Mac
-  has Xcode with iPad simulators, no iOS part in the project, no Apple
-  signing certificate and no CocoaPods. What iPadOS sets: an app there
-  receives only while it is open on the screen; received files go to the
-  app's own folder, shown in the Files app; with a free Apple ID an
-  installed app stops opening after seven days. Proposed first version:
-  the phone's screen, receiving while open, files into the Files app.
-  The owner was asked whether their Apple ID is free or paid and whether
-  that first version is right.
+- **Is the owner's Apple ID a free one or a paid developer account?**
+  (asked on 2026-12-02). It decides how the app gets onto the iPad and
+  for how long it runs there. Nothing more can be checked until the owner
+  has signed in to Xcode and connected the iPad.
 
 ## Asked but not answered by the owner
 

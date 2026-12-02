@@ -1,0 +1,23 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		D0000000000000000000A001 /* Drive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drive.swift; sourceTree = "<group>"; };
+		D0000000000000000000A002 /* Drive.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Drive.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D0000000000000000000B001 /* Drive.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0000000000000000000A001 /* Drive.swift */; };
+		D0000000000000000000C001 = {isa = PBXGroup; children = (D0000000000000000000A001 /* Drive.swift */, D0000000000000000000C002 /* Products */, ); sourceTree = "<group>"; };
+		D0000000000000000000C002 /* Products */ = {isa = PBXGroup; children = (D0000000000000000000A002 /* Drive.xctest */, ); name = Products; sourceTree = "<group>"; };
+		D0000000000000000000D001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D0000000000000000000B001 /* Drive.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		D0000000000000000000D002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D0000000000000000000E001 /* Drive */ = {isa = PBXNativeTarget; buildConfigurationList = D0000000000000000000F004; buildPhases = (D0000000000000000000D001 /* Sources */, D0000000000000000000D002 /* Frameworks */, ); buildRules = (); dependencies = (); name = Drive; productName = Drive; productReference = D0000000000000000000A002 /* Drive.xctest */; productType = "com.apple.product-type.bundle.ui-testing"; };
+		D0000000000000000000E002 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; }; buildConfigurationList = D0000000000000000000F003; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = D0000000000000000000C001; productRefGroup = D0000000000000000000C002 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (D0000000000000000000E001 /* Drive */, ); };
+		D0000000000000000000F001 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 15.0; ONLY_ACTIVE_ARCH = YES; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
+		D0000000000000000000F002 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.screensync.drive; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		D0000000000000000000F003 = {isa = XCConfigurationList; buildConfigurations = (D0000000000000000000F001 /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		D0000000000000000000F004 = {isa = XCConfigurationList; buildConfigurations = (D0000000000000000000F002 /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+	};
+	rootObject = D0000000000000000000E002 /* Project object */;
+}

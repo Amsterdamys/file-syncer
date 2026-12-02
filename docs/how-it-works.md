@@ -27,7 +27,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 
 | File | What it does |
 |---|---|
-| `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail. |
+| `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
 | `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent and how far it is, the way to stop it, the unsent text. |
@@ -37,18 +37,18 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
-| `settings.dart` | The settings file and its defaults. |
-| `shell.dart`, `phone_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the phone's (through Kotlin), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
-| `in_app.dart` (`InApp`) | The question about incoming files and a received text shown inside the app: sheets on the phone, boxes in the window on Windows. The Mac has floating panels of its own instead. |
+| `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
+| `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
+| `in_app.dart` (`InApp`) | The question about incoming files and a received text shown inside the app: sheets on a phone, iPhone or iPad, boxes in the window on Windows. The Mac has floating panels of its own instead. |
 | `window.dart` | The computer's one window. On Windows it names the PC and Explorer and has a last row with **Quit**. |
-| `home_screen.dart`, `phone_settings.dart` | The phone's two screens. |
+| `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
 | `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign (and, during a transfer, its bar, its numbers and Cancel), the top of a phone page. |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
-| `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer. |
+| `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `text.dart` | The one status, built from the state of both directions: its sentence, its tone (ready, done, sending, receiving, warning, hint) and, during a transfer, how far it is. `statusView` in `widgets.dart` turns it into what both kinds of device draw. |
 | `vpn.dart` | Notices a VPN by its network interface name. |
 | `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
@@ -72,6 +72,60 @@ Mac, `app/macos/Runner/`:
 
 The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
 Apple developer account is needed.
+
+iPhone and iPad, `app/ios/Runner/` (new on 2026-12-02; run only in the
+simulator so far):
+
+- `AppDelegate.swift`: registers the plugins and `Phone` once Flutter's
+  engine is there (`didInitializeImplicitFlutterEngine`; the project uses
+  the scene life cycle of Flutter's current template).
+- `Phone.swift`: answers the channel `screensync/phone`, the same channel
+  the Android app uses, with the calls iOS has an answer to:
+  - `model`: "iPad" or "iPhone".
+  - `deviceName`: the system's name for the device.
+  - `pickFiles` with `from` `photos` or `files`: the system's photo picker
+    (`PHPickerViewController`, without library access, nothing converted)
+    or document picker (`UIDocumentPickerViewController`, handing over
+    copies). It answers with paths of copies under `Library/Caches/picked`,
+    one folder per file. Before it copies photos out of the library it
+    calls `preparing` back.
+  - `hold` with `on`: begins or ends a background task, the short extra
+    time iOS gives an app that left the screen.
+  - `openFolder` with `path`: opens `shareddocuments://<path>`, the Files
+    app's address.
+- `Info.plist`: the name, `NSLocalNetworkUsageDescription` and
+  `NSBonjourServices` (finding devices), `UIFileSharingEnabled` and
+  `LSSupportsOpeningDocumentsInPlace` (the Files app shows the app's
+  Documents folder). The local-network sentence is in English, Russian
+  and Serbian in `*.lproj/InfoPlist.strings`: it is the one text iOS
+  reads from the app's bundle and not from `l10n.dart`.
+- The plugins are built through Swift Package Manager; there is no
+  Podfile. The icon is drawn by `tool/make_ios_icon.sh` from
+  `designs/redesign/assets/app-icon-ios.svg`.
+- Bundle id `dev.screensync.ios`. The signing team is read from
+  `app/ios/Flutter/Signing.xcconfig`, which is not in git.
+
+On the Dart side an iPhone or iPad is the phone's app (`iosMain` in
+`phone_main.dart`: the same controllers and screens) with three things of
+its own:
+
+- `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Send file**
+  first shows a sheet, **Photos and videos** or **Files**; while `preparing`
+  was said and `pickFiles` has not answered, a sheet that cannot be closed
+  says "Getting the files ready…". Picked files are `temporary`: deleted
+  after the send. No notifications, no folder chooser, no background.
+- A `SettingsStore` with `fixedFolder` and without `canBackground`: the
+  folder is the app's Documents folder of this start, whatever the file
+  says (iOS moves the app's folders between installs), and `background`
+  is always off, so the existing rule "off the screen means not
+  receiving" (`leftScreen`, `backOnScreen`) does the rest.
+- `AppController.apple` ("iPad" or "iPhone"), which picks the words
+  (`stringsOf(lang, apple: …)`) and tells `PhoneSettings` to leave out the
+  background switch and to show the folder as the Files app has it.
+
+On a tablet the phone's pages keep a width of 720 in the middle of the
+screen (`pageGutter` in `parts.dart`); a phone held sideways is not a
+tablet (its shorter side is under 600).
 
 Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
 
@@ -305,11 +359,16 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 
 | What | Mac | Phone | Windows |
 |---|---|---|---|
-| Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage | `%APPDATA%\File Syncer\` |
+| Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage (on iOS: `Library/Application Support` of the app) | `%APPDATA%\File Syncer\` |
 | Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | the folder chosen in the settings; at first `Download/File Syncer` | the folder chosen in the window; at first `Downloads\File Syncer` in the user's own folder |
 | Log | `~/Library/Logs/screensync.log` | none | `%LOCALAPPDATA%\File Syncer\file-syncer.log` |
 | Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service | the value `File Syncer` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | The program | `/Applications/File Syncer.app` | the installed app | `%LOCALAPPDATA%\Programs\File Syncer\` |
+
+On an iPhone or iPad received files are in the app's own `Documents`
+folder, which the Files app shows as "On My iPad › File Syncer"; it cannot
+be changed, and its path is not kept in the settings file's `folder`
+(which is written, but never read back there).
 
 On Windows a received file whose name Windows cannot store is saved under
 a changed name (`windowsFileName` in `receiver/`): `a:b?.txt` becomes
@@ -349,6 +408,9 @@ listening: app closed, screen off, after a restart of the phone, after an
 update. While the app is not on screen, what arrives becomes a
 notification. With the switch off, the phone listens only while the app is
 on screen.
+
+An iPhone or iPad has no such service: there the app listens only while
+it is on the screen, as an Android phone with the switch off does.
 
 No lock is held while idle. The processor and Wi-Fi are held only while a
 request is open. There is no multicast lock, so a sleeping phone may not

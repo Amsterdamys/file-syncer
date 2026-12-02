@@ -5,7 +5,9 @@ account, no cloud: the devices find each other on the same Wi-Fi and talk
 directly.
 
 There is an Android phone app, a Mac app and a Windows app (new: tried on
-one Windows 10 PC so far). [Download them here](#download).
+one Windows 10 PC so far). [Download them here](#download). An app for
+iPhone and iPad is being built: it runs in Apple's simulator and has not
+been on a real device yet; [it has to be built from the code](#5-an-iphone-or-ipad).
 
 <p>
   <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
@@ -203,6 +205,41 @@ needed.
   firewall.
 - Choose **I have a code** and type your six digits.
 
+### 5. An iPhone or iPad
+
+**New on 2026-12-02 and seen only in Apple's simulator so far**, not on a
+real iPhone or iPad. There is no download for it: Apple lets an app onto
+an iPhone or iPad only from the App Store, from TestFlight, or from Xcode
+on a Mac with your own Apple ID.
+
+You need a Mac with Xcode and the project set up as in steps 1 and 2.
+
+1. In Xcode: **Settings → Accounts**, sign in with your Apple ID.
+2. Create the file `app/ios/Flutter/Signing.xcconfig` with one line,
+   `DEVELOPMENT_TEAM = ` followed by your team's ten letters and digits
+   (Xcode shows them under your account). The file stays on your Mac; it
+   is not in git.
+3. Connect the iPhone or iPad with a cable, unlock it, tap **Trust**, and
+   turn on **Settings → Privacy & Security → Developer Mode**.
+4. Build and install:
+
+   ```sh
+   cd app
+   flutter build ios --release
+   xcrun devicectl list devices            # find your device's name
+   xcrun devicectl device install app --device "<its name>" build/ios/iphoneos/Runner.app
+   ```
+
+5. On the device: **Settings → General → VPN & Device Management**, trust
+   your own Apple ID. Then open File Syncer.
+6. **The first start asks whether File Syncer may find devices on your
+   local network. Choose Allow**; without it nothing is found.
+7. Choose **I have a code** and type your six digits.
+
+With a free Apple ID the app stops opening after seven days and has to be
+installed again (it keeps its settings); with a paid Apple developer
+account it lasts a year.
+
 ### Updating your own build
 
 Run the same commands again. On the phone always use `adb install -r`.
@@ -331,6 +368,29 @@ People who want to send to each other use the same code.
     File Syncer → turn **Autostart** on and set **Battery saver** to **No
     restrictions**.
 
+## iPhone and iPad
+
+The phone's app, with what iOS sets. **Seen only in Apple's simulator so
+far.**
+
+- **It receives only while File Syncer is open on the screen.** iOS stops
+  an app soon after it leaves the screen; there is no switch for that.
+  While it is open and something is being sent or received, the screen
+  stays on.
+- **Received files** are in the Files app under **On My iPad** (or **On My
+  iPhone**) **› File Syncer**. The folder cannot be changed. **Save files
+  to** in the settings opens the Files app where that folder is; the Files
+  app shows the folder once the first file has arrived.
+- **Send file** asks where from: **Photos and videos** opens the photo
+  library, **Files** the Files app. Pick as many as you like. File Syncer
+  needs no permission for either: iOS hands over only what you picked.
+  A photo or video goes as your library has it now, in its own format
+  (also HEIC), with your edits.
+- **Settings** (the gear): this device's name, your code, **Save
+  automatically** or **Ask me first**, and the language. A new iPhone or
+  iPad is called "iPhone" or "iPad": change the name there.
+- **No notifications**: off the screen the app does not run.
+
 ## What the status line means
 
 `X` stands for the name of the device you send to. The lines are given here
@@ -397,7 +457,11 @@ A device that isn't updated yet is not found by the updated ones.
 
 ## What it doesn't do
 
-- **No iPhone or Linux app.**
+- **No Linux app, and no download for iPhone or iPad** (Apple does not
+  allow one; see [An iPhone or iPad](#5-an-iphone-or-ipad)).
+- **An iPhone or iPad does not receive in the background**, does not put
+  received photos into the Photos library, and has no "Share → File
+  Syncer" in other apps.
 - **No sending over the internet** or between different networks.
 - **No resuming.** A file whose transfer broke off or was cancelled is
   sent again from its start.

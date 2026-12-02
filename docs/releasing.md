@@ -15,6 +15,14 @@ four files:
 | `FileSyncer-android.apk` | Android 7 or newer | `tool/package_android.sh` | a Mac |
 | `SHA256SUMS.txt` | checking the three | `shasum -a 256` | a Mac |
 
+**The iPhone and iPad app is not published.** iOS installs an app only
+from the App Store, from TestFlight or from Xcode, each with Apple's
+signature; a file on the Releases page could not be installed by anybody.
+Publishing it would need a paid Apple developer account and Apple's
+review. Until then it is built from the code (`README.md`, "An iPhone or
+iPad"). Its bundle id `dev.screensync.ios` joins the identifiers that
+must not change once a device has the app.
+
 The file names carry no version on purpose: the README links to
 `releases/latest/download/<name>`, and those links then give the newest
 version for ever.

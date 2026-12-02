@@ -12,6 +12,8 @@ app and a Windows app, built from one Flutter project. The Windows app was
 built and tried on one laptop on 2026-12-02, and the owner received a text
 and a photo on it that day: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
+An iPhone and iPad app was added to the same project on 2026-12-02; it
+has run only in Apple's simulator, never on a real device.
 
 Since 2026-12-02 the three apps are also published for anybody to
 download, on the repository's GitHub Releases page. What you change now
@@ -43,13 +45,16 @@ reaches strangers with the next release: `docs/releasing.md`.
   `lib/main.dart` starts `desktop_main.dart` (Mac, Windows) or
   `phone_main.dart`. Native parts: Swift under `app/macos/Runner/`, Kotlin
   under `app/android/app/src/main/kotlin/dev/screensync/screensync/`, C++
-  under `app/windows/runner/`.
+  under `app/windows/runner/`, Swift again under `app/ios/Runner/`
+  (`iosMain` in `phone_main.dart` starts the phone's app there).
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
   are published, into `dist/`), `release_key_check.sh` (refuses another
   key than the published one), `make_token.sh` (create the token once),
-  `make_ico.py` (the Windows icon file).
+  `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
+  and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
+  check the Swift part by running the app).
 - `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
   maps **Send file**, **Send text** and receiving flows to the app and its native checks.
   `designs/screenshots/` holds captures of the earlier installed interface.
@@ -69,11 +74,12 @@ tool/install_mac.sh                     # build + install the Mac app into /Appl
 # on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 (cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
 tool/package_android.sh; tool/package_mac.sh   # the files that are published: docs/releasing.md
+(cd app && flutter build ios --simulator --debug)   # iPhone and iPad: then the simulator recipe in docs/lessons.md
 ```
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-02: protocol 16 tests, receiver 99,
-app 709. They are judged on the Mac: several use Mac paths and tools.
+app 757. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -96,15 +102,17 @@ the owner data.
    never uninstall: both wipe the phone's name, id, code and settings, and
    it must be set up again as a new device.
 4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
-   id `dev.screensync.screensync`, service type `_screensync._tcp`, port
-   `8765`, the package names. Changing one loses granted permissions or
+   id `dev.screensync.screensync`, iPhone and iPad bundle id
+   `dev.screensync.ios`, service type `_screensync._tcp`, port `8765`,
+   the package names. Changing one loses granted permissions or
    settings, or cuts installed devices off from each other.
 5. **A change to what travels between devices breaks installed devices.**
    There is no version negotiation. Every device must then be updated
    together. Tell the owner before, and do not update one device alone.
 6. **Do not touch the owner's live settings or files while testing.** Test
-   the Mac app as a second copy with a temporary home folder, and the phone
-   app on the emulator (`docs/lessons.md` has both recipes). Put back
+   the Mac app as a second copy with a temporary home folder, the phone
+   app on the emulator and the iPhone and iPad app in the simulator
+   (`docs/lessons.md` has the recipes). Put back
    anything you changed. Look in the owner's folders only for an exact file
    you need.
 7. **Every text a user sees lives in `app/lib/src/l10n.dart`, in English,
@@ -114,7 +122,8 @@ the owner data.
    folders for the user's files. A second file of the same name becomes
    `name (2).ext`.
 9. **Test first.** Dart code gets a failing test before the code. Swift,
-   Kotlin and C++ have no tests: they are checked by running the real app,
+   Kotlin and C++ have no tests: they are checked by running the real app
+   (for iOS, in the simulator with `tool/ios_drive`),
    and the report says what was seen and what was not.
 10. **Say what was not checked.** A report lists what was observed on which
     device (emulator, real phone, real Mac) and what nobody has seen yet.
