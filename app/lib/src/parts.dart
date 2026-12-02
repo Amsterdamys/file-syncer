@@ -12,14 +12,19 @@ bool isShort(BuildContext context) {
   return media.size.height - media.viewInsets.bottom < 490;
 }
 
-/// The widest a phone's page is drawn: on the screen of a tablet it keeps
-/// this width, in the middle.
+/// The widest a phone's page is drawn on a tablet: there it keeps this
+/// width, in the middle of the screen.
 const double kPageWidth = 720;
 
 /// How far the phone's pages stand from the sides of a screen this wide.
 double pageGutter(BuildContext context) {
-  final width = MediaQuery.sizeOf(context).width;
-  if (width > kPageWidth) return (width - kPageWidth) / 2 + 30;
+  final size = MediaQuery.sizeOf(context);
+  final width = size.width;
+  // A tablet is long on both sides. A phone held sideways is wide too, but
+  // its page fills the screen.
+  if (size.shortestSide >= 600 && width > kPageWidth) {
+    return (width - kPageWidth) / 2 + 30;
+  }
   return width >= 580 ? 30 : (width <= 345 ? 15 : 22);
 }
 

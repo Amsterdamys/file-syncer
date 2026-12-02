@@ -588,8 +588,12 @@ void main() {
     });
   });
   group('how far a page stands from the sides', () {
-    Future<double> gutterAt(WidgetTester tester, double width) async {
-      tester.view.physicalSize = Size(width, 900);
+    Future<double> gutterAt(
+      WidgetTester tester,
+      double width, {
+      double height = 900,
+    }) async {
+      tester.view.physicalSize = Size(width, height);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       late double gutter;
@@ -611,6 +615,12 @@ void main() {
       expect(await gutterAt(tester, 390), 22);
       expect(await gutterAt(tester, 600), 30);
       expect(await gutterAt(tester, 720), 30);
+    });
+
+    testWidgets('a phone held sideways is wide too, but it is no tablet: its '
+        'page fills the screen as before', (tester) async {
+      expect(await gutterAt(tester, 874, height: 402), 30);
+      expect(await gutterAt(tester, 932, height: 430), 30);
     });
 
     testWidgets('on a tablet the page keeps a width one can read, in the '
