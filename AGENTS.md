@@ -12,8 +12,10 @@ app and a Windows app, built from one Flutter project. The Windows app was
 built and tried on one laptop on 2026-12-02, and the owner received a text
 and a photo on it that day: `docs/open-items.md` says where it stands.
 The owner uses it daily; it is installed on their real phone and Mac.
-An iPhone and iPad app was added to the same project on 2026-12-02; it
-has run only in Apple's simulator, never on a real device.
+An iPhone and iPad app was added to the same project on 2026-12-02. It is
+on the owner's iPad since that day, installed with a free Apple ID, which
+lasts seven days at a time (`docs/open-items.md` says until when); most
+of it was seen only in Apple's simulator.
 
 Since 2026-12-02 the three apps are also published for anybody to
 download, on the repository's GitHub Releases page. What you change now
@@ -100,7 +102,9 @@ the owner data.
    sample names "MacBook Pro" and "Pixel 8" and the sample code `483 920`.
 3. **Update the phone only with `adb install -r`.** Never `flutter install`,
    never uninstall: both wipe the phone's name, id, code and settings, and
-   it must be set up again as a new device.
+   it must be set up again as a new device. The same for the iPad: install
+   over the app (`docs/lessons.md`, "Put the app on a real iPhone or
+   iPad"), never uninstall; there the received files would go as well.
 4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
    id `dev.screensync.screensync`, iPhone and iPad bundle id
    `dev.screensync.ios`, service type `_screensync._tcp`, port `8765`,

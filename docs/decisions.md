@@ -392,6 +392,9 @@ What the design protects against, stated plainly:
   the owner the same day: the phone's screens, receiving while the app is
   open, files into the Files app. The design is in
   `docs/superpowers/specs/2026-12-02-ios-app-design.md`.
+- **Owner's fact (2026-12-02): the owner's Apple ID is a free one.** The
+  app is therefore installed from this Mac for seven days at a time, and
+  nothing can be published for iPhone or iPad.
 - **What iOS sets, not a choice:** the app runs only while it is on the
   screen; it has one folder of its own; the first start asks about the
   local network; installing needs Apple's signature, so there is no

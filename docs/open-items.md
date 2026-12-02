@@ -370,13 +370,27 @@ Not in this version, by the owner's choice: a tray icon, running with no
 window, Windows notifications. Also not: an installer file, the VPN
 notice, keeping the PC awake during a transfer.
 
-## The iPhone and iPad app: built, seen only in the simulator
+## The iPhone and iPad app: on the owner's iPad, seen mostly in the simulator
 
-Built on 2026-12-02 (`docs/superpowers/specs/2026-12-02-ios-app-design.md`).
-**It has never been on a real iPhone or iPad.** This Mac has no Apple
-signing certificate: the owner has to sign in to Xcode with their Apple ID
-first, and was asked whether it is a free one or a paid developer account
-(free: the app stops opening after seven days and is installed again).
+Built on 2026-12-02 (`docs/superpowers/specs/2026-12-02-ios-app-design.md`)
+and installed that evening on the owner's iPad (7th generation,
+iPadOS 18) with the owner's free Apple ID.
+
+**That install stops opening on 2026-12-09.** A free Apple ID gives seven
+days from each install. It then has to be installed again from this Mac,
+over the app, never after an uninstall (`docs/lessons.md`, "Put the app on
+a real iPhone or iPad"). Tell the owner before the day comes.
+
+**Seen with the real iPad on 2026-12-02,** from the Mac; nobody but the
+owner saw its screen:
+
+- Signing with the free Apple ID, building and installing over the cable.
+- iPadOS refused to open the app until the owner had trusted their Apple
+  ID on the iPad; after that the app ran.
+- After the owner's first start the iPad was announced on the home Wi-Fi
+  with the same code as the Mac, and the Mac could open a connection to
+  its port. So the local-network question was asked and allowed, and
+  finding works over real Wi-Fi.
 
 **Seen on 2026-12-02** in the simulated iPad Air 11-inch and iPhone 17
 (iOS 27.2) on the Mac, with the sample code, against a played device:
@@ -399,17 +413,15 @@ first, and was asked whether it is a free one or a paid developer account
 
 **Not seen by anyone:**
 
-- **Anything on a real device:** installing with an Apple ID, the trust
-  and Developer Mode steps. The README's steps for it are written from
-  how Apple's tools normally behave, not from doing it.
-- **The local-network question** of the first start, and what the app
-  says after a "no". The status should then show "Other devices can't
+- **A transfer to or from the real iPad,** and how its screens look
+  there. The owner was asked to try both directions; no word yet.
+- **What the app says after a "no" to the local-network question** of the
+  first start (the owner allowed it). The status should then show "Other devices can't
   find this iPad… Settings › Privacy & Security › Local Network", but
   that depends on the announcing plugin reporting the refusal, which the
   simulator cannot show. If it does not, the app would say "Ready" and
   find nothing.
-- **Real Wi-Fi** between an iPhone or iPad and the other devices: the
-  simulator uses the Mac's network.
+- **A real iPhone.** Only the simulated one was tried.
 - **Leaving the app during a transfer.** The app asks iOS for its short
   extra time; how long that is and what the status says afterwards is
   unknown. A long transfer is expected to fail when the app is left.
@@ -455,10 +467,9 @@ first, and was asked whether it is a free one or a paid developer account
 
 ## Asked of the owner, not answered yet
 
-- **Is the owner's Apple ID a free one or a paid developer account?**
-  (asked on 2026-12-02). It decides how the app gets onto the iPad and
-  for how long it runs there. Nothing more can be checked until the owner
-  has signed in to Xcode and connected the iPad.
+- **Do sending and receiving work on the real iPad?** (asked on
+  2026-12-02, after the install). The owner was asked to send a photo
+  from the iPad to the Mac and a file back.
 
 ## Asked but not answered by the owner
 

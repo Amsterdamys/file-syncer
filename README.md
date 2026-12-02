@@ -6,8 +6,9 @@ directly.
 
 There is an Android phone app, a Mac app and a Windows app (new: tried on
 one Windows 10 PC so far). [Download them here](#download). An app for
-iPhone and iPad is being built: it runs in Apple's simulator and has not
-been on a real device yet; [it has to be built from the code](#5-an-iphone-or-ipad).
+iPhone and iPad is new: it is installed on one real iPad, and most of it
+was tried only in Apple's simulator so far;
+[it has to be built from the code](#5-an-iphone-or-ipad).
 
 <p>
   <img src="designs/redesign/screens/phone-01-home.png" alt="The phone's main screen" width="230">
@@ -207,20 +208,23 @@ needed.
 
 ### 5. An iPhone or iPad
 
-**New on 2026-12-02 and seen only in Apple's simulator so far**, not on a
-real iPhone or iPad. There is no download for it: Apple lets an app onto
+**New on 2026-12-02.** It was put on one real iPad with the steps below;
+most of what it does was tried only in Apple's simulator so far. There is
+no download for it: Apple lets an app onto
 an iPhone or iPad only from the App Store, from TestFlight, or from Xcode
 on a Mac with your own Apple ID.
 
 You need a Mac with Xcode and the project set up as in steps 1 and 2.
 
 1. In Xcode: **Settings → Accounts**, sign in with your Apple ID.
-2. Create the file `app/ios/Flutter/Signing.xcconfig` with one line,
-   `DEVELOPMENT_TEAM = ` followed by your team's ten letters and digits
-   (Xcode shows them under your account). The file stays on your Mac; it
-   is not in git.
-3. Connect the iPhone or iPad with a cable, unlock it, tap **Trust**, and
+2. Connect the iPhone or iPad with a cable, unlock it, tap **Trust**, and
    turn on **Settings → Privacy & Security → Developer Mode**.
+3. Tell Xcode to sign the app with your account: open
+   `app/ios/Runner.xcworkspace` in Xcode, click the blue **Runner** at the
+   top of the left column, then **Runner** under **Targets**, then the tab
+   **Signing & Capabilities**, and choose your name at **Team**. Signing
+   in under Accounts is not enough without this choice. Quit Xcode
+   afterwards.
 4. Build and install:
 
    ```sh
@@ -370,8 +374,8 @@ People who want to send to each other use the same code.
 
 ## iPhone and iPad
 
-The phone's app, with what iOS sets. **Seen only in Apple's simulator so
-far.**
+The phone's app, with what iOS sets. **Tried mostly in Apple's simulator
+so far;** on one real iPad it starts and is found by the other devices.
 
 - **It receives only while File Syncer is open on the screen.** iOS stops
   an app soon after it leaves the screen; there is no switch for that.

@@ -203,6 +203,25 @@ Learned on 2026-12-02, all of it in the simulator; no real device yet.
   The files count only if the Xcode project lists them: a variant group
   in `project.pbxproj`, a line in the Resources phase, and the languages
   in `knownRegions`.
+- **An Apple account in Xcode's settings does not sign anything yet.**
+  The build stops with "Signing for "Runner" requires a development
+  team", and the team's ID is nowhere on the Mac to read: a team has to
+  be chosen once in the project (the Runner target, **Signing &
+  Capabilities**, **Team**). That choice makes Xcode create the
+  certificate and the device's permission (its "profile") at once.
+- **Xcode writes the chosen team into `project.pbxproj`,** in three
+  places, and re-sorts the entries that were added by hand. The team
+  belongs in `app/ios/Flutter/Signing.xcconfig` (not in git): copy it
+  there and `git checkout` the project file. As long as Xcode has the
+  project open it writes the team back, so check `git status` again
+  after Xcode is closed, and never commit that file with a team in it.
+- **A free Apple ID gives seven days.** The dates are in the built app:
+  `security cms -D -i Runner.app/embedded.mobileprovision`.
+- **A freshly installed app does not open until its account is trusted
+  on the device** (Settings › General › VPN & Device Management). Until
+  then `devicectl device process launch` answers "its profile has not
+  been explicitly trusted by the user"; that message is not a signing
+  fault.
 - **A phone held sideways is as wide as a small tablet** (874 points for
   an iPhone, 744 for an iPad mini upright). "Tablet" is decided by the
   shorter side (600 or more), never by the width alone.
@@ -643,6 +662,29 @@ tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=I have a code|t
 - **What the simulator cannot show:** the local-network question (it
   never asks), real Wi-Fi, what iOS does to the app off the screen, how
   long a big video takes to come out of the library, signing.
+
+### Put the app on a real iPhone or iPad
+
+Done once, on 2026-12-02, with an iPad (7th generation, iPadOS 18) and a
+free Apple ID. The device on a cable, unlocked, trusted, Developer Mode
+on; the team in `app/ios/Flutter/Signing.xcconfig` (see "iPhone and
+iPad" above for how it gets there).
+
+```sh
+xcrun devicectl list devices                       # the real one says "physical"
+xcrun devicectl device info details --device <id>  # system version, Developer Mode
+(cd app && flutter build ios --release)            # signs by itself; four minutes
+xcrun devicectl device install app --device <id> app/build/ios/iphoneos/Runner.app
+xcrun devicectl device info processes --device <id> | grep Runner.app   # is it running?
+```
+
+- Installing again over the app keeps its settings and files. **Never
+  uninstall it:** the code, the name and the received files go with it.
+- The device's id and name are personal: they stay out of the documents.
+- From the Mac, `dns-sd -B _screensync._tcp` lists the devices that are
+  announced (by their ids), and `dns-sd -L <id> _screensync._tcp` says
+  which host one is. Its answer also holds a value made from the code:
+  do not print or paste it.
 
 ### Writing for Windows on the Mac
 
