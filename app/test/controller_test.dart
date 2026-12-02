@@ -27,6 +27,7 @@ void main() {
 
   AppController build({int port = 0}) => controller = AppController(
     windows: windows,
+    progressEvery: Duration.zero,
     store: store,
     shell: shell,
     loginItem: loginItem,
@@ -463,6 +464,135 @@ void main() {
     final (c, _) = await started();
     await c.setName('   ');
     expect(c.settings.name, "Eugene's MacBook Pro");
+  });
+
+  group('files on their way in', () {
+    /// Starts an upload of [length] bytes and sends only [first] of them;
+    /// the connection stays open for the rest.
+    Future<Socket> half(
+      Phone phone,
+      String name,
+      String id,
+      int length,
+      List<int> first,
+    ) async {
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        phone.port,
+      );
+      socket.write(
+        'PUT /upload/$name HTTP/1.1\r\n'
+        'host: 127.0.0.1\r\n'
+        'authorization: Bearer ${phone.token}\r\n'
+        'x-offer: $id\r\n'
+        'content-length: $length\r\n\r\n',
+      );
+      socket.add(first);
+      await socket.flush();
+      socket.listen((_) {}, onError: (Object _) {});
+      addTearDown(socket.destroy);
+      return socket;
+    }
+
+    List<String> inFolder() => folder.existsSync()
+        ? (folder.listSync().map((e) => e.uri.pathSegments.last).toList()
+            ..sort())
+        : [];
+
+    test('with nothing arriving there is nothing to show or to stop', () async {
+      final (c, _) = await started();
+      expect(c.receivingProgress, isNull);
+      expect(c.canCancelReceiving, isFalse);
+      c.cancelReceiving();
+      await pumpEventQueue();
+      expect(c.receiving, isNull);
+    });
+
+    test('the status names the file that is arriving, from its first '
+        'bytes, and the screen knows how far the whole request is', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(2, 3000))['id'] as String;
+      expect(await phone.put('a.bin', List.filled(1000, 1), id), 200);
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2));
+      await eventually(() => c.receivingProgress?.done == 1500);
+      expect(c.receiving, 'Receiving file 2 of 2…');
+      expect(c.receivingProgress!.total, 3000);
+      expect(c.receivingProgress!.fraction, 0.5);
+      expect(c.canCancelReceiving, isTrue);
+    });
+
+    test(
+      'a single file shows from its start, not only once it is saved',
+      () async {
+        final (c, phone) = await started();
+        final id = (await phone.offer(1, 2000))['id'] as String;
+        await half(phone, 'a.bin', id, 2000, List.filled(100, 2));
+        await eventually(() => c.receivingProgress?.done == 100);
+        expect(c.receiving, 'Receiving file 1 of 1…');
+      },
+    );
+
+    test('once two seconds have passed it names the speed and the time '
+        'left', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 5000))['id'] as String;
+      final socket = await half(phone, 'a.bin', id, 5000, List.filled(1000, 2));
+      await eventually(() => c.receivingProgress?.done == 1000);
+      clock = clock.add(const Duration(seconds: 2));
+      socket.add(List.filled(1000, 2));
+      await socket.flush();
+      await eventually(() => c.receivingProgress?.done == 2000);
+      // 2000 bytes in two seconds, counted from the file's start.
+      expect(c.receivingProgress!.speed, 1000);
+      expect(c.receivingProgress!.left, const Duration(seconds: 3));
+    });
+
+    test('when the request is over nothing is shown any more', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 3))['id'] as String;
+      expect(await phone.put('a.bin', [1, 2, 3], id), 200);
+      await phone.done(id);
+      await eventually(() => c.receiving == null);
+      expect(c.receivingProgress, isNull);
+      expect(c.canCancelReceiving, isFalse);
+    });
+
+    test('Cancel drops the file that is arriving and keeps what arrived '
+        'whole, which is said as after any arrival', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(3, 3000))['id'] as String;
+      expect(await phone.put('a.bin', List.filled(1000, 1), id), 200);
+      await half(phone, 'b.bin', id, 1000, List.filled(400, 2));
+      await eventually(() => inFolder().length == 2);
+
+      c.cancelReceiving();
+
+      await eventually(() => inFolder().length == 1);
+      expect(inFolder(), ['a.bin']);
+      expect(c.receiving, isNull);
+      expect(c.receivingProgress, isNull);
+      expect(c.canCancelReceiving, isFalse);
+      expect(await phone.state(id), 'declined');
+      await eventually(() => shell.notifications.isNotEmpty);
+      expect(shell.notifications.single.names, ['a.bin']);
+      expect(c.status, 'Last received: 1 file from Phone, today at 14:09.');
+      // The device may sleep again.
+      expect(awake.last, isFalse);
+    });
+
+    test(
+      'Cancel with nothing saved yet leaves no trace of the transfer',
+      () async {
+        final (c, phone) = await started();
+        final id = (await phone.offer(1, 1000))['id'] as String;
+        await half(phone, 'a.bin', id, 1000, List.filled(400, 2));
+        await eventually(() => inFolder().isNotEmpty);
+        c.cancelReceiving();
+        await eventually(() => inFolder().isEmpty);
+        expect(c.receiving, isNull);
+        expect(shell.notifications, isEmpty);
+      },
+    );
   });
 
   group('on Windows', () {

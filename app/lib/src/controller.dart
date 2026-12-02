@@ -11,6 +11,7 @@ import 'login_item.dart';
 import 'settings.dart';
 import 'shell.dart';
 import 'text.dart' as text;
+import 'transfer.dart';
 
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the device, asks and notifies through
@@ -32,7 +33,12 @@ class AppController extends ChangeNotifier {
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
     this.windows = false,
+    this.progressEvery = const Duration(milliseconds: 250),
   }) : _settings = Settings(folder: store.defaultFolder);
+
+  /// The shortest time between two redraws for the progress of files that
+  /// are arriving.
+  final Duration progressEvery;
 
   /// Whether this is a Windows computer: its words name the PC and
   /// Explorer, and what it saves gets a name Windows can store.
@@ -97,6 +103,8 @@ class AppController extends ChangeNotifier {
   bool _notFindable = false;
   bool _notificationsOff = false;
   (int, int)? _receiving;
+  Transfer? _arriving;
+  Pace _pace = Pace();
 
   /// Ends when the last text shown to the user was dealt with, so texts are
   /// shown one at a time.
@@ -140,6 +148,18 @@ class AppController extends ChangeNotifier {
     (final i, final n) => strings.receiving(i, n),
     null => null,
   };
+
+  /// How far the files that are arriving are, how fast they come and how
+  /// long they still take; `null` when nothing is arriving.
+  Transfer? get receivingProgress => _receiving == null ? null : _arriving;
+
+  /// Whether files are arriving that the user can stop.
+  bool get canCancelReceiving => _receiving != null;
+
+  /// Stops the files that are arriving. The file that is on its way in is
+  /// dropped; the files that arrived whole stay and are said as after any
+  /// arrival. Nothing when none is arriving.
+  void cancelReceiving() => _receiver?.cancel();
 
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
   (String, DateTime)? get lastReceived => switch (_last) {
@@ -266,6 +286,7 @@ class AppController extends ChangeNotifier {
         address: address,
         log: log,
         windowsNames: windows,
+        progressEvery: progressEvery,
       );
       if (_closed || _suspended) {
         await receiver.close();
@@ -338,9 +359,11 @@ class AppController extends ChangeNotifier {
           unawaited(shell.closeAsk());
         }
         _release(id);
-      case Arriving():
-        // Shown from the next change on.
-        break;
+      case Arriving(:final index, :final count, :final received, :final bytes):
+        _receiving = (index, count);
+        _pace.at(received, now());
+        _arriving = _pace.transfer(done: received, total: bytes);
+        _changed();
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
         _changed();
@@ -357,6 +380,8 @@ class AppController extends ChangeNotifier {
       case BatchFinished():
         _release(event.id);
         _receiving = null;
+        _arriving = null;
+        _pace = Pace();
         if (event.names.isNotEmpty) unawaited(_arrived(event));
         _changed();
     }
