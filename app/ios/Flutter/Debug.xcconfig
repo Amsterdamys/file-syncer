@@ -1,0 +1,3 @@
+#include "Generated.xcconfig"
+// The signing team of whoever builds for a real device; not in git.
+#include? "Signing.xcconfig"

@@ -1,0 +1,2 @@
+/* What iOS says when it asks whether the app may find devices on the local network. */
+"NSLocalNetworkUsageDescription" = "Potrebno da bi vaši uređaji pronašli jedni druge i slali fajlove.";

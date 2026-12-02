@@ -451,4 +451,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  group('on an iPad', () {
+    for (final size in const [Size(1366, 1024), Size(1024, 1366)]) {
+      testWidgets('${size.width.toInt()} wide: the page is 720 wide in the '
+          'middle, with its top line and its content in one column', (
+        tester,
+      ) async {
+        app = FakeApp(apple: 'iPad')
+          ..current = FakeApp().current.copyWith(name: 'iPad', target: mac);
+        send = FakeSend(app);
+        await pump(tester, size: size);
+        final side = (size.width - 720) / 2 + 30;
+        expect(tester.getRect(find.byType(TargetPanel)).left, side);
+        expect(
+          tester.getRect(find.widgetWithText(ActionTile, 'Send text')).right,
+          size.width - side,
+        );
+        expect(tester.getRect(find.byType(Masthead)).left, side);
+        expect(tester.getRect(find.byType(Masthead)).right, size.width - side);
+        expect(tester.getRect(find.byType(StatusView)).left, side);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

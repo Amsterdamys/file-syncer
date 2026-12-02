@@ -12,18 +12,22 @@ import 'announcer.dart';
 import 'controller.dart';
 import 'finder.dart';
 import 'home_screen.dart';
+import 'ios_shell.dart';
 import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
+import 'shell.dart';
 import 'vpn.dart';
 import 'widgets.dart';
 
 /// Keeps the phone awake while anything needs it: a send, or a transfer or
 /// a question on the receiving side. The screen stays on if the app is on
 /// it; the phone's own part keeps the processor and the Wi-Fi going when
-/// the app works in the background.
+/// the app works in the background. An iPhone or iPad has no such thing:
+/// there it asks for the short while iOS gives an app that has just left
+/// the screen.
 class _Awake {
   bool _sending = false;
   bool _receiving = false;
@@ -43,18 +47,10 @@ class _Awake {
   }
 }
 
-/// Starts the app on the phone.
+/// Starts the app on an Android phone.
 Future<void> phoneMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
-  final temp = await getTemporaryDirectory();
-  // Copies of picked documents that an earlier run didn't get to delete.
-  try {
-    await Directory('${temp.path}/picked').delete(recursive: true);
-  } on FileSystemException {
-    // Nothing there.
-  }
-
   final navigator = GlobalKey<NavigatorState>();
   final shell = PhoneShell(
     navigator,
@@ -67,17 +63,71 @@ Future<void> phoneMain() async {
       }
     },
   );
-  final awake = _Awake();
-  final app = AppController(
+  await _run(
+    navigator: navigator,
+    shell: shell,
     store: SettingsStore(
       File('${support.path}/settings.json'),
       defaultFolder: kPhoneFolder,
       defaultName: shell.deviceName,
       oldCode: firstCode(kToken),
     ),
+    hasAccess: () => Permission.manageExternalStorage.isGranted,
+    askAccess: () => Permission.manageExternalStorage.request(),
+  );
+}
+
+/// Starts the app on an iPhone or iPad: the phone's app, with what iOS
+/// sets. The app has one folder of its own, which needs no permission and
+/// is somewhere else after every install; and it runs only while it is on
+/// the screen.
+Future<void> iosMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final support = await getApplicationSupportDirectory();
+  final documents = await getApplicationDocumentsDirectory();
+  final model = await iosModel();
+  final navigator = GlobalKey<NavigatorState>();
+  final shell = IosShell(navigator);
+  await _run(
+    navigator: navigator,
+    shell: shell,
+    store: SettingsStore(
+      File('${support.path}/settings.json'),
+      defaultFolder: documents.path,
+      defaultName: shell.deviceName,
+      fixedFolder: true,
+      canBackground: false,
+    ),
+    apple: model,
+    hasAccess: () async => true,
+    askAccess: () async {},
+  );
+}
+
+/// What both kinds of phone do from here on.
+Future<void> _run({
+  required GlobalKey<NavigatorState> navigator,
+  required Shell shell,
+  required SettingsStore store,
+  String? apple,
+  required Future<bool> Function() hasAccess,
+  required Future<void> Function() askAccess,
+}) async {
+  final temp = await getTemporaryDirectory();
+  // Copies of picked documents that an earlier run didn't get to delete.
+  try {
+    await Directory('${temp.path}/picked').delete(recursive: true);
+  } on FileSystemException {
+    // Nothing there.
+  }
+
+  final awake = _Awake();
+  final app = AppController(
+    store: store,
     shell: shell,
     announcer: BonsoirAnnouncer(),
     secret: kToken,
+    apple: apple,
     notFindable: (s) => s.phoneNotFindable,
     notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
@@ -99,7 +149,15 @@ Future<void> phoneMain() async {
     tempDir: temp,
     keepAwake: awake.sending,
   );
-  runApp(PhoneApp(app: app, send: send, navigator: navigator));
+  runApp(
+    PhoneApp(
+      app: app,
+      send: send,
+      navigator: navigator,
+      hasAccess: hasAccess,
+      askAccess: askAccess,
+    ),
+  );
   await app.start();
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
   if (send.target == null) unawaited(send.search());
@@ -111,11 +169,18 @@ class PhoneApp extends StatefulWidget {
     required this.app,
     required this.send,
     required this.navigator,
+    required this.hasAccess,
+    required this.askAccess,
   });
 
   final AppController app;
   final SendController send;
   final GlobalKey<NavigatorState> navigator;
+
+  /// Whether the app may read and write the device's files, and the way
+  /// to where the user allows it.
+  final Future<bool> Function() hasAccess;
+  final Future<void> Function() askAccess;
 
   @override
   State<PhoneApp> createState() => _PhoneAppState();
@@ -157,8 +222,8 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
     home: HomeScreen(
       app: widget.app,
       send: widget.send,
-      hasAccess: () => Permission.manageExternalStorage.isGranted,
-      askAccess: () => Permission.manageExternalStorage.request(),
+      hasAccess: widget.hasAccess,
+      askAccess: widget.askAccess,
     ),
   );
 }

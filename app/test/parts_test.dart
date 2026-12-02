@@ -587,4 +587,39 @@ void main() {
       expect(back, 1);
     });
   });
+  group('how far a page stands from the sides', () {
+    Future<double> gutterAt(WidgetTester tester, double width) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late double gutter;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              gutter = pageGutter(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return gutter;
+    }
+
+    testWidgets('on a phone: as before', (tester) async {
+      expect(await gutterAt(tester, 320), 15);
+      expect(await gutterAt(tester, 390), 22);
+      expect(await gutterAt(tester, 600), 30);
+      expect(await gutterAt(tester, 720), 30);
+    });
+
+    testWidgets('on a tablet the page keeps a width one can read, in the '
+        'middle of the screen', (tester) async {
+      expect(kPageWidth, 720);
+      // What is left of the screen beside the page, and the page's own 30.
+      expect(await gutterAt(tester, 744), 42);
+      expect(await gutterAt(tester, 1024), 182);
+      expect(await gutterAt(tester, 1366), 353);
+    });
+  });
 }

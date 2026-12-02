@@ -36,6 +36,7 @@ class PhoneSettings extends StatelessWidget {
       final s = app.strings;
       final p = Palette.of(context);
       final settings = app.settings;
+      final ios = app.apple != null;
       final pad = pageGutter(context);
       return Scaffold(
         backgroundColor: p.paper,
@@ -106,25 +107,36 @@ class PhoneSettings extends StatelessWidget {
                       const SizedBox(height: 10),
                       SettingsGroup(
                         children: [
+                          // An iPhone or iPad gives the app one folder:
+                          // it is named as the Files app shows it, and a
+                          // tap opens it there.
                           SettingRow(
                             label: s.saveTo,
-                            value: phoneFolderShown(settings.folder),
+                            value: ios
+                                ? s.filesFolder
+                                : phoneFolderShown(settings.folder),
                             symbol: Symbol.folder,
-                            onTap: app.chooseFolder,
+                            onTap: ios ? app.showFolder : app.chooseFolder,
                           ),
                         ],
                       ),
-                      SectionTitle(s.backgroundTitle),
-                      SwitchRow(
-                        label: s.receiveInBackground,
-                        value: settings.background,
-                        onChanged: app.setBackground,
-                      ),
-                      Note(
-                        settings.background
-                            ? s.phoneNoteBackground
-                            : s.phoneNote,
-                      ),
+                      // And it stops the app off the screen: there is
+                      // nothing to switch.
+                      if (ios)
+                        Note(s.phoneNote)
+                      else ...[
+                        SectionTitle(s.backgroundTitle),
+                        SwitchRow(
+                          label: s.receiveInBackground,
+                          value: settings.background,
+                          onChanged: app.setBackground,
+                        ),
+                        Note(
+                          settings.background
+                              ? s.phoneNoteBackground
+                              : s.phoneNote,
+                        ),
+                      ],
                       if (app.hint case final hint?)
                         Note(hint, color: p.danger),
                       const SizedBox(height: 18),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -233,4 +234,83 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  group('on an iPhone or iPad', () {
+    setUp(
+      () => app = FakeApp(apple: 'iPad')
+        ..current = FakeApp().current.copyWith(
+          name: 'iPad',
+          folder: '/var/mobile/Containers/Data/Application/NOW/Documents',
+          background: false,
+        ),
+    );
+
+    testWidgets('the page has its parts: no switch for the background, the '
+        'folder as the Files app shows it, and when it receives', (
+      tester,
+    ) async {
+      await pump(tester);
+      final labels = [
+        'Settings',
+        'This iPad',
+        'Device name',
+        'Device code',
+        en.codeNote,
+        'When files arrive',
+        'Save automatically',
+        'Ask me first',
+        'Save files to',
+        'This iPad receives only while File Syncer is on screen.',
+        'Language',
+      ];
+      var above = -1.0;
+      for (final label in labels) {
+        await tester.ensureVisible(find.text(label));
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await tester.ensureVisible(find.text('This iPad'));
+      await tester.pump();
+      for (final label in labels) {
+        final top = tester.getTopLeft(find.text(label)).dy;
+        expect(top, greaterThan(above), reason: '$label is below the last');
+        above = top;
+      }
+      expect(find.text('Files app › File Syncer'), findsOneWidget);
+      expect(find.textContaining('Containers'), findsNothing);
+      expect(find.byType(SwitchRow), findsNothing);
+      expect(find.text(en.backgroundTitle), findsNothing);
+      expect(find.text(en.receiveInBackground), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tap on the folder opens it; there is no other to '
+        'choose', (tester) async {
+      await pump(tester);
+      await tester.ensureVisible(find.text('Files app › File Syncer'));
+      await tester.tap(find.text('Files app › File Syncer'));
+      await tester.pump();
+      expect(app.calls, ['showFolder']);
+    });
+
+    testWidgets('on an iPad\'s wide screen the page is 720 wide, in the '
+        'middle', (tester) async {
+      await pump(tester, size: const Size(1024, 1366));
+      final group = tester.getRect(find.byType(SettingsGroup).first);
+      expect(group.left, 182);
+      expect(group.right, 1024 - 182);
+      expect(tester.getRect(find.byType(Masthead)).left, 182);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('on the narrowest iPhone, in "${lang.code}", with the '
+          'system\'s text large: nothing runs over', (tester) async {
+        app.current = app.current.copyWith(language: lang.code);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(tester, size: const Size(320, 568));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }
