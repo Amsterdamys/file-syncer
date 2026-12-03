@@ -301,7 +301,9 @@ People who want to send to each other use the same code.
   awake as during a transfer: a Mac does not sleep by itself, a phone or
   tablet keeps its screen on while File Syncer is on it. The waiting ends
   when you quit File Syncer on the device that sends. A transfer that
-  broke off in the middle is not sent again by itself.
+  broke off in the middle is not sent again by itself. The downloads
+  above (version 1.0.0) do not wait yet: they say "X wasn't found" after
+  about ten seconds. The waiting comes with the next version.
 - **Ask me first.** With this on, a device asks before it saves files. A
   text is never asked about, because it is only shown.
 - **A received text** is not saved and not copied by itself. The window

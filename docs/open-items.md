@@ -144,6 +144,13 @@ Not seen by anyone:
   The keys are the same, which is what Android checks.
 - The owner's own devices do not run the published files: they run builds
   of the same day from the same code.
+- **The code and the README are ahead of the downloads since
+  2026-12-03.** The send that waits for its device is on `main`; the
+  published 1.0.0 files do not have it, by the owner's word that day
+  ("Don't update the binary files for now on GitHub"). The README says
+  so in the bullet about waiting: take that sentence out when the next
+  version is published (`docs/releasing.md`), which needs the owner's
+  go-ahead.
 
 Left for the owner:
 
