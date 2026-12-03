@@ -125,6 +125,10 @@ class SendController extends ChangeNotifier {
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
   String? _unsentText;
+
+  /// Counts the texts that were sent, and names the one in [_unsentText].
+  int _texts = 0;
+  int _keptText = 0;
   String? _sending;
   Transfer? _progress;
   DateTime? _progressTold;
@@ -345,12 +349,27 @@ class SendController extends ChangeNotifier {
 
   /// Sends [text] as a `.txt` file named after this moment. Nothing is left
   /// on this device.
+  ///
+  /// While the text is on its way, or waits for its device, the box it
+  /// was typed into is empty for the next one. A text that did not arrive
+  /// is back in the box ([unsentText]), so that it doesn't cost the typing;
+  /// of several, the one typed last.
   Future<void> sendText(String text) async {
     if (text.trim().isEmpty) return;
-    // Kept until it has arrived, so a failed send doesn't cost the typing.
-    _unsentText = text;
-    if (target == null) return _noTarget();
+    final number = ++_texts;
+    _unsentText = null;
+    void keep() {
+      if (number < _keptText) return;
+      _keptText = number;
+      _unsentText = text;
+    }
+
+    if (target == null) {
+      keep();
+      return _noTarget();
+    }
     if (utf8.encode(text).length > kMaxTextBytes) {
+      keep();
       return _ended((s) => s.textTooLong);
     }
     Directory? holder;
@@ -359,14 +378,10 @@ class SendController extends ChangeNotifier {
       final file = File('${holder.path}/${app.strings.textFileName(now())}');
       await file.writeAsString(text, flush: true);
       final result = await _send([file], OfferKind.text);
-      // A later text may be in the box by now: that one stays.
-      if (result?.end == SendEnd.done &&
-          result?.sent == 1 &&
-          _unsentText == text) {
-        _unsentText = null;
-        _changed();
-      }
+      if (result?.end != SendEnd.done || result?.sent != 1) keep();
+      _changed();
     } on FileSystemException {
+      keep();
       _ended((s) => s.wentWrong);
     } finally {
       try {

@@ -975,36 +975,56 @@ void main() {
       expect(awake, [true, false]);
     });
 
-    test('a text waits too, and leaves the Send text box when it has '
-        'arrived', () async {
+    test('a text waits too. While it does the Send text box is empty, for '
+        'the next text', () async {
       final send = await withMacAway();
       final sending = send.sendText('Buy milk');
       await eventually(() => send.waiting != null);
-      expect(send.unsentText, 'Buy milk');
+      expect(send.unsentText, isNull);
       expect(leftIn(temp), isNotEmpty);
 
       peer.away.clear();
       await sending;
+      expect(peer.uploads.single.$2, 'Buy milk');
       expect(send.lastSent!.$1, 'Text sent to Mac.');
       expect(send.unsentText, isNull);
       expect(leftIn(temp), isEmpty);
     });
 
-    test('an earlier text that arrives does not empty the box of a later '
-        'one', () async {
+    test('a text whose time ran out is back in the box', () async {
+      final send = await withMacAway();
+      final sending = send.sendText('Buy milk');
+      await eventually(() => send.waiting != null);
+      clock = clock.add(wait);
+      await sending;
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found.'));
+      expect(send.unsentText, 'Buy milk');
+      expect(leftIn(temp), isEmpty);
+    });
+
+    test('a text sent while an older one is in the box takes its place: '
+        'the box is empty once it is on its way', () async {
+      final send = await build();
+      await send.search();
+      peer.outcomes.add(UploadOutcome.networkError);
+      await send.sendText('old');
+      expect(send.unsentText, 'old');
+      await send.sendText('new');
+      expect(send.unsentText, isNull);
+      expect(peer.uploads.single.$2, 'new');
+    });
+
+    test('of two texts that were not sent, the later one is in the '
+        'box', () async {
       final send = await withMacAway();
       final first = send.sendText('first');
       await eventually(() => send.waiting != null);
       final second = send.sendText('second');
       await eventually(() => send.waiting!.count == 2);
-      final inTheBox = <String?>[];
-      peer.during = (_) => inTheBox.add(send.unsentText);
-
-      peer.away.clear();
+      // Given up together: the older one ends last.
+      send.cancelWaiting();
       await Future.wait([first, second]);
-      expect(peer.uploads.map((u) => u.$2), ['first', 'second']);
-      expect(inTheBox, ['second', 'second']);
-      expect(send.unsentText, isNull);
+      expect(send.unsentText, 'second');
     });
 
     test(

@@ -85,8 +85,10 @@ answers, then the usual lines follow ("Waiting for an answer on X…",
 - **A try that has not reached the device makes way for a new send to
   another device,** so that a text to the computer beside you is not
   held up by ten seconds of looking for a sleeping phone.
-- **A text waits like files do.** It stays in the **Send text** box
-  until it has arrived, as today.
+- **A text waits like files do.** While it is on its way or waits, the
+  **Send text** box is empty for the next text. A text that did not
+  arrive (time up, cancelled, connection lost) is back in the box, as
+  today; of several, the one typed last.
 - **Copies made for sending** (photos from an iPhone's library, a cloud
   document on Android, a text) are kept until their send is over.
 - **The sending device is kept awake while anything waits,** as it is
