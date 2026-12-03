@@ -227,6 +227,27 @@ abstract class Strings {
   String stoppedThere(String target, int sent, int total);
   String looking(String target);
   String waiting(String target);
+
+  // A send that waits for its device. [targets] are the names of the
+  // devices waited for, with commas between them.
+
+  /// "2 sends".
+  String sends(int count);
+
+  /// The device does not answer: its app is closed, or it sleeps.
+  String waitingFor(String targets);
+
+  /// The same, with a VPN on this device that may be why.
+  String waitingVpn(String targets);
+
+  /// The device answers, but is taking something else right now.
+  String waitingBusy(String targets);
+
+  /// What stands under those lines: how long the wait still lasts and,
+  /// with more than one, how many sends wait. "2 sends · about 9 min
+  /// left".
+  String waitingDetail(int count, Duration left) =>
+      count > 1 ? '${sends(count)} · ${timeLeft(left)}' : timeLeft(left);
   String sendingOf(int index, int total);
   String get sendingText;
   String get textTooLong;
@@ -524,6 +545,17 @@ class _En extends Strings {
   String looking(String target) => 'Looking for $target…';
   @override
   String waiting(String target) => 'Waiting for an answer on $target…';
+  @override
+  String sends(int count) => count == 1 ? '1 send' : '$count sends';
+  @override
+  String waitingFor(String targets) =>
+      'Waiting for $targets. Open File Syncer there.';
+  @override
+  String waitingVpn(String targets) =>
+      'Waiting for $targets. A VPN is on and may be in the way.';
+  @override
+  String waitingBusy(String targets) =>
+      'Waiting for $targets: busy right now.';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override
@@ -895,6 +927,17 @@ class _Ru extends Strings {
   String looking(String target) => 'Ищем $target…';
   @override
   String waiting(String target) => 'Ждём ответа на $target…';
+  @override
+  String sends(int count) =>
+      '$count ${_slavic(count, 'отправка', 'отправки', 'отправок')}';
+  @override
+  String waitingFor(String targets) =>
+      'Ждём $targets. Откройте там File Syncer.';
+  @override
+  String waitingVpn(String targets) =>
+      'Ждём $targets. Включён VPN: возможно, он мешает.';
+  @override
+  String waitingBusy(String targets) => 'Ждём $targets: сейчас занято.';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
@@ -1272,6 +1315,17 @@ class _Sr extends Strings {
   String looking(String target) => 'Tražim uređaj „$target“…';
   @override
   String waiting(String target) => 'Čeka se odgovor na uređaju „$target“…';
+  @override
+  String sends(int count) =>
+      '$count ${_slavic(count, 'slanje', 'slanja', 'slanja')}';
+  @override
+  String waitingFor(String targets) =>
+      'Čeka se $targets. Otvorite tamo File Syncer.';
+  @override
+  String waitingVpn(String targets) =>
+      'Čeka se $targets. VPN je uključen i možda smeta.';
+  @override
+  String waitingBusy(String targets) => 'Čeka se $targets: trenutno zauzeto.';
   @override
   String sendingOf(int index, int total) => 'Slanje: $index od $total…';
   @override

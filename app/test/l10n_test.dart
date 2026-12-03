@@ -438,6 +438,66 @@ void main() {
     });
   });
 
+  group('a send that waits for its device', () {
+    test('how many sends: one, a few, many', () {
+      expect(en.sends(1), '1 send');
+      expect(en.sends(2), '2 sends');
+      expect(ru.sends(1), '1 отправка');
+      expect(ru.sends(2), '2 отправки');
+      expect(ru.sends(5), '5 отправок');
+      expect(ru.sends(11), '11 отправок');
+      expect(ru.sends(21), '21 отправка');
+      expect(ru.sends(22), '22 отправки');
+      expect(sr.sends(1), '1 slanje');
+      expect(sr.sends(2), '2 slanja');
+      expect(sr.sends(5), '5 slanja');
+      expect(sr.sends(21), '21 slanje');
+    });
+
+    test('the line says whom it waits for and what to do', () {
+      expect(
+        en.waitingFor('iPad'),
+        'Waiting for iPad. Open File Syncer there.',
+      );
+      expect(
+        en.waitingFor('iPad, Pixel 8'),
+        'Waiting for iPad, Pixel 8. Open File Syncer there.',
+      );
+      expect(ru.waitingFor('iPad'), 'Ждём iPad. Откройте там File Syncer.');
+      expect(sr.waitingFor('iPad'), 'Čeka se iPad. Otvorite tamo File Syncer.');
+    });
+
+    test('with a VPN on it says so, and so when the device is busy', () {
+      expect(
+        en.waitingVpn('iPad'),
+        'Waiting for iPad. A VPN is on and may be in the way.',
+      );
+      expect(en.waitingBusy('iPad'), 'Waiting for iPad: busy right now.');
+      for (final s in [ru, sr]) {
+        expect(s.waitingVpn('iPad'), contains('VPN'));
+        expect(s.waitingVpn('iPad'), contains('iPad'));
+        expect(s.waitingBusy('iPad'), contains('iPad'));
+      }
+    });
+
+    test('the second line: the time, and how many sends when more than '
+        'one', () {
+      const ten = Duration(minutes: 10);
+      expect(en.waitingDetail(1, ten), 'about 10 min left');
+      expect(
+        en.waitingDetail(2, const Duration(minutes: 9, seconds: 10)),
+        '2 sends · about 10 min left',
+      );
+      expect(
+        en.waitingDetail(3, const Duration(seconds: 40)),
+        '3 sends · less than a minute left',
+      );
+      expect(en.waitingDetail(1, Duration.zero), 'less than a minute left');
+      expect(ru.waitingDetail(2, ten), '2 отправки · осталось около 10 мин');
+      expect(sr.waitingDetail(5, ten), '5 slanja · još oko 10 min');
+    });
+  });
+
   test('every language says that an empty search may mean another code', () {
     expect(en.noDevicesHelp, contains('codes match'));
     expect(ru.noDevicesHelp, contains('код'));
@@ -531,6 +591,10 @@ Map<String, String> phrases(Strings s) => {
   'stopped': s.stopped(3, 5),
   'looking': s.looking('X'),
   'waiting': s.waiting('X'),
+  'sends': s.sends(3),
+  'waitingFor': s.waitingFor('X'),
+  'waitingVpn': s.waitingVpn('X'),
+  'waitingBusy': s.waitingBusy('X'),
   'sendingOf': s.sendingOf(2, 5),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
