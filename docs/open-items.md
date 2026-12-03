@@ -1,8 +1,90 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-02. Remove an entry when it is done or checked; add one when you
+2026-12-03. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## A send that waits for its device: built, on no real device yet
+
+Built on 2026-12-03 on the branch `waiting-queue`, which is not merged
+and not installed anywhere. What it is: `docs/decisions.md`, "Sending and
+receiving"; how it works: `docs/how-it-works.md`, "A send that waits for
+its device".
+
+**Seen in the iPhone simulator** (iPhone 17, iOS 27.2; the other device
+was played on the Mac: the `receiver` package on its own port, announced
+with `dns-sd -R` under the sample code, and switched off and on by
+stopping and starting it):
+
+- With the played device off, **Send text**: "Looking for MacBook Pro…",
+  then "Waiting for MacBook Pro. Open File Syncer there." with "about 10
+  min left" and **Cancel**. A second text meanwhile (the box opened
+  empty): "2 sends · about 10 min left".
+- The played device switched on: both texts arrived about a second
+  later, in the order they were sent, and the line said "Text sent to
+  MacBook Pro."
+- **Cancel** beside the waiting line: "Text wasn’t sent. Open Send text
+  to try your draft again."; nothing arrived in the fifteen seconds after
+  the played device came back; the text was in the **Send text** box
+  again.
+- Two photos picked from the library waited (their copies were in
+  `Caches/picked` meanwhile), arrived when the played device came back
+  ("Sent 2 to MacBook Pro."), and the copies were gone afterwards.
+
+**Seen as pictures only** ("Look at a screen without a device"): the
+waiting line on a phone and in the Mac's window in the three languages,
+with one send, with two, with two devices and a VPN, with "busy", and on
+a 320-wide phone in Russian in the dark appearance.
+
+**Not seen by anyone:**
+
+- Any of it on a real device: a Mac that waits for a real phone or iPad
+  that sleeps and is then woken, which is what the owner asked for. How
+  long a real phone takes to answer after its app is opened is not
+  known; the simulator and the played device share one computer.
+- The ten minutes running out in a running app ("X wasn’t found…"
+  afterwards). Tests move a clock; nobody waited.
+- "Busy", a VPN, two devices waited for at once, and a send to another
+  device while one waits, outside tests.
+- A wait on Android, on Windows and in the Mac's window. They run the
+  same Dart code as the simulator did.
+- What a phone that waits does to its battery, and whether Android lets
+  an app in the background go on trying for ten minutes.
+- Tries every three seconds for ten minutes on a real network: each is a
+  search and one request to the device's last address. Nothing was
+  measured.
+
+**Known imperfect:**
+
+- **The queue is in memory.** Quitting the app, or iOS ending it, drops
+  what waits without a word. On an iPhone or iPad the tries stop while
+  the app is off the screen and go on when it is back; a send whose time
+  ran out meanwhile gets one more try and ends.
+- **A phone or tablet that waits keeps its screen on** for up to ten
+  minutes if the app stays on it, as during a transfer. The Mac is kept
+  from sleeping for as long.
+- **A transfer that breaks in the middle is not tried again.** Only "not
+  found" and "busy" wait.
+- **A device that answers and asks its user ("Ask me first") is not
+  waited for beyond the minute it has always had;** "No answer from X."
+  ends the send.
+- **After the device is back, the sends for it lock the three controls**
+  one after the other until all have gone, as any send in front does.
+- **There is one Cancel for everything that waits,** and no list of what
+  waits. With sends waiting for two devices, the time shown is that of
+  the one that runs out first.
+- **A file that arrives while sends wait is said while it arrives;**
+  afterwards the waiting line is back and "Last received: …" is not
+  shown until nothing waits. The notification still names it.
+- **While a problem is shown** (port taken, folder not writable), the
+  waiting line and its Cancel are not, as with a transfer.
+- **A file is read when its turn comes,** up to ten minutes after it was
+  picked. One that was deleted meanwhile counts as "could not be sent";
+  one that changed is sent as it is then.
+- **A waiting send keeps the name its device had when it was made.** A
+  device renamed meanwhile is waited for under the old name.
+- **Of several texts that did not arrive, only the one typed last is in
+  the Send text box;** the others are gone.
 
 ## The downloads: published, nobody has installed from them
 

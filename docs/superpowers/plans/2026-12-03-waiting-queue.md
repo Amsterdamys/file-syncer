@@ -1,6 +1,6 @@
 # A send that waits for the other device: implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A send that cannot reach its device waits up to 10 minutes and
 goes by itself when the device answers; sends made meanwhile queue up.
@@ -15,6 +15,12 @@ result.
 **Tech Stack:** Dart, Flutter (the app's own tests with `flutter_test`).
 
 **Spec:** `docs/superpowers/specs/2026-12-03-waiting-queue-design.md`
+
+> Carried out on 2026-12-03 in one session. Two things came out
+> otherwise than written here: a new send to a device that may be there
+> is the send in front from the moment it is made (the plan had it wait
+> for the loop), and the **Send text** box is empty while a text waits.
+> `docs/decisions.md` and `docs/open-items.md` say how it stands.
 
 ## Global Constraints
 
@@ -68,13 +74,13 @@ result.
   `timeLeft(left)` for one send, `'${sends(count)} · ${timeLeft(left)}'`
   for more.
 
-- [ ] Tests: the forms of `sends` in each language (1, 2, 5, 11, 21,
+- [x] Tests: the forms of `sends` in each language (1, 2, 5, 11, 21,
   22); the three lines in English; `waitingDetail(1, 10 min)` is "about
   10 min left", `waitingDetail(2, 9 min 10 s)` is "2 sends · about 10
   min left", under a minute "less than a minute left"; the new phrases
   are in `phrases()` so that "no phrase is left in English" covers them.
-- [ ] Run, see them fail; write the strings; run, see them pass.
-- [ ] Commit.
+- [x] Run, see them fail; write the strings; run, see them pass.
+- [x] Commit.
 
 ### Task 2: The queue
 
@@ -136,35 +142,35 @@ runs.
 behaviour, and `retryEvery: 1 ms`; `FakePeer` gets `away` and `busy`
 sets of device ids and answers as the device it is asked for):
 
-- [ ] not there → `waiting` (targets, count 1, left 10 min), `running`
+- [x] not there → `waiting` (targets, count 1, left 10 min), `running`
   false, `sending` null, awake `[true]`; device back → file arrives,
   "Sent 1 to Mac.", `waiting` null, awake `[true, false]`.
-- [ ] after the first try no "Looking for…" is shown again; when the
+- [x] after the first try no "Looking for…" is shown again; when the
   device is back the lines go on with "Sending 1 of 1…".
-- [ ] the clock past `until` → "Mac wasn’t found. …", not ok, the
+- [x] the clock past `until` → "Mac wasn’t found. …", not ok, the
   temporary file deleted, awake off; with a VPN on, the VPN line, and
   `waiting.vpn` before that.
-- [ ] busy → waits (`waiting.busy`), goes when free; time up → "Mac is
+- [x] busy → waits (`waiting.busy`), goes when free; time up → "Mac is
   busy. …".
-- [ ] two sends to one device → count 2, arrive in the order made.
-- [ ] a send to another device goes at once while one waits.
-- [ ] a quiet try held in its search makes way for a new send to
+- [x] two sends to one device → count 2, arrive in the order made.
+- [x] a send to another device goes at once while one waits.
+- [x] a quiet try held in its search makes way for a new send to
   another device; the first still arrives afterwards, once.
-- [ ] `cancelWaiting()` with files and a text waiting, one of them in a
+- [x] `cancelWaiting()` with files and a text waiting, one of them in a
   quiet try: both futures end, "Cancelled. Nothing was sent.", the text
   is still in `unsentText`, nothing arrives when the device is back.
-- [ ] `cancel()` on a travelling send leaves the waiting one.
-- [ ] a send whose time ran out while another travelled still gets its
+- [x] `cancel()` on a travelling send leaves the waiting one.
+- [x] a send whose time ran out while another travelled still gets its
   try and arrives.
-- [ ] two sends made five minutes apart: the first runs out, the second
+- [x] two sends made five minutes apart: the first runs out, the second
   still waits with its own time.
-- [ ] a text waits and leaves the **Send text** box when it arrived.
-- [ ] dispose with a send waiting: its future ends.
-- [ ] replace "a second send while one runs does nothing" by "a second
+- [x] a text waits and leaves the **Send text** box when it arrived.
+- [x] dispose with a send waiting: its future ends.
+- [x] replace "a second send while one runs does nothing" by "a second
   send while one runs goes after it".
-- [ ] `Waiting.line` and `.detail` in English for the three reasons.
+- [x] `Waiting.line` and `.detail` in English for the three reasons.
 
-- [ ] Run, see them fail for the right reason; write the code; run the
+- [x] Run, see them fail for the right reason; write the code; run the
   whole app suite; analyze; commit.
 
 ### Task 3: The status and the screens
@@ -183,12 +189,12 @@ sets of device ids and answers as the device it is asked for):
   `window_test.dart`, `fakes.dart` (`FakeSend.set(waiting: …)`,
   `cancelWaiting` recorded)
 
-- [ ] Tests: the order (problem, sending, receiving, waiting, last
+- [x] Tests: the order (problem, sending, receiving, waiting, last
   result); phone and computer show the line, the second line and
   Cancel, and Cancel calls `cancelWaiting`; **Send file**, **Send text**
   and **Send to** are usable while sends only wait; a 320-wide phone
   with two device names in Russian and Serbian does not overflow.
-- [ ] Run, fail, code, pass, whole suite, analyze, commit.
+- [x] Run, fail, code, pass, whole suite, analyze, commit.
 
 ### Task 4: Against the real receiver
 
@@ -196,25 +202,25 @@ sets of device ids and answers as the device it is asked for):
 - Test: `app/test/end_to_end_test.dart` (`sender()` gets `waitFor`,
   default `Duration.zero`, and `retryEvery`)
 
-- [ ] Test: the receiver is closed; a send waits; a receiver is started
+- [x] Test: the receiver is closed; a send waits; a receiver is started
   on the same port; the file arrives with its content, once, and the
   line is "Sent 1 to Mac.".
-- [ ] Run; commit.
+- [x] Run; commit.
 
 ### Task 5: The documents
 
-- [ ] `README.md` (How it works for you; the status table; What it
+- [x] `README.md` (How it works for you; the status table; What it
   doesn't do), `docs/decisions.md`, `docs/how-it-works.md`,
   `docs/open-items.md` (what nobody saw on real devices),
   `designs/README.md` (a status line that was not in the approved
   design), the test counts in `AGENTS.md`.
-- [ ] Commit.
+- [x] Commit.
 
 ### Task 6: The real app, and a second pair of eyes
 
-- [ ] Run the app (the Mac copy with a temporary home, or the
+- [x] Run the app (the Mac copy with a temporary home, or the
   simulator) and see the waiting line, its Cancel, and a send that
   arrives after the receiver comes up. Write down what was seen and
   what was not.
-- [ ] A fresh reviewer reads the branch; real findings are fixed with a
+- [x] A fresh reviewer reads the branch; real findings are fixed with a
   failing test first.

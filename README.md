@@ -289,13 +289,23 @@ People who want to send to each other use the same code.
   stay. A transfer that broke off starts that file again from the
   beginning. The Mac and the phone stay awake while files travel; closing
   the Mac's lid still stops it.
+- **A device that isn't answering.** If the device you send to is asleep,
+  or File Syncer isn't open there, the send waits for up to 10 minutes:
+  "Waiting for iPad. Open File Syncer there." Open the app on that device
+  and what waited goes by itself. Meanwhile you can send more: to the
+  same device (it goes after what already waits for it) or to another
+  one (it goes at once). **Cancel** beside the waiting line gives up
+  everything that waits. The waiting ends when you quit File Syncer on
+  the device that sends. A transfer that broke off in the middle is not
+  sent again by itself.
 - **Ask me first.** With this on, a device asks before it saves files. A
   text is never asked about, because it is only shown.
 - **A received text** is not saved and not copied by itself. The window
   offers **Copy**, **Save as file** (into the receiving folder) and
   **Close**. Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Send text** box the
-  next time you open it.
+  next time you open it. While a text waits for its device the box is
+  empty, for the next one.
 - **Languages.** English, Russian and Serbian (Latin script). The app
   follows the system's language; **Language** in the settings sets another
   one.
@@ -384,7 +394,8 @@ receives.
 - **It receives only while File Syncer is open on the screen.** iOS stops
   an app soon after it leaves the screen; there is no switch for that.
   While it is open and something is being sent or received, the screen
-  stays on.
+  stays on. What another device sends in the meantime waits there for up
+  to 10 minutes: open File Syncer on the iPad or iPhone and it arrives.
 - **Received files** are in the Files app under **On My iPad** (or **On My
   iPhone**) **› File Syncer**. The folder cannot be changed. **Save files
   to** in the settings opens the Files app where that folder is; the Files
@@ -410,13 +421,16 @@ something needs attention.
 
 | It says | What it means, and what to do |
 |---|---|
-| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same Wi-Fi, or X now has another code. |
+| `Waiting for X. Open File Syncer there.` and under it `about 9 min left` or `2 sends · about 9 min left` | X didn't answer. The send is tried again every few seconds for 10 minutes and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile. **Cancel** beside the line gives up everything that waits. |
+| `Waiting for X. A VPN is on and may be in the way.` | The same, with a VPN on this device that may be hiding X. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
+| `Waiting for X: busy right now.` | X is receiving from another device, or is asking its user about one. The send goes when X is free. |
+| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | X didn't answer for 10 minutes; nothing was sent. The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same Wi-Fi, or X now has another code. |
 | `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tap it and pick a device. |
 | `No devices found` (in the **Choose a device** list) | Nothing with your code answered on this Wi-Fi. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. |
 | `X wasn’t found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `Waiting for an answer on X…` | X is set to "Ask me first" and is showing its question. |
 | `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
-| `X is busy. Try again in a moment.` | X is receiving from another device right now. |
+| `X is busy. Try again in a moment.` | X was receiving from another device for all of the 10 minutes. |
 | `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
 | `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. |
 | `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
@@ -474,7 +488,9 @@ A device that isn't updated yet is not found by the updated ones.
   Syncer" in other apps.
 - **No sending over the internet** or between different networks.
 - **No resuming.** A file whose transfer broke off or was cancelled is
-  sent again from its start.
+  sent again from its start, and only when you send it again.
+- **What waits for a device is not kept** when File Syncer is quit on
+  the device that sends.
 - **No check for free space** before a file is received.
 - **No Bluetooth.**
 - **A phone's hotspot as the shared network** has not been tried.

@@ -400,6 +400,19 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   adding a row, run the window tests in Russian and Serbian.
 - **A text field with a length limit rejects typing when full,** also in a
   test: empty it first.
+- **`eventually(() => …)` returns at once when the condition holds for a
+  single microtask.** A test of the waiting queue polled for "two sends
+  wait" and passed on a state that was gone before the next line ran: a
+  new send was counted as waiting until its first try began. The test
+  was right to fail on the following line; the code now puts such a send
+  in front the moment it is made. When a poll passes and the next
+  `expect` sees something else, look for a state that should not have
+  existed.
+- **A wait that tests must be able to cut short needs two clocks.** In
+  `SendController` the time of a send comes from the injected `now`,
+  which a test moves by hand, and the pause between tries is a real
+  timer, which a test sets to a millisecond. One clock for both would
+  either make tests wait or let the loop spin.
 - **`.timeout(onTimeout: () => null)` on a `Future<Never>` throws a type
   error** and loses the original error. Wrap the call in an `async`
   function with the wanted return type.
@@ -649,6 +662,13 @@ tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=I have a code|t
 - **Starting the Mac app ends the announcement of a played device** (it
   removes every `dns-sd -R`): start the played device again afterwards,
   or the simulator finds nothing.
+- **To read the status line of a send, stop the Mac app too.** With the
+  port taken the simulated app shows "Port 8765 is in use" where the
+  status is, and a problem hides what a send says.
+- **A device that sleeps is played by stopping the played device** (its
+  `dns-sd -R` must end with it) and starting it again: the simulated app
+  then waits ("Waiting for MacBook Pro. Open File Syncer there.") and
+  sends by itself about a second after the played device is back.
 - **Files to send:** `xcrun simctl addmedia <id> <file>` puts a photo or
   video into the library (six sample photos are there already). A file
   for the Files app goes into the folder `File Provider Storage` under

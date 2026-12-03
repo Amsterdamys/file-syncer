@@ -30,8 +30,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, what is being sent and how far it is, the way to stop it, the unsent text. |
-| `send_runner.dart` (`SendRunner`) | One send from start to end: find the device, ask, wait, upload, finish, and say how it went. It reports how many bytes of all the files are through and can be stopped at every step. |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, the queue of what was sent and is not over yet, the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text. |
+| `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload, finish, and say how it went. It reports how many bytes of all the files are through and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. Used for both directions. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
@@ -311,6 +311,35 @@ older build still understands a newer one.
   counts as failed and the next one goes, and a file whose connection
   broke ends the send.
 
+### A send that waits for its device
+
+All of it happens on the sending device, in `SendController`; nothing
+new travels, and `SendRunner` does not know about it.
+
+- What the user sends goes into a queue: the files, the kind, the
+  device chosen at that moment, and the time until which it waits (ten
+  minutes from then).
+- One loop tries the sends, one at a time. A try is one `SendRunner.run`.
+- A try that ends "not found" or "busy" leaves its send in the queue.
+  The device is then *away*: it is tried again three seconds after each
+  try that failed, and those tries show nothing on the screen until the
+  device answers an offer. Any other end takes the send out of the queue
+  as before.
+- Of each device only the oldest send is tried, so sends to one device
+  arrive in the order they were made. Among devices, one that is not
+  known to be away comes first; a try that shows nothing is stopped to
+  make way for a new send to such a device, and its own send stays
+  queued.
+- When a try fails, every send for that device whose time is up ends
+  with what the try said ("wasn't found", with or without the VPN, or
+  "busy").
+- The send *in front* is the one the status line is about: a send on
+  its first try, or any send from the moment its device answered.
+  `running`, `sending`, `progress`, `cancel()` are about it. Everything
+  else in the queue is what `waiting` counts and `cancelWaiting()` ends.
+- The device is kept awake from the first send that enters the queue to
+  the last that leaves it.
+
 ### How far a transfer is
 
 Each device counts for itself; no numbers travel.
@@ -338,6 +367,7 @@ Each device counts for itself; no numbers travel.
 | Sender: looking for the device | 5 s |
 | Sender: no bytes moving during an upload | 10 s |
 | Sender: waiting for the user's answer | 60 s, checking every 1 s |
+| Sender: a device that does not answer or is busy | 10 min for each send, a try 3 s after the last one ended |
 | Receiver: an asked or declined request nobody checks on | 5 s |
 | Receiver: an accepted request with no traffic | 10 s |
 | Device list: one search | 3 s |

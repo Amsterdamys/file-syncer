@@ -122,6 +122,16 @@ MacBook Pro. Sent 1 of 3." The bar takes the colour of the status sign.
 this yet;** the app is ahead of them here. Nobody has approved this look:
 it was built to fit the existing status area.
 
+**While sends wait for their device (added in the app on 2026-12-03,
+after this design).** When the other device does not answer, the status
+area says "Waiting for iPad. Open File Syncer there." with the clock as
+its sign, on phones and computers, and under it one small line: "about 9
+min left", or "2 sends · about 9 min left" when more than one send
+waits. **Cancel** stands beside it as it does beside a transfer. There is
+no bar. **Send file**, **Send text** and **Send to** stay usable. The
+editable preview and its exported screens do not show this either; the
+owner approved it from a sketch in words, not from a picture.
+
 **Sending a text**
 
 1. Choose **Send text**, type or paste, then send.

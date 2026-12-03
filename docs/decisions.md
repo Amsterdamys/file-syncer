@@ -138,6 +138,62 @@ this page disagree, this page is newer.
     every file after it was tried and refused.
   - **The bar is drawn in the status area, not in a window of its own,**
     and was not in the approved design: see `designs/README.md`.
+- **Owner's rule (2026-12-03): a send waits for a device that does not
+  answer, and goes by itself when it does.** In the owner's words:
+  "sometimes the phones are sleeping and the apps are in the background
+  and they can't catch the incoming event … I would like to wait maybe
+  5-10 minutes, so it should be queue … Once I open my app on the other
+  devices, it sends it all automatically without manual resend." The
+  owner approved, as described to them: up to 10 minutes; a queue (more
+  can be sent meanwhile, to the same device in order, to another at
+  once); a waiting line with **Cancel** that drops everything that
+  waits; "wasn't found" as before when the time is up; nothing new on
+  the wire; the sending device kept awake; the queue not kept across a
+  restart; a transfer that broke in the middle not sent again by itself.
+  The design is `docs/superpowers/specs/2026-12-03-waiting-queue-design.md`.
+  Builder's calls:
+  - **The sending device asks again; the receiving one is not changed.**
+    A try is what a tap on Send was: look for the device, then ask it. So
+    only the sender needs the new version, and the published 1.0.0
+    receives from it. The other way (the waking device asks "anything
+    for me?") is a new request on the wire.
+  - **Three seconds between tries, ten minutes per send,** counted from
+    when the send was made. A send whose time is up still gets one try
+    when its turn comes, because a long transfer to another device may
+    have kept it from being tried at all.
+  - **"Busy" waits too,** not only "not found". Everything else ends the
+    send as before: declined, no answer to the question, "can't save",
+    a lost connection, Cancel.
+  - **One transfer at a time, as before,** and the three controls are
+    locked as before while a send is in front (it looks for its device
+    for the first time, is asked about, or travels). They are free while
+    sends only wait. A send made in a moment when they could not be
+    locked in time is queued, not dropped.
+  - **Only the first try of a send says "Looking for X…".** The tries
+    after it show nothing until the device answers; the waiting line
+    stays. A new send to a device that is being waited for joins the
+    waiting ones without a line of its own.
+  - **Once a device is back, the sends for it go one right after the
+    other,** each with its usual lines, in the order they were made.
+  - **A try that shows nothing makes way for a new send to another
+    device.** Otherwise a text to the computer on the desk would stand
+    behind up to ten seconds of looking for a sleeping phone.
+  - **Cancel acts on what the line is about:** the send in front, or
+    everything that waits. There is no list with a Cancel for each.
+  - **The waiting line names every device waited for** ("Waiting for
+    iPad, Pixel 8."), says so when a VPN is on on this device, and
+    says "busy right now" when that is why. Under it: the time of the
+    send that runs out first and, with more than one, how many sends.
+  - **In the status it stands after a running send and after files that
+    arrive, and before the last result.** A file that arrives meanwhile
+    is said while it arrives and in its notification; afterwards the
+    waiting line is back, because it carries the Cancel.
+  - **While a text waits, the Send text box is empty.** It used to hold
+    a text until it had arrived, which nobody could see while the box
+    was locked for the ten seconds of a send. A text that did not arrive
+    is back in the box as before; of several, the one typed last.
+  - **The queue is in memory.** On disk it would start sends by itself
+    long after they were made, with files that may have changed.
 - **Builder's call (2026-12-02): the Mac is kept awake while files
   travel,** with the system's own `caffeinate`, tied to the app so that
   it ends with it. It stops the Mac from sleeping because nobody touches
