@@ -17,10 +17,19 @@ String fileName(File file) {
 /// The way to stop a send that is under way: whoever holds it calls
 /// [cancel], and whoever does the work looks at [cancelled] or waits for
 /// [whenCancelled]. Once on, it stays on.
+///
+/// A signal made under another one is on as soon as that one is, and can
+/// be turned on by itself: for a part of the work that may have to stop
+/// while the rest goes on.
 class CancelSignal {
+  CancelSignal([this._above]) {
+    unawaited(_above?.whenCancelled.then((_) => cancel()));
+  }
+
+  final CancelSignal? _above;
   final _done = Completer<void>();
 
-  bool get cancelled => _done.isCompleted;
+  bool get cancelled => _done.isCompleted || (_above?.cancelled ?? false);
 
   /// Completes when the send is stopped; never when it isn't.
   Future<void> get whenCancelled => _done.future;
@@ -72,17 +81,22 @@ enum OfferState {
 /// A device's answer to a new request; [id] names the request from then
 /// on, [who] is the device that answered.
 class OfferReply {
-  const OfferReply(this.state, [this.id, this.who]);
+  const OfferReply(this.state, [this.id, this.who, this.atOnce = 1]);
 
   final OfferState state;
   final String? id;
 
   /// Never `null` in a reply that [PeerClient.offer] returns.
   final Peer? who;
+
+  /// How many files of the request the device takes at the same time:
+  /// from 1 to [kUploadsAtOnce]. A device from before it could say so
+  /// takes one.
+  final int atOnce;
 }
 
 /// Talks to the receiver on another device: asks before sending, then
-/// sends one file at a time.
+/// sends the files, each in a request of its own.
 class PeerClient {
   PeerClient({
     required this.token,
@@ -108,13 +122,20 @@ class PeerClient {
   /// may still be waiting in this device's send buffers (at most
   /// [kBuffered]). A sender can't see those buffers drain, so for the end of
   /// a file "nothing has moved" becomes a deadline that a working Wi-Fi
-  /// link always beats.
+  /// link always beats. With [sharing] files going at the same time, each
+  /// gets that part of the link, and that many times as long.
   static Duration answerDeadline(
     int bytes, [
     Duration stall = const Duration(seconds: 10),
+    int sharing = 1,
   ]) =>
       stall +
-      Duration(seconds: (bytes < kBuffered ? bytes : kBuffered) ~/ 50000);
+      Duration(
+        seconds:
+            (bytes < kBuffered ? bytes : kBuffered) ~/
+            50000 *
+            (sharing < 1 ? 1 : sharing),
+      );
 
   static const _states = {
     kStateAccepted: OfferState.accepted,
@@ -130,6 +151,12 @@ class PeerClient {
   /// all, of [kind], [from] this device; [to] names the device the request
   /// is meant for. `null` when no usable answer came within [timeout]:
   /// nothing there, nothing said, or something that isn't File Syncer.
+  ///
+  /// [files] is the list of the files, for the device to show. It goes
+  /// along when the request stays within [kMaxOfferBytes]. A device from
+  /// before requests listed their files ignores it in a short request
+  /// and refuses a long one with "400": it is then asked once more,
+  /// without the list.
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -137,29 +164,50 @@ class PeerClient {
     required OfferKind kind,
     required Peer from,
     String? to,
+    List<OfferFile> files = const [],
     Duration timeout = const Duration(seconds: 5),
   }) async {
-    final json = await _call(
-      'POST',
-      base.replace(pathSegments: [kOfferSegment]),
-      timeout,
-      body: utf8.encode(
-        jsonEncode({
-          kCountKey: count,
-          kBytesKey: bytes,
-          kKindKey: kind.name,
-          kFromKey: from.toJson(),
-          kToKey: ?to,
-        }),
-      ),
+    final url = base.replace(pathSegments: [kOfferSegment]);
+    List<int> body({required bool listed}) => utf8.encode(
+      jsonEncode({
+        kCountKey: count,
+        kBytesKey: bytes,
+        kKindKey: kind.name,
+        kFromKey: from.toJson(),
+        kToKey: ?to,
+        if (listed) kFilesKey: [for (final file in files) file.toJson()],
+      }),
     );
+    var request = files.isEmpty ? null : body(listed: true);
+    if (request != null && request.length > kMaxOfferBytes) request = null;
+    final listed = request != null;
+    var (status, json) = await _exchange(
+      'POST',
+      url,
+      timeout,
+      body: request ?? body(listed: false),
+    );
+    if (listed && status == HttpStatus.badRequest) {
+      (status, json) = await _exchange(
+        'POST',
+        url,
+        timeout,
+        body: body(listed: false),
+      );
+    }
     final state = _states[json?[kStateKey]];
     final id = json?[kIdKey];
     final who = Peer.fromJson(json?[kWhoKey]);
     if (who == null) return null;
+    final said = json?[kAtOnceKey];
+    final atOnce = said is int && said >= 1
+        ? (said > kUploadsAtOnce ? kUploadsAtOnce : said)
+        : 1;
     return switch (state) {
       OfferState.accepted || OfferState.asking =>
-        id is String && id.isNotEmpty ? OfferReply(state!, id, who) : null,
+        id is String && id.isNotEmpty
+            ? OfferReply(state!, id, who, atOnce)
+            : null,
       OfferState.declined ||
       OfferState.unavailable ||
       OfferState.busy ||
@@ -198,7 +246,17 @@ class PeerClient {
     Uri url,
     Duration timeout, {
     List<int> body = const [],
+  }) async => (await _exchange(method, url, timeout, body: body)).$2;
+
+  /// One small JSON exchange: the status of the answer, `null` when none
+  /// came, and the JSON object in a 200, `null` for anything else.
+  Future<(int?, Map<String, dynamic>?)> _exchange(
+    String method,
+    Uri url,
+    Duration timeout, {
+    List<int> body = const [],
   }) async {
+    int? status;
     try {
       return await () async {
         final request = await _client.openUrl(method, url);
@@ -209,19 +267,20 @@ class PeerClient {
         request.contentLength = body.length;
         request.add(body);
         final response = await request.close();
+        status = response.statusCode;
         final text = await _text(response);
-        if (response.statusCode != 200 || text == null) return null;
+        if (status != 200 || text == null) return (status, null);
         final json = jsonDecode(text);
-        return json is Map<String, dynamic> ? json : null;
+        return (status, json is Map<String, dynamic> ? json : null);
       }().timeout(timeout);
     } on SocketException {
-      return null;
+      return (status, null);
     } on HttpException {
-      return null;
+      return (status, null);
     } on TimeoutException {
-      return null;
+      return (status, null);
     } on FormatException {
-      return null;
+      return (status, null);
     }
   }
 
@@ -251,10 +310,16 @@ class PeerClient {
   /// [onProgress] hears how many bytes of the file the network has taken,
   /// after every piece. [cancel] stops the upload at once, also while the
   /// network takes nothing; the outcome is then `cancelled`.
+  ///
+  /// [index] is the file's place in the list of its request, which the
+  /// receiver is told. [sharing] is how many files of the request go at
+  /// the same time, this one among them: the answer may then take longer.
   Future<UploadOutcome> upload(
     Uri base,
     File file,
     String offerId, {
+    int? index,
+    int sharing = 1,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {
@@ -262,7 +327,16 @@ class PeerClient {
     if (stopped()) return UploadOutcome.cancelled;
     try {
       final length = await file.length();
-      return await _send(base, file, offerId, length, onProgress, cancel);
+      return await _send(
+        base,
+        file,
+        offerId,
+        length,
+        index,
+        sharing,
+        onProgress,
+        cancel,
+      );
     } on FileSystemException {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.failed;
     } on SocketException {
@@ -279,6 +353,8 @@ class PeerClient {
     File file,
     String offerId,
     int length,
+    int? index,
+    int sharing,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   ) async {
@@ -308,6 +384,7 @@ class PeerClient {
         ..set(HttpHeaders.authorizationHeader, 'Bearer ${token()}')
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
+      if (index != null) request.headers.set(kFileHeader, '$index');
       request.contentLength = length;
       var sent = 0;
       await for (final chunk in file.openRead()) {
@@ -319,7 +396,7 @@ class PeerClient {
         onProgress?.call(sent);
       }
       final response = await request.close().timeout(
-        answerDeadline(length, stallTimeout),
+        answerDeadline(length, stallTimeout, sharing),
       );
       final body = await _text(response).timeout(stallTimeout);
       return response.statusCode == 200 && body == kSavedBody

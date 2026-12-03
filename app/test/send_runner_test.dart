@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 const me = Peer(id: 'p1', name: 'Phone');
@@ -47,6 +48,9 @@ class FakeNet {
     return found;
   }
 
+  /// The list of files each request carried.
+  final listed = <List<OfferFile>>[];
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -54,10 +58,12 @@ class FakeNet {
     required OfferKind kind,
     required Peer from,
     String? to,
+    List<OfferFile> files = const [],
     Duration timeout = const Duration(seconds: 5),
   }) async {
     asked.add((kind, from, to));
     offerCalls.add((base, count, bytes, timeout));
+    listed.add(files);
     return offers[base];
   }
 
@@ -76,17 +82,57 @@ class FakeNet {
   /// A search that never ends, for a send that is stopped while looking.
   bool findHangs = false;
 
+  /// The place in the list each upload said it has, and with how many
+  /// others it was told it shares the Wi-Fi.
+  final places = <int?>[];
+  final shares = <int>[];
+
+  /// How many uploads are going right now, and the most there ever were.
+  int going = 0;
+  int most = 0;
+
+  /// An upload of a file with this name stays open until its completer
+  /// is completed, or the upload is stopped (it then ends `cancelled`).
+  final hold = <String, Completer<void>>{};
+
+  /// How the upload of a file with this name ends, whenever it is its
+  /// turn; without an entry [outcomes] says it, by the order of starting,
+  /// and past its end every upload is saved.
+  final outcomeOf = <String, UploadOutcome>{};
+
+  /// The names of the files whose upload is over, in that order.
+  final ended = <String>[];
+
   Future<UploadOutcome> upload(
     Uri base,
     File file,
     String id, {
+    int? index,
+    int sharing = 1,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {
-    uploads.add((base, fileName(file), id));
+    final n = _answered++;
+    final name = fileName(file);
+    uploads.add((base, name, id));
     signals.add(cancel);
-    await during[_answered]?.call(onProgress ?? (_) {});
-    return outcomes[_answered++];
+    places.add(index);
+    shares.add(sharing);
+    going++;
+    if (going > most) most = going;
+    try {
+      await during[n]?.call(onProgress ?? (_) {});
+      final held = hold[name];
+      if (held != null) {
+        await Future.any([held.future, ?cancel?.whenCancelled]);
+        if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
+      }
+      return outcomeOf[name] ??
+          (n < outcomes.length ? outcomes[n] : UploadOutcome.saved);
+    } finally {
+      going--;
+      ended.add(name);
+    }
   }
 }
 
@@ -479,6 +525,230 @@ void main() {
     });
   });
 
+  group('several files at the same time', () {
+    const takesThree = OfferReply(OfferState.accepted, 'r1', macPeer, 3);
+    const five = ['a', 'b', 'c', 'd', 'e'];
+
+    /// Lets everything that can happen without the test's doing happen.
+    Future<void> settle() => pumpEventQueue();
+
+    test('a device that takes three gets three, never more, and every '
+        'file once', () async {
+      final net = FakeNet(offers: {before: takesThree});
+      final names = [for (var i = 0; i < 7; i++) 'f$i'];
+      final result = await run(net, names);
+      expect(net.most, 3);
+      expect(net.uploads.map((u) => u.$2).toList()..sort(), names);
+      expect((result.end, result.sent, result.failed), (SendEnd.done, 7, 0));
+      expect(result.message(en), 'Sent 7 to Mac.');
+      expect(net.doneCalls, [(before, 'r1')]);
+      // Each says which file of the list it is, and that it shares.
+      expect(net.places, [0, 1, 2, 3, 4, 5, 6]);
+      expect(net.shares, everyElement(3));
+    });
+
+    test('the request lists the files as they will be sent: name and '
+        'size', () async {
+      final net = FakeNet(offers: {before: takesThree});
+      File('${tmp.path}/big').writeAsBytesSync(List.filled(10, 1));
+      await runnerFor(net).run(
+        [
+          File('${tmp.path}/big'),
+          ...files(['a']),
+        ],
+        kind: OfferKind.files,
+        target: target,
+      );
+      expect(
+        [for (final f in net.listed.single) (f.name, f.bytes)],
+        [('big', 10), ('a', 3)],
+      );
+      expect(net.offerCalls.single.$3, 13);
+    });
+
+    test('a device that says nothing about it (version 1.0.0) gets one '
+        'file at a time, in order', () async {
+      final net = FakeNet(offers: {before: yes});
+      final result = await run(net, five);
+      expect(net.most, 1);
+      expect(net.uploads.map((u) => u.$2), five);
+      expect(net.ended, five);
+      expect(net.shares, everyElement(1));
+      expect(result.sent, 5);
+    });
+
+    test('fewer files than it takes: no more uploads than files', () async {
+      final net = FakeNet(offers: {before: takesThree});
+      await run(net, ['a', 'b']);
+      expect(net.most, 2);
+      expect(net.uploads, hasLength(2));
+    });
+
+    test('a text goes alone, and lists nothing', () async {
+      final net = FakeNet(offers: {before: takesThree});
+      final result = await run(net, ['t.txt'], kind: OfferKind.text);
+      expect(result.ok, isTrue);
+      expect(net.listed.single, isEmpty);
+      expect(net.places, [null]);
+      expect(net.shares, [1]);
+    });
+
+    test('one of three does not go through: the others arrive', () async {
+      final net = FakeNet(
+        offers: {before: takesThree},
+        // Asked how the request stands, the device says it still does.
+        checks: [OfferState.accepted],
+      )..outcomeOf['b'] = failed;
+      final result = await run(net, five);
+      expect((result.end, result.sent, result.failed), (SendEnd.done, 4, 1));
+      expect(result.message(en), 'Sent 4 files. 1 file could not be sent.');
+      expect(net.uploads, hasLength(5));
+      expect(net.doneCalls, [(before, 'r1')]);
+    });
+
+    test('stopped here with three going: all three stop, nothing more '
+        'starts, the request is ended once', () async {
+      final cancel = CancelSignal();
+      final net = FakeNet(offers: {before: takesThree});
+      for (final name in five) {
+        net.hold[name] = Completer<void>();
+      }
+      final running = runnerFor(
+        net,
+      ).run(files(five), kind: OfferKind.files, target: target, cancel: cancel);
+      await settle();
+      expect(net.going, 3);
+      net.hold['a']!.complete();
+      await settle();
+      // One is through, and the fourth has taken its place.
+      expect(net.uploads.map((u) => u.$2), ['a', 'b', 'c', 'd']);
+      cancel.cancel();
+      final result = await running;
+      expect(
+        (result.end, result.sent, result.failed),
+        (SendEnd.cancelled, 1, 0),
+      );
+      expect(result.message(en), 'Cancelled. Sent 1 of 5.');
+      expect(net.uploads, hasLength(4));
+      expect(net.going, 0);
+      expect(net.doneCalls, [(before, 'r1')]);
+    });
+
+    test('stopped on the other device: what is going is stopped, nothing '
+        'more starts', () async {
+      final net = FakeNet(
+        offers: {before: takesThree},
+        checks: [OfferState.declined],
+      )..outcomeOf['a'] = failed;
+      net.hold['b'] = Completer<void>();
+      net.hold['c'] = Completer<void>();
+      final result = await run(net, five);
+      expect(result.end, SendEnd.cancelledThere);
+      expect((result.sent, result.failed), (0, 0));
+      expect(net.uploads, hasLength(3));
+      expect(net.going, 0);
+      expect(net.signals.every((signal) => signal!.cancelled), isTrue);
+      expect(net.doneCalls, [(before, 'r1')]);
+    });
+
+    test('the connection lost in one of them: the others stop too', () async {
+      final net = FakeNet(offers: {before: takesThree}, checks: [null])
+        ..outcomeOf['b'] = networkError;
+      net.hold['a'] = Completer<void>();
+      net.hold['c'] = Completer<void>();
+      final result = await run(net, five);
+      expect(result.end, SendEnd.connectionLost);
+      expect(net.uploads, hasLength(3));
+      expect(net.going, 0);
+      expect(net.doneCalls, [(before, 'r1')]);
+    });
+
+    test('each file is told: started, how far, through; one that failed; '
+        'one that was stopped with the send is back where it was', () async {
+      final cancel = CancelSignal();
+      final net =
+          FakeNet(offers: {before: takesThree}, checks: [OfferState.accepted])
+            ..outcomeOf['b'] = failed
+            ..during[0] = (say) {
+              say(1);
+              say(3);
+            };
+      net.hold['c'] = Completer<void>();
+      net.hold['d'] = Completer<void>();
+      final told = <(int, FileStage, int)>[];
+      final running = runnerFor(net).run(
+        files(['a', 'b', 'c', 'd']),
+        kind: OfferKind.files,
+        target: target,
+        cancel: cancel,
+        onFile: (index, stage, sent) => told.add((index, stage, sent)),
+      );
+      await settle();
+      cancel.cancel();
+      await running;
+      List<(FileStage, int)> of(int index) => [
+        for (final (i, stage, sent) in told)
+          if (i == index) (stage, sent),
+      ];
+      expect(of(0), [
+        (FileStage.going, 0),
+        (FileStage.going, 1),
+        (FileStage.going, 3),
+        (FileStage.done, 3),
+      ]);
+      expect(of(1), [(FileStage.going, 0), (FileStage.failed, 0)]);
+      expect(of(2), [(FileStage.going, 0), (FileStage.waiting, 0)]);
+      expect(of(3), [(FileStage.going, 0), (FileStage.waiting, 0)]);
+    });
+
+    test('the whole send counts what is through of every file that goes, '
+        'and names the first file that is not over', () async {
+      final net = FakeNet(offers: {before: takesThree})
+        ..during[0] = ((say) => say(2))
+        ..during[1] = ((say) => say(1));
+      for (final name in ['a', 'b', 'c', 'd']) {
+        net.hold[name] = Completer<void>();
+      }
+      final seen = <SendProgress>[];
+      final lines = <String>[];
+      final running = runnerFor(net).run(
+        files(['a', 'b', 'c', 'd']),
+        kind: OfferKind.files,
+        target: target,
+        onProgress: seen.add,
+        onStatus: lines.add,
+      );
+      await settle();
+      // Three started; two of them said how far they are.
+      expect((seen.last.index, seen.last.count), (1, 4));
+      expect((seen.last.sent, seen.last.bytes), (3, 12));
+      expect(lines.last, 'Sending 1 of 4…');
+
+      net.hold['b']!.complete();
+      await settle();
+      // One is over: "2 of 4", and the fourth has started.
+      expect(lines.last, 'Sending 2 of 4…');
+      expect(seen.last.index, 2);
+      expect(seen.last.sent, 3 + 2);
+
+      net.hold['a']!.complete();
+      await settle();
+      net.hold['c']!.complete();
+      await settle();
+      net.hold['d']!.complete();
+      final result = await running;
+      expect(result.sent, 4);
+      expect(lines.last, 'Sending 4 of 4…');
+      // It was said once each time it changed.
+      expect(lines.where((line) => line.startsWith('Sending')), [
+        'Sending 1 of 4…',
+        'Sending 2 of 4…',
+        'Sending 3 of 4…',
+        'Sending 4 of 4…',
+      ]);
+    });
+  });
+
   group('stopped on this device', () {
     Future<SendResult> runWith(
       FakeNet net,
@@ -507,8 +777,9 @@ void main() {
       expect(result.message(en), 'Cancelled. Sent 1 of 3.');
       expect(net.uploads, hasLength(2));
       expect(net.doneCalls, [(before, 'r1')]);
-      // The upload was handed the same signal, to stop in the middle.
-      expect(net.signals, everyElement(same(cancel)));
+      // Each upload was handed a signal that stops with the user's, to
+      // stop in the middle.
+      expect(net.signals.every((signal) => signal!.cancelled), isTrue);
     });
 
     test('between two files: the next one is not started', () async {
@@ -566,7 +837,8 @@ void main() {
         offer: FakeNet(offers: {before: asking}).offer,
         check: (_, _) async => OfferState.asking,
         done: (base, id) async => reached.add(base),
-        upload: (_, _, _, {onProgress, cancel}) async => saved,
+        upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
+            saved,
         askWait: const Duration(seconds: 30),
         pollEvery: const Duration(seconds: 10),
       );
@@ -597,11 +869,13 @@ void main() {
             required kind,
             required from,
             to,
+            files = const [],
             timeout = Duration.zero,
           }) => answer.future,
           check: (_, _) async => OfferState.asking,
           done: (base, id) async => taken.add(id),
-          upload: (_, _, _, {onProgress, cancel}) async => saved,
+          upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
+              saved,
         );
 
     test('while the request to send waits for the device\'s first answer: '

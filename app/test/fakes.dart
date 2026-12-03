@@ -501,6 +501,7 @@ Future<OfferReply?> _noOffer(
   required OfferKind kind,
   required Peer from,
   String? to,
+  List<OfferFile> files = const [],
   Duration timeout = Duration.zero,
 }) async => null;
 
@@ -518,7 +519,8 @@ class FakeSend extends SendController {
           offer: _noOffer,
           check: (_, _) async => null,
           done: (_, _) async {},
-          upload: (_, _, _, {onProgress, cancel}) async => UploadOutcome.failed,
+          upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
+              UploadOutcome.failed,
         ),
         tempDir: Directory.systemTemp,
       );

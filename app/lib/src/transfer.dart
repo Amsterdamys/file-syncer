@@ -1,5 +1,20 @@
 import 'l10n.dart';
 
+/// Where one file of a transfer stands.
+enum FileStage {
+  /// Not started, or stopped with its transfer before it was through.
+  waiting,
+
+  /// On its way.
+  going,
+
+  /// On the other device, whole.
+  done,
+
+  /// It did not go through, and the transfer went on without it.
+  failed,
+}
+
 /// How far a transfer of files is, for the screen: [done] of [total] bytes
 /// are through, and, once they can be told, how fast it goes ([speed], in
 /// bytes a second) and how long the rest will take ([left]).

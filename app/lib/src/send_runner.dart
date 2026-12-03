@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'l10n.dart';
 import 'peer_client.dart';
 import 'settings.dart';
+import 'transfer.dart';
 
 enum SendEnd {
   done,
@@ -23,8 +24,9 @@ enum SendEnd {
   cancelledThere,
 }
 
-/// How far a send of files is: file number [index] of [count] is going
-/// out, and [sent] of all the files' [bytes] are through.
+/// How far a send of files is: [sent] of all the files' [bytes] are
+/// through, and file number [index] of [count] is the first that is not
+/// over yet (several may be going at the same time).
 class SendProgress {
   const SendProgress({
     required this.index,
@@ -90,7 +92,8 @@ class SendResult {
 }
 
 /// One send to one device: find it, ask whether it takes the files, make
-/// sure the device that answers is the one that was chosen, send each file.
+/// sure the device that answers is the one that was chosen, send each file,
+/// as many at the same time as the device says it takes.
 ///
 /// How a device is found ([find]) and how it is talked to ([offer], [check],
 /// [done], [upload]) are handed in, so nothing here knows about Wi-Fi.
@@ -125,6 +128,7 @@ class SendRunner {
     required OfferKind kind,
     required Peer from,
     String? to,
+    List<OfferFile> files,
     Duration timeout,
   })
   offer;
@@ -134,6 +138,8 @@ class SendRunner {
     Uri base,
     File file,
     String id, {
+    int? index,
+    int sharing,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   })
@@ -157,7 +163,9 @@ class SendRunner {
   /// [onStatus] gets each line to show while the send is under way,
   /// [onReached] the address at which [target] itself answered, and
   /// [onProgress] how far the files are (not for a text, which is through
-  /// before anyone could look).
+  /// before anyone could look). [onFile] hears of each file by its place
+  /// in [files]: that it started, how many of its bytes are through, and
+  /// how it ended; one that was stopped with the send is `waiting` again.
   ///
   /// [cancel] stops the send wherever it stands: while it looks for the
   /// device, while the other device asks its user (the request is then
@@ -170,6 +178,7 @@ class SendRunner {
     void Function(String status)? onStatus,
     Future<void> Function(Uri address)? onReached,
     void Function(SendProgress progress)? onProgress,
+    void Function(int index, FileStage stage, int sent)? onFile,
     CancelSignal? cancel,
   }) async {
     final total = files.length;
@@ -237,6 +246,13 @@ class SendRunner {
       sizes.add(size);
       bytes += size;
     }
+    // A text is one upload that is shown, not saved: it has no list.
+    final listed = kind == OfferKind.text
+        ? const <OfferFile>[]
+        : [
+            for (var i = 0; i < total; i++)
+              OfferFile(fileName(files[i]), sizes[i]),
+          ];
 
     // The first answer from the chosen device decides. An answer from any
     // other device (the address may be someone else's by now) is no answer.
@@ -254,6 +270,7 @@ class SendRunner {
         kind: kind,
         from: me(),
         to: target.id,
+        files: listed,
         timeout: patience,
       );
       final answer = await unlessStopped(asked);
@@ -319,58 +336,119 @@ class SendRunner {
         return result(SendEnd.noAnswer);
     }
 
+    final shows = kind != OfferKind.text;
+    final atOnce = shows ? reply.atOnce : 1;
+    final at = base;
     var sent = 0;
     var failed = 0;
     // What is through of the files that went, and what all the files that
     // went or may still go come to: a file that failed is in neither.
     var through = 0;
     var toSend = bytes;
-    for (var i = 0; i < total; i++) {
-      if (stopped()) return stop(SendEnd.cancelled, sent: sent, failed: failed);
+    // The files that are going, each with how much of it is through.
+    final going = <int, int>{};
+    var next = 0;
+    // What ended the whole send, once something has.
+    SendEnd? ended;
+    // Stops every upload that is going: when the user stops the send, and
+    // when one upload shows that the send is over.
+    final halt = CancelSignal(cancel);
+    void end(SendEnd how) {
+      ended ??= how;
+      halt.cancel();
+    }
+
+    // The first file that is not over, for "Sending 2 of 5…".
+    int first() => sent + failed < total ? sent + failed + 1 : total;
+    int? said;
+    void say() {
+      final index = first();
+      if (index == said) return;
+      said = index;
       onStatus?.call(
-        kind == OfferKind.text
-            ? strings().sendingText
-            : strings().sendingOf(i + 1, total),
+        shows ? strings().sendingOf(index, total) : strings().sendingText,
       );
-      void say(int ofThisFile) => onProgress?.call(
+    }
+
+    void tell() {
+      if (!shows) return;
+      onProgress?.call(
         SendProgress(
-          index: i + 1,
+          index: first(),
           count: total,
-          sent: through + ofThisFile,
+          sent: through + going.values.fold(0, (all, one) => all + one),
           bytes: toSend,
         ),
       );
-      final shows = kind != OfferKind.text;
-      if (shows) say(0);
-      final outcome = await upload(
-        base,
-        files[i],
-        id,
-        onProgress: shows ? say : null,
-        cancel: cancel,
-      );
-      if (outcome == UploadOutcome.saved) {
-        sent++;
-        through += sizes[i];
-        continue;
-      }
-      if (outcome == UploadOutcome.cancelled) {
-        return stop(SendEnd.cancelled, sent: sent, failed: failed);
-      }
-      // The file did not go through. How the request stands there says
-      // why: "declined" is only said after "accepted" when the user of the
-      // other device stopped the transfer; "gone" means the request is
-      // over there, and no file after this one would be taken.
-      final there = await check(base, id);
-      if (there == OfferState.declined) {
-        return stop(SendEnd.cancelledThere, sent: sent, failed: failed);
-      }
-      if (there == OfferState.gone || outcome == UploadOutcome.networkError) {
-        return stop(SendEnd.connectionLost, sent: sent, failed: failed);
-      }
-      failed++;
-      toSend -= sizes[i];
     }
+
+    Future<void> worker() async {
+      while (ended == null && next < total) {
+        if (stopped()) return end(SendEnd.cancelled);
+        final i = next++;
+        say();
+        going[i] = 0;
+        if (shows) onFile?.call(i, FileStage.going, 0);
+        tell();
+        final outcome = await upload(
+          at,
+          files[i],
+          id,
+          index: shows ? i : null,
+          sharing: atOnce,
+          onProgress: shows
+              ? (ofThisFile) {
+                  if (!going.containsKey(i)) return;
+                  going[i] = ofThisFile;
+                  onFile?.call(i, FileStage.going, ofThisFile);
+                  tell();
+                }
+              : null,
+          cancel: halt,
+        );
+        going.remove(i);
+        if (outcome == UploadOutcome.saved) {
+          sent++;
+          through += sizes[i];
+          if (shows) onFile?.call(i, FileStage.done, sizes[i]);
+          // With others still going, the number moves on now; alone, it
+          // moves when the next file starts.
+          if (going.isNotEmpty) say();
+          continue;
+        }
+        if (ended != null || outcome == UploadOutcome.cancelled) {
+          // Stopped with the send: by the user, or by what another file
+          // found out.
+          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          return end(SendEnd.cancelled);
+        }
+        // The file did not go through. How the request stands there says
+        // why: "declined" is only said after "accepted" when the user of
+        // the other device stopped the transfer; "gone" means the request
+        // is over there, and no file after this one would be taken.
+        final there = await check(at, id);
+        if (ended != null) {
+          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          return;
+        }
+        if (there == OfferState.declined) {
+          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          return end(SendEnd.cancelledThere);
+        }
+        if (there == OfferState.gone || outcome == UploadOutcome.networkError) {
+          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          return end(SendEnd.connectionLost);
+        }
+        failed++;
+        toSend -= sizes[i];
+        if (shows) onFile?.call(i, FileStage.failed, 0);
+        if (going.isNotEmpty) say();
+      }
+    }
+
+    await Future.wait([for (var w = 0; w < atOnce && w < total; w++) worker()]);
+    final how = ended;
+    if (how != null) return stop(how, sent: sent, failed: failed);
     await done(base, id);
     return result(SendEnd.done, sent: sent, failed: failed);
   }

@@ -237,6 +237,72 @@ void main() {
         ? (dir.listSync().map((e) => e.uri.pathSegments.last).toList()..sort())
         : [];
 
+    test('seven files, three at a time: all arrive whole, the receiver '
+        'knows the list, and two of one name both arrive', () async {
+      final random = Random(7);
+      final asked = <Offer>[];
+      answer = (offer) {
+        asked.add(offer);
+        return true;
+      };
+      var arriving = 0;
+      var most = 0;
+      final rows = <int, String>{};
+      receiver.events.listen((event) {
+        switch (event) {
+          case FileArriving(:final received) when received == 0:
+            arriving++;
+            if (arriving > most) most = arriving;
+          case FileSaved(:final row, :final name):
+            arriving--;
+            rows[row] = name;
+          case FileDropped():
+            arriving--;
+          default:
+        }
+      });
+      final other = Directory('${src.path}/other')..createSync();
+      final picked = <PickedFile>[];
+      final sent = <List<int>>[];
+      for (var i = 0; i < 7; i++) {
+        // The last one has the name of the first, from another folder.
+        final file = i == 6
+            ? File('${other.path}/file-0.bin')
+            : File('${src.path}/file-$i.bin');
+        final bytes = List<int>.generate(
+          (i + 1) * 60 * 1024,
+          (_) => random.nextInt(256),
+        );
+        file.writeAsBytesSync(bytes);
+        picked.add(PickedFile(file));
+        sent.add(bytes);
+      }
+
+      final send = await sender();
+      await send.sendFiles(picked);
+
+      expect(send.lastSent!.$1, 'Sent 7 to Mac.');
+      expect(
+        [for (final f in asked.single.files) f.name],
+        [for (var i = 0; i < 6; i++) 'file-$i.bin', 'file-0.bin'],
+      );
+      expect(asked.single.files.last.bytes, 7 * 60 * 1024);
+      expect(names(dest), [
+        'file-0 (2).bin',
+        for (var i = 0; i < 6; i++) 'file-$i.bin',
+      ]);
+      // Each file is whole, under the name its row was saved with.
+      expect(rows.keys.toList()..sort(), [0, 1, 2, 3, 4, 5, 6]);
+      for (var i = 0; i < 7; i++) {
+        expect(
+          File('${dest.path}/${rows[i]}').readAsBytesSync(),
+          sent[i],
+          reason: 'file $i',
+        );
+      }
+      expect(most, kUploadsAtOnce);
+    });
+
     test('sent files arrive under free names; nothing is replaced', () async {
       dest.createSync();
       File('${dest.path}/a.txt').writeAsStringSync('already here');

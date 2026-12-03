@@ -78,6 +78,7 @@ class FakePeer {
     required OfferKind kind,
     required Peer from,
     String? to,
+    List<OfferFile> files = const [],
     Duration timeout = const Duration(seconds: 5),
   }) async {
     if (broken) throw StateError('boom');
@@ -110,6 +111,8 @@ class FakePeer {
     Uri base,
     File file,
     String id, {
+    int? index,
+    int sharing = 1,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {

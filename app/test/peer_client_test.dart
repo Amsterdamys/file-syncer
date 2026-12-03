@@ -331,6 +331,154 @@ void main() {
     });
   });
 
+  group('the files of a request', () {
+    const files = [OfferFile('a.jpg', 10), OfferFile('b.mp4', 20)];
+
+    Future<OfferReply?> ask(
+      Uri base, {
+      List<OfferFile> list = files,
+      int count = 2,
+      int bytes = 30,
+    }) => client.offer(
+      base,
+      count: count,
+      bytes: bytes,
+      kind: OfferKind.files,
+      from: me,
+      files: list,
+    );
+
+    /// A server that answers request number n (from 0) with `answers[n]`
+    /// and keeps what each request said.
+    Future<(Uri, List<Map<String, dynamic>>)> serve(
+      List<(int, Object)> answers,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final asked = <Map<String, dynamic>>[];
+      server.listen((req) async {
+        final body = await utf8.decoder.bind(req).join();
+        final (status, json) = answers[asked.length];
+        asked.add(jsonDecode(body) as Map<String, dynamic>);
+        req.response
+          ..statusCode = status
+          ..write(json is String ? json : jsonEncode(json));
+        await req.response.close();
+      });
+      return (Uri.parse('http://127.0.0.1:${server.port}'), asked);
+    }
+
+    const accepted = {'id': 'abc123', 'state': 'accepted', 'who': mac};
+
+    test('go along, in their order', () async {
+      reply({'id': 'abc123', 'state': 'accepted', 'atOnce': 3});
+      final r = await ask(stubBase());
+      expect(r!.state, OfferState.accepted);
+      expect(jsonDecode(utf8.decode(seen.body)), {
+        'count': 2,
+        'bytes': 30,
+        'kind': 'files',
+        'from': {'id': 'p1', 'name': 'Phone'},
+        'files': [
+          {'name': 'a.jpg', 'bytes': 10},
+          {'name': 'b.mp4', 'bytes': 20},
+        ],
+      });
+      expect(seen.requests, 1);
+    });
+
+    test('without a list the request is as it always was', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      await ask(stubBase(), list: const []);
+      expect(
+        (jsonDecode(utf8.decode(seen.body)) as Map).containsKey('files'),
+        isFalse,
+      );
+    });
+
+    test('a device from before lists (it answers a long request with '
+        '"400") is asked once more without the list', () async {
+      final (base, asked) = await serve([
+        (400, 'bad request'),
+        (200, accepted),
+      ]);
+      final r = await ask(base);
+      expect((r!.state, r.id), (OfferState.accepted, 'abc123'));
+      expect(asked, hasLength(2));
+      expect(asked[0].containsKey('files'), isTrue);
+      expect(asked[1], {
+        'count': 2,
+        'bytes': 30,
+        'kind': 'files',
+        'from': {'id': 'p1', 'name': 'Phone'},
+      });
+    });
+
+    test('a "400" to a request without a list is no answer, and is not '
+        'asked again', () async {
+      final (base, asked) = await serve([
+        (400, 'bad request'),
+        (200, accepted),
+      ]);
+      expect(await ask(base, list: const []), isNull);
+      expect(asked, hasLength(1));
+    });
+
+    test('anything else that is not an answer is not asked again', () async {
+      for (final status in [401, 404, 500]) {
+        final (base, asked) = await serve([(status, 'no'), (200, accepted)]);
+        expect(await ask(base), isNull, reason: '$status');
+        expect(asked, hasLength(1), reason: '$status');
+      }
+    });
+
+    test('a list that would make the request longer than 256 kB stays '
+        'at home', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      final many = [
+        for (var i = 0; i < 3000; i++) OfferFile('${'n' * 100}-$i.jpg', 1),
+      ];
+      final r = await ask(stubBase(), list: many, count: 3000, bytes: 3000);
+      expect(r!.state, OfferState.accepted);
+      expect(seen.requests, 1);
+      expect(seen.body.length, lessThan(1000));
+      expect(
+        (jsonDecode(utf8.decode(seen.body)) as Map).containsKey('files'),
+        isFalse,
+      );
+    });
+
+    test('a list of 2000 files goes along', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      final many = [
+        for (var i = 0; i < 2000; i++) OfferFile('holiday-photo-$i.jpeg', 1),
+      ];
+      await ask(stubBase(), list: many, count: 2000, bytes: 2000);
+      final body = jsonDecode(utf8.decode(seen.body)) as Map;
+      expect(body['files'], hasLength(2000));
+      expect(seen.body.length, lessThanOrEqualTo(kMaxOfferBytes));
+    });
+
+    test('the answer says how many files the device takes at once: a '
+        'whole number from 1, and never more than three', () async {
+      for (final (said, means) in <(Object?, int)>[
+        (null, 1),
+        (1, 1),
+        (2, 2),
+        (3, 3),
+        (50, 3),
+        (0, 1),
+        (-3, 1),
+        ('3', 1),
+        (2.5, 1),
+      ]) {
+        reply({'id': 'abc123', 'state': 'accepted', 'atOnce': ?said});
+        final r = await ask(stubBase());
+        expect(r!.atOnce, means, reason: '$said');
+      }
+    });
+  });
+
   group('check', () {
     test('returns the state', () async {
       for (final (text, state) in [
@@ -410,6 +558,20 @@ void main() {
         expect(seen.body, bytes);
       },
     );
+
+    test('it says which file of the list it is, when it is told', () async {
+      final file = makeFile('a.png', [1, 2, 3]);
+      await client.upload(stubBase(), file, 'abc123', index: 4);
+      expect(seen.headers['x-file'], '4');
+      await client.upload(stubBase(), file, 'abc123', index: 0);
+      expect(seen.headers['x-file'], '0');
+    });
+
+    test('and nothing about it when it is not', () async {
+      final file = makeFile('a.png', [1, 2, 3]);
+      await client.upload(stubBase(), file, 'abc123');
+      expect(seen.headers.containsKey('x-file'), isFalse);
+    });
 
     test('401 → failed', () async {
       reply('unauthorized', status: 401);
@@ -499,6 +661,24 @@ void main() {
         expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
       },
     );
+
+    test('with three files sharing the Wi-Fi, what is still in the '
+        'buffers of one takes three times as long', () {
+      const stall = Duration(seconds: 10);
+      expect(PeerClient.answerDeadline(0, stall, 3), stall);
+      expect(
+        PeerClient.answerDeadline(50 * 1000, stall, 3),
+        const Duration(seconds: 13),
+      );
+      expect(
+        PeerClient.answerDeadline(4 * 1000 * 1000, stall, 3),
+        const Duration(seconds: 250),
+      );
+      expect(
+        PeerClient.answerDeadline(4 * 1000 * 1000, stall, 1),
+        PeerClient.answerDeadline(4 * 1000 * 1000, stall),
+      );
+    });
 
     test('the wait for the answer grows with the file, up to 4 MB', () {
       expect(PeerClient.answerDeadline(0), const Duration(seconds: 10));
@@ -761,6 +941,42 @@ void main() {
         await pumpEventQueue();
       },
     );
+  });
+
+  group('a signal to stop', () {
+    test('is on once it is turned on, and stays on', () async {
+      final signal = CancelSignal();
+      var heard = false;
+      unawaited(signal.whenCancelled.then((_) => heard = true));
+      expect(signal.cancelled, isFalse);
+      signal.cancel();
+      signal.cancel();
+      expect(signal.cancelled, isTrue);
+      await pumpEventQueue();
+      expect(heard, isTrue);
+    });
+
+    test('one made under another is on at once when that one is, and '
+        'whoever waits for it hears', () async {
+      final above = CancelSignal();
+      final part = CancelSignal(above);
+      var heard = false;
+      unawaited(part.whenCancelled.then((_) => heard = true));
+      expect(part.cancelled, isFalse);
+      above.cancel();
+      expect(part.cancelled, isTrue);
+      await pumpEventQueue();
+      expect(heard, isTrue);
+    });
+
+    test('turned on by itself, it leaves the one above alone', () async {
+      final above = CancelSignal();
+      final part = CancelSignal(above);
+      part.cancel();
+      await pumpEventQueue();
+      expect(part.cancelled, isTrue);
+      expect(above.cancelled, isFalse);
+    });
   });
 
   group('fileName', () {
