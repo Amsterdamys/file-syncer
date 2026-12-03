@@ -63,14 +63,130 @@ class Waiting {
   String detail(Strings s) => s.waitingDetail(count, left);
 }
 
+/// Where the send that a popup shows stands.
+enum SendPhase {
+  /// The files are chosen and listed; nothing is sent until the user
+  /// says so.
+  choosing,
+
+  /// It is the send in front: looking for its device, asked about there,
+  /// or travelling.
+  underWay,
+
+  /// It waits: for its device, or behind a send that travels.
+  waiting,
+
+  /// It is over.
+  over,
+}
+
+/// One file of a send, as a popup shows it.
+class SendFile {
+  const SendFile({
+    required this.name,
+    required this.bytes,
+    this.stage = FileStage.waiting,
+    this.sent = 0,
+    this.progress,
+  });
+
+  final String name;
+  final int bytes;
+  final FileStage stage;
+
+  /// How many of its bytes are through.
+  final int sent;
+
+  /// While it is going: how far, how fast and for how long still.
+  final Transfer? progress;
+}
+
+/// What the popup of a send shows: the list of chosen files before they
+/// are sent, or one send from then on.
+class SendView {
+  const SendView({
+    required this.target,
+    required this.files,
+    required this.phase,
+    this.line,
+    this.detail,
+    this.ok = false,
+  });
+
+  /// The name of the device the files are for.
+  final String target;
+  final List<SendFile> files;
+  final SendPhase phase;
+
+  /// What it says above the files: the line the status has for this
+  /// send. Nothing while the files are only chosen.
+  final String Function(Strings s)? line;
+
+  /// What stands under that line while the send waits for its device.
+  final String Function(Strings s)? detail;
+
+  /// Once it is over: whether everything went.
+  final bool ok;
+
+  /// All the files together.
+  int get bytes => files.fold(0, (all, file) => all + file.bytes);
+}
+
+/// One file of a send, while the send exists.
+class _Row {
+  _Row(this.name, this.bytes);
+
+  final String name;
+  final int bytes;
+  FileStage stage = FileStage.waiting;
+  int sent = 0;
+  Pace pace = Pace();
+  Transfer? progress;
+
+  /// As before the first try.
+  void reset() {
+    stage = FileStage.waiting;
+    sent = 0;
+    pace = Pace();
+    progress = null;
+  }
+
+  SendFile get view => SendFile(
+    name: name,
+    bytes: bytes,
+    stage: stage,
+    sent: sent,
+    progress: progress,
+  );
+}
+
+/// The files the user chose and has not sent yet.
+class _Draft {
+  _Draft(this.target, this.files, this.sizes);
+
+  final SavedDevice target;
+  final List<PickedFile> files;
+  final List<int> sizes;
+}
+
 /// One thing the user sent: these files (or the one file a text travels
 /// as), to the device that was chosen at that moment.
 class _Send {
-  _Send(this.files, this.kind, this.target, this.made, this.until);
+  _Send(this.files, this.kind, this.target, this.made, this.until, this.rows);
 
   final List<File> files;
   final OfferKind kind;
   final SavedDevice target;
+
+  /// Its files, for a popup; none for a text.
+  final List<_Row> rows;
+
+  /// Once it is over: how it went, in words, and whether all of it went.
+  bool ended = false;
+  String Function(Strings s) message = _nothing;
+  bool ok = false;
+
+  static String _nothing(Strings s) => '';
 
   /// When the user sent it.
   final DateTime made;
@@ -107,6 +223,7 @@ class SendController extends ChangeNotifier {
     this.progressEvery = const Duration(milliseconds: 200),
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
+    this.closeAfter = const Duration(seconds: 2),
   });
 
   /// Holds the settings, the chosen device among them.
@@ -136,6 +253,10 @@ class SendController extends ChangeNotifier {
 
   /// The pause after a try that did not reach its device, before the next.
   final Duration retryEvery;
+
+  /// How long the popup of a send that went well stays before it closes
+  /// by itself.
+  final Duration closeAfter;
 
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
@@ -180,6 +301,18 @@ class SendController extends ChangeNotifier {
   Completer<void>? _wake;
   bool _working = false;
   bool _awake = false;
+
+  /// The files that are chosen and not sent yet: the list a popup shows
+  /// before anything else it could show.
+  _Draft? _draft;
+
+  /// The send a popup shows, and the one that gets it when that one is
+  /// closed: a send whose device answered while something else was shown.
+  _Send? _shown;
+  _Send? _toShow;
+
+  /// Closes the popup of a send that went well.
+  Timer? _closing;
 
   /// The devices the last search found, by name, without this one.
   List<FoundDevice> get devices => _devices;
@@ -266,6 +399,236 @@ class SendController extends ChangeNotifier {
     _wakeUp();
   }
 
+  /// What the popup of a send shows, or `null` when there is none: the
+  /// list of the files that were chosen, until they are sent or given
+  /// up; after that the send they became, until it is closed, or over
+  /// with everything through.
+  ///
+  /// A popup that was closed opens again by itself only when a send that
+  /// waited reaches its device; and by [showCurrent].
+  SendView? get shown {
+    final draft = _draft;
+    if (draft != null) {
+      return SendView(
+        target: draft.target.name,
+        files: [
+          for (final (i, picked) in draft.files.indexed)
+            SendFile(name: fileName(picked.file), bytes: draft.sizes[i]),
+        ],
+        phase: SendPhase.choosing,
+      );
+    }
+    final send = _shown;
+    if (send == null) return null;
+    final name = send.target.name;
+    final files = [for (final row in send.rows) row.view];
+    if (send.ended) {
+      return SendView(
+        target: name,
+        files: files,
+        phase: SendPhase.over,
+        line: send.message,
+        ok: send.ok,
+      );
+    }
+    if (send == _front) {
+      final line = _sending ?? '';
+      return SendView(
+        target: name,
+        files: files,
+        phase: SendPhase.underWay,
+        line: (_) => line,
+      );
+    }
+    final away = _away[send.target.id];
+    if (away == null && (_front != null || _trying != null)) {
+      // Its device is not known to be away: it stands behind the send
+      // that travels.
+      return SendView(
+        target: name,
+        files: files,
+        phase: SendPhase.waiting,
+        line: (s) => s.afterTransfer,
+      );
+    }
+    final left = send.until.difference(now());
+    final waiting = Waiting(
+      targets: [name],
+      count: 1,
+      left: left.isNegative ? Duration.zero : left,
+      busy: [if (away?.end == SendEnd.busy) name],
+      vpn: away?.vpn ?? false,
+    );
+    return SendView(
+      target: name,
+      files: files,
+      phase: SendPhase.waiting,
+      line: waiting.line,
+      detail: waiting.detail,
+    );
+  }
+
+  /// Lists [picked] for the device that is chosen, for the user to look
+  /// at: nothing is sent before [sendPrepared]. A list that is already
+  /// shown gives way to this one.
+  Future<void> prepare(List<PickedFile> picked) async {
+    if (picked.isEmpty) return;
+    final chosen = target;
+    if (chosen == null || _disposed) {
+      _deleteCopies(picked);
+      if (!_disposed) _noTarget();
+      return;
+    }
+    final sizes = <int>[];
+    for (final file in picked) {
+      try {
+        sizes.add(await file.file.length());
+      } on FileSystemException {
+        // Gone since it was picked: it will not go, and says so then.
+        sizes.add(0);
+      }
+    }
+    if (_disposed) return _deleteCopies(picked);
+    final old = _draft;
+    if (old != null) _deleteCopies(old.files);
+    _draft = _Draft(chosen, [...picked], sizes);
+    _changed();
+  }
+
+  /// Takes the file at [index] out of the list: it is not sent. With the
+  /// last file gone the list is given up.
+  void leaveOut(int index) {
+    final draft = _draft;
+    if (draft == null || index < 0 || index >= draft.files.length) return;
+    _deleteCopies([draft.files.removeAt(index)]);
+    draft.sizes.removeAt(index);
+    if (draft.files.isEmpty) return closeShown();
+    _changed();
+  }
+
+  /// Sends the files of the list, and returns when that send is over.
+  /// The popup goes on with it. Nothing without a list.
+  Future<void> sendPrepared() async {
+    final draft = _draft;
+    if (draft == null) return;
+    _draft = null;
+    final files = draft.files;
+    try {
+      final send = _enqueue(
+        [for (final picked in files) picked.file],
+        OfferKind.files,
+        sizes: draft.sizes,
+      );
+      if (send == null) {
+        _changed();
+        return;
+      }
+      // A send that had the popup under the list and is still under way
+      // gets it back after this one.
+      final under = _shown;
+      if (under != null && !under.ended) _toShow = under;
+      _closing?.cancel();
+      _shown = send;
+      _changed();
+      await send.over.future;
+    } finally {
+      for (final picked in files.where((f) => f.temporary)) {
+        try {
+          await picked.file.delete();
+        } on FileSystemException {
+          // Already gone.
+        }
+      }
+    }
+  }
+
+  /// Closes the popup. A list of chosen files is given up with it:
+  /// nothing of it is sent. A send goes on, and waits on, without it.
+  void closeShown() {
+    final draft = _draft;
+    if (draft != null) {
+      _draft = null;
+      _deleteCopies(draft.files);
+      // What stood under the list and went well meanwhile has nothing
+      // left to say.
+      final under = _shown;
+      if (under != null && under.ended && under.ok) {
+        _closing?.cancel();
+        _shown = null;
+      }
+    } else if (_shown != null) {
+      _closing?.cancel();
+      _shown = null;
+    } else {
+      return;
+    }
+    _showNext();
+    _changed();
+  }
+
+  /// Ends the send the popup shows, wherever it stands, and no other.
+  /// On a list of chosen files it is [closeShown].
+  void stopShown() {
+    if (_draft != null) return closeShown();
+    final send = _shown;
+    if (send == null || send.ended) return;
+    if (send == _front) return cancel();
+    // It waits. A try that shows nothing may be under way for it: that is
+    // stopped, and finds its send gone when it comes back.
+    if (_trying == send) _cancel?.cancel();
+    _finish(send, _resultOf(send, SendEnd.cancelled));
+    _wakeUp();
+  }
+
+  /// Opens the popup for the send in front, or else for the oldest that
+  /// waits. Nothing for a text, which has no popup, and nothing while a
+  /// list of chosen files is shown.
+  void showCurrent() {
+    if (_draft != null) return;
+    final front = _front;
+    final _Send? send = front != null && front.kind == OfferKind.files
+        ? front
+        : _queue
+              .where((s) => s != front && s.kind == OfferKind.files)
+              .firstOrNull;
+    if (send == null || send == _shown) return;
+    _closing?.cancel();
+    _shown = send;
+    if (_toShow == send) _toShow = null;
+    _changed();
+  }
+
+  /// A send that waited has reached its device: its popup opens, or
+  /// waits its turn behind what is shown and not dealt with.
+  void _reopen(_Send send) {
+    if (send.kind != OfferKind.files || send == _shown) return;
+    if (_shown == null) {
+      _shown = send;
+    } else {
+      _toShow = send;
+    }
+  }
+
+  /// With nothing shown, the send that waited for the popup gets it, if
+  /// it is still under way.
+  void _showNext() {
+    final next = _toShow;
+    if (_shown != null) return;
+    _toShow = null;
+    if (next != null && !next.ended && _queue.contains(next)) _shown = next;
+  }
+
+  /// Deletes those of [files] that are copies made only for sending.
+  static void _deleteCopies(List<PickedFile> files) {
+    for (final picked in files.where((f) => f.temporary)) {
+      try {
+        picked.file.deleteSync();
+      } on FileSystemException {
+        // Already gone.
+      }
+    }
+  }
+
   /// How the last send ended, and when.
   (String, DateTime)? get lastSent => switch (_lastSent) {
     (final line, final at) => (line(app.strings), at),
@@ -294,6 +657,12 @@ class SendController extends ChangeNotifier {
       if (!send.over.isCompleted) send.over.complete(null);
     }
     _queue.clear();
+    _closing?.cancel();
+    final draft = _draft;
+    _draft = null;
+    if (draft != null) _deleteCopies(draft.files);
+    _shown = null;
+    _toShow = null;
     _letSleep();
     _wakeUp();
     super.dispose();
@@ -431,13 +800,19 @@ class SendController extends ChangeNotifier {
 
   /// Puts [files] into the queue for the chosen device and returns how
   /// that send went, once it is over.
-  Future<SendResult?> _send(List<File> files, OfferKind kind) {
+  Future<SendResult?> _send(List<File> files, OfferKind kind) =>
+      _enqueue(files, kind)?.over.future ?? Future.value(null);
+
+  /// Puts [files] into the queue for the chosen device; `null` when no
+  /// device is chosen (which is then said) or the app is closing.
+  /// [sizes] are the files' sizes when they are known already.
+  _Send? _enqueue(List<File> files, OfferKind kind, {List<int>? sizes}) {
     final chosen = target;
     if (chosen == null) {
       _noTarget();
-      return Future.value(null);
+      return null;
     }
-    if (_disposed) return Future.value(null);
+    if (_disposed) return null;
     final id = chosen.id;
     // Nothing waits for this device and nothing says it is away: it may
     // be right here, and its send must not stand behind a try for a
@@ -452,7 +827,11 @@ class SendController extends ChangeNotifier {
     for (final other in _queue) {
       if (other.target.id == id) other.until = until;
     }
-    final send = _Send(files, kind, chosen, made, until);
+    final send = _Send(files, kind, chosen, made, until, [
+      if (kind == OfferKind.files)
+        for (final (i, file) in files.indexed)
+          _Row(fileName(file), sizes?[i] ?? _sizeNow(file)),
+    ]);
     _queue.add(send);
     if (!_awake) {
       _awake = true;
@@ -471,7 +850,16 @@ class SendController extends ChangeNotifier {
     _wakeUp();
     unawaited(_work());
     _changed();
-    return send.over.future;
+    return send;
+  }
+
+  static int _sizeNow(File file) {
+    try {
+      return file.lengthSync();
+    } on FileSystemException {
+      // Gone since it was picked: it will not go, and says so then.
+      return 0;
+    }
   }
 
   /// Tries the sends of the queue, one at a time, until it is empty.
@@ -527,6 +915,9 @@ class SendController extends ChangeNotifier {
     _trying = send;
     final pace = Pace();
     var reached = false;
+    for (final row in send.rows) {
+      row.reset();
+    }
     void show(String line) {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
@@ -548,8 +939,26 @@ class SendController extends ChangeNotifier {
             if (!reached) return;
             // It answered: it is no longer away, whatever comes of this.
             _away.remove(id);
+            _reopen(send);
           }
           show(status);
+        },
+        onFile: (index, stage, sent) {
+          if (index < 0 || index >= send.rows.length) return;
+          final row = send.rows[index];
+          final moved = row.stage != stage;
+          row
+            ..stage = stage
+            ..sent = sent;
+          if (stage == FileStage.going) {
+            row.pace.at(sent, now());
+            row.progress = row.pace.transfer(done: sent, total: row.bytes);
+          } else {
+            row.progress = null;
+          }
+          // How far a file is, is drawn with the whole send, which is
+          // told right after this; where it stands, at once.
+          if (moved) _changed();
         },
         onProgress: (progress) {
           if (_front != send) return;
@@ -660,8 +1069,27 @@ class SendController extends ChangeNotifier {
       _away.remove(id);
       _resting.remove(id)?.cancel();
     }
-    _lastSent = (result?.message ?? (s) => s.wentWrong, now());
-    _lastSentOk = result?.ok ?? false;
+    final message = result?.message ?? (s) => s.wentWrong;
+    send
+      ..ended = true
+      ..message = message
+      ..ok = result?.ok ?? false;
+    for (final row in send.rows) {
+      row.progress = null;
+    }
+    if (_toShow == send) _toShow = null;
+    if (_shown == send && send.ok) {
+      // Everything went: nothing to deal with, so it goes by itself.
+      _closing?.cancel();
+      _closing = Timer(closeAfter, () {
+        if (_shown != send) return;
+        _shown = null;
+        _showNext();
+        _changed();
+      });
+    }
+    _lastSent = (message, now());
+    _lastSentOk = send.ok;
     if (_queue.isEmpty) _letSleep();
     _changed();
     if (!send.over.isCompleted) send.over.complete(result);
