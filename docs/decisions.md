@@ -247,11 +247,15 @@ this page disagree, this page is newer.
     has its own button (**Stop sending**, **Stop**). A tap on the status
     line brings the popup back while the line is about that send or
     arrival.
-  - **It opens by itself once: when a send that waited reaches its
-    device.** Not when a queued send's turn comes, not at each try. It
-    does not push aside a list that is open, or the popup of a send
-    that did not go; that send gets the popup when the other is closed,
-    if it is still under way.
+  - **It opens by itself once for each send: when a send that waited
+    for a device that did not answer reaches it.** Not when a send that
+    only stood behind a travelling one gets its turn, not at each try.
+    Every send that waited gets it, one after the other, as it goes.
+    It does not push aside a list that is open, or the popup of a send
+    that did not go; what wants the popup then gets it in turn when
+    that one is closed, if it is still under way. (First built with
+    room for one such send: the independent review showed the second
+    of two sends to a sleeping device going without a popup.)
   - **All gone well: it closes by itself after two seconds.** Anything
     else stays until **Close**: what did not go must be read.
   - **Send in the list is never locked.** A list sent while another
@@ -276,7 +280,34 @@ this page disagree, this page is newer.
   - **The buttons of the question keep their words, Decline and Save.**
     The sketch shown to the owner said "Accept".
   - **One popup of each kind.** A new arrival takes the place of one
-    that stayed on the screen; an arrival's popup lies over a send's.
+    that stayed on the screen. When both are on the screen, the one
+    that opened last lies on top; a tap on the status line opens both
+    when both were put away, the arrival's on top.
+  - **Buttons that have just appeared wait 0.6 seconds before they
+    act** (`kPopupSettle`): **Close** and **Stop sending** after
+    **Send**, and every button of a popup that opened by itself. On a
+    phone **Stop sending** stands where **Send** stood, and a second
+    tap on Send ended the send with "Cancelled. Nothing was sent."
+    (found by the independent review). The buttons look as always;
+    only the tap is not taken.
+  - **The list turns into the send in place.** The controller shows
+    the send before it tells anyone that the list is gone, so the
+    popup is never taken away and put up again.
+  - **A list goes to the device it names,** also if the chosen device
+    changed while it was open.
+  - **An arrival that is cut off by leaving the app** (an iPhone or
+    iPad, a phone with background receiving off) **keeps its popup:**
+    over, with how many files were saved, there when the app is opened
+    again.
+  - **Two files that arrive at once never share a half file.** The
+    receiver makes each half file itself and only if the disk has none
+    of that name, so the disk decides what "the same name" is
+    (`Photo.jpg` and `photo.jpg`, an accent written in two ways). With
+    one file at a time the first was in place before the second asked
+    for a name; with three at once two such files were written into
+    one, and one of them ended with the other's content while being
+    reported as sent (found by the independent review, the one defect
+    of this feature that could lose data).
 - **Builder's call (2026-12-02): the Mac is kept awake while files
   travel,** with the system's own `caffeinate`, tied to the app so that
   it ends with it. It stops the Mac from sleeping because nobody touches

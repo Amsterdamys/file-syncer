@@ -312,6 +312,17 @@ one panel closing and the next opening between them. The popup is made
 when the first byte of a file arrives, not when the request does: a
 request that is given up before that never leaves a popup behind.
 
+## After the independent review
+
+Changed on 2026-12-03 after a reviewer who had not built it read the
+branch (`docs/open-items.md`, "Independent review", has the list):
+buttons that have just appeared wait 0.6 seconds; every send that
+waited for a device gets its popup, in turn; a list goes to the device
+it names; an arrival cut off by leaving the app keeps its popup; the
+tap on the status line opens whatever was put away. Where both popups
+are open, the one that opened last lies on top; the sections above
+still say the arrival's.
+
 ## Left to the builder
 
 The exact look within the approved design language (the popups are

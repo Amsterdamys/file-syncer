@@ -305,5 +305,5 @@ void closeArrival();  void showArrival();   // Stop is cancelReceiving()
 - [x] `README.md`, `docs/decisions.md`, `docs/how-it-works.md` (the
   wire), `docs/open-items.md`, `docs/lessons.md`, `designs/README.md`,
   the counts in `AGENTS.md`.
-- [ ] A fresh reviewer reads the branch; real findings are fixed with a
+- [x] A fresh reviewer reads the branch; real findings are fixed with a
   failing test first.

@@ -386,10 +386,12 @@ controllers and keep nothing themselves (`popups.dart`).
   `closeShown` puts it away, `stopShown` stops that send, `showCurrent`
   (a tap on the status line) shows the send in front or the oldest that
   waits.
-- The popup comes back by itself in one case: a try made without a line
-  on the screen has reached its device (the device that was waited for
-  answered). It does not take the place of a list or of the popup of a
-  send that did not go.
+- The popup comes back by itself in one case: a send that waited for a
+  device that did not answer, or was busy, has reached it (`waited` on
+  the send, set for every send of a device whose try ended that way).
+  It takes the place of a popup that only says "all went well"; behind
+  a list or the popup of a send that did not go it waits its turn
+  (`_wanting`, in order) until that one is closed.
 - A send that went well closes its popup after `closeAfter` (2 s). One
   that did not stays until `closeShown`.
 - `AppController.arrival` is the same for the receiving side: made when
@@ -402,7 +404,13 @@ controllers and keep nothing themselves (`popups.dart`).
 - `PopupHost` (around the home of the phone app and around the window)
   listens to both controllers and pushes or removes one route for each.
   The routes cannot be dismissed by a tap beside them; Android's back
-  button calls `closeShown` or `closeArrival`.
+  button calls `closeShown` or `closeArrival`. Buttons that have just
+  appeared act only after `kPopupSettle` (0.6 s).
+- The tap on the status line opens whatever was put away
+  (`canShowCurrent`, `canShowArrival`), whichever line stands there.
+- An arrival that is cut off by `suspend` (the app left the screen on a
+  phone that does not receive in the background) is ended there, with
+  the files that were saved; its popup stays.
 - The asking is not part of this: `Shell.ask` works as before. The
   `Incoming` it is handed carries the request's files, and `InApp.ask`
   lists them.
@@ -462,9 +470,16 @@ A receiver holds one open request at a time. A second sender gets `busy`.
   `FileDropped` (one file, by its row), `BatchFinished`, `TextReceived`,
   `OfferWithdrawn`, `FolderUnusable`.
 - Several files of one request may arrive at once. A file's row is the
-  place its upload names (`x-file`) when that place is in the list and
-  not taken; otherwise the next row after the list. Two files of one
-  name that arrive together still become `name` and `name (2)`.
+  place its upload names (`x-file`, named once) when that place is in
+  the list and not taken; otherwise the first free row that lists the
+  file's name; otherwise the next row after the list.
+- Each arriving file gets a half file of its own: the name is chosen
+  among those nothing has (capitals aside) and the half file is made at
+  once and only if none of that name exists, else the next name is
+  tried. So two files of one name that arrive together become `name`
+  and `name (2)`, and so do `Photo.jpg` and `photo.jpg`. A half file
+  left by an earlier run is written over, as before, when nothing else
+  is arriving.
 - `Receiver.cancel()` stops the files that are arriving: see "Stopping a
   transfer".
 - It listens on IPv4 and IPv6 at once.

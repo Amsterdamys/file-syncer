@@ -45,6 +45,24 @@ transfer slow enough to look at"):
   **Save**, then the popup with the bars, which closed by itself.
   **Decline:** "Declined on iPhone.", nothing saved, no popup.
 
+Everything above was seen before the fixes that followed the
+independent review. **Seen again after them, with a new build, in the
+simulator only:**
+
+- **Send** on a list of two photos: a moment later the same popup said
+  "Looking for MacBook Pro…" with **Close** and **Stop sending**, then
+  showed both bars, and closed by itself.
+- Two sends made one after the other to the played device while it was
+  off, each popup closed while it said "Waiting for MacBook Pro…": when
+  the device came back the popup of the first opened by itself, then
+  the popup of the second ("Sent 1 to MacBook Pro."), then it closed.
+  Both photos arrived, in the order they were sent.
+
+The rest of the fixes (buttons that wait 0.6 seconds, an arrival cut
+off by leaving the app, the tap on the status line under a problem,
+large text, the two names that differ in capitals) were seen in tests
+only; a driver that taps cannot tap twice within half a second.
+
 **Seen in a real Mac window** (a second copy of the app with a
 temporary home, the sample name and the sample code; it only received):
 the popup of the arrival with its bars, **Stop** and **Close**, over the
@@ -105,6 +123,15 @@ bytes, a text).
   of a send that waits for a busy device of that version.
 - **A text has no list and no popup:** its box with **Send** is the
   confirmation.
+- **A file whose last bytes land in the moment its request ends** is
+  in the folder, while the popup says "Not received" and "Last
+  received" does not count it. The receiver has always kept such a
+  file without a word; the popup now shows the gap.
+- **A tap on a button of a popup in its first 0.6 seconds does
+  nothing,** without a sign that it was not taken.
+- **No test drives the popups on the screen with the real controllers
+  together:** the controllers are tested for what they show, the
+  popups for showing what a stand-in says.
 
 ## A send that waits for its device: built, on no real device yet
 
@@ -735,6 +762,40 @@ form, but nobody watched it on the real devices.
 
 ## Independent review
 
+**The list and the popups (2026-12-03).** A reviewer who had not built
+them read the branch `send-popup` and proved twelve points with tests of
+their own. Fixed, each with a failing test first:
+
+- *Could lose data:* two files of one send whose names differ only in
+  capital letters, arriving at once, shared one half file; one arrived
+  with the other's content and was reported as sent.
+- A second tap on **Send** landed on **Stop sending**, which stood in
+  the same place, and ended the send; an arrival's popup opening by
+  itself put **Stop** under a tap meant for **Send**.
+- **Send** took the popup away and slid a new one in.
+- Of two sends that waited for one device only the first got its popup
+  back; a send that wanted the popup could be forgotten behind another.
+- Leaving the app on a phone that does not receive in the background
+  dropped the popup of an arrival, also one that said files were lost.
+- A file still on its way when its request ended kept a bar in a popup
+  that was over.
+- The tap on the status line opened nothing while a problem line stood
+  there, and only the send's popup while a send was in front.
+- With the system's text twice as large a row of a popup ran over.
+- An upload that named its place twice left its request stuck until its
+  sender ended it; a sender that lists its files without naming places
+  got rows after the list.
+- Two tests that proved less than their names said were made to prove
+  it.
+
+Not changed: when both popups are open the one that opened last lies on
+top (the design had the arrival's always on top). Found sound by the
+reviewer: stopping on either side with three files going, the counts
+and sentences, no file twice, one file at a time toward an older
+receiver, the list's copies being deleted, the arrival's timers, and
+that every new text is in the three languages. The fixes were read by
+nobody but their author; the reviewer did not see them.
+
 **The waiting queue (2026-12-03).** A reviewer who had not built it read
 the branch `waiting-queue` and proved three defects with tests of their
 own; all three are fixed, each with a failing test first: a send that
@@ -938,7 +999,10 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
 ### Tests
 
 - Timing margins of 3 to 5 times in `receiver_timeouts_test.dart` and the
-  send tests may fail on a very busy computer.
+  send tests may fail on a very busy computer. Seen once on 2026-12-03:
+  "a text can be stopped too…" in `send_controller_test.dart` failed in
+  one full run while another program was hammering the receiver, and
+  passed alone and in every run since.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac
