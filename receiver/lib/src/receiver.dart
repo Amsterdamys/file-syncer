@@ -158,21 +158,32 @@ class _Open {
   /// Names being written right now, so two files can't take the same one.
   final Set<String> writing = {};
 
+  /// Whether a file that is being written has [name], capitals aside:
+  /// most disks take `Photo.jpg` and `photo.jpg` for one file.
+  bool isWriting(String name) {
+    final lower = name.toLowerCase();
+    return writing.any((other) => other.toLowerCase() == lower);
+  }
+
   /// The places in the request's list that an upload has taken, and how
   /// many uploads got a row of their own after the list.
   final Set<int> rows = {};
   int extra = 0;
 
-  /// The row of an upload that says it is the file at [place] in the
-  /// list: that place when it is one, and free; else the next row after
+  /// The row of an upload of the file [name] that says it is the file
+  /// at [place] in the list: that place when it is one, and free; else
+  /// the first free row that lists this name; else the next row after
   /// the list.
-  int rowOf(String? place) {
-    final listed = offer.files.length;
+  int rowOf(String? place, String name) {
+    final files = offer.files;
     final told = place == null ? null : int.tryParse(place);
-    if (told != null && told >= 0 && told < listed && rows.add(told)) {
+    if (told != null && told >= 0 && told < files.length && rows.add(told)) {
       return told;
     }
-    return listed + extra++;
+    for (var i = 0; i < files.length; i++) {
+      if (files[i].name == name && rows.add(i)) return i;
+    }
+    return files.length + extra++;
   }
 
   /// How many texts arrived; they count against the request like files.
@@ -242,6 +253,10 @@ class Receiver {
   final _events = StreamController<ReceiverEvent>.broadcast();
   final _random = Random.secure();
   _Open? _open;
+
+  /// How many half files are being written right now, whatever request
+  /// they belong to.
+  int _halves = 0;
   bool _closed = false;
 
   static Future<Receiver> start({
@@ -627,22 +642,50 @@ class Receiver {
       return _text(request, open, asked, expected, reject);
     }
     final folder = open.folder;
-    // Nothing is ever replaced: a file gets a name nothing has yet.
-    final name = freeName(
-      _windowsNames ? windowsFileName(asked) : asked,
-      (candidate) =>
-          open.writing.contains(candidate) ||
-          FileSystemEntity.typeSync('${folder.path}/$candidate') !=
-              FileSystemEntityType.notFound,
-    );
+    // The place in the list, when the upload names one, once.
+    final places = request.headers[kFileHeader];
+    final place = places != null && places.length == 1 ? places.single : null;
+    // Nothing is ever replaced: a file gets a name nothing has yet. The
+    // disk has the last word on what "the same name" is (capitals, an
+    // accent written in two ways): the half file is made here, and only
+    // if there is none of that name. Several files arrive at once, and
+    // two that shared a half file would end as one file with the wrong
+    // content.
+    final taken = <String>{};
+    late String name;
+    late File part;
+    while (true) {
+      name = freeName(
+        _windowsNames ? windowsFileName(asked) : asked,
+        (candidate) =>
+            taken.contains(candidate) ||
+            open.isWriting(candidate) ||
+            FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+                FileSystemEntityType.notFound,
+      );
+      part = File('${folder.path}/$name$_partSuffix');
+      try {
+        folder.createSync(recursive: true);
+        part.createSync(exclusive: true);
+        break;
+      } on PathExistsException {
+        // With nothing arriving it is what an earlier run left behind,
+        // and is written over. Otherwise it may be another file's.
+        if (_halves == 0) break;
+        taken.add(name);
+      } on FileSystemException {
+        // The folder cannot be written to: said below, as before.
+        break;
+      }
+    }
+    _halves++;
     open
       ..inFlight += 1
       ..bytes += expected
       ..writing.add(name);
     _heard(open);
 
-    final part = File('${folder.path}/$name$_partSuffix');
-    final row = open.rowOf(request.headers.value(kFileHeader));
+    final row = open.rowOf(place, asked);
     var saved = false;
     var arrived = 0;
     // How far this one file is, said no more often than the whole.
@@ -771,6 +814,7 @@ class Receiver {
         // The phone is gone; nothing left to tell it.
       }
     } finally {
+      _halves--;
       open.writing.remove(name);
       if (!saved) {
         open

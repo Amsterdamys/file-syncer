@@ -253,8 +253,29 @@ void main() {
       expect(arriving(1).first.name, 'b.bin');
     });
 
-    test('a place that is not in the list, or is taken, gets a row after '
-        'the list', () async {
+    test('a place that cannot be used (taken, not a number, outside the '
+        'list, none at all): the row that lists the name', () async {
+      final id =
+          (await wire.offer(
+                4,
+                4,
+                files: list({'a.bin': 1, 'b.bin': 1, 'c.bin': 1, 'd.bin': 1}),
+              )).$2!['id']
+              as String;
+      Future<void> put(String name, String? file) =>
+          wire.send('PUT', '/upload/$name', [1], offerId: id, file: file);
+      await put('a.bin', '0');
+      await put('b.bin', '0'); // taken
+      await put('c.bin', 'seven'); // not a number
+      await put('d.bin', null); // none: a sender that lists but does not say
+      expect(
+        [for (final e in saved()) (e.row, e.name)],
+        [(0, 'a.bin'), (1, 'b.bin'), (2, 'c.bin'), (3, 'd.bin')],
+      );
+    });
+
+    test('with no usable place and a name the list does not have, or '
+        'whose rows are all taken: a row after the list', () async {
       final id =
           (await wire.offer(
                 3,
@@ -264,26 +285,56 @@ void main() {
               as String;
       Future<void> put(String name, String? file) =>
           wire.send('PUT', '/upload/$name', [1], offerId: id, file: file);
-      await put('a.bin', '0');
-      await put('b.bin', '0'); // taken
-      await put('c.bin', 'seven'); // not a number
-      expect(
-        [for (final e in saved()) (e.row, e.name)],
-        [(0, 'a.bin'), (3, 'b.bin'), (4, 'c.bin')],
-      );
+      await put('a.bin', '7'); // outside the list: the row of its name
+      await put('x.bin', null); // not in the list
+      await put('a.bin', null); // its row is taken
+      expect([for (final e in saved()) e.row], [0, 3, 4]);
     });
 
-    test('a place outside the list, or none, gets a row after it', () async {
+    test('two files of one name that say no place take the rows of that '
+        'name in their order', () async {
+      final id =
+          (await wire.offer(
+                3,
+                3,
+                files: list({'a.bin': 1, 'b.bin': 1}) + list({'a.bin': 1}),
+              )).$2!['id']
+              as String;
+      Future<void> put(String name) =>
+          wire.send('PUT', '/upload/$name', [1], offerId: id);
+      await put('a.bin');
+      await put('a.bin');
+      await put('b.bin');
+      expect([for (final e in saved()) e.row], [0, 2, 1]);
+    });
+
+    test('an upload that names its place twice is taken as one that names '
+        'none, and the request goes on to its end', () async {
       final id =
           (await wire.offer(
                 2,
-                2,
-                files: list({'a.bin': 1, 'b.bin': 1}),
+                400,
+                files: list({'a.bin': 200, 'b.bin': 200}),
               )).$2!['id']
               as String;
-      await wire.send('PUT', '/upload/a.bin', [1], offerId: id, file: '2');
-      await wire.send('PUT', '/upload/b.bin', [1], offerId: id);
-      expect([for (final e in saved()) e.row], [2, 3]);
+      final twice = await half(
+        'b.bin',
+        id,
+        200,
+        List.filled(200, 2),
+        file: '0\r\nx-file: 1',
+      );
+      await eventually(() => saved().length == 1);
+      expect((saved().single.row, saved().single.name), (1, 'b.bin'));
+      twice.destroy();
+      await wire.send('PUT', '/upload/a.bin', List.filled(200, 1), offerId: id);
+      await wire.send('POST', '/offer/$id/done', const []);
+      await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
+      expect(events.whereType<BatchFinished>().single.names, [
+        'b.bin',
+        'a.bin',
+      ]);
+      expect(dropped(), isEmpty);
     });
 
     test('one that breaks off is said as dropped', () async {
@@ -375,6 +426,122 @@ void main() {
       for (final socket in [first, second, third]) {
         socket.destroy();
       }
+    });
+
+    test('two files whose names differ only in capital letters do not '
+        'share a file: each arrives whole, under a name of its own', () async {
+      final id =
+          (await wire.offer(
+                2,
+                600,
+                files: list({'Photo.bin': 300, 'photo.bin': 300}),
+              )).$2!['id']
+              as String;
+      final first = await half(
+        'Photo.bin',
+        id,
+        300,
+        List.filled(100, 1),
+        file: '0',
+      );
+      final second = await half(
+        'photo.bin',
+        id,
+        300,
+        List.filled(100, 2),
+        file: '1',
+      );
+      await eventually(
+        () => [0, 1].every((r) => arriving(r).any((e) => e.received == 100)),
+      );
+      await rest(second, List.filled(200, 2));
+      await rest(first, List.filled(200, 1));
+      await eventually(() => saved().length + dropped().length == 2);
+      expect(dropped(), isEmpty);
+
+      final names = {for (final e in saved()) e.row: e.name};
+      // The one that asked second gets the "(2)", on every kind of disk.
+      expect(names, {0: 'Photo.bin', 1: 'photo (2).bin'});
+      expect(inFolder(), ['Photo.bin', 'photo (2).bin']);
+      expect(
+        File('${dest.path}/Photo.bin').readAsBytesSync(),
+        List.filled(300, 1),
+      );
+      expect(
+        File('${dest.path}/photo (2).bin').readAsBytesSync(),
+        List.filled(300, 2),
+      );
+      first.destroy();
+      second.destroy();
+    });
+
+    test('of two such files one breaks off: the other is whole, and no '
+        'half file is left', () async {
+      final id = (await wire.offer(2, 600)).$2!['id'] as String;
+      final first = await half('Photo.bin', id, 300, List.filled(100, 1));
+      final second = await half('photo.bin', id, 300, List.filled(100, 2));
+      await eventually(
+        () => [0, 1].every((r) => arriving(r).any((e) => e.received == 100)),
+      );
+      first.destroy();
+      await eventually(() => dropped().length == 1);
+      await rest(second, List.filled(200, 2));
+      await eventually(() => saved().length == 1);
+      expect(inFolder(), ['photo (2).bin']);
+      expect(
+        File('${dest.path}/photo (2).bin').readAsBytesSync(),
+        List.filled(300, 2),
+      );
+      second.destroy();
+    });
+
+    test('two names the disk takes for one (the same letters, written as '
+        'one sign and as a letter with an accent after it) do not share a '
+        'file either', () async {
+      const one = '\u00e9.bin'; // é as one sign
+      const two = 'e\u0301.bin'; // e, then the accent
+      final id = (await wire.offer(2, 600)).$2!['id'] as String;
+      final first = await half(
+        Uri.encodeComponent(one),
+        id,
+        300,
+        List.filled(100, 1),
+      );
+      final second = await half(
+        Uri.encodeComponent(two),
+        id,
+        300,
+        List.filled(100, 2),
+      );
+      await eventually(
+        () => [0, 1].every((r) => arriving(r).any((e) => e.received == 100)),
+      );
+      await rest(second, List.filled(200, 2));
+      await rest(first, List.filled(200, 1));
+      await eventually(() => saved().length + dropped().length == 2);
+      expect(dropped(), isEmpty);
+      expect(inFolder(), hasLength(2));
+      final names = {for (final e in saved()) e.row: e.name};
+      expect(
+        File('${dest.path}/${names[0]}').readAsBytesSync(),
+        List.filled(300, 1),
+      );
+      expect(
+        File('${dest.path}/${names[1]}').readAsBytesSync(),
+        List.filled(300, 2),
+      );
+      first.destroy();
+      second.destroy();
+    });
+
+    test('a half file an earlier run left behind is written over, as '
+        'before', () async {
+      dest.createSync(recursive: true);
+      File('${dest.path}/a.bin.screensync.part').writeAsBytesSync([9, 9, 9]);
+      final id = (await wire.offer(1, 2)).$2!['id'] as String;
+      await wire.send('PUT', '/upload/a.bin', [1, 2], offerId: id);
+      expect(inFolder(), ['a.bin']);
+      expect(File('${dest.path}/a.bin').readAsBytesSync(), [1, 2]);
     });
 
     test('"file 1 of 3" until one is saved, whichever is arriving', () async {

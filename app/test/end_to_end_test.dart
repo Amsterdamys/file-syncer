@@ -237,6 +237,35 @@ void main() {
         ? (dir.listSync().map((e) => e.uri.pathSegments.last).toList()..sort())
         : [];
 
+    test(
+      'two files whose names differ only in capital letters, from two '
+      'folders, in one send: both arrive, each with its own content',
+      () async {
+        final a = Directory('${src.path}/a')..createSync();
+        final b = Directory('${src.path}/b')..createSync();
+        final upper = File('${a.path}/Photo.bin')
+          ..writeAsBytesSync(List.filled(3 * 1024 * 1024, 1));
+        final lower = File('${b.path}/photo.bin')
+          ..writeAsBytesSync(List.filled(3 * 1024 * 1024, 2));
+        final rows = <int, String>{};
+        receiver.events.listen((event) {
+          if (event case FileSaved(:final row, :final name)) rows[row] = name;
+        });
+
+        final send = await sender();
+        await send.sendFiles([PickedFile(upper), PickedFile(lower)]);
+
+        expect(send.lastSent!.$1, 'Sent 2 to Mac.');
+        expect(names(dest), hasLength(2));
+        expect(File('${dest.path}/${rows[0]}').readAsBytesSync().toSet(), {
+          1,
+        }, reason: 'the first file of the list');
+        expect(File('${dest.path}/${rows[1]}').readAsBytesSync().toSet(), {
+          2,
+        }, reason: 'the second file of the list');
+      },
+    );
+
     test('seven files, three at a time: all arrive whole, the receiver '
         'knows the list, and two of one name both arrive', () async {
       final random = Random(7);
