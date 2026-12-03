@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 const offer = Incoming(
   from: 'Pixel 8',
@@ -57,6 +59,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(await answer, isTrue);
     expect(find.text('Save incoming files?'), findsNothing);
+  });
+
+  testWidgets('with the files the sender listed, the question names each '
+      'with its size, under how many and how big', (tester) async {
+    await pump(tester);
+    final answer = inApp.ask(
+      const Incoming(
+        from: 'Pixel 8',
+        count: 2,
+        bytes: 4200000,
+        folder: r'C:\Users\sample\Downloads\File Syncer',
+        files: [
+          OfferFile('photo.jpg', 4100000),
+          OfferFile('notes.pdf', 100000),
+        ],
+      ),
+      en,
+      folder: r'Downloads\File Syncer',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 files'), findsOneWidget);
+    expect(find.text('4.2 MB total'), findsOneWidget);
+    expect(find.byType(FileRows), findsOneWidget);
+    expect(find.text('photo.jpg'), findsOneWidget);
+    expect(find.text('4.1 MB'), findsOneWidget);
+    expect(find.text('notes.pdf'), findsOneWidget);
+    expect(find.text('0.1 MB'), findsOneWidget);
+    // Nothing can be taken out of what another device sends.
+    expect(find.byTooltip('Don’t send photo.jpg'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await answer, isTrue);
+  });
+
+  testWidgets('a sender that lists nothing: no list', (tester) async {
+    await pump(tester);
+    final answer = ask(en);
+    await tester.pumpAndSettle();
+    expect(find.byType(FileRows), findsNothing);
+    await tester.tap(find.text('Decline'));
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
+  });
+
+  testWidgets('two hundred listed files: the list scrolls, Save and '
+      'Decline stay in reach', (tester) async {
+    await pump(tester);
+    final answer = inApp.ask(
+      Incoming(
+        from: 'Pixel 8',
+        count: 200,
+        bytes: 200,
+        folder: 'x',
+        files: [for (var i = 0; i < 200; i++) OfferFile('photo-$i.jpg', 1)],
+      ),
+      en,
+      folder: 'Downloads',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final save = tester.getRect(find.text('Save'));
+    expect(save.bottom, lessThan(600));
+    expect(find.text('photo-199.jpg'), findsNothing);
+    await tester.tap(find.text('Decline'));
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
   });
 
   testWidgets('Decline → false', (tester) async {

@@ -284,6 +284,7 @@ class Phone {
     String path,
     List<int> body, {
     String offerId = '',
+    int? file,
   }) async {
     final client = HttpClient();
     try {
@@ -293,6 +294,7 @@ class Phone {
       );
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
+      if (file != null) req.headers.set('x-file', '$file');
       req.contentLength = body.length;
       req.add(body);
       final res = await req.close();
@@ -307,6 +309,7 @@ class Phone {
     int bytes, {
     String kind = 'files',
     Map<String, String> from = const {'id': 'p1', 'name': 'Phone'},
+    Map<String, int>? files,
   }) async => jsonDecode(
     (await _send(
       'POST',
@@ -317,6 +320,13 @@ class Phone {
           'bytes': bytes,
           'kind': kind,
           'from': from,
+          // The files in the order they will be sent, as a new sender
+          // lists them.
+          if (files != null)
+            'files': [
+              for (final MapEntry(:key, :value) in files.entries)
+                {'name': key, 'bytes': value},
+            ],
         }),
       ),
     )).$2,
@@ -329,8 +339,9 @@ class Phone {
 
   Future<void> done(String id) => _send('POST', '/offer/$id/done', const []);
 
-  Future<int> put(String name, List<int> bytes, String id) async =>
-      (await _send('PUT', '/upload/$name', bytes, offerId: id)).$1;
+  /// Uploads a file; [file] is its place in the list of its request.
+  Future<int> put(String name, List<int> bytes, String id, {int? file}) async =>
+      (await _send('PUT', '/upload/$name', bytes, offerId: id, file: file)).$1;
 }
 
 /// Polls [condition] every 20 ms until it holds; throws after [timeout].
@@ -409,6 +420,25 @@ class FakeApp extends AppController {
 
   @override
   void cancelReceiving() => calls.add('cancelReceiving');
+
+  /// What the popup of an arrival shows, when a test says there is one.
+  Arrival? coming;
+
+  @override
+  Arrival? get arrival => coming;
+
+  @override
+  void closeArrival() => calls.add('closeArrival');
+
+  @override
+  void showArrival() => calls.add('showArrival');
+
+  /// Shows [arrival] in the popup, or takes the popup away, and tells the
+  /// screen.
+  void show(Arrival? arrival) {
+    coming = arrival;
+    notifyListeners();
+  }
 
   /// Changes what the controller reports and tells the screen.
   void set({

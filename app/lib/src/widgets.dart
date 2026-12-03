@@ -57,9 +57,10 @@ StatusView statusView(
       _ => null,
     },
     cancelLabel: s.cancel,
-    // The popup of the send the line is about.
+    // The popup of the send, or of the arrival, the line is about.
     onTap: switch (state.tone) {
       Tone.sending || Tone.waiting => send.showCurrent,
+      Tone.receiving => app.showArrival,
       _ => null,
     },
   );

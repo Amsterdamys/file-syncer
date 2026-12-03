@@ -13,6 +13,74 @@ import 'shell.dart';
 import 'text.dart' as text;
 import 'transfer.dart';
 
+/// What the popup of an arrival shows: who sends, how many files and how
+/// big in all, and how each file stands. The [files] are the ones the
+/// sender listed; when it listed none (a device from before requests
+/// listed their files), each file is there from the moment it starts.
+class Arrival {
+  const Arrival({
+    required this.from,
+    required this.count,
+    required this.bytes,
+    required this.files,
+    this.over = false,
+    this.saved = 0,
+    this.ok = false,
+  });
+
+  /// The name of the device that sends.
+  final String from;
+  final int count;
+  final int bytes;
+  final List<FileView> files;
+
+  /// Whether it has ended; then [saved] of the [count] files are in the
+  /// folder, and [ok] says whether that is all of them.
+  final bool over;
+  final int saved;
+  final bool ok;
+}
+
+/// One file of an arrival, while the arrival is shown.
+class _Row {
+  _Row(this.name, this.bytes);
+
+  String name;
+  int bytes;
+  FileStage stage = FileStage.waiting;
+  int received = 0;
+  final pace = Pace();
+  Transfer? progress;
+
+  FileView get view => FileView(
+    name: name,
+    bytes: bytes,
+    stage: stage,
+    through: received,
+    progress: progress,
+  );
+}
+
+/// The files of one request that are arriving, or have arrived.
+class _Coming {
+  _Coming(this.offer) {
+    for (final (i, file) in offer.files.indexed) {
+      rows[i] = _Row(file.name, file.bytes);
+    }
+  }
+
+  final Offer offer;
+
+  /// By the row the receiver names; in the order to show them.
+  final rows = <int, _Row>{};
+  bool over = false;
+  int saved = 0;
+  bool ok = false;
+
+  /// Whether its popup is open.
+  bool shown = true;
+}
+
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the device, asks and notifies through
 /// [Shell], and says in one line how things stand.
@@ -35,7 +103,12 @@ class AppController extends ChangeNotifier {
     this.windows = false,
     this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
+    this.closeAfter = const Duration(seconds: 2),
   }) : _settings = Settings(folder: store.defaultFolder);
+
+  /// How long the popup of an arrival that went well stays before it
+  /// closes by itself.
+  final Duration closeAfter;
 
   /// The shortest time between two redraws for the progress of files that
   /// are arriving.
@@ -118,6 +191,14 @@ class AppController extends ChangeNotifier {
   /// The request whose pop-up is on screen, if any.
   String? _asking;
 
+  /// The request for files that was decided about last: the one whose
+  /// files may start to arrive.
+  Offer? _offered;
+
+  /// The arrival a popup shows, and what closes it once it went well.
+  _Coming? _coming;
+  Timer? _closingArrival;
+
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
   (String Function(Strings s), DateTime)? _last;
 
@@ -163,6 +244,59 @@ class AppController extends ChangeNotifier {
 
   /// Whether files are arriving that the user can stop.
   bool get canCancelReceiving => _receiving != null;
+
+  /// What the popup of an arrival shows, or `null` when there is none:
+  /// from the first file of a request that starts to arrive, until it is
+  /// closed, or over with every file saved.
+  Arrival? get arrival {
+    final coming = _coming;
+    if (coming == null || !coming.shown) return null;
+    return Arrival(
+      from: coming.offer.from.name,
+      count: coming.offer.count,
+      bytes: coming.offer.bytes,
+      files: [for (final row in coming.rows.values) row.view],
+      over: coming.over,
+      saved: coming.saved,
+      ok: coming.ok,
+    );
+  }
+
+  /// Closes the popup of the arrival. The files go on arriving without
+  /// it; one that is over is gone for good.
+  void closeArrival() {
+    final coming = _coming;
+    if (coming == null || !coming.shown) return;
+    coming.shown = false;
+    if (coming.over) _dropArrival();
+    _changed();
+  }
+
+  /// Opens the popup again for the files that are arriving, if any are.
+  void showArrival() {
+    final coming = _coming;
+    if (coming == null || coming.shown) return;
+    coming.shown = true;
+    _changed();
+  }
+
+  void _dropArrival() {
+    _closingArrival?.cancel();
+    _closingArrival = null;
+    _coming = null;
+  }
+
+  /// The arrival that request [id] belongs to: the one that is shown, or
+  /// a new one, in its place, for the request that was decided about
+  /// last. `null` for any other request.
+  _Coming? _comingFor(String id) {
+    final coming = _coming;
+    if (coming != null && coming.offer.id == id) return coming;
+    final offer = _offered;
+    if (offer == null || offer.id != id) return null;
+    _dropArrival();
+    return _coming = _Coming(offer);
+  }
 
   /// Stops the files that are arriving. The file that is on its way in is
   /// dropped; the files that arrived whole stay and are said as after any
@@ -254,6 +388,8 @@ class AppController extends ChangeNotifier {
       _asking = null;
       unawaited(shell.closeAsk());
     }
+    _offered = null;
+    _dropArrival();
     _receiving = null;
     _portBusy = false;
     _notFindable = false;
@@ -338,13 +474,18 @@ class AppController extends ChangeNotifier {
     }
     _hold(offer.id);
     // A text is shown, not saved: its window is the question.
-    if (offer.kind == OfferKind.text || !_settings.askFirst) return true;
+    if (offer.kind == OfferKind.text) return true;
+    // Its files may start to arrive: with the first of them its popup
+    // opens.
+    _offered = offer;
+    if (!_settings.askFirst) return true;
     _asking = offer.id;
     final request = Incoming(
       from: offer.from.name,
       count: offer.count,
       bytes: offer.bytes,
       folder: _settings.folder,
+      files: offer.files,
     );
     return shell
         .ask(request, strings)
@@ -366,6 +507,7 @@ class AppController extends ChangeNotifier {
           _asking = null;
           unawaited(shell.closeAsk());
         }
+        if (_offered?.id == id) _offered = null;
         _release(id);
       case Arriving(:final index, :final count, :final received, :final bytes):
         _receiving = (index, count);
@@ -374,10 +516,39 @@ class AppController extends ChangeNotifier {
         _changed();
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
+        final row = _comingFor(event.id)?.rows[event.row];
+        if (row != null) {
+          row
+            ..name = event.name
+            ..stage = FileStage.done
+            ..received = row.bytes
+            ..progress = null;
+        }
         _changed();
-      case FileArriving() || FileDropped():
-        // One file's own progress: nothing shows it yet.
-        break;
+      case FileArriving(:final id, :final row, :final received):
+        final coming = _comingFor(id);
+        if (coming == null) break;
+        final file = coming.rows.putIfAbsent(
+          row,
+          () => _Row(event.name, event.bytes),
+        );
+        file
+          // What really comes counts, whatever the list said.
+          ..bytes = event.bytes
+          ..stage = FileStage.going
+          ..received = received;
+        file.pace.at(received, now());
+        file.progress = file.pace.transfer(done: received, total: file.bytes);
+        _changed();
+      case FileDropped(:final id, :final row):
+        final coming = _coming;
+        final file = coming?.offer.id == id ? coming?.rows[row] : null;
+        if (file == null) break;
+        file
+          ..stage = FileStage.failed
+          ..received = 0
+          ..progress = null;
+        _changed();
       case FolderUnusable():
         _folderBad = true;
         _changed();
@@ -390,6 +561,32 @@ class AppController extends ChangeNotifier {
             .catchError((Object e) => log('text: $e'));
       case BatchFinished():
         _release(event.id);
+        if (_offered?.id == event.id) _offered = null;
+        final coming = _coming;
+        if (coming != null && coming.offer.id == event.id) {
+          coming
+            ..over = true
+            ..saved = event.names.length
+            ..ok =
+                event.names.length == coming.offer.count &&
+                coming.rows.values.every((r) => r.stage == FileStage.done);
+          for (final row in coming.rows.values) {
+            row.progress = null;
+          }
+          if (!coming.shown) {
+            // Closed while it arrived: its end is the status line's.
+            _dropArrival();
+          } else if (coming.ok) {
+            // Everything is saved: nothing to deal with, so it goes by
+            // itself.
+            _closingArrival?.cancel();
+            _closingArrival = Timer(closeAfter, () {
+              if (_coming != coming) return;
+              _dropArrival();
+              _changed();
+            });
+          }
+        }
         _receiving = null;
         _arriving = null;
         _pace = Pace();
@@ -592,6 +789,7 @@ class AppController extends ChangeNotifier {
     _closed = true;
     _release(_active);
     _retry?.cancel();
+    _closingArrival?.cancel();
     await announcer.stop();
     await _events?.cancel();
     await _receiver?.close();

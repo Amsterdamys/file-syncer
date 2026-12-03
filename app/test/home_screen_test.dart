@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/l10n.dart';
@@ -268,6 +269,35 @@ void main() {
     await tester.pump();
     await tester.tap(find.textContaining('Waiting for MacBook Pro'));
     expect(send.calls, ['showCurrent']);
+  });
+
+  testWidgets('a tap on the status while files arrive opens the popup of '
+      'the arrival', (tester) async {
+    await pump(tester);
+    app.set(receiving: 'Receiving file 1 of 2…');
+    await tester.pump();
+    await tester.tap(find.text('Receiving file 1 of 2…'));
+    expect(app.calls, contains('showArrival'));
+    expect(send.calls.where((call) => call == 'showCurrent'), isEmpty);
+  });
+
+  testWidgets('the popup of an arrival comes up over the screen', (
+    tester,
+  ) async {
+    await pump(tester);
+    app.show(
+      const Arrival(
+        from: 'MacBook Pro',
+        count: 1,
+        bytes: 1200000,
+        files: [FileView(name: 'a.pdf', bytes: 1200000)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ArrivalPopup), findsOneWidget);
+    app.show(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(ArrivalPopup), findsNothing);
   });
 
   testWidgets('a tap on a status that is about no send does nothing', (

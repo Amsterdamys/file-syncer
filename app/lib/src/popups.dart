@@ -325,9 +325,71 @@ class SendPopup extends StatelessWidget {
   );
 }
 
+/// The popup of an arrival, drawn from [AppController.arrival]: who sends,
+/// how many files and how big, and how each file stands, with Close and
+/// Stop; once it is over, how many were saved.
+///
+/// Leaving it (Close, Android's back button) is
+/// [AppController.closeArrival]: the files go on arriving without it. The
+/// popup itself goes when the controller has none to show.
+class ArrivalPopup extends StatelessWidget {
+  const ArrivalPopup({super.key, required this.app});
+
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) {
+      final arrival = app.arrival;
+      // Gone a moment before the popup is taken away.
+      if (arrival == null) return const SizedBox.shrink();
+      final s = app.strings;
+      final phone = Device.phoneOf(context);
+      final over = arrival.over;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) app.closeArrival();
+        },
+        child: Panel(
+          title: s.filesOf(arrival.count, arrival.bytes),
+          kicker: s.fromDevice(arrival.from),
+          symbol: Symbol.download,
+          actions: [
+            AppButton(
+              label: s.close,
+              kind: AppButtonKind.primary,
+              onPressed: app.closeArrival,
+            ),
+            if (!over && app.canCancelReceiving)
+              AppButton(label: s.stopReceiving, onPressed: app.cancelReceiving),
+          ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Line(
+                line: over
+                    ? s.savedOf(arrival.saved, arrival.count)
+                    : app.receiving ?? '',
+                problem: over && !arrival.ok,
+              ),
+              SizedBox(height: phone ? 12 : 10),
+              FileRows(files: arrival.files, s: s, arriving: true, over: over),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Puts the popups on the screen, over whatever [child] (the app's home)
 /// and the pages above it show, and takes them away again: the popup of a
-/// send for as long as [SendController.shown] has something to show.
+/// send for as long as [SendController.shown] has something to show, and
+/// the popup of an arrival for as long as [AppController.arrival] has.
+/// The one that came last lies on top.
 ///
 /// A popup does not go by a tap beside it: only its own buttons, through
 /// the controllers, close it.
@@ -349,11 +411,13 @@ class PopupHost extends StatefulWidget {
 
 class _PopupHostState extends State<PopupHost> {
   Route<void>? _sending;
+  Route<void>? _arriving;
 
   @override
   void initState() {
     super.initState();
     widget.send.addListener(_sync);
+    widget.app.addListener(_sync);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
@@ -364,11 +428,16 @@ class _PopupHostState extends State<PopupHost> {
       old.send.removeListener(_sync);
       widget.send.addListener(_sync);
     }
+    if (old.app != widget.app) {
+      old.app.removeListener(_sync);
+      widget.app.addListener(_sync);
+    }
   }
 
   @override
   void dispose() {
     widget.send.removeListener(_sync);
+    widget.app.removeListener(_sync);
     super.dispose();
   }
 
@@ -382,20 +451,42 @@ class _PopupHostState extends State<PopupHost> {
       return;
     }
     final navigator = Navigator.of(context);
-    final wanted = widget.send.shown != null;
-    final route = _sending;
+    _sending = _put(
+      navigator,
+      _sending,
+      wanted: widget.send.shown != null,
+      builder: (_) => SendPopup(app: widget.app, send: widget.send),
+    );
+    _arriving = _put(
+      navigator,
+      _arriving,
+      wanted: widget.app.arrival != null,
+      builder: (_) => ArrivalPopup(app: widget.app),
+    );
+  }
+
+  /// Opens a popup that is [wanted] and not there, takes away one that is
+  /// there and not wanted; gives back what is on the screen then.
+  Route<void>? _put(
+    NavigatorState navigator,
+    Route<void>? route, {
+    required bool wanted,
+    required WidgetBuilder builder,
+  }) {
     if (wanted && route == null) {
-      navigator.push(
-        _sending = panelRoute<void>(
-          context,
-          dismissible: false,
-          builder: (_) => SendPopup(app: widget.app, send: widget.send),
-        ),
+      final opened = panelRoute<void>(
+        context,
+        dismissible: false,
+        builder: builder,
       );
-    } else if (!wanted && route != null) {
-      _sending = null;
-      if (route.isActive) navigator.removeRoute(route);
+      navigator.push(opened);
+      return opened;
     }
+    if (!wanted && route != null) {
+      if (route.isActive) navigator.removeRoute(route);
+      return null;
+    }
+    return route;
   }
 
   @override

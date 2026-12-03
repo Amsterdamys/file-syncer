@@ -246,33 +246,28 @@ tests new `popups_test.dart`, `home_screen_test.dart`, `window_test.dart`
 
 ### Task 7: `AppController`: the arrival, and who asks
 
-**Files:** `app/lib/src/controller.dart`, `shell.dart`,
-`phone_shell.dart`, `ios_shell.dart`, `window_shell.dart`,
-`in_app.dart`; their tests
+**Files:** `app/lib/src/controller.dart`, `shell.dart` (`Incoming.files`),
+`in_app.dart` (the question lists the files); their tests
 
 **Produces:**
 
 ```dart
-enum ArrivalPhase { asking, receiving, over }
-class ArrivalFile { name; bytes; stage; received; Transfer? progress; }
-class Arrival { id; from; count; bytes; files; phase; saved; ok; folder; }
+class Arrival { from; count; bytes; List<FileView> files; over; saved; ok; }
 AppController({…, Duration closeAfter = const Duration(seconds: 2)})
-Arrival? get arrival;  bool get arrivalShown;
-void answerArrival(bool save);  void closeArrival();  void showArrival();
+Arrival? get arrival;          // what the popup shows; null when closed
+void closeArrival();  void showArrival();   // Stop is cancelReceiving()
 ```
 
-- `Shell.ask` becomes "ask outside the app's own screen, where the
-  system has a way": the phone its notification, Windows brings its
-  window up, the Mac its own window as today (unchanged), the iPhone
-  nothing. Each completes with `false` on `closeAsk`. The in-app
-  question (`InApp.ask`) goes.
-- A new request replaces the arrival that is shown and over.
-- With "Ask me first": the first answer of the popup and the shell
-  counts; the other is closed.
+- (Changed while building, see the spec.) Asking stays as it is in
+  every shell; `Incoming` carries the files and the in-app question
+  lists them. The arrival is made when the first file of a request
+  starts, from the request that was last decided about.
+- A new arrival replaces the one that is shown.
 
 - [ ] Tests: rows from a list and without one; each event; over well →
-  closes after `closeAfter`; stopped or a file lost → stays; declined or
-  withdrawn → gone at once; suspend; the race both ways; each shell.
+  closes after `closeAfter`; stopped or a file lost → stays; no popup
+  for a text, for a declined request, or before the first file; Close
+  and the tap on the status; suspend; the question lists the files.
 - [ ] Red, code, green, whole suite, analyze, commit.
 
 ### Task 8: The receiving popup on the screen
@@ -280,9 +275,8 @@ void answerArrival(bool save);  void closeArrival();  void showArrival();
 **Files:** `popups.dart` (`ArrivalPopup`, the host), tests
 `popups_test.dart`, `home_screen_test.dart`, `window_test.dart`
 
-- [ ] Widget tests: asking with Decline / Save; receiving with Stop /
-  Close; over; opens over a sending popup; small phone in Russian and
-  Serbian.
+- [ ] Widget tests: receiving with Stop / Close; over; opens over a
+  sending popup; small phone in Russian and Serbian.
 - [ ] Pictures as in Task 6.
 - [ ] Commit.
 

@@ -125,17 +125,17 @@ Receiving file 2 of 3…                    48 MB
                         [ Stop ]  [ Close ]
 ```
 
-- **Save automatically:** it opens as the request arrives and the files
-  come in.
-- **Ask me first:** it opens with the list and **Decline** / **Save**
-  (the words the question has today); the bars start after **Save**.
-  This popup takes the place of the in-app question of today (phone,
-  iPhone, iPad, Windows).
+- **Save automatically:** it opens when the first file starts to come
+  in.
+- **Ask me first:** the question of today (phone, iPhone, iPad, Windows:
+  a panel in the app with **Decline** / **Save**) now lists the files.
+  After **Save** it closes, and the popup with the same list and the
+  bars opens as the first file starts.
 - **Stop** is today's stopping of an arrival. **Close** hides the popup;
   the files keep coming, and a tap on the status line opens it again.
 - Over and everything saved: closes by itself after two seconds. Stopped
-  here, stopped there, or a file lost: stays until **Close**. Declined
-  here, or the sender gave up while it was asking: closes at once.
+  here, stopped there, or a file lost: stays until **Close**. A request
+  that is declined, or given up before a file came, never has a popup.
 - A sender with the old version tells no names: the popup then shows how
   many files and how big in all, and each file's row appears when that
   file starts.
@@ -150,8 +150,8 @@ when it asks). Windows brings its window up when it asks, as today. The
 Mac shows its own small question window as today, above every app, in
 every case: the main window may be closed, behind other windows or on
 another desktop, and a question nobody sees ends as "no answer" on the
-sender. If the main window happens to be showing, the popup in it asks
-as well. Whichever is answered first counts and closes the other.
+sender. It does not list the files (it is Swift, and not changed); the
+popup in the main window shows them once they come in.
 
 **Popups do not wait for the screen to be looked at.** A popup is put up
 when its send or arrival calls for it, also while the app is in the
@@ -297,6 +297,20 @@ that popups are put up whether or not the screen is looked at; the
 longer patience with three files at once. Known and left: a long list to
 a 1.0.0 receiver that is busy is asked twice at every try of the queue
 (two small requests every few seconds).
+
+## Changed while building
+
+**The question stays where it is.** The design first had the receiving
+popup ask ("Decline" / "Save") in place of today's in-app question, with
+the system's own ways (the phone's notification, the Mac's window)
+racing it. Built instead: every way of asking stays exactly as it is,
+the in-app question gains the list of files, and the popup opens when
+the first file arrives. The question is the part that works on the
+owner's devices every day and that can be checked on real devices only;
+what the user sees is the same list, then the same list with bars, with
+one panel closing and the next opening between them. The popup is made
+when the first byte of a file arrives, not when the request does: a
+request that is given up before that never leaves a popup behind.
 
 ## Left to the builder
 

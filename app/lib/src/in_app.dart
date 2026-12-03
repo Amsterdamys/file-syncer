@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'popups.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
+import 'transfer.dart';
 
 /// The question about incoming files and a received text, shown inside the
 /// app: sheets at the bottom of a phone, boxes in the middle of a
@@ -56,6 +58,11 @@ class InApp {
             count: s.files(request.count),
             size: s.total(s.size(request.bytes)),
             folder: folder,
+            files: [
+              for (final file in request.files)
+                FileView(name: file.name, bytes: file.bytes),
+            ],
+            s: s,
           ),
         ),
       ),
@@ -117,13 +124,23 @@ class InApp {
   }
 }
 
-/// What is offered in a question: how many files and how big, and where
-/// they would be saved.
+/// What is offered in a question: how many files and how big, which
+/// files when the sender listed them, and where they would be saved.
 class _Offer extends StatelessWidget {
-  const _Offer({required this.count, required this.size, required this.folder});
+  const _Offer({
+    required this.count,
+    required this.size,
+    required this.folder,
+    required this.files,
+    required this.s,
+  });
 
   final String count;
   final String size;
+
+  /// The files by name, or none when the sender did not list them.
+  final List<FileView> files;
+  final Strings s;
 
   /// The folder, as the device's file manager shows it.
   final String folder;
@@ -184,6 +201,10 @@ class _Offer extends StatelessWidget {
             ],
           ),
         ),
+        if (files.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          FileRows(files: files, s: s, arriving: true),
+        ],
         const SizedBox(height: 11),
         Row(
           children: [

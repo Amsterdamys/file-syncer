@@ -8,6 +8,7 @@ import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
@@ -23,11 +24,13 @@ void main() {
   late List<bool> awake;
   late List<String> system;
   late bool windows;
+  late Duration closeAfter;
   AppController? controller;
 
   AppController build({int port = 0}) => controller = AppController(
     windows: windows,
     progressEvery: Duration.zero,
+    closeAfter: closeAfter,
     store: store,
     shell: shell,
     loginItem: loginItem,
@@ -68,6 +71,7 @@ void main() {
     awake = [];
     system = ['en'];
     windows = false;
+    closeAfter = const Duration(milliseconds: 80);
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -593,6 +597,352 @@ void main() {
         expect(shell.notifications, isEmpty);
       },
     );
+  });
+
+  group('the popup of an arrival', () {
+    /// Starts an upload of [length] bytes and sends only [first] of them;
+    /// the connection stays open for the rest. [file] is its place in the
+    /// list of its request.
+    Future<Socket> half(
+      Phone phone,
+      String name,
+      String id,
+      int length,
+      List<int> first, {
+      int? file,
+    }) async {
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        phone.port,
+      );
+      socket.write(
+        'PUT /upload/$name HTTP/1.1\r\n'
+        'host: 127.0.0.1\r\n'
+        'authorization: Bearer ${phone.token}\r\n'
+        'x-offer: $id\r\n'
+        '${file == null ? '' : 'x-file: $file\r\n'}'
+        'content-length: $length\r\n\r\n',
+      );
+      socket.add(first);
+      await socket.flush();
+      socket.listen((_) {}, onError: (Object _) {});
+      addTearDown(socket.destroy);
+      return socket;
+    }
+
+    List<(String, int, FileStage, int)> rows(AppController c) => [
+      for (final f in c.arrival!.files) (f.name, f.bytes, f.stage, f.through),
+    ];
+
+    test('with nothing arriving there is none', () async {
+      final (c, _) = await started();
+      expect(c.arrival, isNull);
+      c.closeArrival();
+      c.showArrival();
+      expect(c.arrival, isNull);
+    });
+
+    test('a request alone does not open it: the first file does, with the '
+        'whole list the sender told', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                3,
+                3500,
+                files: {'a.bin': 1000, 'b.bin': 2000, 'c.bin': 500},
+              ))['id']
+              as String;
+      await pumpEventQueue();
+      expect(c.arrival, isNull);
+
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+      await eventually(() => c.arrival?.files[1].through == 500);
+      final arrival = c.arrival!;
+      expect(arrival.from, 'Phone');
+      expect((arrival.count, arrival.bytes), (3, 3500));
+      expect(arrival.over, isFalse);
+      expect(rows(c), [
+        ('a.bin', 1000, FileStage.waiting, 0),
+        ('b.bin', 2000, FileStage.going, 500),
+        ('c.bin', 500, FileStage.waiting, 0),
+      ]);
+    });
+
+    test('a sender that tells no names: each file gets its row when it '
+        'starts', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(2, 3000))['id'] as String;
+      expect(await phone.put('a.bin', List.filled(1000, 1), id), 200);
+      await eventually(() => c.arrival != null);
+      expect(rows(c), [('a.bin', 1000, FileStage.done, 1000)]);
+      expect((c.arrival!.count, c.arrival!.bytes), (2, 3000));
+
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2));
+      await eventually(() => c.arrival!.files.length == 2);
+      await eventually(() => c.arrival!.files[1].through == 500);
+      expect(rows(c), [
+        ('a.bin', 1000, FileStage.done, 1000),
+        ('b.bin', 2000, FileStage.going, 500),
+      ]);
+    });
+
+    test('a file that is saved says the name it was saved under', () async {
+      final (c, phone) = await started();
+      folder.createSync(recursive: true);
+      File('${folder.path}/a.bin').writeAsBytesSync([9]);
+      final id =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      expect(await phone.put('a.bin', [1], id, file: 0), 200);
+      await eventually(() => c.arrival?.files.first.stage == FileStage.done);
+      expect(rows(c).first, ('a (2).bin', 1, FileStage.done, 1));
+    });
+
+    test('once two seconds have passed a file names the time it still '
+        'takes', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 5000))['id'] as String;
+      final socket = await half(phone, 'a.bin', id, 5000, List.filled(1000, 2));
+      await eventually(() => c.arrival?.files.first.through == 1000);
+      expect(c.arrival!.files.first.progress!.left, isNull);
+      clock = clock.add(const Duration(seconds: 2));
+      socket.add(List.filled(1000, 2));
+      await socket.flush();
+      await eventually(() => c.arrival!.files.first.through == 2000);
+      final progress = c.arrival!.files.first.progress!;
+      expect((progress.done, progress.total), (2000, 5000));
+      // 2000 bytes in two seconds, counted from the file's start.
+      expect(progress.left, const Duration(seconds: 3));
+    });
+
+    test('a file that breaks off is lost, and the others go on', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      final socket = await half(
+        phone,
+        'b.bin',
+        id,
+        2000,
+        List.filled(500, 2),
+        file: 1,
+      );
+      await eventually(() => c.arrival?.files[1].through == 500);
+      socket.destroy();
+      await eventually(() => c.arrival!.files[1].stage == FileStage.failed);
+      expect(c.arrival!.files[1].progress, isNull);
+      expect(c.arrival!.over, isFalse);
+
+      expect(await phone.put('a.bin', List.filled(1000, 1), id, file: 0), 200);
+      await eventually(() => c.arrival!.files[0].stage == FileStage.done);
+    });
+
+    test('everything saved: it says so, and closes by itself', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      await phone.put('a.bin', [1], id, file: 0);
+      await phone.put('b.bin', [2], id, file: 1);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      final arrival = c.arrival!;
+      expect((arrival.saved, arrival.ok), (2, true));
+      expect(
+        [for (final f in arrival.files) f.stage],
+        [FileStage.done, FileStage.done],
+      );
+      await eventually(() => c.arrival == null);
+      // Gone for good: nothing brings it back.
+      c.showArrival();
+      expect(c.arrival, isNull);
+    });
+
+    test('stopped here: it says how many were saved, and stays until it '
+        'is closed', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                3,
+                3500,
+                files: {'a.bin': 1000, 'b.bin': 2000, 'c.bin': 500},
+              ))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+      await eventually(() => c.arrival?.files[1].through == 500);
+      c.cancelReceiving();
+      await eventually(() => c.arrival?.over ?? false);
+      // Long after it would have closed by itself.
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      final arrival = c.arrival!;
+      expect((arrival.saved, arrival.ok), (1, false));
+      expect(
+        [for (final f in arrival.files) f.stage],
+        [FileStage.done, FileStage.failed, FileStage.waiting],
+      );
+
+      c.closeArrival();
+      expect(c.arrival, isNull);
+      c.showArrival();
+      expect(c.arrival, isNull);
+    });
+
+    test('the sender gave up half way: it stays, and says so', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      await phone.put('a.bin', [1], id, file: 0);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect((c.arrival!.saved, c.arrival!.ok), (1, false));
+    });
+
+    test('Close hides it and the files go on arriving; a tap on the '
+        'status brings it back; its end does not', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      final socket = await half(
+        phone,
+        'b.bin',
+        id,
+        2000,
+        List.filled(500, 2),
+        file: 1,
+      );
+      await eventually(() => c.arrival != null);
+      c.closeArrival();
+      expect(c.arrival, isNull);
+      expect(c.receiving, isNotNull);
+
+      socket.add(List.filled(500, 2));
+      await socket.flush();
+      await eventually(() => c.receivingProgress?.done == 1000);
+      expect(c.arrival, isNull);
+
+      c.showArrival();
+      expect(c.arrival!.files[1].through, 1000);
+      c.closeArrival();
+
+      socket.add(List.filled(1000, 2));
+      await socket.flush();
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await phone.done(id);
+      await eventually(() => c.receiving == null);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(c.arrival, isNull);
+    });
+
+    test('a new arrival takes the place of one that stayed', () async {
+      final (c, phone) = await started();
+      final first =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      await phone.put('a.bin', [1], first, file: 0);
+      await phone.done(first);
+      await eventually(() => c.arrival?.over ?? false);
+
+      final second =
+          (await phone.offer(1, 2000, files: {'c.bin': 2000}))['id'] as String;
+      // The request alone changes nothing.
+      await pumpEventQueue();
+      expect(c.arrival!.over, isTrue);
+      await half(phone, 'c.bin', second, 2000, List.filled(500, 3), file: 0);
+      await eventually(() => c.arrival?.count == 1);
+      expect(c.arrival!.over, isFalse);
+      expect(rows(c), [('c.bin', 2000, FileStage.going, 500)]);
+    });
+
+    test('a text has no popup', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 5, kind: 'text'))['id'] as String;
+      await phone.put('t.txt', 'hello'.codeUnits, id);
+      await eventually(() => shell.textOpen);
+      expect(c.arrival, isNull);
+    });
+
+    test('ask first: the question is handed the files; no popup while it '
+        'is open, none when it is declined', () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      expect(
+        [for (final f in shell.askedAbout.single.files) (f.name, f.bytes)],
+        [('a.bin', 1000), ('b.bin', 2000)],
+      );
+      expect(c.arrival, isNull);
+      shell.answer(false);
+      await pumpEventQueue();
+      expect(await phone.state(id), 'declined');
+      expect(c.arrival, isNull);
+    });
+
+    test('ask first: after Save the popup opens with the first file', () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(c.arrival, isNull);
+      await half(phone, 'a.bin', id, 1000, List.filled(100, 1), file: 0);
+      await eventually(() => c.arrival != null);
+      expect(c.arrival!.files.first.stage, FileStage.going);
+    });
+
+    test('a sender that tells no names hands the question none', () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      await phone.offer(2, 3000);
+      expect(shell.askedAbout.single.files, isEmpty);
+    });
+
+    test('leaving the screen on a phone that does not receive in the '
+        'background ends it', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 2000))['id'] as String;
+      await half(phone, 'a.bin', id, 2000, List.filled(500, 2));
+      await eventually(() => c.arrival != null);
+      await c.suspend();
+      expect(c.arrival, isNull);
+    });
+
+    test('the screen is told when it opens, changes and closes', () async {
+      final (c, phone) = await started();
+      var told = 0;
+      c.addListener(() => told++);
+      final id = (await phone.offer(1, 1))['id'] as String;
+      await phone.put('a.bin', [1], id);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      final before = told;
+      await eventually(() => c.arrival == null);
+      expect(told, greaterThan(before));
+    });
   });
 
   group('on Windows', () {

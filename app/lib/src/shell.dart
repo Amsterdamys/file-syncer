@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'package:screensync_protocol/protocol.dart';
+
 import 'l10n.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
@@ -32,7 +34,12 @@ class Incoming {
     required this.count,
     required this.bytes,
     required this.folder,
+    this.files = const [],
   });
+
+  /// The files, when the sender listed them: for a question that has
+  /// room to show them.
+  final List<OfferFile> files;
 
   /// The name of the device that wants to send.
   final String from;
