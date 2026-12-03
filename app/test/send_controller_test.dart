@@ -46,6 +46,18 @@ class FakePeer {
   /// The stop signal the last upload was handed.
   CancelSignal? signal;
 
+  /// The ids of the devices that don't answer, and of those that answer
+  /// "busy".
+  final away = <String>{};
+  final busy = <String>{};
+
+  /// How often a device was asked, answered or not.
+  int tried = 0;
+
+  /// Which device got which file.
+  final sentTo = <(String to, String name)>[];
+  final _askedOf = <String, String>{};
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -56,8 +68,15 @@ class FakePeer {
     Duration timeout = const Duration(seconds: 5),
   }) async {
     if (broken) throw StateError('boom');
+    tried++;
+    if (away.contains(to)) return null;
+    // It answers as the device that was asked for.
+    final answering = Peer(id: to ?? who.id, name: who.name);
+    if (busy.contains(to)) return OfferReply(OfferState.busy, null, answering);
     asked.add((kind, from, to, count));
-    return OfferReply(OfferState.accepted, 'r${asked.length}', who);
+    final id = 'r${asked.length}';
+    _askedOf[id] = answering.id;
+    return OfferReply(OfferState.accepted, id, answering);
   }
 
   Future<OfferState?> check(Uri base, String id) async => OfferState.accepted;
@@ -81,6 +100,7 @@ class FakePeer {
         : outcomes.removeAt(0);
     if (outcome == UploadOutcome.saved) {
       uploads.add((fileName(file), utf8.decode(file.readAsBytesSync())));
+      sentTo.add((_askedOf[id] ?? who.id, fileName(file)));
     }
     return outcome;
   }
@@ -98,7 +118,16 @@ void main() {
   late DateTime clock;
   late int browses;
 
-  Future<SendController> build() async {
+  /// Searches for one device that a test holds open, by the device's id,
+  /// and how many searches are being held right now.
+  late Map<String, Completer<Uri?>> finding;
+  late int held;
+
+  /// Without [waitFor] a device that is not there is given up at once.
+  Future<SendController> build({
+    Duration waitFor = Duration.zero,
+    Future<bool> Function()? vpnOn,
+  }) async {
     app = AppController(
       store: store,
       shell: FakeShell(),
@@ -119,17 +148,26 @@ void main() {
       runner: SendRunner(
         me: () => const Peer(id: 'me1', name: 'This phone'),
         strings: () => en,
-        find: (id) async =>
-            onWifi.where((d) => d.peer.id == id).firstOrNull?.address,
+        find: (id) async {
+          final search = finding[id];
+          if (search != null) {
+            held++;
+            return search.future.whenComplete(() => held--);
+          }
+          return onWifi.where((d) => d.peer.id == id).firstOrNull?.address;
+        },
         offer: peer.offer,
         check: peer.check,
         done: peer.done,
         upload: peer.upload,
+        vpnOn: vpnOn,
       ),
       tempDir: temp,
       now: () => clock,
       keepAwake: awake.add,
       searchFor: const Duration(milliseconds: 50),
+      waitFor: waitFor,
+      retryEvery: const Duration(milliseconds: 1),
     );
     addTearDown(() async {
       send.dispose();
@@ -156,6 +194,8 @@ void main() {
     onWifi = [device('mac1', 'Mac')];
     awake = [];
     browses = 0;
+    finding = {};
+    held = 0;
     clock = DateTime(2026, 11, 29, 12, 30, 5);
   });
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -370,7 +410,7 @@ void main() {
       expect(send.lastSent, isNull);
     });
 
-    test('a second send while one runs does nothing', () async {
+    test('a second send while one runs goes after it', () async {
       final send = await build();
       await send.search();
       peer.hold = Completer<void>();
@@ -379,11 +419,15 @@ void main() {
       await pumpEventQueue();
       expect(send.running, isTrue);
       expect(send.sending, 'Sending 1 of 1…');
-      await send.sendText('hello');
+      final second = send.sendText('hello');
+      await pumpEventQueue();
       expect(peer.asked, hasLength(1));
       peer.hold!.complete();
-      await first;
-      expect(peer.uploads.single.$1, 'a.pdf');
+      await Future.wait([first, second]);
+      expect(peer.uploads.first, ('a.pdf', 'A'));
+      expect(peer.uploads.last.$2, 'hello');
+      expect(peer.asked.map((a) => a.$1), [OfferKind.files, OfferKind.text]);
+      expect(awake, [true, false]);
     });
 
     test('keepAwake goes on and off around a send, also when it '
@@ -542,5 +586,441 @@ void main() {
       expect(send.unsentText, 'do not lose me');
       expect(send.lastSentOk, isFalse);
     });
+  });
+
+  group('a send waits for its device', () {
+    const wait = Duration(minutes: 10);
+    const pc = '192.168.1.60';
+
+    PickedFile named(String name) =>
+        PickedFile(File('${tmp.path}/$name')..writeAsStringSync(name));
+
+    /// A sender with Mac chosen, and Mac not answering.
+    Future<SendController> withMacAway() async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      peer.away.add('mac1');
+      return send;
+    }
+
+    /// The lines of a send as the screen was told them, each once.
+    List<String?> linesOf(SendController send) {
+      final lines = <String?>[];
+      send.addListener(() {
+        if (lines.isEmpty || lines.last != send.sending) {
+          lines.add(send.sending);
+        }
+      });
+      return lines;
+    }
+
+    test('a device that does not answer is waited for, and the files go '
+        'when it does', () async {
+      final send = await withMacAway();
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      expect(send.running, isFalse);
+      expect(send.sending, isNull);
+      expect(send.canCancel, isFalse);
+      final waiting = send.waiting!;
+      expect(waiting.targets, ['Mac']);
+      expect(waiting.count, 1);
+      expect(waiting.left, wait);
+      expect(waiting.busy, isFalse);
+      expect(waiting.vpn, isFalse);
+      expect(waiting.line(en), 'Waiting for Mac. Open File Syncer there.');
+      expect(waiting.detail(en), 'about 10 min left');
+      expect(send.lastSent, isNull);
+      expect(awake, [true]);
+      expect(peer.uploads, isEmpty);
+
+      peer.away.clear();
+      await sending;
+      expect(peer.uploads, [('a.pdf', 'a.pdf')]);
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      expect(send.lastSentOk, isTrue);
+      expect(send.waiting, isNull);
+      expect(awake, [true, false]);
+    });
+
+    test('only the first try says it is looking: the later ones are silent '
+        'until the device answers', () async {
+      final send = await withMacAway();
+      final lines = linesOf(send);
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      final then = peer.tried;
+      await eventually(() => peer.tried >= then + 3);
+      expect(lines, ['Looking for Mac…', null]);
+      expect(send.running, isFalse);
+
+      peer.away.clear();
+      await sending;
+      expect(lines, ['Looking for Mac…', null, 'Sending 1 of 1…', null]);
+    });
+
+    test('when the time is up it ends as "wasn\'t found": nothing is sent, '
+        'and a copy made for sending is deleted', () async {
+      final send = await withMacAway();
+      final copy = File('${tmp.path}/copy.pdf')..writeAsStringSync('x');
+      final sending = send.sendFiles([PickedFile(copy, temporary: true)]);
+      await eventually(() => send.waiting != null);
+      expect(copy.existsSync(), isTrue);
+
+      clock = clock.add(wait);
+      await sending;
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found. Check that'));
+      expect(send.lastSentOk, isFalse);
+      expect(send.waiting, isNull);
+      expect(copy.existsSync(), isFalse);
+      expect(peer.uploads, isEmpty);
+      expect(awake, [true, false]);
+    });
+
+    test('with a VPN on, the waiting says so, and so does the end', () async {
+      final send = await build(waitFor: wait, vpnOn: () async => true);
+      await send.search();
+      peer.away.add('mac1');
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      expect(send.waiting!.vpn, isTrue);
+      expect(
+        send.waiting!.line(en),
+        'Waiting for Mac. A VPN is on and may be in the way.',
+      );
+      clock = clock.add(wait);
+      await sending;
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found. A VPN is on'));
+    });
+
+    test('a busy device is waited for too', () async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      peer.busy.add('mac1');
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      expect(send.waiting!.busy, isTrue);
+      expect(send.waiting!.line(en), 'Waiting for Mac: busy right now.');
+      peer.busy.clear();
+      await sending;
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      expect(peer.uploads.single.$1, 'a.pdf');
+    });
+
+    test('…and when the time is up, "busy" is what it says', () async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      peer.busy.add('mac1');
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      clock = clock.add(wait);
+      await sending;
+      expect(send.lastSent!.$1, 'Mac is busy. Try again in a moment.');
+      expect(send.lastSentOk, isFalse);
+    });
+
+    test('sends to one device go in the order they were made, one right '
+        'after the other', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      final second = send.sendFiles([named('b.pdf')]);
+      final third = send.sendText('hello');
+      await eventually(() => send.waiting!.count == 3);
+      expect(send.waiting!.targets, ['Mac']);
+      expect(send.waiting!.detail(en), '3 sends · about 10 min left');
+      expect(send.running, isFalse);
+
+      final lines = linesOf(send);
+      peer.away.clear();
+      await Future.wait([first, second, third]);
+      expect(peer.asked.map((a) => a.$1), [
+        OfferKind.files,
+        OfferKind.files,
+        OfferKind.text,
+      ]);
+      expect(peer.uploads.map((u) => u.$1).take(2), ['a.pdf', 'b.pdf']);
+      expect(peer.uploads.last.$2, 'hello');
+      // Once the device is there, the next send does not wait in silence.
+      expect(lines.nonNulls, [
+        'Sending 1 of 1…',
+        'Looking for Mac…',
+        'Sending 1 of 1…',
+        'Looking for Mac…',
+        'Sending text…',
+      ]);
+      expect(awake, [true, false]);
+    });
+
+    test('a send to another device goes at once while one waits', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+
+      await send.choose(device('pc1', 'PC', pc));
+      final second = send.sendFiles([named('b.pdf')]);
+      // From the first moment it is the send in front, not one more that
+      // waits.
+      expect(send.running, isTrue);
+      expect(send.sending, 'Looking for PC…');
+      expect(send.waiting!.count, 1);
+      await second;
+      expect(peer.sentTo, [('pc1', 'b.pdf')]);
+      expect(send.lastSent!.$1, 'Sent 1 to PC.');
+      expect(send.waiting!.targets, ['Mac']);
+      expect(send.waiting!.count, 1);
+      expect(awake, [true]);
+
+      peer.away.clear();
+      await first;
+      expect(peer.sentTo, [('pc1', 'b.pdf'), ('mac1', 'a.pdf')]);
+      expect(awake, [true, false]);
+    });
+
+    test('two devices that are waited for are both named', () async {
+      final send = await withMacAway();
+      peer.away.add('pc1');
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      await send.choose(device('pc1', 'PC', pc));
+      final second = send.sendFiles([named('b.pdf')]);
+      await eventually(() => send.waiting?.count == 2);
+      expect(send.waiting!.targets, ['Mac', 'PC']);
+      expect(
+        send.waiting!.line(en),
+        'Waiting for Mac, PC. Open File Syncer there.',
+      );
+      peer.away.clear();
+      await Future.wait([first, second]);
+      expect(peer.sentTo.toSet(), {('mac1', 'a.pdf'), ('pc1', 'b.pdf')});
+    });
+
+    test('a silent try makes way for a new send to another device, and its '
+        'own send still arrives, once', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      // The next silent try for Mac stays in its search.
+      final search = finding['mac1'] = Completer<Uri?>();
+      await eventually(() => held == 1);
+
+      await send.choose(device('pc1', 'PC', pc));
+      await send
+          .sendFiles([named('b.pdf')])
+          .timeout(const Duration(seconds: 2));
+      expect(peer.sentTo, [('pc1', 'b.pdf')]);
+      expect(send.waiting!.count, 1);
+
+      finding.remove('mac1');
+      search.complete(null);
+      peer.away.clear();
+      await first;
+      expect(peer.sentTo, [('pc1', 'b.pdf'), ('mac1', 'a.pdf')]);
+      expect(peer.asked.where((a) => a.$3 == 'mac1'), hasLength(1));
+    });
+
+    test(
+      'Cancel beside the waiting line drops everything that waits',
+      () async {
+        final send = await withMacAway();
+        final files = send.sendFiles([named('a.pdf')]);
+        await eventually(() => send.waiting != null);
+        final text = send.sendText('keep me');
+        await eventually(() => send.waiting!.count == 2);
+
+        send.cancelWaiting();
+        await Future.wait([files, text]);
+        expect(send.waiting, isNull);
+        expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+        expect(send.lastSentOk, isFalse);
+        expect(send.unsentText, 'keep me');
+        expect(awake, [true, false]);
+        expect(leftIn(temp), isEmpty);
+
+        peer.away.clear();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(peer.asked, isEmpty);
+        expect(peer.uploads, isEmpty);
+      },
+    );
+
+    test('…the send that is being tried at that moment too: it ends once, '
+        'and nothing of it goes later', () async {
+      final send = await withMacAway();
+      var ended = 0;
+      final sending = send
+          .sendFiles([named('a.pdf')])
+          .whenComplete(() => ended++);
+      await eventually(() => send.waiting != null);
+      final search = finding['mac1'] = Completer<Uri?>();
+      await eventually(() => held == 1);
+
+      send.cancelWaiting();
+      await sending;
+      expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+      expect(send.waiting, isNull);
+
+      // The search comes back with the device after all.
+      finding.remove('mac1');
+      peer.away.clear();
+      search.complete(Uri.parse('http://192.168.1.23:8765'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(ended, 1);
+      expect(peer.asked, isEmpty);
+      expect(peer.uploads, isEmpty);
+      expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+      expect(awake, [true, false]);
+    });
+
+    test('Cancel on a send whose turn has not come yet ends it, and it is '
+        'never tried', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      // A silent try for Mac is under way and has to end first.
+      final search = finding['mac1'] = Completer<Uri?>();
+      await eventually(() => held == 1);
+      await send.choose(device('pc1', 'PC', pc));
+      final second = send.sendFiles([named('b.pdf')]);
+      expect(send.canCancel, isTrue);
+
+      send.cancel();
+      await second;
+      expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+      expect(send.running, isFalse);
+      expect(send.waiting!.count, 1);
+
+      finding.remove('mac1');
+      search.complete(null);
+      peer.away.clear();
+      await first;
+      expect(peer.sentTo, [('mac1', 'a.pdf')]);
+      expect(peer.asked.where((a) => a.$3 == 'pc1'), isEmpty);
+    });
+
+    test('Cancel with nothing waiting does nothing', () async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      send.cancelWaiting();
+      expect(send.lastSent, isNull);
+      await send.sendFiles([named('a.pdf')]);
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+    });
+
+    test('Cancel beside a send that travels stops that one: what waits '
+        'stays', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      await send.choose(device('pc1', 'PC', pc));
+      peer.hold = Completer<void>();
+      final second = send.sendFiles([named('b.pdf')]);
+      await eventually(() => send.sending == 'Sending 1 of 1…');
+      expect(send.running, isTrue);
+      expect(send.canCancel, isTrue);
+      expect(send.waiting!.count, 1);
+
+      send.cancel();
+      peer.hold!.complete();
+      await second;
+      expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+      expect(send.running, isFalse);
+      expect(send.waiting!.count, 1);
+      expect(awake, [true]);
+
+      peer.away.clear();
+      await first;
+      expect(peer.sentTo, [('mac1', 'a.pdf')]);
+    });
+
+    test('a send whose time ran out while another travelled still gets its '
+        'try', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      await send.choose(device('pc1', 'PC', pc));
+      peer.hold = Completer<void>();
+      final second = send.sendFiles([named('b.pdf')]);
+      await eventually(() => send.sending == 'Sending 1 of 1…');
+
+      clock = clock.add(wait + const Duration(minutes: 5));
+      peer.away.clear();
+      peer.hold!.complete();
+      await Future.wait([first, second]);
+      expect(peer.sentTo, [('pc1', 'b.pdf'), ('mac1', 'a.pdf')]);
+    });
+
+    test('each send has its own ten minutes', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      clock = clock.add(const Duration(minutes: 4));
+      final second = send.sendFiles([named('b.pdf')]);
+      await eventually(() => send.waiting!.count == 2);
+      expect(send.waiting!.left, const Duration(minutes: 6));
+
+      clock = clock.add(const Duration(minutes: 6));
+      await first;
+      expect(send.lastSent!.$1, startsWith('Mac wasn’t found.'));
+      expect(send.waiting!.count, 1);
+      expect(send.waiting!.left, const Duration(minutes: 4));
+      expect(awake, [true]);
+
+      // Long past its time, the wait is not said to be less than nothing.
+      clock = clock.add(const Duration(minutes: 3, seconds: 59));
+      expect(send.waiting!.left, const Duration(seconds: 1));
+      peer.away.clear();
+      await second;
+      expect(peer.uploads.single.$1, 'b.pdf');
+      expect(awake, [true, false]);
+    });
+
+    test('a text waits too, and leaves the Send text box when it has '
+        'arrived', () async {
+      final send = await withMacAway();
+      final sending = send.sendText('Buy milk');
+      await eventually(() => send.waiting != null);
+      expect(send.unsentText, 'Buy milk');
+      expect(leftIn(temp), isNotEmpty);
+
+      peer.away.clear();
+      await sending;
+      expect(send.lastSent!.$1, 'Text sent to Mac.');
+      expect(send.unsentText, isNull);
+      expect(leftIn(temp), isEmpty);
+    });
+
+    test('an earlier text that arrives does not empty the box of a later '
+        'one', () async {
+      final send = await withMacAway();
+      final first = send.sendText('first');
+      await eventually(() => send.waiting != null);
+      final second = send.sendText('second');
+      await eventually(() => send.waiting!.count == 2);
+      final inTheBox = <String?>[];
+      peer.during = (_) => inTheBox.add(send.unsentText);
+
+      peer.away.clear();
+      await Future.wait([first, second]);
+      expect(peer.uploads.map((u) => u.$2), ['first', 'second']);
+      expect(inTheBox, ['second', 'second']);
+      expect(send.unsentText, isNull);
+    });
+
+    test(
+      'closing the app ends what waits, and lets the device sleep',
+      () async {
+        final send = await withMacAway();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => send.waiting != null);
+        send.dispose();
+        await sending.timeout(const Duration(seconds: 2));
+        expect(awake, [true, false]);
+        // No try comes after it.
+        final then = peer.tried;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(peer.tried, then);
+      },
+    );
   });
 }

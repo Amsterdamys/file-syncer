@@ -182,8 +182,14 @@ void main() {
     late AppController app;
 
     /// This device's sending side, with [target] chosen; the search finds
-    /// nothing, so the device is tried where it answered last.
-    Future<SendController> sender({String target = 'mac1'}) async {
+    /// nothing, so the device is tried where it answered last ([at]).
+    /// Without [waitFor] a device that does not answer is given up at
+    /// once.
+    Future<SendController> sender({
+      String target = 'mac1',
+      Uri? at,
+      Duration waitFor = Duration.zero,
+    }) async {
       app = AppController(
         store: SettingsStore(
           File('${tmp.path}/settings.json'),
@@ -199,7 +205,7 @@ void main() {
       );
       await app.start();
       await app.setTarget(
-        SavedDevice(id: target, name: 'Mac', address: base()),
+        SavedDevice(id: target, name: 'Mac', address: at ?? base()),
       );
       final client = PeerClient(token: () => 't0k');
       final send = SendController(
@@ -216,6 +222,8 @@ void main() {
         ),
         tempDir: Directory('${tmp.path}/temp')..createSync(),
         progressEvery: Duration.zero,
+        waitFor: waitFor,
+        retryEvery: const Duration(milliseconds: 20),
       );
       addTearDown(() async {
         send.dispose();
@@ -387,6 +395,41 @@ void main() {
         await pumpEventQueue();
         expect(names(dest), isEmpty);
       });
+    });
+
+    test('a device that is not running is waited for: the file goes, once, '
+        'when it starts', () async {
+      // Where the device answered last, with nothing listening there now.
+      final port = receiver.port;
+      await receiver.close();
+      final send = await sender(
+        at: Uri.parse('http://127.0.0.1:$port'),
+        waitFor: const Duration(minutes: 1),
+      );
+      final sending = send.sendFiles([
+        PickedFile(File('${src.path}/a.txt')..writeAsStringSync('waited')),
+      ]);
+      await eventually(() => send.waiting != null);
+      // A few tries go by with nobody there.
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(send.waiting!.targets, ['Mac']);
+      expect(send.running, isFalse);
+      expect(names(dest), isEmpty);
+
+      receiver = await Receiver.start(
+        folder: () => dest,
+        token: () => 't0k',
+        me: () => const Peer(id: 'mac1', name: 'Mac'),
+        decide: (o) => answer(o),
+        port: port,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      await sending.timeout(const Duration(seconds: 10));
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      expect(send.waiting, isNull);
+      expect(names(dest), ['a.txt']);
+      expect(File('${dest.path}/a.txt').readAsStringSync(), 'waited');
     });
 
     test('another device answers at the remembered address → not found, '
