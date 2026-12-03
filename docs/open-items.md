@@ -4,10 +4,112 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-03. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The list before sending and the two popups: built, on no real device yet
+
+Built on 2026-12-03 on the branch `send-popup`, which is not merged and
+not installed anywhere. What it is: `docs/decisions.md`, "Sending and
+receiving" (the owner's rule of 2026-12-03); how it works:
+`docs/how-it-works.md`, "A send, on the wire" and "The popups".
+
+**Seen in the iPhone simulator** (iOS 27.2; the other device was played
+on the Mac behind a slow wire of 250 to 300 kB a second for each
+connection, so that files took seconds: `docs/lessons.md`, "Make a
+transfer slow enough to look at"):
+
+- **Send file › Photos and videos**, three photos and a video: "Send 4
+  files?", "79.6 MB total", each file with its size and a cross.
+  Nothing had arrived at the played device.
+- **Send:** "Sending 1 of 4…", three bars at once and the fourth file
+  waiting with its size; later three checks and the video's bar. The
+  played device counted three files arriving at once.
+- **Close** during the transfer; the status line said "Sending 2 of 2…"
+  with its bar; a tap on it brought the popup back, further on. **Stop
+  sending:** "Cancelled. Sent 1 of 2.", the video "Not sent", the popup
+  stayed until **Close**; the played device had the photo only.
+- With the played device off: "Looking for MacBook Pro…", then "Waiting
+  for MacBook Pro. Open File Syncer there." and "about 10 min left" in
+  the popup. **Close.** The played device switched on: the popup opened
+  by itself with "Sending 1 of 1…", closed by itself, and the line said
+  "Sent 1 to MacBook Pro."
+- A send whose connection broke: "Sent 3 of 4. The connection was
+  lost." in the popup, which stayed.
+- Receiving three files from a played sender (the app's own sending
+  code): the popup opened by itself, "3 files · 14.5 MB", "Receiving
+  file 2 of 3…", one check and two bars with the time left. **Close**,
+  a tap on the status line, the popup again. At the end it closed by
+  itself; the three files were in the folder with their sizes.
+- **Stop** in the receiving popup: "Saved 1 of 3." in red, two files
+  "Not received", until **Close**. The sender said "Stopped on iPhone.
+  Sent 1 of 3."; only the first file was in the folder.
+- **Ask me first:** the question named both files with their sizes;
+  **Save**, then the popup with the bars, which closed by itself.
+  **Decline:** "Declined on iPhone.", nothing saved, no popup.
+
+**Seen in a real Mac window** (a second copy of the app with a
+temporary home, the sample name and the sample code; it only received):
+the popup of the arrival with its bars, **Stop** and **Close**, over the
+window; gone by itself once the three files were saved; with a sender
+that was ended half way, "Saved 1 of 2." in red and "Not received",
+staying.
+
+**Seen as pictures only** ("Look at a screen without a device"): the
+list, a send under way, a waiting one and one that did not go, on a
+phone and in the Mac's window, in English; a send of twelve files in
+Russian on a 320-wide phone in the dark appearance; the question with
+its list on both, and with fourteen files in Serbian on a 320-wide
+phone.
+
+**Tried with code, not with an installed app:** the new sender against
+the receiver code of the tag `v1.0.0` (a short list, a list over 4096
+bytes, a text).
+
+**Not seen by anyone:**
+
+- Any of it on a real device or over real Wi-Fi: the owner's phone,
+  iPad, Windows laptop and Mac. Whether three files at once are faster
+  or slower than one after the other on a real network was not
+  measured.
+- Android at all, also not in the emulator: the list, the popups, and
+  the back button on them (tests only).
+- Sending from a computer's window in a running app (the file chooser,
+  then the list): the Mac copy only received. Windows: nothing.
+- "Ask me first" on a Mac: its own question window, then the popup in
+  the main window.
+- A popup with hundreds of files, and Russian or Serbian, in a running
+  app.
+- An installed 1.0.0 app on either side. A 1.0.0 sender against the new
+  receiver is covered by tests of a request without a list only.
+- Files arriving while the app is off the screen, and what is on the
+  screen when it is opened again.
+
+**Known imperfect:**
+
+- **The Mac's own question window does not name the files** (it is
+  Swift and was not changed); the in-app question of a phone, an
+  iPhone, an iPad and Windows does.
+- **The sender's bar of a file is ahead of the receiver's** by what the
+  network has taken and not delivered yet. With small files on a slow
+  link a bar is at its end seconds before the check appears.
+- **A file cannot be taken out of a send that is under way,** only out
+  of the list before **Send**. **Stop sending** ends all of it.
+- **While the list is open nothing else can be done in the app:** it
+  must be sent or cancelled first.
+- **The receiving popup is seen only with the app on the screen.** The
+  notification is what it was.
+- **A new arrival takes the place of the popup of one that stayed;**
+  what that one said ("Saved 1 of 3.") is then gone from the screen.
+- **From a sender of version 1.0.0 the receiving popup learns of each
+  file only when it starts,** so the list grows; the headline's count is
+  the request's.
+- **A list too long for a 1.0.0 receiver is asked twice at every try**
+  of a send that waits for a busy device of that version.
+- **A text has no list and no popup:** its box with **Send** is the
+  confirmation.
+
 ## A send that waits for its device: built, on no real device yet
 
-Built on 2026-12-03 on the branch `waiting-queue`, which is not merged
-and not installed anywhere. What it is: `docs/decisions.md`, "Sending and
+Built on 2026-12-03, merged into `main` and pushed that day; installed
+on none of the owner's devices. What it is: `docs/decisions.md`, "Sending and
 receiving"; how it works: `docs/how-it-works.md`, "A send that waits for
 its device".
 

@@ -2,6 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> Carried out on 2026-12-03 in one session, test first. What came out
+> otherwise than written here: the receiving popup does not ask (Task 7
+> and 8: every way of asking stayed as it was, the in-app question
+> gained the list, and the popup opens with the first file; the design
+> says why under "Changed while building"); the second copy of the Mac
+> app only received (Task 9: nobody clicked in its window, so sending
+> from a computer and the Mac's own question beside the popup were not
+> run). `docs/open-items.md` says what was seen where.
+
 **Goal:** Files are sent only after **Send** in a popup that lists them;
 the popup shows each file's progress, up to three files go at once, and
 the receiving device shows the same list.
@@ -76,8 +85,8 @@ class OfferFile {
 }
 ```
 
-- [ ] Tests: round trip; each way a list can be wrong gives empty.
-- [ ] Red, code, green, analyze, commit.
+- [x] Tests: round trip; each way a list can be wrong gives empty.
+- [x] Red, code, green, analyze, commit.
 
 ### Task 2: The receiver knows the files
 
@@ -110,14 +119,14 @@ class FileDropped extends ReceiverEvent { FileDropped(this.id, this.row); }
   for every upload that started and was not saved.
 - `Arriving.index` is "files saved + 1", at most `count`.
 
-- [ ] Tests: unknown keys and a list are taken (pins what 1.0.0 does
+- [x] Tests: unknown keys and a list are taken (pins what 1.0.0 does
   for a short request); a 100 kB list is taken, 300 kB is "400"; wrong
   lists are ignored; the answer says 3; three uploads at once with two
   of the same name → three files, three rows, the events of each row in
   order; a header out of range, or used twice → a row after the list;
   a dropped upload → `FileDropped`; stop here with two arriving → both
   dropped, then `BatchFinished`; `Arriving.index` with two at once.
-- [ ] Red, code, green, whole suite, analyze, commit.
+- [x] Red, code, green, whole suite, analyze, commit.
 
 ### Task 3: The sender: the list, three at once, each file's progress
 
@@ -156,17 +165,17 @@ SendRunner.run(files, {…, void Function(int index, FileStage stage, int sent)?
   each start, each piece, each end; a file stopped with the send goes
   back to `waiting` with 0.
 
-- [ ] Tests (client, against a little HTTP server): the list in the
+- [x] Tests (client, against a little HTTP server): the list in the
   body; a "400" with a list → a second request without; no second
   request without a list; `atOnce` read and clamped; the header.
-- [ ] Tests (runner, fakes): with `atOnce` 3 never more than three at
+- [x] Tests (runner, fakes): with `atOnce` 3 never more than three at
   once and all sent; with 1, or a text, one at a time in order; one of
   three fails → the others arrive, counts; the user stops with three
   going → cancelled, `done` told once; "declined" there → the rest
   stopped, "stopped there"; `onFile` and `onProgress` values.
-- [ ] Test (end to end, real `Receiver`): seven files, two of the same
+- [x] Test (end to end, real `Receiver`): seven files, two of the same
   name from two folders, all arrive whole; the receiver saw the list.
-- [ ] Red, code, green, whole suite, analyze, commit.
+- [x] Red, code, green, whole suite, analyze, commit.
 
 ### Task 4: `SendController`: the list before sending, and which send is shown
 
@@ -207,21 +216,21 @@ void showCurrent();                              // the send in front, else the 
 - Each file's stage, bytes through and `Transfer` (own `Pace`), reset at
   each try.
 
-- [ ] Tests for each line above, and: **Close** during "Sending…" then
+- [x] Tests for each line above, and: **Close** during "Sending…" then
   more progress → stays closed; a failed send stays shown; a second
   `prepare` replaces a list and deletes its copies; dispose.
-- [ ] Red, code, green, whole suite, analyze, commit.
+- [x] Red, code, green, whole suite, analyze, commit.
 
 ### Task 5: The words
 
 **Files:** `app/lib/src/l10n.dart`, `app/test/l10n_test.dart`
 
-- [ ] "Send 3 files?" / "Send 1 file?"; "Stop sending"; "Don't send
+- [x] "Send 3 files?" / "Send 1 file?"; "Stop sending"; "Don't send
   this file" (the ✕); "Not sent"; "Not received"; "Failed"; "Sent" and
   "Saved" (what the tick says aloud); one file's progress ("2.1 MB of
   3.8 MB · 2 s left"); "3 files · 48 MB". Three languages, plural forms,
   in `phrases()`.
-- [ ] Red, code, green, commit.
+- [x] Red, code, green, commit.
 
 ### Task 6: The sending popup on the screen
 
@@ -237,12 +246,12 @@ tests new `popups_test.dart`, `home_screen_test.dart`, `window_test.dart`
 - A tap on the status line: `send.showCurrent()` while it is about
   sending or waiting.
 
-- [ ] Widget tests: the list with sizes, total, ✕, Cancel, Send; rows in
+- [x] Widget tests: the list with sizes, total, ✕, Cancel, Send; rows in
   each stage; Stop sending / Close; opens and closes with `shown`; 200
   files scroll; 320 × 640 in Russian and Serbian.
-- [ ] Pictures (throwaway `test/preview.dart`, not committed): phone and
+- [x] Pictures (throwaway `test/preview.dart`, not committed): phone and
   Mac, each phase.
-- [ ] Red, code, green, whole suite, analyze, commit.
+- [x] Red, code, green, whole suite, analyze, commit.
 
 ### Task 7: `AppController`: the arrival, and who asks
 
@@ -264,36 +273,36 @@ void closeArrival();  void showArrival();   // Stop is cancelReceiving()
   starts, from the request that was last decided about.
 - A new arrival replaces the one that is shown.
 
-- [ ] Tests: rows from a list and without one; each event; over well →
+- [x] Tests: rows from a list and without one; each event; over well →
   closes after `closeAfter`; stopped or a file lost → stays; no popup
   for a text, for a declined request, or before the first file; Close
   and the tap on the status; suspend; the question lists the files.
-- [ ] Red, code, green, whole suite, analyze, commit.
+- [x] Red, code, green, whole suite, analyze, commit.
 
 ### Task 8: The receiving popup on the screen
 
 **Files:** `popups.dart` (`ArrivalPopup`, the host), tests
 `popups_test.dart`, `home_screen_test.dart`, `window_test.dart`
 
-- [ ] Widget tests: receiving with Stop / Close; over; opens over a
+- [x] Widget tests: receiving with Stop / Close; over; opens over a
   sending popup; small phone in Russian and Serbian.
-- [ ] Pictures as in Task 6.
-- [ ] Commit.
+- [x] Pictures as in Task 6.
+- [x] Commit.
 
 ### Task 9: Running it
 
-- [ ] The new sender against the receiver of 1.0.0 (a worktree of the
+- [x] The new sender against the receiver of 1.0.0 (a worktree of the
   tag): a short list, a list over 4096 bytes, seven files.
-- [ ] iPhone simulator with the played device: the list, Send, the
+- [x] iPhone simulator with the played device: the list, Send, the
   bars, a device that is off and comes back, Cancel.
-- [ ] A second copy of the Mac app with a temporary home: the popup in
+- [x] A second copy of the Mac app with a temporary home: the popup in
   the window, sending and receiving, and its own question window beside
   the popup.
-- [ ] Write down what was seen and what was not.
+- [x] Write down what was seen and what was not.
 
 ### Task 10: Documents, and a second pair of eyes
 
-- [ ] `README.md`, `docs/decisions.md`, `docs/how-it-works.md` (the
+- [x] `README.md`, `docs/decisions.md`, `docs/how-it-works.md` (the
   wire), `docs/open-items.md`, `docs/lessons.md`, `designs/README.md`,
   the counts in `AGENTS.md`.
 - [ ] A fresh reviewer reads the branch; real findings are fixed with a

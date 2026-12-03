@@ -16,7 +16,8 @@ was tried only in Apple's simulator so far;
   <img src="designs/redesign/screens/mac-01-window.png" alt="The Mac's window" width="330">
 </p>
 
-- **Send file**: pick any files; they land in the other device's folder.
+- **Send file**: pick any files, look at the list, tap **Send**; they land
+  in the other device's folder. Both devices show each file on its way.
 - **Send text**: type or paste a text (a link, a note); the other device
   shows it with **Copy** and **Save as file**.
 - **Every device sends and receives.** The Mac receives from its menu bar
@@ -280,10 +281,26 @@ People who want to send to each other use the same code.
 - **Send to.** The list shows the devices found on the Wi-Fi right now. The
   one you pick is remembered. With nothing picked and exactly one device
   around, that one is picked for you.
+- **Send file.** Nothing is sent when you pick files. A popup lists them
+  with their sizes: the cross beside a file takes it out, **Cancel**
+  drops the list, **Send** sends it. The same popup then shows the send:
+  a bar under each file that is on its way, with how much of it is
+  through and the time left, a check when a file has arrived. Up to
+  three files travel at the same time. **Close** only puts the popup
+  away, the send goes on; a tap on the status line brings it back.
+  **Stop sending** stops the send. When every file has arrived the popup
+  closes by itself; when something did not go it stays and says what.
 - **Receiving.** Files are saved under their own names; a file that is
   already there is never replaced, the new one becomes `name (2).ext`.
-- **Big files.** While files travel, both devices show a bar, how much
-  is through ("4.2 GB of 10.0 GB"), the speed and the time left.
+  When the first file starts to arrive, a popup opens on the receiving
+  device with the same list and a bar under each file, **Stop** and
+  **Close** (the app must be on the screen to see it: a Mac's window
+  may be closed, a phone may be in a pocket, and the files arrive all
+  the same). All saved: it closes by itself. Stopped, or a file lost:
+  it stays and says how many were saved.
+- **Big files.** While files travel, the status line of both devices
+  shows a bar for all of them together, how much is through ("4.2 GB of
+  10.0 GB"), the speed and the time left.
   **Cancel** stops the transfer on either device: the file that was not
   finished is removed from the receiving device, files that arrived whole
   stay. A transfer that broke off starts that file again from the
@@ -301,10 +318,18 @@ People who want to send to each other use the same code.
   awake as during a transfer: a Mac does not sleep by itself, a phone or
   tablet keeps its screen on while File Syncer is on it. The waiting ends
   when you quit File Syncer on the device that sends. A transfer that
-  broke off in the middle is not sent again by itself. The downloads
-  above (version 1.0.0) do not wait yet: they say "X wasn't found" after
-  about ten seconds. The waiting comes with the next version.
-- **Ask me first.** With this on, a device asks before it saves files. A
+  broke off in the middle is not sent again by itself. The popup of a send
+  that waits says so too; put away with **Close**, it opens again by
+  itself the moment the device answers.
+- **The downloads above (version 1.0.0)** have neither the list nor the
+  waiting yet: they send what you pick at once, one file at a time, show
+  no popup, and say "X wasn't found" after about ten seconds. All of it
+  comes with the next version. A device with 1.0.0 and one built from
+  this code send to each other as before; between them files go one at
+  a time.
+- **Ask me first.** With this on, a device asks before it saves files,
+  and names each file with its size (a Mac's question says only how
+  many and how big). After **Save** the popup with the bars opens. A
   text is never asked about, because it is only shown.
 - **A received text** is not saved and not copied by itself. The window
   offers **Copy**, **Save as file** (into the receiving folder) and
@@ -438,7 +463,9 @@ something needs attention.
 | `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
 | `X is busy. Try again in a moment.` | The 10 minutes are over, and X was still busy when it was last tried: receiving from another device, or asking its user about one. |
 | `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
-| `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. |
+| `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. A tap on the line opens the popup that shows each file. |
+| `Starts when the transfer under way is over.` (in the popup of a send) | Another send is travelling. This one goes right after it, by itself. |
+| `Saved 1 of 3.` (in red, in the popup of an arrival) | The transfer was stopped, or broke off: one file is in the folder, the others say `Not received`. Ask for them again. |
 | `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
 | `Stopped on X. Sent 1 of 3.` | Someone tapped Cancel on X while the files were arriving. The unfinished file is removed there; the first one stays. |
 | `Sent 3 of 5. The connection was lost.` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |

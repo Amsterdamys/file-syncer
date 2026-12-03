@@ -215,6 +215,68 @@ this page disagree, this page is newer.
     screens tell `sendText` what the box showed.
   - **The queue is in memory.** On disk it would start sends by itself
     long after they were made, with files that may have changed.
+- **Owner's rule (2026-12-03): nothing is sent before the user has seen
+  the list and tapped Send,** and both devices show every file on its
+  way. "Never send files without confirmation from the popup and show
+  all the progress in the popup itself"; "progress bars under each file
+  with its time"; files "could be sending in parallel" (three at once
+  "is fine"); "the same popup would appear on the receiver with the same
+  files"; a popup that was closed while its device did not answer "will
+  reopen … when the receiver comes online". The popup is inside the
+  app, for when the app is open; the receiving side follows **Save
+  automatically** / **Ask me first** as before. The design is
+  `docs/superpowers/specs/2026-12-03-send-popup-design.md`.
+  Builder's calls:
+  - **The request may list its files, and three uploads of one request
+    may run at once.** Both are additions an older device does not see:
+    a 1.0.0 receiver ignores the list and its answer has no `atOnce`,
+    so it is sent one file at a time as before; a 1.0.0 sender lists
+    nothing, so the new receiver shows each file from the moment it
+    starts. A list too long for an old receiver (it refuses a request
+    over 4096 bytes) is left out and the request made again. Checked
+    against the code of the 1.0.0 tag, not against an installed 1.0.0.
+  - **Still one send at a time.** Only the files of one send share the
+    wire. Two sends at once would need two questions on the receiver.
+  - **The popup shows what the controllers know; it holds nothing
+    itself.** `SendController.shown` and `AppController.arrival` say
+    what is on it, a host widget puts it up and takes it away, and
+    every button calls a controller. So a popup that is closed loses
+    nothing, and what a test can ask the controller is what the screen
+    shows.
+  - **Close puts the popup away; it never stops anything.** Stopping
+    has its own button (**Stop sending**, **Stop**). A tap on the status
+    line brings the popup back while the line is about that send or
+    arrival.
+  - **It opens by itself once: when a send that waited reaches its
+    device.** Not when a queued send's turn comes, not at each try. It
+    does not push aside a list that is open, or the popup of a send
+    that did not go; that send gets the popup when the other is closed,
+    if it is still under way.
+  - **All gone well: it closes by itself after two seconds.** Anything
+    else stays until **Close**: what did not go must be read.
+  - **Send in the list is never locked.** A list sent while another
+    send travels says "Starts when the transfer under way is over."
+  - **The cross beside a file only works before Send.** A file cannot
+    be taken out of a send that is under way; **Stop sending** ends all
+    of it.
+  - **A text has no list:** its box with **Send** is that already.
+  - **On the receiver the popup is made when the first byte of a file
+    comes, not when the request does.** A request that is declined,
+    given up or never followed by a file leaves nothing on the screen.
+    A file's row counts what is on the disk; the sender's row counts
+    what the network took, so on a slow link the sender's bar is ahead.
+  - **The question stays where it was, and gains the list.** The first
+    design let the new popup ask ("Decline" / "Save") in place of the
+    in-app question, racing the phone's notification and the Mac's
+    window. Built instead: every way of asking is untouched, the in-app
+    question names each file, and the popup with the bars opens after
+    **Save**. The asking is what the owner's devices do every day and
+    can be checked on real devices only. The Mac's own question window
+    (Swift) still says only how many and how big.
+  - **The buttons of the question keep their words, Decline and Save.**
+    The sketch shown to the owner said "Accept".
+  - **One popup of each kind.** A new arrival takes the place of one
+    that stayed on the screen; an arrival's popup lies over a send's.
 - **Builder's call (2026-12-02): the Mac is kept awake while files
   travel,** with the system's own `caffeinate`, tied to the app so that
   it ends with it. It stops the Mac from sleeping because nobody touches

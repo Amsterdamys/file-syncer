@@ -503,6 +503,8 @@ void main() {
       await tester.tap(find.text('Cancel'));
       expect(send.calls, contains('cancel'));
       expect(app.calls, isNot(contains('cancelReceiving')));
+      // Cancel is its own button: it does not open the popup as well.
+      expect(send.calls, isNot(contains('showCurrent')));
     });
 
     testWidgets('a send can be stopped before there is anything to '

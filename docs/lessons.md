@@ -539,6 +539,24 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   region's label,** or a screen reader reads every change. The numbers of
   a transfer are a node of their own, read only when one goes to them.
 
+- **Two listeners can be given the same port number.** A server that
+  listens on IPv4 and IPv6 at once (`anyIPv6`, port 0) may get a port
+  that a server on `127.0.0.1` alone already holds, in the same test run
+  or another one. A request to `127.0.0.1:<port>` then reaches the other
+  server: one test in about twenty-five failed with an answer from a
+  receiver it had not started. A test that needs such a server takes a
+  port that is free on `127.0.0.1` first (bind there, read the port,
+  close) and starts its server on that port.
+- **A record with a matcher inside never matches:**
+  `expect((saved, ok), (2, isTrue))` fails with "Expected: (2,
+  Instance of '_IsTrue')". Write the values: `(2, true)`.
+- **A route with a barrier takes the page under it out of what tests
+  and screen readers find:** `find.text('Send file')` still finds the
+  widget, but a label search (`find.bySemanticsLabel`, a UI driver)
+  does not. For a label of a part that is only a sign, wrap it in
+  `Semantics(container: true, label: …)`, and in the test hold
+  `tester.ensureSemantics()` and dispose it inside the test body.
+
 ## Shell and tools
 
 - **zsh does not split variables into words.** `E="-s emulator-5584";
@@ -588,6 +606,12 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   to look at. A sparse file (`truncate`) costs the Mac nothing; the
   emulator has about 8 GB free.
 
+- **`(cd dir && program & echo $! > pid)` writes the id of the
+  subshell,** not of the program: killing it leaves the program running,
+  and the next run finds its port taken ("Address already in use").
+  Start the program at the top level of the script after a plain `cd`,
+  and end it by pattern as well (`pkill -f name.dart`).
+
 ## Recipes
 
 ### Try a Mac build without touching the owner's settings
@@ -606,6 +630,15 @@ Afterwards: stop the copy, check for a leftover `dns-sd -R` process, delete
 the build copy and the temporary home, and open the installed app again:
 `open "/Applications/File Syncer.app"`. A copy with a temporary home starts
 as a new device with a new random code and shows the first-launch choice.
+
+To start the copy as a device that is set up, write
+`Library/Application Support/dev.screensync.mac/settings.json` into the
+temporary home first, with the sample values: `id` (sixteen hex digits),
+`name`, `folder` (outside the project), `code` `483920`, `codeChosen`
+true, `showOnReceive` false. A picture of its window: the window's
+number from `CGWindowListCopyWindowInfo` for the copy's process (a few
+lines of Swift), then `screencapture -l <number> -o -x <file>`. Files
+are sent to it by a played sender; clicking in its window was not tried.
 
 ### Try the phone app without the real phone
 
@@ -679,6 +712,28 @@ tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=I have a code|t
 - **Dark mode:** `xcrun simctl ui <id> appearance dark`.
 - Afterwards: `xcrun simctl uninstall <id> dev.screensync.ios`, remove
   the test files by name, `xcrun simctl shutdown <id>`.
+- **A new run of `drive.sh` puts the app behind the driver's own for a
+  moment.** A transfer that is under way then stalls, and ten seconds
+  later the app says "The connection was lost." (seen twice on
+  2026-12-03, and taken for a defect of the app at first). Start the
+  transfer inside the run that looks at it, with `activate` as the first
+  step and `wait=` between the steps; start a played sender from the
+  shell a few seconds after the run (`(sleep 13; …) &`).
+- **A popup that stays open hides the screen under it from the driver:**
+  `tapx=Send file: not found`. A send that did not go keeps its popup
+  until **Close**; close it before the next steps.
+- **Make a transfer slow enough to look at.** On one computer a photo is
+  through before a picture can be taken. Put a slow wire in front of the
+  played device: a few lines of Dart that listen on the announced port
+  and hand the bytes on to the played device's real port, a piece at a
+  time with a pause (250 kB a second for each connection showed three
+  bars moving for ten seconds). Requests are small and pass almost at
+  once. The same wire in front of port 8765 slows a played sender.
+- **A played sender must first ask who answers.** A request names the
+  device it is for (`to`); with a made-up id the app answers "another
+  device", which the sending code reads as "wasn’t found". Send a
+  request for one file, take `who.id` from the answer, end it with
+  `done`, then send to that id.
 - **What the simulator cannot show:** the local-network question (it
   never asks), real Wi-Fi, what iOS does to the app off the screen, how
   long a big video takes to come out of the library, signing.

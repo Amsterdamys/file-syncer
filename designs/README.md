@@ -101,6 +101,8 @@ Before anything, once per device: the code. A device with another code is
 simply not in the list.
 
 1. The user taps **Send file** and picks files in the system's chooser.
+   Since 2026-12-03 a popup then lists them and nothing goes before
+   **Send** in it (below, "The list and the two popups").
 2. Status: "Looking for MacBook Pro…", then "Sending 2 of 5…".
 3. If the other device is set to ask first: "Waiting for an answer on
    MacBook Pro…" until someone there taps Save or Decline.
@@ -134,6 +136,37 @@ computer with the warning triangle before it. **Send file**, **Send
 text** and **Send to** stay usable. The
 editable preview and its exported screens do not show this either; the
 owner approved it from a sketch in words, not from a picture.
+
+**The list and the two popups (added in the app on 2026-12-03, after
+this design).** Built with the design's own pop-up (`Panel`: a sheet from
+the bottom on a phone, a box in the middle of the window on a computer)
+and its buttons.
+
+- *The list.* Small line above ("To MacBook Pro"), headline "Send 3
+  files?", under it "47.9 MB total", then one row for each file: its
+  name, its size at the end, and a cross that takes it out. Buttons:
+  **Send** (the main one, with the arrow) and **Cancel**. More than six
+  files scroll inside the popup.
+- *The send.* The same popup: headline "3 files · 47.9 MB", a line in
+  bold that says where the send stands ("Sending 2 of 3…", "Waiting for
+  iPad. Open File Syncer there." with "about 9 min left" under it,
+  "Starts when the transfer under way is over."), and the rows: a file
+  that waits shows its size; one on its way a thin bar in the accent
+  colour and under it "2.1 MB of 3.8 MB · about 2 min left"; one that
+  arrived a green check; one that did not "Could not be sent" in the
+  colour of a problem. Buttons: **Close** (the main one) and **Stop
+  sending**. When it is over and something did not go, the bold line is
+  in the colour of a problem and only **Close** is left.
+- *The arrival.* The same on the receiving device: "From Pixel 8", "3
+  files · 47.9 MB", "Receiving file 2 of 3…", the rows, **Close** and
+  **Stop**; at the end "Saved 1 of 3." and "Not received".
+- *The question* ("Save incoming files?") has the same rows, with
+  sizes, between its summary and the folder.
+
+The editable preview and its exported screens show none of this. The
+owner approved it from sketches in words, not from a picture; real
+screens of 2026-12-03 from the iPhone simulator and a Mac window were
+shown to the owner with the report, and are not in this folder.
 
 **Sending a text**
 

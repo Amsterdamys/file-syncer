@@ -29,17 +29,18 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 |---|---|
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
-| `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving. |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, the queue of what was sent and is not over yet, the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text. |
-| `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload, finish, and say how it went. It reports how many bytes of all the files are through and can be stopped at every step. |
+| `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet, the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
+| `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
-| `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. Used for both directions. |
+| `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
+| `popups.dart` | The popup of a send (`SendPopup`: the list with Cancel and Send, then each file on its way) and of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), and `PopupHost`, which puts them on the screen and takes them away as the two controllers say. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
-| `in_app.dart` (`InApp`) | The question about incoming files and a received text shown inside the app: sheets on a phone, iPhone or iPad, boxes in the window on Windows. The Mac has floating panels of its own instead. |
+| `in_app.dart` (`InApp`) | The question about incoming files (with each file, when the sender listed them) and a received text shown inside the app: sheets on a phone, iPhone or iPad, boxes in the window on Windows. The Mac has floating panels of its own instead. |
 | `window.dart` | The computer's one window. On Windows it names the PC and Explorer and has a last row with **Quit**. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
@@ -240,10 +241,18 @@ What this protects against, and what not, is in `docs/decisions.md` under
 All requests are plain HTTP to port 8765 with the bearer described above.
 
 1. **Ask.** `POST /offer` with JSON
-   `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>"}`.
-   `kind` is `files` or `text`; any other kind is answered `400`. The body
-   may be at most 4096 bytes.
-2. **Answer.** `200` with JSON `{"state": …, "id": …, "who": {"id": …, "name": …}}`:
+   `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>", "files": [{"name": "a.jpg", "bytes": 1200000}, …]}`.
+   `kind` is `files` or `text`; any other kind is answered `400`.
+   `files` (since 2026-12-03, for files only) lists them in the order of
+   their places, from 0. The receiver uses the list only when it has
+   exactly `count` entries with usable names whose sizes add up to
+   `bytes`; otherwise it goes on as if there were none. The body may be
+   at most 256 KB (`kMaxOfferBytes`); the sender leaves the list out
+   when the body would be bigger.
+2. **Answer.** `200` with JSON `{"state": …, "id": …, "who": {"id": …, "name": …}, "atOnce": 3}`.
+   `atOnce` (since 2026-12-03) is how many uploads of this request the
+   receiver takes at the same time; a sender never runs more than
+   `kUploadsAtOnce` (3).
 
    | `state` | Meaning |
    |---|---|
@@ -257,11 +266,26 @@ All requests are plain HTTP to port 8765 with the bearer described above.
 
 3. **Wait.** While `asking`, the sender calls `GET /offer/<id>` every second
    for up to 60 seconds.
-4. **Upload.** `PUT /upload/<file name>` with the headers `x-offer: <id>`
-   and `x-taken-at: <modified time in ms>`, and `Content-Length`. The answer
+4. **Upload.** `PUT /upload/<file name>` with the headers `x-offer: <id>`,
+   `x-taken-at: <modified time in ms>` and, since 2026-12-03, `x-file:
+   <the file's place in the list>`, and `Content-Length`. The answer
    `200 saved` comes only once the file is in place. An upload outside an
-   accepted request gets `409 no offer`.
+   accepted request gets `409 no offer`. Up to `atOnce` uploads of one
+   request run at the same time, each on its own connection.
 5. **Finish.** `POST /offer/<id>/done`.
+
+**Devices from before the list (version 1.0.0) on either side:**
+
+- An old receiver ignores `files` and `x-file`, and its answer has no
+  `atOnce`: the sender then sends one file at a time, as before. It
+  refuses a request over 4096 bytes with `400`; the sender then asks
+  once more without the list (to a busy old receiver that is two
+  requests at every try).
+- An old sender lists nothing and names no places: the receiver gives
+  each upload the next free row, and its popup shows a file from the
+  moment it starts.
+- This was tried on 2026-12-03 with the new sender against the receiver
+  code of the tag `v1.0.0`: a short list, a list over 4096 bytes, a text.
 
 A **text** is a request of kind `text` followed by one upload named like a
 `.txt` file. The receiver keeps it in memory (at most 1 MB, else `413`),
@@ -347,6 +371,42 @@ new travels, and `SendRunner` does not know about it.
 - The device is kept awake from the first send that enters the queue to
   the last that leaves it.
 
+### The popups
+
+The popup of a send and the popup of an arrival are drawn from the two
+controllers and keep nothing themselves (`popups.dart`).
+
+- **Send file** hands the chosen files to `SendController.prepare`. That
+  is the list (a draft): nothing is in the queue yet. `leaveOut` takes a
+  file out, `sendPrepared` turns the list into a send like any other,
+  `closeShown` on a list drops it and deletes the copies made for it.
+- `SendController.shown` is what the popup shows, or `null`: the list;
+  or one send, with its phase (under way, waiting for its device, over)
+  and a `FileView` for each file. A send has the popup from **Send** on.
+  `closeShown` puts it away, `stopShown` stops that send, `showCurrent`
+  (a tap on the status line) shows the send in front or the oldest that
+  waits.
+- The popup comes back by itself in one case: a try made without a line
+  on the screen has reached its device (the device that was waited for
+  answered). It does not take the place of a list or of the popup of a
+  send that did not go.
+- A send that went well closes its popup after `closeAfter` (2 s). One
+  that did not stays until `closeShown`.
+- `AppController.arrival` is the same for the receiving side: made when
+  the first file of the request that was last decided about starts to
+  arrive, with the rows from the request's list, or a row for each file
+  as it starts. `closeArrival` puts it away while the files go on,
+  `showArrival` (a tap on the status line) brings it back, **Stop** is
+  `cancelReceiving`. All saved: it goes after `closeAfter`. A new
+  arrival takes the place of one that stayed.
+- `PopupHost` (around the home of the phone app and around the window)
+  listens to both controllers and pushes or removes one route for each.
+  The routes cannot be dismissed by a tap beside them; Android's back
+  button calls `closeShown` or `closeArrival`.
+- The asking is not part of this: `Shell.ask` works as before. The
+  `Incoming` it is handed carries the request's files, and `InApp.ask`
+  lists them.
+
 ### How far a transfer is
 
 Each device counts for itself; no numbers travel.
@@ -357,6 +417,12 @@ Each device counts for itself; no numbers travel.
 - The receiver counts the bytes that have arrived and tells the app with
   an `Arriving` event: at a file's start and then at most four times a
   second. Its total is the `bytes` of the request.
+- For the popups each file is counted too: the sender's runner says how
+  each file stands (`onFile`: waiting, going with its bytes, done,
+  failed); the receiver sends `FileArriving` (the file's row, name, size
+  and bytes so far), `FileSaved` and `FileDropped`. The same rule as for
+  the whole: the sender counts what the network took, the receiver what
+  arrived, so the sender's bar of a small file on a slow link is ahead.
 - The speed is what moved in the last five seconds, and is not named
   before two seconds have passed. After a pause of more than two seconds
   the reckoning starts again, so the pause does not count as slowness.
@@ -392,8 +458,13 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 - With **Ask me first** the app is asked through `Receiver.start(decide:)`;
   a text is never asked about.
 - The receiver tells the app what happens through events: `Arriving`
-  (how far the files of a request are), `FileSaved`, `BatchFinished`,
-  `TextReceived`, `OfferWithdrawn`, `FolderUnusable`.
+  (how far the files of a request are), `FileArriving`, `FileSaved` and
+  `FileDropped` (one file, by its row), `BatchFinished`, `TextReceived`,
+  `OfferWithdrawn`, `FolderUnusable`.
+- Several files of one request may arrive at once. A file's row is the
+  place its upload names (`x-file`) when that place is in the list and
+  not taken; otherwise the next row after the list. Two files of one
+  name that arrive together still become `name` and `name (2)`.
 - `Receiver.cancel()` stops the files that are arriving: see "Stopping a
   transfer".
 - It listens on IPv4 and IPv6 at once.
