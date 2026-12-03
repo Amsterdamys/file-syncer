@@ -284,8 +284,9 @@ People who want to send to each other use the same code.
 - **Send file.** Nothing is sent when you pick files. A popup lists them
   with their sizes: the cross beside a file takes it out, **Cancel**
   drops the list, **Send** sends it. The same popup then shows the send:
-  a bar under each file that is on its way, with how much of it is
-  through and the time left, a check when a file has arrived. Up to
+  a bar under each file that is on its way, with its percentage, how
+  much of it is through and the time left ("55% · 2.1 MB of 3.8 MB ·
+  about 1 min left"), a check when a file has arrived. Up to
   three files travel at the same time. **Close** only puts the popup
   away, the send goes on; a tap on the status line brings it back.
   **Stop sending** stops the send. When every file has arrived the popup

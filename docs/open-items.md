@@ -63,6 +63,12 @@ off by leaving the app, the tap on the status line under a problem,
 large text, the two names that differ in capitals) were seen in tests
 only; a driver that taps cannot tap twice within half a second.
 
+**The percentage in each file's line** ("55% · 2.1 MB of 3.8 MB · …")
+was added after the owner had looked at the screens above, which show
+the line without it. It was seen in tests and as painted pictures (a
+phone in English; Russian on a 320-wide phone, where the line takes two
+rows), not in a running app.
+
 **Seen in a real Mac window** (a second copy of the app with a
 temporary home, the sample name and the sample code; it only received):
 the popup of the arrival with its bars, **Stop** and **Close**, over the

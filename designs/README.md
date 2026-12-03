@@ -152,7 +152,7 @@ and its buttons.
   iPad. Open File Syncer there." with "about 9 min left" under it,
   "Starts when the transfer under way is over."), and the rows: a file
   that waits shows its size; one on its way a thin bar in the accent
-  colour and under it "2.1 MB of 3.8 MB · about 2 min left"; one that
+  colour and under it "55% · 2.1 MB of 3.8 MB · about 2 min left"; one that
   arrived a green check; one that did not "Could not be sent" in the
   colour of a problem. Buttons: **Close** (the main one) and **Stop
   sending**. When it is over and something did not go, the bold line is

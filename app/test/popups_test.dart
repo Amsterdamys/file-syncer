@@ -217,7 +217,7 @@ void main() {
         expect(
           inRow(
             'photo-2.jpg',
-            find.text('2.1 MB of 3.8 MB · less than a minute left'),
+            find.text('55% · 2.1 MB of 3.8 MB · less than a minute left'),
           ),
           findsOneWidget,
         );
@@ -250,7 +250,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(inRow('a.bin', find.text('0.0 MB of 10.0 MB')), findsOneWidget);
+        expect(
+          inRow('a.bin', find.text('0% · 0.0 MB of 10.0 MB')),
+          findsOneWidget,
+        );
         expect(
           tester
               .widget<TransferBar>(inRow('a.bin', find.byType(TransferBar)))
@@ -527,7 +530,7 @@ void main() {
         expect(
           inRow(
             'photo-2.jpg',
-            find.text('2.1 MB of 3.8 MB · less than a minute left'),
+            find.text('55% · 2.1 MB of 3.8 MB · less than a minute left'),
           ),
           findsOneWidget,
         );

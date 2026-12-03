@@ -584,12 +584,12 @@ void main() {
       expect(sr.fileNotReceived, 'Nije primljen');
     });
 
-    test('how far one file is: what is through, and the time once it '
-        'can be told', () {
+    test('how far one file is: the percentage, what is through, and the '
+        'time once it can be told', () {
       const mb = 1000 * 1000;
       expect(
         en.fileProgress(done: 2100000, total: 3800000),
-        '2.1 MB of 3.8 MB',
+        '55% · 2.1 MB of 3.8 MB',
       );
       expect(
         en.fileProgress(
@@ -597,11 +597,11 @@ void main() {
           total: 40 * mb,
           left: const Duration(minutes: 1),
         ),
-        '4.0 MB of 40.0 MB · about 1 min left',
+        '10% · 4.0 MB of 40.0 MB · about 1 min left',
       );
       expect(
         ru.fileProgress(done: 4 * mb, total: 40 * mb),
-        ru.progressOf(4 * mb, 40 * mb),
+        '10% · ${ru.progressOf(4 * mb, 40 * mb)}',
       );
       expect(
         sr.fileProgress(
@@ -609,9 +609,25 @@ void main() {
           total: 40 * mb,
           left: const Duration(seconds: 70),
         ),
-        '${sr.progressOf(4 * mb, 40 * mb)} · '
+        '10% · ${sr.progressOf(4 * mb, 40 * mb)} · '
         '${sr.timeLeft(const Duration(seconds: 70))}',
       );
+    });
+
+    test('a file is not at a hundred before all of it is through, and at '
+        'nought before anything is', () {
+      const mb = 1000 * 1000;
+      expect(
+        en.fileProgress(done: 40 * mb - 1, total: 40 * mb),
+        startsWith('99% · '),
+      );
+      expect(
+        en.fileProgress(done: 40 * mb, total: 40 * mb),
+        startsWith('100% · '),
+      );
+      expect(en.fileProgress(done: 0, total: 40 * mb), startsWith('0% · '));
+      // A file of no bytes has nothing to divide by.
+      expect(en.fileProgress(done: 0, total: 0), startsWith('0% · '));
     });
 
     test('a send that stands behind another one', () {

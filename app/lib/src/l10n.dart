@@ -270,13 +270,18 @@ abstract class Strings {
   String get fileFailed;
   String get fileNotReceived;
 
-  /// How far one file is: "2.1 MB of 3.8 MB · 2 s left". Without the
-  /// time while it can't be told yet.
+  /// How far one file is: "55% · 2.1 MB of 3.8 MB · about 1 min left".
+  /// Without the time while it can't be told yet. As the line for the
+  /// whole transfer says it, without the speed.
   String fileProgress({
     required int done,
     required int total,
     Duration? left,
-  }) => [progressOf(done, total), if (left != null) timeLeft(left)].join(' · ');
+  }) => [
+    percent(done, total),
+    progressOf(done, total),
+    if (left != null) timeLeft(left),
+  ].join(' · ');
 
   /// A send that stands behind another one that is travelling.
   String get afterTransfer;

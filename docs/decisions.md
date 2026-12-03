@@ -227,6 +227,11 @@ this page disagree, this page is newer.
   automatically** / **Ask me first** as before. The design is
   `docs/superpowers/specs/2026-12-03-send-popup-design.md`.
   Builder's calls:
+  - **Owner (2026-12-03, on seeing the real screens): each file's line
+    has its percentage too,** before the megabytes: "55% · 2.1 MB of
+    3.8 MB · about 1 min left". It is worded as the line for the whole
+    transfer is, without the speed; never a hundred before the whole
+    file is through.
   - **The request may list its files, and three uploads of one request
     may run at once.** Both are additions an older device does not see:
     a 1.0.0 receiver ignores the list and its answer has no `atOnce`,
