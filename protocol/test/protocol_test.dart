@@ -94,12 +94,18 @@ void main() {
   });
 
   group('codes', () {
-    test('cleanCode: six digits, with or without spaces around and inside',
-        () {
+    test('cleanCode: six digits, with or without spaces around and inside', () {
       expect(cleanCode('483920'), '483920');
       expect(cleanCode(' 483 920 '), '483920');
       expect(cleanCode('000001'), '000001');
-      for (final not in ['', '48392', '4839201', '48392a', '483-92', 'abcdef']) {
+      for (final not in [
+        '',
+        '48392',
+        '4839201',
+        '48392a',
+        '483-92',
+        'abcdef',
+      ]) {
         expect(cleanCode(not), isNull, reason: not);
       }
     });
@@ -148,6 +154,108 @@ void main() {
     test('spacedCode shows a code in two halves', () {
       expect(spacedCode('483920'), '483 920');
       expect(spacedCode('12'), '12');
+    });
+  });
+
+  group('the files of a request', () {
+    List<OfferFile> read(Object? json, {int count = 2, int bytes = 30}) =>
+        OfferFile.listFrom(json, count: count, bytes: bytes);
+    const two = [
+      {'name': 'a.jpg', 'bytes': 10},
+      {'name': 'b.mp4', 'bytes': 20},
+    ];
+
+    test('are written as name and size, and read back in their order', () {
+      const files = [OfferFile('a.jpg', 10), OfferFile('b.mp4', 20)];
+      final json = [for (final file in files) file.toJson()];
+      expect(json, two);
+      final back = read(json);
+      expect(
+        [for (final f in back) (f.name, f.bytes)],
+        [('a.jpg', 10), ('b.mp4', 20)],
+      );
+    });
+
+    test('an empty file is a file', () {
+      final back = read(
+        const [
+          {'name': 'empty.txt', 'bytes': 0},
+        ],
+        count: 1,
+        bytes: 0,
+      );
+      expect(back.single.name, 'empty.txt');
+    });
+
+    test('more than name and size in an entry is no harm', () {
+      final back = read(const [
+        {'name': 'a.jpg', 'bytes': 10, 'taken': 5},
+        {'name': 'b.mp4', 'bytes': 20},
+      ]);
+      expect(back, hasLength(2));
+    });
+
+    test('a list that does not fit the request is no list', () {
+      expect(read(null), isEmpty);
+      expect(read('a.jpg'), isEmpty);
+      expect(read(const <Object>[]), isEmpty);
+      // Another number of files than the request says.
+      expect(read(two, count: 3), isEmpty);
+      // Sizes that do not add up to what the request says.
+      expect(read(two, bytes: 31), isEmpty);
+      // Something that is not a file.
+      expect(read(const ['a.jpg', 'b.mp4']), isEmpty);
+      expect(
+        read(const [
+          {'name': 'a.jpg', 'bytes': 10},
+          {'name': '', 'bytes': 20},
+        ]),
+        isEmpty,
+      );
+      expect(
+        read(const [
+          {'name': 'a.jpg', 'bytes': 10},
+          {'name': 7, 'bytes': 20},
+        ]),
+        isEmpty,
+      );
+      expect(
+        read(const [
+          {'name': 'a.jpg', 'bytes': 40},
+          {'name': 'b.mp4', 'bytes': -10},
+        ]),
+        isEmpty,
+      );
+      expect(
+        read(const [
+          {'name': 'a.jpg', 'bytes': 10.0},
+          {'name': 'b.mp4', 'bytes': 20},
+        ]),
+        isEmpty,
+      );
+      expect(
+        read([
+          {'name': 'a' * 1025, 'bytes': 10},
+          {'name': 'b.mp4', 'bytes': 20},
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('a name may be as long as 1024 characters', () {
+      final back = read([
+        {'name': 'a' * 1024, 'bytes': 10},
+        {'name': 'b.mp4', 'bytes': 20},
+      ]);
+      expect(back, hasLength(2));
+    });
+
+    test('three files at once, and a request of up to 256 kB', () {
+      expect(kUploadsAtOnce, 3);
+      expect(kMaxOfferBytes, 256 * 1024);
+      expect(kFilesKey, 'files');
+      expect(kAtOnceKey, 'atOnce');
+      expect(kFileHeader, 'x-file');
     });
   });
 }

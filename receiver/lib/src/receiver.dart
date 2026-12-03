@@ -18,6 +18,7 @@ class Offer {
     required this.bytes,
     required this.kind,
     required this.from,
+    this.files = const [],
   });
 
   final String id;
@@ -25,6 +26,11 @@ class Offer {
   final int bytes;
   final OfferKind kind;
   final Peer from;
+
+  /// The files, in the order in which they will be sent, when the sender
+  /// told them; empty when it did not (a device from before requests
+  /// listed their files) and for a text.
+  final List<OfferFile> files;
 }
 
 /// Something the app around the receiver may want to show.
@@ -38,10 +44,11 @@ class OfferWithdrawn extends ReceiverEvent {
   final String id;
 }
 
-/// File number [index] (from 1) of the accepted request [id] for [count]
-/// files is on its way in: [received] of the request's [bytes] have
-/// arrived so far, over all its files. Said when a file starts and then no
-/// more often than the receiver was asked to say it.
+/// Files of the accepted request [id] for [count] files are on their way
+/// in: [received] of the request's [bytes] have arrived so far, over all
+/// its files, and [index] (from 1) is the first that is not saved yet.
+/// Said when a file starts and then no more often than the receiver was
+/// asked to say it.
 class Arriving extends ReceiverEvent {
   Arriving({
     required this.id,
@@ -58,13 +65,49 @@ class Arriving extends ReceiverEvent {
   final int bytes;
 }
 
-/// File number [index] (from 1) of a request for [count] files is on disk.
+/// One file of the accepted request [id] is on its way in: [received] of
+/// its [bytes] have arrived. [row] says which file: its place in the
+/// request's list when the sender told it, else a number of its own, after
+/// the list. [name] is the name it will be saved under. Said when the
+/// file starts and then no more often than the receiver was asked to say
+/// it; its end is a [FileSaved] or a [FileDropped].
+class FileArriving extends ReceiverEvent {
+  FileArriving({
+    required this.id,
+    required this.row,
+    required this.name,
+    required this.bytes,
+    required this.received,
+  });
+
+  final String id;
+  final int row;
+  final String name;
+  final int bytes;
+  final int received;
+}
+
+/// A file is on disk under [name]: the [index]th (from 1) to be saved of
+/// a request for [count] files. [id] and [row] say which file it is, as
+/// in [FileArriving].
 class FileSaved extends ReceiverEvent {
-  FileSaved(this.index, this.count, this.name);
+  FileSaved(this.index, this.count, this.name, {this.id = '', this.row = -1});
 
   final int index;
   final int count;
   final String name;
+  final String id;
+  final int row;
+}
+
+/// The file on [row] of request [id] started to arrive and was not saved:
+/// it broke off, was stopped, or was not what it said. Nothing of it is in
+/// the folder.
+class FileDropped extends ReceiverEvent {
+  FileDropped(this.id, this.row);
+
+  final String id;
+  final int row;
 }
 
 /// The accepted request [id], of [kind] from [from], is over; [names]
@@ -114,6 +157,23 @@ class _Open {
 
   /// Names being written right now, so two files can't take the same one.
   final Set<String> writing = {};
+
+  /// The places in the request's list that an upload has taken, and how
+  /// many uploads got a row of their own after the list.
+  final Set<int> rows = {};
+  int extra = 0;
+
+  /// The row of an upload that says it is the file at [place] in the
+  /// list: that place when it is one, and free; else the next row after
+  /// the list.
+  int rowOf(String? place) {
+    final listed = offer.files.length;
+    final told = place == null ? null : int.tryParse(place);
+    if (told != null && told >= 0 && told < listed && rows.add(told)) {
+      return told;
+    }
+    return listed + extra++;
+  }
 
   /// How many texts arrived; they count against the request like files.
   int texts = 0;
@@ -271,19 +331,22 @@ class Receiver {
     ),
   );
 
-  /// Says how far [open] is, with file number [index] arriving; [always]
-  /// when a file starts, else only when the last time is long enough ago.
-  void _arriving(_Open open, int index, {bool always = false}) {
+  /// Says how far [open] is; [always] when a file starts, else only when
+  /// the last time is long enough ago. With several files arriving at
+  /// once, the file it names is the first that is not saved yet.
+  void _arriving(_Open open, {bool always = false}) {
     if (!always && _sinceProgress.elapsed < _progressEvery) return;
     _sinceProgress
       ..reset()
       ..start();
     if (!identical(_open, open) || open.state != kStateAccepted) return;
+    final count = open.offer.count;
+    final saved = open.names.length;
     _emit(
       Arriving(
         id: open.offer.id,
-        index: index,
-        count: open.offer.count,
+        index: saved < count ? saved + 1 : count,
+        count: count,
         received: open.received,
         bytes: open.offer.bytes,
       ),
@@ -423,11 +486,15 @@ class Receiver {
   ) async {
     final Object? body;
     try {
-      // A request is two small numbers; anything long is not one.
+      // A request is a few small values and, at most, the names of its
+      // files; anything longer is not one.
       final bytes = await request
-          .fold<List<int>>([], (all, chunk) => all..addAll(chunk))
+          .fold<List<int>>([], (all, chunk) {
+            if (all.length <= kMaxOfferBytes) all.addAll(chunk);
+            return all;
+          })
           .timeout(idleTimeout);
-      if (bytes.length > 4096) {
+      if (bytes.length > kMaxOfferBytes) {
         await reject(400, 'bad request');
         return;
       }
@@ -489,7 +556,22 @@ class Receiver {
         _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
     final open = _Open(
-      Offer(id: id, count: count, bytes: bytes, kind: kind, from: from),
+      Offer(
+        id: id,
+        count: count,
+        bytes: bytes,
+        kind: kind,
+        from: from,
+        // A list that does not fit the request is no list; the request is
+        // taken all the same.
+        files: kind == OfferKind.text
+            ? const []
+            : OfferFile.listFrom(
+                body is Map ? body[kFilesKey] : null,
+                count: count,
+                bytes: bytes,
+              ),
+      ),
       folder,
     );
     _open = open;
@@ -514,7 +596,11 @@ class Receiver {
       settle(false);
     }
     if (open.silence == null) _heard(open);
-    await _replyJson(request, {kIdKey: id, kStateKey: open.state});
+    await _replyJson(request, {
+      kIdKey: id,
+      kStateKey: open.state,
+      kAtOnceKey: kUploadsAtOnce,
+    });
   }
 
   Future<void> _upload(
@@ -556,10 +642,30 @@ class Receiver {
     _heard(open);
 
     final part = File('${folder.path}/$name$_partSuffix');
-    final index = open.names.length + open.inFlight;
+    final row = open.rowOf(request.headers.value(kFileHeader));
     var saved = false;
     var arrived = 0;
-    _arriving(open, index, always: true);
+    // How far this one file is, said no more often than the whole.
+    final sinceTold = Stopwatch();
+    void told({bool always = false}) {
+      if (!always && sinceTold.elapsed < _progressEvery) return;
+      sinceTold
+        ..reset()
+        ..start();
+      if (!identical(_open, open) || open.state != kStateAccepted) return;
+      _emit(
+        FileArriving(
+          id: open.offer.id,
+          row: row,
+          name: name,
+          bytes: expected,
+          received: arrived,
+        ),
+      );
+    }
+
+    told(always: true);
+    _arriving(open, always: true);
     try {
       folder.createSync(recursive: true);
       final sink = part.openWrite();
@@ -576,7 +682,8 @@ class Receiver {
               arrived += piece.length;
               open.received += piece.length;
               pieces.add(piece);
-              _arriving(open, index);
+              told();
+              _arriving(open);
             },
             onError: pieces.addError,
             onDone: pieces.close,
@@ -619,7 +726,15 @@ class Receiver {
         ..names.add(name);
       _log('saved $name ($received bytes)');
       if (identical(_open, open)) {
-        _emit(FileSaved(open.names.length, open.offer.count, name));
+        _emit(
+          FileSaved(
+            open.names.length,
+            open.offer.count,
+            name,
+            id: open.offer.id,
+            row: row,
+          ),
+        );
       }
       await _reply(request, 200, kSavedBody);
     } catch (e) {
@@ -662,6 +777,7 @@ class Receiver {
           ..inFlight -= 1
           ..bytes -= expected
           ..received -= arrived;
+        _emit(FileDropped(open.offer.id, row));
       }
       if (open.tellWhenStill && open.inFlight == 0) {
         open.tellWhenStill = false;

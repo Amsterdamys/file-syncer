@@ -173,6 +173,65 @@ String? decodeName(String? attribute) {
   }
 }
 
+/// JSON key of the files of a request: a list, in the order in which
+/// they will be sent, of each file's name ([kNameKey]) and size
+/// ([kBytesKey]). A device that knows nothing of it ignores it.
+const String kFilesKey = 'files';
+
+/// JSON key, in the answer to a request, of how many files of one request
+/// the receiver takes at the same time. An answer without it means one.
+const String kAtOnceKey = 'atOnce';
+
+/// How many files of one request travel at the same time, at most.
+const int kUploadsAtOnce = 3;
+
+/// Upload header with the file's place in the list of its request,
+/// counted from 0.
+const String kFileHeader = 'x-file';
+
+/// The longest request to send that is read, in bytes. (Before requests
+/// listed their files it was 4096: a device from then answers a longer
+/// one with "400".)
+const int kMaxOfferBytes = 256 * 1024;
+
+/// One file of a request, as its sender names it before it sends.
+class OfferFile {
+  const OfferFile(this.name, this.bytes);
+
+  final String name;
+  final int bytes;
+
+  /// The longest name that is read.
+  static const int maxName = 1024;
+
+  Map<String, Object> toJson() => {kNameKey: name, kBytesKey: bytes};
+
+  /// The files in [json] when it lists exactly [count] of them, each with
+  /// a name and a size, whose sizes add up to [bytes]. Anything else is
+  /// no list: empty.
+  static List<OfferFile> listFrom(
+    Object? json, {
+    required int count,
+    required int bytes,
+  }) {
+    if (json is! List || json.length != count) return const [];
+    final files = <OfferFile>[];
+    var sum = 0;
+    for (final entry in json) {
+      if (entry is! Map) return const [];
+      final name = entry[kNameKey];
+      final size = entry[kBytesKey];
+      if (name is! String || name.isEmpty || name.length > maxName) {
+        return const [];
+      }
+      if (size is! int || size < 0) return const [];
+      sum += size;
+      files.add(OfferFile(name, size));
+    }
+    return sum == bytes ? List.unmodifiable(files) : const [];
+  }
+}
+
 /// The longest text that can be sent, in UTF-8 bytes. A text is shown to
 /// the receiver's user, not saved, so it is kept in memory.
 const int kMaxTextBytes = 1024 * 1024;
@@ -195,9 +254,8 @@ String newCode([Random? random]) =>
     (random ?? Random.secure()).nextInt(1000000).toString().padLeft(6, '0');
 
 /// [code] as it is shown: "483 920".
-String spacedCode(String code) => code.length == 6
-    ? '${code.substring(0, 3)} ${code.substring(3)}'
-    : code;
+String spacedCode(String code) =>
+    code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
 
 String _digest(String purpose, String secret, String code) =>
     '${sha256.convert(utf8.encode('$purpose\n$secret\n$code'))}';

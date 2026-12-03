@@ -375,6 +375,9 @@ class AppController extends ChangeNotifier {
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
         _changed();
+      case FileArriving() || FileDropped():
+        // One file's own progress: nothing shows it yet.
+        break;
       case FolderUnusable():
         _folderBad = true;
         _changed();

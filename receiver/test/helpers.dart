@@ -33,6 +33,7 @@ class Wire {
     int? takenAt,
     bool chunked = false,
     String offerId = '',
+    String? file,
   }) async {
     final client = HttpClient();
     try {
@@ -45,6 +46,7 @@ class Wire {
       }
       if (takenAt != null) req.headers.set('x-taken-at', '$takenAt');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
+      if (file != null) req.headers.set('x-file', file);
       if (!chunked) req.contentLength = body.length;
       req.add(body);
       final res = await req.close();
@@ -71,7 +73,8 @@ class Wire {
   }
 
   /// Asks to send. [kind] and [from] are left out of the request when
-  /// `null`; [to] names the device the request is meant for.
+  /// `null`; [to] names the device the request is meant for; [files] is
+  /// the list of the files, and [more] any other keys.
   Future<(int, Map<String, dynamic>?)> offer(
     int count,
     int bytes, {
@@ -79,6 +82,8 @@ class Wire {
     String? kind = 'files',
     Object? from = const {'id': 'p1', 'name': 'Phone'},
     Object? to,
+    Object? files,
+    Map<String, Object?> more = const {},
   }) => _json(
     'POST',
     '/offer',
@@ -89,6 +94,8 @@ class Wire {
         'kind': ?kind,
         'from': ?from,
         'to': ?to,
+        'files': ?files,
+        ...more,
       }),
     ),
     token,

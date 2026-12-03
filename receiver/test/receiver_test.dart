@@ -22,6 +22,7 @@ void main() {
     Directory Function() folder, {
     InternetAddress? address,
     bool? windowsNames,
+    int port = 0,
   }) async {
     final r = await Receiver.start(
       folder: folder,
@@ -32,7 +33,7 @@ void main() {
         asked.add(o);
         return answer(o);
       },
-      port: 0,
+      port: port,
       address: address,
       log: (_) {},
     );
@@ -106,14 +107,14 @@ void main() {
       final to = Wire(windows.port);
       final id = (await to.offer(2, 100)).$2!['id'] as String;
 
-      expect(
-        await to.send('PUT', '/upload/a%3Ab%3F.txt', [1], offerId: id),
-        (200, 'saved'),
-      );
-      expect(
-        await to.send('PUT', '/upload/a%3Fb%3A.txt', [2], offerId: id),
-        (200, 'saved'),
-      );
+      expect(await to.send('PUT', '/upload/a%3Ab%3F.txt', [1], offerId: id), (
+        200,
+        'saved',
+      ));
+      expect(await to.send('PUT', '/upload/a%3Fb%3A.txt', [2], offerId: id), (
+        200,
+        'saved',
+      ));
       await to.done(id);
 
       expect(destFile('a_b_.txt').readAsBytesSync(), [1]);
@@ -544,7 +545,15 @@ void main() {
     });
 
     test('listens on IPv4 and IPv6 by default', () async {
-      final both = await startWith(() => dest);
+      // A port that is free on 127.0.0.1 too. Left to the system, a
+      // listener on every address can be given the number that a
+      // listener on 127.0.0.1 alone already has (the other test files
+      // run at the same time and have such), and 127.0.0.1 then reaches
+      // that one.
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final free = probe.port;
+      await probe.close();
+      final both = await startWith(() => dest, port: free);
       for (final host in ['127.0.0.1', '[::1]']) {
         final w = Wire(both.port, host: host);
         final id = (await w.offer(1, 10)).$2!['id'] as String;
