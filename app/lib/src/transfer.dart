@@ -15,6 +15,27 @@ enum FileStage {
   failed,
 }
 
+/// One file of a send or of an arrival, as a popup shows it.
+class FileView {
+  const FileView({
+    required this.name,
+    required this.bytes,
+    this.stage = FileStage.waiting,
+    this.through = 0,
+    this.progress,
+  });
+
+  final String name;
+  final int bytes;
+  final FileStage stage;
+
+  /// How many of its bytes are on the other side, or in.
+  final int through;
+
+  /// While it is going: how far, how fast and for how long still.
+  final Transfer? progress;
+}
+
 /// How far a transfer of files is, for the screen: [done] of [total] bytes
 /// are through, and, once they can be told, how fast it goes ([speed], in
 /// bytes a second) and how long the rest will take ([left]).

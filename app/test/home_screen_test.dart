@@ -7,6 +7,7 @@ import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
@@ -230,12 +231,69 @@ void main() {
     );
   });
 
-  testWidgets('Send file sends what the picker returned', (tester) async {
+  testWidgets('Send file lists what the picker returned, and sends '
+      'nothing by itself', (tester) async {
     app.fakeShell.nextFiles = [PickedFile(File('/sdcard/Download/a.pdf'))];
     await pump(tester);
     await tester.tap(find.text('Send file'));
     await tester.pump();
-    expect(send.calls, contains('sendFiles 1'));
+    expect(send.calls, contains('prepare 1'));
+    expect(send.prepared.single.file.path, '/sdcard/Download/a.pdf');
+    expect(send.calls.where((call) => call.startsWith('sendFiles')), isEmpty);
+  });
+
+  testWidgets('nothing picked: no list', (tester) async {
+    app.fakeShell.nextFiles = [];
+    await pump(tester);
+    await tester.tap(find.text('Send file'));
+    await tester.pump();
+    expect(send.calls.where((call) => call.startsWith('prepare')), isEmpty);
+  });
+
+  testWidgets('a tap on the status opens the popup of the send it is '
+      'about: one that travels, or the ones that wait', (tester) async {
+    await pump(tester);
+    send.set(running: true, sending: 'Sending 1 of 3…');
+    await tester.pump();
+    await tester.tap(find.text('Sending 1 of 3…'));
+    expect(send.calls, contains('showCurrent'));
+
+    send.calls.clear();
+    send.waits = const Waiting(
+      targets: ['MacBook Pro'],
+      count: 1,
+      left: Duration(minutes: 9),
+    );
+    send.set(running: false);
+    await tester.pump();
+    await tester.tap(find.textContaining('Waiting for MacBook Pro'));
+    expect(send.calls, ['showCurrent']);
+  });
+
+  testWidgets('a tap on a status that is about no send does nothing', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byType(StatusView));
+    expect(send.calls.where((call) => call == 'showCurrent'), isEmpty);
+  });
+
+  testWidgets('the popup of a send comes up over the screen', (tester) async {
+    await pump(tester);
+    expect(find.byType(SendPopup), findsNothing);
+    send.show(
+      const SendView(
+        target: 'MacBook Pro',
+        phase: SendPhase.choosing,
+        files: [FileView(name: 'a.pdf', bytes: 1200000)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SendPopup), findsOneWidget);
+    expect(find.text('Send 1 file?'), findsOneWidget);
+    send.show(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(SendPopup), findsNothing);
   });
 
   testWidgets('Send file with nothing picked sends nothing', (tester) async {

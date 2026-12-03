@@ -5,6 +5,7 @@ import 'computer.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'parts.dart';
+import 'popups.dart';
 import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
@@ -40,9 +41,11 @@ class DesktopWindow extends StatelessWidget {
 
   String _short(String folder) => shortFolder(folder, home, windows: windows);
 
+  /// The chosen files are listed in a popup; nothing is sent before the
+  /// user says so there.
   Future<void> _sendFiles() async {
     final picked = await app.shell.chooseFiles(app.strings);
-    if (picked.isNotEmpty) await send.sendFiles(picked);
+    if (picked.isNotEmpty) await send.prepare(picked);
   }
 
   Future<void> _sendText(BuildContext context) async {
@@ -67,7 +70,10 @@ class DesktopWindow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopupHost(app: app, send: send, child: _window(context));
+
+  Widget _window(BuildContext context) {
     final p = Palette.of(context);
     return Scaffold(
       backgroundColor: p.paper,

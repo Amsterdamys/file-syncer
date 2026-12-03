@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
@@ -288,7 +289,7 @@ void main() {
       expect(action(tester, 'Send text').symbol, Symbol.text);
     });
 
-    testWidgets('Send file sends what the file chooser returned', (
+    testWidgets('Send file lists what the file chooser returned', (
       tester,
     ) async {
       app.current = app.current.copyWith(target: phone);
@@ -300,11 +301,42 @@ void main() {
       await tester.tap(find.text('Send file'));
       await tester.pump();
       expect(app.fakeShell.calls, ['chooseFiles']);
-      expect(send.calls, ['sendFiles 2']);
-      expect(send.sentFiles.map((f) => f.file.path), [
+      // They are listed for the user to look at, not sent.
+      expect(send.calls, ['prepare 2']);
+      expect(send.prepared.map((f) => f.file.path), [
         '/Users/me/a.pdf',
         '/Users/me/b.pdf',
       ]);
+    });
+
+    testWidgets('the popup of a send comes up in the window', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      expect(find.byType(SendPopup), findsNothing);
+      send.show(
+        const SendView(
+          target: 'Pixel 8',
+          phase: SendPhase.choosing,
+          files: [FileView(name: 'a.pdf', bytes: 1200000)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SendPopup), findsOneWidget);
+      expect(find.text('Send 1 file?'), findsOneWidget);
+      expect(find.text('To Pixel 8'), findsWidgets);
+      send.show(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(SendPopup), findsNothing);
+    });
+
+    testWidgets('a tap on the status opens the popup of the send it is '
+        'about', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      send.set(running: true, sending: 'Sending 1 of 3…');
+      await tester.pump();
+      await tester.tap(find.text('Sending 1 of 3…'));
+      expect(send.calls, ['showCurrent']);
     });
 
     testWidgets('Send file cancelled sends nothing', (tester) async {

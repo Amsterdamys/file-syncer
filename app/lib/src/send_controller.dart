@@ -80,27 +80,6 @@ enum SendPhase {
   over,
 }
 
-/// One file of a send, as a popup shows it.
-class SendFile {
-  const SendFile({
-    required this.name,
-    required this.bytes,
-    this.stage = FileStage.waiting,
-    this.sent = 0,
-    this.progress,
-  });
-
-  final String name;
-  final int bytes;
-  final FileStage stage;
-
-  /// How many of its bytes are through.
-  final int sent;
-
-  /// While it is going: how far, how fast and for how long still.
-  final Transfer? progress;
-}
-
 /// What the popup of a send shows: the list of chosen files before they
 /// are sent, or one send from then on.
 class SendView {
@@ -115,7 +94,7 @@ class SendView {
 
   /// The name of the device the files are for.
   final String target;
-  final List<SendFile> files;
+  final List<FileView> files;
   final SendPhase phase;
 
   /// What it says above the files: the line the status has for this
@@ -151,11 +130,11 @@ class _Row {
     progress = null;
   }
 
-  SendFile get view => SendFile(
+  FileView get view => FileView(
     name: name,
     bytes: bytes,
     stage: stage,
-    sent: sent,
+    through: sent,
     progress: progress,
   );
 }
@@ -413,7 +392,7 @@ class SendController extends ChangeNotifier {
         target: draft.target.name,
         files: [
           for (final (i, picked) in draft.files.indexed)
-            SendFile(name: fileName(picked.file), bytes: draft.sizes[i]),
+            FileView(name: fileName(picked.file), bytes: draft.sizes[i]),
         ],
         phase: SendPhase.choosing,
       );

@@ -1566,7 +1566,7 @@ void main() {
         expect(shown.detail, isNull);
         expect(stages(send), [FileStage.going, FileStage.waiting]);
         final first = shown.files.first;
-        expect(first.sent, 4 * mb);
+        expect(first.through, 4 * mb);
         // Its own speed and time, as the whole send has them.
         expect(first.progress!.done, 4 * mb);
         expect(first.progress!.total, 10 * mb);

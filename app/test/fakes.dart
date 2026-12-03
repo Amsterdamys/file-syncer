@@ -584,6 +584,43 @@ class FakeSend extends SendController {
   @override
   void cancelWaiting() => calls.add('cancelWaiting');
 
+  /// What the popup of a send shows, when a test says there is one.
+  SendView? view;
+
+  @override
+  SendView? get shown => view;
+
+  /// The files of the last prepare.
+  List<PickedFile> prepared = const [];
+
+  @override
+  Future<void> prepare(List<PickedFile> picked) async {
+    calls.add('prepare ${picked.length}');
+    prepared = picked;
+  }
+
+  @override
+  void leaveOut(int index) => calls.add('leaveOut $index');
+
+  @override
+  Future<void> sendPrepared() async => calls.add('sendPrepared');
+
+  @override
+  void closeShown() => calls.add('closeShown');
+
+  @override
+  void stopShown() => calls.add('stopShown');
+
+  @override
+  void showCurrent() => calls.add('showCurrent');
+
+  /// Shows [view] in the popup, or takes the popup away, and tells the
+  /// screen.
+  void show(SendView? view) {
+    this.view = view;
+    notifyListeners();
+  }
+
   /// Whether the last send went through.
   bool ok = true;
 

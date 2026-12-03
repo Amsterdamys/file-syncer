@@ -402,6 +402,7 @@ class StatusView extends StatelessWidget {
     this.also,
     this.onCancel,
     this.cancelLabel,
+    this.onTap,
   }) : assert(onCancel == null || cancelLabel != null);
 
   final String line;
@@ -416,6 +417,10 @@ class StatusView extends StatelessWidget {
   /// brings, in the colour of a problem.
   final String? also;
   final VoidCallback? onCancel;
+
+  /// What a tap on the status does, when it leads somewhere: to the popup
+  /// of the send the line is about.
+  final VoidCallback? onTap;
   final String? cancelLabel;
 
   @override
@@ -610,11 +615,19 @@ class StatusView extends StatelessWidget {
         ),
       );
     }
+    final tap = onTap;
     return Semantics(
       container: true,
       liveRegion: true,
       label: [label, line, ?also, ?warning].join('. '),
-      child: view,
+      onTap: tap,
+      child: tap == null
+          ? view
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: tap,
+              child: view,
+            ),
     );
   }
 }

@@ -6,6 +6,7 @@ import 'l10n.dart';
 import 'parts.dart';
 import 'phone_settings.dart';
 import 'phone_shell.dart';
+import 'popups.dart';
 import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
@@ -69,9 +70,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _checkAccess();
   }
 
+  /// The chosen files are listed in a popup; nothing is sent before the
+  /// user says so there.
   Future<void> _sendFiles() async {
     final picked = await widget.app.shell.chooseFiles(widget.app.strings);
-    if (picked.isNotEmpty) await widget.send.sendFiles(picked);
+    if (picked.isNotEmpty) await widget.send.prepare(picked);
   }
 
   Future<void> _sendText() async {
@@ -94,7 +97,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) =>
+      PopupHost(app: widget.app, send: widget.send, child: _page(context));
+
+  Widget _page(BuildContext context) => ListenableBuilder(
     listenable: widget.app,
     builder: (context, _) {
       final s = widget.app.strings;

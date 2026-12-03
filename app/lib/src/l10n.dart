@@ -281,6 +281,9 @@ abstract class Strings {
   /// A send that stands behind another one that is travelling.
   String get afterTransfer;
 
+  /// What a send or an arrival comes to: "3 files · 48.0 MB".
+  String filesOf(int count, int bytes) => '${files(count)} · ${size(bytes)}';
+
   /// How an arrival ended: how many of its files are in the folder.
   String savedOf(int saved, int count);
   String sendingOf(int index, int total);
