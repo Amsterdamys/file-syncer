@@ -57,12 +57,14 @@ StatusView statusView(
       _ => null,
     },
     cancelLabel: s.cancel,
-    // The popup of the send, or of the arrival, the line is about.
-    onTap: switch (state.tone) {
-      Tone.sending || Tone.waiting => send.showCurrent,
-      Tone.receiving => app.showArrival,
-      _ => null,
-    },
+    // Whatever popup was put away opens again, whichever line stands
+    // here: a problem may hide the line of a send or of an arrival.
+    onTap: send.canShowCurrent || app.canShowArrival
+        ? () {
+            if (send.canShowCurrent) send.showCurrent();
+            if (app.canShowArrival) app.showArrival();
+          }
+        : null,
   );
 }
 

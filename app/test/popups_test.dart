@@ -263,6 +263,7 @@ void main() {
         await pump(tester, phone: phone);
         send.show(going());
         await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
         await tester.tap(find.text('Stop sending'));
         await tester.pump();
         await tester.tap(find.text('Close'));
@@ -369,13 +370,47 @@ void main() {
         await pump(tester, phone: phone);
         send.show(list());
         await tester.pumpAndSettle();
+        final first = tester.element(find.byType(SendPopup));
+        // Where it rests: on a phone on the bottom edge, on a computer
+        // around the middle.
+        double rest() => phone
+            ? tester.getBottomLeft(find.byType(Panel)).dy
+            : tester.getCenter(find.byType(Panel)).dy;
+        final before = rest();
         send.show(going());
+        // At once: it is not taken away and put up again from below.
+        await tester.pump();
+        expect(tester.element(find.byType(SendPopup)), same(first));
+        expect(rest(), closeTo(before, 2));
         await tester.pumpAndSettle();
         send.show(going(line: 'Sending 3 of 3…'));
         await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsOneWidget);
+        expect(tester.element(find.byType(SendPopup)), same(first));
         expect(find.text('Sending 3 of 3…'), findsOneWidget);
         expect(find.text('Send 3 files?'), findsNothing);
+      });
+
+      testWidgets('a second tap where Send was, right after the first, '
+          'neither stops the send nor closes its popup', (tester) async {
+        await pump(tester, phone: phone);
+        send.show(list());
+        await tester.pumpAndSettle();
+        final where = tester.getCenter(find.text('Send'));
+        await tester.tap(find.text('Send'));
+        send.show(going());
+        await tester.pump(const Duration(milliseconds: 120));
+        await tester.tapAt(where);
+        await tester.pump(const Duration(milliseconds: 230));
+        await tester.tapAt(where);
+        // And on each of the new buttons, as early.
+        await tester.tap(find.text('Stop sending'));
+        await tester.tap(find.text('Close'));
+        expect(send.calls, ['sendPrepared']);
+
+        // Once it has stood still for a moment, they work.
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.text('Stop sending'));
+        expect(send.calls, ['sendPrepared', 'stopShown']);
       });
 
       testWidgets('two hundred files: the list scrolls, the buttons stay '
@@ -509,6 +544,7 @@ void main() {
           ..receivingLine = 'Receiving file 2 of 3…'
           ..show(arriving());
         await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
         await tester.tap(find.text('Stop'));
         await tester.pump();
         await tester.tap(find.text('Close'));
@@ -590,6 +626,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ArrivalPopup), findsOneWidget);
         // The one on top is the arrival's: its Close is the one in reach.
+        await tester.pump(kPopupSettle);
         await tester.tap(find.text('Close').last);
         await tester.pump();
         expect(app.calls, ['closeArrival']);
@@ -677,7 +714,94 @@ void main() {
     expect(send.calls, ['closeShown']);
     // The controller did not take it away: it is still there.
     expect(find.byType(SendPopup), findsOneWidget);
+
+    send.calls.clear();
+    send.show(going());
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    // Close, not Stop sending: the send goes on.
+    expect(send.calls, ['closeShown']);
+    expect(find.byType(SendPopup), findsOneWidget);
   });
+
+  testWidgets('the popup of an arrival that opens over the list: a tap '
+      'meant for Send does not stop the arrival', (tester) async {
+    await pump(tester);
+    send.show(list());
+    await tester.pumpAndSettle();
+    final where = tester.getCenter(find.text('Send'));
+    app
+      ..receivingLine = 'Receiving file 2 of 3…'
+      ..show(arriving());
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(where);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(where);
+    await tester.tap(find.text('Stop'));
+    expect(app.calls, isEmpty);
+    expect(send.calls, isEmpty);
+
+    await tester.pump(kPopupSettle);
+    await tester.tap(find.text('Stop'));
+    expect(app.calls, ['cancelReceiving']);
+  });
+
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('with the system\'s text twice as large, in "$code", on a '
+        'small phone: the rows of both popups hold', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: code);
+      await pump(tester, screen: const Size(320, 640));
+      const files = [
+        FileView(name: 'holiday-in-the-mountains.mp4', bytes: 40 * mb),
+        FileView(
+          name: 'photo-2.jpg',
+          bytes: 3800000,
+          stage: FileStage.going,
+          through: 2100000,
+          progress: Transfer(
+            done: 2100000,
+            total: 3800000,
+            speed: 850000,
+            left: Duration(minutes: 3),
+          ),
+        ),
+        FileView(name: 'photo-3.jpg', bytes: 5, stage: FileStage.failed),
+        FileView(name: 'photo-4.jpg', bytes: 5, stage: FileStage.done),
+      ];
+      for (final view in [
+        list(files),
+        going(),
+        const SendView(target: 'iPad', phase: SendPhase.over, files: files),
+      ]) {
+        send.show(view);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$code ${view.phase}');
+        send.show(null);
+        await tester.pumpAndSettle();
+      }
+      for (final over in [false, true]) {
+        app
+          ..receivingLine = app.strings.receiving(2, 4)
+          ..show(
+            Arrival(
+              from: 'Pixel 8',
+              count: 4,
+              bytes: 50 * mb,
+              files: files,
+              over: over,
+              saved: 1,
+            ),
+          );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$code arrival $over');
+        app.show(null);
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 
   testWidgets('long names and long words on a small phone, in Russian and '
       'Serbian: nothing runs over', (tester) async {

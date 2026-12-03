@@ -272,12 +272,48 @@ class AppController extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether [showArrival] would open anything: files are arriving and
+  /// their popup was put away.
+  bool get canShowArrival => !(_coming?.shown ?? true);
+
   /// Opens the popup again for the files that are arriving, if any are.
   void showArrival() {
     final coming = _coming;
     if (coming == null || coming.shown) return;
     coming.shown = true;
     _changed();
+  }
+
+  /// The arrival is over with [saved] files in the folder. A file that
+  /// was still on its way did not come. A popup that was put away is
+  /// gone with it; one that is shown goes by itself when everything was
+  /// saved, and stays to say so when not.
+  void _endArrival(_Coming coming, int saved) {
+    for (final row in coming.rows.values) {
+      if (row.stage == FileStage.going) {
+        row
+          ..stage = FileStage.failed
+          ..received = 0;
+      }
+      row.progress = null;
+    }
+    coming
+      ..over = true
+      ..saved = saved
+      ..ok =
+          saved == coming.offer.count &&
+          coming.rows.values.every((r) => r.stage == FileStage.done);
+    if (!coming.shown) {
+      // Closed while it arrived: its end is the status line's.
+      _dropArrival();
+    } else if (coming.ok) {
+      _closingArrival?.cancel();
+      _closingArrival = Timer(closeAfter, () {
+        if (_coming != coming) return;
+        _dropArrival();
+        _changed();
+      });
+    }
   }
 
   void _dropArrival() {
@@ -389,7 +425,15 @@ class AppController extends ChangeNotifier {
       unawaited(shell.closeAsk());
     }
     _offered = null;
-    _dropArrival();
+    // What was arriving is cut off here. Its popup stays, to say what
+    // was saved when the app is on the screen again.
+    final coming = _coming;
+    if (coming != null && !coming.over) {
+      _endArrival(
+        coming,
+        coming.rows.values.where((r) => r.stage == FileStage.done).length,
+      );
+    }
     _receiving = null;
     _portBusy = false;
     _notFindable = false;
@@ -563,29 +607,8 @@ class AppController extends ChangeNotifier {
         _release(event.id);
         if (_offered?.id == event.id) _offered = null;
         final coming = _coming;
-        if (coming != null && coming.offer.id == event.id) {
-          coming
-            ..over = true
-            ..saved = event.names.length
-            ..ok =
-                event.names.length == coming.offer.count &&
-                coming.rows.values.every((r) => r.stage == FileStage.done);
-          for (final row in coming.rows.values) {
-            row.progress = null;
-          }
-          if (!coming.shown) {
-            // Closed while it arrived: its end is the status line's.
-            _dropArrival();
-          } else if (coming.ok) {
-            // Everything is saved: nothing to deal with, so it goes by
-            // itself.
-            _closingArrival?.cancel();
-            _closingArrival = Timer(closeAfter, () {
-              if (_coming != coming) return;
-              _dropArrival();
-              _changed();
-            });
-          }
+        if (coming != null && coming.offer.id == event.id && !coming.over) {
+          _endArrival(coming, event.names.length);
         }
         _receiving = null;
         _arriving = null;

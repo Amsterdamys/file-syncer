@@ -922,13 +922,89 @@ void main() {
     });
 
     test('leaving the screen on a phone that does not receive in the '
-        'background ends it', () async {
+        'background cuts the arrival: its popup stays, and says what was '
+        'saved, when the app is opened again', () async {
       final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+      await eventually(() => c.arrival?.files[1].through == 500);
+      await c.suspend();
+      final cut = c.arrival!;
+      expect((cut.over, cut.saved, cut.ok), (true, 1, false));
+      expect(
+        [for (final f in cut.files) f.stage],
+        [FileStage.done, FileStage.failed],
+      );
+      expect(cut.files[1].progress, isNull);
+      // Long after it would have closed by itself.
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      await c.resume();
+      expect(c.arrival!.saved, 1);
+      expect(c.canShowArrival, isFalse);
+    });
+
+    test('a popup that stayed because files were lost is still there '
+        'after the app left the screen and came back', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      await phone.put('a.bin', [1], id, file: 0);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      await c.suspend();
+      await c.resume();
+      expect((c.arrival!.saved, c.arrival!.ok), (1, false));
+    });
+
+    test('a file still on its way when the request ends is not left with '
+        'a bar: it counts as not received', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      final socket = await half(
+        phone,
+        'b.bin',
+        id,
+        2000,
+        List.filled(500, 2),
+        file: 1,
+      );
+      await eventually(() => c.arrival?.files[1].through == 500);
+      socket.destroy();
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      expect(
+        [for (final f in c.arrival!.files) f.stage],
+        [FileStage.done, FileStage.failed],
+      );
+    });
+
+    test('what can be opened by a tap: an arrival that is put away, and '
+        'only that', () async {
+      final (c, phone) = await started();
+      expect(c.canShowArrival, isFalse);
       final id = (await phone.offer(1, 2000))['id'] as String;
       await half(phone, 'a.bin', id, 2000, List.filled(500, 2));
       await eventually(() => c.arrival != null);
-      await c.suspend();
-      expect(c.arrival, isNull);
+      expect(c.canShowArrival, isFalse);
+      c.closeArrival();
+      expect(c.canShowArrival, isTrue);
+      c.showArrival();
+      expect(c.canShowArrival, isFalse);
     });
 
     test('the screen is told when it opens, changes and closes', () async {

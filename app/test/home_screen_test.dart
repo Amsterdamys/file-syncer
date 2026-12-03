@@ -300,6 +300,30 @@ void main() {
     expect(find.byType(ArrivalPopup), findsNothing);
   });
 
+  testWidgets('a tap on the status opens what is put away, whatever the '
+      'line is about: with a problem shown, the popup of the files that '
+      'arrive', (tester) async {
+    await pump(tester);
+    app.set(
+      problem: 'Port 8765 is in use.',
+      receiving: 'Receiving file 1 of 2…',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Port 8765 is in use.'));
+    expect(app.calls, contains('showArrival'));
+  });
+
+  testWidgets('with a send under way and files arriving, both put away, a '
+      'tap on the status opens both', (tester) async {
+    await pump(tester);
+    app.set(receiving: 'Receiving file 1 of 2…');
+    send.set(running: true, sending: 'Sending 1 of 3…');
+    await tester.pump();
+    await tester.tap(find.text('Sending 1 of 3…'));
+    expect(send.calls, contains('showCurrent'));
+    expect(app.calls, contains('showArrival'));
+  });
+
   testWidgets('a tap on a status that is about no send does nothing', (
     tester,
   ) async {

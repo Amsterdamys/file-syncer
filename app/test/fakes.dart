@@ -428,6 +428,9 @@ class FakeApp extends AppController {
   Arrival? get arrival => coming;
 
   @override
+  bool get canShowArrival => coming == null && receivingLine != null;
+
+  @override
   void closeArrival() => calls.add('closeArrival');
 
   @override
@@ -643,6 +646,9 @@ class FakeSend extends SendController {
 
   @override
   void showCurrent() => calls.add('showCurrent');
+
+  @override
+  bool get canShowCurrent => view == null && (running || waits != null);
 
   /// Shows [view] in the popup, or takes the popup away, and tells the
   /// screen.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -9,6 +11,65 @@ import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
+
+/// How long buttons that have just appeared wait before they act: the
+/// buttons of a popup that opened by itself, and those that took the
+/// place of the list's. A tap that was on its way to what stood there a
+/// moment ago (a second tap on **Send**) must not stop a transfer.
+const kPopupSettle = Duration(milliseconds: 600);
+
+/// Hands its [builder] a way to make a button's action wait: the action
+/// does nothing until what is shown has stood for [kPopupSettle]. When
+/// [mark] changes, what is shown counts as new and the wait starts again.
+class _Steady extends StatefulWidget {
+  const _Steady({required this.mark, required this.builder});
+
+  final Object mark;
+  final Widget Function(
+    BuildContext context,
+    VoidCallback Function(VoidCallback act) late,
+  )
+  builder;
+
+  @override
+  State<_Steady> createState() => _SteadyState();
+}
+
+class _SteadyState extends State<_Steady> {
+  Timer? _timer;
+  bool _steady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait();
+  }
+
+  @override
+  void didUpdateWidget(_Steady old) {
+    super.didUpdateWidget(old);
+    if (old.mark != widget.mark) _wait();
+  }
+
+  void _wait() {
+    _steady = false;
+    _timer?.cancel();
+    _timer = Timer(kPopupSettle, () => _steady = true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  VoidCallback _late(VoidCallback act) => () {
+    if (_steady) act();
+  };
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _late);
+}
 
 /// One file of a send or of an arrival: its name, and where it stands.
 ///
@@ -55,6 +116,9 @@ class FileRow extends StatelessWidget {
       ),
       FileStage.failed => Text(
         arriving ? s.fileNotReceived : s.fileFailed,
+        textAlign: TextAlign.end,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: small.copyWith(color: p.danger),
       ),
       FileStage.going => null,
@@ -62,6 +126,9 @@ class FileRow extends StatelessWidget {
         over
             ? (arriving ? s.fileNotReceived : s.fileNotSent)
             : s.size(file.bytes),
+        textAlign: TextAlign.end,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: small,
       ),
     };
@@ -72,37 +139,47 @@ class FileRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  file.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: phone ? 15 : 13,
-                    height: 1.3,
-                    color: p.ink,
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    file.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: phone ? 15 : 13,
+                      height: 1.3,
+                      color: p.ink,
+                    ),
                   ),
                 ),
-              ),
-              if (end != null) ...[const SizedBox(width: 10), end],
-              if (leaveOut != null)
-                IconButton(
-                  tooltip: s.leaveOut(file.name),
-                  onPressed: leaveOut,
-                  icon: SymbolIcon(
-                    Symbol.close,
-                    size: phone ? 17 : 14,
-                    color: p.muted,
+                // With large text or a long word the end of the row
+                // takes two lines, and leaves the name its share.
+                if (end != null) ...[
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+                    child: end,
                   ),
-                  style: IconButton.styleFrom(
-                    fixedSize: Size.square(phone ? 44 : 30),
-                    minimumSize: Size.square(phone ? 44 : 30),
-                    padding: EdgeInsets.zero,
+                ],
+                if (leaveOut != null)
+                  IconButton(
+                    tooltip: s.leaveOut(file.name),
+                    onPressed: leaveOut,
+                    icon: SymbolIcon(
+                      Symbol.close,
+                      size: phone ? 17 : 14,
+                      color: p.muted,
+                    ),
+                    style: IconButton.styleFrom(
+                      fixedSize: Size.square(phone ? 44 : 30),
+                      minimumSize: Size.square(phone ? 44 : 30),
+                      padding: EdgeInsets.zero,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           if (going) ...[
             const SizedBox(height: 6),
@@ -265,59 +342,65 @@ class SendPopup extends StatelessWidget {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) send.closeShown();
         },
-        child: Panel(
-          title: choosing
-              ? s.sendFilesQuestion(count)
-              : s.filesOf(count, view.bytes),
-          kicker: s.toTarget(view.target),
-          symbol: Symbol.file,
-          cancelLabel: choosing ? s.cancel : null,
-          actions: choosing
-              ? [
-                  AppButton(
-                    label: s.send,
-                    kind: AppButtonKind.primary,
-                    symbol: Symbol.arrowRight,
-                    symbolAfter: !phone,
-                    onPressed: send.sendPrepared,
+        child: _Steady(
+          mark: choosing,
+          builder: (context, late) => Panel(
+            title: choosing
+                ? s.sendFilesQuestion(count)
+                : s.filesOf(count, view.bytes),
+            kicker: s.toTarget(view.target),
+            symbol: Symbol.file,
+            cancelLabel: choosing ? s.cancel : null,
+            actions: choosing
+                ? [
+                    AppButton(
+                      label: s.send,
+                      kind: AppButtonKind.primary,
+                      symbol: Symbol.arrowRight,
+                      symbolAfter: !phone,
+                      onPressed: send.sendPrepared,
+                    ),
+                  ]
+                : [
+                    AppButton(
+                      label: s.close,
+                      kind: AppButtonKind.primary,
+                      onPressed: late(send.closeShown),
+                    ),
+                    if (!over)
+                      AppButton(
+                        label: s.stopSending,
+                        onPressed: late(send.stopShown),
+                      ),
+                  ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (choosing)
+                  Text(
+                    s.total(s.size(view.bytes)),
+                    style: TextStyle(
+                      fontSize: phone ? 14 : 13,
+                      height: 1.4,
+                      color: p.muted,
+                    ),
+                  )
+                else
+                  _Line(
+                    line: view.line?.call(s) ?? '',
+                    detail: view.detail?.call(s),
+                    problem: over && !view.ok,
                   ),
-                ]
-              : [
-                  AppButton(
-                    label: s.close,
-                    kind: AppButtonKind.primary,
-                    onPressed: send.closeShown,
-                  ),
-                  if (!over)
-                    AppButton(label: s.stopSending, onPressed: send.stopShown),
-                ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (choosing)
-                Text(
-                  s.total(s.size(view.bytes)),
-                  style: TextStyle(
-                    fontSize: phone ? 14 : 13,
-                    height: 1.4,
-                    color: p.muted,
-                  ),
-                )
-              else
-                _Line(
-                  line: view.line?.call(s) ?? '',
-                  detail: view.detail?.call(s),
-                  problem: over && !view.ok,
+                SizedBox(height: phone ? 12 : 10),
+                FileRows(
+                  files: view.files,
+                  s: s,
+                  onLeaveOut: choosing ? send.leaveOut : null,
+                  over: over,
                 ),
-              SizedBox(height: phone ? 12 : 10),
-              FileRows(
-                files: view.files,
-                s: s,
-                onLeaveOut: choosing ? send.leaveOut : null,
-                over: over,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -352,32 +435,44 @@ class ArrivalPopup extends StatelessWidget {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) app.closeArrival();
         },
-        child: Panel(
-          title: s.filesOf(arrival.count, arrival.bytes),
-          kicker: s.fromDevice(arrival.from),
-          symbol: Symbol.download,
-          actions: [
-            AppButton(
-              label: s.close,
-              kind: AppButtonKind.primary,
-              onPressed: app.closeArrival,
-            ),
-            if (!over && app.canCancelReceiving)
-              AppButton(label: s.stopReceiving, onPressed: app.cancelReceiving),
-          ],
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _Line(
-                line: over
-                    ? s.savedOf(arrival.saved, arrival.count)
-                    : app.receiving ?? '',
-                problem: over && !arrival.ok,
+        // It opens by itself, over whatever was being tapped.
+        child: _Steady(
+          mark: true,
+          builder: (context, late) => Panel(
+            title: s.filesOf(arrival.count, arrival.bytes),
+            kicker: s.fromDevice(arrival.from),
+            symbol: Symbol.download,
+            actions: [
+              AppButton(
+                label: s.close,
+                kind: AppButtonKind.primary,
+                onPressed: late(app.closeArrival),
               ),
-              SizedBox(height: phone ? 12 : 10),
-              FileRows(files: arrival.files, s: s, arriving: true, over: over),
+              if (!over && app.canCancelReceiving)
+                AppButton(
+                  label: s.stopReceiving,
+                  onPressed: late(app.cancelReceiving),
+                ),
             ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Line(
+                  line: over
+                      ? s.savedOf(arrival.saved, arrival.count)
+                      : app.receiving ?? '',
+                  problem: over && !arrival.ok,
+                ),
+                SizedBox(height: phone ? 12 : 10),
+                FileRows(
+                  files: arrival.files,
+                  s: s,
+                  arriving: true,
+                  over: over,
+                ),
+              ],
+            ),
           ),
         ),
       );

@@ -175,6 +175,11 @@ class _Send {
   /// send to it.
   DateTime until;
 
+  /// Whether it has waited for a device that did not answer, or was
+  /// busy, since its popup last opened by itself: when it then reaches
+  /// its device, the popup opens.
+  bool waited = false;
+
   /// Completes when the send is over, with how it went; with `null` when
   /// something went wrong that nobody planned for.
   final over = Completer<SendResult?>();
@@ -285,10 +290,12 @@ class SendController extends ChangeNotifier {
   /// before anything else it could show.
   _Draft? _draft;
 
-  /// The send a popup shows, and the one that gets it when that one is
-  /// closed: a send whose device answered while something else was shown.
+  /// The send a popup shows, and those that get it, in this order, when
+  /// what is shown is closed: a send that had the popup when a list was
+  /// sent over it, and sends whose device answered while something else
+  /// was shown.
   _Send? _shown;
-  _Send? _toShow;
+  final _wanting = <_Send>[];
 
   /// Closes the popup of a send that went well.
   Timer? _closing;
@@ -490,25 +497,28 @@ class SendController extends ChangeNotifier {
   Future<void> sendPrepared() async {
     final draft = _draft;
     if (draft == null) return;
+    // The list is gone and the send is shown before anyone is told: the
+    // popup turns from the one into the other and never leaves.
     _draft = null;
     final files = draft.files;
+    // To the device the list names, as it is known now: a search may
+    // have renamed it or found it at another address.
+    final current = target;
+    final to = current != null && current.id == draft.target.id
+        ? current
+        : draft.target;
     try {
       final send = _enqueue(
         [for (final picked in files) picked.file],
         OfferKind.files,
         sizes: draft.sizes,
+        to: to,
+        show: true,
       );
       if (send == null) {
         _changed();
         return;
       }
-      // A send that had the popup under the list and is still under way
-      // gets it back after this one.
-      final under = _shown;
-      if (under != null && !under.ended) _toShow = under;
-      _closing?.cancel();
-      _shown = send;
-      _changed();
       await send.over.future;
     } finally {
       for (final picked in files.where((f) => f.temporary)) {
@@ -559,42 +569,59 @@ class SendController extends ChangeNotifier {
     _wakeUp();
   }
 
+  /// The send [showCurrent] is about: the one in front, or else the
+  /// oldest that waits. A text has no popup.
+  _Send? get _current {
+    final front = _front;
+    return front != null && front.kind == OfferKind.files
+        ? front
+        : _queue
+              .where((s) => s != front && s.kind == OfferKind.files)
+              .firstOrNull;
+  }
+
+  /// Whether [showCurrent] would open anything: files are under way or
+  /// wait, and their popup was put away.
+  bool get canShowCurrent {
+    if (_draft != null) return false;
+    final send = _current;
+    return send != null && send != _shown;
+  }
+
   /// Opens the popup for the send in front, or else for the oldest that
   /// waits. Nothing for a text, which has no popup, and nothing while a
   /// list of chosen files is shown.
   void showCurrent() {
     if (_draft != null) return;
-    final front = _front;
-    final _Send? send = front != null && front.kind == OfferKind.files
-        ? front
-        : _queue
-              .where((s) => s != front && s.kind == OfferKind.files)
-              .firstOrNull;
+    final send = _current;
     if (send == null || send == _shown) return;
     _closing?.cancel();
     _shown = send;
-    if (_toShow == send) _toShow = null;
+    _wanting.remove(send);
     _changed();
   }
 
   /// A send that waited has reached its device: its popup opens, or
-  /// waits its turn behind what is shown and not dealt with.
+  /// waits its turn behind what is shown and not dealt with. What is
+  /// shown and went well has nothing left to say, and makes way.
   void _reopen(_Send send) {
     if (send.kind != OfferKind.files || send == _shown) return;
-    if (_shown == null) {
+    final shown = _shown;
+    if (shown == null || (shown.ended && shown.ok)) {
+      _closing?.cancel();
       _shown = send;
-    } else {
-      _toShow = send;
+      _wanting.remove(send);
+    } else if (!_wanting.contains(send)) {
+      _wanting.add(send);
     }
   }
 
-  /// With nothing shown, the send that waited for the popup gets it, if
-  /// it is still under way.
+  /// With nothing shown, the first send that waits for the popup and is
+  /// still under way gets it.
   void _showNext() {
-    final next = _toShow;
     if (_shown != null) return;
-    _toShow = null;
-    if (next != null && !next.ended && _queue.contains(next)) _shown = next;
+    _wanting.removeWhere((send) => send.ended || !_queue.contains(send));
+    if (_wanting.isNotEmpty) _shown = _wanting.removeAt(0);
   }
 
   /// Deletes those of [files] that are copies made only for sending.
@@ -641,7 +668,7 @@ class SendController extends ChangeNotifier {
     _draft = null;
     if (draft != null) _deleteCopies(draft.files);
     _shown = null;
-    _toShow = null;
+    _wanting.clear();
     _letSleep();
     _wakeUp();
     super.dispose();
@@ -782,11 +809,18 @@ class SendController extends ChangeNotifier {
   Future<SendResult?> _send(List<File> files, OfferKind kind) =>
       _enqueue(files, kind)?.over.future ?? Future.value(null);
 
-  /// Puts [files] into the queue for the chosen device; `null` when no
-  /// device is chosen (which is then said) or the app is closing.
-  /// [sizes] are the files' sizes when they are known already.
-  _Send? _enqueue(List<File> files, OfferKind kind, {List<int>? sizes}) {
-    final chosen = target;
+  /// Puts [files] into the queue for the chosen device, or for [to];
+  /// `null` when there is no device (which is then said) or the app is
+  /// closing. [sizes] are the files' sizes when they are known already.
+  /// With [show] the popup shows this send from the first moment.
+  _Send? _enqueue(
+    List<File> files,
+    OfferKind kind, {
+    List<int>? sizes,
+    SavedDevice? to,
+    bool show = false,
+  }) {
+    final chosen = to ?? target;
     if (chosen == null) {
       _noTarget();
       return null;
@@ -811,6 +845,19 @@ class SendController extends ChangeNotifier {
         for (final (i, file) in files.indexed)
           _Row(fileName(file), sizes?[i] ?? _sizeNow(file)),
     ]);
+    // Its device does not answer: it waits with the others, and its
+    // popup opens when it gets there.
+    send.waited = _away.containsKey(id);
+    if (show) {
+      // A send that had the popup under the list and is still under way
+      // gets it back after this one.
+      final under = _shown;
+      if (under != null && !under.ended && !_wanting.contains(under)) {
+        _wanting.insert(0, under);
+      }
+      _closing?.cancel();
+      _shown = send;
+    }
     _queue.add(send);
     if (!_awake) {
       _awake = true;
@@ -918,6 +965,10 @@ class SendController extends ChangeNotifier {
             if (!reached) return;
             // It answered: it is no longer away, whatever comes of this.
             _away.remove(id);
+          }
+          if (reached && send.waited) {
+            // What waited for this device is there now: once.
+            send.waited = false;
             _reopen(send);
           }
           show(status);
@@ -997,6 +1048,9 @@ class SendController extends ChangeNotifier {
     // up ends the way this try did; the others wait, and the device is
     // left alone for a moment.
     _away[id] = result;
+    for (final other in _queue) {
+      if (other.target.id == id) other.waited = true;
+    }
     if (_front == send) _leaveFront();
     final at = now();
     final late = [
@@ -1056,7 +1110,7 @@ class SendController extends ChangeNotifier {
     for (final row in send.rows) {
       row.progress = null;
     }
-    if (_toShow == send) _toShow = null;
+    _wanting.remove(send);
     if (_shown == send && send.ok) {
       // Everything went: nothing to deal with, so it goes by itself.
       _closing?.cancel();

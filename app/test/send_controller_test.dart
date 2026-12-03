@@ -1520,6 +1520,33 @@ void main() {
         await eventually(() => send.shown == null);
       });
 
+      test('from Send on there is no moment without the popup: the list '
+          'turns into the send', () async {
+        final send = await ready();
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final gone = <bool>[];
+        send.addListener(() => gone.add(send.shown == null));
+        final sending = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.underWay);
+        expect(gone, isNotEmpty);
+        expect(gone, everyElement(isFalse));
+        peer.hold!.complete();
+        await sending;
+      });
+
+      test('the list goes to the device it names, also when another one '
+          'was chosen meanwhile', () async {
+        final send = await ready();
+        await send.prepare([named('a.pdf')]);
+        expect(send.shown!.target, 'Mac');
+        await send.choose(device('pc1', 'PC', pc));
+        expect(send.shown!.target, 'Mac');
+        await send.sendPrepared();
+        expect(send.shown!.target, 'Mac');
+        expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      });
+
       test('Send with nothing prepared does nothing', () async {
         final send = await ready();
         await send.sendPrepared();
@@ -1713,6 +1740,103 @@ void main() {
         expect(peer.uploads.map((u) => u.$1), ['a.pdf']);
       });
 
+      test('two sends wait for one device, both popups closed: when it '
+          'answers each gets its popup as it goes', () async {
+        final send = await withMacAway();
+        await send.prepare([named('a.pdf')]);
+        final first = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        send.closeShown();
+        await send.prepare([named('b.pdf')]);
+        final second = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        expect(listed(send).single.$1, 'b.pdf');
+        send.closeShown();
+        expect(send.shown, isNull);
+        expect(send.waiting!.count, 2);
+
+        final holdFirst = peer.hold = Completer<void>();
+        peer.away.clear();
+        await eventually(() => send.shown != null);
+        expect(listed(send).single.$1, 'a.pdf');
+        expect(send.shown!.phase, SendPhase.underWay);
+
+        // The first goes through; the second is held on its way.
+        final holdSecond = peer.hold = Completer<void>();
+        holdFirst.complete();
+        await first;
+        await eventually(
+          () => send.shown != null && listed(send).single.$1 == 'b.pdf',
+        );
+        expect(send.shown!.phase, SendPhase.underWay);
+        holdSecond.complete();
+        await second;
+        expect(send.shown!.line!(en), 'Sent 1 to Mac.');
+        expect(peer.uploads.map((u) => u.$1), ['a.pdf', 'b.pdf']);
+      });
+
+      test('a send that waited and was never closed is not opened a second '
+          'time after it was closed on its way', () async {
+        final send = await withMacAway();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        peer.hold = Completer<void>();
+        peer.away.clear();
+        await eventually(() => send.shown?.phase == SendPhase.underWay);
+        send.closeShown();
+        await pumpEventQueue(times: 50);
+        expect(send.shown, isNull);
+        peer.hold!.complete();
+        await sending;
+        expect(send.shown, isNull);
+      });
+
+      test(
+        'what waits for the popup gets it in turn: none is forgotten',
+        () async {
+          const tab = '192.168.1.61';
+          final send = await withMacAway();
+          peer.away.add('tab1');
+          // A, to the Mac: its popup is open, and it waits.
+          await send.prepare([named('a.pdf')]);
+          final a = send.sendPrepared();
+          await eventually(() => send.shown?.phase == SendPhase.waiting);
+          // B, to the tablet: waits too, without a popup.
+          await send.choose(device('tab1', 'Tab', tab));
+          final b = send.sendFiles([named('b.pdf')]);
+          await eventually(() => send.waiting?.count == 2);
+          // C, to the PC, from a list over A's popup: it does not go, and
+          // stays to say so.
+          await send.choose(device('pc1', 'PC', pc));
+          peer.outcomes.add(UploadOutcome.failed);
+          await send.prepare([named('c.pdf')]);
+          await send.sendPrepared();
+          expect(send.shown!.target, 'PC');
+          expect(send.shown!.ok, isFalse);
+
+          // The tablet answers: B travels, behind C's popup.
+          peer.hold = Completer<void>();
+          peer.away.remove('tab1');
+          await eventually(() => send.sending == 'Sending 1 of 1…');
+          expect(send.shown!.target, 'PC');
+
+          // C is closed: A had the popup first, and still waits.
+          send.closeShown();
+          expect(send.shown!.target, 'Mac');
+          expect(send.shown!.phase, SendPhase.waiting);
+          // Then B, on its way.
+          send.closeShown();
+          expect(send.shown!.target, 'Tab');
+          expect(send.shown!.phase, SendPhase.underWay);
+
+          peer.hold!.complete();
+          await b;
+          send.cancelWaiting();
+          await a;
+        },
+      );
+
       test('the time ran out: it says so and stays', () async {
         final send = await withMacAway();
         await send.prepare([named('a.pdf')]);
@@ -1746,6 +1870,25 @@ void main() {
         peer.away.clear();
         await first;
         expect(peer.uploads.map((u) => u.$1), ['a.pdf']);
+      });
+
+      test('whether a tap would open anything: only with a send of files '
+          'that is under way or waits, and whose popup is put away', () async {
+        final send = await withMacAway();
+        expect(send.canShowCurrent, isFalse);
+        await send.prepare([named('a.pdf')]);
+        expect(send.canShowCurrent, isFalse, reason: 'a list is open');
+        final sending = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        expect(send.canShowCurrent, isFalse, reason: 'it is shown');
+        send.closeShown();
+        expect(send.canShowCurrent, isTrue);
+        send.showCurrent();
+        expect(send.canShowCurrent, isFalse);
+        send.stopShown();
+        await sending;
+        send.closeShown();
+        expect(send.canShowCurrent, isFalse, reason: 'nothing is left');
       });
 
       test('a tap on the status opens it: for the send in front, else for '
