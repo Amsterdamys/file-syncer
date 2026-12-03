@@ -22,6 +22,8 @@ Status statusOf(AppController app, SendController send) => status(
   receiving: app.receiving,
   sendingProgress: send.progress,
   receivingProgress: app.receivingProgress,
+  waiting: send.waiting?.line(app.strings),
+  waitingDetail: send.waiting?.detail(app.strings),
   sent: send.lastSent,
   sentOk: send.lastSentOk,
   received: app.lastReceived,
@@ -30,7 +32,8 @@ Status statusOf(AppController app, SendController send) => status(
 
 /// The status of the device as both kinds of device show it, with what a
 /// transfer under way adds: how far it is, and the Cancel that stops what
-/// the line is about: the send that runs, or the files that arrive.
+/// the line is about: the send that runs, the files that arrive, or the
+/// sends that wait for their device.
 StatusView statusView(
   AppController app,
   SendController send, {
@@ -44,10 +47,11 @@ StatusView statusView(
     label: s.transferStatus,
     warning: warning,
     fraction: state.progress?.fraction,
-    detail: state.progress?.line(s),
+    detail: state.progress?.line(s) ?? state.detail,
     onCancel: switch (state.tone) {
       Tone.sending when send.canCancel => send.cancel,
       Tone.receiving when app.canCancelReceiving => app.cancelReceiving,
+      Tone.waiting => send.cancelWaiting,
       _ => null,
     },
     cancelLabel: s.cancel,

@@ -386,9 +386,10 @@ class TransferBar extends StatelessWidget {
 ///
 /// While files are on their way it also shows how far they are: a bar
 /// filled to [fraction] and under it the [detail] (how much, how fast, how
-/// long). With [onCancel], a button named [cancelLabel] stands beside the
-/// line; it is there from the first moment of a transfer, also before
-/// there is anything to measure.
+/// long). While sends wait for their device there is no bar, and the
+/// [detail] says for how long still. With [onCancel], a button named
+/// [cancelLabel] stands beside the line; it is there from the first moment
+/// of a transfer, also before there is anything to measure.
 class StatusView extends StatelessWidget {
   const StatusView({
     super.key,
@@ -417,14 +418,20 @@ class StatusView extends StatelessWidget {
     final phone = Device.phoneOf(context);
     final color = switch (tone) {
       Tone.warn => p.danger,
-      Tone.sending || Tone.receiving => phone ? p.accent : p.good,
+      Tone.sending ||
+      Tone.receiving ||
+      Tone.waiting => phone ? p.accent : p.good,
       Tone.ready || Tone.done || Tone.hint => p.good,
     };
+    // Something is under way, or about to be.
+    final busy =
+        tone == Tone.sending || tone == Tone.receiving || tone == Tone.waiting;
     final sign = switch (tone) {
       Tone.warn => Symbol.alert,
       Tone.hint => Symbol.info,
       Tone.sending => phone ? Symbol.clock : Symbol.upload,
       Tone.receiving => phone ? Symbol.clock : Symbol.download,
+      Tone.waiting => Symbol.clock,
       Tone.done => Symbol.check,
       Tone.ready => phone ? Symbol.check : Symbol.wifi,
     };
@@ -474,9 +481,7 @@ class StatusView extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: tone == Tone.sending || tone == Tone.receiving
-                      ? p.tint
-                      : p.wash(color),
+                  color: busy ? p.tint : p.wash(color),
                 ),
                 child: SymbolIcon(sign, size: 16, color: color),
               ),

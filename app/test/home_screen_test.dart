@@ -7,6 +7,7 @@ import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -473,5 +474,110 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('sends that wait for their device', () {
+    const waiting = Waiting(
+      targets: ['MacBook Pro'],
+      count: 2,
+      left: Duration(minutes: 9),
+    );
+    const line = 'Waiting for MacBook Pro. Open File Syncer there.';
+
+    testWidgets('the status says whom they wait for and for how long, and '
+        'Cancel gives them up', (tester) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set();
+      await tester.pump();
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('2 sends · about 9 min left'), findsOneWidget);
+      expect(status(tester).tone, Tone.waiting);
+      expect(find.byType(TransferBar), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancelWaiting'));
+      expect(send.calls, isNot(contains('cancel')));
+      expect(app.calls, isNot(contains('cancelReceiving')));
+    });
+
+    testWidgets('more can be sent meanwhile, also to another device', (
+      tester,
+    ) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set();
+      await tester.pump();
+      for (final label in ['Send file', 'Send text']) {
+        expect(tile(tester, label).onTap, isNotNull, reason: label);
+      }
+      expect(
+        tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a send in front and files that arrive are said first, each '
+        'with its own Cancel; then the waiting is back', (tester) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set(running: true, sending: 'Sending 1 of 1…');
+      await tester.pump();
+      expect(find.text('Sending 1 of 1…'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancel'));
+      expect(send.calls, isNot(contains('cancelWaiting')));
+
+      send.set(
+        running: false,
+        lastSent: ('Sent 1 to Pixel 8.', DateTime(2026, 12, 3, 10)),
+      );
+      app.set(receiving: 'Receiving file 1 of 2…');
+      await tester.pump();
+      expect(find.text('Receiving file 1 of 2…'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+
+      app.set(
+        lastReceived: ('3 files from Pixel 8', DateTime(2026, 12, 3, 11)),
+      );
+      await tester.pump();
+      expect(find.text(line), findsOneWidget);
+    });
+
+    testWidgets('a problem is said instead', (tester) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set();
+      app.set(problem: 'Port 8765 is in use.');
+      await tester.pump();
+      expect(find.text('Port 8765 is in use.'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      expect(find.text('Cancel'), findsNothing);
+    });
+
+    testWidgets('in Russian and Serbian on a narrow phone, with two devices '
+        'and a VPN: all of it fits', (tester) async {
+      for (final (code, s) in [('ru', ru), ('sr', sr)]) {
+        app.current = app.current.copyWith(language: code);
+        send.waits = const Waiting(
+          targets: ['MacBook Pro', 'Pixel 8'],
+          count: 12,
+          left: Duration(minutes: 10),
+          vpn: true,
+        );
+        await pump(tester, size: const Size(320, 640));
+        expect(
+          find.text(s.waitingVpn('MacBook Pro, Pixel 8')),
+          findsOneWidget,
+          reason: code,
+        );
+        expect(
+          find.text(s.waitingDetail(12, const Duration(minutes: 10))),
+          findsOneWidget,
+        );
+        expect(find.text(s.cancel), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: code);
+      }
+    });
   });
 }

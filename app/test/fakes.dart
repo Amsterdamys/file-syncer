@@ -573,6 +573,15 @@ class FakeSend extends SendController {
   @override
   void cancel() => calls.add('cancel');
 
+  /// The sends that wait, when a test says some do.
+  Waiting? waits;
+
+  @override
+  Waiting? get waiting => waits;
+
+  @override
+  void cancelWaiting() => calls.add('cancelWaiting');
+
   /// Whether the last send went through.
   bool ok = true;
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
@@ -317,6 +318,7 @@ void main() {
       Tone.done: (Symbol.check, Symbol.check),
       Tone.sending: (Symbol.clock, Symbol.upload),
       Tone.receiving: (Symbol.clock, Symbol.download),
+      Tone.waiting: (Symbol.clock, Symbol.clock),
       Tone.warn: (Symbol.alert, Symbol.alert),
       Tone.hint: (Symbol.info, Symbol.info),
     };
@@ -392,6 +394,66 @@ void main() {
       expect(node.label, contains('Transfer status'));
       expect(node.label, contains('Sent 3 to Pixel 8.'));
       handle.dispose();
+    });
+
+    group('with sends that wait', () {
+      const line = 'Waiting for iPad. Open File Syncer there.';
+      const under = '2 sends · about 9 min left';
+
+      for (final phone in [true, false]) {
+        final where = phone ? 'a phone' : 'a computer';
+        testWidgets('on $where: the line, under it for how long, Cancel '
+            'beside it, and no bar', (tester) async {
+          var cancelled = 0;
+          await tester.pumpWidget(
+            on(
+              phone: phone,
+              width: 390,
+              child: StatusView(
+                line: line,
+                tone: Tone.waiting,
+                label: 'Transfer status',
+                detail: under,
+                onCancel: () => cancelled++,
+                cancelLabel: 'Cancel',
+              ),
+            ),
+          );
+          expect(find.byType(TransferBar), findsNothing);
+          expect(
+            tester.getRect(find.text(under)).top,
+            greaterThanOrEqualTo(tester.getRect(find.text(line)).bottom),
+          );
+          expect(
+            tester.getRect(find.text('Cancel')).left,
+            greaterThanOrEqualTo(tester.getRect(find.text(line)).right),
+          );
+          await tester.tap(find.text('Cancel'));
+          expect(cancelled, 1);
+        });
+      }
+
+      testWidgets('two devices, a VPN and many sends on a narrow phone, in '
+          'Russian and Serbian: nothing runs over', (tester) async {
+        for (final s in [ru, sr]) {
+          await tester.pumpWidget(
+            on(
+              phone: true,
+              width: 260,
+              child: StatusView(
+                line: s.waitingVpn('MacBook Pro, Pixel 8'),
+                tone: Tone.waiting,
+                label: s.transferStatus,
+                detail: s.waitingDetail(12, const Duration(minutes: 10)),
+                onCancel: () {},
+                cancelLabel: s.cancel,
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '${s.lang}');
+          expect(find.text(s.cancel), findsOneWidget);
+        }
+      });
     });
 
     group('with a transfer under way', () {

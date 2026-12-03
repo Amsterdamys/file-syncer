@@ -125,4 +125,54 @@ void main() {
       expect(status(s: en, now: now).progress, isNull);
     });
   });
+
+  group('sends that wait for their device, in the status', () {
+    final now = DateTime(2026, 12, 3, 15);
+    const line = 'Waiting for iPad. Open File Syncer there.';
+    const under = '2 sends · about 9 min left';
+
+    Status of({String? problem, String? sending, String? receiving}) => status(
+      s: en,
+      now: now,
+      problem: problem,
+      sending: sending,
+      receiving: receiving,
+      waiting: line,
+      waitingDetail: under,
+      sent: ('Sent 1 to PC.', now),
+      received: ('3 files from S', now),
+    );
+
+    test('they are said before anything that is over, with their second '
+        'line and a tone of their own', () {
+      final state = of();
+      expect(state.line, line);
+      expect(state.tone, Tone.waiting);
+      expect(state.detail, under);
+      expect(state.progress, isNull);
+    });
+
+    test('a send in front comes first, and files that arrive too', () {
+      final sending = of(sending: 'Sending 1 of 2…');
+      expect(sending.line, 'Sending 1 of 2…');
+      expect(sending.tone, Tone.sending);
+      expect(sending.detail, isNull);
+      final receiving = of(receiving: 'Receiving file 1 of 3…');
+      expect(receiving.line, 'Receiving file 1 of 3…');
+      expect(receiving.tone, Tone.receiving);
+      expect(receiving.detail, isNull);
+    });
+
+    test('a problem comes before them', () {
+      final state = of(problem: 'Port 8765 is in use.');
+      expect(state.line, 'Port 8765 is in use.');
+      expect(state.tone, Tone.warn);
+      expect(state.detail, isNull);
+    });
+
+    test('with nothing waiting there is no second line', () {
+      expect(status(s: en, now: now).detail, isNull);
+      expect(status(s: en, now: now, waitingDetail: under).detail, isNull);
+    });
+  });
 }

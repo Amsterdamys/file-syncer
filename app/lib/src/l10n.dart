@@ -554,8 +554,7 @@ class _En extends Strings {
   String waitingVpn(String targets) =>
       'Waiting for $targets. A VPN is on and may be in the way.';
   @override
-  String waitingBusy(String targets) =>
-      'Waiting for $targets: busy right now.';
+  String waitingBusy(String targets) => 'Waiting for $targets: busy right now.';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override

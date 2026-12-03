@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -976,5 +977,60 @@ void main() {
     await pump(tester);
     expect(find.text('Quit'), findsNothing);
     expect(find.text('Closing the window keeps the app running'), findsNothing);
+  });
+
+  group('sends that wait for their device', () {
+    const waiting = Waiting(
+      targets: ['Pixel 8'],
+      count: 2,
+      left: Duration(minutes: 9),
+    );
+    const line = 'Waiting for Pixel 8. Open File Syncer there.';
+
+    setUp(() => app.current = app.current.copyWith(target: phone));
+
+    testWidgets('the status says whom they wait for and for how long, and '
+        'Cancel gives them up', (tester) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set();
+      await tester.pump();
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('2 sends · about 9 min left'), findsOneWidget);
+      expect(status(tester).tone, Tone.waiting);
+      expect(find.byType(TransferBar), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancelWaiting'));
+      expect(send.calls, isNot(contains('cancel')));
+    });
+
+    testWidgets('more can be sent meanwhile, also to another device', (
+      tester,
+    ) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set();
+      await tester.pump();
+      expect(action(tester, 'Send file').onTap, isNotNull);
+      expect(action(tester, 'Send text').onTap, isNotNull);
+      expect(
+        tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a send in front is said first, with its own Cancel', (
+      tester,
+    ) async {
+      await pump(tester);
+      send.waits = waiting;
+      send.set(running: true, sending: 'Sending 1 of 1…');
+      await tester.pump();
+      expect(find.text('Sending 1 of 1…'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      expect(send.calls, contains('cancel'));
+      expect(send.calls, isNot(contains('cancelWaiting')));
+    });
   });
 }

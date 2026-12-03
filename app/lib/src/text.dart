@@ -13,6 +13,9 @@ enum Tone {
   sending,
   receiving,
 
+  /// Sends wait for a device that does not answer or is busy.
+  waiting,
+
   /// Something is wrong, or the last send did not go through.
   warn,
 
@@ -21,16 +24,21 @@ enum Tone {
 }
 
 /// What the status says, what kind of news it is and, while files are on
-/// their way, how far they are.
-typedef Status = ({String line, Tone tone, Transfer? progress});
+/// their way, how far they are ([progress]); or, while sends wait, what
+/// stands under the line ([detail]).
+typedef Status = ({String line, Tone tone, Transfer? progress, String? detail});
 
 /// The one status of a device, which serves both directions, in the
 /// language [s]: a [problem] that needs fixing, else what is being sent
-/// ([sending]), else what is arriving ([receiving]), else whichever is newer
-/// of the last send ([sent], shown as it is; [sentOk] says whether it went
-/// through) and the last arrival ([received], shown as "Last received: …"),
-/// else that the device is ready, or, with nowhere to send to
-/// ([hasTarget] false), that a device must be chosen first.
+/// ([sending]), else what is arriving ([receiving]), else the sends that
+/// wait for their device ([waiting], with [waitingDetail] under it), else
+/// whichever is newer of the last send ([sent], shown as it is; [sentOk]
+/// says whether it went through) and the last arrival ([received], shown
+/// as "Last received: …"), else that the device is ready, or, with nowhere
+/// to send to ([hasTarget] false), that a device must be chosen first.
+///
+/// What waits is said before anything that is over: it is still to come,
+/// and it is the line that carries the way to give it up.
 ///
 /// How far the files are travels with the line it belongs to:
 /// [sendingProgress] with a send that runs, [receivingProgress] with files
@@ -43,17 +51,27 @@ Status status({
   String? receiving,
   Transfer? sendingProgress,
   Transfer? receivingProgress,
+  String? waiting,
+  String? waitingDetail,
   (String, DateTime)? sent,
   bool sentOk = true,
   (String, DateTime)? received,
   bool hasTarget = true,
 }) {
   Status say(String line, Tone tone, [Transfer? progress]) =>
-      (line: line, tone: tone, progress: progress);
+      (line: line, tone: tone, progress: progress, detail: null);
   if (problem != null) return say(problem, Tone.warn);
   if (sending != null) return say(sending, Tone.sending, sendingProgress);
   if (receiving != null) {
     return say(receiving, Tone.receiving, receivingProgress);
+  }
+  if (waiting != null) {
+    return (
+      line: waiting,
+      tone: Tone.waiting,
+      progress: null,
+      detail: waitingDetail,
+    );
   }
   Status arrival((String, DateTime) r) =>
       say(s.readyLast(r.$1, s.when(r.$2, now)), Tone.done);
