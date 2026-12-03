@@ -248,6 +248,41 @@ abstract class Strings {
   /// left".
   String waitingDetail(int count, Duration left) =>
       count > 1 ? '${sends(count)} · ${timeLeft(left)}' : timeLeft(left);
+
+  /// The heading of the list of files before they are sent.
+  String sendFilesQuestion(int count);
+
+  /// Ends the send a popup shows; the others in the queue stay.
+  String get stopSending;
+
+  /// Ends the arrival a popup shows.
+  String get stopReceiving;
+
+  /// What the cross beside a file in the list says: it is not sent.
+  String leaveOut(String name);
+
+  /// How one file of a send or an arrival stands, where a sign alone
+  /// would not be read out: through, saved, never went, went wrong, never
+  /// came.
+  String get fileSent;
+  String get fileSaved;
+  String get fileNotSent;
+  String get fileFailed;
+  String get fileNotReceived;
+
+  /// How far one file is: "2.1 MB of 3.8 MB · 2 s left". Without the
+  /// time while it can't be told yet.
+  String fileProgress({
+    required int done,
+    required int total,
+    Duration? left,
+  }) => [progressOf(done, total), if (left != null) timeLeft(left)].join(' · ');
+
+  /// A send that stands behind another one that is travelling.
+  String get afterTransfer;
+
+  /// How an arrival ended: how many of its files are in the folder.
+  String savedOf(int saved, int count);
   String sendingOf(int index, int total);
   String get sendingText;
   String get textTooLong;
@@ -557,6 +592,28 @@ class _En extends Strings {
   String waitingBusy(List<String> targets) => targets.length == 1
       ? '${targets.single} is busy. Waiting until it is free.'
       : '${targets.join(', ')} are busy. Waiting until they are free.';
+  @override
+  String sendFilesQuestion(int count) => 'Send ${files(count)}?';
+  @override
+  String get stopSending => 'Stop sending';
+  @override
+  String get stopReceiving => 'Stop';
+  @override
+  String leaveOut(String name) => 'Don’t send $name';
+  @override
+  String get fileSent => 'Sent';
+  @override
+  String get fileSaved => 'Saved';
+  @override
+  String get fileNotSent => 'Not sent';
+  @override
+  String get fileFailed => 'Could not be sent';
+  @override
+  String get fileNotReceived => 'Not received';
+  @override
+  String get afterTransfer => 'Starts when the transfer under way is over.';
+  @override
+  String savedOf(int saved, int count) => 'Saved $saved of $count.';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override
@@ -941,6 +998,28 @@ class _Ru extends Strings {
   String waitingBusy(List<String> targets) => targets.length == 1
       ? '${targets.single} занят. Ждём, пока освободится.'
       : 'Заняты: ${targets.join(', ')}. Ждём, пока освободятся.';
+  @override
+  String sendFilesQuestion(int count) => 'Отправить ${files(count)}?';
+  @override
+  String get stopSending => 'Остановить отправку';
+  @override
+  String get stopReceiving => 'Остановить';
+  @override
+  String leaveOut(String name) => 'Не отправлять $name';
+  @override
+  String get fileSent => 'Отправлен';
+  @override
+  String get fileSaved => 'Сохранён';
+  @override
+  String get fileNotSent => 'Не отправлен';
+  @override
+  String get fileFailed => 'Не удалось отправить';
+  @override
+  String get fileNotReceived => 'Не получен';
+  @override
+  String get afterTransfer => 'Начнётся, когда закончится текущая передача.';
+  @override
+  String savedOf(int saved, int count) => 'Сохранено: $saved из $count.';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
@@ -1337,6 +1416,28 @@ class _Sr extends Strings {
   static String _srAwaited(List<String> targets) => targets.length == 1
       ? 'Čeka se uređaj „${targets.single}“'
       : 'Čekaju se uređaji: ${targets.join(', ')}';
+  @override
+  String sendFilesQuestion(int count) => 'Poslati ${files(count)}?';
+  @override
+  String get stopSending => 'Zaustavi slanje';
+  @override
+  String get stopReceiving => 'Zaustavi';
+  @override
+  String leaveOut(String name) => 'Ne šalji $name';
+  @override
+  String get fileSent => 'Poslat';
+  @override
+  String get fileSaved => 'Sačuvan';
+  @override
+  String get fileNotSent => 'Nije poslat';
+  @override
+  String get fileFailed => 'Slanje nije uspelo';
+  @override
+  String get fileNotReceived => 'Nije primljen';
+  @override
+  String get afterTransfer => 'Počinje kad se završi prenos koji je u toku.';
+  @override
+  String savedOf(int saved, int count) => 'Sačuvano: $saved od $count.';
   @override
   String sendingOf(int index, int total) => 'Slanje: $index od $total…';
   @override

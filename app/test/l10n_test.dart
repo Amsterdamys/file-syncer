@@ -542,6 +542,92 @@ void main() {
     });
   });
 
+  group('a popup for a send or an arrival', () {
+    test('asks before it sends: "Send 3 files?"', () {
+      expect(en.sendFilesQuestion(1), 'Send 1 file?');
+      expect(en.sendFilesQuestion(3), 'Send 3 files?');
+      expect(ru.sendFilesQuestion(1), 'Отправить 1 файл?');
+      expect(ru.sendFilesQuestion(3), 'Отправить 3 файла?');
+      expect(ru.sendFilesQuestion(5), 'Отправить 5 файлов?');
+      expect(sr.sendFilesQuestion(1), 'Poslati 1 fajl?');
+      expect(sr.sendFilesQuestion(3), 'Poslati 3 fajla?');
+      expect(sr.sendFilesQuestion(5), 'Poslati 5 fajlova?');
+    });
+
+    test('its buttons', () {
+      expect(en.stopSending, 'Stop sending');
+      expect(ru.stopSending, 'Остановить отправку');
+      expect(sr.stopSending, 'Zaustavi slanje');
+      expect(en.stopReceiving, 'Stop');
+      expect(ru.stopReceiving, 'Остановить');
+      expect(sr.stopReceiving, 'Zaustavi');
+      expect(en.leaveOut('photo.jpg'), 'Don’t send photo.jpg');
+      expect(ru.leaveOut('photo.jpg'), 'Не отправлять photo.jpg');
+      expect(sr.leaveOut('photo.jpg'), 'Ne šalji photo.jpg');
+    });
+
+    test('how one file stands', () {
+      expect(en.fileSent, 'Sent');
+      expect(en.fileSaved, 'Saved');
+      expect(en.fileNotSent, 'Not sent');
+      expect(en.fileFailed, 'Could not be sent');
+      expect(en.fileNotReceived, 'Not received');
+      expect(ru.fileSent, 'Отправлен');
+      expect(ru.fileSaved, 'Сохранён');
+      expect(ru.fileNotSent, 'Не отправлен');
+      expect(ru.fileFailed, 'Не удалось отправить');
+      expect(ru.fileNotReceived, 'Не получен');
+      expect(sr.fileSent, 'Poslat');
+      expect(sr.fileSaved, 'Sačuvan');
+      expect(sr.fileNotSent, 'Nije poslat');
+      expect(sr.fileFailed, 'Slanje nije uspelo');
+      expect(sr.fileNotReceived, 'Nije primljen');
+    });
+
+    test('how far one file is: what is through, and the time once it '
+        'can be told', () {
+      const mb = 1000 * 1000;
+      expect(
+        en.fileProgress(done: 2100000, total: 3800000),
+        '2.1 MB of 3.8 MB',
+      );
+      expect(
+        en.fileProgress(
+          done: 4 * mb,
+          total: 40 * mb,
+          left: const Duration(minutes: 1),
+        ),
+        '4.0 MB of 40.0 MB · about 1 min left',
+      );
+      expect(
+        ru.fileProgress(done: 4 * mb, total: 40 * mb),
+        ru.progressOf(4 * mb, 40 * mb),
+      );
+      expect(
+        sr.fileProgress(
+          done: 4 * mb,
+          total: 40 * mb,
+          left: const Duration(seconds: 70),
+        ),
+        '${sr.progressOf(4 * mb, 40 * mb)} · '
+        '${sr.timeLeft(const Duration(seconds: 70))}',
+      );
+    });
+
+    test('a send that stands behind another one', () {
+      expect(en.afterTransfer, 'Starts when the transfer under way is over.');
+      expect(ru.afterTransfer, 'Начнётся, когда закончится текущая передача.');
+      expect(sr.afterTransfer, 'Počinje kad se završi prenos koji je u toku.');
+    });
+
+    test('how an arrival ended', () {
+      expect(en.savedOf(3, 3), 'Saved 3 of 3.');
+      expect(en.savedOf(1, 3), 'Saved 1 of 3.');
+      expect(ru.savedOf(1, 3), 'Сохранено: 1 из 3.');
+      expect(sr.savedOf(1, 3), 'Sačuvano: 1 od 3.');
+    });
+  });
+
   test('every language says that an empty search may mean another code', () {
     expect(en.noDevicesHelp, contains('codes match'));
     expect(ru.noDevicesHelp, contains('код'));
@@ -643,6 +729,17 @@ Map<String, String> phrases(Strings s) => {
   'waitingBusy': s.waitingBusy(['X']),
   'waitingBusyMany': s.waitingBusy(['X', 'Y']),
   'sendingOf': s.sendingOf(2, 5),
+  'sendFilesQuestion': s.sendFilesQuestion(3),
+  'stopSending': s.stopSending,
+  'stopReceiving': s.stopReceiving,
+  'leaveOut': s.leaveOut('X'),
+  'fileSent': s.fileSent,
+  'fileSaved': s.fileSaved,
+  'fileNotSent': s.fileNotSent,
+  'fileFailed': s.fileFailed,
+  'fileNotReceived': s.fileNotReceived,
+  'afterTransfer': s.afterTransfer,
+  'savedOf': s.savedOf(1, 3),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
   'enterCode': s.enterCode,
