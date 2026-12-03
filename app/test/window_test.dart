@@ -338,6 +338,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(send.calls, ['sendText']);
       expect(send.sentText, 'Buy milk');
+      expect(send.sentDraft, '');
+    });
+
+    testWidgets('Send text says what the box showed when it was opened', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      send.unsent = 'Buy milk';
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      send.unsent = 'came back meanwhile';
+      await tester.enterText(find.byType(TextField).last, 'Buy milk and bread');
+      await tester.pump();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(send.sentText, 'Buy milk and bread');
+      expect(send.sentDraft, 'Buy milk');
     });
 
     testWidgets('Send text cancelled sends nothing', (tester) async {
@@ -1017,6 +1035,33 @@ void main() {
         tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
         isNotNull,
       );
+    });
+
+    testWidgets('what did not go meanwhile stands under the waiting', (
+      tester,
+    ) async {
+      await pump(tester);
+      send.waits = Waiting(
+        targets: const ['Pixel 8'],
+        count: 1,
+        left: const Duration(minutes: 6),
+        since: DateTime(2026, 12, 3, 10),
+      );
+      send.set(
+        lastSent: (
+          'Sent 0 of 2. The connection was lost.',
+          DateTime(2026, 12, 3, 10, 4),
+        ),
+        lastSentOk: false,
+      );
+      await tester.pump();
+      expect(find.text(line), findsOneWidget);
+      expect(
+        find.text('Sent 0 of 2. The connection was lost.'),
+        findsOneWidget,
+      );
+      expect(status(tester).also, 'Sent 0 of 2. The connection was lost.');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a send in front is said first, with its own Cancel', (

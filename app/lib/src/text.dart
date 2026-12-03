@@ -25,8 +25,15 @@ enum Tone {
 
 /// What the status says, what kind of news it is and, while files are on
 /// their way, how far they are ([progress]); or, while sends wait, what
-/// stands under the line ([detail]).
-typedef Status = ({String line, Tone tone, Transfer? progress, String? detail});
+/// stands under the line ([detail]) and what did not go in the meantime
+/// ([also]).
+typedef Status = ({
+  String line,
+  Tone tone,
+  Transfer? progress,
+  String? detail,
+  String? also,
+});
 
 /// The one status of a device, which serves both directions, in the
 /// language [s]: a [problem] that needs fixing, else what is being sent
@@ -38,7 +45,10 @@ typedef Status = ({String line, Tone tone, Transfer? progress, String? detail});
 /// to send to ([hasTarget] false), that a device must be chosen first.
 ///
 /// What waits is said before anything that is over: it is still to come,
-/// and it is the line that carries the way to give it up.
+/// and it is the line that carries the way to give it up. A send that
+/// failed since the waiting began ([waitingSince]) would then never be
+/// said at all, so its line goes with the waiting, as `also`. One that
+/// failed before was on the screen when it happened.
 ///
 /// How far the files are travels with the line it belongs to:
 /// [sendingProgress] with a send that runs, [receivingProgress] with files
@@ -53,24 +63,30 @@ Status status({
   Transfer? receivingProgress,
   String? waiting,
   String? waitingDetail,
+  DateTime? waitingSince,
   (String, DateTime)? sent,
   bool sentOk = true,
   (String, DateTime)? received,
   bool hasTarget = true,
 }) {
   Status say(String line, Tone tone, [Transfer? progress]) =>
-      (line: line, tone: tone, progress: progress, detail: null);
+      (line: line, tone: tone, progress: progress, detail: null, also: null);
   if (problem != null) return say(problem, Tone.warn);
   if (sending != null) return say(sending, Tone.sending, sendingProgress);
   if (receiving != null) {
     return say(receiving, Tone.receiving, receivingProgress);
   }
   if (waiting != null) {
+    final failed =
+        sent != null &&
+        !sentOk &&
+        (waitingSince == null || !sent.$2.isBefore(waitingSince));
     return (
       line: waiting,
       tone: Tone.waiting,
       progress: null,
       detail: waitingDetail,
+      also: failed ? sent.$1 : null,
     );
   }
   Status arrival((String, DateTime) r) =>

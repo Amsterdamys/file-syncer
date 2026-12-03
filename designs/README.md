@@ -128,7 +128,10 @@ area says "Waiting for iPad. Open File Syncer there." with the clock as
 its sign, on phones and computers, and under it one small line: "about 9
 min left", or "2 sends · about 9 min left" when more than one send
 waits. **Cancel** stands beside it as it does beside a transfer. There is
-no bar. **Send file**, **Send text** and **Send to** stay usable. The
+no bar. A send that failed in the meantime stands under all of it in the
+colour of a problem ("Sent 0 of 2. The connection was lost."), on a
+computer with the warning triangle before it. **Send file**, **Send
+text** and **Send to** stay usable. The
 editable preview and its exported screens do not show this either; the
 owner approved it from a sketch in words, not from a picture.
 

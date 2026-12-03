@@ -21,7 +21,8 @@ class Waiting {
     required this.targets,
     required this.count,
     required this.left,
-    this.busy = false,
+    this.since,
+    this.busy = const [],
     this.vpn = false,
   });
 
@@ -32,21 +33,30 @@ class Waiting {
   /// How many sends wait.
   final int count;
 
-  /// How long the send that runs out first still waits; never less than
-  /// nothing.
+  /// How long the device whose time runs out first is still waited for;
+  /// never less than nothing.
   final Duration left;
 
-  /// Every device that is waited for answered, and said it is busy.
-  final bool busy;
+  /// When the oldest of the sends that wait was made. What failed since
+  /// then is said with the waiting, or nobody would hear of it.
+  final DateTime? since;
+
+  /// Those of [targets] that answered, and said they are busy.
+  final List<String> busy;
 
   /// A VPN was on when a device couldn't be found.
   final bool vpn;
 
-  /// The line that says whom the sends wait for, and why.
+  /// The line that says whom the sends wait for, and why. A device that
+  /// is busy gets free by itself: when others don't answer at all, the
+  /// line is about those, because they need the user.
   String line(Strings s) {
-    final names = targets.join(', ');
-    if (vpn) return s.waitingVpn(names);
-    return busy ? s.waitingBusy(names) : s.waitingFor(names);
+    if (vpn) return s.waitingVpn(targets);
+    final silent = [
+      for (final name in targets)
+        if (!busy.contains(name)) name,
+    ];
+    return silent.isEmpty ? s.waitingBusy(targets) : s.waitingFor(silent);
   }
 
   /// What stands under it: how many sends, and for how long still.
@@ -56,14 +66,19 @@ class Waiting {
 /// One thing the user sent: these files (or the one file a text travels
 /// as), to the device that was chosen at that moment.
 class _Send {
-  _Send(this.files, this.kind, this.target, this.until);
+  _Send(this.files, this.kind, this.target, this.made, this.until);
 
   final List<File> files;
   final OfferKind kind;
   final SavedDevice target;
 
-  /// Until when it waits for a device that does not answer or is busy.
-  final DateTime until;
+  /// When the user sent it.
+  final DateTime made;
+
+  /// Until when it waits for a device that does not answer or is busy:
+  /// the same moment for every send to one device, moved on by each new
+  /// send to it.
+  DateTime until;
 
   /// Completes when the send is over, with how it went; with `null` when
   /// something went wrong that nobody planned for.
@@ -126,7 +141,8 @@ class SendController extends ChangeNotifier {
   Future<void>? _search;
   String? _unsentText;
 
-  /// Counts the texts that were sent, and names the one in [_unsentText].
+  /// Counts the texts that were sent; [_keptText] is the number of the
+  /// one in [_unsentText], and 0 while the box is empty.
   int _texts = 0;
   int _keptText = 0;
   String? _sending;
@@ -223,7 +239,11 @@ class SendController extends ChangeNotifier {
       targets: {for (final send in waits) send.target.name}.toList(),
       count: waits.length,
       left: left.isNegative ? Duration.zero : left,
-      busy: ids.every((id) => _away[id]?.end == SendEnd.busy),
+      since: waits.first.made,
+      busy: {
+        for (final send in waits)
+          if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
+      }.toList(),
       vpn: ids.any((id) => _away[id]?.vpn ?? false),
     );
   }
@@ -354,12 +374,21 @@ class SendController extends ChangeNotifier {
   /// was typed into is empty for the next one. A text that did not arrive
   /// is back in the box ([unsentText]), so that it doesn't cost the typing;
   /// of several, the one typed last.
-  Future<void> sendText(String text) async {
+  ///
+  /// [draft] is what the box showed when it was opened. A text that came
+  /// back into the box since then was never seen there: sending another
+  /// one leaves it where it is. Without [draft] the box is taken to have
+  /// shown what it holds.
+  Future<void> sendText(String text, {String? draft}) async {
     if (text.trim().isEmpty) return;
     final number = ++_texts;
-    _unsentText = null;
+    if (draft == null || _unsentText == draft || _unsentText == text) {
+      _unsentText = null;
+      _keptText = 0;
+    }
     void keep() {
-      if (number < _keptText) return;
+      // An empty box takes any text; a full one only a later text.
+      if (_unsentText != null && number < _keptText) return;
       _keptText = number;
       _unsentText = text;
     }
@@ -415,7 +444,15 @@ class SendController extends ChangeNotifier {
     // device that is not.
     final mayBeHere =
         !_away.containsKey(id) && !_queue.any((s) => s.target.id == id);
-    final send = _Send(files, kind, chosen, now().add(waitFor));
+    final made = now();
+    final until = made.add(waitFor);
+    // Everything that waits for this device waits as long as its newest
+    // send: whoever sends more to a device still wants what waits for it,
+    // and one end for all of it is one line the user can understand.
+    for (final other in _queue) {
+      if (other.target.id == id) other.until = until;
+    }
+    final send = _Send(files, kind, chosen, made, until);
     _queue.add(send);
     if (!_awake) {
       _awake = true;
@@ -559,6 +596,12 @@ class SendController extends ChangeNotifier {
     if (result.end != SendEnd.notFound && result.end != SendEnd.busy) {
       _away.remove(id);
       _finish(send, result);
+      return;
+    }
+    if (cancel.cancelled && !madeWay) {
+      // The user stopped this try just as it found nobody: stopped is
+      // stopped, the send does not go on to wait.
+      _finish(send, _resultOf(send, SendEnd.cancelled));
       return;
     }
 

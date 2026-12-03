@@ -24,6 +24,7 @@ Status statusOf(AppController app, SendController send) => status(
   receivingProgress: app.receivingProgress,
   waiting: send.waiting?.line(app.strings),
   waitingDetail: send.waiting?.detail(app.strings),
+  waitingSince: send.waiting?.since,
   sent: send.lastSent,
   sentOk: send.lastSentOk,
   received: app.lastReceived,
@@ -48,6 +49,7 @@ StatusView statusView(
     warning: warning,
     fraction: state.progress?.fraction,
     detail: state.progress?.line(s) ?? state.detail,
+    also: state.also,
     onCancel: switch (state.tone) {
       Tone.sending when send.canCancel => send.cancel,
       Tone.receiving when app.canCancelReceiving => app.cancelReceiving,

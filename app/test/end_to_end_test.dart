@@ -432,6 +432,42 @@ void main() {
       expect(File('${dest.path}/a.txt').readAsStringSync(), 'waited');
     });
 
+    test('a device that is busy with another sender is waited for: the '
+        'file goes when it is free', () async {
+      // Another device's request is open there: its user has not answered.
+      final user = Completer<bool>();
+      var asked = 0;
+      answer = (_) => asked++ == 0 ? user.future : true;
+      final other = PeerClient(token: () => 't0k');
+      addTearDown(other.close);
+      final theirs = await other.offer(
+        base(),
+        count: 1,
+        bytes: 10,
+        kind: OfferKind.files,
+        from: const Peer(id: 'x9', name: 'Tablet'),
+      );
+      expect(theirs!.state, OfferState.asking);
+
+      final send = await sender(waitFor: const Duration(minutes: 1));
+      final sending = send.sendFiles([
+        PickedFile(File('${src.path}/a.txt')..writeAsStringSync('waited')),
+      ]);
+      await eventually(() => send.waiting != null);
+      expect(send.waiting!.busy, ['Mac']);
+      expect(send.waiting!.line(en), 'Mac is busy. Waiting until it is free.');
+      expect(send.running, isFalse);
+      expect(names(dest), isEmpty);
+
+      // The other device gives up; the receiver is free again.
+      await other.done(base(), theirs.id!);
+      user.complete(false);
+      await sending.timeout(const Duration(seconds: 10));
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      expect(names(dest), ['a.txt']);
+      expect(File('${dest.path}/a.txt').readAsStringSync(), 'waited');
+    });
+
     test('another device answers at the remembered address → not found, '
         'nothing written', () async {
       final send = await sender(target: 'someoneelse');

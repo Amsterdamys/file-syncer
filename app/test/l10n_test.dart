@@ -456,28 +456,72 @@ void main() {
 
     test('the line says whom it waits for and what to do', () {
       expect(
-        en.waitingFor('iPad'),
+        en.waitingFor(['iPad']),
         'Waiting for iPad. Open File Syncer there.',
       );
       expect(
-        en.waitingFor('iPad, Pixel 8'),
+        en.waitingFor(['iPad', 'Pixel 8']),
         'Waiting for iPad, Pixel 8. Open File Syncer there.',
       );
-      expect(ru.waitingFor('iPad'), 'Ждём iPad. Откройте там File Syncer.');
-      expect(sr.waitingFor('iPad'), 'Čeka se iPad. Otvorite tamo File Syncer.');
+      expect(ru.waitingFor(['iPad']), 'Ждём iPad. Откройте там File Syncer.');
+      expect(
+        ru.waitingFor(['iPad', 'Pixel 8']),
+        'Ждём iPad, Pixel 8. Откройте там File Syncer.',
+      );
+      // Serbian names the device as its neighbours do, and follows the
+      // number.
+      expect(
+        sr.waitingFor(['iPad']),
+        'Čeka se uređaj „iPad“. Otvorite File Syncer na njemu.',
+      );
+      expect(
+        sr.waitingFor(['iPad', 'Pixel 8']),
+        'Čekaju se uređaji: iPad, Pixel 8. Otvorite File Syncer na njima.',
+      );
     });
 
-    test('with a VPN on it says so, and so when the device is busy', () {
+    test('with a VPN on it says so', () {
       expect(
-        en.waitingVpn('iPad'),
+        en.waitingVpn(['iPad']),
         'Waiting for iPad. A VPN is on and may be in the way.',
       );
-      expect(en.waitingBusy('iPad'), 'Waiting for iPad: busy right now.');
-      for (final s in [ru, sr]) {
-        expect(s.waitingVpn('iPad'), contains('VPN'));
-        expect(s.waitingVpn('iPad'), contains('iPad'));
-        expect(s.waitingBusy('iPad'), contains('iPad'));
-      }
+      expect(
+        ru.waitingVpn(['iPad', 'Pixel 8']),
+        'Ждём iPad, Pixel 8. Включён VPN: возможно, он мешает.',
+      );
+      expect(
+        sr.waitingVpn(['iPad']),
+        'Čeka se uređaj „iPad“. VPN je uključen i možda smeta.',
+      );
+      expect(
+        sr.waitingVpn(['iPad', 'Pixel 8']),
+        'Čekaju se uređaji: iPad, Pixel 8. VPN je uključen i možda smeta.',
+      );
+    });
+
+    test('a busy device is said to be busy, as the line beside it says '
+        'it', () {
+      expect(
+        en.waitingBusy(['iPad']),
+        'iPad is busy. Waiting until it is free.',
+      );
+      expect(
+        en.waitingBusy(['iPad', 'Pixel 8']),
+        'iPad, Pixel 8 are busy. Waiting until they are free.',
+      );
+      expect(ru.waitingBusy(['iPad']), 'iPad занят. Ждём, пока освободится.');
+      expect(
+        ru.waitingBusy(['iPad', 'Pixel 8']),
+        'Заняты: iPad, Pixel 8. Ждём, пока освободятся.',
+      );
+      expect(
+        sr.waitingBusy(['iPad']),
+        'Uređaj „iPad“ je zauzet. Čeka se da se oslobodi.',
+      );
+      expect(
+        sr.waitingBusy(['iPad', 'Pixel 8']),
+        'Uređaji su zauzeti: iPad, Pixel 8. Čeka se da se oslobode.',
+      );
     });
 
     test('the second line: the time, and how many sends when more than '
@@ -592,9 +636,12 @@ Map<String, String> phrases(Strings s) => {
   'looking': s.looking('X'),
   'waiting': s.waiting('X'),
   'sends': s.sends(3),
-  'waitingFor': s.waitingFor('X'),
-  'waitingVpn': s.waitingVpn('X'),
-  'waitingBusy': s.waitingBusy('X'),
+  'waitingFor': s.waitingFor(['X']),
+  'waitingForMany': s.waitingFor(['X', 'Y']),
+  'waitingVpn': s.waitingVpn(['X']),
+  'waitingVpnMany': s.waitingVpn(['X', 'Y']),
+  'waitingBusy': s.waitingBusy(['X']),
+  'waitingBusyMany': s.waitingBusy(['X', 'Y']),
   'sendingOf': s.sendingOf(2, 5),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,

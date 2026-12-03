@@ -77,13 +77,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _sendText() async {
     final target = widget.send.target;
     if (target == null) return;
+    // What the box shows now: a text that comes back while it is open
+    // was not seen in it, and must not be lost with the one sent from it.
+    final draft = widget.send.unsentText ?? '';
     final text = await showSendText(
       context,
       s: widget.app.strings,
       target: target.name,
-      initial: widget.send.unsentText ?? '',
+      initial: draft,
     );
-    if (text != null) await widget.send.sendText(text);
+    if (text != null) await widget.send.sendText(text, draft: draft);
   }
 
   void _openSettings() => Navigator.of(context).push(

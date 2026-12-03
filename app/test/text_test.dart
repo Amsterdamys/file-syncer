@@ -175,4 +175,51 @@ void main() {
       expect(status(s: en, now: now, waitingDetail: under).detail, isNull);
     });
   });
+
+  group('what did not go while sends wait', () {
+    final began = DateTime(2026, 12, 3, 15);
+    final later = DateTime(2026, 12, 3, 15, 4);
+    final earlier = DateTime(2026, 12, 3, 14, 50);
+    const line = 'Waiting for iPad. Open File Syncer there.';
+    const lost = 'Sent 0 of 2. The connection was lost.';
+
+    Status of({
+      (String, DateTime)? sent,
+      bool sentOk = false,
+      DateTime? since,
+      String? waiting = line,
+    }) => status(
+      s: en,
+      now: later,
+      waiting: waiting,
+      waitingDetail: 'about 6 min left',
+      waitingSince: since ?? began,
+      sent: sent,
+      sentOk: sentOk,
+    );
+
+    test('a send that failed since the waiting began is said with it', () {
+      final state = of(sent: (lost, later));
+      expect(state.line, line);
+      expect(state.tone, Tone.waiting);
+      expect(state.detail, 'about 6 min left');
+      expect(state.also, lost);
+      expect(of(sent: (lost, began)).also, lost);
+    });
+
+    test('one that failed before is not: it was on the screen then', () {
+      expect(of(sent: (lost, earlier)).also, isNull);
+    });
+
+    test('one that went well is not', () {
+      expect(of(sent: ('Sent 1 to PC.', later), sentOk: true).also, isNull);
+    });
+
+    test('with nothing waiting it is the line itself, as ever', () {
+      final state = of(sent: (lost, later), waiting: null);
+      expect(state.line, lost);
+      expect(state.tone, Tone.warn);
+      expect(state.also, isNull);
+    });
+  });
 }

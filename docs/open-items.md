@@ -33,8 +33,11 @@ stopping and starting it):
 
 **Seen as pictures only** ("Look at a screen without a device"): the
 waiting line on a phone and in the Mac's window in the three languages,
-with one send, with two, with two devices and a VPN, with "busy", and on
-a 320-wide phone in Russian in the dark appearance.
+with one send, with two, with two devices and a VPN, and on a 320-wide
+phone in Russian in the dark appearance; the red line under it in
+English on both, and at its longest in Russian on a 320-wide phone. The
+sentence for a busy device was reworded after the pictures were made and
+was not painted again.
 
 **Not seen by anyone:**
 
@@ -44,8 +47,10 @@ a 320-wide phone in Russian in the dark appearance.
   known; the simulator and the played device share one computer.
 - The ten minutes running out in a running app ("X wasn’t found…"
   afterwards). Tests move a clock; nobody waited.
-- "Busy", a VPN, two devices waited for at once, and a send to another
-  device while one waits, outside tests.
+- "Busy", a VPN, two devices waited for at once, a send to another
+  device while one waits, and the red line under the waiting, outside
+  tests. (The simulator run was made before the review's fixes; the
+  fixes were seen in tests and pictures only.)
 - A wait on Android, on Windows and in the Mac's window. They run the
   same Dart code as the simulator did.
 - What a phone that waits does to its battery, and whether Android lets
@@ -58,8 +63,8 @@ a 320-wide phone in Russian in the dark appearance.
 
 - **The queue is in memory.** Quitting the app, or iOS ending it, drops
   what waits without a word. On an iPhone or iPad the tries stop while
-  the app is off the screen and go on when it is back; a send whose time
-  ran out meanwhile gets one more try and ends.
+  the app is off the screen and go on when it is back; sends whose time
+  ran out meanwhile get one more try, and end if it fails.
 - **A phone or tablet that waits keeps its screen on** for up to ten
   minutes if the app stays on it, as during a transfer. The Mac is kept
   from sleeping for as long.
@@ -72,10 +77,26 @@ a 320-wide phone in Russian in the dark appearance.
   one after the other until all have gone, as any send in front does.
 - **There is one Cancel for everything that waits,** and no list of what
   waits. With sends waiting for two devices, the time shown is that of
-  the one that runs out first.
+  the device that runs out first.
+- **A new send to a device moves the end of the wait for everything
+  that waits for it.** Someone who sends to a sleeping device every few
+  minutes keeps all of it waiting, and the sending device awake, for as
+  long as they go on.
 - **A file that arrives while sends wait is said while it arrives;**
   afterwards the waiting line is back and "Last received: …" is not
-  shown until nothing waits. The notification still names it.
+  shown until nothing waits. The notification still names it. The same
+  for a send to another device that went well: "Sent 1 to X." is not
+  shown while something else still waits; only what failed is.
+- **On a small phone the status can be taller than the room left for
+  it** (two devices, a VPN and a long red line, in Russian on 320 × 640):
+  the page scrolls, as it always could, and the last lines are below the
+  edge until it is scrolled.
+- **The device list and a silent try can search at the same time** now
+  that **Send to** is free while sends wait. On the iPhone simulator a
+  search ran every few seconds during the checks; two at once were not
+  tried, and nothing is known about Android's resolver in that case. A
+  try that finds nothing by searching still asks the device's last
+  address.
 - **While a problem is shown** (port taken, folder not writable), the
   waiting line and its Cancel are not, as with a transfer.
 - **A file is read when its turn comes,** up to ten minutes after it was
@@ -604,6 +625,21 @@ form, but nobody watched it on the real devices.
   Android 16 (SDK 36); this phone runs SDK 37.
 
 ## Independent review
+
+**The waiting queue (2026-12-03).** A reviewer who had not built it read
+the branch `waiting-queue` and proved three defects with tests of their
+own; all three are fixed, each with a failing test first: a send that
+failed while others waited ended without its line ever being on the
+screen (now said in red under the waiting line; and the time to wait
+became the device's, so that two sends to one device cannot end at
+different moments); **Cancel** pressed in the last instant of "Looking
+for X…" was ignored and the send went on to wait; a text that had waited
+and failed was lost when another text had been in the **Send text** box
+and was sent meanwhile. The reviewer found the order of sends, "no file
+twice", the keep-awake, the futures and the timers sound under every
+interleaving they tried. Left as it is from their list: "2 sends" as a
+counted noun (the owner saw it in the sketch), and Serbian mixing
+"uređaj „X“" with the bare name across older lines.
 
 **Progress and Cancel were read by a fresh reviewer on 2026-12-02,** who
 ran the real sending and receiving code against each other on the Mac.

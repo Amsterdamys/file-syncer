@@ -48,13 +48,16 @@ class DesktopWindow extends StatelessWidget {
   Future<void> _sendText(BuildContext context) async {
     final target = send.target;
     if (target == null) return;
+    // What the box shows now: a text that comes back while it is open
+    // was not seen in it, and must not be lost with the one sent from it.
+    final draft = send.unsentText ?? '';
     final text = await showSendText(
       context,
       s: app.strings,
       target: target.name,
-      initial: send.unsentText ?? '',
+      initial: draft,
     );
-    if (text != null) await send.sendText(text);
+    if (text != null) await send.sendText(text, draft: draft);
   }
 
   /// With nothing chosen yet, a lone device with the same code is chosen

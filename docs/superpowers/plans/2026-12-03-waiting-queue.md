@@ -20,6 +20,9 @@ result.
 > otherwise than written here: a new send to a device that may be there
 > is the send in front from the moment it is made (the plan had it wait
 > for the loop), and the **Send text** box is empty while a text waits.
+> A fresh reviewer then found three defects (Task 6); fixing them made
+> the time to wait the device's and added a line under the waiting for
+> what failed meanwhile.
 > `docs/decisions.md` and `docs/open-items.md` say how it stands.
 
 ## Global Constraints

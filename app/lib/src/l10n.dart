@@ -229,19 +229,19 @@ abstract class Strings {
   String waiting(String target);
 
   // A send that waits for its device. [targets] are the names of the
-  // devices waited for, with commas between them.
+  // devices waited for: one, seldom more.
 
   /// "2 sends".
   String sends(int count);
 
-  /// The device does not answer: its app is closed, or it sleeps.
-  String waitingFor(String targets);
+  /// The devices do not answer: the app is closed there, or they sleep.
+  String waitingFor(List<String> targets);
 
   /// The same, with a VPN on this device that may be why.
-  String waitingVpn(String targets);
+  String waitingVpn(List<String> targets);
 
-  /// The device answers, but is taking something else right now.
-  String waitingBusy(String targets);
+  /// The devices answer, but are taking something else right now.
+  String waitingBusy(List<String> targets);
 
   /// What stands under those lines: how long the wait still lasts and,
   /// with more than one, how many sends wait. "2 sends · about 9 min
@@ -548,13 +548,15 @@ class _En extends Strings {
   @override
   String sends(int count) => count == 1 ? '1 send' : '$count sends';
   @override
-  String waitingFor(String targets) =>
-      'Waiting for $targets. Open File Syncer there.';
+  String waitingFor(List<String> targets) =>
+      'Waiting for ${targets.join(', ')}. Open File Syncer there.';
   @override
-  String waitingVpn(String targets) =>
-      'Waiting for $targets. A VPN is on and may be in the way.';
+  String waitingVpn(List<String> targets) =>
+      'Waiting for ${targets.join(', ')}. A VPN is on and may be in the way.';
   @override
-  String waitingBusy(String targets) => 'Waiting for $targets: busy right now.';
+  String waitingBusy(List<String> targets) => targets.length == 1
+      ? '${targets.single} is busy. Waiting until it is free.'
+      : '${targets.join(', ')} are busy. Waiting until they are free.';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override
@@ -930,13 +932,15 @@ class _Ru extends Strings {
   String sends(int count) =>
       '$count ${_slavic(count, 'отправка', 'отправки', 'отправок')}';
   @override
-  String waitingFor(String targets) =>
-      'Ждём $targets. Откройте там File Syncer.';
+  String waitingFor(List<String> targets) =>
+      'Ждём ${targets.join(', ')}. Откройте там File Syncer.';
   @override
-  String waitingVpn(String targets) =>
-      'Ждём $targets. Включён VPN: возможно, он мешает.';
+  String waitingVpn(List<String> targets) =>
+      'Ждём ${targets.join(', ')}. Включён VPN: возможно, он мешает.';
   @override
-  String waitingBusy(String targets) => 'Ждём $targets: сейчас занято.';
+  String waitingBusy(List<String> targets) => targets.length == 1
+      ? '${targets.single} занят. Ждём, пока освободится.'
+      : 'Заняты: ${targets.join(', ')}. Ждём, пока освободятся.';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
@@ -1318,13 +1322,21 @@ class _Sr extends Strings {
   String sends(int count) =>
       '$count ${_slavic(count, 'slanje', 'slanja', 'slanja')}';
   @override
-  String waitingFor(String targets) =>
-      'Čeka se $targets. Otvorite tamo File Syncer.';
+  String waitingFor(List<String> targets) =>
+      '${_srAwaited(targets)}. Otvorite File Syncer '
+      '${targets.length == 1 ? 'na njemu' : 'na njima'}.';
   @override
-  String waitingVpn(String targets) =>
-      'Čeka se $targets. VPN je uključen i možda smeta.';
+  String waitingVpn(List<String> targets) =>
+      '${_srAwaited(targets)}. VPN je uključen i možda smeta.';
   @override
-  String waitingBusy(String targets) => 'Čeka se $targets: trenutno zauzeto.';
+  String waitingBusy(List<String> targets) => targets.length == 1
+      ? 'Uređaj „${targets.single}“ je zauzet. Čeka se da se oslobodi.'
+      : 'Uređaji su zauzeti: ${targets.join(', ')}. Čeka se da se oslobode.';
+
+  /// "Čeka se uređaj „iPad“" / "Čekaju se uređaji: iPad, Pixel 8".
+  static String _srAwaited(List<String> targets) => targets.length == 1
+      ? 'Čeka se uređaj „${targets.single}“'
+      : 'Čekaju se uređaji: ${targets.join(', ')}';
   @override
   String sendingOf(int index, int total) => 'Slanje: $index od $total…';
   @override

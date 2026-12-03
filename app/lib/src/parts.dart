@@ -399,6 +399,7 @@ class StatusView extends StatelessWidget {
     this.warning,
     this.fraction,
     this.detail,
+    this.also,
     this.onCancel,
     this.cancelLabel,
   }) : assert(onCancel == null || cancelLabel != null);
@@ -409,6 +410,11 @@ class StatusView extends StatelessWidget {
   final String? warning;
   final double? fraction;
   final String? detail;
+
+  /// What went wrong while the line had something else to say: a send
+  /// that failed while others wait. It stands under everything the line
+  /// brings, in the colour of a problem.
+  final String? also;
   final VoidCallback? onCancel;
   final String? cancelLabel;
 
@@ -521,6 +527,19 @@ class StatusView extends StatelessWidget {
                   ),
                   if (bar != null) ...[const SizedBox(height: 8), bar],
                   if (numbers != null) ...[const SizedBox(height: 6), numbers],
+                  if (also case final also?) ...[
+                    const SizedBox(height: 8),
+                    unread(
+                      Text(
+                        also,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: p.danger,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -534,6 +553,7 @@ class StatusView extends StatelessWidget {
         Color signColor,
         String text, {
         Widget? end,
+        bool problem = false,
       }) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -551,7 +571,7 @@ class StatusView extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
-                  color: identical(text, warning) ? p.danger : p.ink,
+                  color: problem ? p.danger : p.ink,
                 ),
               ),
             ),
@@ -578,9 +598,13 @@ class StatusView extends StatelessWidget {
             row(sign, 16, color, line, end: cancel),
             if (bar != null) under(bar, 7),
             if (numbers != null) under(numbers, 5),
+            if (also case final also?) ...[
+              const SizedBox(height: 6),
+              row(Symbol.alert, 14, p.danger, also, problem: true),
+            ],
             if (warning case final warning?) ...[
               const SizedBox(height: 6),
-              row(Symbol.bell, 14, p.danger, warning),
+              row(Symbol.bell, 14, p.danger, warning, problem: true),
             ],
           ],
         ),
@@ -589,7 +613,7 @@ class StatusView extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: [label, line, ?warning].join('. '),
+      label: [label, line, ?also, ?warning].join('. '),
       child: view,
     );
   }

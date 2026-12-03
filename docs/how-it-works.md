@@ -317,8 +317,9 @@ All of it happens on the sending device, in `SendController`; nothing
 new travels, and `SendRunner` does not know about it.
 
 - What the user sends goes into a queue: the files, the kind, the
-  device chosen at that moment, and the time until which it waits (ten
-  minutes from then).
+  device chosen at that moment, and the time until which it waits. That
+  time is the same for every send to one device: ten minutes after the
+  newest of them was made.
 - One loop tries the sends, one at a time. A try is one `SendRunner.run`.
 - A try that ends "not found" or "busy" leaves its send in the queue.
   The device is then *away*: it is tried again three seconds after each
@@ -330,9 +331,15 @@ new travels, and `SendRunner` does not know about it.
   known to be away comes first; a try that shows nothing is stopped to
   make way for a new send to such a device, and its own send stays
   queued.
-- When a try fails, every send for that device whose time is up ends
+- When a try fails and the device's time is up, every send for it ends
   with what the try said ("wasn't found", with or without the VPN, or
-  "busy").
+  "busy"). A try that the user stopped ends its send as cancelled, also
+  when it came back "not found".
+- `status()` in `text.dart` says the waiting after a send in front and
+  after files that arrive, and before the last result. A send that
+  failed since the oldest waiting send was made (`Waiting.since`) is
+  said with it, as the status's `also`, which `StatusView` draws in red
+  under the line.
 - The send *in front* is the one the status line is about: a send on
   its first try, or any send from the moment its device answered.
   `running`, `sending`, `progress`, `cancel()` are about it. Everything

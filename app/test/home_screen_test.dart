@@ -264,6 +264,23 @@ void main() {
     await tester.tap(find.widgetWithText(AppButton, 'Send text'));
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk');
+    expect(send.sentDraft, '');
+  });
+
+  testWidgets('Send text says what the box showed when it was opened, so '
+      'that a text which came back meanwhile is not lost', (tester) async {
+    send.unsent = 'Buy milk';
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    // Another text came back while the box was open.
+    send.unsent = 'came back meanwhile';
+    await tester.enterText(find.byType(TextField), 'Buy milk and bread');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.pumpAndSettle();
+    expect(send.sentText, 'Buy milk and bread');
+    expect(send.sentDraft, 'Buy milk');
   });
 
   testWidgets('Send text, then out again: nothing is sent', (tester) async {
@@ -544,6 +561,33 @@ void main() {
       expect(find.text(line), findsOneWidget);
     });
 
+    testWidgets('what did not go meanwhile stands under the waiting, and '
+        'the whole fits a small phone in Russian and Serbian', (tester) async {
+      for (final (code, s) in [('ru', ru), ('sr', sr)]) {
+        app.current = app.current.copyWith(language: code);
+        send.waits = Waiting(
+          targets: const ['MacBook Pro', 'Pixel 8'],
+          count: 12,
+          left: const Duration(minutes: 10),
+          since: DateTime(2026, 12, 3, 10),
+          vpn: true,
+        );
+        send.set(
+          lastSent: (s.notFound('iPad'), DateTime(2026, 12, 3, 10, 5)),
+          lastSentOk: false,
+        );
+        await pump(tester, size: const Size(320, 640));
+        expect(
+          find.text(s.waitingVpn(['MacBook Pro', 'Pixel 8'])),
+          findsOneWidget,
+          reason: code,
+        );
+        expect(find.text(s.notFound('iPad')), findsOneWidget, reason: code);
+        expect(status(tester).also, s.notFound('iPad'));
+        expect(tester.takeException(), isNull, reason: code);
+      }
+    });
+
     testWidgets('a problem is said instead', (tester) async {
       await pump(tester);
       send.waits = waiting;
@@ -567,7 +611,7 @@ void main() {
         );
         await pump(tester, size: const Size(320, 640));
         expect(
-          find.text(s.waitingVpn('MacBook Pro, Pixel 8')),
+          find.text(s.waitingVpn(['MacBook Pro', 'Pixel 8'])),
           findsOneWidget,
           reason: code,
         );

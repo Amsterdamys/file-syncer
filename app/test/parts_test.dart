@@ -433,6 +433,64 @@ void main() {
         });
       }
 
+      for (final phone in [true, false]) {
+        final where = phone ? 'a phone' : 'a computer';
+        testWidgets('on $where: what did not go meanwhile stands under it, '
+            'and is read out with it', (tester) async {
+          const lost = 'Sent 0 of 2. The connection was lost.';
+          await tester.pumpWidget(
+            on(
+              phone: phone,
+              width: 390,
+              child: StatusView(
+                line: line,
+                tone: Tone.waiting,
+                label: 'Transfer status',
+                detail: under,
+                also: lost,
+                onCancel: () {},
+                cancelLabel: 'Cancel',
+              ),
+            ),
+          );
+          expect(
+            tester.getRect(find.text(lost)).top,
+            greaterThanOrEqualTo(tester.getRect(find.text(under)).bottom),
+          );
+          expect(
+            tester.widget<Text>(find.text(lost)).style!.color,
+            Palette.of(tester.element(find.text(lost))).danger,
+          );
+          expect(
+            find.bySemanticsLabel('Transfer status. $line. $lost'),
+            findsOneWidget,
+          );
+        });
+      }
+
+      testWidgets('all of it at its longest on a narrow phone, in Russian '
+          'and Serbian: nothing runs over', (tester) async {
+        for (final s in [ru, sr]) {
+          await tester.pumpWidget(
+            on(
+              phone: true,
+              width: 260,
+              child: StatusView(
+                line: s.waitingVpn(['MacBook Pro', 'Pixel 8']),
+                tone: Tone.waiting,
+                label: s.transferStatus,
+                detail: s.waitingDetail(12, const Duration(minutes: 10)),
+                also: s.notFound('MacBook Pro'),
+                onCancel: () {},
+                cancelLabel: s.cancel,
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull, reason: '${s.lang}');
+          expect(find.text(s.notFound('MacBook Pro')), findsOneWidget);
+        }
+      });
+
       testWidgets('two devices, a VPN and many sends on a narrow phone, in '
           'Russian and Serbian: nothing runs over', (tester) async {
         for (final s in [ru, sr]) {
@@ -441,7 +499,7 @@ void main() {
               phone: true,
               width: 260,
               child: StatusView(
-                line: s.waitingVpn('MacBook Pro, Pixel 8'),
+                line: s.waitingVpn(['MacBook Pro', 'Pixel 8']),
                 tone: Tone.waiting,
                 label: s.transferStatus,
                 detail: s.waitingDetail(12, const Duration(minutes: 10)),

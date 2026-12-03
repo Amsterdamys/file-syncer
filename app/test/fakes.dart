@@ -632,9 +632,13 @@ class FakeSend extends SendController {
     sentFiles = files;
   }
 
+  /// What the box showed when the last text was sent from it.
+  String? sentDraft;
+
   @override
-  Future<void> sendText(String text) async {
+  Future<void> sendText(String text, {String? draft}) async {
     calls.add('sendText');
     sentText = text;
+    sentDraft = draft;
   }
 }

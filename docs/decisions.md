@@ -157,10 +157,15 @@ this page disagree, this page is newer.
     only the sender needs the new version, and the published 1.0.0
     receives from it. The other way (the waking device asks "anything
     for me?") is a new request on the wire.
-  - **Three seconds between tries, ten minutes per send,** counted from
-    when the send was made. A send whose time is up still gets one try
-    when its turn comes, because a long transfer to another device may
-    have kept it from being tried at all.
+  - **Three seconds between tries, ten minutes per device,** counted
+    from the last send made to it: a new send gives everything that
+    waits for that device ten more minutes, and all of it ends together,
+    with one line. (First built per send. Then the older of two sends
+    was given up while the newer still waited for the same device, and
+    nothing could say so without contradicting the waiting line.) Sends
+    whose time is up still get one try when their turn comes, because a
+    long transfer to another device may have kept them from being tried
+    at all.
   - **"Busy" waits too,** not only "not found". Everything else ends the
     send as before: declined, no answer to the question, "can't save",
     a lost connection, Cancel.
@@ -180,18 +185,34 @@ this page disagree, this page is newer.
     behind up to ten seconds of looking for a sleeping phone.
   - **Cancel acts on what the line is about:** the send in front, or
     everything that waits. There is no list with a Cancel for each.
+    Cancel on a send that is looking ends it also when the try comes
+    back "not found" in that same moment: stopped is stopped.
   - **The waiting line names every device waited for** ("Waiting for
-    iPad, Pixel 8."), says so when a VPN is on on this device, and
-    says "busy right now" when that is why. Under it: the time of the
-    send that runs out first and, with more than one, how many sends.
+    iPad, Pixel 8."), and says so when a VPN is on on this device. When
+    every one of them is busy it says that instead ("iPad is busy.
+    Waiting until it is free."); when some are busy and some do not
+    answer, it names those that do not answer, because only they need
+    the user. Under it: the time of the device that runs out first and,
+    with more than one, how many sends.
   - **In the status it stands after a running send and after files that
     arrive, and before the last result.** A file that arrives meanwhile
     is said while it arrives and in its notification; afterwards the
     waiting line is back, because it carries the Cancel.
+  - **What did not go while sends wait is said under the waiting line,
+    in red:** a transfer to another device that broke off, a text that
+    is too long, the sends of one device whose time ran out while
+    another is still waited for. Without it such a send ended with no
+    line at all (an independent review found this). Only what failed
+    since the oldest waiting send was made: an older failure was on the
+    screen when it happened. A result that went well meanwhile is not
+    repeated there.
   - **While a text waits, the Send text box is empty.** It used to hold
     a text until it had arrived, which nobody could see while the box
     was locked for the ten seconds of a send. A text that did not arrive
-    is back in the box as before; of several, the one typed last.
+    is back in the box as before; of several, the one typed last. A
+    text that comes back while the box is open, and so was never seen
+    in it, is not thrown away by sending the one being typed: the
+    screens tell `sendText` what the box showed.
   - **The queue is in memory.** On disk it would start sends by itself
     long after they were made, with files that may have changed.
 - **Builder's call (2026-12-02): the Mac is kept awake while files

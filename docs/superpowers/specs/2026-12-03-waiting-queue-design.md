@@ -4,6 +4,11 @@ Approved by the owner on 2026-12-03 ("Yes, looks right"), from a
 description in the conversation. What the owner said is marked **owner**;
 everything else is the builder's call and can be changed.
 
+Changed the same day, after an independent review of the first build:
+the time to wait belongs to the device, not to each send; what fails
+while sends wait is said under the waiting line; a busy device has a
+sentence of its own. `docs/decisions.md` has the reasons.
+
 ## Why
 
 **Owner:** "sometimes the phones are sleeping and the apps are in the
@@ -20,8 +25,8 @@ app is on the screen, so this happens with every send to one.
 ## What it does
 
 - **A send that cannot reach its device waits** instead of ending with
-  "wasn't found". It is tried again every few seconds, for up to 10
-  minutes from the moment it was made. It goes as soon as the device
+  "wasn't found". It is tried again every few seconds, for 10 minutes
+  from the last send made to that device. It goes as soon as the device
   answers.
 - **The same when the device is busy** (it is receiving from another
   device, or its question is open).
@@ -54,7 +59,12 @@ Waiting for iPad. Open File Syncer there.              Cancel
   Pixel 8. …").
 - A VPN is on on this device: "Waiting for iPad. A VPN is on and may be
   in the way."
-- The device is busy: "Waiting for iPad: busy right now."
+- The device is busy: "iPad is busy. Waiting until it is free." With
+  one device busy and another not answering, the line is about the one
+  that does not answer.
+- Something else did not go meanwhile (a transfer to another device
+  broke off, a text was too long, another device's time ran out): its
+  line stands under the waiting, in red.
 - The sign is the clock, on phones and computers.
 
 What comes first in the status area: a problem, then a send that is
@@ -77,10 +87,12 @@ answers, then the usual lines follow ("Waiting for an answer on X…",
   question, "can't save files", a transfer that broke in the middle and a
   cancelled one end the send as today. A broken transfer is not sent
   again by itself: without resuming it would start a film from zero.
-- **The time is counted per send,** from when it was made. The second
-  line shows the time of the send that runs out first.
-- **A send whose time is up still gets one try** when its turn comes
-  (another transfer may have kept it from being tried), and ends only
+- **The time is counted per device,** from the last send made to it:
+  a new send gives everything that waits for that device ten more
+  minutes, and all of it ends together. The second line shows the time
+  of the device that runs out first.
+- **Sends whose time is up still get one try** when their turn comes
+  (another transfer may have kept them from being tried), and end only
   when that try fails.
 - **A try that has not reached the device makes way for a new send to
   another device,** so that a text to the computer beside you is not
@@ -88,7 +100,8 @@ answers, then the usual lines follow ("Waiting for an answer on X…",
 - **A text waits like files do.** While it is on its way or waits, the
   **Send text** box is empty for the next text. A text that did not
   arrive (time up, cancelled, connection lost) is back in the box, as
-  today; of several, the one typed last.
+  today; of several, the one typed last. One that comes back while the
+  box is open is not lost when the text being typed is sent.
 - **Copies made for sending** (photos from an iPhone's library, a cloud
   document on Android, a text) are kept until their send is over.
 - **The sending device is kept awake while anything waits,** as it is
