@@ -276,6 +276,25 @@ account and key stay out of this repository.
   port runs into its time limit. Look with `Get-NetFirewallApplicationFilter`
   for the program's path and `Get-NetFirewallRule`; an administrator's SSH
   session may change the rules.
+- **A branch that is not on GitHub travels as a file.** On the Mac
+  `git bundle create x.bundle <the commit the other computer has>..<branch>`,
+  copy it over with `scp`, there `git fetch x.bundle <branch>:<branch>`
+  and `git checkout <branch>`. Nothing is pushed anywhere.
+- **Updating the installed app from the Mac takes four steps** (done on
+  2026-12-04, the owner signed in at the laptop): build over SSH
+  (`flutter build windows --release`); run the installed
+  `screensync.exe --quit` as a scheduled task in the owner's session, so
+  that the running copy leaves as its own Quit does, and wait until the
+  process is gone; run `tool\install_windows.ps1` over SSH, which then
+  only copies (it says "Not started"); start the installed program, again
+  as a scheduled task in the owner's session. The program's place does
+  not change, so the firewall's Allow rules still fit and Windows does
+  not ask again.
+- **A search for the computer by its greeting can take two minutes when
+  it is switched on.** `nc … | head -1` has the greeting at once, but
+  `nc` stays until the Windows computer hangs up, which it does after its
+  time limit for signing in. Let each probe write what it found to a file
+  and read the file, instead of waiting for the probes to end.
 
 ## Windows: Explorer and whose turn the keyboard is
 

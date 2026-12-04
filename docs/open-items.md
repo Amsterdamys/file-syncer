@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-03. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The list before sending and the two popups: on the owner's phone and Mac, not yet tried there
+## The list before sending and the two popups: on the owner's phone, Mac and Windows laptop, not yet tried there
 
 Built on 2026-12-03 on the branch `send-popup`, which is not merged.
 **Installed on the owner's HONOR phone on 2026-12-04** (`adb install -r`
@@ -15,10 +15,15 @@ it run, and nothing was sent or received with it. **Installed on the
 owner's Mac the same day** (`tool/install_mac.sh`): the app started,
 listens and announces itself, its log has no error; nobody looked at
 its window, and macOS had not yet asked its question about the
-Documents folder again. The Windows laptop (it did not answer on the
-network that day) and the iPad still have older builds: between an old and a new
-device files go one at a time, and the old one shows no list and no
-popup. What it is: `docs/decisions.md`, "Sending and
+Documents folder again. **Installed on the owner's Windows laptop the
+same day,** from the Mac over SSH (`docs/lessons.md`, "A Windows build
+computer": the branch carried over as a file, built there with the
+laptop's newer Flutter without a change): the running copy quit when
+asked, the new one runs in the owner's session, listens, is announced
+and answers the Mac on its port, the firewall's Allow rules still
+stand; nobody looked at its window. The iPad still has an older build:
+between an old and a new device files go one at a time, and the old one
+shows no list and no popup. What it is: `docs/decisions.md`, "Sending and
 receiving" (the owner's rule of 2026-12-03); how it works:
 `docs/how-it-works.md`, "A send, on the wire" and "The popups".
 
@@ -150,12 +155,12 @@ bytes, a text).
   together:** the controllers are tested for what they show, the
   popups for showing what a stand-in says.
 
-## A send that waits for its device: on the owner's phone and Mac, not yet tried there
+## A send that waits for its device: on the owner's phone, Mac and Windows laptop, not yet tried there
 
 Built on 2026-12-03, merged into `main` and pushed that day. On the
-owner's HONOR phone and Mac since 2026-12-04, as part of the build with
-the popups (the section above); on no other device, and not tried on
-either. What it is: `docs/decisions.md`, "Sending and
+owner's HONOR phone, Mac and Windows laptop since 2026-12-04, as part of
+the build with the popups (the section above); not on the iPad, and not
+tried on any of the three. What it is: `docs/decisions.md`, "Sending and
 receiving"; how it works: `docs/how-it-works.md`, "A send that waits for
 its device".
 
