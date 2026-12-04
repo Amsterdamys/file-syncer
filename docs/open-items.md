@@ -4,10 +4,17 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-03. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The list before sending and the two popups: built, on no real device yet
+## The list before sending and the two popups: on the owner's phone, not yet tried there
 
-Built on 2026-12-03 on the branch `send-popup`, which is not merged and
-not installed anywhere. What it is: `docs/decisions.md`, "Sending and
+Built on 2026-12-03 on the branch `send-popup`, which is not merged.
+**Installed on the owner's HONOR phone on 2026-12-04** (`adb install -r`
+over Wi-Fi, the build of that day's last commit on the branch; the
+installed file was compared with the built one). The app started there
+without a crash line in the log; its screen was off, so nobody has seen
+it run, and nothing was sent or received with it. The Mac, the Windows
+laptop and the iPad still have older builds: between an old and a new
+device files go one at a time, and the old one shows no list and no
+popup. What it is: `docs/decisions.md`, "Sending and
 receiving" (the owner's rule of 2026-12-03); how it works:
 `docs/how-it-works.md`, "A send, on the wire" and "The popups".
 
@@ -139,10 +146,12 @@ bytes, a text).
   together:** the controllers are tested for what they show, the
   popups for showing what a stand-in says.
 
-## A send that waits for its device: built, on no real device yet
+## A send that waits for its device: on the owner's phone, not yet tried there
 
-Built on 2026-12-03, merged into `main` and pushed that day; installed
-on none of the owner's devices. What it is: `docs/decisions.md`, "Sending and
+Built on 2026-12-03, merged into `main` and pushed that day. On the
+owner's HONOR phone since 2026-12-04, as part of the build with the
+popups (the section above); on no other device, and not tried on the
+phone. What it is: `docs/decisions.md`, "Sending and
 receiving"; how it works: `docs/how-it-works.md`, "A send that waits for
 its device".
 
