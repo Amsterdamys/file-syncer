@@ -96,17 +96,40 @@ The owner keeps a copy of the two key files somewhere safe.
      FileSyncer-windows-setup.exe > SHA256SUMS.txt
    ```
 
-6. Push the commit, then make the release, signed in to `gh` as the
-   repository's owner (a computer can hold several GitHub sign-ins;
-   `gh api user -q .login` says which one is in use):
+6. Check the three files before anybody gets them (done so for 1.1.0):
+
+   - **Android:** `apksigner verify --print-certs` names the same
+     certificate as for the file of the version before, and `aapt2 dump
+     badging` the new version with a higher `versionCode`
+     (`docs/lessons.md` says what the two tools need). Then install the
+     file in the emulator, type the sample code, and send and receive
+     once (`docs/lessons.md`, "Try the phone app without the real
+     phone").
+   - **Mac:** `hdiutil verify`; with the image attached, the app's
+     `Info.plist` has the version, `lipo -archs` names both kinds of
+     Mac, and `codesign --verify --deep --strict` passes.
+   - **Windows:** run the installer without its windows inside the
+     signed-in session, over an installed copy (`docs/lessons.md`, "An
+     installer started over SSH cannot ask the app to quit"), then look
+     at the app's window.
+
+7. Push the commit and a tag `v1.2.3` on it, then make the release,
+   signed in to `gh` as the repository's owner (a computer can hold
+   several GitHub sign-ins; `gh api user -q .login` says which one is
+   in use):
 
    ```sh
    gh release create v1.2.3 dist/FileSyncer-windows-setup.exe \
      dist/FileSyncer-macos.dmg dist/FileSyncer-android.apk \
-     dist/SHA256SUMS.txt --title "File Syncer 1.2.3" --notes-file <notes>
+     dist/SHA256SUMS.txt --verify-tag --title "File Syncer 1.2.3" \
+     --notes-file <notes>
    ```
 
-7. Check that the README's three links download the new files and that
+   The notes say what is new, in the words of the README, and what a
+   device with the version before does with a new one. They are the only
+   list of changes there is.
+
+8. Check that the README's three links download the new files and that
    their checksums are the ones in `SHA256SUMS.txt`.
 
 A change to what travels between devices (rule 5) now reaches strangers:

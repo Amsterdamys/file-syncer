@@ -588,6 +588,14 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   pair of double quotes: `adb shell "run-as <package> sh -c '…'"`.
 - **An unquoted `--include=*.dart` fails in zsh** ("no matches found").
   Quote the pattern.
+- **`pgrep -f <name>` finds the shell that asks,** when the name stands
+  in that shell's own command line: a helper then looks alive for ever.
+  Write the pattern so that it does not match itself (`[s]lowmac`), or
+  look for the port the helper listens on.
+- **`kill $!` after starting a shell function in the background ends the
+  function's shell, not the program it started.** A `dart` run begun
+  that way went on listening. End it by name (`pkill -f`), and check
+  that its port is free.
 - **A multi-file edit script that stops halfway leaves half the edits.**
   After a failed script, check every file it was meant to change.
 - **With several agents in one checkout, whatever is staged goes into the
@@ -676,6 +684,15 @@ picture onto it to send. Uninstall the app and remove the test files
 afterwards. Things the emulator showed correctly: discovery,
 sending both ways, questions, notifications, background receiving, a
 restart, forced Doze.
+
+To send from the emulator's app, play the other device on the Mac: the
+`receiver` package on a port of its own, listening on every address of
+the Mac (not only the loopback: the emulator comes in over the Mac's
+Wi-Fi address), announced with `dns-sd -R` under the sample code. The
+app then lists it. In Android's file chooser a long press takes the
+first file (`adb shell input swipe X Y X Y 900`), a tap each further
+one, **Select** ends it. Find the places to tap in a screenshot: a tap
+on a button found by its description did not always land.
 
 Background checks that were run: app on screen; Home pressed; swiped away
 from recents; never opened after an update; after a reboot; forced Doze

@@ -1,12 +1,13 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-03. Remove an entry when it is done or checked; add one when you
+2026-12-04. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The list before sending and the two popups: on the owner's phone, Mac and Windows laptop, not yet tried there
+## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 
-Built on 2026-12-03 on the branch `send-popup`, which is not merged.
+Built on 2026-12-03 on the branch `send-popup`. On `main` and published
+as version 1.1.0 since 2026-12-04 ("The downloads" below).
 **Installed on the owner's HONOR phone on 2026-12-04** (`adb install -r`
 over Wi-Fi, the build of that day's last commit on the branch; the
 installed file was compared with the built one). The app started there
@@ -21,7 +22,8 @@ computer": the branch carried over as a file, built there with the
 laptop's newer Flutter without a change): the running copy quit when
 asked, the new one runs in the owner's session, listens, is announced
 and answers the Mac on its port, the firewall's Allow rules still
-stand; nobody looked at its window. The iPad still has an older build:
+stand. That evening the installer of 1.1.0 was run over it and the list
+was seen in its window (below). The iPad still has an older build:
 between an old and a new device files go one at a time, and the old one
 shows no list and no popup. What it is: `docs/decisions.md`, "Sending and
 receiving" (the owner's rule of 2026-12-03); how it works:
@@ -81,9 +83,37 @@ only; a driver that taps cannot tap twice within half a second.
 
 **The percentage in each file's line** ("55% · 2.1 MB of 3.8 MB · …")
 was added after the owner had looked at the screens above, which show
-the line without it. It was seen in tests and as painted pictures (a
+the line without it. It was seen in tests, as painted pictures (a
 phone in English; Russian on a 320-wide phone, where the line takes two
-rows), not in a running app.
+rows), and in the Android emulator (next).
+
+**Seen in the Android emulator** on 2026-12-04 (Android 15, the
+published file of 1.1.0, the sample code; the other device played on
+the Mac):
+
+- **Send file**, Android's own chooser, four files from Downloads:
+  "Send 4 files?", "6.3 MB total", each file with its size and its
+  cross. Nothing had arrived at the played device.
+- **Send:** "Sending 1 of 4…", three bars with their percentages ("98% ·
+  1.5 MB of 1.5 MB") and the fourth file waiting with its size; then
+  "Sent" beside each file that was through. The popup closed by itself
+  and the line said "Sent 4 to MacBook Pro." The played device counted
+  three files arriving at once, and all four arrived whole (checksums
+  compared).
+- Receiving three files from a played sender: the popup "From MacBook
+  Pro", "3 files · 6.5 MB", "Saved 3 of 3." with "Saved" beside each
+  file; it closed by itself, and the line said "Last received: 3 files
+  from MacBook Pro". The files were in `Download/File Syncer` with their
+  sizes. The bars of the arrival were not caught: the picture was taken
+  as the last file finished.
+
+**Seen in the real Windows app** on the owner's laptop that day
+(installed by the 1.1.0 installer, driven from the Mac: `docs/lessons.md`,
+"Look at the Windows app from the Mac"): **Send file**, the Windows file
+dialog, one test file; the list over the window, "Send 1 file?", the
+name of the device it goes to, the file with its size and its cross,
+**Cancel** and **Send**. **Cancel** took the list away and the line
+said "Ready to send and receive." Nothing was sent.
 
 **Seen in a real Mac window** (a second copy of the app with a
 temporary home, the sample name and the sample code; it only received):
@@ -105,14 +135,17 @@ bytes, a text).
 
 **Not seen by anyone:**
 
-- Any of it on a real device or over real Wi-Fi: the owner's phone,
-  iPad, Windows laptop and Mac. Whether three files at once are faster
+- A send or an arrival with it on a real device or over real Wi-Fi: the
+  owner's phone, iPad, Windows laptop and Mac (the laptop showed the
+  list, which was cancelled). Whether three files at once are faster
   or slower than one after the other on a real network was not
   measured.
-- Android at all, also not in the emulator: the list, the popups, and
-  the back button on them (tests only).
-- Sending from a computer's window in a running app (the file chooser,
-  then the list): the Mac copy only received. Windows: nothing.
+- On Android, what the emulator was not asked: the back button on the
+  popups, **Stop**, a send that waits, the question with its list
+  (tests only).
+- A send from a computer's window carried through. Windows: the file
+  chooser and the list were seen, then cancelled. The Mac copy only
+  received.
 - "Ask me first" on a Mac: its own question window, then the popup in
   the main window.
 - A popup with hundreds of files, and Russian or Serbian, in a running
@@ -155,9 +188,10 @@ bytes, a text).
   together:** the controllers are tested for what they show, the
   popups for showing what a stand-in says.
 
-## A send that waits for its device: on the owner's phone, Mac and Windows laptop, not yet tried there
+## A send that waits for its device: published in 1.1.0, on the owner's devices not yet tried
 
-Built on 2026-12-03, merged into `main` and pushed that day. On the
+Built on 2026-12-03, merged into `main` and pushed that day; in the
+downloads since version 1.1.0 of 2026-12-04. On the
 owner's HONOR phone, Mac and Windows laptop since 2026-12-04, as part of
 the build with the popups (the section above); not on the iPad, and not
 tried on any of the three. What it is: `docs/decisions.md`, "Sending and
@@ -263,23 +297,28 @@ was not painted again.
 ## The downloads: published, nobody has installed from them
 
 Version 1.0.0 was published on 2026-12-02 (`docs/releasing.md`,
-`docs/decisions.md` "Public downloads"). The branch `redesign` became
-`main` that day.
+`docs/decisions.md` "Public downloads"); the branch `redesign` became
+`main` that day. Version 1.1.0 followed on 2026-12-04, with the send
+that waits for its device and the list with the two popups; the branch
+`send-popup` became `main` with it.
 
-Seen by the builder:
+Seen by the builder, of 1.1.0:
 
 - **The Windows installer,** run without its windows on the owner's
   laptop over the copy installed there: the running app was asked to quit
   and went, the files were replaced, the three runtime files lie beside
-  the program, Windows' list of apps has "File Syncer 1.0.0", the Start
+  the program, Windows' list of apps has "File Syncer 1.1.0", the Start
   menu entry and "Start at login" are still there, and the app started
-  again with its code and settings.
+  again with its code and settings. Its window then showed the list of
+  a send ("The list before sending", above).
 - **The Mac disk image:** it verifies, holds the app and the shortcut to
-  Applications, the app inside runs on both kinds of Mac and its ad hoc
-  signature holds.
-- **The Android file:** signed with the same key as the app on the
-  owner's phone, version 1.0.0, for Android 7 and up.
-- The three download links of the README give the files, with the
+  Applications, the app inside says 1.1.0, runs on both kinds of Mac and
+  its ad hoc signature holds.
+- **The Android file:** signed with the same key as the file of 1.0.0,
+  version 1.1.0 with build number 2 (1.0.0 has 1), for Android 7 and
+  up. Installed in the emulator, it sent and received ("The list before
+  sending", above).
+- The three download links of the README give the new files, with the
   checksums of `SHA256SUMS.txt`.
 
 Not seen by anyone:
@@ -293,17 +332,16 @@ Not seen by anyone:
 - **The installer on a PC that never had Visual Studio.** The three
   runtime files were added for it; no such PC was at hand.
 - **The uninstaller,** and installing in Russian.
-- The downloaded Android file installed over the owner's installed app.
-  The keys are the same, which is what Android checks.
-- The owner's own devices do not run the published files: they run builds
-  of the same day from the same code.
-- **The code and the README are ahead of the downloads since
-  2026-12-03.** The send that waits for its device is on `main`; the
-  published 1.0.0 files do not have it, by the owner's word that day
-  ("Don't update the binary files for now on GitHub"). The README says
-  so in the bullet about waiting: take that sentence out when the next
-  version is published (`docs/releasing.md`), which needs the owner's
-  go-ahead.
+- **A download of 1.1.0 installed over a download of 1.0.0** on Android
+  or a Mac. On Android the key is the same and the build number is
+  higher, which is what Android checks. On Windows the copy that the
+  1.1.0 installer went over had first come from the 1.0.0 installer and
+  then from `tool\install_windows.ps1`.
+- **Which files the owner's devices run.** The Windows laptop runs the
+  published 1.1.0 since its installer was tried there. The HONOR phone
+  and the Mac run builds of the same code made earlier that day, which
+  still call themselves 1.0.0 (build number 1); the downloads install
+  over them. The iPad has an older build.
 
 Left for the owner:
 
