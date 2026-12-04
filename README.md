@@ -322,12 +322,11 @@ People who want to send to each other use the same code.
   broke off in the middle is not sent again by itself. The popup of a send
   that waits says so too; put away with **Close**, it opens again by
   itself the moment the device answers.
-- **The downloads above (version 1.0.0)** have neither the list nor the
-  waiting yet: they send what you pick at once, one file at a time, show
-  no popup, and say "X wasn't found" after about ten seconds. All of it
-  comes with the next version. A device with 1.0.0 and one built from
-  this code send to each other as before; between them files go one at
-  a time.
+- **A device that still has version 1.0.0** has neither the list nor the
+  waiting: it sends what you pick at once, one file at a time, shows no
+  popup, and says "X wasn't found" after about ten seconds. It sends to
+  and receives from a newer device as before; between the two, files go
+  one at a time. Update it to get the rest.
 - **Ask me first.** With this on, a device asks before it saves files,
   and names each file with its size (a Mac's question says only how
   many and how big). After **Save** the popup with the bars opens. A

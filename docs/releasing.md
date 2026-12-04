@@ -1,7 +1,8 @@
 # Publishing a version
 
 How the ready-made apps get to people, and what must never change once
-people have them. First done on 2026-12-02.
+people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
+(1.1.0).
 
 ## What is published
 

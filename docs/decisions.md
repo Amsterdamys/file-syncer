@@ -510,6 +510,20 @@ What the design protects against, stated plainly:
     closed circle of one's own.
   - *No automatic builds on GitHub yet:* they would need the token and the
     signing key stored there, which is the owner's to decide.
+- **Owner's rule (2026-12-04): the second version is published,** with
+  the send that waits for its device and the list with the two popups
+  ("generate the latest binaries… upload them on GitHub as the latest
+  versions. Give the change logs"). It ends the word of 2026-12-03 that
+  kept the downloads at 1.0.0. The branch `send-popup` became `main` with
+  it: a release is made from a commit that is on GitHub
+  (`docs/releasing.md`).
+  - *Builder's call: it is 1.1.0, not 2.0.0.* It adds things; nothing
+    that 1.0.0 sends or expects was changed, so nobody has to update all
+    devices together. The release notes say what an old and a new device
+    do with each other.
+  - *Builder's call: what changed is written in the release's notes on
+    GitHub,* which the README links to. No second list of changes is
+    kept in the repository.
 
 ## Windows
 
