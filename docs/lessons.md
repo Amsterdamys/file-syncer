@@ -216,7 +216,17 @@ Learned on 2026-12-02, all of it in the simulator; no real device yet.
   project open it writes the team back, so check `git status` again
   after Xcode is closed, and never commit that file with a team in it.
 - **A free Apple ID gives seven days.** The dates are in the built app:
-  `security cms -D -i Runner.app/embedded.mobileprovision`.
+  `security cms -D -i Runner.app/embedded.mobileprovision`. **A new
+  build inside the seven days does not start them again:** Xcode signs
+  with the permission it already has, and the app stops opening on the
+  old day (seen on 2026-12-05, three days into the first seven).
+- **`Signing.xcconfig` can be lost** (it is not in git; on 2026-12-05 it
+  was gone from the Mac, nobody knows since when). The team is still in
+  an earlier build: the key `TeamIdentifier` of the same
+  `embedded.mobileprovision`, or of a file under
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles`. Write it
+  back with a script that does not print it:
+  `DEVELOPMENT_TEAM = <the ten characters>`.
 - **A freshly installed app does not open until its account is trusted
   on the device** (Settings › General › VPN & Device Management). Until
   then `devicectl device process launch` answers "its profile has not
@@ -791,6 +801,12 @@ xcrun devicectl device info processes --device <id> | grep Runner.app   # is it 
 
 - Installing again over the app keeps its settings and files. **Never
   uninstall it:** the code, the name and the received files go with it.
+- An install ends the running app. Start it again, with the device
+  unlocked: `xcrun devicectl device process launch --device <id>
+  dev.screensync.ios`. Which version is there:
+  `xcrun devicectl device info apps --device <id> | grep screensync`.
+- **`devicectl list devices` prints the real device's identifier.** Keep
+  it out of everything that is committed.
 - The device's id and name are personal: they stay out of the documents.
 - From the Mac, `dns-sd -B _screensync._tcp` lists the devices that are
   announced (by their ids), and `dns-sd -L <id> _screensync._tcp` says

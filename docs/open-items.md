@@ -1,7 +1,7 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-04. Remove an entry when it is done or checked; add one when you
+2026-12-05. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
@@ -23,11 +23,16 @@ laptop's newer Flutter without a change): the running copy quit when
 asked, the new one runs in the owner's session, listens, is announced
 and answers the Mac on its port, the firewall's Allow rules still
 stand. That evening the installer of 1.1.0 was run over it and the list
-was seen in its window (below). The iPad still has an older build:
-between an old and a new device files go one at a time, and the old one
-shows no list and no popup. What it is: `docs/decisions.md`, "Sending and
-receiving" (the owner's rule of 2026-12-03); how it works:
-`docs/how-it-works.md`, "A send, on the wire" and "The popups".
+was seen in its window (below). **Installed on the owner's iPad on
+2026-12-05,** over the cable and over the app that was there
+(`docs/lessons.md`, "Put the app on a real iPhone or iPad"; the build
+of `main`, which calls itself 1.1.0, build 2): the iPad's list of apps
+names the new version, the app was started again from the Mac, the iPad
+is announced on the home Wi-Fi and the Mac can open its port. Its screen
+was not seen from the Mac, and nothing was sent or received with it.
+What it is: `docs/decisions.md`, "Sending and receiving" (the owner's
+rule of 2026-12-03); how it works: `docs/how-it-works.md`, "A send, on
+the wire" and "The popups".
 
 **Seen in the iPhone simulator** (iOS 27.2; the other device was played
 on the Mac behind a slow wire of 250 to 300 kB a second for each
@@ -193,10 +198,10 @@ bytes, a text).
 Built on 2026-12-03, merged into `main` and pushed that day; in the
 downloads since version 1.1.0 of 2026-12-04. On the
 owner's HONOR phone, Mac and Windows laptop since 2026-12-04, as part of
-the build with the popups (the section above); not on the iPad, and not
-tried on any of the three. What it is: `docs/decisions.md`, "Sending and
-receiving"; how it works: `docs/how-it-works.md`, "A send that waits for
-its device".
+the build with the popups (the section above), on the iPad since
+2026-12-05; not tried on any of the four. What it is:
+`docs/decisions.md`, "Sending and receiving"; how it works:
+`docs/how-it-works.md`, "A send that waits for its device".
 
 **Seen in the iPhone simulator** (iPhone 17, iOS 27.2; the other device
 was played on the Mac: the `receiver` package on its own port, announced
@@ -341,7 +346,8 @@ Not seen by anyone:
   published 1.1.0 since its installer was tried there. The HONOR phone
   and the Mac run builds of the same code made earlier that day, which
   still call themselves 1.0.0 (build number 1); the downloads install
-  over them. The iPad has an older build.
+  over them. The iPad runs a build of the code of 1.1.0 since
+  2026-12-05, made on the Mac (nothing for the iPad is published).
 
 Left for the owner:
 
@@ -677,10 +683,14 @@ Built on 2026-12-02 (`docs/superpowers/specs/2026-12-02-ios-app-design.md`)
 and installed that evening on the owner's iPad (7th generation,
 iPadOS 18) with the owner's free Apple ID.
 
-**That install stops opening on 2026-12-09.** A free Apple ID gives seven
-days from each install. It then has to be installed again from this Mac,
-over the app, never after an uninstall (`docs/lessons.md`, "Put the app on
-a real iPhone or iPad"). Tell the owner before the day comes.
+**The app stops opening on 2026-12-09, about 22:23.** A free Apple ID
+gives seven days, counted from the day Apple gave the permission to
+sign, not from each install: the install of 2026-12-05 (the build with
+the popups) was signed with the permission of 2026-12-02 and did not
+move the day. After that moment it has to be installed again from this
+Mac, over the app, never after an uninstall (`docs/lessons.md`, "Put the
+app on a real iPhone or iPad"); whether Xcode then gets a new seven days
+by itself was not seen yet. Tell the owner before the day comes.
 
 **Seen with the real iPad on 2026-12-02,** from the Mac; nobody but the
 owner saw its screen:
