@@ -70,8 +70,11 @@ class DesktopWindow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      PopupHost(app: app, send: send, child: _window(context));
+  Widget build(BuildContext context) => OnFront(
+    // The chosen device may be somewhere else by now.
+    onFront: send.cameToFront,
+    child: PopupHost(app: app, send: send, child: _window(context)),
+  );
 
   Widget _window(BuildContext context) {
     final p = Palette.of(context);

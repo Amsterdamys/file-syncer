@@ -674,6 +674,17 @@ class SendController extends ChangeNotifier {
     super.dispose();
   }
 
+  /// The app has come to the front: a phone's app opened again, a
+  /// computer's window made the active one. The devices are looked for
+  /// again, in the background and without a word, so that the chosen one
+  /// is known where it is now: its address changes, and a device that
+  /// sleeps is reached only at the address it was last seen at. Not
+  /// before this device has its code: until then it finds nobody.
+  void cameToFront() {
+    if (!app.settings.codeChosen) return;
+    unawaited(search());
+  }
+
   /// Looks for devices on the Wi-Fi. With nothing chosen yet and exactly one
   /// device found, that device is chosen. A chosen device that is found
   /// under a new name or address is remembered that way.
@@ -931,6 +942,19 @@ class SendController extends ChangeNotifier {
     return null;
   }
 
+  /// [device] with the address it is known at now. A send keeps the device
+  /// as it was when the send was made; while it waits, a search may have
+  /// found that device somewhere else, or the user may have chosen it
+  /// again. A device that is no longer the chosen one stays as it was.
+  SavedDevice _whereNow(SavedDevice device) {
+    final chosen = target;
+    final address = chosen?.address;
+    if (chosen == null || chosen.id != device.id || address == null) {
+      return device;
+    }
+    return SavedDevice(id: device.id, name: device.name, address: address);
+  }
+
   /// One try of [send]. For a device that was not there a moment ago the
   /// try shows nothing, and the waiting stays on the screen, until the
   /// device answers; then, and for any other device from the start, the
@@ -957,7 +981,7 @@ class SendController extends ChangeNotifier {
       result = await runner.run(
         send.files,
         kind: send.kind,
-        target: send.target,
+        target: _whereNow(send.target),
         cancel: cancel,
         onStatus: (status) {
           if (_front != send) {

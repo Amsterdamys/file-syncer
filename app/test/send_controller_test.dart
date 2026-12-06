@@ -72,6 +72,10 @@ class FakePeer {
   /// When set, the next request throws, and only that one.
   bool brokenOnce = false;
 
+  /// When set, the only address at which a device answers: it has moved,
+  /// and nothing is where it was.
+  Uri? only;
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -89,6 +93,7 @@ class FakePeer {
     }
     tried++;
     if (away.contains(to)) return null;
+    if (only != null && base != only) return null;
     final slow = answering;
     if (slow != null) {
       inTheAir++;
@@ -289,6 +294,43 @@ void main() {
       await send.search();
       expect(send.devices, isEmpty);
       expect(send.target!.id, 'mac1');
+    });
+
+    test('coming to the front looks for the devices again: the chosen one '
+        'found at another address is remembered there', () async {
+      final send = await build();
+      await app.setCode('483920');
+      await send.search();
+      onWifi = [device('mac1', 'Mac', '192.168.1.99')];
+      send.cameToFront();
+      await eventually(() => browses == 2 && !send.searching);
+      expect(send.target!.name, 'Mac');
+      expect('${send.target!.address}', 'http://192.168.1.99:8765');
+      expect(
+        '${(await store.load()).target!.address}',
+        'http://192.168.1.99:8765',
+      );
+    });
+
+    test('coming to the front with the chosen device not answering leaves '
+        'it as it was', () async {
+      final send = await build();
+      await app.setCode('483920');
+      await send.search();
+      onWifi = [];
+      send.cameToFront();
+      await eventually(() => browses == 2 && !send.searching);
+      expect('${send.target!.address}', 'http://192.168.1.23:8765');
+    });
+
+    test('before this device has its code, coming to the front starts no '
+        'search', () async {
+      final send = await build();
+      expect(app.settings.codeChosen, isFalse);
+      send.cameToFront();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(browses, 0);
+      expect(send.searching, isFalse);
     });
 
     test('a second search while one runs doesn\'t start another', () async {
@@ -671,6 +713,48 @@ void main() {
       expect(send.lastSentOk, isTrue);
       expect(send.waiting, isNull);
       expect(awake, [true, false]);
+    });
+
+    test('a send that waits goes to where its device was found since: a '
+        'device that has moved and sleeps answers no search for it, only '
+        'at its new address', () async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      expect('${send.target!.address}', 'http://192.168.1.23:8765');
+      const moved = '192.168.1.99';
+      finding['mac1'] = Completer<Uri?>()..complete(null);
+      peer.only = Uri.parse('http://$moved:8765');
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      final then = peer.tried;
+      await eventually(() => peer.tried >= then + 2);
+      expect(peer.uploads, isEmpty);
+
+      // The app is opened while the device happens to be awake.
+      onWifi = [device('mac1', 'Mac', moved)];
+      await send.search();
+      expect('${send.target!.address}', 'http://$moved:8765');
+      await eventually(() => peer.uploads.isNotEmpty);
+      await sending;
+      expect(peer.uploads, [('a.pdf', 'a.pdf')]);
+      expect(send.lastSent!.$1, 'Sent 1 to Mac.');
+      expect(send.waiting, isNull);
+    });
+
+    test('a send that waits for a device that is no longer the chosen one '
+        'keeps the address it was made with', () async {
+      final send = await build(waitFor: wait);
+      await send.search();
+      finding['mac1'] = Completer<Uri?>()..complete(null);
+      peer.only = Uri.parse('http://192.168.1.23:8765');
+      peer.away.add('mac1');
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+
+      await send.choose(device('pc2', 'PC', pc));
+      peer.away.clear();
+      await sending;
+      expect(peer.sentTo, [('mac1', 'a.pdf')]);
     });
 
     test('only the first try says it is looking: the later ones are silent '

@@ -235,6 +235,16 @@ What this protects against, and what not, is in `docs/decisions.md` under
   send first looks for the announcement and, failing that, tries the last
   address. An answer always says who is answering, so a stranger at an old
   address is noticed.
+- The saved address is brought up to date without a word: by a search
+  when the app starts and each time it comes to the front
+  (`SendController.cameToFront`, told by `HomeScreen` on a phone and by
+  `OnFront` around the window on a computer, when Flutter says
+  `resumed`), by the search of the **Send to** box, and by every send
+  that reaches the device. A device that sleeps is reached only at that
+  address, so it has to be the one the device has now.
+- A send that waits takes the address its device is saved at, at every
+  try (`_whereNow`), as long as that device is still the chosen one: a
+  search or a new choice made meanwhile lets it go.
 
 ## A send, on the wire
 

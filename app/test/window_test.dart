@@ -255,6 +255,53 @@ void main() {
     });
   });
 
+  group('coming back to the window', () {
+    /// The user goes to another program and comes back.
+    Future<void> leaveAndReturn(WidgetTester tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('each time, it looks for the devices again, without a '
+        'word: the chosen one may have moved', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      expect(send.calls, isNot(contains('search')));
+      final before = find.byType(Text).evaluate().length;
+      await leaveAndReturn(tester);
+      expect(send.calls.where((c) => c == 'search'), hasLength(1));
+      expect(find.byType(Text).evaluate().length, before);
+      await leaveAndReturn(tester);
+      expect(send.calls.where((c) => c == 'search'), hasLength(2));
+    });
+
+    testWidgets('a window that was hidden and is shown again does too', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(send.calls, isNot(contains('search')));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(send.calls.where((c) => c == 'search'), hasLength(1));
+    });
+
+    testWidgets('before the code is chosen, it starts no search', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(codeChosen: false);
+      await pump(tester);
+      await leaveAndReturn(tester);
+      expect(send.calls, isNot(contains('search')));
+    });
+  });
+
   group('sending', () {
     testWidgets('Send file and Send text are off without a target', (
       tester,

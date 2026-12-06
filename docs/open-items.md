@@ -1,7 +1,7 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-05. Remove an entry when it is done or checked; add one when you
+2026-12-06. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
@@ -231,12 +231,38 @@ English on both, and at its longest in Russian on a 320-wide phone. The
 sentence for a busy device was reworded after the pictures were made and
 was not painted again.
 
+**The owner's first try, 2026-12-06** (their word; nobody else saw it):
+a send to their phone waited for a minute and did not go; it went after
+the phone was chosen again in the **Send to** box. The owner's reading:
+the phone was saved with an old address. That fits the code as it was
+(the saved address followed only a send that reached the device and the
+search of the box), and from the Mac the phone was announced and
+answered on its port a few minutes later. Not known: whether the phone's
+screen was off and whether File Syncer was open on it while the send
+waited. If the phone had frozen its app (a HONOR phone does: "The phone
+in the background" below), no address would have reached it.
+
+**Built after it, the same day, in tests only:** the app searches when
+it starts and each time it comes to the front, and the chosen device
+takes the address it is found at; a send that waits uses that address
+at its next try (`docs/decisions.md`, the owner's rule of 2026-12-06).
+Not on any device yet. Not seen: that a Mac and a Windows PC really say
+"resumed" when the window is clicked or shown again, which is what
+starts the search there; that the search of a start in the background
+(the phone after a restart) does no harm.
+
 **Not seen by anyone:**
 
 - Any of it on a real device: a Mac that waits for a real phone or iPad
   that sleeps and is then woken, which is what the owner asked for. How
   long a real phone takes to answer after its app is opened is not
   known; the simulator and the played device share one computer.
+- **A device that got a new address while it sleeps, and does not answer
+  a search.** The saved address is then old until the device is awake at
+  a moment this app searches (a start, coming to the front, a try of a
+  waiting send, the **Send to** box). Two ways to close it, not built:
+  take the address from what that device sends to this one, and search
+  now and then while the app runs.
 - The ten minutes running out in a running app ("X wasn’t found…"
   afterwards). Tests move a clock; nobody waited.
 - "Busy", a VPN, two devices waited for at once, a send to another

@@ -115,6 +115,41 @@ class _FieldLabel extends StatelessWidget {
   );
 }
 
+/// Tells [onFront] each time the app comes back to the front: a phone's
+/// app opened again, a computer's window made the active one or shown
+/// again after it was hidden.
+class OnFront extends StatefulWidget {
+  const OnFront({super.key, required this.onFront, required this.child});
+
+  final VoidCallback onFront;
+  final Widget child;
+
+  @override
+  State<OnFront> createState() => _OnFrontState();
+}
+
+class _OnFrontState extends State<OnFront> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.onFront();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Shows the device files are sent to, or "Choose a device". A tap starts
 /// a search and opens the list of devices found on the Wi-Fi. While a send
 /// runs the destination stays as it is.

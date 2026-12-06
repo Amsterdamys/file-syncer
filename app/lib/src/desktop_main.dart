@@ -161,7 +161,9 @@ Future<void> _run(DesktopApp app) async {
   runApp(app);
   await app.app.start();
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
-  if (app.send.target == null) unawaited(app.send.search());
+  // With one chosen, it is looked for all the same: it may have another
+  // address than the last time.
+  unawaited(app.send.search());
 }
 
 class DesktopApp extends StatelessWidget {

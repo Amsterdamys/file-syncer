@@ -168,7 +168,9 @@ Future<void> _run({
   );
   await app.start();
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
-  if (send.target == null) unawaited(send.search());
+  // With one chosen, it is looked for all the same: it may have another
+  // address than the last time.
+  unawaited(send.search());
 }
 
 class PhoneApp extends StatefulWidget {

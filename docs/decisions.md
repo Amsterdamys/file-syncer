@@ -138,6 +138,29 @@ this page disagree, this page is newer.
     every file after it was tried and refused.
   - **The bar is drawn in the status area, not in a window of its own,**
     and was not in the approved design: see `designs/README.md`.
+- **Owner's rule (2026-12-06): the app looks for the chosen device by
+  itself when it is opened, and takes its new address without showing
+  anything.** In the owner's words, after a send to their phone had
+  waited and only choosing the phone again in the **Send to** box let it
+  go: "it was selected my phone, but actually it had old IP … It should
+  be scanned on each app opening in the background and replaced the
+  currently selected device with the updated IP, so users don't see the
+  change." Until then the saved address followed only a send that
+  reached the device and the search of the box.
+  - **Builder's call: "opening" is the start of the app and every time
+    it comes to the front**: the phone's app shown again, the computer's
+    window made the active one. A Mac's app runs for days without being
+    started again.
+  - **Builder's call: a send that already waits uses the new address
+    too.** It kept the device as it was when the send was made, so even
+    after the device was chosen again only a new send went.
+  - **Builder's call: not before the device has its code,** as with the
+    search of the first start.
+  - **What it does not cover:** a phone that sleeps may not answer the
+    search (see "The phone in the background", battery first). Then the
+    saved address stays what it was. Not built, and not asked for: to
+    take a device's address from what it sends to this one, and to
+    search now and then while the app runs. Told to the owner.
 - **Owner's rule (2026-12-03): a send waits for a device that does not
   answer, and goes by itself when it does.** In the owner's words:
   "sometimes the phones are sleeping and the apps are in the background

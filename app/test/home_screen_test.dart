@@ -56,6 +56,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The user leaves the app and comes back to it, through the states a
+  /// phone goes through on the way.
+  Future<void> leaveAndReturn(WidgetTester tester) async {
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+  }
+
   ActionTile tile(WidgetTester tester, String label) =>
       tester.widget<ActionTile>(find.widgetWithText(ActionTile, label));
 
@@ -198,6 +214,29 @@ void main() {
       }
     });
   }
+
+  testWidgets('each time the app comes back to the front it looks for the '
+      'devices again, without a word: the chosen one may have moved', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(send.calls, isNot(contains('search')));
+    final before = find.byType(Text).evaluate().length;
+    await leaveAndReturn(tester);
+    expect(send.calls.where((c) => c == 'search'), hasLength(1));
+    expect(find.byType(Text).evaluate().length, before);
+    await leaveAndReturn(tester);
+    expect(send.calls.where((c) => c == 'search'), hasLength(2));
+  });
+
+  testWidgets('before the code is chosen, coming back starts no search', (
+    tester,
+  ) async {
+    app.current = app.current.copyWith(codeChosen: false);
+    await pump(tester);
+    await leaveAndReturn(tester);
+    expect(send.calls, isNot(contains('search')));
+  });
 
   testWidgets('without a target: an invitation to choose one, the two '
       'actions off, and the status says what to do first', (tester) async {

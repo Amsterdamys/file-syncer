@@ -55,8 +55,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
     // The user may be coming back from the system's settings.
-    if (state == AppLifecycleState.resumed) _checkAccess();
+    _checkAccess();
+    // And the chosen device may be somewhere else by now.
+    widget.send.cameToFront();
   }
 
   Future<void> _checkAccess() async {
