@@ -469,6 +469,17 @@ What the design protects against, stated plainly:
   key,** also the published one (`docs/releasing.md`). Cost: a build from another
   machine cannot update the installed app.
 - **`404` is answered before `401`.** Route names are not secret.
+- **Owner's direction (2026-12-06): the app is to have a security
+  focus.** "I would like my app to have security focus"; encryption "is
+  a good idea"; sending by a link that a browser opens, as LocalSend has
+  it, is not wanted. For money, at most a donate button. None of it is
+  designed or built yet. The owner asked how encryption would work here
+  and was told the outline: each device makes a long key of its own, the
+  six digits are used once to join a device and no longer admit anyone
+  afterwards, every send gets a fresh key, and a version with encryption
+  does not talk to one without. Before any of it is built it needs a
+  design the owner has agreed to, and it changes what travels between
+  devices (rule 5).
 
 ## Public downloads
 
