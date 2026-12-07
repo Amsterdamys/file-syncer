@@ -547,6 +547,10 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   refuse; and make it refuse when it can read nothing.
 - **`dart format` reflows `protocol/lib/token.dart`** like any other
   file. Nothing that reads it may count on its lines.
+- **From GitHub an eleven-megabyte installer takes about a second,**
+  long enough to see the progress bar (the signed answer itself took
+  0.6 to 1.2 seconds, the three files 0.7 to 1.5 seconds each, on the
+  owner's line).
 - **Since the apps update themselves, a bad release reaches everybody
   by itself.** Try the installer and the app by hand before publishing,
   as before, and try the updating too ("Try the updater without

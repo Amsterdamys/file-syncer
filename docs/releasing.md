@@ -2,7 +2,8 @@
 
 How the ready-made apps get to people, and what must never change once
 people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
-(1.1.0) and on 2026-12-07 (1.2.0).
+(1.1.0) and twice on 2026-12-07 (1.2.0, then 1.3.0, the first whose
+apps update themselves).
 
 ## What is published
 
@@ -145,9 +146,13 @@ The owner keeps a copy of the three key files somewhere safe.
      signed-in session, over an installed copy (`docs/lessons.md`, "An
      installer started over SSH cannot ask the app to quit"), then look
      at the app's window.
-   - **Updating,** from the version before to this one, with the real
-     files and a try-out key (`docs/lessons.md`, "Try the updater
-     without publishing"): what is published now installs itself.
+   - **Updating.** What is published now installs itself. Keep one of
+     the owner's devices on the version before (or on the test version,
+     below) until the release is out, and watch it find the release,
+     fetch it and install it: done so for 1.3.0 on the laptop, minutes
+     after publishing. If the updater's own code was changed, try it
+     before publishing too (`docs/lessons.md`, "Try the updater without
+     publishing").
 
 8. Push the commit and a tag `v1.2.3` on it, then make the release,
    signed in to `gh` as the repository's owner (a computer can hold
@@ -171,7 +176,12 @@ The owner keeps a copy of the three key files somewhere safe.
    `releases/latest/download/update.json` is the file from `dist/`. Then
    open an installed app of the version before: it should offer the new
    one (**Update to the latest** in its settings asks at once). From
-   this moment every installed app does, within a day.
+   this moment every installed app does, within a day. The app's own
+   code can be asked from the Mac as well: a throwaway script in
+   `app/tool/` that calls `UpdateSource().latest()` and, for each file,
+   `download(...)` says what an installed app would get (it takes a
+   file only with the signed size and sum). Delete the script
+   afterwards.
 
 A release marked as a pre-release, or a draft, is not "latest": no app
 is told of it.

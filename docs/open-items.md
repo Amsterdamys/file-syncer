@@ -333,7 +333,9 @@ Version 1.0.0 was published on 2026-12-02 (`docs/releasing.md`,
 that waits for its device and the list with the two popups; the branch
 `send-popup` became `main` with it. Version 1.2.0 followed on
 2026-12-07, with the search by asking ("A device on a cable" below) and
-the search at every opening of the app.
+the search at every opening of the app. Version 1.3.0 followed the same
+day, with the updates from inside the app; what was checked of its
+files is under "Updates from inside the app" below.
 
 Seen by the builder, of 1.2.0, each as for 1.1.0 below:
 
@@ -397,10 +399,13 @@ Not seen by anyone:
   commit, over the app. It was locked then, so the app could not be
   started; once the owner had unlocked it the same day, the app was
   started from the Mac and runs.
-- **Since the afternoon of 2026-12-07 the Mac, the laptop and the two
-  phones run a test version that calls itself 1.2.9** ("Updates from
-  inside the app", below): the code of the coming 1.3.0, not published
-  anywhere. The iPad still has 1.2.0.
+- **Since the afternoon of 2026-12-07 the Mac and the two phones run a
+  test version that calls itself 1.2.9** ("Updates from inside the
+  app", below): the code of 1.3.0 under a lower number, so that they
+  find the published 1.3.0 and update themselves; whether they have
+  done so by now is the owner's to say. **The laptop has the published
+  1.3.0,** which it fetched and installed itself. The iPad still has
+  1.2.0.
 
 Left for the owner:
 
@@ -913,13 +918,48 @@ the phones on the PC. The addresses reach each other.
   whose adapter has an ordinary name and a home-range address gets its
   block asked too; at most four blocks.
 
-## Updates from inside the app: built, not published, never yet real
+## Updates from inside the app: published in 1.3.0, one real update seen
 
 Built on 2026-12-07 (`docs/how-it-works.md`, "Updates";
-`docs/decisions.md` for what was decided). **Nothing of it is
-published:** the apps people have (1.2.0 and older) do not look for
-updates, and no release carries `update.json` yet. The version that
-brings it has no number yet; the README calls it 1.3.0.
+`docs/decisions.md` for what was decided) and **published the same day
+as version 1.3.0**, after the owner had tried a test version on their
+devices and said "Everything went well … you can publish it". The apps
+people have (1.2.0 and older) do not look for updates: they are
+installed over by hand once.
+
+**The first real update** (2026-12-07, minutes after publishing): the
+test version 1.2.9 on the owner's laptop, started minimised as at
+login, found 1.3.0 on GitHub, brought its window up with "Version 1.3.0
+is available. You have 1.2.9."; after **Update** it showed the bar
+("29% · 3.3 MB of 11.3 MB"), ended, and ran again as the published
+1.3.0 (Windows' list of apps says 1.3.0, the port answers, the
+settings were kept). **Not seen yet from the real GitHub:** an Android
+phone, and the Mac's **Download**; the owner's two phones and Mac have
+the test version for exactly that, and the owner was told how.
+
+Seen of the files of 1.3.0 before they were published:
+
+- **Android:** version 1.3.0, build 4, signed with the same key as
+  1.2.0 and as the test version on the phones; in the emulator it
+  started, took the sample code, and received and saved a file sent
+  from the terminal. Sending from it was not tried again (the owner had
+  sent and received with the same code under the number 1.2.9).
+- **Mac disk image:** verifies, the app inside says 1.3.0 (build 4),
+  both kinds of Mac, `codesign --verify --deep --strict` passes.
+- **Windows installer:** run without its windows in the owner's
+  session over the test version: the app went, the program and Windows'
+  list of apps say 1.3.0, the app started and its window said "Version
+  1.3.0". (The test version was put back afterwards, for the real
+  update above.)
+- **`update.json`:** names version 1.3.0, build 4 and the three files
+  with the sizes and sums of `SHA256SUMS.txt`; the tool writes it only
+  when the signature fits the key built into the apps.
+
+And after: the six files came down through the README's `latest` links
+with the right sums; and a throwaway script with the app's own code
+(`UpdateSource`) got the signed answer "1.3.0, build 4" from GitHub and
+took each of the three files, which it does only with the signed size
+and sum.
 
 **The owner tests it first** (2026-12-07: "I would test them on the
 devices and then, if everything works okay, you would publish it").
@@ -929,16 +969,12 @@ with `--build-name=1.2.9 --build-number=3 --dart-define=FS_VERSION=1.2.9`
 (`docs/releasing.md`, "A test version on the owner's devices"). Seen
 after installing: each says 1.2.9 and answers on its port; the laptop's
 window shows "Version 1.2.9 / Update to the latest" and no pop-up; asked
-with the app's own code, GitHub today gives nothing to take, after 0.6
-seconds, without an error. **The update itself cannot be tested this
-way:** nothing newer is published. It will be seen for the first time,
-on real devices and from the real GitHub, when 1.3.0 (build 4) is
-published and these four devices find it. Watch then: the pop-up on
-each, the laptop updating by itself, what the Xiaomi and the HONOR
-show around Android's question, and the Mac's **Download**. If that
-fails, nobody else is touched: only these devices look for updates.
-The test installer is still on the laptop (`dist\try`); remove it when
-1.3.0 is out.
+with the app's own code, GitHub before the release gave nothing to
+take, after 0.6 seconds, without an error. The update itself could not
+be tested that way, with nothing newer published; it was seen when
+1.3.0 came out (above). **Still to hear from the owner:** what the
+Xiaomi and the HONOR show around Android's question, and what the Mac's
+**Download** does.
 
 What was seen before that, with a pretend version 1.3.0 served from the
 Mac and signed with a try-out key (`docs/lessons.md`, "Try the updater

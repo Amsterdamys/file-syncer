@@ -643,7 +643,9 @@ What the design protects against, stated plainly:
   build Mac. The design as agreed is in
   `docs/superpowers/specs/2026-12-07-auto-update-design.md`; how it was
   built is in `docs/how-it-works.md`, "Updates". Built that day and
-  **not published** (`docs/open-items.md`). The builder's calls, where
+  published that day as version 1.3.0, on the owner's word after their
+  own test ("Everything went well … you can publish it and release a new
+  version on GitHub"). The builder's calls, where
   the building went beyond or beside the design:
   - *"Once a day" is twenty hours, not twenty-four,* counted from the
     last check that got an answer. Somebody who opens the app at about
