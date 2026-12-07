@@ -149,6 +149,11 @@ its id, its name and its `code` tag, without a token; an older one says
   suspected way out is the phone's own switch, which adb cannot read or
   set: Settings → Apps → App launch → File Syncer → manage manually, with
   "Run in background" on. Not confirmed yet (see `docs/open-items.md`).
+  The same on 2026-12-07 with version 1.2.0 (MagicOS 11): frozen between
+  4 and 8 seconds after Home. The phone's own power manager shows that
+  it has the app in hand: `adb shell dumpsys pgservice` lists it under
+  `ProxyJobList`. The frozen flag is read with the process's numbers
+  from `adb shell 'ps -A -o PID,UID,NAME | grep screensync'`.
 - **How to see whether a phone's receiver is alive,** without the token:
   `adb forward tcp:18765 tcp:8765`, then `curl -m 3 -s -o /dev/null -w
   '%{http_code}' http://127.0.0.1:18765/x`. `404` means the receiver

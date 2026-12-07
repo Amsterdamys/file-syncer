@@ -1053,6 +1053,11 @@ Small things found and left, newest first.
   the phone took a connection within a tenth of a second and then gave
   no answer for six seconds. Neither way of finding reaches such a
   phone, and a send to it waits until the app is opened there.
+  Measured the same day at the owner's word ("try honor now"): opened
+  from the Mac, the app answered; sent to the background with Home, it
+  still answered after 4 seconds and was frozen after 8, and stayed so
+  for the 90 seconds watched. Whether the owner had turned the phone's
+  "App launch" switch by then is not known; asked.
 - **The owner's Xiaomi phone is not found while its screen is locked**
   (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
   like HONOR does, or it is the missing multicast lock below. The receiver
