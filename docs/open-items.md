@@ -331,7 +331,25 @@ Version 1.0.0 was published on 2026-12-02 (`docs/releasing.md`,
 `docs/decisions.md` "Public downloads"); the branch `redesign` became
 `main` that day. Version 1.1.0 followed on 2026-12-04, with the send
 that waits for its device and the list with the two popups; the branch
-`send-popup` became `main` with it.
+`send-popup` became `main` with it. Version 1.2.0 followed on
+2026-12-07, with the search by asking ("A device on a cable" below) and
+the search at every opening of the app.
+
+Seen by the builder, of 1.2.0, each as for 1.1.0 below:
+
+- **The Windows installer,** over the 1.1.0 installed on the owner's
+  laptop: the running app went, Windows' list of apps says 1.2.0, the
+  Start menu entry and "Start at login" are still there, the app
+  started again with its code, and its window said "Ready to send and
+  receive." with the Mac still chosen.
+- **The Mac disk image:** verifies, the app inside says 1.2.0 (build 3),
+  both kinds of Mac, the signature holds.
+- **The Android file:** the same key as 1.1.0, version 1.2.0 with build
+  number 3. In the emulator it was installed, given the sample code,
+  found and chose a device that announces nothing, sent it a text that
+  arrived, and saved a file sent to it.
+- The three download links give the new files, with the checksums of
+  `SHA256SUMS.txt`.
 
 Seen by the builder, of 1.1.0:
 
@@ -368,12 +386,16 @@ Not seen by anyone:
   higher, which is what Android checks. On Windows the copy that the
   1.1.0 installer went over had first come from the 1.0.0 installer and
   then from `tool\install_windows.ps1`.
-- **Which files the owner's devices run.** The Windows laptop runs the
-  published 1.1.0 since its installer was tried there. The HONOR phone
-  and the Mac run builds of the same code made earlier that day, which
-  still call themselves 1.0.0 (build number 1); the downloads install
-  over them. The iPad runs a build of the code of 1.1.0 since
-  2026-12-05, made on the Mac (nothing for the iPad is published).
+- **Which files the owner's devices run, since 2026-12-07** (the
+  owner: "install on all the phones, macbook, windows and iPad"): all
+  of them the code of 1.2.0. The Windows laptop got the published
+  installer. The two phones (a Xiaomi with Android 13 and the HONOR
+  with Android 17) got the published Android file with `adb install
+  -r`, over builds that called themselves 1.0.0; each was started
+  again from the Mac. The Mac got `tool/install_mac.sh` at the commit
+  of the release, not the disk image. The iPad got a build of that
+  commit, over the app; **it was locked, so the app there was not
+  started again** and receives nothing until the owner opens it.
 
 Left for the owner:
 
@@ -711,9 +733,10 @@ iPadOS 18) with the owner's free Apple ID.
 
 **The app stops opening on 2026-12-09, about 22:23.** A free Apple ID
 gives seven days, counted from the day Apple gave the permission to
-sign, not from each install: the install of 2026-12-05 (the build with
-the popups) was signed with the permission of 2026-12-02 and did not
-move the day. After that moment it has to be installed again from this
+sign, not from each install: the installs of 2026-12-05 (the build with
+the popups) and of 2026-12-07 (version 1.2.0, not started since: the
+iPad was locked) were signed with the permission of 2026-12-02 and did
+not move the day. After that moment it has to be installed again from this
 Mac, over the app, never after an uninstall (`docs/lessons.md`, "Put the
 app on a real iPhone or iPad"); whether Xcode then gets a new seven days
 by itself was not seen yet. Tell the owner before the day comes.
@@ -825,9 +848,24 @@ the phones on the PC. The addresses reach each other.
   has looked at that network.
 - **Built on 2026-12-07, the owner's word "implement the fix now":** the
   search by asking (`docs/how-it-works.md`, "Finding each other";
-  `docs/decisions.md`, "Sending and receiving"). In the code and its
-  tests; **not in any published version and on none of the owner's
-  devices.**
+  `docs/decisions.md`, "Sending and receiving"). **Published the same
+  day as version 1.2.0 and installed on the owner's devices** ("The
+  downloads" above).
+- **Seen with the real apps, all on Wi-Fi (2026-12-07):**
+  - The Android app of 1.2.0 in the emulator found, by asking only, a
+    device that announced nothing: the new receiver, played on the Mac
+    at port 8765 with the sample code and no announcement (the Mac app
+    was stopped for it). The app chose it as the only device, and a
+    send went in each direction.
+  - The installed apps answer the question: the Windows laptop, the Mac,
+    and both phones over their `wlan0`, the Xiaomi with its screen off.
+    The Mac's old build, asked before it was replaced, said `404`, as
+    an older version should.
+  - Asked from the Mac with the Mac app's own code (read inside a
+    throwaway script), the real network gave two of the owner's devices
+    in 2.1 seconds: the laptop and the Xiaomi phone, whose screen was
+    off. The HONOR phone did not answer: its app was off the screen
+    and frozen ("The phone in the background" below).
 - **Seen, on the owner's Mac and its real Wi-Fi, with a throwaway test
   (2026-12-07):** the Mac names one home address and 253 to ask. Asking
   all of them on port 8765, 64 at a time, took 2.0 seconds. With only
@@ -838,15 +876,14 @@ the phones on the PC. The addresses reach each other.
   that moment, so no real second device has been asked yet.
 - **Not seen by anyone:**
   - A device on a cable, of any kind, and the reporting user's network.
-    Whether the fix helps them is known only when they have a version
-    with it on the PC and on a phone.
-  - The search by asking in the real apps: on a real Android phone, an
-    iPhone or iPad, a Windows PC, the installed Mac app. In particular
-    the interface names a real phone has, what Windows calls its
-    networks on a real PC with virtual machines, and the Mac app's real
-    limit of open files.
-  - A device with an older version being asked: by the code it answers
-    `404` and writes one line into its log each time.
+    Whether the fix helps them is known only when they have 1.2.0 on
+    the PC and on a phone.
+  - **A real app doing the asking, on a real device.** What was seen is
+    the real apps answering, the emulator's app asking, and a script on
+    the Mac asking. Nobody has looked at the **Send to** list of a real
+    phone, the iPad, the Windows PC or the installed Mac app since the
+    update. Open with it: what Windows calls its networks on a real PC
+    with virtual machines, and the Mac app's real limit of open files.
   - Two real devices, one found by its announcement and the other by
     asking, in one list.
 - **The words:** the README says "network" since 2026-12-07 (the
@@ -1011,12 +1048,20 @@ Small things found and left, newest first.
   permanent notification still says that the phone is ready. Not confirmed:
   that the phone's "App launch" switch cures it, and what happens when the
   app is swiped out of the recent apps. The app neither notices the freeze
-  nor tells the user which switch to turn.
+  nor tells the user which switch to turn. Seen again on 2026-12-07,
+  with 1.2.0: screen on, File Syncer not in front, its process alive;
+  the phone took a connection within a tenth of a second and then gave
+  no answer for six seconds. Neither way of finding reaches such a
+  phone, and a send to it waits until the app is opened there.
 - **The owner's Xiaomi phone is not found while its screen is locked**
   (owner's report, 2026-12-01). Not measured. Either Xiaomi stops the app
   like HONOR does, or it is the missing multicast lock below. The receiver
   check in `docs/lessons.md` tells the two apart: `404` with the screen
-  locked means that only the search fails.
+  locked means that only the search fails. **Measured on 2026-12-07,
+  with 1.2.0:** with its screen off the phone answered within 14 ms and
+  was found by asking. So Xiaomi does not stop the app, and what failed
+  was the announcement. Whether the owner now sees the phone in a list
+  while it is locked was not looked at.
 - A question's notification shows one line until it is expanded; a long
   device name cuts the sentence.
 - A question that is already on screen when the user leaves the app gets

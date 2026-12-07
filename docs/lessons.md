@@ -376,7 +376,21 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   in `_test.dart`, run with `flutter test <file>` and deleted afterwards.
   A plain `test()` there has the real network; inside `testWidgets`
   every `HttpClient` answers 400. Start the receiver on port 0, never on
-  8765, and print counts and times, not addresses.
+  8765, and print counts and times, not addresses. **The announcements
+  cannot be compared there:** `bonsoir` is a plugin and does nothing
+  under `flutter test`, so `browse` brings up no device; use
+  `dns-sd -B` for that side.
+- **To see the search by asking in the Android emulator:** the emulator
+  reaches the Mac's own `127.0.0.1` as `10.0.2.2`, which lies in its
+  block. So a device played on the Mac (`Receiver.start` with a `tag`,
+  on the loopback address, port 8765, the sample code) and **not**
+  announced is found by asking alone. Port 8765 is the Mac app's: stop
+  the Mac app first and start it again afterwards.
+- **That a device takes a connection says nothing about its app.** A
+  HONOR phone that has frozen the app still takes the connection at
+  once (the system does that) and then never answers. `curl`'s
+  `time_connect` looks fine there; ask for the status of `/who` with a
+  time limit instead.
 
 ## Speed
 
@@ -622,6 +636,9 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 
 ## Shell and tools
 
+- **A path with a space in `adb shell`** needs both kinds of quotes:
+  `adb shell 'rm "/sdcard/Download/File Syncer/x.txt"'`. With one kind
+  the phone's shell splits it, removes nothing and says so quietly.
 - **Count devices, do not list them.** Three commands put private values
   on the screen although their output was passed through a mask
   (2026-12-05 and 2026-12-07): `xcrun devicectl list devices` (an older

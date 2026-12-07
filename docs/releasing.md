@@ -2,7 +2,7 @@
 
 How the ready-made apps get to people, and what must never change once
 people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
-(1.1.0).
+(1.1.0) and on 2026-12-07 (1.2.0).
 
 ## What is published
 
@@ -104,7 +104,8 @@ The owner keeps a copy of the two key files somewhere safe.
      (`docs/lessons.md` says what the two tools need). Then install the
      file in the emulator, type the sample code, and send and receive
      once (`docs/lessons.md`, "Try the phone app without the real
-     phone").
+     phone"; for 1.2.0 against a device that announces nothing, which
+     also shows the search by asking).
    - **Mac:** `hdiutil verify`; with the image attached, the app's
      `Info.plist` has the version, `lipo -archs` names both kinds of
      Mac, and `codesign --verify --deep --strict` passes.
