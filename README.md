@@ -115,8 +115,9 @@ day, and ask **Update File Syncer?** when there is one.
   install apps: tap **Settings** there, turn **Allow from this source**
   on, and tap **Update** when Android asks. Later Android asks only that
   last question, or updates without asking. Either way it closes the app
-  while it replaces it: open File Syncer again afterwards. Receiving in
-  the background starts again by itself.
+  while it replaces it: open File Syncer again afterwards. On many
+  phones receiving in the background starts again by itself; on some
+  (seen on a Xiaomi) only when the app is opened.
 - **Mac:** **Download** opens the download page. Replace the app in
   Applications with the new one.
 - **iPhone and iPad:** build the new version from the code.

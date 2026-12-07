@@ -690,6 +690,17 @@ What the design protects against, stated plainly:
     somebody has. The packaging scripts never give them.
   - *Nothing is sent to GitHub but the request itself,* with Dart's own
     name as the program asking: no id, no name, no version.
+- **Owner's rule (2026-12-07): the owner tests on their devices before
+  anything is published.** "I just want to test them before publishing
+  on GitHub … I would test them on the devices and then, if everything
+  works okay, you would publish it." So a version goes onto the owner's
+  Mac, laptop and phones first, and is published only when the owner
+  says it works. Builder's call for the first time: because nothing
+  newer is published for the apps to find, the test version is numbered
+  below the release (1.2.9, build 3, for 1.3.0+4), so that publishing
+  the release is also the first real update, seen on these devices
+  before anybody else's app looks for one (`docs/releasing.md`, "A test
+  version on the owner's devices").
 - **The check of the built-in key in the release scripts never worked
   until 2026-12-07.** `dart format` had put the key's value on a line
   of its own in `token.dart`; the scripts looked for it on the line of

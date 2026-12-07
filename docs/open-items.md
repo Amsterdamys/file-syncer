@@ -397,6 +397,10 @@ Not seen by anyone:
   commit, over the app. It was locked then, so the app could not be
   started; once the owner had unlocked it the same day, the app was
   started from the Mac and runs.
+- **Since the afternoon of 2026-12-07 the Mac, the laptop and the two
+  phones run a test version that calls itself 1.2.9** ("Updates from
+  inside the app", below): the code of the coming 1.3.0, not published
+  anywhere. The iPad still has 1.2.0.
 
 Left for the owner:
 
@@ -917,9 +921,28 @@ published:** the apps people have (1.2.0 and older) do not look for
 updates, and no release carries `update.json` yet. The version that
 brings it has no number yet; the README calls it 1.3.0.
 
-What was seen, with a pretend version 1.3.0 served from the Mac and
-signed with a try-out key (`docs/lessons.md`, "Try the updater without
-publishing"):
+**The owner tests it first** (2026-12-07: "I would test them on the
+devices and then, if everything works okay, you would publish it").
+The Mac, the laptop and the two phones got a test version that day:
+the committed code with the real keys and GitHub's real address, built
+with `--build-name=1.2.9 --build-number=3 --dart-define=FS_VERSION=1.2.9`
+(`docs/releasing.md`, "A test version on the owner's devices"). Seen
+after installing: each says 1.2.9 and answers on its port; the laptop's
+window shows "Version 1.2.9 / Update to the latest" and no pop-up; asked
+with the app's own code, GitHub today gives nothing to take, after 0.6
+seconds, without an error. **The update itself cannot be tested this
+way:** nothing newer is published. It will be seen for the first time,
+on real devices and from the real GitHub, when 1.3.0 (build 4) is
+published and these four devices find it. Watch then: the pop-up on
+each, the laptop updating by itself, what the Xiaomi and the HONOR
+show around Android's question, and the Mac's **Download**. If that
+fails, nobody else is touched: only these devices look for updates.
+The test installer is still on the laptop (`dist\try`); remove it when
+1.3.0 is out.
+
+What was seen before that, with a pretend version 1.3.0 served from the
+Mac and signed with a try-out key (`docs/lessons.md`, "Try the updater
+without publishing"):
 
 - **Android, in the emulator (Android 15):** with no server nothing is
   shown, and the settings' button says "Can't check right now". With the
@@ -998,9 +1021,14 @@ Imperfect, and left so:
   not fit a 1080p laptop screen at 125%. Not shown to the owner as a
   question yet.
 
-- **After an update Android leaves the app closed.** Receiving starts
-  again by itself; the screen is opened by the user. The first time they
-  are left on Android's "Install unknown apps" page.
+- **After an update Android leaves the app closed.** The screen is
+  opened by the user. The first time they are left on Android's
+  "Install unknown apps" page. Receiving started again by itself in the
+  emulator and on the HONOR (after `adb install -r`, which is the same
+  event for the app); **on the Xiaomi it did not:** no process until the
+  app was started. Why was not found (its log said nothing of it; the
+  Xiaomi's own Autostart switch is the first suspect). The README tells
+  people to open the app once.
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 

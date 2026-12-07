@@ -179,6 +179,35 @@ is told of it.
 A change to what travels between devices (rule 5) now reaches strangers:
 say in the release notes that all devices must be updated together.
 
+## A test version on the owner's devices
+
+The owner tries a version on their own devices before it is published
+(`docs/decisions.md`, "Public downloads"). Since the apps update
+themselves, the test version is numbered **below** the coming release,
+so that the release, once published, is newer to it and these devices
+are the first to update themselves from GitHub. Done so on 2026-12-07
+for 1.3.0 (test version 1.2.9, build 3; the release is to be 1.3.0+4).
+
+Nothing is changed in the code or the pubspec for it; the version is
+given to the build:
+
+```sh
+more="--build-name=1.2.9 --build-number=3 --dart-define=FS_VERSION=1.2.9"
+tool/release_key_check.sh                       # and app/android/key.properties must be there
+(cd app && flutter build apk --release $more)   # then adb install -r on each phone
+(cd app && flutter build macos --release $more) # then what tool/install_mac.sh does after its build
+# on the laptop: tool\package_windows.ps1 -TryArgs "<the same arguments>", then dist\try\...setup.exe
+```
+
+- On Android a file installs over the app (`adb install -r`) when its
+  build number is the same as the installed one's or higher, not when
+  it is lower. And **the release's number must be higher than the
+  test's**, or the test version never takes the release for newer.
+- These are builds with the real keys and the real address: unlike a
+  try-out build they may stay on the devices. They are not published.
+- Until the release is out, **Update to the latest** says "Can't check
+  right now" on them: GitHub has no `update.json` yet.
+
 ## What the people who download see
 
 None of the three files is signed with a paid developer certificate, so
