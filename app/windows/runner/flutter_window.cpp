@@ -107,6 +107,11 @@ void FlutterWindow::BringForward() {
   if (window == nullptr) {
     return;
   }
+  // Started minimised (at login), the window is shown for the first time
+  // only when Flutter has drawn its first frame. A wish to see it that
+  // comes before that would be undone there: the window would be shown
+  // here and minimised a moment later. From now on it is shown as a window.
+  SetShowCommand(SW_SHOWNORMAL);
   ::ShowWindow(window, ::IsIconic(window) ? SW_RESTORE : SW_SHOW);
   ::SetForegroundWindow(window);
   if (::GetForegroundWindow() != window) {
