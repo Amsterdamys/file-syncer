@@ -1,7 +1,7 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-06. Remove an entry when it is done or checked; add one when you
+2026-12-07. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
@@ -810,9 +810,54 @@ owner saw its screen:
   and not at all usefully while the folder is still empty (the Files app
   hides an empty app folder).
 
+## A device on a cable: reported as not found, never tried
+
+**A user of the published app reported it, through the owner, on
+2026-12-07:** two devices do not find each other when one of them, a PC,
+is on the network by cable and not by Wi-Fi. The addresses reach each
+other. Which system the PC runs, and what exactly each screen showed, was
+not said.
+
+- **It is not meant to be so.** Nothing in the code asks for Wi-Fi: the
+  word is only in the texts. Announcing and searching go through the
+  system's Bonjour on every network the device is on (`InterfaceIndex = 0`
+  in the Windows part of `bonsoir`, `dns-sd -R` on a Mac).
+- **Nobody has tried a cable.** Every device of the owner's is on Wi-Fi.
+  Not reproduced; the cause is not known.
+- **What the code says for certain:** a device comes into the **Send to**
+  list only through a Bonjour answer, which travels as multicast. There
+  is no second way. A device that was never found can never be chosen, so
+  the saved address does not help either.
+- **Three possible causes, none confirmed:**
+  1. The router or access point does not carry multicast between its
+     cable side and its Wi-Fi side, while ordinary traffic passes. Then
+     neither device lists the other.
+  2. Windows makes the firewall rules for the kind of network the PC was
+     on when it asked (`docs/lessons.md`, "Windows asks its firewall
+     question…"). A cable is another network to Windows, and a new one is
+     "Public". Then the PC is listed and announced, but nothing reaches
+     its port.
+  3. A PC with several network adapters (virtual machines, a VPN) is
+     announced with an address the other device cannot reach. `macUri`
+     takes the first IPv4 address it is given, and Android before 14
+     gives one only.
+- **What tells them apart:** whether the PC is in the other device's
+  **Send to** list, and the other device in the PC's. In neither: cause 1.
+  Listed but the send ends "wasn't found": cause 2 or 3.
+- **Offered to the owner on 2026-12-07, not built:** a second way to find
+  devices that needs no multicast. A device asks every address of its own
+  home network directly on port 8765 who is there. LocalSend's protocol
+  does the same when multicast fails. It needs one new request that
+  answers what the announcement already says (id, name, the code's tag),
+  so no secret travels. A device with an older version does not answer it
+  and is found as before, by Bonjour only. It would help with causes 1
+  and 3; cause 2 only the user can lift, in the firewall (`README.md`
+  says how).
+
 ## Asked of the owner, not answered yet
 
-Nothing at the moment.
+- **Whether to build the search without multicast** (the section above),
+  asked on 2026-12-07.
 
 ## Asked but not answered by the owner
 
