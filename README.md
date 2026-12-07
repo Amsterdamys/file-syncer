@@ -1,8 +1,8 @@
 # File Syncer
 
-Sends files and text between your own devices over Wi-Fi. No internet, no
-account, no cloud: the devices find each other on the same Wi-Fi and talk
-directly.
+Sends files and text between your own devices over your home network, by
+Wi-Fi or by cable. No internet, no account, no cloud: the devices find each
+other on the same network and talk directly.
 
 There is an Android phone app, a Mac app and a Windows app (new: tried on
 one Windows 10 PC so far). [Download them here](#download). An app for
@@ -23,7 +23,7 @@ was tried only in Apple's simulator so far;
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
-- **Several people on one Wi-Fi** each see only their own devices: a
+- **Several people on one network** each see only their own devices: a
   six-digit code tells them apart.
 - **English, Russian and Serbian.**
 
@@ -42,15 +42,15 @@ changed in it, is on the [Releases](https://github.com/Amsterdamys/file-syncer/r
 
 What you should know first:
 
-- **It is made for a network you trust**, like your home Wi-Fi. What is
+- **It is made for a network you trust**, like the one at home. What is
   sent is not encrypted, and on a network with strangers someone who also
   has the app could send files to your devices. See
   [Security](#security).
 - **The apps are not signed with a paid developer certificate,** so each
   system warns once before it lets you install. The steps below say what
   to click.
-- **All devices must be on the same Wi-Fi**, and a VPN on a device can
-  hide the others from it.
+- **All devices must be on the same network:** the same router, by Wi-Fi
+  or by cable. A VPN on a device can hide the others from it.
 - **There is no app-store version.**
 
 ## Install
@@ -66,8 +66,8 @@ digits. Devices with the same code see each other, and only those.
 2. It installs for you alone, without administrator rights, adds **File
    Syncer** to the Start menu and starts it.
 3. **Windows asks whether File Syncer may be reached from the network.**
-   Choose **Allow access**, with the box for the kind of network your
-   Wi-Fi is ticked: Windows calls many home networks "Public". If the
+   Choose **Allow access**, with the box ticked for the kind of network
+   the PC is on: Windows calls many home networks "Public". If the
    question was closed without Allow, the other devices still list the PC
    but can send nothing to it. Then allow File Syncer under Windows
    Security → Firewall & network protection → Allow an app through
@@ -199,8 +199,8 @@ Syncer** to the Start menu and starts it. No administrator rights are
 needed.
 
 - **Windows asks whether File Syncer may be reached from the network.**
-  Choose **Allow access**, with the box for the kind of network your
-  Wi-Fi is ticked: Windows calls many home networks "Public". If the
+  Choose **Allow access**, with the box ticked for the kind of network
+  the PC is on: Windows calls many home networks "Public". If the
   question was closed without Allow, the other devices still list the PC
   but can send nothing to it. Then allow File Syncer under Windows
   Security → Firewall & network protection → Allow an app through
@@ -278,8 +278,8 @@ People who want to send to each other use the same code.
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
   the Mac, behind the gear on the phone.
-- **Send to.** The list shows the devices found on the Wi-Fi right now. The
-  one you pick is remembered. With nothing picked and exactly one device
+- **Send to.** The list shows the devices found on the network right now.
+  The one you pick is remembered. With nothing picked and exactly one device
   around, that one is picked for you.
 - **Send file.** Nothing is sent when you pick files. A popup lists them
   with their sizes: the cross beside a file takes it out, **Cancel**
@@ -322,6 +322,15 @@ People who want to send to each other use the same code.
   broke off in the middle is not sent again by itself. The popup of a send
   that waits says so too; put away with **Close**, it opens again by
   itself the moment the device answers.
+- **A computer on a cable.** The devices need not all be on Wi-Fi: one
+  can be on the router by cable. Some routers keep a device on a cable
+  and a device on Wi-Fi from seeing each other's announcements, and then
+  neither lists the other. Version 1.2.0 added a second way for that: a
+  device also asks every address of your home network directly who is
+  there. Both devices need version 1.2.0 or newer for it; a device with
+  an older version is found as before, by its announcement. If a
+  Windows PC is listed but nothing reaches it, its firewall is in the
+  way: see the Windows steps under [Install](#install).
 - **A device that still has version 1.0.0** has neither the list nor the
   waiting: it sends what you pick at once, one file at a time, shows no
   popup, and says "X wasn't found" after about ten seconds. It sends to
@@ -455,9 +464,9 @@ something needs attention.
 | `Waiting for X. Open File Syncer there.` and under it `about 9 min left` or `2 sends · about 9 min left` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile. **Cancel** beside the line gives up everything that waits. A line in red under it is something else that did not go in the meantime. |
 | `Waiting for X. A VPN is on and may be in the way.` | The same, with a VPN on this device that may be hiding X. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `X is busy. Waiting until it is free.` | X is receiving from another device, or is asking its user about one. The send goes when X is free. |
-| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | X didn't answer for 10 minutes; nothing was sent to it. The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same Wi-Fi, or X now has another code. |
+| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | X didn't answer for 10 minutes; nothing was sent to it. The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X now has another code. |
 | `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tap it and pick a device. |
-| `No devices found` (in the **Choose a device** list) | Nothing with your code answered on this Wi-Fi. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. |
+| `No devices found` (in the **Choose a device** list) | Nothing with your code answered on this network. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. If one device is on a cable and the other on Wi-Fi, update both to version 1.2.0 or newer (see **A computer on a cable** above). |
 | `X wasn’t found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `Waiting for an answer on X…` | X is set to "Ask me first" and is showing its question. |
 | `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
@@ -468,7 +477,7 @@ something needs attention.
 | `Saved 1 of 3.` (in red, in the popup of an arrival) | The transfer was stopped, or broke off: one file is in the folder, the others say `Not received`. Ask for them again. |
 | `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
 | `Stopped on X. Sent 1 of 3.` | Someone tapped Cancel on X while the files were arriving. The unfinished file is removed there; the first one stays. |
-| `Sent 3 of 5. The connection was lost.` | The Wi-Fi dropped or X went away. The first 3 arrived; send the others again. |
+| `Sent 3 of 5. The connection was lost.` | The network dropped or X went away. The first 3 arrived; send the others again. |
 | `Sent 4 files. 1 file could not be sent.` | One file couldn't be read here or saved there; the others arrived. |
 | `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
 | `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
@@ -484,15 +493,15 @@ something needs attention.
 File Syncer is made for your own devices on a network you trust. Know its
 limits before you use it anywhere else:
 
-- **Nothing is encrypted.** Files and texts travel over the Wi-Fi as they
-  are. Someone on the same network who records its traffic can read them.
+- **Nothing is encrypted.** Files and texts travel over the network as
+  they are. Someone on the same network who records its traffic can read them.
   Don't use it on a public or shared network for anything private.
 - **The code** is the six digits each person types. It keeps apart the
   people who use the same app: a device shows only the devices with the
   same code and accepts only requests made with the same code.
 - **A six-digit code tells people apart; it does not keep a determined
   person out.** Everybody who downloads the app has the same app. Someone
-  on your Wi-Fi who has it, and the skill, can try every code, find yours
+  on your network who has it, and the skill, can try every code, find yours
   and then send files and texts to your devices. They cannot take files
   from your devices: a device only receives.
 - **So on a network with people you don't know** (an office, a hotel, a

@@ -602,6 +602,22 @@ What the design protects against, stated plainly:
   - *Builder's call: what changed is written in the release's notes on
     GitHub,* which the README links to. No second list of changes is
     kept in the repository.
+- **Owner's rule (2026-12-07): the third version is published,** with
+  the search by asking for a computer on a cable, and the search at
+  every opening of the app. The owner, after the search by asking was
+  built: "commit merge and push", "install on all the phones, macbook,
+  windows and iPad", "Also reupload all the builds on GitHub with updated
+  version", and for the words: "yes, change the wording in the README".
+  - *Builder's call: it is 1.2.0.* It adds one request between devices
+    and changes none, so nobody has to update all devices together; but
+    a computer on a cable and a phone on Wi-Fi find each other by asking
+    only when both have it. The release notes say so.
+  - *Builder's call: the README says "network", the app still says
+    "Wi-Fi".* The owner named the README. The texts in the app
+    ("Searching your Wi-Fi…", "Check that Wi-Fi is on") were left and
+    the owner was told: `docs/open-items.md`.
+  - *Published before a cable was seen working,* which the owner knew:
+    the user who reported it can only try it with a published version.
 
 ## Windows
 

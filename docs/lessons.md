@@ -622,6 +622,17 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 
 ## Shell and tools
 
+- **Count devices, do not list them.** Three commands put private values
+  on the screen although their output was passed through a mask
+  (2026-12-05 and 2026-12-07): `xcrun devicectl list devices` (an older
+  iPad's identifier is 40 hex characters in one piece, not the dashed
+  form the mask knew), `adb devices -l` (a phone on wireless debugging
+  is listed under a name that holds its serial number) and `pgrep -fl`
+  for the Mac app (its `dns-sd` child has the device's id, its name and
+  the code's tag as arguments). A mask only knows the shapes one thought
+  of. Ask for a number (`| grep -c …`) or for one named field, and keep
+  identifiers inside the script that needs them.
+
 - **zsh does not split variables into words.** `E="-s emulator-5584";
   adb $E shell` fails with "-s requires an argument". Use
   `export ANDROID_SERIAL=…` or a function: `a(){ adb -s <serial> "$@"; }`.

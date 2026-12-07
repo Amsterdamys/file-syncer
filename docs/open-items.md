@@ -849,10 +849,12 @@ the phones on the PC. The addresses reach each other.
     `404` and writes one line into its log each time.
   - Two real devices, one found by its announcement and the other by
     asking, in one list.
-- **Left as it was, on purpose:** every text and the README still say
-  "Wi-Fi" ("Searching your Wi-Fi…", "the same Wi-Fi"). Once a cable has
-  been seen working they should say "network"; the words are the
-  owner's to choose.
+- **The words:** the README says "network" since 2026-12-07 (the
+  owner: "yes, change the wording in the README") and has a part "A
+  computer on a cable". **The app's own texts still say "Wi-Fi"**
+  ("Searching your Wi-Fi…", "Check that Wi-Fi is on", "the same Wi-Fi
+  and code"), in all three languages; the README quotes them as they
+  are. Asked of the owner whether they should change too.
 - **Two other causes the fix does not or only partly cover:**
   - Windows makes the firewall rules for the kind of network the PC was
     on when it asked (`docs/lessons.md`, "Windows asks its firewall
@@ -869,7 +871,9 @@ the phones on the PC. The addresses reach each other.
 
 ## Asked of the owner, not answered yet
 
-Nothing at the moment.
+- **Whether the app's own texts should say "network" where they say
+  "Wi-Fi"** now that a computer may be on a cable (asked 2026-12-07; the
+  README was changed that day).
 
 ## Asked but not answered by the owner
 
@@ -1158,9 +1162,12 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   "a text can be stopped too…" in `send_controller_test.dart` failed in
   one full run while another program was hammering the receiver, and
   passed alone and in every run since.
-  Seen again on 2026-12-07 with another test of that file, "a text has
-  no popup" (it looks at the send after one turn of the event queue):
-  failed in one full run, passed alone and in the next three full runs.
+  Seen again on 2026-12-07 with two other tests of that file, "a text
+  has no popup" and "a second send while one runs goes after it" (both
+  look at the send after one turn of the event queue): each failed in
+  one full run, the second while a search of the whole network was
+  running on the Mac, and passed alone and in every full run after
+  (seven in all that day).
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac
