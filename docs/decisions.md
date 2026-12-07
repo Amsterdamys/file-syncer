@@ -618,6 +618,19 @@ What the design protects against, stated plainly:
     the owner was told: `docs/open-items.md`.
   - *Published before a cable was seen working,* which the owner knew:
     the user who reported it can only try it with a published version.
+- **Owner's rule (2026-12-07): the apps update themselves.** "I don't
+  want to ask users every time to download new app." Agreed that day:
+  the app asks GitHub once a day, and at once when a button in the
+  settings is pressed, whether a newer version is published; a pop-up
+  asks **Yes** or **No** and comes back the next day after **No**; on
+  Windows **Yes** does everything by itself, on Android it ends with
+  Android's own question, on a Mac it opens the download page; with no
+  internet nothing happens, "as if nothing was checked". The owner
+  agreed that the app contacts GitHub for this (it contacted no server
+  before) and that every update is signed with a new key kept on the
+  build Mac. The whole of it, with the builder's calls, is in
+  `docs/superpowers/specs/2026-12-07-auto-update-design.md`. **Not built
+  yet** (`docs/open-items.md`).
 
 ## Windows
 

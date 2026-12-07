@@ -909,6 +909,16 @@ the phones on the PC. The addresses reach each other.
   whose adapter has an ordinary name and a home-range address gets its
   block asked too; at most four blocks.
 
+## Updates from inside the app: agreed, not built
+
+Agreed with the owner on 2026-12-07 and written down in
+`docs/superpowers/specs/2026-12-07-auto-update-design.md`: what the
+owner decided, how a newer version is recognised, what happens on each
+system, where it goes in the code and how it is to be checked. The
+owner: "you can implement it". Nothing of it exists yet: no code, no
+key, no change to the README, which still says that the app contacts
+no server.
+
 ## Asked of the owner, not answered yet
 
 - **Whether the app's own texts should say "network" where they say
