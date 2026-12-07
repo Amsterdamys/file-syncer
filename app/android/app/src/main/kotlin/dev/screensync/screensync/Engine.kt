@@ -1,5 +1,7 @@
 package dev.screensync.screensync
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -39,6 +41,11 @@ object Engine {
     /** A button of the question's notification was tapped. */
     fun answer(save: Boolean) {
         channel?.invokeMethod("answer", save)
+    }
+
+    /** Copy of a text's notification was tapped. */
+    fun copyTapped() {
+        channel?.invokeMethod("copyTapped", null)
     }
 
     /**
@@ -96,8 +103,26 @@ object Engine {
                     call.argument<String>("text") ?: "",
                     call.argument<String>("save"),
                     call.argument<String>("decline"),
+                    call.argument<String>("copy"),
+                    call.argument<String>("hidden"),
                 )
                 result.success(null)
+            }
+            // Here and not through Flutter's own clipboard: that one needs
+            // the screen, and Copy in a notification is tapped without it.
+            "copy" -> {
+                try {
+                    val clipboard =
+                        app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("text", call.argument<String>("text") ?: ""),
+                    )
+                    result.success(null)
+                } catch (e: Exception) {
+                    // Too long for the clipboard, or the phone refused: the
+                    // app shows the text again, so that it isn't lost.
+                    result.error("copy", e.message, null)
+                }
             }
             "installUpdate" -> Update.install(app, call.argument<String>("path"), result)
             "cancelNotice" -> {

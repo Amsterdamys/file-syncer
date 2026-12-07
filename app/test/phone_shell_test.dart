@@ -1,5 +1,6 @@
 import 'package:screensync/src/l10n.dart';
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -189,6 +190,21 @@ void main() {
     Future<void> tapNotice(bool save) => messenger.handlePlatformMessage(
       phoneChannel.name,
       phoneChannel.codec.encodeMethodCall(MethodCall('answer', save)),
+      (_) {},
+    );
+
+    /// What the user did with a text, once they did it. A test that waited
+    /// for an answer that never comes would hang instead of failing.
+    List<TextAction> answers(Future<TextAction> shown) {
+      final got = <TextAction>[];
+      unawaited(shown.then(got.add));
+      return got;
+    }
+
+    /// The user taps Copy in the notification of a text.
+    Future<void> tapCopy() => messenger.handlePlatformMessage(
+      phoneChannel.name,
+      phoneChannel.codec.encodeMethodCall(const MethodCall('copyTapped')),
       (_) {},
     );
 
@@ -581,19 +597,54 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     });
 
-    test('copyText puts the text on the clipboard', () async {
-      final copied = <String>[];
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-      );
+    test('copyText hands the text to the phone\'s own part, which can copy '
+        'while the app has no screen', () async {
       await shell.copyText('Buy milk');
-      expect(copied, ['Buy milk']);
+      expect(told().single.method, 'copy');
+      expect(told().single.arguments, {'text': 'Buy milk'});
+    });
+
+    test('a phone that could not copy says so: the text must not be taken '
+        'for copied', () async {
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'copy', message: 'too big');
+      });
+      await expectLater(
+        shell.copyText('Buy milk'),
+        throwsA(isA<PlatformException>()),
+      );
+    });
+
+    group('what a notification shows of a text', () {
+      test('a short text whole, without the space around it', () {
+        expect(noticeText('  Buy milk\n'), 'Buy milk');
+      });
+
+      test('a text of several lines keeps its lines', () {
+        expect(noticeText('one\ntwo'), 'one\ntwo');
+      });
+
+      test('a long text its beginning, with a sign that there is more', () {
+        final long = 'a' * 1000;
+        final shown = noticeText(long);
+        expect(shown, '${'a' * kNoticeTextLength}…');
+      });
+
+      test('a text of exactly the length is not marked as cut', () {
+        final exact = 'b' * kNoticeTextLength;
+        expect(noticeText(exact), exact);
+      });
+
+      test('a sign made of several parts is never cut in two', () {
+        // A family of four is one sign of seven parts.
+        const family = '👨‍👩‍👧‍👦';
+        final shown = noticeText(family * (kNoticeTextLength + 5));
+        expect(shown, '${family * kNoticeTextLength}…');
+      });
+
+      test('a text of nothing but space shows nothing', () {
+        expect(noticeText(' \n\t '), '');
+      });
     });
 
     test('what arrived is handed to the phone\'s gallery and file '
@@ -766,26 +817,113 @@ void main() {
       });
 
       testWidgets('a text that comes while the app isn\'t on screen is '
-          'announced without its words, and the notification goes when the '
-          'text was dealt with', (tester) async {
+          'announced with its beginning and a Copy button, and with what a '
+          'locked screen says in place of the words; the notification goes '
+          'when the text was dealt with', (tester) async {
         await pump(tester);
         onScreen = false;
         final clicked = shell.showText(
           from: 'Mac',
-          text: 'the password is 1234',
-          s: en,
+          text: 'https://example.com/a/link',
+          s: sr,
         );
         await tester.pumpAndSettle();
         expect(told().single.method, 'notice');
         expect(told().single.arguments, {
           'id': 'text',
-          'title': 'Text from Mac',
-          'text': en.tapToOpen,
+          'title': 'Tekst od Mac',
+          'text': 'https://example.com/a/link',
+          'copy': sr.copy,
+          'hidden': sr.tapToOpen,
         });
-        await tester.tap(find.text('Close'));
+        await tester.tap(find.text(sr.close));
         await tester.pumpAndSettle();
         expect(await clicked, TextAction.close);
         expect(told().last.arguments, {'id': 'text'});
+      });
+
+      testWidgets('a long text is announced by its beginning; the box in '
+          'the app has all of it', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final long = 'word ' * 400;
+        final clicked = shell.showText(from: 'Mac', text: long, s: en);
+        await tester.pumpAndSettle();
+        final shown = (told().single.arguments as Map)['text'] as String;
+        expect(shown, noticeText(long));
+        expect(shown.length, lessThan(long.length));
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        await clicked;
+      });
+
+      testWidgets('Copy in the notification answers the text with Copy and '
+          'closes its box, without the app being opened; the notification '
+          'goes', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final clicked = answers(
+          shell.showText(from: 'Mac', text: 'Buy milk', s: en),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Buy milk'), findsOneWidget);
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(clicked, [TextAction.copy]);
+        expect(find.text('Buy milk'), findsNothing);
+        expect(told().last.method, 'cancelNotice');
+        expect(told().last.arguments, {'id': 'text'});
+      });
+
+      testWidgets('Copy there with a question lying over the text answers '
+          'the text and leaves the question', (tester) async {
+        await pump(tester);
+        onScreen = false;
+        final clicked = answers(
+          shell.showText(from: 'Mac', text: 'Buy milk', s: en),
+        );
+        await tester.pumpAndSettle();
+        final answer = shell.ask(one, en);
+        await tester.pumpAndSettle();
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(clicked, [TextAction.copy]);
+        expect(find.text(en.decline), findsOneWidget);
+        await shell.closeAsk();
+        await tester.pumpAndSettle();
+        expect(await answer, isFalse);
+      });
+
+      testWidgets('a tap on Copy with no text open does nothing', (
+        tester,
+      ) async {
+        await pump(tester);
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(told(), isEmpty);
+      });
+
+      testWidgets('a late tap on Copy, after the text was closed in the '
+          'app, does nothing; the next text is answered by its own tap', (
+        tester,
+      ) async {
+        await pump(tester);
+        onScreen = false;
+        final first = answers(shell.showText(from: 'Mac', text: 'one', s: en));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(first, [TextAction.close]);
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(first, [TextAction.close]);
+        expect(tester.takeException(), isNull);
+        final second = answers(shell.showText(from: 'Mac', text: 'two', s: en));
+        await tester.pumpAndSettle();
+        await tapCopy();
+        await tester.pumpAndSettle();
+        expect(second, [TextAction.copy]);
+        expect(find.text('two'), findsNothing);
       });
 
       testWidgets('a text that comes while it is on screen: no '

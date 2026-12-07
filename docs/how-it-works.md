@@ -153,8 +153,12 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
 - `Background.kt`: whether background receiving is on; `BootReceiver`, which
   starts the service after a restart of the phone and after an app update;
   `Awake`, which holds the processor and Wi-Fi only while a request is open.
-- `Notices.kt`: the notifications for files, texts and questions, and
-  `NoticeReceiver` for **Decline** and **Save** on a question.
+- `Notices.kt`: the notifications for files, texts and questions;
+  `NoticeReceiver` for **Decline** and **Save** on a question;
+  `CopyReceiver` for **Copy** on a text. A text's notification shows the
+  beginning of the text only while the phone is unlocked and in use:
+  `Notices` hears the screen go off and the unlocking, and puts the
+  notification up again without or with the words.
 - `MainActivity.kt`: answers the channel `screensync/phone`: the file
   picker, the folder chooser (`pickFolder`: it answers with the picked
   folder's provider and id, and Dart turns those into a path,
@@ -675,6 +679,14 @@ listening: app closed, screen off, after a restart of the phone, after an
 update. While the app is not on screen, what arrives becomes a
 notification. With the switch off, the phone listens only while the app is
 on screen.
+
+**Copy on a text's notification** goes this way: the button sends a
+broadcast to `CopyReceiver`; `Engine.copyTapped` tells Dart
+(`copyTapped` on the channel `screensync/phone`); `PhoneShell` answers
+the open text with Copy (`InApp.answerText`), which closes its box; the
+controller then copies as after a tap in the box, with `copy` on the
+same channel, which `Engine.kt` hands to Android's clipboard. The
+notification carries no text, and the app is not brought to the screen.
 
 An iPhone or iPad has no such service: there the app listens only while
 it is on the screen, as an Android phone with the switch off does.

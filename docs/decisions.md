@@ -472,9 +472,45 @@ this page disagree, this page is newer.
 - **Builder's call: it starts by itself** after a restart of the phone and
   after an app update.
 - **Builder's call: what arrives while the app is away is a notification.**
-  A question carries Decline and Save. A text's words are not in its
-  notification, because a notification can be read by anyone holding the
-  phone.
+  A question carries Decline and Save.
+- **Owner's rule (2026-12-07): a text can be copied from its
+  notification.** "I'm working in some application and I need this text
+  … add this quick button so I can copy the text right from the
+  notification pop-up." The notification has **Copy**: it copies the
+  whole text and closes the text's box, and File Syncer is not brought
+  to the screen. Owner's choice between two ways shown to them: the
+  notification shows the beginning of the text (at most 300 characters)
+  and not only who sent it. Until then a text's words were kept out of
+  its notification (builder's call: a notification can be read by anyone
+  holding the phone). `docs/superpowers/specs/2026-12-07-copy-from-notification-design.md`.
+  - *Builder's call: not on a locked phone.* While the phone is locked or
+    its screen is off, the notification says "Tap to open" in place of
+    the words; it gets them when the phone is unlocked and loses them
+    again when the screen goes off. Reason: when the owner chose, they
+    were told that a locked phone hides the words. Android does not do
+    that by itself: its own setting shows everything on the lock screen
+    unless the user turned that off (seen on Android 15), so the app
+    does it. **Copy** stays on the locked screen: what is copied there
+    can be pasted only after unlocking, and nothing of the text is
+    shown. Cost: if Android kills the app's process, the notification
+    keeps what it showed last.
+  - *Builder's call: the tap goes to the app, and the app copies.* The
+    notification carries no text. Android's part tells Dart "Copy was
+    tapped", Dart answers the open text with Copy, as its box does, and
+    copies. So the box, the notification and the status line cannot
+    disagree, and a text of 1 MB needs no second place to lie in. Cost:
+    after a kill of the process the tap only takes the notification
+    away.
+  - *Builder's call: on Android every Copy goes through Android's own
+    clipboard,* not Flutter's. Flutter's is answered by the screen's
+    part of the app; with the app swiped away there is none, and by
+    Flutter's Android code the call is then never answered (read, not
+    tried). A Copy that hung would hold back every later text.
+  - *Only Android.* The owner asked for iPhone and iPad as well. There
+    the app runs only while it is on the screen, so a text arrives only
+    into the open app, where the box with **Copy** is in front of the
+    user, and there is never a notification. They were told before they
+    chose.
 - **Builder's call: battery first.** No permanent wake lock and no
   multicast lock. Cost: a sleeping phone may not answer a search until its
   address is known; the fix would be a multicast lock in the service.

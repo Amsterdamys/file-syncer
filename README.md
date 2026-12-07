@@ -450,9 +450,15 @@ People who want to send to each other use the same code.
   restarted or the app updated. Android shows a permanent notification,
   "Ready to receive", for it.
   - While the app isn't on screen, what arrives is a notification: files
-    ("3 files received from…"), a text ("Text from…", without its words;
-    tap to read it), and with **Ask me first** the question, with
-    **Decline** and **Save** right on the notification.
+    ("3 files received from…"), a text ("Text from…"), and with **Ask me
+    first** the question, with **Decline** and **Save** right on the
+    notification.
+  - **A text can be copied right from its notification.** It shows the
+    beginning of the text and a **Copy** button: one tap puts the whole
+    text on the clipboard, and you stay in the app you were in. Tapping
+    the notification itself opens File Syncer at the text. While the
+    phone is locked, the notification says "Tap to open" in place of the
+    words (**Copy** works there too); the words appear when you unlock.
   - With the switch off, the phone receives only while the app is on its
     screen, and the permanent notification goes.
   - Some phones (Xiaomi, among others) stop apps in the background on their

@@ -21,6 +21,9 @@ class InApp {
   /// The route of the question that is open now, if any.
   Route<bool>? _ask;
 
+  /// The route of the received text that is open now, if any.
+  Route<TextAction>? _text;
+
   /// Whether the app has anything to show a box on yet.
   bool get ready => navigator.currentState != null;
 
@@ -90,37 +93,47 @@ class InApp {
   }) async {
     final state = navigator.currentState;
     if (state == null) return TextAction.close;
-    final clicked = await state.push(
-      panelRoute<TextAction>(
-        state.context,
-        // Only its buttons close it; Back counts as Close.
-        dismissible: false,
-        builder: (context) => Panel(
-          title: s.receivedTextTitle,
-          kicker: s.fromDevice(from),
-          actions: [
-            AppButton(
-              label: s.copy,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.copy,
-              onPressed: () => Navigator.of(context).pop(TextAction.copy),
-            ),
-            AppButton(
-              label: s.saveAsFile,
-              symbol: Symbol.file,
-              onPressed: () => Navigator.of(context).pop(TextAction.save),
-            ),
-            AppButton(
-              label: s.close,
-              kind: AppButtonKind.quiet,
-              onPressed: () => Navigator.of(context).pop(TextAction.close),
-            ),
-          ],
-          child: _Message(text),
-        ),
+    final route = panelRoute<TextAction>(
+      state.context,
+      // Only its buttons close it; Back counts as Close.
+      dismissible: false,
+      builder: (context) => Panel(
+        title: s.receivedTextTitle,
+        kicker: s.fromDevice(from),
+        actions: [
+          AppButton(
+            label: s.copy,
+            kind: AppButtonKind.primary,
+            symbol: Symbol.copy,
+            onPressed: () => Navigator.of(context).pop(TextAction.copy),
+          ),
+          AppButton(
+            label: s.saveAsFile,
+            symbol: Symbol.file,
+            onPressed: () => Navigator.of(context).pop(TextAction.save),
+          ),
+          AppButton(
+            label: s.close,
+            kind: AppButtonKind.quiet,
+            onPressed: () => Navigator.of(context).pop(TextAction.close),
+          ),
+        ],
+        child: _Message(text),
       ),
     );
+    _text = route;
+    final clicked = await state.push(route);
+    if (identical(_text, route)) _text = null;
     return clicked ?? TextAction.close;
+  }
+
+  /// Answers the open text as if [action] had been tapped in its box,
+  /// wherever it lies among the boxes; nothing when none is open.
+  void answerText(TextAction action) {
+    final route = _text;
+    if (route == null || !route.isActive) return;
+    _text = null;
+    navigator.currentState?.removeRoute(route, action);
   }
 }
 

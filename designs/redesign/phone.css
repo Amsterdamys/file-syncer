@@ -157,6 +157,8 @@
 .ph-n-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #d9e2f4; color: #2d4463; }
 .ph-notice small { color: #526274; font-size: 11px; }
 .phone .ph-notice-body { display: block; width: 100%; min-height: 48px; font-family: inherit; font-size: 14px; }
+.phone .ph-notice-body strong { display: block; font-weight: 600; }
+.ph-n-words { display: block; margin-top: 2px; color: #3b4a5c; }
 .ph-n-actions { display: flex; gap: 6px; }
 .phone .ph-n-actions button { min-height: 48px; color: #304869; font-size: 13px; padding: 5px 8px; }
 .ph-os { display: flex; flex: 1; min-height: 0; flex-direction: column; padding: 8px 19px 14px; font-family: Roboto, -apple-system, sans-serif; }

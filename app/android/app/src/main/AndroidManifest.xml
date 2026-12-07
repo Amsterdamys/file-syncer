@@ -56,6 +56,7 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".NoticeReceiver" android:exported="false"/>
+        <receiver android:name=".CopyReceiver" android:exported="false"/>
         <receiver android:name=".UpdateReceiver" android:exported="false"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

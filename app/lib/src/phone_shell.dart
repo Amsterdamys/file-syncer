@@ -13,6 +13,19 @@ import 'symbols.dart';
 /// The channel that `MainActivity.kt` answers.
 const MethodChannel phoneChannel = MethodChannel('screensync/phone');
 
+/// How many characters of a text its notification shows at most.
+const int kNoticeTextLength = 300;
+
+/// What a notification shows of a [text] that arrived: all of a short
+/// one, the beginning of a long one. It is cut between whole signs, so
+/// that a sign made of several parts (a flag, a family) is never halved.
+String noticeText(String text) {
+  final whole = text.trim();
+  final start = whole.characters.take(kNoticeTextLength).string;
+  if (start.length == whole.length) return whole;
+  return '${start.trimRight()}…';
+}
+
 /// Where the phone saves what it receives; visible in any file manager.
 const String kPhoneFolder = '/storage/emulated/0/Download/File Syncer';
 
@@ -97,6 +110,10 @@ class PhoneShell implements Shell {
         // A button of the question's notification was tapped.
         case 'answer':
           _inApp.answer(call.arguments == true);
+        // Copy of a text's notification was tapped: the same as Copy in
+        // its box, which closes. The app is not brought to the screen.
+        case 'copyTapped':
+          _inApp.answerText(TextAction.copy);
         // Android did not replace the app with the update it was handed.
         case 'updateEnded':
           onUpdateEnded?.call(aborted: call.arguments == true);
@@ -137,13 +154,17 @@ class PhoneShell implements Shell {
 
   /// Shows a notification, but only while the user isn't looking at the
   /// app; `true` when one was shown. One with [save] and [decline] has
-  /// these two buttons.
+  /// these two buttons; one with [copy] has that button. With [hidden],
+  /// [text] is somebody's words: the phone's own part shows [hidden] in
+  /// their place while the phone is locked or its screen is off.
   bool _notice(
     String id,
     String title,
     String text, {
     String? save,
     String? decline,
+    String? copy,
+    String? hidden,
   }) {
     if (_onScreen()) return false;
     _tell('notice', {
@@ -152,6 +173,8 @@ class PhoneShell implements Shell {
       'text': text,
       'save': ?save,
       'decline': ?decline,
+      'copy': ?copy,
+      'hidden': ?hidden,
     });
     return true;
   }
@@ -274,7 +297,10 @@ class PhoneShell implements Shell {
 
   @override
   Future<void> copyText(String text) =>
-      Clipboard.setData(ClipboardData(text: text));
+      // By the phone's own part and not by Flutter's: Flutter can copy
+      // only while the app has a screen, and Copy in a notification is
+      // tapped when it has none. A failure is the caller's to hear.
+      phoneChannel.invokeMethod<void>('copy', {'text': text});
 
   @override
   Future<List<PickedFile>> chooseFiles(Strings s) async {
@@ -350,9 +376,17 @@ class PhoneShell implements Shell {
     required Strings s,
   }) async {
     if (!_inApp.ready) return TextAction.close;
-    // Without the text itself: a notification can be read by anyone who
-    // picks up the phone.
-    final noticed = _notice('text', s.textTitle(from), s.tapToOpen);
+    // With the beginning of the text and a Copy button, so that it can
+    // be copied without leaving the app the user is working in (the
+    // owner's choice, 2026-12-07). On a locked phone it says "Tap to
+    // open" in place of the words: they come when the phone is unlocked.
+    final noticed = _notice(
+      'text',
+      s.textTitle(from),
+      noticeText(text),
+      copy: s.copy,
+      hidden: s.tapToOpen,
+    );
     final clicked = await _inApp.showText(from: from, text: text, s: s);
     if (noticed) _cancelNotice('text');
     return clicked;

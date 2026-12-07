@@ -215,6 +215,37 @@ its id, its name and its `code` tag, without a token; an older one says
   (`auto_time 1`, the Mac's time, `adb unroot`).
 - **`run-as` does not work on a release build** ("package not
   debuggable"): its private files cannot be looked at.
+- **Android shows what a notification says on the lock screen, by
+  default** (seen on Android 15: "show sensitive content when locked"
+  is on). `VISIBILITY_PRIVATE` with a public version hides the words
+  only on a phone whose user turned that off. An app that must not
+  show words on a locked phone has to leave them out itself: ask
+  `KeyguardManager.isKeyguardLocked` and `PowerManager.isInteractive`
+  when it posts, and post again (with `setOnlyAlertOnce`, or it rings
+  twice) when the screen goes off and when the phone is unlocked.
+- **"The user unlocked the phone" (`ACTION_USER_PRESENT`) does not reach
+  a receiver registered as not exported.** It is sent by Android's lock
+  screen, which is another app to Android; `SCREEN_ON` and `SCREEN_OFF`
+  come from the system itself and do arrive, which makes it look as if
+  the receiver worked. Register it exported: all three are words only
+  Android may say, so nothing else can reach it. Found with one log
+  line that printed each word as it arrived.
+- **A button of a notification that sends a broadcast works on the lock
+  screen without unlocking,** and from an app that has no screen. It
+  cannot open a screen (Android 12 and later refuse that from a
+  receiver), which is right for a button that must leave the user where
+  they are.
+- **An app without a screen may write the clipboard, not read it.**
+  `ClipboardManager.setPrimaryClip` from the application's context
+  worked with the app swiped out of the recent apps (Android 15).
+  Android 13 and later show their own note of what was copied; not on
+  the lock screen.
+- **Flutter's own clipboard needs the screen.** `Clipboard.setData` is
+  answered by the part of Flutter that belongs to the activity. With no
+  activity (the engine kept by a service) Flutter's Android code
+  returns without answering, so the Dart call never ends: read in the
+  compiled class (`javap -c` on `PlatformChannel$1`: "handler is null →
+  return"), not tried. Copy through the app's own channel instead.
 
 ## iPhone and iPad
 
@@ -745,6 +776,17 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **Ed25519 in plain Dart:** the package `cryptography`, class
   `DartEd25519` (`package:cryptography/dart.dart`). `verify` throws on a
   key or signature of the wrong length: check the lengths first.
+- **A widget test that awaits an answer that never comes does not fail:
+  it hangs,** for many minutes, and `--timeout` does not end it. So a
+  test written before the code (where the answer cannot come yet) must
+  not `await` the future it is about. Collect instead:
+  `unawaited(future.then(got.add))`, pump, then `expect(got, [...])`
+  (`answers` in `phone_shell_test.dart`). The run then fails in
+  seconds. A hung run leaves `flutter_tester` processes behind: end
+  them before the next run.
+- **Cut a text for showing between whole signs:**
+  `text.characters.take(n).string` (`characters` comes with Flutter).
+  Cutting a `String` by index can halve a flag or a family.
 
 ## Shell and tools
 
@@ -884,6 +926,32 @@ from recents; never opened after an update; after a reboot; forced Doze
 (`adb shell dumpsys battery unplug`, screen off,
 `adb shell dumpsys deviceidle force-idle`; undo with
 `adb shell dumpsys battery reset`).
+
+### Try a notification's button in the emulator
+
+Done so on 2026-12-07 for **Copy** on a text's notification. The app in
+the emulator with the sample code, `adb forward tcp:<local> tcp:8765`,
+and a sender played from the terminal ("Play the sender from the
+terminal"; for a text: one file, `kind: OfferKind.text`).
+
+- **Another app in front:** `adb shell am start -a
+  android.settings.SETTINGS`. Its search field is also where to paste.
+- **See the notification:** a picture within a few seconds of sending
+  shows the banner; `adb shell cmd statusbar expand-notifications`
+  opens the shade (`… collapse` closes it). Find the button in the
+  picture and tap it with `adb shell input tap X Y`.
+- **Is it on the clipboard?** Tap a text field, `adb shell input
+  keyevent 279` (paste), take a picture. An old clipboard pastes too:
+  send a text that differs each time.
+- **Did the app come to the screen?** `adb shell dumpsys activity
+  activities | grep topResumedActivity` names the app in front.
+- **No screen:** `adb shell input keyevent 187` (recent apps), swipe
+  the app's card up; `dumpsys activity activities` then has no
+  `MainActivity` of the app while `pidof` still finds its process.
+- **A locked phone:** `adb shell locksettings set-pin 1234`, then
+  `input keyevent 223` (screen off) and `224` (on, at the lock screen).
+  Unlock: `input keyevent 82`, `input text 1234`, `input keyevent 66`.
+  Afterwards `locksettings clear --old 1234`.
 
 ### Try the updater without publishing
 

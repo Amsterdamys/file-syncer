@@ -25,7 +25,7 @@
     return c.state.phoneModel ??= {
       name: 'Pixel 8', code: '483920', ask: false, background: true,
       draft: '', digits: '', editor: '', language: 'system', base: 'home', kind: 'text',
-      files: [], sentCount: 3, ticket: 0, noRequest: false, recording: 'files', chosen: true
+      files: [], sentCount: 3, ticket: 0, noRequest: false, noText: false, recording: 'files', chosen: true
     };
   }
 
@@ -225,11 +225,16 @@
     const line = (act, copy) => `<button type="button" data-act="${act}" class="ph-notice-body">${copy}</button>`;
     const notice = (content, actions = '') => `<div class="ph-notice"><span class="ph-n-icon">${c.mark(15)}</span><div><small>File Syncer</small>${content}${actions}</div></div>`;
     const askActions = `<div class="ph-n-actions">${button(c, 'notice-decline', t('Decline', 'Отклонить', 'Odbij'), 'quiet')}${button(c, 'notice-save', t('Save', 'Сохранить', 'Sačuvaj'), 'quiet')}</div>`;
+    // A text's notice shows the beginning of the text and Copy, which copies
+    // it without opening the app. (On a locked phone the app shows
+    // "Tap to open" in place of the words.)
+    const copyAction = `<div class="ph-n-actions">${button(c, 'notice-copy', t('Copy', 'Копировать', 'Kopiraj'), 'quiet')}</div>`;
+    const words = t('Meet by the station entrance at 10:30. I’ll bring the map.', 'Встречаемся у входа на вокзал в 10:30. Я возьму карту.', 'Vidimo se kod ulaza u stanicu u 10:30. Poneću mapu.');
     return `<main class="ph-shade"><div class="ph-shade-head"><strong>9:41</strong><span>${t('Tuesday', 'Вторник', 'Utorak')}</span></div>
       <div class="ph-quick" aria-hidden="true"><div>${c.icon('wifi', 17)} Wi-Fi</div><div>${c.icon('bell', 17)} ${t('Sound', 'Звук', 'Zvuk')}</div></div>
       <h2>${t('Notifications', 'Уведомления', 'Obaveštenja')}</h2>
       ${p.noRequest ? '' : notice(line('ask', t('MacBook Pro wants to send 3 files (2.4 MB).', 'MacBook Pro хочет отправить 3 файла (2,4 МБ).', 'MacBook Pro želi da pošalje 3 fajla (2,4 MB).')), askActions)}
-      ${notice(line('received-text', t('Text from MacBook Pro', 'Текст с MacBook Pro', 'Tekst sa uređaja MacBook Pro')))}
+      ${p.noText ? '' : notice(line('received-text', `<strong>${t('Text from MacBook Pro', 'Текст с MacBook Pro', 'Tekst sa uređaja MacBook Pro')}</strong><span class="ph-n-words">${words}</span>`), copyAction)}
       ${notice(line('notice-files', t('3 files received from MacBook Pro', 'Получено 3 файла с MacBook Pro', 'Primljena 3 fajla sa uređaja MacBook Pro')))}
       ${p.background ? `<h3>${t('Silent', 'Без звука', 'Tiho')}</h3>` + notice(line('home', t('Ready to receive files', 'Готов принимать файлы', 'Spreman za prijem fajlova'))) : ''}</main>`;
   }
@@ -340,6 +345,7 @@
       case 'copy-text': case 'save-text': case 'close-text': p.recording = 'text'; c.go('received'); break;
       case 'notice-files': p.recording = 'files'; c.go('received'); break;
       case 'notice-save': case 'notice-decline': p.noRequest = true; c.refresh(); break;
+      case 'notice-copy': p.noText = true; p.recording = 'text'; c.refresh(); break;
       case 'name': p.nameDraft = p.name; open(action); break;
       case 'name-input': p.nameDraft = el.value; localButton(el, 'save-name').disabled = !el.value.trim(); break;
       case 'save-name': if (p.nameDraft?.trim()) { p.name = p.nameDraft.trim().slice(0, 30); c.go('settings'); } break;

@@ -1068,6 +1068,66 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
+## Copy on a text's notification: built, seen in the emulator only
+
+Built on 2026-12-07 at the owner's wish (`docs/decisions.md`, "Owner's
+rule (2026-12-07): a text can be copied from its notification"). Not
+published and not on any real device yet: the owner tests a version on
+their phones first. A test version for that is built (1.3.9, build 4:
+below the next release, with the real keys).
+
+**Seen, in the emulator (Android 15), with the test version and texts
+sent from the terminal under the sample code:**
+
+- Android's Settings in front, File Syncer behind: the banner says
+  "Text from MacBook Pro", the beginning of the text, and **Copy**.
+  After **Copy** the notification was gone, Settings was still the app
+  in front, and a paste into its search field gave the text.
+- A text of 2,009 characters on 32 lines: the opened notification
+  showed its first lines and "…"; the paste gave all of it, to the last
+  word.
+- File Syncer swiped out of the recent apps (no screen, its process
+  alive): the same, and the paste gave the text.
+- A tap on the notification itself opened File Syncer at the box with
+  the text; **Copy** in the box copied it (now by Android's own
+  clipboard). After **Copy** on a notification, the app opened later
+  had no box left and its status line named the text.
+- Locked, with a PIN: the lock screen said "Text from MacBook Pro · Tap
+  to open", also when opened, with **Copy**. **Copy** there took the
+  notification away and showed nothing of the text; after unlocking,
+  the paste gave it. Unlocked without copying: the notification now had
+  the words. Locked again: "Tap to open" again.
+- A file sent the same way still made its own notification.
+
+**Not seen by anybody:**
+
+- **Any real phone.** In particular the owner's Xiaomi (Android 13) and
+  HONOR: whether their systems let an app without a screen write the
+  clipboard, whether their lock screens show the notification as
+  Android's does, and whether the unlocking is heard there. A HONOR
+  freezes the app off screen (below): a text then does not arrive until
+  the app is opened, and this button changes nothing about that.
+- Android older than 15. On 12 and older Android shows no note of its
+  own that something was copied: the notification going away is the
+  only sign.
+- The banner's own **Copy** tapped within its few seconds: the tap was
+  always made in the opened shade or on the lock screen.
+- Russian and Serbian on the notification (the words are the existing
+  "Копировать" / "Kopiraj"; the layout is Android's).
+- A text that arrives while a question ("Ask me first") is open, on a
+  device: tests only.
+
+**Known to be imperfect:**
+
+- If Android kills the app's process while the notification is up, the
+  notification stays as it was: **Copy** then only takes it away (the
+  text is gone with the process, as its box is), and a notification
+  that showed the words keeps them on a phone that is locked later.
+- The picture `designs/redesign/screens/phone-10-notifications.png`
+  shows the notification from before. The editable preview
+  (`designs/redesign/phone.js`) is changed; exporting pictures needs
+  `playwright`, which this Mac does not have.
+
 ## Asked of the owner, not answered yet
 
 - **Whether the app's own texts should say "network" where they say
