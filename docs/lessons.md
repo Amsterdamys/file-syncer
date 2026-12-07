@@ -358,6 +358,31 @@ account and key stay out of this repository.
   as a scheduled task in the owner's session. The program's place does
   not change, so the firewall's Allow rules still fit and Windows does
   not ask again.
+- **A window started minimised is first shown when Flutter has drawn
+  its first frame** (`SetNextFrameCallback` in `flutter_window.cpp`,
+  with the show command `main.cpp` chose). Whatever asks for the window
+  before that (`BringForward`) is undone there: the window appears and
+  is minimised a moment later, with the pop-up or the question inside.
+  `BringForward` therefore also sets the show command back to an
+  ordinary window. Found with the updater on 2026-12-07; it showed only
+  when the pretend server answered at once.
+- **A pretend server on the same computer answers in milliseconds;
+  GitHub takes a second.** Try both. `python3 -m http.server` is the
+  fast one; a few lines around `SimpleHTTPRequestHandler` that sleep
+  before `update.json` are the slow one. What happens at an app's start
+  depends on which of the two it is.
+- **A port of the Mac reaches the laptop without the Mac's address in
+  anything:** `ssh -N -R 8899:127.0.0.1:8899 <laptop>` makes the
+  laptop's own `127.0.0.1:8899` lead to the Mac's. An app in the
+  owner's session there can use it.
+- **`Try` is a word of PowerShell,** in any capitals: a function of that
+  name does not parse ("The Try statement is missing its statement
+  block").
+- **A script that is given another root can be tried apart:**
+  `tool\package_windows.ps1` finds everything from its own place, so a
+  copy in a folder with a made-up `protocol\lib\token.dart` and mark
+  file shows what its key check accepts and refuses, without the real
+  key and, with `-Flutter no-such-flutter`, without building.
 - **A search for the computer by its greeting can take two minutes when
   it is switched on.** `nc … | head -1` has the greeting at once, but
   `nc` stays until the Windows computer hangs up, which it does after its
@@ -898,9 +923,16 @@ the project.
 For a Mac the same with `http://127.0.0.1:8899/releases/` and a copy
 with a temporary home ("Try a Mac build without touching the owner's
 settings"). For Windows, `tool\package_windows.ps1 -TryArgs "<the
-arguments>"` makes the installer in `dist\try`; the laptop reaches the
-Mac's server through `ssh -R 8899:127.0.0.1:8899`. **The Windows part
-was not tried yet** (`docs/open-items.md`).
+arguments>"` makes the installer in `dist\try`, built with
+`http://127.0.0.1:8899/releases/`; the laptop reaches the Mac's server
+through `ssh -N -R 8899:127.0.0.1:8899`. Done so on 2026-12-07: back up
+the laptop's `settings.json` first, install the "old" installer over the
+app inside the signed-in session and start it, also once with
+`--minimized` as at login; afterwards install the published installer
+again (it lies in the laptop's `dist`; compare its SHA-256 with the
+release's `SHA256SUMS.txt`), put the settings file back, start the app,
+and delete `dist\try`. On the laptop's own network the download is over
+before a picture can be taken: the progress bar was not seen there.
 
 A try-out build must never be given to anybody: it trusts a key that
 lies in a temporary folder.

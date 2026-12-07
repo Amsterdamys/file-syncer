@@ -936,21 +936,40 @@ publishing"):
   **Update File Syncer?** with "The download page opens in your
   browser", **Not now** and **Download**; in the settings the row
   "Version 1.2.0 / Update to the latest" and the switch.
+- **Windows 10, the owner's laptop** (two try-out installers made there
+  with `tool\package_windows.ps1 -TryArgs`, the "old" one installed over
+  the owner's app, the Mac's pretend server reached through an SSH
+  tunnel): the pop-up at the app's start; **Not now** closes it;
+  **Update to the latest** in the settings, and **Update** in the
+  pop-up, each downloaded the installer, showed "Installing… File
+  Syncer will restart by itself", and within five to ten seconds the
+  app had ended, was replaced and ran again as 1.3.0 with its window
+  open, the port answering, the settings as before and the download
+  folder gone. Windows asked nothing and warned of nothing. Started
+  with `--minimized`, as at login, the window came up with the pop-up
+  (after a fix, below); the updated app started the same way, with
+  nothing newer to find, stayed minimised. The installer run by hand
+  without `/RELAUNCH=1` did not start the app. The script's key check
+  accepted the laptop's key and, tried with made-up keys in a folder of
+  its own, refused another key, an empty one, a file without one and no
+  file. Afterwards the published 1.2.0 was installed again and the
+  settings file put back, byte for byte.
+
+A fault this found, fixed the same day: started minimised, the app
+asked for its window before Windows had shown it for the first time,
+and that first showing minimised it again with the pop-up inside
+(`docs/lessons.md`, "A Windows build computer"). It showed only when
+the server answered at once.
 
 What nobody has seen:
 
-- **Anything on Windows.** The laptop did not answer on 2026-12-07
-  while this was built. Not seen: the pop-up there, the window brought
-  forward for it, the download, the installer run without its windows
-  by the app itself (`/VERYSILENT … /RELAUNCH=1`), the app ending and
-  starting again as the new version, and what SmartScreen or an
-  antivirus says to an installer that an app starts. The installer's
-  new line (`StartedByTheApp` in `tool/windows/installer.iss`) was never
-  compiled, and `tool\package_windows.ps1` was not run since its key
-  check was repaired and `-TryArgs` was added. **Do this before the
-  first release with the updater** (`docs/lessons.md`, "Try the updater
-  without publishing"), and put the published build back on the laptop
-  afterwards.
+- **On Windows:** the progress bar (eleven megabytes from the same
+  network are there before a picture can be taken); an update that
+  waits for a transfer; a download that fails or is cancelled; the
+  hourly look of an app that runs for days; Windows 11; an antivirus
+  other than this laptop's. And whether the window gets the keyboard
+  when it comes up while the user types elsewhere: by the earlier
+  findings it does not, and its taskbar button flashes.
 - **The Mac's Download button pressed.** The pop-up was seen, not what
   the button does: the copy's window could not be pressed without
   taking the owner's pointer (`docs/lessons.md`, "macOS"). Tests hold
@@ -971,6 +990,13 @@ What nobody has seen:
   only.
 
 Imperfect, and left so:
+
+- **On Windows the last row of the window, "Closing the window keeps
+  the app running" with Quit, is half under the status line** at the
+  window's first size, since **General** has two rows more. The page
+  scrolls, so Quit is one turn of the wheel away. A taller window does
+  not fit a 1080p laptop screen at 125%. Not shown to the owner as a
+  question yet.
 
 - **After an update Android leaves the app closed.** Receiving starts
   again by itself; the screen is opened by the user. The first time they

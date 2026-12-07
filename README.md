@@ -108,7 +108,8 @@ From version 1.3.0 the apps look for a newer version themselves, once a
 day, and ask **Update File Syncer?** when there is one.
 
 - **Windows:** **Update** downloads the new version, installs it and
-  starts File Syncer again. There is nothing else to do.
+  starts File Syncer again. There is nothing else to do. The window
+  comes up for the question by itself, also when it was closed.
 - **Android:** **Update** downloads the new version and hands it to
   Android. The first time, Android says that File Syncer isn't allowed to
   install apps: tap **Settings** there, turn **Allow from this source**

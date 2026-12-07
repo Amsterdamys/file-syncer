@@ -701,9 +701,9 @@ What the design protects against, stated plainly:
   itself. The scripts now read the key whatever lines it stands on and
   refuse a file they can read no key from, and
   `tool/release_key_mark.txt` holds the real mark. Tried on the Mac
-  with the real key, with other keys and with files without one; **the
-  Windows script was changed the same way and not run yet**
-  (`docs/open-items.md`).
+  with the real key, with other keys and with files without one, and
+  the Windows script on the laptop the same way, there with made-up
+  keys in a folder of its own.
 
 ## Windows
 
