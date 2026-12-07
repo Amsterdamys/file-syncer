@@ -394,8 +394,9 @@ Not seen by anyone:
   -r`, over builds that called themselves 1.0.0; each was started
   again from the Mac. The Mac got `tool/install_mac.sh` at the commit
   of the release, not the disk image. The iPad got a build of that
-  commit, over the app; **it was locked, so the app there was not
-  started again** and receives nothing until the owner opens it.
+  commit, over the app. It was locked then, so the app could not be
+  started; once the owner had unlocked it the same day, the app was
+  started from the Mac and runs.
 
 Left for the owner:
 
@@ -734,9 +735,8 @@ iPadOS 18) with the owner's free Apple ID.
 **The app stops opening on 2026-12-09, about 22:23.** A free Apple ID
 gives seven days, counted from the day Apple gave the permission to
 sign, not from each install: the installs of 2026-12-05 (the build with
-the popups) and of 2026-12-07 (version 1.2.0, not started since: the
-iPad was locked) were signed with the permission of 2026-12-02 and did
-not move the day. After that moment it has to be installed again from this
+the popups) and of 2026-12-07 (version 1.2.0) were signed with the
+permission of 2026-12-02 and did not move the day. After that moment it has to be installed again from this
 Mac, over the app, never after an uninstall (`docs/lessons.md`, "Put the
 app on a real iPhone or iPad"); whether Xcode then gets a new seven days
 by itself was not seen yet. Tell the owner before the day comes.
@@ -866,6 +866,9 @@ the phones on the PC. The addresses reach each other.
     in 2.1 seconds: the laptop and the Xiaomi phone, whose screen was
     off. The HONOR phone did not answer: its app was off the screen
     and frozen ("The phone in the background" below).
+  - Later that day, with the iPad unlocked and its app started: asked
+    the same way, four devices answered in 2.1 seconds, one of them
+    the iPad, and the Mac's chosen device among them.
 - **Seen, on the owner's Mac and its real Wi-Fi, with a throwaway test
   (2026-12-07):** the Mac names one home address and 253 to ask. Asking
   all of them on port 8765, 64 at a time, took 2.0 seconds. With only
