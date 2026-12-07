@@ -7,14 +7,21 @@ people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
 ## What is published
 
 A version is a release on the repository's GitHub Releases page with
-four files:
+six files:
 
 | File | For | Made by | On |
 |---|---|---|---|
 | `FileSyncer-windows-setup.exe` | Windows 10 and 11, 64-bit | `tool\package_windows.ps1` | a Windows PC |
 | `FileSyncer-macos.dmg` | macOS 12 or newer, both kinds of Mac | `tool/package_mac.sh` | a Mac |
 | `FileSyncer-android.apk` | Android 7 or newer | `tool/package_android.sh` | a Mac |
-| `SHA256SUMS.txt` | checking the three | `shasum -a 256` | a Mac |
+| `SHA256SUMS.txt` | people checking the three | `shasum -a 256` | a Mac |
+| `update.json`, `update.json.sig` | the installed apps: which version this is, its three files with their sizes and sums, and the signature that says so | `tool/make_update_file.sh` | the build Mac, which has the key |
+
+**The last two are how the installed apps learn of the version**
+(`docs/how-it-works.md`, "Updates"). The releases up to 1.2.0 have
+none, and their apps look for none; the first release that has them is
+the first whose apps look for them. Without them in a release, no app
+is told of it, and nothing says so.
 
 **The iPhone and iPad app is not published.** iOS installs an app only
 from the App Store, from TestFlight or from Xcode, each with Apple's
@@ -29,7 +36,8 @@ must not change once a device has the app.
 
 The file names carry no version on purpose: the README links to
 `releases/latest/download/<name>`, and those links then give the newest
-version for ever.
+version for ever. The installed apps ask the same address for
+`update.json`.
 
 ## What must never change
 
@@ -42,8 +50,11 @@ version. None of them is in git.
   the build Mac and on the Windows build laptop. `tool/release_key_mark.txt`
   holds a mark of it (the first twelve letters of its SHA-256, which say
   nothing about the key), and the three packaging scripts refuse to build
-  with any other key. **If the file is lost, no later version can talk to
-  the installed ones.**
+  with any other key (they do since 2026-12-07; before, the check passed
+  whatever the key: `docs/decisions.md`, "Public downloads"). The app
+  knows the same mark (`kPublishedMark` in `app/lib/src/version.dart`):
+  only an app with this key looks for updates. **If the file is lost, no
+  later version can talk to the installed ones.**
 - **The key that signs the Android app.** Android updates an installed
   app only with a file signed by the same key. It is the build Mac's
   debug key, as the owner chose, so that the phones that already had the
@@ -62,17 +73,33 @@ version. None of them is in git.
   is the secret. `tool/package_android.sh` refuses to build without
   `key.properties`. **If the key file is lost, everybody must uninstall
   the app once and set their phone up again.**
+- **The key that signs updates,**
+  `~/.config/file-syncer/update-signing.key` on the build Mac, made on
+  2026-12-07 with `dart run tool/update_file.dart key` (in `app/`). Its
+  public half is built into every app from the first version with the
+  updater on (`kUpdateKey` in `app/lib/src/update_info.dart`), and an
+  app installs only what is signed with it. `tool/make_update_file.sh`
+  writes nothing with any other key, and the tool never makes a second
+  key over the first. **If the file is lost, the installed apps can
+  never be told of a later version:** everybody updates by hand once, to
+  a version that trusts a new key. **If somebody else gets it,** and can
+  also change what the apps download, they can make every app install
+  what they like: it is never printed, never copied into the repository
+  and never sent anywhere.
 - **The identifiers** of rule 4 in `AGENTS.md`, and the installer's
   `AppId` in `tool/windows/installer.iss`: by it Windows knows that a
   later version is the same program.
 
-The owner keeps a copy of the two key files somewhere safe.
+The owner keeps a copy of the three key files somewhere safe.
 
 ## Steps
 
-1. Set the version in `app/pubspec.yaml` (`version: 1.2.3+4`). The number
-   after the `+` must grow with every release: Android installs a file
-   only over one with a smaller number.
+1. Set the version in `app/pubspec.yaml` (`version: 1.2.3+4`) and the
+   same two values in `app/lib/src/version.dart` (a test holds them
+   equal). The number after the `+` must grow with every release:
+   Android installs a file only over one with a smaller number, and an
+   installed app takes a version for newer only when that number is
+   higher than its own.
 2. Run the three test suites and the analyzers (`AGENTS.md`). Commit.
 3. On the Mac:
 
@@ -96,7 +123,12 @@ The owner keeps a copy of the two key files somewhere safe.
      FileSyncer-windows-setup.exe > SHA256SUMS.txt
    ```
 
-6. Check the three files before anybody gets them (done so for 1.1.0):
+6. On the Mac: `tool/make_update_file.sh`. It writes
+   `dist/update.json` and `dist/update.json.sig` from the three files
+   and the version in the pubspec. Look into `update.json`: the version,
+   and the three sums are those of `SHA256SUMS.txt`. A file changed
+   after this step makes every app refuse the update: run it again.
+7. Check the three files before anybody gets them (done so for 1.1.0):
 
    - **Android:** `apksigner verify --print-certs` names the same
      certificate as for the file of the version before, and `aapt2 dump
@@ -113,25 +145,36 @@ The owner keeps a copy of the two key files somewhere safe.
      signed-in session, over an installed copy (`docs/lessons.md`, "An
      installer started over SSH cannot ask the app to quit"), then look
      at the app's window.
+   - **Updating,** from the version before to this one, with the real
+     files and a try-out key (`docs/lessons.md`, "Try the updater
+     without publishing"): what is published now installs itself.
 
-7. Push the commit and a tag `v1.2.3` on it, then make the release,
+8. Push the commit and a tag `v1.2.3` on it, then make the release,
    signed in to `gh` as the repository's owner (a computer can hold
    several GitHub sign-ins; `gh api user -q .login` says which one is
-   in use):
+   in use). The tag must be `v` and the version, exactly: the apps
+   fetch their file from `releases/download/v1.2.3/`.
 
    ```sh
    gh release create v1.2.3 dist/FileSyncer-windows-setup.exe \
      dist/FileSyncer-macos.dmg dist/FileSyncer-android.apk \
-     dist/SHA256SUMS.txt --verify-tag --title "File Syncer 1.2.3" \
-     --notes-file <notes>
+     dist/SHA256SUMS.txt dist/update.json dist/update.json.sig \
+     --verify-tag --title "File Syncer 1.2.3" --notes-file <notes>
    ```
 
    The notes say what is new, in the words of the README, and what a
    device with the version before does with a new one. They are the only
    list of changes there is.
 
-8. Check that the README's three links download the new files and that
-   their checksums are the ones in `SHA256SUMS.txt`.
+9. Check that the README's three links download the new files and that
+   their checksums are the ones in `SHA256SUMS.txt`, and that
+   `releases/latest/download/update.json` is the file from `dist/`. Then
+   open an installed app of the version before: it should offer the new
+   one (**Update to the latest** in its settings asks at once). From
+   this moment every installed app does, within a day.
+
+A release marked as a pre-release, or a draft, is not "latest": no app
+is told of it.
 
 A change to what travels between devices (rule 5) now reaches strangers:
 say in the release notes that all devices must be updated together.
@@ -153,10 +196,17 @@ each system warns once. The README says what to click.
 - **Android:** "install unknown apps" for the browser or the file app,
   and a warning from Play Protect.
 
+Later versions come to them by themselves (README, "Updating"): on
+Windows with one click, on Android with Android's own question (the
+first time also "install unknown apps" for File Syncer itself), on a Mac
+as a pop-up that opens the download page.
+
 ## Not there yet
 
 - **No automatic builds on GitHub.** A workflow that builds the three
   files on every version tag would need the built-in key and the Android
-  signing key stored with GitHub. Not asked of the owner yet.
+  signing key stored with GitHub. Not asked of the owner yet. The key
+  that signs updates stays on the Mac in any case: the owner decided so
+  on 2026-12-07.
 - What was and was not seen of the published files is in
   `docs/open-items.md`, "The downloads".

@@ -181,6 +181,35 @@ busy. Try again in a moment.", "Other devices can't find this Mac. Allow
 File Syncer under System Settings › Privacy & Security › Local Network."
 The full list is in the project's main `README.md`.
 
+**The update (added in the app on 2026-12-07, after this design; not
+published yet).** Built with the design's own pop-up (`Panel`) and its
+buttons, on Android, Windows and the Mac. An iPhone or iPad has none of
+it.
+
+- *The question.* The download sign, a small line with the new version
+  ("Version 1.3.0"), headline "Update File Syncer?", under it "Version
+  1.3.0 is available. You have 1.2.0." Buttons: **Update** (the main
+  one, with the download sign) and **Not now**. On a Mac the main button
+  is **Download**, with a small grey line above the buttons: "The
+  download page opens in your browser."
+- *The update under way.* The same pop-up with the headline "Updating
+  File Syncer": a thin bar in the accent colour and under it "77% ·
+  41.7 MB of 53.7 MB", with **Cancel**; while files are being sent or
+  received, a sentence that the update waits for them, with **Cancel**;
+  then a sentence about what the system does next, with **Close**; a
+  failure in the colour of a problem, with **Close**.
+- *The settings.* On the phone a group **Updates** at the foot of the
+  page: a row with the small label "Version 1.2.0", the words **Update
+  to the latest** and the download sign, and a switch **Check for
+  updates automatically**. In a computer's window two rows in
+  **General**: "Version 1.2.0" with the link **Update to the latest**,
+  and the same switch. After a tap the row's words say how it went:
+  "Checking…", "You have the latest version", "Can't check right now".
+
+The editable preview and its exported screens show none of this, and
+the owner approved it in words. Real screens of 2026-12-07 from the
+Android emulator and a Mac window exist only with the report.
+
 ## What a redesign has to keep in mind
 
 - **Three languages** (English, Russian, Serbian), chosen by the system or

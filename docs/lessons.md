@@ -105,6 +105,19 @@ its id, its name and its `code` tag, without a token; an older one says
 - **Light-mode screenshots on a Mac in dark mode** need both launch
   arguments: `-AppleInterfaceStyle Light -NSRequiresAquaSystemAppearance YES`.
 
+- **A Flutter app's window cannot be read or pressed from a script on
+  this Mac.** To the accessibility interface the window is the title
+  bar's three buttons and one empty group, also after
+  `AXEnhancedUserInterface` is set on the app, which is how a screen
+  reader asks. A click handed to the app alone (`CGEvent.postToPid`,
+  which leaves the pointer where it is) is ignored. What is left is a
+  real click, which takes the owner's pointer and keyboard: not done.
+  A picture of the window works (`screencapture -l`).
+- **Reading an app through the accessibility interface, start at its
+  windows** (`kAXWindowsAttribute`), not at the app: the app's first
+  child is the menu bar, and the Apple menu in it lists the user's
+  recent documents and apps. Keep such output out of documents.
+
 ## Android
 
 - **`flutter install` uninstalls first** and wipes the app's data. Always
@@ -173,6 +186,35 @@ its id, its name and its `code` tag, without a token; an older one says
   few seconds.
 - **`adb` may not be on the PATH.** It is in the Android SDK:
   `~/Library/Android/sdk/platform-tools/adb` on a Mac.
+- **An app that installs its own update goes through three of Android's
+  screens the first time** (seen on Android 15, emulator; `Update.kt`
+  uses a `PackageInstaller` session). A dialog: "your phone currently
+  isn't allowed to install unknown apps from this source", with
+  **Settings**. Then the page "Install unknown apps" with one switch.
+  The moment the switch is turned on, Android itself comes with "Do you
+  want to update this app?" over that page: no Back is needed, and a
+  Back there, like a tap beside the dialog, counts as no. After
+  **Update** the app is replaced and the user is left on that settings
+  page.
+- **Once that switch is on, Android 15 updates the app without any
+  question** when the session asks for it (`setRequireUserAction` with
+  `USER_ACTION_NOT_REQUIRED` and the permission
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`): the app just closes. Android
+  promises this to no app; expect the question.
+- **Android ends the app when it replaces it,** whichever way. The
+  broadcast `MY_PACKAGE_REPLACED` then starts the app's process again
+  and with it the service that receives (`BootReceiver`); the screen
+  stays closed until the user opens it.
+- **A no to Android's install question comes back as
+  `STATUS_FAILURE_ABORTED`** to the session's `PendingIntent`. That
+  intent must be mutable (Android fills in how it went) and name the
+  receiver's class.
+- **An emulator's clock can be moved** to see what an app does a day
+  later: `adb root`, `adb shell settings put global auto_time 0`,
+  `adb shell date MMDDhhmmYYYY.SS`. Put it back afterwards
+  (`auto_time 1`, the Mac's time, `adb unroot`).
+- **`run-as` does not work on a release build** ("package not
+  debuggable"): its private files cannot be looked at.
 
 ## iPhone and iPad
 
@@ -470,6 +512,20 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **A disk image without extra tools:** a folder with the app and a link
   to `/Applications`, then `hdiutil create -srcfolder`. `ls | grep -c
   "File Syncer.app"` also counts the `.dSYM` folder beside it.
+- **A check that compares two things read the same wrong way always
+  passes.** The release scripts read the built-in key with a pattern
+  that wanted name and value on one line; `dart format` had moved the
+  value to the next. They read nothing, and the mark they compared with
+  had been made the same way: the mark of nothing (`e3b0c44298fc`, the
+  start of the SHA-256 of an empty text, worth knowing by sight). When
+  you write such a check, try it once with a wrong value and see it
+  refuse; and make it refuse when it can read nothing.
+- **`dart format` reflows `protocol/lib/token.dart`** like any other
+  file. Nothing that reads it may count on its lines.
+- **Since the apps update themselves, a bad release reaches everybody
+  by itself.** Try the installer and the app by hand before publishing,
+  as before, and try the updating too ("Try the updater without
+  publishing").
 
 ## Flutter and Dart
 
@@ -638,6 +694,28 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   does not. For a label of a part that is only a sign, wrap it in
   `Semantics(container: true, label: …)`, and in the test hold
   `tester.ensureSemantics()` and dispose it inside the test body.
+- **A record with a list inside is not equal to another with an equal
+  list:** `expect(calls, [('open', ['x'])])` fails, printing the same
+  thing twice. Compare the fields.
+- **`TestWidgetsFlutterBinding.ensureInitialized()` anywhere in a test
+  file takes the real network from every test of that file,** also from
+  plain `test()`s in other groups: every request then answers 400. Keep
+  tests that need a real server on `127.0.0.1` in a file without it
+  (`update_install_test.dart` and `update_install_android_test.dart`
+  are two files for that reason).
+- **A test server does not notice that the client hung up:** adding to
+  an `HttpResponse` whose client is gone neither fails nor waits. To
+  prove that a client stops reading, let the server go on for as long
+  as the test runs: only a client that stops by itself comes back.
+- **A server closed in a test has no port any more**
+  (`server.port` throws). Take its address when it starts.
+- **A plain Dart script inside the Flutter app runs with `dart run`**
+  (`cd app && dart run tool/update_file.dart …`) as long as it imports
+  nothing of Flutter: so the code it shares with the app must not
+  either (`update_info.dart`).
+- **Ed25519 in plain Dart:** the package `cryptography`, class
+  `DartEd25519` (`package:cryptography/dart.dart`). `verify` throws on a
+  key or signature of the wrong length: check the lengths first.
 
 ## Shell and tools
 
@@ -742,7 +820,8 @@ temporary home first, with the sample values: `id` (sixteen hex digits),
 true, `showOnReceive` false. A picture of its window: the window's
 number from `CGWindowListCopyWindowInfo` for the copy's process (a few
 lines of Swift), then `screencapture -l <number> -o -x <file>`. Files
-are sent to it by a played sender; clicking in its window was not tried.
+are sent to it by a played sender; its window cannot be pressed from a
+script ("macOS" above).
 
 ### Try the phone app without the real phone
 
@@ -776,6 +855,55 @@ from recents; never opened after an update; after a reboot; forced Doze
 (`adb shell dumpsys battery unplug`, screen off,
 `adb shell dumpsys deviceidle force-idle`; undo with
 `adb shell dumpsys battery reset`).
+
+### Try the updater without publishing
+
+The updater looks at GitHub and trusts one key, so a real update can
+only be seen after a release. To see everything else, play GitHub on the
+Mac and give two builds other values (`docs/how-it-works.md`, "Updates").
+Done so on 2026-12-07 for Android. Everything lives in a folder outside
+the project.
+
+1. **A try-out key,** never the real one:
+   `cd app && dart run tool/update_file.dart key --key=<folder>/try.key`
+   prints its public half.
+2. **Two builds** that look at the Mac and trust that key. The "old" one
+   is the app as it is; the "new" one says it is a later version:
+
+   ```sh
+   common="--dart-define=FS_UPDATE_FROM=http://10.0.2.2:8899/releases/ --dart-define=FS_UPDATE_KEY=<public half>"
+   flutter build apk --release $common                      # the old one
+   flutter build apk --release $common --build-name=1.3.0 --build-number=4 \
+     --dart-define=FS_VERSION=1.3.0 --dart-define=FS_BUILD=4   # the new one
+   ```
+
+   `10.0.2.2` is the Mac as the emulator sees it. Copy each file away
+   before the next build: both are written to the same place.
+3. **What GitHub would serve,** as files:
+   `<folder>/site/releases/download/v1.3.0/FileSyncer-android.apk` (the
+   new one) and, made by the tool from a folder that holds the three
+   release files (the other two may be any small files),
+   `site/releases/latest/download/update.json` and `update.json.sig`:
+   `dart run tool/update_file.dart sign <dist> --key=<folder>/try.key --trust=<public half> --version=1.3.0+4`.
+4. **Serve it:**
+   `python3 -m http.server 8899 --bind 127.0.0.1 --directory <folder>/site`.
+   Its log shows what the app asked for.
+5. **In the emulator** install the old one (`adb install -r`), allow
+   all-files access, open it. To look at the first time again, take the
+   switch back: `adb shell appops set dev.screensync.screensync
+   REQUEST_INSTALL_PACKAGES default`. Android's own dialogs are found in
+   a picture; tap only what a picture showed (a blind Back cancelled the
+   update twice).
+
+For a Mac the same with `http://127.0.0.1:8899/releases/` and a copy
+with a temporary home ("Try a Mac build without touching the owner's
+settings"). For Windows, `tool\package_windows.ps1 -TryArgs "<the
+arguments>"` makes the installer in `dist\try`; the laptop reaches the
+Mac's server through `ssh -R 8899:127.0.0.1:8899`. **The Windows part
+was not tried yet** (`docs/open-items.md`).
+
+A try-out build must never be given to anybody: it trusts a key that
+lies in a temporary folder.
 
 ### Try the iPhone and iPad app in the simulator
 

@@ -597,10 +597,13 @@ closes it until the next check finds the version again. **Update**:
    started apart from the app (`installOnWindows`) with
    `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RELAUNCH=1`; it asks
    the app to quit, replaces it and starts it again. **Android:**
-   `Update.kt` gives it to Android's installer, which asks the user (the
-   first time also for the switch that lets the app install apps) and
-   closes the app while it replaces it; `BootReceiver` starts the
-   receiving again afterwards, the screen is opened by the user. If the
+   `Update.kt` gives it to Android's installer in a session that asks
+   for no question (`setRequireUserAction`, Android 12 and newer). The
+   first time Android still asks twice: for the switch that lets the app
+   install apps, then whether to update. With the switch on it may
+   install without asking (seen on Android 15). Either way it closes the
+   app while it replaces it; `BootReceiver` starts the receiving again
+   afterwards, the screen is opened by the user. If the
    user says no there, or Android cannot install it, Dart hears
    `updateEnded`. **Mac:** nothing is fetched; the page of the newest
    release is opened in the browser (`openOnMac`).

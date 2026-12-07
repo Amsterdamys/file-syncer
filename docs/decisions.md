@@ -536,6 +536,18 @@ What the design protects against, stated plainly:
   token. The difference to the announcement: it is answered to whoever
   reaches the port, also from beyond the local network if a router lets
   them in.
+- **The app talks to the internet for one thing: to look for a newer
+  version of itself** (since 2026-12-07, by the owner's decision;
+  "Public downloads"). It asks GitHub, over HTTPS, for one small file
+  and its signature, and on **Yes** for the new version. What protects
+  the user is not GitHub and not HTTPS but the signature: the small file
+  counts only when it is signed with the key whose public half is built
+  into the app, and the downloaded app only with the size and SHA-256
+  that file names. The private half is on the build Mac alone. **Who has
+  that file can make every installed app install anything**; it is as
+  precious as the key that signs the Android app. Not protected against:
+  somebody who can hold back the answer (the app then simply does not
+  learn of a new version), and a signed update that is itself bad.
 - **Owner's direction (2026-12-06): the app is to have a security
   focus.** "I would like my app to have security focus"; encryption "is
   a good idea"; sending by a link that a browser opens, as LocalSend has
@@ -628,9 +640,70 @@ What the design protects against, stated plainly:
   internet nothing happens, "as if nothing was checked". The owner
   agreed that the app contacts GitHub for this (it contacted no server
   before) and that every update is signed with a new key kept on the
-  build Mac. The whole of it, with the builder's calls, is in
-  `docs/superpowers/specs/2026-12-07-auto-update-design.md`. **Not built
-  yet** (`docs/open-items.md`).
+  build Mac. The design as agreed is in
+  `docs/superpowers/specs/2026-12-07-auto-update-design.md`; how it was
+  built is in `docs/how-it-works.md`, "Updates". Built that day and
+  **not published** (`docs/open-items.md`). The builder's calls, where
+  the building went beyond or beside the design:
+  - *"Once a day" is twenty hours, not twenty-four,* counted from the
+    last check that got an answer. Somebody who opens the app at about
+    the same time every day would otherwise be asked every other day.
+  - *The buttons say **Update** and **Not now**,* not Yes and No: every
+    other button of the app names what it does. The owner said "yes no"
+    of the behaviour; the words can be changed in `l10n.dart`.
+  - *The settings' button starts the update at once* when there is a
+    newer version, without the pop-up's question: it is called **Update
+    to the latest**, and whoever presses it has said yes.
+  - *When that button gets no answer it says "Can't check right now".*
+    The owner's "nothing, as if nothing was checked" is kept for the
+    check the app makes by itself; a button that does nothing looks
+    broken.
+  - *The app does not come with its question, and does not install,
+    while files are being sent, received or waiting to be sent.*
+    Installing ends the app, and what waits for a device is not kept
+    when the app ends. The update waits and says so.
+  - *Only the published app looks for updates.* An app somebody built
+    themselves carries a key of its own (`isPublishedBuild` in
+    `version.dart`): on Windows the published installer would replace it
+    with an app that cannot talk to its devices, on Android it would be
+    refused every day.
+  - *The big file is fetched from the release that the signed file
+    names* (`releases/download/v1.3.0/…`), not from `latest`: a release
+    published in between cannot get mixed in.
+  - *A file must have exactly the signed size and SHA-256, and the
+    version number must be higher than the app's own.* So nobody who
+    takes over the place the files come from, without the key, can make
+    an app install anything, and an old signed file cannot push an app
+    back to an old version.
+  - *The signature is Ed25519, checked in plain Dart* (the package
+    `cryptography`): the same code on every system, and the same code
+    signs in `app/tool/update_file.dart`. A test holds it to the
+    standard's own example.
+  - *On Android the app asks to update without Android's question*
+    where Android allows that (12 and newer): the owner wanted as little
+    to do as possible after **Yes**. In the emulator Android then
+    installed without asking once the user had let the app install apps.
+    Android checks by itself that the new app is signed like the old.
+  - *The four values that let a build be tried without publishing*
+    (`FS_UPDATE_FROM`, `FS_UPDATE_KEY`, `FS_VERSION`, `FS_BUILD`) are
+    fixed when the app is built and cannot be changed in an app
+    somebody has. The packaging scripts never give them.
+  - *Nothing is sent to GitHub but the request itself,* with Dart's own
+    name as the program asking: no id, no name, no version.
+- **The check of the built-in key in the release scripts never worked
+  until 2026-12-07.** `dart format` had put the key's value on a line
+  of its own in `token.dart`; the scripts looked for it on the line of
+  its name, found nothing, and compared the mark of nothing with a mark
+  file that held the mark of nothing. Every build passed. The three
+  versions published until then did carry the right key (their apps
+  talk to each other). Found while the updater was built, which makes
+  the check matter more: a wrong build would now reach everybody by
+  itself. The scripts now read the key whatever lines it stands on and
+  refuse a file they can read no key from, and
+  `tool/release_key_mark.txt` holds the real mark. Tried on the Mac
+  with the real key, with other keys and with files without one; **the
+  Windows script was changed the same way and not run yet**
+  (`docs/open-items.md`).
 
 ## Windows
 

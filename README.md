@@ -109,11 +109,13 @@ day, and ask **Update File Syncer?** when there is one.
 
 - **Windows:** **Update** downloads the new version, installs it and
   starts File Syncer again. There is nothing else to do.
-- **Android:** **Update** downloads the new version. Then Android asks
-  whether to update the app; tap **Update** there. Android closes the app
-  while it replaces it: open File Syncer again afterwards. The first time,
-  Android also asks to let File Syncer install apps: turn that on and go
-  back.
+- **Android:** **Update** downloads the new version and hands it to
+  Android. The first time, Android says that File Syncer isn't allowed to
+  install apps: tap **Settings** there, turn **Allow from this source**
+  on, and tap **Update** when Android asks. Later Android asks only that
+  last question, or updates without asking. Either way it closes the app
+  while it replaces it: open File Syncer again afterwards. Receiving in
+  the background starts again by itself.
 - **Mac:** **Download** opens the download page. Replace the app in
   Applications with the new one.
 - **iPhone and iPad:** build the new version from the code.
@@ -274,6 +276,10 @@ installed again (it keeps its settings); with a paid Apple developer
 account it lasts a year.
 
 ### Updating your own build
+
+An app you built doesn't look for newer versions and has no **Updates**
+in its settings: what is published carries another key and would not
+talk to your devices.
 
 Run the same commands again. On the phone always use `adb install -r`.
 **Never use `flutter install`, and don't uninstall the app:** both wipe the

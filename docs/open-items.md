@@ -932,8 +932,32 @@ publishing"):
   its code and settings were kept, and receiving ran again without the
   app being opened. **With the switch already on, Android installed the
   next try without any question** and just closed the app.
+- **Mac, a copy with a temporary home:** at its start the pop-up
+  **Update File Syncer?** with "The download page opens in your
+  browser", **Not now** and **Download**; in the settings the row
+  "Version 1.2.0 / Update to the latest" and the switch.
 
 What nobody has seen:
+
+- **Anything on Windows.** The laptop did not answer on 2026-12-07
+  while this was built. Not seen: the pop-up there, the window brought
+  forward for it, the download, the installer run without its windows
+  by the app itself (`/VERYSILENT … /RELAUNCH=1`), the app ending and
+  starting again as the new version, and what SmartScreen or an
+  antivirus says to an installer that an app starts. The installer's
+  new line (`StartedByTheApp` in `tool/windows/installer.iss`) was never
+  compiled, and `tool\package_windows.ps1` was not run since its key
+  check was repaired and `-TryArgs` was added. **Do this before the
+  first release with the updater** (`docs/lessons.md`, "Try the updater
+  without publishing"), and put the published build back on the laptop
+  afterwards.
+- **The Mac's Download button pressed.** The pop-up was seen, not what
+  the button does: the copy's window could not be pressed without
+  taking the owner's pointer (`docs/lessons.md`, "macOS"). Tests hold
+  that the button calls `/usr/bin/open` with the releases page; the app
+  is not sandboxed and starts other programs the same way.
+- **Not now, the settings' button and "the next day" on a Mac:** in
+  tests and on Android only.
 
 - **A real update:** an installed published version finding the next
   published one on GitHub. It can only be seen when the version after

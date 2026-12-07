@@ -1,8 +1,14 @@
 # Updates from inside the app: design
 
-Agreed with the owner on 2026-12-07, in conversation. **Not built yet.**
-This page is what was agreed, the builder's calls, and the order of
-work, written down so that the building can start from it.
+Agreed with the owner on 2026-12-07, in conversation, and **built the
+same day** (not published). This page is what was agreed, the builder's
+calls, and the order of work, as written before the building; it is
+left as it was. Where the building went another way (twenty hours
+instead of twenty-four, the buttons' words, what the settings' button
+does, who looks for updates at all, what Android really asks),
+`docs/decisions.md` ("Public downloads") says so and wins; how it works
+now is in `docs/how-it-works.md` ("Updates"), and what was seen of it
+in `docs/open-items.md`.
 
 ## Why
 

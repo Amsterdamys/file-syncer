@@ -100,6 +100,10 @@ the owner data.
    app, by the owner's choice; it still stays out of git and out of sight,
    and it must never be replaced or lost: a published app built with
    another one cannot talk to the apps people have (`docs/releasing.md`).
+   The key that signs updates
+   (`~/.config/file-syncer/update-signing.key` on the build Mac) is a
+   secret of the same kind: never printed, copied into the repository or
+   replaced. Who has it can make every installed app install anything.
 2. **The repository is public.** Nothing personal goes into commits,
    documents or pictures: no real device names, serial numbers, network
    addresses, home folder paths, email addresses, codes. Screenshots use the
