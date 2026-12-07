@@ -1072,9 +1072,11 @@ Imperfect, and left so:
 
 Built on 2026-12-07 at the owner's wish (`docs/decisions.md`, "Owner's
 rule (2026-12-07): a text can be copied from its notification"). Not
-published and not on any real device yet: the owner tests a version on
-their phones first. A test version for that is built (1.3.9, build 4:
-below the next release, with the real keys).
+published: the owner tests a version on their phones first. A test
+version for that (1.3.9, build 4: below the next release, with the real
+keys) is on the owner's two phones since 2026-12-07, installed over the
+app at their word; both run it (the Xiaomi again only after the app was
+started, the HONOR by itself). Nobody has tried the button on them yet.
 
 **Seen, in the emulator (Android 15), with the test version and texts
 sent from the terminal under the sample code:**
