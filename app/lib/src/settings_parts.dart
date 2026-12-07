@@ -368,7 +368,8 @@ class DeskGroup extends StatelessWidget {
   }
 }
 
-TextStyle _deskLabel(Palette p) =>
+/// How a row of a computer's settings names what it holds.
+TextStyle deskLabel(Palette p) =>
     TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.ink);
 
 /// One row of a [DeskGroup]: what it is on the left, what it holds on the
@@ -392,7 +393,7 @@ class DeskRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final words = Text(label, style: _deskLabel(p));
+    final words = Text(label, style: deskLabel(p));
     final value = DefaultTextStyle.merge(
       style: TextStyle(fontSize: 12.5, color: p.ink),
       textAlign: TextAlign.right,
@@ -660,7 +661,7 @@ class DeskSwitch extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    Expanded(child: Text(label, style: _deskLabel(p))),
+                    Expanded(child: Text(label, style: deskLabel(p))),
                     const SizedBox(width: 12),
                     HotFrame(
                       hovered: false,

@@ -19,6 +19,9 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'update_install.dart';
+import 'updater.dart';
+import 'version.dart';
 import 'vpn.dart';
 import 'widgets.dart';
 
@@ -79,6 +82,7 @@ Future<void> phoneMain() async {
     ),
     hasAccess: () => Permission.manageExternalStorage.isGranted,
     askAccess: () => Permission.manageExternalStorage.request(),
+    updates: true,
   );
 }
 
@@ -120,6 +124,7 @@ Future<void> _run({
   String? apple,
   required Future<bool> Function() hasAccess,
   required Future<void> Function() askAccess,
+  bool updates = false,
 }) async {
   final temp = await getTemporaryDirectory();
   // Copies of picked documents that an earlier run didn't get to delete.
@@ -160,6 +165,19 @@ Future<void> _run({
     tempDir: temp,
     keepAwake: awake.sending,
   );
+  // An Android phone looks for newer versions of the app and installs
+  // them; an iPhone or iPad gets the app from a computer. And only the
+  // published app does: one built with a key of its own is another app.
+  final updater = updates && isPublishedBuild(kToken)
+      ? makeUpdater(
+          app: app,
+          send: send,
+          system: 'android',
+          downloads: Directory('${temp.path}/update'),
+          install: installOnAndroid,
+        )
+      : null;
+  if (shell is PhoneShell) shell.onUpdateEnded = updater?.installEnded;
   runApp(
     PhoneApp(
       app: app,
@@ -167,9 +185,11 @@ Future<void> _run({
       navigator: navigator,
       hasAccess: hasAccess,
       askAccess: askAccess,
+      updater: updater,
     ),
   );
   await app.start();
+  unawaited(updater?.start());
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
   // With one chosen, it is looked for all the same: it may have another
   // address than the last time.
@@ -184,11 +204,15 @@ class PhoneApp extends StatefulWidget {
     required this.navigator,
     required this.hasAccess,
     required this.askAccess,
+    this.updater,
   });
 
   final AppController app;
   final SendController send;
   final GlobalKey<NavigatorState> navigator;
+
+  /// Looks for newer versions of the app, where the app has such a thing.
+  final Updater? updater;
 
   /// Whether the app may read and write the device's files, and the way
   /// to where the user allows it.
@@ -237,6 +261,7 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
       send: widget.send,
       hasAccess: widget.hasAccess,
       askAccess: widget.askAccess,
+      updater: widget.updater,
     ),
   );
 }

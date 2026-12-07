@@ -459,6 +459,46 @@ abstract class Strings {
 
   /// The small heading above the status.
   String get transferStatus;
+
+  // Updates: the rows of the settings, and the pop-up.
+
+  /// "Version 1.2.0".
+  String version(String number);
+
+  /// The heading of the rows on a phone.
+  String get updates;
+
+  /// The button that looks for a newer version now and takes it.
+  String get updateToLatest;
+  String get checkingForUpdate;
+  String get upToDate;
+  String get cantCheckUpdate;
+
+  /// The switch for the check the app makes by itself, once a day.
+  String get autoUpdate;
+
+  /// The question, and the heading once it was answered with yes.
+  String get updateTitle;
+  String get updatingTitle;
+
+  /// "Version 1.3.0 is available. You have 1.2.0."
+  String updateText(String next, String current);
+
+  /// Where the app can't install by itself (a Mac): what **Yes** does.
+  String get updateOpensPage;
+
+  /// Yes and no; on a Mac yes is [download].
+  String get updateNow;
+  String get notNow;
+  String get download;
+
+  /// The file is there, and files are still being sent or received.
+  String get updateWaiting;
+
+  /// The file was handed to the system: a PC restarts the app by itself;
+  /// Android may ask the user first, and closes the app either way.
+  String get updateInstalling;
+  String get updateFailed;
 }
 
 class _En extends Strings {
@@ -854,6 +894,45 @@ class _En extends Strings {
   String get done => 'Done';
   @override
   String get transferStatus => 'Transfer status';
+  @override
+  String version(String number) => 'Version $number';
+  @override
+  String get updates => 'Updates';
+  @override
+  String get updateToLatest => 'Update to the latest';
+  @override
+  String get checkingForUpdate => 'Checking…';
+  @override
+  String get upToDate => 'You have the latest version';
+  @override
+  String get cantCheckUpdate => 'Can’t check right now';
+  @override
+  String get autoUpdate => 'Check for updates automatically';
+  @override
+  String get updateTitle => 'Update File Syncer?';
+  @override
+  String get updatingTitle => 'Updating File Syncer';
+  @override
+  String updateText(String next, String current) =>
+      'Version $next is available. You have $current.';
+  @override
+  String get updateOpensPage => 'The download page opens in your browser.';
+  @override
+  String get updateNow => 'Update';
+  @override
+  String get notNow => 'Not now';
+  @override
+  String get download => 'Download';
+  @override
+  String get updateWaiting => 'Waiting for the transfer to finish…';
+  @override
+  String get updateInstalling => windows
+      ? 'Installing… File Syncer will restart by itself.'
+      : 'If Android asks, confirm the update. File Syncer closes while it '
+            'is updated: open it again afterwards.';
+  @override
+  String get updateFailed =>
+      'The update didn’t work. File Syncer will offer it again tomorrow.';
 }
 
 class _Ru extends Strings {
@@ -1264,6 +1343,45 @@ class _Ru extends Strings {
   String get done => 'Готово';
   @override
   String get transferStatus => 'Статус передачи';
+  @override
+  String version(String number) => 'Версия $number';
+  @override
+  String get updates => 'Обновления';
+  @override
+  String get updateToLatest => 'Обновить до последней версии';
+  @override
+  String get checkingForUpdate => 'Проверка…';
+  @override
+  String get upToDate => 'У вас последняя версия';
+  @override
+  String get cantCheckUpdate => 'Сейчас проверить не удаётся';
+  @override
+  String get autoUpdate => 'Проверять обновления автоматически';
+  @override
+  String get updateTitle => 'Обновить File Syncer?';
+  @override
+  String get updatingTitle => 'Обновление File Syncer';
+  @override
+  String updateText(String next, String current) =>
+      'Доступна версия $next. У вас $current.';
+  @override
+  String get updateOpensPage => 'Страница загрузки откроется в браузере.';
+  @override
+  String get updateNow => 'Обновить';
+  @override
+  String get notNow => 'Не сейчас';
+  @override
+  String get download => 'Скачать';
+  @override
+  String get updateWaiting => 'Ждём окончания передачи…';
+  @override
+  String get updateInstalling => windows
+      ? 'Установка… File Syncer перезапустится сам.'
+      : 'Если Android спросит, подтвердите обновление. File Syncer '
+            'закроется на время обновления: потом откройте его снова.';
+  @override
+  String get updateFailed =>
+      'Обновить не удалось. File Syncer предложит обновление завтра ещё раз.';
 }
 
 class _Sr extends Strings {
@@ -1680,4 +1798,44 @@ class _Sr extends Strings {
   String get done => 'Gotovo';
   @override
   String get transferStatus => 'Status prenosa';
+  @override
+  String version(String number) => 'Verzija $number';
+  @override
+  String get updates => 'Ažuriranja';
+  @override
+  String get updateToLatest => 'Ažuriraj na najnoviju verziju';
+  @override
+  String get checkingForUpdate => 'Provera…';
+  @override
+  String get upToDate => 'Imate najnoviju verziju';
+  @override
+  String get cantCheckUpdate => 'Provera trenutno nije moguća';
+  @override
+  String get autoUpdate => 'Automatski proveravaj ažuriranja';
+  @override
+  String get updateTitle => 'Ažurirati File Syncer?';
+  @override
+  String get updatingTitle => 'Ažuriranje aplikacije File Syncer';
+  @override
+  String updateText(String next, String current) =>
+      'Dostupna je verzija $next. Imate $current.';
+  @override
+  String get updateOpensPage =>
+      'Stranica za preuzimanje otvoriće se u pregledaču.';
+  @override
+  String get updateNow => 'Ažuriraj';
+  @override
+  String get notNow => 'Ne sada';
+  @override
+  String get download => 'Preuzmi';
+  @override
+  String get updateWaiting => 'Čeka se kraj prenosa…';
+  @override
+  String get updateInstalling => windows
+      ? 'Instaliranje… File Syncer će se sam ponovo pokrenuti.'
+      : 'Ako Android pita, potvrdite ažuriranje. File Syncer se zatvara '
+            'dok se ažurira: posle ga ponovo otvorite.';
+  @override
+  String get updateFailed =>
+      'Ažuriranje nije uspelo. File Syncer će ga sutra ponovo ponuditi.';
 }

@@ -16,6 +16,10 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'update_install.dart';
+import 'update_source.dart';
+import 'updater.dart';
+import 'version.dart';
 import 'vpn.dart';
 import 'widgets.dart';
 import 'window.dart';
@@ -92,14 +96,44 @@ Future<void> _macMain() async {
     log: log,
     keepAwake: awake.receiving,
   );
+  final send = _sender(controller, keepAwake: awake.sending);
+  // A Mac is told of a newer version and shown where to download it: an
+  // update the app installed by itself would make macOS ask for its
+  // permissions again every time.
+  final source = UpdateSource();
   await _run(
     DesktopApp(
       app: controller,
-      send: _sender(controller, keepAwake: awake.sending),
+      send: send,
       home: home,
+      updater: !_published
+          ? null
+          : makeUpdater(
+              app: controller,
+              send: send,
+              system: 'macos',
+              downloads: _downloads(),
+              openPage: () => openOnMac(source.page),
+              tick: _lookEvery,
+              source: source,
+              log: log,
+            ),
     ),
   );
 }
+
+/// Whether this is the published app: only that one looks for newer
+/// versions ([isPublishedBuild]).
+final bool _published = isPublishedBuild(kToken);
+
+/// How often a computer, whose app runs for days, looks whether a check
+/// for a newer version is due.
+const Duration _lookEvery = Duration(hours: 1);
+
+/// Where a computer downloads an update to.
+Directory _downloads() => Directory(
+  '${Directory.systemTemp.path}${Platform.pathSeparator}FileSyncer-update',
+);
 
 /// On Windows the question and a received text are boxes inside the
 /// window, so the shell needs the app's navigator; the window's close
@@ -120,14 +154,30 @@ Future<void> _windowsMain() async {
     log: log,
   );
   window.onQuitAsked = () => quitApp(controller, window);
+  final send = _sender(controller);
   await _run(
     DesktopApp(
       app: controller,
-      send: _sender(controller),
+      send: send,
       home: places.home,
       windows: true,
       navigatorKey: navigator,
       onQuit: () => quitApp(controller, window),
+      // A PC updates by itself: the installer asks the app to quit,
+      // replaces it and starts it again. The window, which may be
+      // closed, is shown for the question.
+      updater: !_published
+          ? null
+          : makeUpdater(
+              app: controller,
+              send: send,
+              system: 'windows',
+              downloads: _downloads(),
+              install: (setup) => installOnWindows(setup, log: log),
+              bringForward: window.show,
+              tick: _lookEvery,
+              log: log,
+            ),
     ),
   );
 }
@@ -167,6 +217,7 @@ Future<void> _run(DesktopApp app) async {
   // With one chosen, it is looked for all the same: it may have another
   // address than the last time.
   unawaited(app.send.search());
+  unawaited(app.updater?.start());
 }
 
 class DesktopApp extends StatelessWidget {
@@ -178,11 +229,15 @@ class DesktopApp extends StatelessWidget {
     this.windows = false,
     this.navigatorKey,
     this.onQuit,
+    this.updater,
   });
 
   final AppController app;
   final SendController send;
   final String home;
+
+  /// Looks for newer versions of the app.
+  final Updater? updater;
 
   /// Whether this is a Windows computer.
   final bool windows;
@@ -204,6 +259,7 @@ class DesktopApp extends StatelessWidget {
       home: home,
       windows: windows,
       onQuit: onQuit,
+      updater: updater,
     ),
   );
 }

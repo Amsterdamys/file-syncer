@@ -1,0 +1,590 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
+import 'package:screensync/src/home_screen.dart';
+import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/update_parts.dart';
+import 'package:screensync/src/updater.dart';
+import 'package:screensync/src/window.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late FakeApp app;
+  late FakeSend send;
+  late FakeUpdater updater;
+
+  setUp(() {
+    app = FakeApp();
+    send = FakeSend(app);
+    updater = FakeUpdater();
+  });
+  tearDown(() {
+    send.dispose();
+    updater.dispose();
+  });
+
+  void size(WidgetTester tester, Size size) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
+  /// The app's home with the host of the popups around it.
+  Future<void> pump(
+    WidgetTester tester, {
+    bool phone = true,
+    Size? screen,
+    Brightness brightness = Brightness.light,
+  }) async {
+    size(
+      tester,
+      screen ?? (phone ? const Size(390, 844) : const Size(460, 760)),
+    );
+    await tester.pumpWidget(
+      Device(
+        phone: phone,
+        child: MaterialApp(
+          theme: appTheme(brightness),
+          home: PopupHost(
+            app: app,
+            send: send,
+            updater: updater,
+            child: const Scaffold(body: Center(child: Text('home'))),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  UpdateView view(UpdateStage stage, {int received = 0}) => UpdateView(
+    stage: stage,
+    version: '1.3.0',
+    received: received,
+    bytes: 11256778,
+  );
+
+  Finder inPopup(Finder what) =>
+      find.descendant(of: find.byType(UpdatePopup), matching: what);
+
+  for (final phone in [true, false]) {
+    final where = phone ? 'a phone' : 'a computer';
+
+    group('on $where, the pop-up of an update', () {
+      testWidgets('asks: which version there is, which one this is, and '
+          'yes or no', (tester) async {
+        await pump(tester, phone: phone);
+        expect(find.byType(UpdatePopup), findsNothing);
+
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdatePopup), findsOneWidget);
+        expect(find.text('Update File Syncer?'), findsOneWidget);
+        expect(
+          find.text('Version 1.3.0 is available. You have 1.2.0.'),
+          findsOneWidget,
+        );
+        expect(find.widgetWithText(AppButton, 'Update'), findsOneWidget);
+        expect(find.widgetWithText(AppButton, 'Not now'), findsOneWidget);
+        expect(find.text(en.updateOpensPage), findsNothing);
+        expect(inPopup(find.byType(TransferBar)), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Update is yes, Not now is no', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.text('Update'));
+        await tester.pump();
+        await tester.tap(find.text('Not now'));
+        await tester.pump();
+        expect(updater.calls, ['accept', 'dismiss']);
+      });
+
+      testWidgets('it opens by itself: a tap that was on its way to what '
+          'stood there does nothing', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Update'));
+        await tester.tap(find.text('Not now'));
+        await tester.pump();
+        expect(updater.calls, isEmpty);
+      });
+
+      testWidgets('a tap beside it does not close it', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdatePopup), findsOneWidget);
+        expect(updater.calls, isEmpty);
+      });
+
+      testWidgets('where the app can\'t install by itself, yes is Download '
+          'and the pop-up says that the page opens', (tester) async {
+        updater.dispose();
+        updater = FakeUpdater(canInstall: false);
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
+        expect(find.widgetWithText(AppButton, 'Update'), findsNothing);
+        expect(find.text(en.updateOpensPage), findsOneWidget);
+        await tester.tap(find.widgetWithText(AppButton, 'Download'));
+        await tester.pump();
+        expect(updater.calls, ['accept']);
+      });
+
+      testWidgets('while the file comes, shows how far it is, and Cancel '
+          'stops it', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.downloading, received: 4502712));
+        await tester.pumpAndSettle();
+        expect(find.text('Updating File Syncer'), findsOneWidget);
+        expect(find.text('Update File Syncer?'), findsNothing);
+        expect(
+          tester
+              .widget<TransferBar>(inPopup(find.byType(TransferBar)))
+              .fraction,
+          closeTo(0.4, 0.001),
+        );
+        expect(find.text('40% · 4.5 MB of 11.3 MB'), findsOneWidget);
+        expect(find.widgetWithText(AppButton, 'Update'), findsNothing);
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        expect(updater.calls, ['dismiss']);
+      });
+
+      testWidgets('while it waits for a transfer, says so, and can be '
+          'cancelled', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.waiting, received: 11256778));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Waiting for the transfer to finish…'),
+          findsOneWidget,
+        );
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        expect(updater.calls, ['dismiss']);
+      });
+
+      testWidgets('once the file is handed over, says what comes next, '
+          'and has only Close', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.installing, received: 11256778));
+        await tester.pumpAndSettle();
+        expect(find.text(app.strings.updateInstalling), findsOneWidget);
+        expect(find.widgetWithText(AppButton, 'Cancel'), findsNothing);
+        expect(inPopup(find.byType(AppButton)), findsOneWidget);
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.widgetWithText(AppButton, 'Close'));
+        await tester.pump();
+        expect(updater.calls, ['dismiss']);
+      });
+
+      testWidgets('when it did not work, says so in the colour of a '
+          'problem, and has only Close', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.failed));
+        await tester.pumpAndSettle();
+        final words = tester.widget<Text>(find.text(en.updateFailed));
+        final context = tester.element(find.byType(UpdatePopup));
+        expect(words.style!.color, Palette.of(context).danger);
+        expect(inPopup(find.byType(AppButton)), findsOneWidget);
+        expect(find.widgetWithText(AppButton, 'Close'), findsOneWidget);
+      });
+
+      testWidgets('the buttons that take the place of others wait a '
+          'moment too: a second tap on Update does not cancel', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
+        updater.show(view(UpdateStage.downloading));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        expect(updater.calls, isEmpty);
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.pump();
+        expect(updater.calls, ['dismiss']);
+      });
+
+      testWidgets('goes when there is nothing more to show', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        updater.show(null);
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdatePopup), findsNothing);
+        expect(find.text('home'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('in the dark too', (tester) async {
+        await pump(tester, phone: phone, brightness: Brightness.dark);
+        for (final stage in UpdateStage.values) {
+          updater.show(view(stage, received: 5000000));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$stage');
+        }
+      });
+    });
+  }
+
+  testWidgets('on a PC, what is said once the file is handed over is that '
+      'the app restarts by itself', (tester) async {
+    app = FakeApp(windows: true);
+    send.dispose();
+    send = FakeSend(app);
+    await pump(tester, phone: false);
+    updater.show(view(UpdateStage.installing));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Installing… File Syncer will restart by itself.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Android\'s back button is no, and later Cancel or Close', (
+    tester,
+  ) async {
+    await pump(tester);
+    updater.show(view(UpdateStage.offered));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(updater.calls, ['dismiss']);
+    // The updater did not take it away: it is still there.
+    expect(find.byType(UpdatePopup), findsOneWidget);
+  });
+
+  testWidgets('the pop-up on a small phone, in every language and at every '
+      'stage: nothing runs over', (tester) async {
+    for (final lang in Lang.values) {
+      app.current = app.current.copyWith(language: lang.code);
+      await pump(tester, screen: const Size(320, 568));
+      for (final stage in UpdateStage.values) {
+        updater.show(view(stage, received: 5000000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '${lang.code} $stage');
+        expect(find.byType(UpdatePopup), findsOneWidget);
+      }
+      updater.show(null);
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('without an updater (an iPhone, an iPad) there is no such '
+      'pop-up, and the others are as they were', (tester) async {
+    size(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: PopupHost(
+            app: app,
+            send: send,
+            child: const Scaffold(body: Center(child: Text('home'))),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(UpdatePopup), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('in a computer\'s window', () {
+    Future<void> pumpWindow(
+      WidgetTester tester, {
+      Size screen = const Size(460, 760),
+      bool withUpdater = true,
+    }) async {
+      size(tester, screen);
+      await tester.pumpWidget(
+        Device(
+          phone: false,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: DesktopWindow(
+              app: app,
+              send: send,
+              home: '/Users/me',
+              updater: withUpdater ? updater : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> click(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pump();
+      await tester.tap(finder);
+      await tester.pump();
+    }
+
+    testWidgets('General names the version, with the button that updates '
+        'to the latest and the switch for the daily check', (tester) async {
+      await pumpWindow(tester);
+      expect(find.text('Version 1.2.0'), findsOneWidget);
+      await click(
+        tester,
+        find.widgetWithText(AppButton, 'Update to the latest'),
+      );
+      expect(updater.calls, ['checkNow']);
+      final daily = find.widgetWithText(
+        DeskSwitch,
+        'Check for updates automatically',
+      );
+      expect(tester.widget<DeskSwitch>(daily).value, isTrue);
+      await click(tester, daily);
+      expect(app.calls, ['setAutoUpdate false']);
+      await tester.pump();
+      expect(tester.widget<DeskSwitch>(daily).value, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('while it checks the row says so and the button is off', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+      updater.say(UpdateNote.checking);
+      await tester.pump();
+      expect(find.text('Checking…'), findsOneWidget);
+      final button = find.widgetWithText(AppButton, 'Update to the latest');
+      expect(tester.widget<AppButton>(button).onPressed, isNull);
+    });
+
+    testWidgets('after a check the row says what came of it, and the '
+        'button is there to ask again', (tester) async {
+      await pumpWindow(tester);
+      updater.say(UpdateNote.latest);
+      await tester.pump();
+      expect(find.text('You have the latest version'), findsOneWidget);
+      updater.say(UpdateNote.cantCheck);
+      await tester.pump();
+      expect(find.text('You have the latest version'), findsNothing);
+      expect(find.text('Can’t check right now'), findsOneWidget);
+      await click(
+        tester,
+        find.widgetWithText(AppButton, 'Update to the latest'),
+      );
+      expect(updater.calls, ['checkNow']);
+      updater.say(UpdateNote.none);
+      await tester.pump();
+      expect(find.text('Can’t check right now'), findsNothing);
+    });
+
+    testWidgets('coming to the front tells the updater', (tester) async {
+      await pumpWindow(tester);
+      // The user goes to another program and comes back.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(updater.calls, ['cameToFront']);
+    });
+
+    testWidgets('the window shows the pop-up of an update', (tester) async {
+      await pumpWindow(tester);
+      updater.show(view(UpdateStage.offered));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdatePopup), findsOneWidget);
+    });
+
+    testWidgets('without an updater the window has no such rows', (
+      tester,
+    ) async {
+      await pumpWindow(tester, withUpdater: false);
+      expect(find.text('Version 1.2.0'), findsNothing);
+      expect(find.text('Check for updates automatically'), findsNothing);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('in "${lang.code}" the smallest window lays out with the '
+          'rows, whatever they say', (tester) async {
+        app.current = app.current.copyWith(language: lang.code);
+        await pumpWindow(tester, screen: const Size(460, 720));
+        for (final note in UpdateNote.values) {
+          updater.say(note);
+          await tester.pump();
+          await tester.ensureVisible(find.text(app.strings.autoUpdate));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${lang.code} $note');
+        }
+      });
+    }
+  });
+
+  group('in the phone\'s settings', () {
+    Future<void> pumpSettings(
+      WidgetTester tester, {
+      Size screen = const Size(390, 844),
+      bool withUpdater = true,
+    }) async {
+      size(tester, screen);
+      await tester.pumpWidget(
+        Device(
+          phone: true,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: PhoneSettings(
+              app: app,
+              updater: withUpdater ? updater : null,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pump();
+      await tester.tap(finder);
+      await tester.pump();
+    }
+
+    testWidgets('Updates names the version; a tap on the row updates to '
+        'the latest', (tester) async {
+      await pumpSettings(tester);
+      expect(find.text('Updates'), findsOneWidget);
+      final row = find.widgetWithText(SettingRow, 'Version 1.2.0');
+      expect(tester.widget<SettingRow>(row).value, 'Update to the latest');
+      await tap(tester, row);
+      expect(updater.calls, ['checkNow']);
+    });
+
+    testWidgets('the row says what the check is doing and what came of '
+        'it; while it checks a tap does nothing', (tester) async {
+      await pumpSettings(tester);
+      final row = find.widgetWithText(SettingRow, 'Version 1.2.0');
+      updater.say(UpdateNote.checking);
+      await tester.pump();
+      expect(tester.widget<SettingRow>(row).value, 'Checking…');
+      expect(tester.widget<SettingRow>(row).onTap, isNull);
+      updater.say(UpdateNote.latest);
+      await tester.pump();
+      expect(
+        tester.widget<SettingRow>(row).value,
+        'You have the latest version',
+      );
+      updater.say(UpdateNote.cantCheck);
+      await tester.pump();
+      expect(tester.widget<SettingRow>(row).value, 'Can’t check right now');
+      await tap(tester, row);
+      expect(updater.calls, ['checkNow']);
+    });
+
+    testWidgets('the switch for the daily check is saved', (tester) async {
+      await pumpSettings(tester);
+      final daily = find.widgetWithText(
+        SwitchRow,
+        'Check for updates automatically',
+      );
+      expect(tester.widget<SwitchRow>(daily).value, isTrue);
+      await tap(tester, daily);
+      expect(app.calls, ['setAutoUpdate false']);
+      await tester.pump();
+      expect(tester.widget<SwitchRow>(daily).value, isFalse);
+    });
+
+    testWidgets('without an updater (an iPhone, an iPad) the page has no '
+        'such rows', (tester) async {
+      await pumpSettings(tester, withUpdater: false);
+      expect(find.text('Updates'), findsNothing);
+      expect(find.text('Version 1.2.0'), findsNothing);
+    });
+
+    group('from the phone\'s home screen', () {
+      Future<void> pumpHome(WidgetTester tester) async {
+        size(tester, const Size(390, 844));
+        app.current = app.current.copyWith(
+          target: const SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+        );
+        await tester.pumpWidget(
+          Device(
+            phone: true,
+            child: MaterialApp(
+              theme: appTheme(Brightness.light),
+              home: HomeScreen(
+                app: app,
+                send: send,
+                updater: updater,
+                hasAccess: () async => true,
+                askAccess: () async {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('opening the app again tells the updater', (tester) async {
+        await pumpHome(tester);
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+        }
+        await tester.pumpAndSettle();
+        expect(updater.calls, ['cameToFront']);
+      });
+
+      testWidgets('the home screen shows the pop-up of an update', (
+        tester,
+      ) async {
+        await pumpHome(tester);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdatePopup), findsOneWidget);
+      });
+
+      testWidgets('the settings opened from it have the rows', (tester) async {
+        await pumpHome(tester);
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PhoneUpdateRows), findsOneWidget);
+      });
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('on a small phone in "${lang.code}" the page lays out '
+          'with the rows, whatever they say', (tester) async {
+        app.current = app.current.copyWith(language: lang.code);
+        await pumpSettings(tester, screen: const Size(320, 568));
+        for (final note in UpdateNote.values) {
+          updater.say(note);
+          await tester.pump();
+          await tester.ensureVisible(find.text(app.strings.autoUpdate));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${lang.code} $note');
+        }
+      });
+    }
+  });
+}

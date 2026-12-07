@@ -1,8 +1,8 @@
 # File Syncer
 
 Sends files and text between your own devices over your home network, by
-Wi-Fi or by cable. No internet, no account, no cloud: the devices find each
-other on the same network and talk directly.
+Wi-Fi or by cable. It needs no internet, no account and no cloud: the
+devices find each other on the same network and talk directly.
 
 There is an Android phone app, a Mac app and a Windows app (new: tried on
 one Windows 10 PC so far). [Download them here](#download). An app for
@@ -104,7 +104,32 @@ Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
 
 ### Updating
 
-Download the newest file and install it over what you have: run the new
+From version 1.3.0 the apps look for a newer version themselves, once a
+day, and ask **Update File Syncer?** when there is one.
+
+- **Windows:** **Update** downloads the new version, installs it and
+  starts File Syncer again. There is nothing else to do.
+- **Android:** **Update** downloads the new version. Then Android asks
+  whether to update the app; tap **Update** there. Android closes the app
+  while it replaces it: open File Syncer again afterwards. The first time,
+  Android also asks to let File Syncer install apps: turn that on and go
+  back.
+- **Mac:** **Download** opens the download page. Replace the app in
+  Applications with the new one.
+- **iPhone and iPad:** build the new version from the code.
+
+**Not now** closes the question until the next day. In the settings,
+**Update to the latest** looks at once, whenever you like, and the switch
+**Check for updates automatically** turns the daily look off. With no
+internet nothing happens, and the app tries again later. An update waits
+while files are being sent or received.
+
+For this the app asks GitHub, where the versions are published, which one
+is the newest. It is the one thing the app uses the internet for:
+see [Security](#security).
+
+**Version 1.2.0 and older don't do this.** Update them by hand, once:
+download the newest file and install it over what you have. Run the new
 setup on Windows, replace the app in Applications on a Mac, open the new
 file on Android. Names, codes and settings stay.
 
@@ -356,8 +381,9 @@ People who want to send to each other use the same code.
   groups. **This Mac**: its name and your code. **Receiving**: the folder
   for received files, **Save automatically** or **Ask me first**, and what
   happens after files are saved: **Just notify me** or **Show in Finder**.
-  **General**: **Start at login** and the language. The line at the bottom
-  says how things stand.
+  **General**: **Start at login**, the language, the app's version with
+  **Update to the latest**, and **Check for updates automatically**. The
+  line at the bottom says how things stand.
 - **In the background:** closing the window keeps the app running behind
   its menu bar icon. Open it again from the menu bar icon, Spotlight or
   `/Applications`. **Start at login** is a switch in the window.
@@ -409,7 +435,8 @@ People who want to send to each other use the same code.
   the storage or `Download` as a whole; a folder inside them is fine).
 - **Settings** (the gear): this device's name, your code, **Save
   automatically** or **Ask me first**, **Save files to**, **Receive when
-  closed**, and the language.
+  closed**, the language, and **Updates**: the app's version (tap it to
+  update to the latest) and **Check for updates automatically**.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,
@@ -514,8 +541,21 @@ limits before you use it anywhere else:
   first run of `tool/install_mac.sh` and kept in `protocol/lib/token.dart`,
   which is not in git. Such a build is a closed circle: only the people
   you give it to can reach your devices at all.
-- **Nothing leaves your network.** The app contacts no server, has no
+- **Your files and texts never leave your network.** The app has no
   account and collects nothing.
+- **The one thing the app uses the internet for is to look for a newer
+  version.** Once a day it downloads one small file from this project's
+  page on GitHub, and the new version itself when you say yes. It sends
+  nothing about you, your devices or your files. GitHub sees the request
+  as any website does: the address of your network. The switch **Check
+  for updates automatically** in the settings turns the daily look off;
+  an iPhone or iPad never looks.
+- **An update is installed only if it is the author's.** The small file
+  is signed, and the app checks the signature with a key that is built
+  into it; the downloaded app must have exactly the size and the checksum
+  that the signed file names. A file from anybody else, or one that was
+  changed on the way, is not installed. Android also refuses an app that
+  is not signed with the key of the one you have.
 
 Devices that were set up before there were codes all take the same code
 when they are updated, so they go on finding each other without a question.

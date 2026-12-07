@@ -9,13 +9,19 @@ import 'phone_shell.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'update_parts.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 /// The phone's settings page: its name and code, and how files arrive.
 class PhoneSettings extends StatelessWidget {
-  const PhoneSettings({super.key, required this.app});
+  const PhoneSettings({super.key, required this.app, this.updater});
 
   final AppController app;
+
+  /// Looks for newer versions of the app; `null` on a device that has no
+  /// updates from inside the app (an iPhone, an iPad).
+  final Updater? updater;
 
   Future<void> _rename(BuildContext context) async {
     final name = await showNameBox(
@@ -31,7 +37,7 @@ class PhoneSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
+    listenable: Listenable.merge([app, ?updater]),
     builder: (context, _) {
       final s = app.strings;
       final p = Palette.of(context);
@@ -150,6 +156,8 @@ class PhoneSettings extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (updater case final updater?)
+                        PhoneUpdateRows(app: app, updater: updater),
                     ],
                   ),
                 ),

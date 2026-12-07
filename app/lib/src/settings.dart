@@ -54,6 +54,8 @@ class Settings {
     this.background = true,
     this.code = '',
     this.codeChosen = true,
+    this.autoUpdate = true,
+    this.updateCheckedAt,
   });
 
   /// What tells this device apart from the others; made once by
@@ -94,6 +96,12 @@ class Settings {
   /// code of its own and asks.
   final bool codeChosen;
 
+  /// Whether the app looks by itself, once a day, for a newer version.
+  final bool autoUpdate;
+
+  /// When it last asked and got an answer; `null` when it never did.
+  final DateTime? updateCheckedAt;
+
   static const Object _keep = Object();
 
   /// This device as the others see it.
@@ -111,6 +119,8 @@ class Settings {
     bool? background,
     String? code,
     bool? codeChosen,
+    bool? autoUpdate,
+    DateTime? updateCheckedAt,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -123,6 +133,8 @@ class Settings {
     background: background ?? this.background,
     code: code ?? this.code,
     codeChosen: codeChosen ?? this.codeChosen,
+    autoUpdate: autoUpdate ?? this.autoUpdate,
+    updateCheckedAt: updateCheckedAt ?? this.updateCheckedAt,
   );
 }
 
@@ -202,6 +214,8 @@ class SettingsStore {
     final hasName = name is String && name.trim().isNotEmpty;
     final code = map['code'];
     final codeChosen = map['codeChosen'];
+    final autoUpdate = map['autoUpdate'];
+    final checkedAt = map['updateCheckedAt'];
     final savedCode = code is String ? cleanCode(code) : null;
     final adopted = savedCode == null && hasId ? oldCode : null;
     final settings = Settings(
@@ -222,6 +236,10 @@ class SettingsStore {
       codeChosen: savedCode != null
           ? (codeChosen is bool ? codeChosen : true)
           : adopted != null,
+      autoUpdate: autoUpdate is bool ? autoUpdate : true,
+      updateCheckedAt: checkedAt is String
+          ? DateTime.tryParse(checkedAt)
+          : null,
     );
     if (!hasId || !hasName || savedCode == null) {
       try {
@@ -256,6 +274,9 @@ class SettingsStore {
         'background': s.background,
         'code': s.code,
         'codeChosen': s.codeChosen,
+        'autoUpdate': s.autoUpdate,
+        if (s.updateCheckedAt case final at?)
+          'updateCheckedAt': at.toUtc().toIso8601String(),
       }),
       flush: true,
     );

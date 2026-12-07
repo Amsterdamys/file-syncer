@@ -1,0 +1,713 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/update_info.dart';
+import 'package:screensync/src/updater.dart';
+
+import 'fakes.dart';
+
+const _sum = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+
+UpdateInfo _version(String version, int build, {String system = 'windows'}) =>
+    UpdateInfo(
+      version: version,
+      build: build,
+      files: {
+        system: const UpdateFile(
+          name: 'FileSyncer-windows-setup.exe',
+          bytes: 1000,
+          sha256: _sum,
+        ),
+      },
+    );
+
+void main() {
+  late Directory tmp;
+  late DateTime clock;
+  late bool enabled;
+  late DateTime? checkedAt;
+  late List<DateTime> saved;
+
+  /// What the place of the versions answers; `null` is no answer.
+  late UpdateInfo? published;
+  late bool askThrows;
+  late int asks;
+  Completer<void>? holdAsk;
+
+  late bool busy;
+  late int forwards;
+  late int pages;
+  late int cleared;
+
+  /// What a download does: the steps it reports, then whether it comes.
+  late List<int> steps;
+  late bool arrives;
+  late bool downloadThrows;
+  late int downloads;
+  Completer<void>? holdDownload;
+  bool Function()? stoppedSeen;
+
+  late List<File> installed;
+  late bool installs;
+  late bool installThrows;
+
+  Updater? made;
+
+  Future<UpdateInfo?> latest() async {
+    asks++;
+    final hold = holdAsk;
+    if (hold != null) await hold.future;
+    if (askThrows) throw const SocketException('no route');
+    return published;
+  }
+
+  Future<File?> download(
+    UpdateInfo info,
+    UpdateFile file, {
+    void Function(int received)? progress,
+    bool Function()? stopped,
+  }) async {
+    downloads++;
+    stoppedSeen = stopped;
+    for (final step in steps) {
+      progress?.call(step);
+    }
+    final hold = holdDownload;
+    if (hold != null) await hold.future;
+    if (downloadThrows) throw const SocketException('gone');
+    if (!arrives) return null;
+    return File('${tmp.path}/${info.version}-${file.name}')
+      ..writeAsStringSync('new');
+  }
+
+  Future<bool> install(File file) async {
+    installed.add(file);
+    if (installThrows) throw const ProcessException('setup', []);
+    return installs;
+  }
+
+  Updater updater({
+    String system = 'windows',
+    bool canInstall = true,
+    Duration? tick,
+    Duration pause = const Duration(milliseconds: 10),
+  }) => made = Updater(
+    system: system,
+    latest: latest,
+    download: download,
+    install: canInstall ? install : null,
+    openPage: () async => pages++,
+    enabled: () => enabled,
+    checkedAt: () => checkedAt,
+    saveChecked: (at) async {
+      saved.add(at);
+      checkedAt = at;
+    },
+    busy: () => busy,
+    bringForward: () async => forwards++,
+    clear: () async => cleared++,
+    version: '1.2.0',
+    build: 3,
+    tick: tick,
+    pause: pause,
+    progressEvery: Duration.zero,
+    now: () => clock,
+    log: (_) {},
+  );
+
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('updater_test');
+    clock = DateTime(2026, 12, 7, 10);
+    enabled = true;
+    checkedAt = null;
+    saved = [];
+    published = _version('1.3.0', 4);
+    askThrows = false;
+    asks = 0;
+    holdAsk = null;
+    busy = false;
+    forwards = 0;
+    pages = 0;
+    cleared = 0;
+    steps = const [400, 1000];
+    arrives = true;
+    downloadThrows = false;
+    downloads = 0;
+    holdDownload = null;
+    stoppedSeen = null;
+    installed = [];
+    installs = true;
+    installThrows = false;
+    made = null;
+  });
+
+  tearDown(() {
+    made?.dispose();
+    tmp.deleteSync(recursive: true);
+  });
+
+  group('the check the app makes by itself', () {
+    test('finds a newer version and offers it', () async {
+      final u = updater();
+      expect(u.shown, isNull);
+      await u.check();
+      final shown = u.shown!;
+      expect(shown.stage, UpdateStage.offered);
+      expect(shown.version, '1.3.0');
+      expect(u.version, '1.2.0');
+      expect(saved, [clock]);
+      expect(
+        downloads,
+        0,
+        reason: 'nothing is fetched before the user says so',
+      );
+    });
+
+    test(
+      'brings the window forward for the question, before it is shown',
+      () async {
+        final u = updater();
+        var forwardsWhenShown = -1;
+        u.addListener(() {
+          if (u.shown != null && forwardsWhenShown < 0) {
+            forwardsWhenShown = forwards;
+          }
+        });
+        await u.check();
+        expect(forwardsWhenShown, 1);
+        expect(forwards, 1);
+      },
+    );
+
+    test('says nothing when the app is the newest', () async {
+      published = _version('1.2.0', 3);
+      final u = updater();
+      var told = 0;
+      u.addListener(() => told++);
+      await u.check();
+      expect(u.shown, isNull);
+      expect(u.note, UpdateNote.none);
+      expect(told, 0);
+      expect(saved, [clock], reason: 'it did get an answer');
+      expect(forwards, 0);
+    });
+
+    test('never offers an older version', () async {
+      published = _version('1.1.0', 2);
+      final u = updater();
+      await u.check();
+      expect(u.shown, isNull);
+    });
+
+    test('says nothing of a newer version that has no file for this '
+        'system', () async {
+      published = _version('1.3.0', 4, system: 'android');
+      final u = updater();
+      await u.check();
+      expect(u.shown, isNull);
+      expect(saved, [clock]);
+    });
+
+    test(
+      'with no answer does nothing at all, as if nothing was checked',
+      () async {
+        published = null;
+        final u = updater();
+        var told = 0;
+        u.addListener(() => told++);
+        await u.check();
+        expect(u.shown, isNull);
+        expect(u.note, UpdateNote.none);
+        expect(told, 0);
+        expect(saved, isEmpty);
+        expect(forwards, 0);
+      },
+    );
+
+    test('that goes wrong does nothing at all either', () async {
+      askThrows = true;
+      final u = updater();
+      await u.check();
+      expect(u.shown, isNull);
+      expect(u.note, UpdateNote.none);
+      expect(saved, isEmpty);
+    });
+
+    test(
+      'asks once a day: not again within twenty hours of an answer',
+      () async {
+        published = _version('1.2.0', 3);
+        final u = updater();
+        await u.check();
+        expect(asks, 1);
+        clock = clock.add(const Duration(hours: 19, minutes: 59));
+        await u.check();
+        expect(asks, 1);
+        clock = clock.add(const Duration(minutes: 1));
+        await u.check();
+        expect(asks, 2);
+        expect(saved.last, clock);
+      },
+    );
+
+    test('counts from the answer the last run of the app got', () async {
+      checkedAt = clock.subtract(const Duration(hours: 3));
+      final u = updater();
+      await u.check();
+      expect(asks, 0);
+      clock = clock.add(const Duration(hours: 17));
+      await u.check();
+      expect(asks, 1);
+    });
+
+    test('after no answer tries again, but not within the hour', () async {
+      published = null;
+      final u = updater();
+      await u.check();
+      expect(asks, 1);
+      clock = clock.add(const Duration(minutes: 59));
+      await u.check();
+      expect(asks, 1);
+      clock = clock.add(const Duration(minutes: 1));
+      published = _version('1.3.0', 4);
+      await u.check();
+      expect(asks, 2);
+      expect(u.shown?.stage, UpdateStage.offered);
+    });
+
+    test('asks when the clock was set back behind the last answer', () async {
+      checkedAt = clock.add(const Duration(days: 300));
+      final u = updater();
+      await u.check();
+      expect(asks, 1);
+    });
+
+    test('is not made when it is switched off', () async {
+      enabled = false;
+      final u = updater();
+      await u.check();
+      await u.cameToFront();
+      expect(asks, 0);
+      expect(u.shown, isNull);
+    });
+
+    test('is not made while files are on their way; later it is', () async {
+      busy = true;
+      final u = updater();
+      await u.check();
+      expect(asks, 0);
+      busy = false;
+      await u.check();
+      expect(asks, 1);
+    });
+
+    test(
+      'is made once when it is asked for twice at the same moment',
+      () async {
+        holdAsk = Completer<void>();
+        final u = updater();
+        final first = u.check();
+        final second = u.check();
+        holdAsk!.complete();
+        await Future.wait([first, second]);
+        expect(asks, 1);
+        expect(u.shown?.stage, UpdateStage.offered);
+      },
+    );
+
+    test('is not made while the question is open', () async {
+      final u = updater();
+      await u.check();
+      clock = clock.add(const Duration(days: 2));
+      await u.check();
+      expect(asks, 1);
+    });
+
+    test('is made when the app starts, after what an earlier run left '
+        'behind is cleared away', () async {
+      final u = updater();
+      await u.start();
+      expect(cleared, 1);
+      expect(u.shown?.stage, UpdateStage.offered);
+    });
+
+    test('is made when the app comes to the front', () async {
+      final u = updater();
+      await u.cameToFront();
+      expect(u.shown?.stage, UpdateStage.offered);
+    });
+
+    test('is made again by itself on a computer that runs for days', () async {
+      published = _version('1.2.0', 3);
+      final u = updater(tick: const Duration(milliseconds: 20));
+      await u.start();
+      expect(asks, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(asks, 1, reason: 'not a day later yet');
+      clock = clock.add(const Duration(hours: 21));
+      published = _version('1.3.0', 4);
+      await eventually(() => u.shown != null);
+      expect(asks, 2);
+    });
+
+    test('a phone has no such timer', () async {
+      published = _version('1.2.0', 3);
+      final u = updater();
+      await u.start();
+      clock = clock.add(const Duration(hours: 21));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(asks, 1);
+    });
+  });
+
+  group('No', () {
+    test('closes the question, and the next day it is asked again', () async {
+      final u = updater();
+      await u.check();
+      u.dismiss();
+      expect(u.shown, isNull);
+      expect(downloads, 0);
+      clock = clock.add(const Duration(hours: 5));
+      await u.check();
+      expect(u.shown, isNull);
+      expect(asks, 1);
+      clock = clock.add(const Duration(hours: 15));
+      await u.check();
+      expect(asks, 2);
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(forwards, 2);
+    });
+  });
+
+  group('Yes', () {
+    test('fetches the file, shows how far it is, and installs it', () async {
+      final u = updater();
+      await u.check();
+      final seen = <(UpdateStage, int, int)>[];
+      u.addListener(() {
+        final s = u.shown;
+        if (s != null) seen.add((s.stage, s.received, s.bytes));
+      });
+      await u.accept();
+      expect(seen, [
+        (UpdateStage.downloading, 0, 1000),
+        (UpdateStage.downloading, 400, 1000),
+        (UpdateStage.downloading, 1000, 1000),
+        (UpdateStage.installing, 1000, 1000),
+      ]);
+      expect(
+        installed.single.path,
+        endsWith('1.3.0-FileSyncer-windows-setup.exe'),
+      );
+      expect(u.shown?.stage, UpdateStage.installing);
+      expect(u.shown?.version, '1.3.0');
+    });
+
+    test('given twice fetches once', () async {
+      final u = updater();
+      await u.check();
+      holdDownload = Completer<void>();
+      final first = u.accept();
+      final second = u.accept();
+      holdDownload!.complete();
+      await Future.wait([first, second]);
+      expect(downloads, 1);
+      expect(installed, hasLength(1));
+    });
+
+    test('with nothing offered does nothing', () async {
+      final u = updater();
+      await u.accept();
+      expect(downloads, 0);
+      expect(u.shown, isNull);
+    });
+
+    test('a file that does not come whole is not installed, and the app '
+        'says that it did not work', () async {
+      arrives = false;
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(installed, isEmpty);
+      expect(u.shown?.stage, UpdateStage.failed);
+      u.dismiss();
+      expect(u.shown, isNull);
+    });
+
+    test(
+      'a download that goes wrong counts as one that did not come',
+      () async {
+        downloadThrows = true;
+        final u = updater();
+        await u.check();
+        await u.accept();
+        expect(installed, isEmpty);
+        expect(u.shown?.stage, UpdateStage.failed);
+      },
+    );
+
+    test(
+      'after one that did not work it is offered again the next day',
+      () async {
+        arrives = false;
+        final u = updater();
+        await u.check();
+        await u.accept();
+        u.dismiss();
+        clock = clock.add(const Duration(hours: 20));
+        arrives = true;
+        await u.check();
+        expect(u.shown?.stage, UpdateStage.offered);
+      },
+    );
+
+    test('an installer that can\'t be started: it did not work', () async {
+      installs = false;
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(u.shown?.stage, UpdateStage.failed);
+      installs = true;
+      installThrows = true;
+      u.dismiss();
+      clock = clock.add(const Duration(days: 1));
+      await u.check();
+      await u.accept();
+      expect(u.shown?.stage, UpdateStage.failed);
+    });
+
+    test('stopped while the file is on its way: the download is told, '
+        'nothing is installed, and what came is thrown away', () async {
+      final u = updater();
+      await u.check();
+      holdDownload = Completer<void>();
+      final going = u.accept();
+      await eventually(() => u.shown?.stage == UpdateStage.downloading);
+      expect(stoppedSeen!(), isFalse);
+      u.dismiss();
+      expect(u.shown, isNull);
+      expect(stoppedSeen!(), isTrue);
+      holdDownload!.complete();
+      await going;
+      expect(installed, isEmpty);
+      expect(u.shown, isNull);
+      expect(tmp.listSync(), isEmpty);
+    });
+
+    test('waits with installing while files are on their way', () async {
+      final u = updater();
+      await u.check();
+      busy = true;
+      final going = u.accept();
+      await eventually(() => u.shown?.stage == UpdateStage.waiting);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(installed, isEmpty);
+      busy = false;
+      await going;
+      expect(installed, hasLength(1));
+      expect(u.shown?.stage, UpdateStage.installing);
+    });
+
+    test('stopped while it waits: nothing is installed', () async {
+      final u = updater();
+      await u.check();
+      busy = true;
+      final going = u.accept();
+      await eventually(() => u.shown?.stage == UpdateStage.waiting);
+      u.dismiss();
+      busy = false;
+      await going;
+      expect(installed, isEmpty);
+      expect(u.shown, isNull);
+    });
+
+    test('where the app can\'t install by itself (a Mac) opens the page '
+        'of the newest version', () async {
+      published = _version('1.3.0', 4, system: 'macos');
+      final u = updater(system: 'macos', canInstall: false);
+      expect(u.canInstall, isFalse);
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+      await u.accept();
+      expect(pages, 1);
+      expect(downloads, 0);
+      expect(u.shown, isNull);
+    });
+
+    test('where it can, says so', () {
+      expect(updater().canInstall, isTrue);
+    });
+  });
+
+  group('what the system says after it was handed the file', () {
+    test('the user said no there: the question is gone', () async {
+      final u = updater();
+      await u.check();
+      await u.accept();
+      u.installEnded(aborted: true);
+      expect(u.shown, isNull);
+    });
+
+    test('it could not install: the app says that it did not work', () async {
+      final u = updater();
+      await u.check();
+      await u.accept();
+      u.installEnded(aborted: false);
+      expect(u.shown?.stage, UpdateStage.failed);
+    });
+
+    test('counts for nothing when nothing is being installed', () async {
+      final u = updater();
+      u.installEnded(aborted: false);
+      expect(u.shown, isNull);
+      await u.check();
+      u.installEnded(aborted: true);
+      expect(u.shown?.stage, UpdateStage.offered);
+    });
+  });
+
+  group('the button in the settings', () {
+    test('with a newer version starts the update at once', () async {
+      final u = updater();
+      await u.checkNow();
+      expect(u.note, UpdateNote.none);
+      expect(installed, hasLength(1));
+      expect(u.shown?.stage, UpdateStage.installing);
+      expect(saved, [clock]);
+      expect(forwards, 0, reason: 'the user is looking at the app');
+    });
+
+    test('with nothing newer says that this is the latest', () async {
+      published = _version('1.2.0', 3);
+      final u = updater();
+      await u.checkNow();
+      expect(u.note, UpdateNote.latest);
+      expect(u.shown, isNull);
+      expect(saved, [clock]);
+    });
+
+    test('with no answer says that it can\'t check now', () async {
+      published = null;
+      final u = updater();
+      await u.checkNow();
+      expect(u.note, UpdateNote.cantCheck);
+      expect(u.shown, isNull);
+      expect(saved, isEmpty);
+    });
+
+    test('says that it is checking while it does', () async {
+      published = _version('1.2.0', 3);
+      holdAsk = Completer<void>();
+      final u = updater();
+      final notes = <UpdateNote>[];
+      u.addListener(() => notes.add(u.note));
+      final going = u.checkNow();
+      expect(u.note, UpdateNote.checking);
+      holdAsk!.complete();
+      await going;
+      expect(notes, [UpdateNote.checking, UpdateNote.latest]);
+    });
+
+    test(
+      'checks at any moment: switched off, and right after a check',
+      () async {
+        published = _version('1.2.0', 3);
+        enabled = false;
+        checkedAt = clock.subtract(const Duration(minutes: 1));
+        final u = updater();
+        await u.checkNow();
+        expect(asks, 1);
+        await u.checkNow();
+        expect(asks, 2);
+        published = null;
+        await u.checkNow();
+        await u.checkNow();
+        expect(asks, 4, reason: 'no hour to wait after no answer either');
+      },
+    );
+
+    test('pressed twice asks once', () async {
+      published = _version('1.2.0', 3);
+      holdAsk = Completer<void>();
+      final u = updater();
+      final first = u.checkNow();
+      final second = u.checkNow();
+      holdAsk!.complete();
+      await Future.wait([first, second]);
+      expect(asks, 1);
+      expect(u.note, UpdateNote.latest);
+    });
+
+    test('pressed while the app checks by itself: one question, and the '
+        'update starts without being offered first', () async {
+      holdAsk = Completer<void>();
+      final u = updater();
+      final auto = u.check();
+      final pressed = u.checkNow();
+      expect(u.note, UpdateNote.checking);
+      holdAsk!.complete();
+      await Future.wait([auto, pressed]);
+      expect(asks, 1);
+      expect(downloads, 1);
+      expect(installed, hasLength(1));
+      expect(forwards, 0);
+      expect(u.note, UpdateNote.none);
+    });
+
+    test('what it said is gone when the app next comes to the front', () async {
+      published = _version('1.2.0', 3);
+      final u = updater();
+      await u.checkNow();
+      expect(u.note, UpdateNote.latest);
+      await u.cameToFront();
+      expect(u.note, UpdateNote.none);
+    });
+
+    test('on a Mac opens the page of the newest version', () async {
+      published = _version('1.3.0', 4, system: 'macos');
+      final u = updater(system: 'macos', canInstall: false);
+      await u.checkNow();
+      expect(pages, 1);
+      expect(u.shown, isNull);
+      expect(u.note, UpdateNote.none);
+    });
+
+    test('does nothing while an update is already shown', () async {
+      final u = updater();
+      await u.check();
+      await u.checkNow();
+      expect(asks, 1);
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(downloads, 0);
+    });
+  });
+
+  group('once the app is closed', () {
+    test('nothing is told any more and the timer is gone', () async {
+      published = _version('1.2.0', 3);
+      final u = updater(tick: const Duration(milliseconds: 10));
+      await u.start();
+      var told = 0;
+      u.addListener(() => told++);
+      u.dispose();
+      made = null;
+      clock = clock.add(const Duration(days: 2));
+      published = _version('1.3.0', 4);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(asks, 1);
+      expect(told, 0);
+    });
+
+    test('an answer that comes after shows nothing', () async {
+      holdAsk = Completer<void>();
+      final u = updater();
+      final going = u.check();
+      u.dispose();
+      made = null;
+      holdAsk!.complete();
+      await going;
+      expect(forwards, 0);
+    });
+  });
+}

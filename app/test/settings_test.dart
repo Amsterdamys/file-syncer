@@ -381,4 +381,65 @@ void main() {
       expect(s.copyWith(name: 'B').codeChosen, isFalse);
     });
   });
+
+  group('looking for a newer version', () {
+    test('is on at first, and nothing was ever checked', () async {
+      final s = await store.load();
+      expect(s.autoUpdate, isTrue);
+      expect(s.updateCheckedAt, isNull);
+    });
+
+    test('switched off, it is off at the next start', () async {
+      final first = await store.load();
+      await store.save(first.copyWith(autoUpdate: false));
+      expect((await store.load()).autoUpdate, isFalse);
+      await store.save(first.copyWith(autoUpdate: true));
+      expect((await store.load()).autoUpdate, isTrue);
+    });
+
+    test('when it was last checked is kept, to the second and whatever '
+        'the clock of the place', () async {
+      final first = await store.load();
+      final at = DateTime.utc(2026, 12, 7, 14, 9, 30);
+      await store.save(first.copyWith(updateCheckedAt: at.toLocal()));
+      final again = (await store.load()).updateCheckedAt!;
+      expect(again.isAtSameMomentAs(at), isTrue);
+      expect(
+        jsonDecode(await store.file.readAsString())['updateCheckedAt'],
+        '2026-12-07T14:09:30.000Z',
+      );
+    });
+
+    test('nonsense about either counts as nothing said', () async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString(
+        jsonEncode({
+          'id': 'a1',
+          'name': 'Mac',
+          'code': '483920',
+          'autoUpdate': 'no',
+          'updateCheckedAt': 'yesterday',
+        }),
+      );
+      final s = await store.load();
+      expect(s.autoUpdate, isTrue);
+      expect(s.updateCheckedAt, isNull);
+      await store.file.writeAsString(
+        jsonEncode({
+          'id': 'a1',
+          'name': 'Mac',
+          'code': '483920',
+          'updateCheckedAt': 12,
+        }),
+      );
+      expect((await store.load()).updateCheckedAt, isNull);
+    });
+
+    test('copyWith keeps both unless they are given', () {
+      final at = DateTime.utc(2026, 12, 7);
+      final s = Settings(folder: '/x', autoUpdate: false, updateCheckedAt: at);
+      expect(s.copyWith(name: 'B').autoUpdate, isFalse);
+      expect(s.copyWith(name: 'B').updateCheckedAt, at);
+    });
+  });
 }

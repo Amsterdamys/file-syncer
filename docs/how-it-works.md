@@ -8,9 +8,12 @@ project's root.
 Every device runs the same app and is both a sender and a receiver. A device
 announces itself on the Wi-Fi and listens on port 8765. To send, a device
 finds the other one by its announcement, asks "may I send 3 files?", waits
-for the answer, and uploads the files one by one. Nothing goes through the
-internet or a server. Two secrets decide who may talk to whom: a token built
-into the app, and a six-digit code the user types.
+for the answer, and uploads the files one by one. Nothing that is sent
+goes through the internet or a server. Two secrets decide who may talk to
+whom: a token built into the app, and a six-digit code the user types.
+
+The one thing the app does use the internet for is to look for a newer
+version of itself: [Updates](#updates).
 
 ## The parts
 
@@ -34,7 +37,13 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
-| `popups.dart` | The popup of a send (`SendPopup`: the list with Cancel and Send, then each file on its way) and of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), and `PopupHost`, which puts them on the screen and takes them away as the two controllers say. |
+| `popups.dart` | The popup of a send (`SendPopup`: the list with Cancel and Send, then each file on its way) and of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), `Steady` (buttons that have just appeared wait a moment before they act), and `PopupHost`, which puts the popups on the screen and takes them away as the controllers say: those two, and the one of an update. |
+| `version.dart` | The app's version and its number as the app knows them (a test holds them equal to `pubspec.yaml`), and `isPublishedBuild`: whether the app carries the key of the published apps. Only such an app looks for updates. |
+| `update_info.dart` | The small signed file that names the newest version (`UpdateInfo`, `UpdateFile`, the strict `parse`), its signature (`signedBy`, `sign`), the public half of the signing key (`kUpdateKey`) and the addresses on GitHub. Plain Dart: `app/tool/update_file.dart`, which writes and signs the file for a release, uses the same code. |
+| `update_source.dart` (`UpdateSource`) | The one part of the app that talks to the internet: `latest` (the newest version, believed only with a fitting signature) and `download` (a file that is kept only with the signed size and SHA-256). Whatever goes wrong comes out as `null`. |
+| `updater.dart` (`Updater`) | The rules of updating: the check the app makes by itself, at most once a day (`check`), the settings' button (`checkNow`), **Yes** (`accept`), **No** and Cancel (`dismiss`), what the pop-up shows (`shown`) and what the settings say (`note`). Everything from outside is handed in. |
+| `update_install.dart` | What an update needs from each system: starting the Windows installer (`installOnWindows`), handing the file to Android (`installOnAndroid`), opening the download page on a Mac (`openOnMac`); and `makeUpdater`, the updater as the app puts it together. |
+| `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the rows of the settings (`DeskUpdateRow` for a computer, `PhoneUpdateRows` for a phone). |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them. |
@@ -151,6 +160,12 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
   folder's provider and id, and Dart turns those into a path,
   `pickedFolder`), the phone's own name, telling the gallery about new
   files.
+- `Update.kt`: hands a downloaded newer version to Android
+  (`installUpdate` on the same channel): a `PackageInstaller` session,
+  which Android answers with its own question to the user, or without
+  one where it lets an app update itself. `UpdateReceiver` shows that
+  question and tells Dart (`updateEnded`) when Android did not replace
+  the app.
 
 Windows, `app/windows/runner/` (C++, the runner `flutter create` makes,
 changed in five places):
@@ -187,7 +202,13 @@ name a user sees is "File Syncer".
 
 Android permissions the app declares: all-files access
 (`MANAGE_EXTERNAL_STORAGE`, to write to the folder for received files),
-notifications, foreground service, start at boot, wake lock, network.
+notifications, foreground service, start at boot, wake lock, network, and
+for updating itself `REQUEST_INSTALL_PACKAGES` and
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+
+The Windows installer (`tool/windows/installer.iss`) is also what updates
+the app: started with `/RELAUNCH=1` and without its windows it asks the
+running app to quit, replaces it and starts it again.
 
 ## Who may talk to whom
 
@@ -529,6 +550,71 @@ A receiver holds one open request at a time. A second sender gets `busy`.
   transfer".
 - It listens on IPv4 and IPv6 at once.
 
+## Updates
+
+The apps for Windows, Android and the Mac look for a newer version of
+themselves (since the version after 1.2.0). An iPhone or iPad does not:
+nothing is published for it. Nor does an app built with a key of its own
+(`isPublishedBuild`): to it the published app is another app.
+
+**What is published for it.** Every release carries two more small files
+(`docs/releasing.md`): `update.json`, which names the version, its number
+(`build`, the number after the `+` in `pubspec.yaml`) and, for each
+system, the file with its size and SHA-256; and `update.json.sig`, the
+Ed25519 signature of exactly those bytes, in base64. The private key is
+on the build Mac only; its public half is `kUpdateKey` in the app.
+
+**How the app looks** (`UpdateSource.latest`). It fetches the two files
+from `releases/latest/download/` of the repository on GitHub, at most
+64 KB and 1 KB. The file counts only if the signature fits the built-in
+key and the file reads strictly as such a file. A version is newer when
+its `build` is higher than the app's own (`kAppBuild`): a lower or equal
+one is never taken, so an old signed file cannot push an app back.
+
+**When.** By itself at most once in twenty hours, counted from the last
+time it got an answer (`updateCheckedAt` in the settings): at start, when
+the app comes to the front, and on a computer also by a timer, every
+hour, because its app runs for days. Not while the switch is off
+(`autoUpdate`), not while files are sent, received or waiting to be sent,
+and not while its pop-up is open. A check that gets no answer shows
+nothing and remembers nothing; the next occasion tries again, an hour
+later at the earliest. The settings' button (`checkNow`) asks at once,
+whatever was asked before, and says what came of it beside itself.
+
+**The pop-up** (`UpdatePopup`, drawn from `Updater.shown`, put on the
+screen by `PopupHost`). On Windows the window is shown first
+(`bringForward`), as for a question about incoming files. **Not now**
+closes it until the next check finds the version again. **Update**:
+
+1. The file is fetched from `releases/download/v<version>/<name>`, the
+   release the signed file names, into a folder of its own, and kept
+   only if it has exactly the signed size and SHA-256
+   (`UpdateSource.download`). The pop-up shows how far it is; **Cancel**
+   drops it.
+2. While files are being sent, received or waiting to be sent, the
+   update waits: installing ends the app.
+3. The file is handed to the system. **Windows:** the installer is
+   started apart from the app (`installOnWindows`) with
+   `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RELAUNCH=1`; it asks
+   the app to quit, replaces it and starts it again. **Android:**
+   `Update.kt` gives it to Android's installer, which asks the user (the
+   first time also for the switch that lets the app install apps) and
+   closes the app while it replaces it; `BootReceiver` starts the
+   receiving again afterwards, the screen is opened by the user. If the
+   user says no there, or Android cannot install it, Dart hears
+   `updateEnded`. **Mac:** nothing is fetched; the page of the newest
+   release is opened in the browser (`openOnMac`).
+
+The settings' button with a newer version there starts at step 1 without
+asking first. A download that fails, or a file that does not fit, ends in
+"The update didn't work"; the next day's check offers it again.
+
+**Trying it without publishing.** Four values can be given to a build
+with `--dart-define`, and the packaging scripts never give them:
+`FS_UPDATE_FROM` (another place than GitHub), `FS_UPDATE_KEY` (another
+public key), `FS_VERSION` and `FS_BUILD` (another version than the
+pubspec's). `docs/lessons.md` has the recipe.
+
 ## Where the apps keep things
 
 | What | Mac | Phone | Windows |
@@ -538,6 +624,7 @@ A receiver holds one open request at a time. A second sender gets `busy`.
 | Log | `~/Library/Logs/screensync.log` | none | `%LOCALAPPDATA%\File Syncer\file-syncer.log` |
 | Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service | the value `File Syncer` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | The program | `/Applications/File Syncer.app` | the installed app | `%LOCALAPPDATA%\Programs\File Syncer\` |
+| A downloaded update | none: the browser downloads it | `update/` in the app's cache | `FileSyncer-update\` in the user's temporary folder |
 
 On an iPhone or iPad received files are in the app's own `Documents`
 folder, which the Files app shows as "On My iPad › File Syncer"; it cannot
@@ -550,12 +637,15 @@ a changed name (`windowsFileName` in `receiver/`): `a:b?.txt` becomes
 
 The apps that people download are built from this same code by the three
 packaging scripts in `tool/` and put on the GitHub Releases page:
-`docs/releasing.md`. They differ from an app built with
-`tool/install_mac.sh` in one thing only: all of them carry one and the
-same token.
+`docs/releasing.md`. They differ from an app that somebody else builds
+with `tool/install_mac.sh` in one thing: all of them carry one and the
+same token. From that the app also knows whether it is the published one
+(`isPublishedBuild`), and only then does it look for updates.
 
 The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
-`askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`, and
+`askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`,
+`autoUpdate`, `updateCheckedAt` (when the app last asked for the newest
+version and got an answer), and
 `target` (the chosen device with its last `address`). A value that is
 missing takes its first value: `showOnReceive` is off on a Mac and a phone
 and on on a Windows PC (`windowsStore` in `computer.dart`), which has no

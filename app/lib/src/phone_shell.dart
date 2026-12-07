@@ -93,10 +93,21 @@ class PhoneShell implements Shell {
        _allowNotices = allowNotices ?? _yes,
        _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
-      // A button of the question's notification was tapped.
-      if (call.method == 'answer') _inApp.answer(call.arguments == true);
+      switch (call.method) {
+        // A button of the question's notification was tapped.
+        case 'answer':
+          _inApp.answer(call.arguments == true);
+        // Android did not replace the app with the update it was handed.
+        case 'updateEnded':
+          onUpdateEnded?.call(aborted: call.arguments == true);
+      }
     });
   }
+
+  /// Hears how Android ended an update without replacing the app: the
+  /// user said no to Android's own question ([aborted]), or it could not
+  /// be installed.
+  void Function({required bool aborted})? onUpdateEnded;
 
   /// Whether the user is looking at the app right now.
   final bool Function() _onScreen;

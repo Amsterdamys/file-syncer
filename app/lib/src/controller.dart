@@ -792,6 +792,15 @@ class AppController extends ChangeNotifier {
   Future<void> setShowOnReceive(bool value) =>
       _save(_settings.copyWith(showOnReceive: value));
 
+  /// Whether the app looks by itself for a newer version.
+  Future<void> setAutoUpdate(bool value) =>
+      _save(_settings.copyWith(autoUpdate: value));
+
+  /// Remembers that the app asked for the newest version at [at] and got
+  /// an answer.
+  Future<void> setUpdateChecked(DateTime at) =>
+      _save(_settings.copyWith(updateCheckedAt: at));
+
   Future<void> setStartAtLogin(bool value) async {
     await _save(_settings.copyWith(startAtLogin: value));
     await _applyLoginItem();

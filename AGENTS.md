@@ -7,7 +7,8 @@ where everything else that was learned is written down.
 ## What this is
 
 File Syncer sends files and text between one person's own devices over
-Wi-Fi, with no internet and no account. Today: an Android phone app, a Mac
+Wi-Fi, with no internet and no account. (The one thing the app uses the
+internet for is to look for a newer version of itself.) Today: an Android phone app, a Mac
 app and a Windows app, built from one Flutter project. The Windows app was
 built and tried on one laptop on 2026-12-02, and the owner received a text
 and a photo on it that day: `docs/open-items.md` says where it stands.
@@ -32,7 +33,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/decisions.md` | What was decided and why, including the owner's own rules. Read before changing behaviour. |
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
-| `docs/releasing.md` | How a version is published, and the two keys that must never change or be lost. Read before building anything that is given to people. |
+| `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
 | [Design handoff](designs/README.md) | The approved Android and Mac design, editable preview, exported screens and instructions for the next agent. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
@@ -52,8 +53,11 @@ reaches strangers with the next release: `docs/releasing.md`.
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
-  are published, into `dist/`), `release_key_check.sh` (refuses another
-  key than the published one), `make_token.sh` (create the token once),
+  are published, into `dist/`), `make_update_file.sh` (signs the small
+  file that tells the installed apps of the new version; the Dart behind
+  it is `app/tool/update_file.dart`), `release_key_check.sh` (refuses
+  another key than the published one), `make_token.sh` (create the token
+  once),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
   check the Swift part by running the app).
@@ -81,7 +85,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-07: protocol 22 tests, receiver 129,
-app 1046. They are judged on the Mac: several use Mac paths and tools.
+app 1220. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

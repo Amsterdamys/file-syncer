@@ -67,8 +67,18 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; The app updating itself runs this installer without its windows and
+; with /RELAUNCH=1: the app, which the installer asked to quit, is then
+; started again.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: StartedByTheApp
 
 [Code]
+// Whether the app itself started this installer, to update itself.
+function StartedByTheApp: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 // Asks a running copy to quit as its own Quit button does, so that it
 // stops announcing itself to the other devices first, and waits until it
 // is gone. Only a copy that does not go is ended by force.

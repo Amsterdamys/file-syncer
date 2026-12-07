@@ -41,6 +41,14 @@ object Engine {
         channel?.invokeMethod("answer", save)
     }
 
+    /**
+     * Android did not replace the app with the update it was handed: the
+     * user said no to its question ([aborted]), or it could not install it.
+     */
+    fun updateEnded(aborted: Boolean) {
+        channel?.invokeMethod("updateEnded", aborted)
+    }
+
     private fun handle(app: Context, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "deviceName" -> result.success(deviceName(app))
@@ -91,6 +99,7 @@ object Engine {
                 )
                 result.success(null)
             }
+            "installUpdate" -> Update.install(app, call.argument<String>("path"), result)
             "cancelNotice" -> {
                 Notices.cancel(app, call.argument<String>("id") ?: "")
                 result.success(null)

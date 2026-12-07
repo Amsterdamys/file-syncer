@@ -13,6 +13,7 @@ import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/updater.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 /// Records what the app asks of macOS and lets a test play the user.
@@ -486,6 +487,20 @@ class FakeApp extends AppController {
   }
 
   @override
+  Future<void> setUpdateChecked(DateTime at) async {
+    calls.add('setUpdateChecked');
+    current = current.copyWith(updateCheckedAt: at);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setAutoUpdate(bool value) async {
+    calls.add('setAutoUpdate $value');
+    current = current.copyWith(autoUpdate: value);
+    notifyListeners();
+  }
+
+  @override
   Future<void> setStartAtLogin(bool value) async {
     calls.add('setStartAtLogin $value');
     current = current.copyWith(startAtLogin: value);
@@ -715,5 +730,59 @@ class FakeSend extends SendController {
     calls.add('sendText');
     sentText = text;
     sentDraft = draft;
+  }
+}
+
+/// An [Updater] that only shows what a test sets and remembers what the
+/// screen asked of it. It is version 1.2.0; [canInstall] is whether its
+/// system lets the app install an update by itself.
+class FakeUpdater extends Updater {
+  FakeUpdater({bool canInstall = true})
+    : super(
+        system: 'windows',
+        latest: () async => null,
+        download: (info, file, {progress, stopped}) async => null,
+        install: canInstall ? (_) async => true : null,
+        enabled: () => true,
+        checkedAt: () => null,
+        saveChecked: (_) async {},
+        version: '1.2.0',
+        build: 3,
+        log: (_) {},
+      );
+
+  UpdateView? view;
+  UpdateNote said = UpdateNote.none;
+  final calls = <String>[];
+
+  @override
+  UpdateView? get shown => view;
+
+  @override
+  UpdateNote get note => said;
+
+  @override
+  Future<void> accept() async => calls.add('accept');
+
+  @override
+  void dismiss() => calls.add('dismiss');
+
+  @override
+  Future<void> checkNow() async => calls.add('checkNow');
+
+  @override
+  Future<void> cameToFront() async => calls.add('cameToFront');
+
+  /// Shows [view] in the pop-up, or takes the pop-up away, and tells the
+  /// screen.
+  void show(UpdateView? view) {
+    this.view = view;
+    notifyListeners();
+  }
+
+  /// Changes what the settings say beside their button.
+  void say(UpdateNote note) {
+    said = note;
+    notifyListeners();
   }
 }

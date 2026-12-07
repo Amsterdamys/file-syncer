@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+
+import 'controller.dart';
+import 'design.dart';
+import 'l10n.dart';
+import 'parts.dart';
+import 'popups.dart';
+import 'settings_parts.dart';
+import 'sheets.dart';
+import 'symbols.dart';
+import 'updater.dart';
+
+/// What the settings say beside their button, in words; `null` when
+/// there is nothing to say.
+String? updateNoteText(Strings s, UpdateNote note) => switch (note) {
+  UpdateNote.none => null,
+  UpdateNote.checking => s.checkingForUpdate,
+  UpdateNote.latest => s.upToDate,
+  UpdateNote.cantCheck => s.cantCheckUpdate,
+};
+
+/// The pop-up of an update, drawn from [Updater.shown]: the question with
+/// yes and no; then how far the file is, with Cancel; then what comes
+/// next, or that it did not work, with Close.
+///
+/// Leaving it (its buttons, Android's back button) is [Updater.dismiss];
+/// the pop-up itself goes when the updater has nothing more to show.
+class UpdatePopup extends StatelessWidget {
+  const UpdatePopup({super.key, required this.app, required this.updater});
+
+  final AppController app;
+  final Updater updater;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([app, updater]),
+    builder: (context, _) {
+      final view = updater.shown;
+      // Gone a moment before the pop-up is taken away.
+      if (view == null) return const SizedBox.shrink();
+      final s = app.strings;
+      final p = Palette.of(context);
+      final phone = Device.phoneOf(context);
+      final stage = view.stage;
+      final words = TextStyle(
+        fontSize: phone ? 15 : 13,
+        height: 1.45,
+        color: p.ink,
+      );
+      final small = TextStyle(
+        fontSize: phone ? 13 : 12,
+        height: 1.4,
+        color: p.muted,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) updater.dismiss();
+        },
+        // It opens by itself, and its buttons change under the finger.
+        child: Steady(
+          mark: stage,
+          builder: (context, late) => Panel(
+            title: stage == UpdateStage.offered
+                ? s.updateTitle
+                : s.updatingTitle,
+            kicker: s.version(view.version),
+            symbol: Symbol.download,
+            actions: switch (stage) {
+              UpdateStage.offered => [
+                AppButton(
+                  label: updater.canInstall ? s.updateNow : s.download,
+                  kind: AppButtonKind.primary,
+                  symbol: Symbol.download,
+                  onPressed: late(updater.accept),
+                ),
+                AppButton(label: s.notNow, onPressed: late(updater.dismiss)),
+              ],
+              UpdateStage.downloading || UpdateStage.waiting => [
+                AppButton(label: s.cancel, onPressed: late(updater.dismiss)),
+              ],
+              UpdateStage.installing || UpdateStage.failed => [
+                AppButton(
+                  label: s.close,
+                  kind: AppButtonKind.primary,
+                  onPressed: late(updater.dismiss),
+                ),
+              ],
+            },
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: switch (stage) {
+                  UpdateStage.offered => [
+                    Text(
+                      s.updateText(view.version, updater.version),
+                      style: words,
+                    ),
+                    if (!updater.canInstall) ...[
+                      const SizedBox(height: 4),
+                      Text(s.updateOpensPage, style: small),
+                    ],
+                  ],
+                  UpdateStage.downloading => [
+                    TransferBar(
+                      fraction: view.bytes > 0 ? view.received / view.bytes : 0,
+                      color: p.accent,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      s.fileProgress(done: view.received, total: view.bytes),
+                      style: small,
+                    ),
+                  ],
+                  UpdateStage.waiting => [Text(s.updateWaiting, style: words)],
+                  UpdateStage.installing => [
+                    Text(s.updateInstalling, style: words),
+                  ],
+                  UpdateStage.failed => [
+                    Text(
+                      s.updateFailed,
+                      style: words.copyWith(color: p.danger),
+                    ),
+                  ],
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The row of a computer's settings that names the app's version, with
+/// the button that looks for a newer one now and takes it. What the look
+/// is doing, or what came of it, stands under the version.
+class DeskUpdateRow extends StatelessWidget {
+  const DeskUpdateRow({super.key, required this.updater, required this.s});
+
+  final Updater updater;
+  final Strings s;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final note = updateNoteText(s, updater.note);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 39),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(s.version(updater.version), style: deskLabel(p)),
+                  if (note != null)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        note,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: p.muted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: AppButton(
+                label: s.updateToLatest,
+                kind: AppButtonKind.link,
+                onPressed: updater.note == UpdateNote.checking
+                    ? null
+                    : updater.checkNow,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The part of the phone's settings about updates: the app's version in a
+/// row whose tap looks for a newer one now and takes it, and the switch
+/// for the check the app makes by itself.
+class PhoneUpdateRows extends StatelessWidget {
+  const PhoneUpdateRows({super.key, required this.app, required this.updater});
+
+  final AppController app;
+  final Updater updater;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = app.strings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SectionTitle(s.updates),
+        SettingsGroup(
+          children: [
+            SettingRow(
+              label: s.version(updater.version),
+              value: updateNoteText(s, updater.note) ?? s.updateToLatest,
+              symbol: Symbol.download,
+              onTap: updater.note == UpdateNote.checking
+                  ? null
+                  : updater.checkNow,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SwitchRow(
+          label: s.autoUpdate,
+          value: app.settings.autoUpdate,
+          onChanged: app.setAutoUpdate,
+        ),
+      ],
+    );
+  }
+}

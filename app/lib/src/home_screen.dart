@@ -11,6 +11,7 @@ import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
@@ -22,10 +23,15 @@ class HomeScreen extends StatefulWidget {
     required this.send,
     required this.hasAccess,
     required this.askAccess,
+    this.updater,
   });
 
   final AppController app;
   final SendController send;
+
+  /// Looks for newer versions of the app; `null` on a device that has no
+  /// updates from inside the app (an iPhone, an iPad).
+  final Updater? updater;
 
   /// Whether the app may read and write the phone's files.
   final Future<bool> Function() hasAccess;
@@ -60,6 +66,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _checkAccess();
     // And the chosen device may be somewhere else by now.
     widget.send.cameToFront();
+    // And a day may have gone by since a newer version was looked for.
+    widget.updater?.cameToFront();
   }
 
   Future<void> _checkAccess() async {
@@ -96,12 +104,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openSettings() => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => PhoneSettings(app: widget.app)),
+    MaterialPageRoute<void>(
+      builder: (_) => PhoneSettings(app: widget.app, updater: widget.updater),
+    ),
   );
 
   @override
-  Widget build(BuildContext context) =>
-      PopupHost(app: widget.app, send: widget.send, child: _page(context));
+  Widget build(BuildContext context) => PopupHost(
+    app: widget.app,
+    send: widget.send,
+    updater: widget.updater,
+    child: _page(context),
+  );
 
   Widget _page(BuildContext context) => ListenableBuilder(
     listenable: widget.app,

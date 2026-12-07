@@ -714,6 +714,27 @@ void main() {
         expect(told().last.arguments, {'id': 'ask'});
       });
 
+      testWidgets('what Android says about an update it was handed '
+          'reaches whoever listens: the user said no there, or it could '
+          'not be installed', (tester) async {
+        await pump(tester);
+        Future<void> ended(Object? aborted) => messenger.handlePlatformMessage(
+          phoneChannel.name,
+          phoneChannel.codec.encodeMethodCall(
+            MethodCall('updateEnded', aborted),
+          ),
+          (_) {},
+        );
+        // Nobody listens: nothing happens.
+        await ended(true);
+        final heard = <bool>[];
+        shell.onUpdateEnded = ({required aborted}) => heard.add(aborted);
+        await ended(true);
+        await ended(false);
+        await ended(null);
+        expect(heard, [true, false, false]);
+      });
+
       testWidgets('Decline there → false', (tester) async {
         await pump(tester);
         onScreen = false;

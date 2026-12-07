@@ -174,6 +174,65 @@ void main() {
     }
   });
 
+  group('an update', () {
+    test('in English', () {
+      expect(en.version('1.2.0'), 'Version 1.2.0');
+      expect(en.updates, 'Updates');
+      expect(en.updateToLatest, 'Update to the latest');
+      expect(en.checkingForUpdate, 'Checking…');
+      expect(en.upToDate, 'You have the latest version');
+      expect(en.cantCheckUpdate, 'Can’t check right now');
+      expect(en.autoUpdate, 'Check for updates automatically');
+      expect(en.updateTitle, 'Update File Syncer?');
+      expect(en.updatingTitle, 'Updating File Syncer');
+      expect(
+        en.updateText('1.3.0', '1.2.0'),
+        'Version 1.3.0 is available. You have 1.2.0.',
+      );
+      expect(en.updateOpensPage, 'The download page opens in your browser.');
+      expect(en.updateNow, 'Update');
+      expect(en.notNow, 'Not now');
+      expect(en.download, 'Download');
+      expect(en.updateWaiting, 'Waiting for the transfer to finish…');
+      expect(
+        en.updateFailed,
+        'The update didn’t work. File Syncer will offer it again tomorrow.',
+      );
+    });
+
+    test('every language names both versions in its question, and the '
+        'version in the settings', () {
+      for (final lang in Lang.values) {
+        final s = stringsOf(lang);
+        expect(s.updateText('1.3.0', '1.2.0'), contains('1.3.0'));
+        expect(s.updateText('1.3.0', '1.2.0'), contains('1.2.0'));
+        expect(s.version('1.2.0'), contains('1.2.0'));
+      }
+    });
+
+    test('what is said once the file is handed over fits the system: a '
+        'PC restarts the app by itself, Android may ask first and closes '
+        'the app', () {
+      expect(
+        stringsOf(Lang.en, windows: true).updateInstalling,
+        'Installing… File Syncer will restart by itself.',
+      );
+      expect(
+        en.updateInstalling,
+        'If Android asks, confirm the update. File Syncer closes while it '
+        'is updated: open it again afterwards.',
+      );
+      for (final lang in Lang.values) {
+        final pc = stringsOf(lang, windows: true).updateInstalling;
+        final phone = stringsOf(lang).updateInstalling;
+        expect(pc, isNot(contains('Android')), reason: '$lang');
+        expect(phone, contains('Android'), reason: '$lang');
+        expect(pc, contains('File Syncer'));
+        expect(phone, contains('File Syncer'));
+      }
+    });
+  });
+
   test('every language names the folder it is given when it asks for file '
       'access, and the notes of the phone\'s settings name none', () {
     for (final lang in Lang.values) {
@@ -809,6 +868,23 @@ Map<String, String> phrases(Strings s) => {
   'timeLeftMinutes': s.timeLeft(const Duration(minutes: 5)),
   'timeLeftHours': s.timeLeft(const Duration(hours: 2, minutes: 5)),
   'quit': s.quit,
+  'version': s.version('1.2.0'),
+  'updates': s.updates,
+  'updateToLatest': s.updateToLatest,
+  'checkingForUpdate': s.checkingForUpdate,
+  'upToDate': s.upToDate,
+  'cantCheckUpdate': s.cantCheckUpdate,
+  'autoUpdate': s.autoUpdate,
+  'updateTitle': s.updateTitle,
+  'updatingTitle': s.updatingTitle,
+  'updateText': s.updateText('1.3.0', '1.2.0'),
+  'updateOpensPage': s.updateOpensPage,
+  'updateNow': s.updateNow,
+  'notNow': s.notNow,
+  'download': s.download,
+  'updateWaiting': s.updateWaiting,
+  'updateInstalling': s.updateInstalling,
+  'updateFailed': s.updateFailed,
 };
 
 /// Phrases that may read the same in two languages.

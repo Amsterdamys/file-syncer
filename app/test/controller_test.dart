@@ -1730,4 +1730,28 @@ void main() {
       },
     );
   });
+
+  group('looking for a newer version', () {
+    test('the switch is saved', () async {
+      final (c, _) = await started();
+      expect(c.settings.autoUpdate, isTrue);
+      var told = 0;
+      c.addListener(() => told++);
+      await c.setAutoUpdate(false);
+      expect(c.settings.autoUpdate, isFalse);
+      expect((await store.load()).autoUpdate, isFalse);
+      expect(told, greaterThan(0));
+    });
+
+    test('when it was last checked is saved', () async {
+      final (c, _) = await started();
+      final at = DateTime.utc(2026, 12, 7, 10);
+      await c.setUpdateChecked(at);
+      expect(c.settings.updateCheckedAt, at);
+      expect(
+        (await store.load()).updateCheckedAt!.isAtSameMomentAs(at),
+        isTrue,
+      );
+    });
+  });
 }

@@ -7,22 +7,32 @@
 # Where Flutter or Inno Setup's compiler is not found, say where it is:
 #   ... -Flutter C:\path\to\flutter.bat -Iscc "C:\path\to\ISCC.exe"
 #
+# To try the updater without publishing (docs\lessons.md), -TryArgs gives
+# the build more arguments, in one string with spaces between them. Such
+# an installer goes to dist\try, never to dist: it is not for publishing.
+#
 # This file is plain ASCII on purpose: Windows PowerShell 5 reads anything
 # else in the wrong alphabet.
 
-param([string]$Flutter = 'flutter', [string]$Iscc = '')
+param([string]$Flutter = 'flutter', [string]$Iscc = '', [string]$TryArgs = '')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
 # Every published app has the same hidden key and talks only to apps with
 # that key. The mark is the first twelve letters of the key's SHA-256.
+# The key is read whatever lines the file is broken into; a file no key
+# can be read from is refused, never taken for the right one.
 $tokenFile = Join-Path $root 'protocol\lib\token.dart'
 if (-not (Test-Path $tokenFile)) {
     throw ('protocol\lib\token.dart is missing. Copy it by hand from the ' +
         'computer the published apps were built on (docs\releasing.md).')
 }
-$key = [regex]::Match((Get-Content $tokenFile -Raw), "kToken = '([0-9a-f]+)'").Groups[1].Value
+$key = [regex]::Match((Get-Content $tokenFile -Raw), "kToken\s*=\s*'([0-9a-f]+)'").Groups[1].Value
+if (-not $key) {
+    throw ('No key can be read from protocol\lib\token.dart: it must hold ' +
+        "const String kToken = '<letters a-f and digits>';")
+}
 $hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes($key))
 $have = (-join ($hash | ForEach-Object { $_.ToString('x2') })).Substring(0, 12)
 $want = (Get-Content (Join-Path $root 'tool\release_key_mark.txt') -Raw).Trim()
@@ -63,15 +73,23 @@ if (-not $version) { throw 'No version was found in app\pubspec.yaml.' }
 
 Push-Location (Join-Path $root 'app')
 try {
-    & $Flutter build windows --release
+    $more = @($TryArgs -split ' ' | Where-Object { $_ })
+    & $Flutter build windows --release @more
     if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 }
 finally {
     Pop-Location
 }
 
-& $Iscc /Qp "/DAppVersion=$version" "/DRuntimeDir=$($runtime.FullName)" (Join-Path $root 'tool\windows\installer.iss')
+$where = 'dist'
+$out = @()
+if ($TryArgs) {
+    $where = 'dist\try'
+    $out = @('/O' + (Join-Path $root $where))
+}
+& $Iscc /Qp "/DAppVersion=$version" "/DRuntimeDir=$($runtime.FullName)" @out (Join-Path $root 'tool\windows\installer.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not make the installer.' }
 
 Write-Host ''
-Write-Host "Made: dist\FileSyncer-windows-setup.exe (version $version)"
+Write-Host "Made: $where\FileSyncer-windows-setup.exe (version $version)"
+if ($TryArgs) { Write-Host 'A try-out build: NOT for publishing.' }

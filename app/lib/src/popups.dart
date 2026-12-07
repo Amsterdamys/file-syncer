@@ -11,6 +11,8 @@ import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
+import 'update_parts.dart';
+import 'updater.dart';
 
 /// How long buttons that have just appeared wait before they act: the
 /// buttons of a popup that opened by itself, and those that took the
@@ -21,8 +23,8 @@ const kPopupSettle = Duration(milliseconds: 600);
 /// Hands its [builder] a way to make a button's action wait: the action
 /// does nothing until what is shown has stood for [kPopupSettle]. When
 /// [mark] changes, what is shown counts as new and the wait starts again.
-class _Steady extends StatefulWidget {
-  const _Steady({required this.mark, required this.builder});
+class Steady extends StatefulWidget {
+  const Steady({super.key, required this.mark, required this.builder});
 
   final Object mark;
   final Widget Function(
@@ -32,10 +34,10 @@ class _Steady extends StatefulWidget {
   builder;
 
   @override
-  State<_Steady> createState() => _SteadyState();
+  State<Steady> createState() => _SteadyState();
 }
 
-class _SteadyState extends State<_Steady> {
+class _SteadyState extends State<Steady> {
   Timer? _timer;
   bool _steady = false;
 
@@ -46,7 +48,7 @@ class _SteadyState extends State<_Steady> {
   }
 
   @override
-  void didUpdateWidget(_Steady old) {
+  void didUpdateWidget(Steady old) {
     super.didUpdateWidget(old);
     if (old.mark != widget.mark) _wait();
   }
@@ -342,7 +344,7 @@ class SendPopup extends StatelessWidget {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) send.closeShown();
         },
-        child: _Steady(
+        child: Steady(
           mark: choosing,
           builder: (context, late) => Panel(
             title: choosing
@@ -436,7 +438,7 @@ class ArrivalPopup extends StatelessWidget {
           if (!didPop) app.closeArrival();
         },
         // It opens by itself, over whatever was being tapped.
-        child: _Steady(
+        child: Steady(
           mark: true,
           builder: (context, late) => Panel(
             title: s.filesOf(arrival.count, arrival.bytes),
@@ -482,9 +484,10 @@ class ArrivalPopup extends StatelessWidget {
 
 /// Puts the popups on the screen, over whatever [child] (the app's home)
 /// and the pages above it show, and takes them away again: the popup of a
-/// send for as long as [SendController.shown] has something to show, and
-/// the popup of an arrival for as long as [AppController.arrival] has.
-/// The one that came last lies on top.
+/// send for as long as [SendController.shown] has something to show, the
+/// popup of an arrival for as long as [AppController.arrival] has, and
+/// the popup of an update for as long as [Updater.shown] has. The one
+/// that came last lies on top.
 ///
 /// A popup does not go by a tap beside it: only its own buttons, through
 /// the controllers, close it.
@@ -493,11 +496,16 @@ class PopupHost extends StatefulWidget {
     super.key,
     required this.app,
     required this.send,
+    this.updater,
     required this.child,
   });
 
   final AppController app;
   final SendController send;
+
+  /// Looks for newer versions; `null` on a device that has no updates
+  /// from inside the app (an iPhone, an iPad).
+  final Updater? updater;
   final Widget child;
 
   @override
@@ -507,12 +515,14 @@ class PopupHost extends StatefulWidget {
 class _PopupHostState extends State<PopupHost> {
   Route<void>? _sending;
   Route<void>? _arriving;
+  Route<void>? _updating;
 
   @override
   void initState() {
     super.initState();
     widget.send.addListener(_sync);
     widget.app.addListener(_sync);
+    widget.updater?.addListener(_sync);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
   }
 
@@ -527,12 +537,17 @@ class _PopupHostState extends State<PopupHost> {
       old.app.removeListener(_sync);
       widget.app.addListener(_sync);
     }
+    if (old.updater != widget.updater) {
+      old.updater?.removeListener(_sync);
+      widget.updater?.addListener(_sync);
+    }
   }
 
   @override
   void dispose() {
     widget.send.removeListener(_sync);
     widget.app.removeListener(_sync);
+    widget.updater?.removeListener(_sync);
     super.dispose();
   }
 
@@ -557,6 +572,13 @@ class _PopupHostState extends State<PopupHost> {
       _arriving,
       wanted: widget.app.arrival != null,
       builder: (_) => ArrivalPopup(app: widget.app),
+    );
+    final updater = widget.updater;
+    _updating = _put(
+      navigator,
+      _updating,
+      wanted: updater?.shown != null,
+      builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
     );
   }
 

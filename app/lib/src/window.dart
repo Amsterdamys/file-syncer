@@ -10,6 +10,8 @@ import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'update_parts.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 /// The app's one window on a computer: where to send and what, this
@@ -23,10 +25,15 @@ class DesktopWindow extends StatelessWidget {
     required this.home,
     this.windows = false,
     this.onQuit,
+    this.updater,
   });
 
   final AppController app;
   final SendController send;
+
+  /// Looks for newer versions of the app; `null` where there is no such
+  /// thing.
+  final Updater? updater;
 
   /// The user's home folder: shown as `~` on a Mac, left out on Windows.
   final String home;
@@ -71,9 +78,18 @@ class DesktopWindow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => OnFront(
-    // The chosen device may be somewhere else by now.
-    onFront: send.cameToFront,
-    child: PopupHost(app: app, send: send, child: _window(context)),
+    onFront: () {
+      // The chosen device may be somewhere else by now.
+      send.cameToFront();
+      // And a day may have gone by since a newer version was looked for.
+      updater?.cameToFront();
+    },
+    child: PopupHost(
+      app: app,
+      send: send,
+      updater: updater,
+      child: _window(context),
+    ),
   );
 
   Widget _window(BuildContext context) {
@@ -81,7 +97,7 @@ class DesktopWindow extends StatelessWidget {
     return Scaffold(
       backgroundColor: p.paper,
       body: ListenableBuilder(
-        listenable: Listenable.merge([app, send]),
+        listenable: Listenable.merge([app, send, ?updater]),
         builder: (context, _) {
           final s = app.strings;
           final settings = app.settings;
@@ -199,6 +215,14 @@ class DesktopWindow extends StatelessWidget {
                             options: languageChoices(s),
                             onChanged: (key) => chooseLanguage(app, key),
                           ),
+                          if (updater case final updater?) ...[
+                            DeskUpdateRow(updater: updater, s: s),
+                            DeskSwitch(
+                              label: s.autoUpdate,
+                              value: settings.autoUpdate,
+                              onChanged: app.setAutoUpdate,
+                            ),
+                          ],
                           if (onQuit case final onQuit?)
                             DeskRow(
                               label: s.keepsRunning,

@@ -909,15 +909,50 @@ the phones on the PC. The addresses reach each other.
   whose adapter has an ordinary name and a home-range address gets its
   block asked too; at most four blocks.
 
-## Updates from inside the app: agreed, not built
+## Updates from inside the app: built, not published, never yet real
 
-Agreed with the owner on 2026-12-07 and written down in
-`docs/superpowers/specs/2026-12-07-auto-update-design.md`: what the
-owner decided, how a newer version is recognised, what happens on each
-system, where it goes in the code and how it is to be checked. The
-owner: "you can implement it". Nothing of it exists yet: no code, no
-key, no change to the README, which still says that the app contacts
-no server.
+Built on 2026-12-07 (`docs/how-it-works.md`, "Updates";
+`docs/decisions.md` for what was decided). **Nothing of it is
+published:** the apps people have (1.2.0 and older) do not look for
+updates, and no release carries `update.json` yet. The version that
+brings it has no number yet; the README calls it 1.3.0.
+
+What was seen, with a pretend version 1.3.0 served from the Mac and
+signed with a try-out key (`docs/lessons.md`, "Try the updater without
+publishing"):
+
+- **Android, in the emulator (Android 15):** with no server nothing is
+  shown, and the settings' button says "Can't check right now". With the
+  server the pop-up comes when the app is opened; **Not now** closes it
+  and it is not asked again that day; with the emulator's clock set 21
+  hours ahead it came back. **Update** downloaded the file with its bar,
+  and Android asked: first that the app may not install apps, then,
+  after the switch was turned on, "Do you want to update this app?". A
+  no to either closed the app's pop-up. After a yes the app was 1.3.0,
+  its code and settings were kept, and receiving ran again without the
+  app being opened. **With the switch already on, Android installed the
+  next try without any question** and just closed the app.
+
+What nobody has seen:
+
+- **A real update:** an installed published version finding the next
+  published one on GitHub. It can only be seen when the version after
+  the first one with the updater comes out.
+- **A real phone.** Xiaomi's and HONOR's systems put their own screens
+  around installing apps; what they show is not known.
+- **Android older than 15.** Before Android 12 there is always Android's
+  question; whether older versions show the same two questions was not
+  looked at.
+- **The texts in Russian and Serbian on a device:** laid out in tests
+  only.
+
+Imperfect, and left so:
+
+- **After an update Android leaves the app closed.** Receiving starts
+  again by itself; the screen is opened by the user. The first time they
+  are left on Android's "Install unknown apps" page.
+- **A new phone with an old download** sees the pop-up over the very
+  first screen, before it has a code.
 
 ## Asked of the owner, not answered yet
 
