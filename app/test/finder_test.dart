@@ -231,4 +231,111 @@ void main() {
       );
     });
   });
+
+  group('both', () {
+    test('brings up what either search finds', () async {
+      final found = await both(
+        Stream.fromIterable([device('p1', 'Phone', '192.168.1.5')]),
+        Stream.fromIterable([device('m1', 'Mac', '192.168.1.9')]),
+      ).toList();
+      expect(found.map((d) => d.peer.id).toSet(), {'p1', 'm1'});
+    });
+
+    test('a device that answered when asked keeps that address: its '
+        'announcement may name one that cannot be reached', () async {
+      final announced = StreamController<FoundDevice>();
+      final asked = StreamController<FoundDevice>();
+      final found = <FoundDevice>[];
+      final listening = both(announced.stream, asked.stream).listen(found.add);
+      asked.add(device('m1', 'Mac', '192.168.1.9'));
+      await pumpEventQueue();
+      announced.add(device('m1', 'Mac', '172.20.0.1'));
+      announced.add(device('p1', 'Phone', '192.168.1.5'));
+      await pumpEventQueue();
+      expect(found.map((d) => d.address.host), ['192.168.1.9', '192.168.1.5']);
+      await listening.cancel();
+    });
+
+    test('announced first and then answering: the address that answered '
+        'comes last, and the list keeps the last', () async {
+      final announced = StreamController<FoundDevice>();
+      final asked = StreamController<FoundDevice>();
+      final all = collect(
+        both(announced.stream, asked.stream),
+        self: 'me',
+        timeout: const Duration(milliseconds: 100),
+      );
+      announced.add(device('m1', 'Mac', '172.20.0.1'));
+      await pumpEventQueue();
+      asked.add(device('m1', 'Mac', '192.168.1.9'));
+      expect((await all).single.address.host, '192.168.1.9');
+    });
+
+    test(
+      'goes on while one of the two runs, and ends when both have',
+      () async {
+        final announced = StreamController<FoundDevice>();
+        final asked = StreamController<FoundDevice>();
+        var ended = false;
+        final found = <FoundDevice>[];
+        both(
+          announced.stream,
+          asked.stream,
+        ).listen(found.add, onDone: () => ended = true);
+        await asked.close();
+        await pumpEventQueue();
+        expect(ended, isFalse);
+        announced.add(device('p1', 'Phone'));
+        await pumpEventQueue();
+        expect(found, hasLength(1));
+        await announced.close();
+        await pumpEventQueue();
+        expect(ended, isTrue);
+      },
+    );
+
+    test('a listener that leaves ends both searches', () async {
+      var announcedEnded = false;
+      var askedEnded = false;
+      final announced = StreamController<FoundDevice>(
+        onCancel: () => announcedEnded = true,
+      );
+      final asked = StreamController<FoundDevice>(
+        onCancel: () => askedEnded = true,
+      );
+      final listening = both(announced.stream, asked.stream).listen((_) {});
+      await pumpEventQueue();
+      await listening.cancel();
+      expect(announcedEnded, isTrue);
+      expect(askedEnded, isTrue);
+    });
+
+    test('a search that fails does not end the other', () async {
+      final announced = StreamController<FoundDevice>();
+      final asked = StreamController<FoundDevice>();
+      final found = <FoundDevice>[];
+      final listening = both(announced.stream, asked.stream).listen(found.add);
+      asked.addError(StateError('no'));
+      await pumpEventQueue();
+      announced.add(device('p1', 'Phone'));
+      await pumpEventQueue();
+      expect(found, hasLength(1));
+      await listening.cancel();
+    });
+
+    test('nothing is searched before somebody listens', () async {
+      var started = 0;
+      final announced = StreamController<FoundDevice>(
+        onListen: () => started++,
+      );
+      final asked = StreamController<FoundDevice>(onListen: () => started++);
+      final stream = both(announced.stream, asked.stream);
+      await pumpEventQueue();
+      expect(started, 0);
+      final listening = stream.listen((_) {});
+      await pumpEventQueue();
+      expect(started, 2);
+      await listening.cancel();
+    });
+  });
 }

@@ -36,7 +36,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
 | `popups.dart` | The popup of a send (`SendPopup`: the list with Cancel and Send, then each file on its way) and of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), and `PopupHost`, which puts them on the screen and takes them away as the two controllers say. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
-| `finder.dart` | Browsing for announcements and turning one into a device with an address. |
+| `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
+| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
@@ -204,7 +205,9 @@ From the two, `protocol.dart` makes:
 - `codeToken(token, code)`: SHA-256(`"token\n" + token + "\n" + code`) in
   hex. Every request carries it as `Authorization: Bearer …`, and a receiver
   refuses any other. The receiver asks for the current value at every
-  request, so a changed code applies at once.
+  request, so a changed code applies at once. The one request without it
+  is the question "who is there?" (`GET /who`, see "Finding each other"):
+  who asks cannot know yet whether the other device has the same code.
 - `firstCode(token)`: the code that a device set up before codes existed
   takes silently, so such devices stay joined after an update.
 
@@ -229,6 +232,36 @@ What this protects against, and what not, is in `docs/decisions.md` under
 - From an announcement, `foundFrom` drops this device itself, devices with
   another tag, and addresses that cannot be connected to (loopback,
   link-local IPv6), and prefers IPv4.
+- **A second way, since 2026-12-07, beside the announcements: asking.**
+  Announcements travel as multicast, and some routers do not carry that
+  between their cable side and their Wi-Fi side, while ordinary
+  connections pass. So a device also asks every address of its home
+  network directly: `GET /who` on port 8765, no token. A device answers
+  `200` with `{"who": {"id": …, "name": …}, "code": "<tag>"}`, which is
+  what it announces and nothing more. Who asked keeps the devices whose
+  tag is its own (`askWho`). A device with a version from before answers
+  `404` and is found by its announcement only.
+  - **Which addresses** (`whereToAsk`): for each of the device's own IPv4
+    addresses in a home range (`10.…`, `172.16.…` to `172.31.…`,
+    `192.168.…`), the other 253 of its block of 256, for at most four
+    blocks. Only network interfaces that may be the home network count
+    (`homeNetwork`): by name on a phone, a tablet and a Mac (`wlan0`,
+    `en0`, `eth0` and the like, so never the mobile network or a
+    tunnel); on Windows, whose names are words in the user's language,
+    all but those of virtual machines and tunnels.
+  - **How fast:** so many addresses at the same time as the system lets
+    a program hold connections (64 on Apple's systems, 128 on Android,
+    256 on Windows), each with half a second to take the connection.
+    One block took 2.0 seconds on a Mac.
+  - **When:** for the list (`DirectSearch.all`) at once, every time. For
+    a send (`forSend`) only when the announcements have not brought the
+    device up after 0.7 seconds, and not when the last asking began less
+    than 30 seconds ago: a send that waits tries every few seconds.
+  - **The two as one** (`both` in `finder.dart`, `Search` in
+    `direct_search.dart`): a device found by either is one entry. One
+    that answered when asked keeps that address, whatever is announced
+    for it afterwards: an announcement may name an address that cannot
+    be reached, the one that answered can.
 - A search lasts 3 seconds. With nothing chosen and exactly one device
   found, that one is chosen.
 - The chosen device is saved with the address where it last answered. A
@@ -249,6 +282,8 @@ What this protects against, and what not, is in `docs/decisions.md` under
 ## A send, on the wire
 
 All requests are plain HTTP to port 8765 with the bearer described above.
+(The question "who is there?" is not part of a send: "Finding each
+other".)
 
 1. **Ask.** `POST /offer` with JSON
    `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>", "files": [{"name": "a.jpg", "bytes": 1200000}, …]}`.

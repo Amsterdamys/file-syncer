@@ -1,0 +1,671 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/direct_search.dart';
+import 'package:screensync/src/finder.dart';
+import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_receiver/screensync_receiver.dart';
+
+const macId = '0123456789abcdef';
+const phoneId = 'fedcba9876543210';
+const tag = 'a1b2c3d4e5f60718';
+
+InternetAddress ip(String address) => InternetAddress(address);
+
+List<String> texts(Iterable<InternetAddress> addresses) => [
+  for (final a in addresses) a.address,
+];
+
+FoundDevice device(String id, String name, Uri base) => FoundDevice(
+  peer: Peer(id: id, name: name),
+  address: base,
+);
+
+void main() {
+  group('homeNetwork', () {
+    test('a phone, tablet or Mac: Wi-Fi and cable, by their names', () {
+      for (final name in [
+        'wlan0',
+        'wlan1',
+        'eth0',
+        'en0',
+        'en5',
+        'ap0',
+        'swlan0',
+        'bridge100',
+      ]) {
+        expect(homeNetwork(name, windows: false), isTrue, reason: name);
+      }
+    });
+
+    test('a phone, tablet or Mac: never the mobile network, a tunnel or '
+        'anything unknown', () {
+      for (final name in [
+        'rmnet_data0',
+        'rmnet0',
+        'ccmni1',
+        'pdp_ip0',
+        'seth_lte0',
+        'clat4',
+        'v4-rmnet_data0',
+        'tun0',
+        'utun3',
+        'ppp0',
+        'wg0',
+        'ipsec0',
+        'awdl0',
+        'llw0',
+        'p2p0',
+        'lo0',
+        'dummy0',
+        'something',
+      ]) {
+        expect(homeNetwork(name, windows: false), isFalse, reason: name);
+      }
+    });
+
+    test('Windows names its networks in words, in the user\'s language: '
+        'all of them, but for those of virtual machines and tunnels', () {
+      for (final name in [
+        'Ethernet',
+        'Ethernet 2',
+        'Wi-Fi',
+        'Беспроводная сеть',
+      ]) {
+        expect(homeNetwork(name, windows: true), isTrue, reason: name);
+      }
+      for (final name in [
+        'vEthernet (WSL)',
+        'vEthernet (Default Switch)',
+        'VirtualBox Host-Only Network',
+        'VMware Network Adapter VMnet8',
+        'OpenVPN TAP-Windows6',
+        'WireGuard Tunnel',
+        'Tailscale',
+        'ZeroTier One',
+        'Loopback Pseudo-Interface 1',
+        'tun0',
+      ]) {
+        expect(homeNetwork(name, windows: true), isFalse, reason: name);
+      }
+    });
+  });
+
+  group('neighbours', () {
+    test('the other 253 addresses of the device\'s own block of 256', () {
+      final all = texts(neighbours([ip('192.168.1.23')]));
+      expect(all, hasLength(253));
+      expect(all.first, '192.168.1.1');
+      expect(all.last, '192.168.1.254');
+      expect(all, isNot(contains('192.168.1.23')));
+      expect(all, isNot(contains('192.168.1.0')));
+      expect(all, isNot(contains('192.168.1.255')));
+      expect(all.toSet(), hasLength(253));
+    });
+
+    test('only home addresses: never the internet, a mobile network\'s '
+        'shared range, or what is no network at all', () {
+      expect(
+        neighbours([
+          ip('8.8.8.8'),
+          ip('100.64.1.2'),
+          ip('169.254.7.7'),
+          ip('127.0.0.1'),
+          ip('172.15.0.4'),
+          ip('172.32.0.4'),
+          ip('192.169.0.4'),
+          ip('11.0.0.4'),
+          ip('fd00::5'),
+          ip('fe80::1'),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('each of the three home ranges', () {
+      expect(texts(neighbours([ip('10.0.0.7')])).first, '10.0.0.1');
+      expect(texts(neighbours([ip('172.16.4.7')])).first, '172.16.4.1');
+      expect(texts(neighbours([ip('172.31.4.7')])).first, '172.31.4.1');
+      expect(texts(neighbours([ip('192.168.0.7')])).first, '192.168.0.1');
+    });
+
+    test('a device on cable and Wi-Fi at once has two addresses in one '
+        'block: it is asked once, and neither is its own', () {
+      final all = texts(neighbours([ip('192.168.1.23'), ip('192.168.1.40')]));
+      expect(all, hasLength(252));
+      expect(all, isNot(contains('192.168.1.23')));
+      expect(all, isNot(contains('192.168.1.40')));
+    });
+
+    test('two blocks take turns, so that neither waits for the other', () {
+      final all = texts(neighbours([ip('192.168.1.23'), ip('10.0.0.7')]));
+      expect(all, hasLength(506));
+      expect(all.take(4), [
+        '192.168.1.1',
+        '10.0.0.1',
+        '192.168.1.2',
+        '10.0.0.2',
+      ]);
+    });
+
+    test('at most four blocks, the first ones', () {
+      final all = texts(
+        neighbours([
+          ip('192.168.1.2'),
+          ip('192.168.2.2'),
+          ip('192.168.3.2'),
+          ip('192.168.4.2'),
+          ip('192.168.5.2'),
+        ]),
+      );
+      expect(all, hasLength(4 * 253));
+      expect(all.where((a) => a.startsWith('192.168.5.')), isEmpty);
+    });
+
+    test('no address, nothing to ask', () {
+      expect(neighbours([]), isEmpty);
+    });
+  });
+
+  group('askWho', () {
+    late Directory tmp;
+    late HttpClient client;
+
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('direct_search_test');
+      client = HttpClient();
+    });
+
+    tearDown(() {
+      client.close(force: true);
+      tmp.deleteSync(recursive: true);
+    });
+
+    Future<Uri> receiver({String id = macId, String itsTag = tag}) async {
+      final receiver = await Receiver.start(
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => 't0k',
+        me: () => Peer(id: id, name: 'MacBook Pro'),
+        tag: () => itsTag,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      return Uri.parse('http://127.0.0.1:${receiver.port}');
+    }
+
+    /// Something else that listens where a device might.
+    Future<Uri> server(void Function(HttpRequest request) answer) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen(answer);
+      return Uri.parse('http://127.0.0.1:${server.port}');
+    }
+
+    Future<Uri> saying(Object? json) => server((request) {
+      request.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(json));
+      request.response.close();
+    });
+
+    test('a device with the same code: who it is, at the address that '
+        'answered', () async {
+      final base = await receiver();
+      final found = await askWho(client, base, tag: tag);
+      expect(found!.peer, const Peer(id: macId, name: 'MacBook Pro'));
+      expect(found.address, base);
+    });
+
+    test('a device with another code is somebody else\'s', () async {
+      final base = await receiver(itsTag: 'ffffffffffffffff');
+      expect(await askWho(client, base, tag: tag), isNull);
+    });
+
+    test('nothing listens there', () async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final base = Uri.parse('http://127.0.0.1:${socket.port}');
+      await socket.close();
+      expect(await askWho(client, base, tag: tag), isNull);
+    });
+
+    test('a device with an older version knows no such question', () async {
+      final base = await server((request) {
+        request.response
+          ..statusCode = 404
+          ..write('not found');
+        request.response.close();
+      });
+      expect(await askWho(client, base, tag: tag), isNull);
+    });
+
+    test('what is asked is "who", and no token goes along', () async {
+      String? path;
+      String? authorization;
+      final base = await server((request) {
+        path = '${request.method} ${request.uri.path}';
+        authorization = request.headers.value(HttpHeaders.authorizationHeader);
+        request.response.close();
+      });
+      await askWho(client, base, tag: tag);
+      expect(path, 'GET /who');
+      expect(authorization, isNull);
+    });
+
+    test('an answer that is not a device\'s', () async {
+      for (final json in [
+        'hello',
+        ['a'],
+        {'code': tag},
+        {'who': 'me', 'code': tag},
+        {
+          'who': {'id': macId},
+          'code': tag,
+        },
+        {
+          'who': {'id': macId, 'name': 'MacBook Pro'},
+        },
+        {
+          'who': {'id': macId, 'name': 'MacBook Pro'},
+          'code': 7,
+        },
+        // Not an id a device gives itself.
+        {
+          'who': {'id': 'mac1', 'name': 'MacBook Pro'},
+          'code': tag,
+        },
+      ]) {
+        expect(
+          await askWho(client, await saying(json), tag: tag),
+          isNull,
+          reason: '$json',
+        );
+      }
+    });
+
+    test('something that is not JSON', () async {
+      final base = await server((request) {
+        request.response.write('<html>a printer</html>');
+        request.response.close();
+      });
+      expect(await askWho(client, base, tag: tag), isNull);
+    });
+
+    test(
+      'an answer far longer than a device\'s is not read to its end',
+      () async {
+        final base = await server((request) {
+          request.response.write(
+            jsonEncode({
+              'who': {'id': macId, 'name': 'MacBook Pro'},
+              'code': tag,
+              'more': 'x' * 100000,
+            }),
+          );
+          request.response.close();
+        });
+        expect(await askWho(client, base, tag: tag), isNull);
+      },
+    );
+
+    test('something that sends the asker elsewhere is not followed', () async {
+      final device = await receiver();
+      final base = await server((request) {
+        request.response
+          ..statusCode = 302
+          ..headers.set(HttpHeaders.locationHeader, '$device/who');
+        request.response.close();
+      });
+      expect(await askWho(client, base, tag: tag), isNull);
+    });
+
+    test('something that takes the question and never answers', () async {
+      final base = await server((_) {});
+      final watch = Stopwatch()..start();
+      expect(
+        await askWho(
+          client,
+          base,
+          tag: tag,
+          timeout: const Duration(milliseconds: 150),
+        ),
+        isNull,
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+  });
+
+  group('DirectSearch', () {
+    Uri at(String address) => Uri.parse('http://$address:8765');
+
+    /// A search over [addresses] in which [answers] says who is where.
+    DirectSearch search({
+      List<String> addresses = const ['192.168.1.1', '192.168.1.2'],
+      Map<String, FoundDevice> answers = const {},
+      List<Uri>? asked,
+      Duration takes = Duration.zero,
+      int atOnce = 64,
+      Duration rest = const Duration(seconds: 30),
+      Duration sendAfter = Duration.zero,
+      DateTime Function() now = DateTime.now,
+      String Function()? tagNow,
+      void Function(int running)? onRunning,
+    }) {
+      var running = 0;
+      return DirectSearch(
+        tag: tagNow ?? () => tag,
+        where: () async => [for (final a in addresses) ip(a)],
+        ask: (client, base, {required tag}) async {
+          asked?.add(base);
+          onRunning?.call(++running);
+          try {
+            if (takes > Duration.zero) await Future<void>.delayed(takes);
+            return answers[base.host];
+          } finally {
+            running--;
+          }
+        },
+        port: 8765,
+        atOnce: atOnce,
+        rest: rest,
+        sendAfter: sendAfter,
+        now: now,
+      );
+    }
+
+    final mac = device(macId, 'MacBook Pro', at('192.168.1.2'));
+    final phone = device(phoneId, 'Pixel 8', at('192.168.1.7'));
+
+    test('asks every address at the port, and brings up the devices that '
+        'answer', () async {
+      final asked = <Uri>[];
+      final found = await search(
+        addresses: ['192.168.1.1', '192.168.1.2', '192.168.1.7'],
+        answers: {'192.168.1.2': mac, '192.168.1.7': phone},
+        asked: asked,
+      ).all().toList();
+      expect(found, [mac, phone]);
+      expect(asked, [at('192.168.1.1'), at('192.168.1.2'), at('192.168.1.7')]);
+    });
+
+    test('asks with the tag of the moment', () async {
+      var now = 'a1b2c3d4e5f60718';
+      final tags = <String>[];
+      final direct = DirectSearch(
+        tag: () => now,
+        where: () async => [ip('192.168.1.1')],
+        ask: (client, base, {required tag}) async {
+          tags.add(tag);
+          return null;
+        },
+      );
+      await direct.all().toList();
+      now = 'ffffffffffffffff';
+      await direct.all().toList();
+      expect(tags, ['a1b2c3d4e5f60718', 'ffffffffffffffff']);
+    });
+
+    test('never asks more addresses at the same time than it may: a device '
+        'has only so many connections to give', () async {
+      var most = 0;
+      final asked = <Uri>[];
+      await search(
+        addresses: [for (var i = 1; i <= 30; i++) '192.168.1.$i'],
+        asked: asked,
+        takes: const Duration(milliseconds: 5),
+        atOnce: 5,
+        onRunning: (running) => most = running > most ? running : most,
+      ).all().toList();
+      expect(asked, hasLength(30));
+      expect(most, 5);
+    });
+
+    test('a listener that leaves ends the asking', () async {
+      final asked = <Uri>[];
+      final found = await search(
+        addresses: [for (var i = 1; i <= 30; i++) '192.168.1.$i'],
+        answers: {'192.168.1.2': mac},
+        asked: asked,
+        takes: const Duration(milliseconds: 5),
+        atOnce: 3,
+      ).all().first;
+      expect(found, mac);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(asked.length, lessThan(10));
+    });
+
+    test(
+      'an address that cannot be asked is one that does not answer',
+      () async {
+        final direct = DirectSearch(
+          tag: () => tag,
+          where: () async => [ip('192.168.1.1'), ip('192.168.1.2')],
+          ask: (client, base, {required tag}) async {
+            if (base.host == '192.168.1.1') throw const SocketException('no');
+            return mac;
+          },
+        );
+        expect(await direct.all().toList(), [mac]);
+      },
+    );
+
+    test(
+      'when the device cannot tell its own addresses, nothing is found',
+      () async {
+        final direct = DirectSearch(
+          tag: () => tag,
+          where: () async => throw const SocketException('no'),
+          ask: (client, base, {required tag}) async => mac,
+        );
+        expect(await direct.all().toList(), isEmpty);
+      },
+    );
+
+    test(
+      'with no home network, nothing is asked and the search ends',
+      () async {
+        final asked = <Uri>[];
+        expect(
+          await search(addresses: [], asked: asked).all().toList(),
+          isEmpty,
+        );
+        expect(asked, isEmpty);
+      },
+    );
+
+    group('for a send', () {
+      test('asks only after a moment: a device that its announcement '
+          'brings up at once costs no asking', () async {
+        final asked = <Uri>[];
+        final listening = search(
+          asked: asked,
+          sendAfter: const Duration(milliseconds: 60),
+        ).forSend().listen((_) {});
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await listening.cancel();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(asked, isEmpty);
+      });
+
+      test('asks once the moment is over', () async {
+        final found = await search(
+          answers: {'192.168.1.2': mac},
+          sendAfter: const Duration(milliseconds: 20),
+        ).forSend().toList();
+        expect(found, [mac]);
+      });
+
+      test('does not ask again while the last asking is recent: a send '
+          'that waits tries every few seconds', () async {
+        var time = DateTime(2026, 12, 7, 12);
+        final asked = <Uri>[];
+        final direct = search(
+          addresses: ['192.168.1.2'],
+          answers: {'192.168.1.2': mac},
+          asked: asked,
+          rest: const Duration(seconds: 30),
+          now: () => time,
+        );
+        expect(await direct.forSend().toList(), [mac]);
+        time = time.add(const Duration(seconds: 29));
+        expect(await direct.forSend().toList(), isEmpty);
+        expect(asked, hasLength(1));
+        time = time.add(const Duration(seconds: 1));
+        expect(await direct.forSend().toList(), [mac]);
+        expect(asked, hasLength(2));
+      });
+
+      test('a send that left before the asking began has not used up the '
+          'next one\'s turn', () async {
+        final time = DateTime(2026, 12, 7, 12);
+        final asked = <Uri>[];
+        final direct = search(
+          asked: asked,
+          sendAfter: const Duration(milliseconds: 40),
+          now: () => time,
+        );
+        final listening = direct.forSend().listen((_) {});
+        await listening.cancel();
+        await direct.forSend().toList();
+        expect(asked, isNotEmpty);
+      });
+    });
+
+    group('for the list', () {
+      test('always asks, however recent the last asking: the user is '
+          'looking', () async {
+        final time = DateTime(2026, 12, 7, 12);
+        final asked = <Uri>[];
+        final direct = search(
+          addresses: ['192.168.1.2'],
+          asked: asked,
+          now: () => time,
+        );
+        await direct.forSend().toList();
+        await direct.all().toList();
+        await direct.all().toList();
+        expect(asked, hasLength(3));
+      });
+
+      test('and a send right after it does not ask again', () async {
+        final time = DateTime(2026, 12, 7, 12);
+        final asked = <Uri>[];
+        final direct = search(
+          addresses: ['192.168.1.2'],
+          asked: asked,
+          now: () => time,
+        );
+        await direct.all().toList();
+        await direct.forSend().toList();
+        expect(asked, hasLength(1));
+      });
+    });
+
+    test('for real: a receiver is found by asking where it listens', () async {
+      final tmp = Directory.systemTemp.createTempSync('direct_search_real');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final receiver = await Receiver.start(
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => 't0k',
+        me: () => const Peer(id: macId, name: 'MacBook Pro'),
+        tag: () => tag,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      final found = await DirectSearch(
+        tag: () => tag,
+        where: () async => [InternetAddress.loopbackIPv4],
+        port: receiver.port,
+      ).all().toList();
+      expect(found, hasLength(1));
+      expect(found.single.peer, const Peer(id: macId, name: 'MacBook Pro'));
+      expect(
+        found.single.address,
+        Uri.parse('http://127.0.0.1:${receiver.port}'),
+      );
+    });
+
+    group('Search: announced and asked as the app uses them', () {
+      DirectSearch asking(Map<String, FoundDevice> answers) => DirectSearch(
+        tag: () => tag,
+        where: () async => [for (final a in answers.keys) ip(a)],
+        ask: (client, base, {required tag}) async => answers[base.host],
+        sendAfter: Duration.zero,
+      );
+
+      test(
+        'the list holds what is announced and what answers when asked',
+        () async {
+          final tags = <String>[];
+          final search = Search(
+            tag: () => tag,
+            announced: ({required tag}) {
+              tags.add(tag);
+              return Stream.fromIterable([phone]);
+            },
+            direct: asking({'192.168.1.2': mac}),
+          );
+          final found = await collect(
+            search.all(),
+            self: 'me',
+            timeout: const Duration(milliseconds: 200),
+          );
+          expect(found.map((d) => d.peer.name), ['MacBook Pro', 'Pixel 8']);
+          expect(tags, [tag]);
+        },
+      );
+
+      test(
+        'a send finds a device that only its announcement brings up',
+        () async {
+          final search = Search(
+            tag: () => tag,
+            announced: ({required tag}) => Stream.fromIterable([phone]),
+            direct: asking({}),
+          );
+          expect(await search.find(phoneId), phone.address);
+        },
+      );
+
+      test('a send finds a device that only answers when asked', () async {
+        final search = Search(
+          tag: () => tag,
+          announced: ({required tag}) => const Stream.empty(),
+          direct: asking({'192.168.1.2': mac}),
+        );
+        expect(await search.find(macId), mac.address);
+      });
+
+      test(
+        'a send for a device that neither brings up finds nothing',
+        () async {
+          final search = Search(
+            tag: () => tag,
+            announced: ({required tag}) => Stream.fromIterable([phone]),
+            direct: asking({'192.168.1.2': mac}),
+            findFor: const Duration(milliseconds: 100),
+          );
+          expect(await search.find('0000000000000000'), isNull);
+        },
+      );
+    });
+
+    test('whereToAsk names only home addresses, and none of this '
+        'device\'s own', () async {
+      final own = texts(await ownAddresses()).toSet();
+      final asked = await whereToAsk();
+      for (final address in asked) {
+        expect(address.type, InternetAddressType.IPv4);
+        expect(own, isNot(contains(address.address)));
+        expect(neighbours([address]), isNotEmpty, reason: address.address);
+      }
+    });
+  });
+}

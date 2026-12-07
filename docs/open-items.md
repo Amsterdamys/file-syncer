@@ -810,54 +810,66 @@ owner saw its screen:
   and not at all usefully while the folder is still empty (the Files app
   hides an empty app folder).
 
-## A device on a cable: reported as not found, never tried
+## A device on a cable: the search by asking is built, not seen on a cable
 
 **A user of the published app reported it, through the owner, on
-2026-12-07:** two devices do not find each other when one of them, a PC,
-is on the network by cable and not by Wi-Fi. The addresses reach each
-other. Which system the PC runs, and what exactly each screen showed, was
-not said.
+2026-12-07:** a Windows PC on the network by cable and phones on Wi-Fi do
+not find each other. Nothing is listed, not the PC on the phones and not
+the phones on the PC. The addresses reach each other.
 
-- **It is not meant to be so.** Nothing in the code asks for Wi-Fi: the
-  word is only in the texts. Announcing and searching go through the
-  system's Bonjour on every network the device is on (`InterfaceIndex = 0`
-  in the Windows part of `bonsoir`, `dns-sd -R` on a Mac).
-- **Nobody has tried a cable.** Every device of the owner's is on Wi-Fi.
-  Not reproduced; the cause is not known.
-- **What the code says for certain:** a device comes into the **Send to**
-  list only through a Bonjour answer, which travels as multicast. There
-  is no second way. A device that was never found can never be chosen, so
-  the saved address does not help either.
-- **Three possible causes, none confirmed:**
-  1. The router or access point does not carry multicast between its
-     cable side and its Wi-Fi side, while ordinary traffic passes. Then
-     neither device lists the other.
-  2. Windows makes the firewall rules for the kind of network the PC was
-     on when it asked (`docs/lessons.md`, "Windows asks its firewall
-     question…"). A cable is another network to Windows, and a new one is
-     "Public". Then the PC is listed and announced, but nothing reaches
-     its port.
-  3. A PC with several network adapters (virtual machines, a VPN) is
-     announced with an address the other device cannot reach. `macUri`
-     takes the first IPv4 address it is given, and Android before 14
-     gives one only.
-- **What tells them apart:** whether the PC is in the other device's
-  **Send to** list, and the other device in the PC's. In neither: cause 1.
-  Listed but the send ends "wasn't found": cause 2 or 3.
-- **Offered to the owner on 2026-12-07, not built:** a second way to find
-  devices that needs no multicast. A device asks every address of its own
-  home network directly on port 8765 who is there. LocalSend's protocol
-  does the same when multicast fails. It needs one new request that
-  answers what the announcement already says (id, name, the code's tag),
-  so no secret travels. A device with an older version does not answer it
-  and is found as before, by Bonjour only. It would help with causes 1
-  and 3; cause 2 only the user can lift, in the firewall (`README.md`
-  says how).
+- **It was not meant to be so, and nobody had tried a cable.** Nothing in
+  the code asks for Wi-Fi; every device of the owner's is on Wi-Fi.
+- **The likely cause, not confirmed:** the user's router does not carry
+  multicast, and so no Bonjour announcement, between its cable side and
+  its Wi-Fi side. It fits "nothing listed in either direction". Nobody
+  has looked at that network.
+- **Built on 2026-12-07, the owner's word "implement the fix now":** the
+  search by asking (`docs/how-it-works.md`, "Finding each other";
+  `docs/decisions.md`, "Sending and receiving"). In the code and its
+  tests; **not in any published version and on none of the owner's
+  devices.**
+- **Seen, on the owner's Mac and its real Wi-Fi, with a throwaway test
+  (2026-12-07):** the Mac names one home address and 253 to ask. Asking
+  all of them on port 8765, 64 at a time, took 2.0 seconds. With only
+  256 open files allowed, as an app started by macOS has, no connection
+  failed for want of one. A receiver built from the new code, listening
+  on the Mac at another port, was found through the real search at the
+  Mac's own Wi-Fi address. No other device answered on port 8765 at
+  that moment, so no real second device has been asked yet.
+- **Not seen by anyone:**
+  - A device on a cable, of any kind, and the reporting user's network.
+    Whether the fix helps them is known only when they have a version
+    with it on the PC and on a phone.
+  - The search by asking in the real apps: on a real Android phone, an
+    iPhone or iPad, a Windows PC, the installed Mac app. In particular
+    the interface names a real phone has, what Windows calls its
+    networks on a real PC with virtual machines, and the Mac app's real
+    limit of open files.
+  - A device with an older version being asked: by the code it answers
+    `404` and writes one line into its log each time.
+  - Two real devices, one found by its announcement and the other by
+    asking, in one list.
+- **Left as it was, on purpose:** every text and the README still say
+  "Wi-Fi" ("Searching your Wi-Fi…", "the same Wi-Fi"). Once a cable has
+  been seen working they should say "network"; the words are the
+  owner's to choose.
+- **Two other causes the fix does not or only partly cover:**
+  - Windows makes the firewall rules for the kind of network the PC was
+    on when it asked (`docs/lessons.md`, "Windows asks its firewall
+    question…"). A cable is another network to Windows, and a new one is
+    "Public". Then the PC is listed, but nothing reaches its port; only
+    the user can allow it (`README.md` says how).
+  - A PC announced with an address nobody reaches (virtual adapters).
+    The address that answers when asked now wins; a send that finds the
+    announced address first still tries that one first.
+- **Known limits of the asking:** a home network bigger than 256
+  addresses is asked only in the device's own block; on Windows a VPN
+  whose adapter has an ordinary name and a home-range address gets its
+  block asked too; at most four blocks.
 
 ## Asked of the owner, not answered yet
 
-- **Whether to build the search without multicast** (the section above),
-  asked on 2026-12-07.
+Nothing at the moment.
 
 ## Asked but not answered by the owner
 
@@ -1146,6 +1158,9 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   "a text can be stopped too…" in `send_controller_test.dart` failed in
   one full run while another program was hammering the receiver, and
   passed alone and in every run since.
+  Seen again on 2026-12-07 with another test of that file, "a text has
+  no popup" (it looks at the send after one turn of the event queue):
+  failed in one full run, passed alone and in the next three full runs.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac

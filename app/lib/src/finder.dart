@@ -109,6 +109,60 @@ Stream<FoundDevice> browse({required String tag}) {
   return out.stream;
 }
 
+/// Two searches as one: what the devices announce ([announced], see
+/// [browse]) and what they answer when asked directly ([asked], see
+/// `DirectSearch`). Either may be the only one that works on a network.
+///
+/// A device that answered when asked keeps that address: what is announced
+/// for it afterwards is dropped, because an announcement may name an
+/// address that cannot be reached, and the one that answered can. The
+/// search runs until both have ended or the listener cancels.
+Stream<FoundDevice> both(
+  Stream<FoundDevice> announced,
+  Stream<FoundDevice> asked,
+) {
+  late final StreamController<FoundDevice> out;
+  final listening = <StreamSubscription<FoundDevice>>[];
+  final answered = <String>{};
+  var running = 2;
+
+  void ended() {
+    if (--running == 0 && !out.isClosed) out.close();
+  }
+
+  void start() {
+    listening
+      ..add(
+        asked.listen(
+          (device) {
+            answered.add(device.peer.id);
+            out.add(device);
+          },
+          onError: (Object _) {},
+          onDone: ended,
+        ),
+      )
+      ..add(
+        announced.listen(
+          (device) {
+            if (!answered.contains(device.peer.id)) out.add(device);
+          },
+          onError: (Object _) {},
+          onDone: ended,
+        ),
+      );
+  }
+
+  Future<void> stop() async {
+    for (final one in listening) {
+      await one.cancel();
+    }
+  }
+
+  out = StreamController<FoundDevice>(onListen: start, onCancel: stop);
+  return out.stream;
+}
+
 /// What [found] brings up within [timeout]: one entry per device (the
 /// latest), without the device whose id is [self], sorted by name.
 Future<List<FoundDevice>> collect(

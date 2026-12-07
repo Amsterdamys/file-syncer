@@ -468,6 +468,7 @@ class AppController extends ChangeNotifier {
       final receiver = await Receiver.start(
         folder: () => Directory(_settings.folder),
         token: () => token,
+        tag: () => tag,
         me: () => _settings.me,
         decide: _decide,
         port: port,

@@ -221,11 +221,17 @@ class _Stopped implements Exception {
 /// only once it is completely on disk. One sender is served at a time; every
 /// answer says which device is answering. Every request must carry the
 /// token of the moment it comes in: it changes when the device's code does.
+///
+/// The one exception is the question "who is there?" (`GET /who`), which
+/// a device asks to find the others where the network does not carry their
+/// announcements. It is answered without a token, with what the device
+/// announces anyway: who it is and the tag of its code.
 class Receiver {
   Receiver._(
     this._server,
     this._folder,
     this._token,
+    this._tag,
     this._me,
     this._decide,
     this.idleTimeout,
@@ -238,6 +244,10 @@ class Receiver {
   final HttpServer _server;
   final Directory Function() _folder;
   final String Function() _token;
+
+  /// What this device announces about its code, as it is now. Without it
+  /// the question "who is there?" is not answered.
+  final String Function()? _tag;
   final Peer Function() _me;
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
@@ -264,6 +274,7 @@ class Receiver {
     required String Function() token,
     required Peer Function() me,
     required FutureOr<bool> Function(Offer offer) decide,
+    String Function()? tag,
     int port = kPort,
     InternetAddress? address,
     Duration idleTimeout = const Duration(seconds: 10),
@@ -284,6 +295,7 @@ class Receiver {
       server,
       folder,
       token,
+      tag,
       me,
       decide,
       idleTimeout,
@@ -452,6 +464,14 @@ class Receiver {
       return reject(400, 'bad path');
     }
     final method = request.method;
+    final tag = _tag;
+    if (tag != null &&
+        method == 'GET' &&
+        segments.length == 1 &&
+        segments[0] == kWhoSegment) {
+      // Answered before the token is looked at: see the class comment.
+      return _replyJson(request, {kCodeKey: tag()});
+    }
     final Future<void> Function() route;
     if (method == 'PUT' &&
         segments.length == 2 &&

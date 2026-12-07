@@ -77,6 +77,13 @@ const String kToKey = 'to';
 /// JSON key of every answer: the answering device, as a [Peer].
 const String kWhoKey = 'who';
 
+/// Path segment of the question "who is there?" (`GET /who`), for finding
+/// a device on a network that does not carry its announcement. The answer
+/// is what the device announces: itself under [kWhoKey] and the tag of its
+/// code under [kCodeKey]. It is the one request that carries no token: who
+/// asks cannot know yet whether the other device has the same code.
+const String kWhoSegment = 'who';
+
 /// The receiver is asking about, or receiving, another sender's request.
 const String kStateBusy = 'busy';
 

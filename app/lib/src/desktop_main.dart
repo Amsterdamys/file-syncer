@@ -9,7 +9,7 @@ import 'announcer.dart';
 import 'awake.dart';
 import 'computer.dart';
 import 'controller.dart';
-import 'finder.dart';
+import 'direct_search.dart';
 import 'login_item.dart';
 import 'peer_client.dart';
 import 'send_controller.dart';
@@ -139,13 +139,16 @@ SendController _sender(
   void Function(bool on)? keepAwake,
 }) {
   final client = PeerClient(token: () => controller.token);
+  // What the devices announce, and what they answer when asked directly:
+  // a network may carry only one of the two.
+  final search = Search(tag: () => controller.tag);
   return SendController(
     app: controller,
-    browse: () => browse(tag: controller.tag),
+    browse: search.all,
     runner: SendRunner(
       me: () => controller.settings.me,
       strings: () => controller.strings,
-      find: (id) => addressOf(browse(tag: controller.tag), id),
+      find: search.find,
       offer: client.offer,
       check: client.check,
       done: client.done,

@@ -138,6 +138,42 @@ this page disagree, this page is newer.
     every file after it was tried and refused.
   - **The bar is drawn in the status area, not in a window of its own,**
     and was not in the approved design: see `designs/README.md`.
+- **Owner's decision (2026-12-07): devices are also found by asking
+  them directly, beside the announcements.** A user of the published app
+  reported that a Windows PC on a cable and phones on Wi-Fi did not see
+  each other, in neither direction, while their addresses reached each
+  other. Until then a device came into the list only through its Bonjour
+  announcement, which travels as multicast; some routers do not carry
+  that between cable and Wi-Fi. The owner: "implement the fix now", and
+  asked whether it should be the direct search alone or both. Both:
+  - **The announcements stay.** They cost nothing, show a device at
+    once, and are the only way to see a device with an older version.
+  - **Builder's call: only the home network is asked.** Addresses in
+    the three home ranges, the device's own block of 256, network
+    interfaces that can be the home network. Never the internet, the
+    mobile network or a tunnel. The price: on a home network bigger than
+    256 addresses only the device's own block is asked, and a phone
+    whose Wi-Fi has an unusual interface name asks nobody; both then
+    have the announcements, as before.
+  - **Builder's call: the question carries no token and the answer
+    holds only what is announced** (id, name, tag). Asking with the
+    token would hand it to whatever listens on that port at any of 253
+    addresses.
+  - **Builder's call: a send asks sparingly.** Only when the
+    announcements have not brought the device up after 0.7 seconds, and
+    at most every 30 seconds: a send that waits for ten minutes would
+    otherwise knock on every address a hundred times. The list asks at
+    once, every time.
+  - **Builder's call: the address that answered wins over the announced
+    one.** A PC with virtual network adapters can be announced with an
+    address nobody reaches.
+  - **What travels between devices changed, by adding** (rule 5): one
+    new request. Devices with older versions go on as before among
+    themselves and with updated ones; they are just not found by asking.
+    So the cable case works once both devices have the new version.
+  - **What it does not cover:** a firewall that keeps the port shut (on
+    Windows the rule is made for the kind of network the PC was on when
+    it asked; a cable is another network). Only the user can open it.
 - **Owner's rule (2026-12-06): the app looks for the chosen device by
   itself when it is opened, and takes its new address without showing
   anything.** In the owner's words, after a send to their phone had
@@ -492,6 +528,14 @@ What the design protects against, stated plainly:
   key,** also the published one (`docs/releasing.md`). Cost: a build from another
   machine cannot update the installed app.
 - **`404` is answered before `401`.** Route names are not secret.
+- **One request needs no token: "who is there?"** (`GET /who`, since
+  2026-12-07). It answers what the device announces to the whole network
+  anyway: its id, its name and the tag of its code. Someone who can
+  reach the port learns nothing they could not already get there by
+  trying codes, and nothing is sent to them: the question carries no
+  token. The difference to the announcement: it is answered to whoever
+  reaches the port, also from beyond the local network if a router lets
+  them in.
 - **Owner's direction (2026-12-06): the app is to have a security
   focus.** "I would like my app to have security focus"; encryption "is
   a good idea"; sending by a link that a browser opens, as LocalSend has

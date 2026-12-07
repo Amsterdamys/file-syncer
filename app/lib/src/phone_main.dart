@@ -10,7 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'announcer.dart';
 import 'controller.dart';
-import 'finder.dart';
+import 'direct_search.dart';
 import 'home_screen.dart';
 import 'ios_shell.dart';
 import 'peer_client.dart';
@@ -141,13 +141,16 @@ Future<void> _run({
     keepAwake: awake.receiving,
   );
   final client = PeerClient(token: () => app.token);
+  // What the devices announce, and what they answer when asked directly:
+  // a network may carry only one of the two.
+  final search = Search(tag: () => app.tag);
   final send = SendController(
     app: app,
-    browse: () => browse(tag: app.tag),
+    browse: search.all,
     runner: SendRunner(
       me: () => app.settings.me,
       strings: () => app.strings,
-      find: (id) => addressOf(browse(tag: app.tag), id),
+      find: search.find,
       offer: client.offer,
       check: client.check,
       done: client.done,

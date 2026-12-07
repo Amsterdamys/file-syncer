@@ -20,7 +20,15 @@ Check in this order; it is the order of how often each was the cause.
    present. On the phone: is "Ready to receive" among the notifications.
 4. **macOS has not been allowed to use the local network**
    (System Settings › Privacy & Security › Local Network).
-5. **The network itself.** Once, for about three minutes after an update,
+5. **The network does not carry announcements.** Reported by a user on
+   2026-12-07: a Windows PC on a cable and phones on Wi-Fi, nothing
+   listed in either direction, while the addresses reached each other.
+   Announcements are multicast, and some routers keep that from crossing
+   between cable and Wi-Fi. Since that day the app also asks every
+   address of the home network directly (`docs/how-it-works.md`,
+   "Finding each other"), which needs the new version on both devices.
+   Not confirmed on that user's network (`docs/open-items.md`).
+6. **The network itself.** Once, for about three minutes after an update,
    the phone got no announcement answers from the Mac and one connection
    timed out, while ping worked both ways. It then worked with no change.
    Cause never found. Another time the first two requests to the phone
@@ -38,7 +46,10 @@ Two devices see each other only when their `code=` values are equal.
 
 How to see whether a device listens: any request to port 8765 with an
 unknown path is answered `404`, without a token. `401` to a known path means
-it listens and the token or code differs.
+it listens and the token or code differs. A device with the search by
+asking (since 2026-12-07) answers `curl http://<address>:8765/who` with
+its id, its name and its `code` tag, without a token; an older one says
+`404`.
 
 ## macOS
 
@@ -343,6 +354,29 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   is itself the program in use and everything is allowed. A person typing
   is played with `SendKeys`, sent only while the script's own Notepad has
   the keyboard.
+
+## Asking many addresses at once
+
+- **An app started by macOS may hold 256 open files, connections
+  included** (`launchctl limit maxfiles`; a terminal usually has far
+  more, so a test there proves nothing about it: run it under
+  `ulimit -n 256`). The search by asking asks 64 addresses at a time on
+  Apple's systems, not all 253, to stay well below that. Whether 253 at
+  once would really fail was not seen: in the one try most addresses
+  were refused at once by the system, so few connections were open
+  together.
+- **Most addresses of a home network belong to nobody, and each takes
+  the whole time limit:** 249 of 253 on the owner's network. The time a
+  search takes is therefore the limit times the number of rounds: half a
+  second times four. A second search right after the first is much
+  faster, because the system remembers for a while which addresses did
+  not answer.
+- **To try such code on the real network without touching the owner's
+  app:** a throwaway test file under `app/test/` whose name does not end
+  in `_test.dart`, run with `flutter test <file>` and deleted afterwards.
+  A plain `test()` there has the real network; inside `testWidgets`
+  every `HttpClient` answers 400. Start the receiver on port 0, never on
+  8765, and print counts and times, not addresses.
 
 ## Speed
 

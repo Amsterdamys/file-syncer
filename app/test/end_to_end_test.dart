@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/direct_search.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -573,6 +574,118 @@ void main() {
       ]);
       expect(send.lastSent!.$1, startsWith('Mac wasn’t found.'));
       expect(names(dest), isEmpty);
+    });
+  });
+
+  group('a network that carries no announcements: a computer on a cable, '
+      'a phone on Wi-Fi', () {
+    /// One device: the whole app with its real receiver, on this machine.
+    Future<AppController> appNamed(
+      String name, {
+      String code = '483920',
+    }) async {
+      final home = Directory('${tmp.path}/$name')..createSync();
+      final app = AppController(
+        store: SettingsStore(
+          File('${home.path}/settings.json'),
+          defaultFolder: '${home.path}/received',
+          defaultName: () async => name,
+        ),
+        shell: FakeShell(),
+        announcer: FakeAnnouncer(),
+        secret: 't0k',
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      await app.start();
+      await app.setCode(code);
+      addTearDown(app.close);
+      return app;
+    }
+
+    /// The sending side of [app] as the real app wires it, on a network
+    /// where no announcement arrives and [other] can be asked directly.
+    SendController senderOf(AppController app, AppController other) {
+      final search = Search(
+        tag: () => app.tag,
+        announced: ({required tag}) => const Stream.empty(),
+        direct: DirectSearch(
+          tag: () => app.tag,
+          where: () async => [InternetAddress.loopbackIPv4],
+          port: other.listeningPort!,
+          sendAfter: Duration.zero,
+        ),
+      );
+      final client = PeerClient(token: () => app.token);
+      final send = SendController(
+        app: app,
+        browse: search.all,
+        runner: SendRunner(
+          me: () => app.settings.me,
+          strings: () => en,
+          find: search.find,
+          offer: client.offer,
+          check: client.check,
+          done: client.done,
+          upload: client.upload,
+        ),
+        tempDir: Directory('${tmp.path}/temp')..createSync(),
+        progressEvery: Duration.zero,
+        waitFor: Duration.zero,
+        searchFor: const Duration(milliseconds: 500),
+      );
+      addTearDown(() {
+        send.dispose();
+        client.close();
+      });
+      return send;
+    }
+
+    test('the computer is listed on the phone, chosen as the only one, '
+        'and a file sent to it arrives', () async {
+      final computer = await appNamed('Office PC');
+      final phone = await appNamed('Pixel 8');
+      final send = senderOf(phone, computer);
+
+      await send.search();
+
+      expect(send.devices.map((d) => d.peer.name), ['Office PC']);
+      expect(send.target!.id, computer.settings.id);
+      expect(
+        send.target!.address,
+        Uri.parse('http://127.0.0.1:${computer.listeningPort}'),
+      );
+
+      await send.sendFiles([
+        PickedFile(File('${src.path}/note.txt')..writeAsStringSync('by cable')),
+      ]);
+      expect(send.lastSent!.$1, 'Sent 1 to Office PC.');
+      expect(
+        File('${computer.settings.folder}/note.txt').readAsStringSync(),
+        'by cable',
+      );
+    });
+
+    test('and the phone on the computer', () async {
+      final computer = await appNamed('Office PC');
+      final phone = await appNamed('Pixel 8');
+      final send = senderOf(computer, phone);
+
+      await send.search();
+
+      expect(send.devices.map((d) => d.peer.name), ['Pixel 8']);
+    });
+
+    test('a device with another code stays out of the list', () async {
+      final computer = await appNamed('Office PC');
+      final neighbour = await appNamed('Somebody’s Phone', code: '111222');
+      final send = senderOf(neighbour, computer);
+
+      await send.search();
+
+      expect(send.devices, isEmpty);
+      expect(send.target, isNull);
     });
   });
 }
