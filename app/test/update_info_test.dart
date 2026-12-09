@@ -158,6 +158,185 @@ void main() {
     });
   });
 
+  group('what is new in a version', () {
+    Map<String, Object?> withNews(Object? news) => {..._json(), 'news': news};
+
+    test('is read, by language', () {
+      final info = _parse(
+        withNews({
+          'en': ['Copy a text from its notification', 'Faster search'],
+          'ru': ['Копирование текста из уведомления'],
+        }),
+      )!;
+      expect(info.news.keys, ['en', 'ru']);
+      expect(info.news['en'], [
+        'Copy a text from its notification',
+        'Faster search',
+      ]);
+      expect(info.news['ru'], ['Копирование текста из уведомления']);
+      // The rest of the file is read as before.
+      expect(info.version, '1.3.0');
+      expect(info.files.keys, ['windows', 'android']);
+    });
+
+    test('a file without it is a version that says nothing of it', () {
+      expect(_parse(_json())!.news, isEmpty);
+      expect(_parse(_json())!.newsIn('en'), isEmpty);
+    });
+
+    test('is told in the language asked for, else in English, else not '
+        'at all', () {
+      final info = _parse(
+        withNews({
+          'en': ['One'],
+          'ru': ['Один'],
+          'sr': <String>[],
+        }),
+      )!;
+      expect(info.newsIn('ru'), ['Один']);
+      expect(info.newsIn('en'), ['One']);
+      // A language with no lines, and one the file does not have.
+      expect(info.newsIn('sr'), ['One']);
+      expect(info.newsIn('de'), ['One']);
+
+      final russianOnly = _parse(
+        withNews({
+          'ru': ['Один'],
+        }),
+      )!;
+      expect(russianOnly.newsIn('ru'), ['Один']);
+      expect(russianOnly.newsIn('sr'), isEmpty);
+    });
+
+    test('written out and read again it is the same', () {
+      final info = _parse(
+        withNews({
+          'en': ['One', 'Two'],
+          'sr': ['Jedan'],
+        }),
+      )!;
+      final again = UpdateInfo.parse(info.encode())!;
+      expect(again.news, info.news);
+      expect(again.version, info.version);
+      expect(again.files.keys, info.files.keys);
+    });
+
+    test('a version with nothing to say is written as it always was', () {
+      final text = utf8.decode(_parse(_json())!.encode());
+      expect(text, isNot(contains('news')));
+      final emptied = utf8.decode(
+        _parse(withNews({'en': <String>[]}))!.encode(),
+      );
+      expect(emptied, text);
+    });
+
+    test('what is not as it must be never stops the update', () {
+      for (final bad in <Object?>[
+        'Copy a text',
+        ['Copy a text'],
+        5,
+        true,
+        null,
+      ]) {
+        final info = _parse(withNews(bad));
+        expect(info, isNotNull, reason: '$bad');
+        expect(info!.news, isEmpty, reason: '$bad');
+        expect(info.version, '1.3.0');
+      }
+      // A language whose lines are no list, and lines that are no text.
+      final info = _parse(
+        withNews({
+          'en': 'Copy a text',
+          'ru': [
+            5,
+            'Один',
+            null,
+            ['Два'],
+            {'x': 'y'},
+            'Три',
+          ],
+        }),
+      )!;
+      expect(info.news.keys, ['ru']);
+      expect(info.news['ru'], ['Один', 'Три']);
+    });
+
+    test('an empty line is no line, and a language left with none is '
+        'not there', () {
+      final info = _parse(
+        withNews({
+          'en': ['', '   ', 'One', '\n'],
+          'ru': ['', ' '],
+        }),
+      )!;
+      expect(info.news, {
+        'en': ['One'],
+      });
+    });
+
+    test('only the first five lines are taken', () {
+      expect(kNewsMost, 5);
+      final info = _parse(
+        withNews({
+          'en': ['1', '2', '', '3', '4', '5', '6', '7'],
+        }),
+      )!;
+      expect(info.news['en'], ['1', '2', '3', '4', '5']);
+    });
+
+    test('a line that is too long is cut, with a sign that there was '
+        'more', () {
+      expect(kNewsLineLength, 120);
+      final exact = 'a' * kNewsLineLength;
+      final info = _parse(
+        withNews({
+          'en': [exact, '${exact}b', '${'я' * 200} конец'],
+        }),
+      )!;
+      final lines = info.news['en']!;
+      expect(lines[0], exact);
+      expect(lines[1], '$exact…');
+      expect(lines[2], '${'я' * kNewsLineLength}…');
+    });
+
+    test('a long line is never cut inside a sign of two halves', () {
+      const face = '😀';
+      expect(face.length, 2);
+      final info = _parse(
+        withNews({
+          'en': [face * (kNewsLineLength + 5)],
+        }),
+      )!;
+      expect(info.news['en']!.single, '${face * kNewsLineLength}…');
+    });
+
+    test('a line stays one line: breaks and tabs become spaces', () {
+      final info = _parse(
+        withNews({
+          'en': ['  One\ntwo\r\n\tthree   four\u0000five\u007f '],
+        }),
+      )!;
+      expect(info.news['en'], ['One two three four five']);
+    });
+
+    test('a language is two or three small letters; what is named '
+        'otherwise is left out', () {
+      final info = _parse(
+        withNews({
+          'en': ['One'],
+          'EN': ['Two'],
+          'english': ['Three'],
+          'e': ['Four'],
+          'sr': ['Jedan'],
+          'fil': ['Isa'],
+          '': ['Five'],
+          'e-n': ['Six'],
+        }),
+      )!;
+      expect(info.news.keys, ['en', 'sr', 'fil']);
+    });
+  });
+
   group('the signature', () {
     // The first example of RFC 8032, section 7.1.
     final seed = _hex(

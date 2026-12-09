@@ -98,7 +98,11 @@ void main() {
     final content = utf8.encode('the new installer ' * 2000);
     Updater? made;
 
-    Future<void> publishVersion(String version, int build) async {
+    Future<void> publishVersion(
+      String version,
+      int build, {
+      Map<String, List<String>> news = const {},
+    }) async {
       final info = UpdateInfo(
         version: version,
         build: build,
@@ -109,6 +113,7 @@ void main() {
             sha256: '${sha256.convert(content)}',
           ),
         },
+        news: news,
       );
       final bytes = info.encode();
       final signature = utf8.encode(await sign(bytes, seed));
@@ -158,6 +163,24 @@ void main() {
       made?.dispose();
       send.dispose();
       await server.close(force: true);
+    });
+
+    test('what the published version says is new comes with the question, '
+        'out of the signed file', () async {
+      const news = {
+        'en': ['Copy a text from its notification', 'Faster search'],
+        'ru': ['Копирование текста из уведомления', 'Быстрый поиск'],
+        'sr': ['Kopiranje teksta iz obaveštenja', 'Brža pretraga'],
+      };
+      await publishVersion('1.3.0', 4, news: news);
+      final u = await updater();
+      await u.start();
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(u.shown?.news, news);
+      // And the update itself goes as it always did.
+      await u.accept();
+      expect(u.shown?.stage, UpdateStage.installing);
+      expect(installed.single.readAsBytesSync(), content);
     });
 
     test('finds the published version, and Yes brings its file, checked, '

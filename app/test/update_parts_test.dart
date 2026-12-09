@@ -64,12 +64,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  UpdateView view(UpdateStage stage, {int received = 0}) => UpdateView(
+  UpdateView view(
+    UpdateStage stage, {
+    int received = 0,
+    Map<String, List<String>> news = const {},
+  }) => UpdateView(
     stage: stage,
     version: '1.3.0',
     received: received,
     bytes: 11256778,
+    news: news,
   );
+
+  /// What is new in a version, in two of the app's three languages.
+  const news = {
+    'en': ['Copy a text from its notification', 'Faster search'],
+    'ru': ['Копирование текста из уведомления', 'Быстрый поиск'],
+  };
+
+  /// As much as a version may say: five lines of the greatest length.
+  Map<String, List<String>> most() => {
+    for (final lang in Lang.values)
+      lang.code: [
+        for (var i = 1; i <= 5; i++)
+          '$i ${List.filled(20, lang == Lang.en ? 'words' : 'слово').join(' ')}'
+              .substring(0, 120),
+      ],
+  };
 
   Finder inPopup(Finder what) =>
       find.descendant(of: find.byType(UpdatePopup), matching: what);
@@ -95,7 +116,108 @@ void main() {
         expect(find.widgetWithText(AppButton, 'Not now'), findsOneWidget);
         expect(find.text(en.updateOpensPage), findsNothing);
         expect(inPopup(find.byType(TransferBar)), findsNothing);
+        // The version says nothing of what is new: no heading for it.
+        expect(find.text('What is new'), findsNothing);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('lists what is new in the version, under the two '
+          'versions', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        expect(inPopup(find.text('What is new')), findsOneWidget);
+        expect(
+          inPopup(find.text('Copy a text from its notification')),
+          findsOneWidget,
+        );
+        expect(inPopup(find.text('Faster search')), findsOneWidget);
+        expect(find.text('Быстрый поиск'), findsNothing);
+        // In the order they were written, after the sentence.
+        final sentence = tester.getTopLeft(
+          find.text('Version 1.3.0 is available. You have 1.2.0.'),
+        );
+        final heading = tester.getTopLeft(find.text('What is new'));
+        final first = tester.getTopLeft(
+          find.text('Copy a text from its notification'),
+        );
+        final second = tester.getTopLeft(find.text('Faster search'));
+        expect(heading.dy, greaterThan(sentence.dy));
+        expect(first.dy, greaterThan(heading.dy));
+        expect(second.dy, greaterThan(first.dy));
+        // The question is still asked.
+        expect(find.widgetWithText(AppButton, 'Update'), findsOneWidget);
+        expect(find.widgetWithText(AppButton, 'Not now'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('lists it in the language of the app', (tester) async {
+        app.current = app.current.copyWith(language: 'ru');
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        expect(inPopup(find.text('Что нового')), findsOneWidget);
+        expect(
+          inPopup(find.text('Копирование текста из уведомления')),
+          findsOneWidget,
+        );
+        expect(inPopup(find.text('Быстрый поиск')), findsOneWidget);
+        expect(find.text('Faster search'), findsNothing);
+      });
+
+      testWidgets('in a language the version has no lines in, lists it in '
+          'English under the app\'s own heading', (tester) async {
+        app.current = app.current.copyWith(language: 'sr');
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        expect(inPopup(find.text('Šta je novo')), findsOneWidget);
+        expect(inPopup(find.text('Faster search')), findsOneWidget);
+        expect(find.text('Быстрый поиск'), findsNothing);
+      });
+
+      testWidgets('the list is for the question alone: gone once the '
+          'update is under way', (tester) async {
+        await pump(tester, phone: phone);
+        for (final stage in UpdateStage.values) {
+          if (stage == UpdateStage.offered) continue;
+          updater.show(view(stage, received: 5000000, news: news));
+          await tester.pumpAndSettle();
+          expect(find.text('What is new'), findsNothing, reason: '$stage');
+          expect(find.text('Faster search'), findsNothing, reason: '$stage');
+        }
+      });
+
+      testWidgets('with as much as a version may say, in every language, '
+          'nothing runs over and the answer can still be given', (
+        tester,
+      ) async {
+        for (final lang in Lang.values) {
+          app.current = app.current.copyWith(language: lang.code);
+          await pump(
+            tester,
+            phone: phone,
+            screen: phone ? const Size(320, 568) : const Size(460, 720),
+          );
+          final lines = most();
+          updater.show(view(UpdateStage.offered, news: lines));
+          await tester.pumpAndSettle();
+          await tester.pump(kPopupSettle);
+          expect(tester.takeException(), isNull, reason: lang.code);
+          for (final line in lines[lang.code]!) {
+            expect(inPopup(find.text(line)), findsOneWidget, reason: line);
+          }
+          final no = find.widgetWithText(AppButton, app.strings.notNow);
+          await tester.ensureVisible(no);
+          await tester.pumpAndSettle();
+          await tester.tap(no);
+          await tester.pump();
+          expect(updater.calls, ['dismiss'], reason: lang.code);
+          expect(tester.takeException(), isNull, reason: lang.code);
+          updater.calls.clear();
+          updater.show(null);
+          await tester.pumpAndSettle();
+        }
       });
 
       testWidgets('Update is yes, Not now is no', (tester) async {
@@ -145,6 +267,19 @@ void main() {
         await tester.tap(find.widgetWithText(AppButton, 'Download'));
         await tester.pump();
         expect(updater.calls, ['accept']);
+      });
+
+      testWidgets('there too it lists what is new, above the word that '
+          'the page opens', (tester) async {
+        updater.dispose();
+        updater = FakeUpdater(canInstall: false);
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        final last = tester.getTopLeft(find.text('Faster search'));
+        final note = tester.getTopLeft(find.text(en.updateOpensPage));
+        expect(note.dy, greaterThan(last.dy));
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('while the file comes, shows how far it is, and Cancel '

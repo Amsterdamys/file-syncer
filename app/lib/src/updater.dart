@@ -25,14 +25,15 @@ enum UpdateStage {
   failed,
 }
 
-/// What the pop-up of an update shows: the version that is offered, where
-/// things stand, and how much of its file is there.
+/// What the pop-up of an update shows: the version that is offered, what
+/// is new in it, where things stand, and how much of its file is there.
 class UpdateView {
   const UpdateView({
     required this.stage,
     required this.version,
     this.received = 0,
     this.bytes = 0,
+    this.news = const {},
   });
 
   final UpdateStage stage;
@@ -41,6 +42,10 @@ class UpdateView {
   final String version;
   final int received;
   final int bytes;
+
+  /// What is new in it, in a few lines, by language ("en", "ru"); empty
+  /// when the version says nothing. `newsFor` picks the reader's lines.
+  final Map<String, List<String>> news;
 }
 
 /// What the settings say beside their button.
@@ -202,6 +207,7 @@ class Updater extends ChangeNotifier {
       version: info.version,
       received: received ?? _view?.received ?? 0,
       bytes: file.bytes,
+      news: info.news,
     );
     _changed();
   }
@@ -317,6 +323,7 @@ class Updater extends ChangeNotifier {
       stage: UpdateStage.offered,
       version: info.version,
       bytes: file.bytes,
+      news: info.news,
     );
     await accept();
   }

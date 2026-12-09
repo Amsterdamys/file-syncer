@@ -8,6 +8,7 @@ import 'popups.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'update_info.dart';
 import 'updater.dart';
 
 /// What the settings say beside their button, in words; `null` when
@@ -42,6 +43,8 @@ class UpdatePopup extends StatelessWidget {
       final p = Palette.of(context);
       final phone = Device.phoneOf(context);
       final stage = view.stage;
+      // What the version brings, in the reader's language.
+      final news = newsFor(view.news, s.lang.code);
       final words = TextStyle(
         fontSize: phone ? 15 : 13,
         height: 1.45,
@@ -99,8 +102,16 @@ class UpdatePopup extends StatelessWidget {
                       s.updateText(view.version, updater.version),
                       style: words,
                     ),
+                    if (news.isNotEmpty) ...[
+                      SizedBox(height: phone ? 14 : 12),
+                      Text(
+                        s.updateNews,
+                        style: words.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      for (final line in news) _NewsLine(line, style: words),
+                    ],
                     if (!updater.canInstall) ...[
-                      const SizedBox(height: 4),
+                      SizedBox(height: news.isEmpty ? 4 : 10),
                       Text(s.updateOpensPage, style: small),
                     ],
                   ],
@@ -132,6 +143,30 @@ class UpdatePopup extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// One line of what a newer version brings: a dot, and the words beside
+/// it on as many lines as they need.
+class _NewsLine extends StatelessWidget {
+  const _NewsLine(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 16,
+          child: ExcludeSemantics(child: Text('•', style: style)),
+        ),
+        Expanded(child: Text(text, style: style)),
+      ],
+    ),
   );
 }
 

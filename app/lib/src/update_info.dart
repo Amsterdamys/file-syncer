@@ -87,19 +87,72 @@ class UpdateFile {
   }
 }
 
+/// How many lines of what is new a version shows at most.
+const int kNewsMost = 5;
+
+/// How many signs one such line has at most.
+const int kNewsLineLength = 120;
+
+final _newsLanguage = RegExp(r'^[a-z]{2,3}$');
+final _notOneLine = RegExp(r'[\s\u0000-\u001f\u007f]+');
+
+/// One line of what is new, as it is shown: on one line, without empty
+/// room around it, and no longer than [kNewsLineLength]. `null` when
+/// [json] is no text or says nothing.
+String? _newsLine(Object? json) {
+  if (json is! String) return null;
+  final line = json.replaceAll(_notOneLine, ' ').trim();
+  if (line.isEmpty) return null;
+  // Counted and cut by whole signs, so that none is cut in two.
+  final signs = line.runes;
+  if (signs.length <= kNewsLineLength) return line;
+  return '${String.fromCharCodes(signs.take(kNewsLineLength)).trimRight()}…';
+}
+
+/// What is new in a version, by language ("en", "ru"), as [json] has it.
+///
+/// Read forgivingly, unlike the rest of the file: these are words for
+/// the pop-up, and words that are not as they must be must never stop
+/// an update. What is no text is left out, as are the lines after the
+/// first [kNewsMost]; a language left with no line is not there.
+Map<String, List<String>> readNews(Object? json) {
+  if (json is! Map) return const {};
+  final read = <String, List<String>>{};
+  for (final MapEntry(:key, :value) in json.entries) {
+    if (key is! String || !_newsLanguage.hasMatch(key)) continue;
+    if (value is! List) continue;
+    final lines = value.map(_newsLine).nonNulls.take(kNewsMost).toList();
+    if (lines.isNotEmpty) read[key] = lines;
+  }
+  return read;
+}
+
+/// The lines of [news] for somebody who reads [language]: in that
+/// language, else in English, else none.
+List<String> newsFor(Map<String, List<String>> news, String language) =>
+    news[language] ?? news['en'] ?? const [];
+
 /// A published version: its name ("1.3.0"), the number that tells which
-/// version is newer, and its file for each system ("windows", "android",
-/// "macos").
+/// version is newer, its file for each system ("windows", "android",
+/// "macos"), and in a few lines what is new in it, by language.
 class UpdateInfo {
   const UpdateInfo({
     required this.version,
     required this.build,
     required this.files,
+    this.news = const {},
   });
 
   final String version;
   final int build;
   final Map<String, UpdateFile> files;
+
+  /// What is new, by language; empty when the version says nothing. The
+  /// apps up to 1.4.0 do not read it.
+  final Map<String, List<String>> news;
+
+  /// What is new, for somebody who reads [language].
+  List<String> newsIn(String language) => newsFor(news, language);
 
   static final _version = RegExp(r'^\d{1,4}\.\d{1,4}\.\d{1,4}$');
 
@@ -128,7 +181,12 @@ class UpdateInfo {
       if (key is! String || file == null) return null;
       read[key] = file;
     }
-    return UpdateInfo(version: version, build: build, files: read);
+    return UpdateInfo(
+      version: version,
+      build: build,
+      files: read,
+      news: readNews(json['news']),
+    );
   }
 
   /// The bytes that are published and signed: text a person can read.
@@ -137,6 +195,9 @@ class UpdateInfo {
       'version': version,
       'build': build,
       'files': {for (final MapEntry(:key, :value) in files.entries) key: value.toJson()},
+      // Only when there is something: a version without it is written
+      // as it was before there were such lines.
+      if (news.isNotEmpty) 'news': news,
     })}\n',
   );
 }

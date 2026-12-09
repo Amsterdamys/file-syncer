@@ -161,4 +161,234 @@ void main() {
       expect(File('${dist.path}/update.json').existsSync(), isFalse);
     });
   });
+  group('what is new in a release', () {
+    const three = {
+      'en': ['Copy a text from its notification', 'Faster search'],
+      'ru': ['Копирование текста из уведомления', 'Быстрый поиск'],
+      'sr': ['Kopiranje teksta iz obaveštenja', 'Brža pretraga'],
+    };
+
+    File list(Object? content) => File('${tmp.path}/whats_new.json')
+      ..writeAsStringSync(content is String ? content : jsonEncode(content));
+
+    /// The message of the refusal, which must say what is wrong.
+    String refusal(Object? content, {String version = '1.5.0'}) {
+      try {
+        newsOf(list(content), version);
+      } on FormatException catch (e) {
+        return e.message;
+      }
+      fail('was taken: $content');
+    }
+
+    test('is taken from the list, by version', () {
+      final file = list({
+        '1.4.0': {
+          'en': ['Old'],
+          'ru': ['Старое'],
+          'sr': ['Staro'],
+        },
+        '1.5.0': three,
+      });
+      expect(newsOf(file, '1.5.0'), three);
+      expect(newsOf(file, '1.4.0')['ru'], ['Старое']);
+    });
+
+    test('must be written for the version: without lines nothing is '
+        'signed', () {
+      expect(refusal({'1.4.0': three}), contains('1.5.0'));
+      expect(refusal(<String, Object?>{}), contains('1.5.0'));
+    });
+
+    test('must be there in every language of the app', () {
+      expect(kNewsLanguages, ['en', 'ru', 'sr']);
+      for (final missing in kNewsLanguages) {
+        final entry = {...three}..remove(missing);
+        expect(refusal({'1.5.0': entry}), contains('"$missing"'));
+        expect(
+          refusal({
+            '1.5.0': {...three, missing: <String>[]},
+          }),
+          contains('"$missing"'),
+        );
+      }
+    });
+
+    test('is refused in a language the app does not have', () {
+      expect(
+        refusal({
+          '1.5.0': {
+            ...three,
+            'rs': ['Jedan'],
+          },
+        }),
+        contains('"rs"'),
+      );
+    });
+
+    test('is at most five lines', () {
+      final five = [for (var i = 1; i <= kNewsMost; i++) 'Line $i'];
+      expect(
+        newsOf(
+          list({
+            '1.5.0': {...three, 'ru': five},
+          }),
+          '1.5.0',
+        )['ru'],
+        five,
+      );
+      final message = refusal({
+        '1.5.0': {
+          ...three,
+          'ru': [...five, 'One too many'],
+        },
+      });
+      expect(message, contains('"ru"'));
+      expect(message, contains('$kNewsMost'));
+    });
+
+    test('a line is at most 120 signs', () {
+      final longest = 'я' * kNewsLineLength;
+      expect(
+        newsOf(
+          list({
+            '1.5.0': {
+              ...three,
+              'ru': [longest],
+            },
+          }),
+          '1.5.0',
+        )['ru'],
+        [longest],
+      );
+      final message = refusal({
+        '1.5.0': {
+          ...three,
+          'ru': ['Короткая', '$longestя'],
+        },
+      });
+      expect(message, contains('"ru"'));
+      expect(message, contains('line 2'));
+      expect(message, contains('$kNewsLineLength'));
+    });
+
+    test('a line is text, says something, stands on one line and has no '
+        'empty room around it', () {
+      for (final bad in <Object?>[
+        '',
+        '   ',
+        'Two\nlines',
+        'A\ttab',
+        ' Room before',
+        'Room after ',
+        'Two  spaces',
+        5,
+        null,
+        ['A list'],
+      ]) {
+        final message = refusal({
+          '1.5.0': {
+            ...three,
+            'sr': ['Dobro', bad],
+          },
+        });
+        expect(message, contains('"sr"'), reason: '$bad');
+        expect(message, contains('line 2'), reason: '$bad');
+      }
+    });
+
+    test('is refused when the file is no such list', () {
+      expect(refusal('not json'), contains('whats_new.json'));
+      expect(refusal(['1.5.0']), contains('whats_new.json'));
+      expect(refusal({'1.5.0': 'Copy a text'}), contains('1.5.0'));
+      expect(
+        refusal({
+          '1.5.0': {...three, 'en': 'Copy a text'},
+        }),
+        contains('"en"'),
+      );
+      expect(
+        () => newsOf(File('${tmp.path}/nothing.json'), '1.5.0'),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
+    test('goes into the file of the release', () async {
+      final info = await describe(
+        dist,
+        version: '1.5.0',
+        build: 6,
+        news: three,
+      );
+      expect(info.news, three);
+      expect((await describe(dist, version: '1.5.0', build: 6)).news, isEmpty);
+    });
+
+    test('is signed with the rest, and read back by the app as it was '
+        'written', () async {
+      final public = await makeKey(keyFile);
+      await publish(
+        dist,
+        keyFile,
+        version: '1.5.0',
+        build: 6,
+        trusted: public,
+        news: three,
+      );
+      final bytes = File('${dist.path}/update.json').readAsBytesSync();
+      final signature = File('${dist.path}/update.json.sig').readAsStringSync();
+      expect(await signedBy(bytes, signature, public), isTrue);
+      final info = UpdateInfo.parse(bytes)!;
+      expect(info.news, three);
+      expect(info.newsIn('sr'), three['sr']);
+      expect(info.files, hasLength(3));
+    });
+
+    test('a release signed without it has a file as before', () async {
+      final public = await makeKey(keyFile);
+      await publish(dist, keyFile, version: '1.5.0', build: 6, trusted: public);
+      final text = File('${dist.path}/update.json').readAsStringSync();
+      expect(text, isNot(contains('news')));
+    });
+
+    test('lines the app would read otherwise than they are written are '
+        'not signed', () async {
+      final public = await makeKey(keyFile);
+      await expectLater(
+        publish(
+          dist,
+          keyFile,
+          version: '1.5.0',
+          build: 6,
+          trusted: public,
+          news: {
+            'en': ['a' * (kNewsLineLength + 1)],
+          },
+        ),
+        throwsFormatException,
+      );
+      expect(File('${dist.path}/update.json').existsSync(), isFalse);
+      expect(File('${dist.path}/update.json.sig').existsSync(), isFalse);
+    });
+
+    test('the command line can name another list, or none', () {
+      final (_, options) = splitArgs(['sign', '--news=/tmp/try.json']);
+      expect(options, {'news': '/tmp/try.json'});
+      expect(newsFile(null)!.path, '../tool/whats_new.json');
+      expect(newsFile('/tmp/try.json')!.path, '/tmp/try.json');
+      expect(newsFile('none'), isNull);
+    });
+
+    test('the list in the repository has lines for the version in the '
+        'pubspec, and every version in it is as it must be', () {
+      final file = File('../tool/whats_new.json');
+      final (version, _) = versionOf(File('pubspec.yaml'));
+      expect(newsOf(file, version).keys, kNewsLanguages);
+      final all = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      for (final each in all.keys) {
+        expect(() => versionFrom('$each+1'), returnsNormally, reason: each);
+        expect(newsOf(file, each).keys, kNewsLanguages, reason: each);
+      }
+    });
+  });
 }

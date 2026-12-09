@@ -12,12 +12,18 @@
 // take --key=FILE (another key than the real one), and sign also takes
 // --trust=PUBLIC (the public half a try-out build was given) and
 // --version=1.3.0+4 (instead of the pubspec's).
+//
+// sign also puts into the file what is new in the version: a few lines
+// in each language of the app, which the installed apps show when they
+// offer it. They are written by version in ../tool/whats_new.json;
+// --news=FILE names another list, --news=none signs without lines.
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/update_info.dart';
 
 /// The published files, by the system they are for.
@@ -83,7 +89,94 @@ Future<String> makeKey(File file) async {
 }
 
 /// The options the tool knows.
-const Set<String> kOptions = {'key', 'trust', 'version'};
+const Set<String> kOptions = {'key', 'trust', 'version', 'news'};
+
+/// The languages the lines of what is new are written in: the app's.
+final List<String> kNewsLanguages = [for (final lang in Lang.values) lang.code];
+
+/// The list the lines of what is new are taken from: the repository's,
+/// or the one `--news=` names ([option]); `null` when that says "none",
+/// for a version signed without lines.
+File? newsFile(String? option) => switch (option) {
+  null => File('../tool/whats_new.json'),
+  'none' => null,
+  final path => File(path),
+};
+
+/// What is new in [version], by language, as the list in [file] has it.
+///
+/// Checked strictly, unlike the app's reading: this is where the lines
+/// are written. Every language of the app must have its lines, at most
+/// [kNewsMost], each one text the app shows exactly as it stands (at
+/// most [kNewsLineLength] signs, on one line). What is wrong is said.
+Map<String, List<String>> newsOf(File file, String version) {
+  final Object? all;
+  try {
+    all = jsonDecode(file.readAsStringSync());
+  } on FormatException {
+    throw FormatException('${file.path} is not a list of what is new');
+  }
+  if (all is! Map) {
+    throw FormatException('${file.path} is not a list of what is new');
+  }
+  final entry = all[version];
+  if (entry == null) {
+    throw FormatException(
+      'No lines of what is new for version $version in ${file.path}. '
+      'Write them first (docs/releasing.md).',
+    );
+  }
+  if (entry is! Map) {
+    throw FormatException(
+      'What ${file.path} has for version $version is not lines by language',
+    );
+  }
+  for (final language in entry.keys) {
+    if (!kNewsLanguages.contains(language)) {
+      throw FormatException(
+        'Version $version: "$language" is not a language of the app '
+        '(${kNewsLanguages.join(', ')})',
+      );
+    }
+  }
+  final news = <String, List<String>>{};
+  for (final language in kNewsLanguages) {
+    final lines = entry[language];
+    if (lines is! List || lines.isEmpty) {
+      throw FormatException('Version $version has no lines in "$language"');
+    }
+    if (lines.length > kNewsMost) {
+      throw FormatException(
+        'Version $version has ${lines.length} lines in "$language": '
+        'at most $kNewsMost',
+      );
+    }
+    final taken = <String>[];
+    for (final (index, line) in lines.indexed) {
+      final where = 'Version $version, "$language", line ${index + 1}';
+      if (line is! String) throw FormatException('$where is not text');
+      if (line.runes.length > kNewsLineLength) {
+        throw FormatException(
+          '$where has ${line.runes.length} signs: at most $kNewsLineLength',
+        );
+      }
+      // The app shows a line as it reads it: it must read this one as
+      // it is written.
+      final shown = readNews({
+        language: [line],
+      })[language]?.single;
+      if (shown != line) {
+        throw FormatException(
+          '$where must say something, on one line, with single spaces '
+          'and no empty room around it',
+        );
+      }
+      taken.add(line);
+    }
+    news[language] = taken;
+  }
+  return news;
+}
 
 /// The words of a command line and its options (`--name=value`).
 (List<String>, Map<String, String>) splitArgs(List<String> args) {
@@ -106,11 +199,12 @@ const Set<String> kOptions = {'key', 'trust', 'version'};
 }
 
 /// What the release in [dist] is: its three files with their sizes and
-/// SHA-256 sums.
+/// SHA-256 sums, and what is new in it ([news], by language).
 Future<UpdateInfo> describe(
   Directory dist, {
   required String version,
   required int build,
+  Map<String, List<String>> news = const {},
 }) async {
   final files = <String, UpdateFile>{};
   for (final MapEntry(key: system, value: name) in kReleaseFiles.entries) {
@@ -122,12 +216,13 @@ Future<UpdateInfo> describe(
       sha256: '$sum',
     );
   }
-  return UpdateInfo(version: version, build: build, files: files);
+  return UpdateInfo(version: version, build: build, files: files, news: news);
 }
 
 /// Writes `update.json` and its signature into [dist], signed with the
 /// key in [keyFile]. Nothing is written unless the result is one the
-/// apps will take: a file they can read, signed with the key they trust
+/// apps will take: a file they can read, with the lines of what is new
+/// ([news]) as they will show them, signed with the key they trust
 /// ([trusted], its public half).
 Future<void> publish(
   Directory dist,
@@ -135,11 +230,20 @@ Future<void> publish(
   required String version,
   required int build,
   String trusted = kUpdateKey,
+  Map<String, List<String>> news = const {},
 }) async {
   final seed = base64.decode(keyFile.readAsStringSync().trim());
-  final bytes = (await describe(dist, version: version, build: build)).encode();
-  if (UpdateInfo.parse(bytes) == null) {
+  final info = await describe(dist, version: version, build: build, news: news);
+  final bytes = info.encode();
+  final read = UpdateInfo.parse(bytes);
+  if (read == null) {
     throw FormatException('"$version" with the number $build is no version');
+  }
+  if (jsonEncode(read.news) != jsonEncode(news)) {
+    throw const FormatException(
+      'The apps would not show the lines of what is new as they are '
+      'written. Nothing was written.',
+    );
   }
   final signature = await sign(bytes, seed);
   if (!await signedBy(bytes, signature, trusted)) {
@@ -172,19 +276,37 @@ Future<void> main(List<String> args) async {
       final (version, build) = options['version'] == null
           ? versionOf(File('pubspec.yaml'))
           : versionFrom(options['version']!);
+      final list = newsFile(options['news']);
+      final news = list == null
+          ? const <String, List<String>>{}
+          : newsOf(list, version);
       await publish(
         dist,
         keyFile,
         version: version,
         build: build,
         trusted: options['trust'] ?? kUpdateKey,
+        news: news,
       );
       stdout.writeln(
         'Made: $kUpdateInfoName and $kUpdateSignatureName in ${dist.path}, '
         'for version $version ($build)',
       );
+      if (news.isEmpty) {
+        stdout.writeln('Without lines of what is new.');
+      } else {
+        stdout.writeln('What is new, as the apps will show it:');
+        for (final MapEntry(key: language, value: lines) in news.entries) {
+          for (final line in lines) {
+            stdout.writeln('  $language: $line');
+          }
+        }
+      }
     default:
-      stderr.writeln('usage: dart run tool/update_file.dart key | sign [dist]');
+      stderr.writeln(
+        'usage: dart run tool/update_file.dart key | sign [dist] '
+        '[--news=FILE|none]',
+      );
       exitCode = 64;
   }
 }

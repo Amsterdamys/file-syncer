@@ -484,6 +484,11 @@ abstract class Strings {
   /// "Version 1.3.0 is available. You have 1.2.0."
   String updateText(String next, String current);
 
+  /// The heading over the few lines that say what the newer version
+  /// brings. The lines themselves come with the version, in the signed
+  /// file that names it, and are written in `tool/whats_new.json`.
+  String get updateNews;
+
   /// Where the app can't install by itself (a Mac): what **Yes** does.
   String get updateOpensPage;
 
@@ -915,6 +920,8 @@ class _En extends Strings {
   @override
   String updateText(String next, String current) =>
       'Version $next is available. You have $current.';
+  @override
+  String get updateNews => 'What is new';
   @override
   String get updateOpensPage => 'The download page opens in your browser.';
   @override
@@ -1364,6 +1371,8 @@ class _Ru extends Strings {
   @override
   String updateText(String next, String current) =>
       'Доступна версия $next. У вас $current.';
+  @override
+  String get updateNews => 'Что нового';
   @override
   String get updateOpensPage => 'Страница загрузки откроется в браузере.';
   @override
@@ -1819,6 +1828,8 @@ class _Sr extends Strings {
   @override
   String updateText(String next, String current) =>
       'Dostupna je verzija $next. Imate $current.';
+  @override
+  String get updateNews => 'Šta je novo';
   @override
   String get updateOpensPage =>
       'Stranica za preuzimanje otvoriće se u pregledaču.';

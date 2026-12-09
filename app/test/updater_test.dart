@@ -9,18 +9,23 @@ import 'fakes.dart';
 
 const _sum = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
 
-UpdateInfo _version(String version, int build, {String system = 'windows'}) =>
-    UpdateInfo(
-      version: version,
-      build: build,
-      files: {
-        system: const UpdateFile(
-          name: 'FileSyncer-windows-setup.exe',
-          bytes: 1000,
-          sha256: _sum,
-        ),
-      },
-    );
+UpdateInfo _version(
+  String version,
+  int build, {
+  String system = 'windows',
+  Map<String, List<String>> news = const {},
+}) => UpdateInfo(
+  version: version,
+  build: build,
+  files: {
+    system: const UpdateFile(
+      name: 'FileSyncer-windows-setup.exe',
+      bytes: 1000,
+      sha256: _sum,
+    ),
+  },
+  news: news,
+);
 
 void main() {
   late Directory tmp;
@@ -162,6 +167,24 @@ void main() {
         0,
         reason: 'nothing is fetched before the user says so',
       );
+    });
+
+    test('offers it with what the version says is new', () async {
+      const news = {
+        'en': ['Copy a text from its notification'],
+        'ru': ['Копирование текста из уведомления'],
+      };
+      published = _version('1.3.0', 4, news: news);
+      final u = updater();
+      await u.check();
+      expect(u.shown!.stage, UpdateStage.offered);
+      expect(u.shown!.news, news);
+    });
+
+    test('offers a version that says nothing of it with no lines', () async {
+      final u = updater();
+      await u.check();
+      expect(u.shown!.news, isEmpty);
     });
 
     test(
