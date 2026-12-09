@@ -607,6 +607,16 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   by itself.** Try the installer and the app by hand before publishing,
   as before, and try the updating too ("Try the updater without
   publishing").
+- **A new field in `update.json` must not stop the apps people have.**
+  Their code is fixed: before adding one, read `UpdateInfo.parse` at
+  the tags of the published versions, and run it (`git show
+  v1.4.0:app/lib/src/update_info.dart` into a folder outside the
+  project, a few lines of Dart beside it, `dart
+  --packages=app/.dart_tool/package_config.json`) over a file made by
+  the new tool. Done so on 2026-12-09 for the lines of what is new.
+  What the old code reads strictly (the version, the number, every
+  entry under `files`) can never be changed; a new top-level field is
+  not looked at.
 - **Watch a real update on Android without a phone.** Before
   publishing, put the published file of the version before into the
   emulator (there an uninstall is allowed) and type the sample code.
@@ -821,7 +831,12 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   them before the next run.
 - **Cut a text for showing between whole signs:**
   `text.characters.take(n).string` (`characters` comes with Flutter).
-  Cutting a `String` by index can halve a flag or a family.
+  Cutting a `String` by index can halve a flag or a family. In a file
+  that a `dart run` tool shares with the app (`update_info.dart`: plain
+  Dart, no Flutter) `characters` is not there without a new line in the
+  pubspec, which the laptop's Flutter then locks otherwise: cut by
+  `runes` there (never inside a sign of two halves; a family can still
+  be cut), and let the tool refuse what is too long.
 
 ## Shell and tools
 
@@ -1020,8 +1035,17 @@ the project.
 4. **Serve it:**
    `python3 -m http.server 8899 --bind 127.0.0.1 --directory <folder>/site`.
    Its log shows what the app asked for.
+   With `--news=<a list like tool/whats_new.json>` the pretend version
+   says what is new; `--news=none` signs it without. Only the "old"
+   build and these two files are needed to see the question; the new
+   file only when **Update** is to go through.
 5. **In the emulator** install the old one (`adb install -r`), allow
-   all-files access, open it. To look at the first time again, take the
+   all-files access, open it. To see the question again the same day,
+   `adb shell pm clear dev.screensync.screensync` (the emulator only:
+   it wipes the app's settings) and grant the two permissions again; to
+   see it in another language without tapping through the settings,
+   `adb shell cmd locale set-app-locales dev.screensync.screensync
+   --locales ru` (or `sr-Latn-RS`, `en`) before starting the app. To look at the first time again, take the
    switch back: `adb shell appops set dev.screensync.screensync
    REQUEST_INSTALL_PACKAGES default`. Android's own dialogs are found in
    a picture; tap only what a picture showed (a blind Back cancelled the

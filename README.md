@@ -110,7 +110,9 @@ Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
 ### Updating
 
 From version 1.3.0 the apps look for a newer version themselves, once a
-day, and ask **Update File Syncer?** when there is one.
+day, and ask **Update File Syncer?** when there is one. From version
+1.5.0 the question also lists, in a few lines, what the newer version
+brings.
 
 - **Windows:** **Update** downloads the new version, installs it and
   starts File Syncer again. There is nothing else to do. The window

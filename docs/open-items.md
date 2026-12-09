@@ -775,7 +775,10 @@ the popups) and of 2026-12-07 (version 1.2.0) were signed with the
 permission of 2026-12-02 and did not move the day. After that moment it has to be installed again from this
 Mac, over the app, never after an uninstall (`docs/lessons.md`, "Put the
 app on a real iPhone or iPad"); whether Xcode then gets a new seven days
-by itself was not seen yet. Tell the owner before the day comes.
+by itself was not seen yet. The owner was told on the day and before,
+and said on 2026-12-09: "iPad just ignored for now". So it was not
+installed again: the app there no longer opens, and still has 1.2.0.
+Leave it until the owner asks.
 
 **Seen with the real iPad on 2026-12-02,** from the Mac; nobody but the
 owner saw its screen:
@@ -1112,6 +1115,70 @@ Imperfect, and left so:
   people to open the app once.
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
+
+## What is new, in the update question: built, seen with a pretend version only
+
+Built on 2026-12-09 at the owner's wish (`docs/decisions.md`, "Owner's
+rule (2026-12-09): the update question says what is new"), on the
+branch `whats-new`. **Not published and not on any of the owner's
+devices.** The next version (1.5.0) is to bring it; its own lines are
+not written yet (`tool/whats_new.json` has those of 1.4.0, which no app
+will ever show: they are there as the example and because a test wants
+lines for the version in the pubspec).
+
+**What nobody can see before a release:** the list on a real device
+from the real GitHub. An app shows the lines of the version it is
+*offered*, so the first real list is seen when an app with 1.5.0 is
+offered the version after it. The owner cannot try it on their devices
+the usual way either (a test version finds nothing newer to offer):
+they were shown pictures instead.
+
+**Seen, in the emulator (Android 15),** with a try-out build of this
+code (1.4.0, a try-out key, a pretend server on the Mac:
+`docs/lessons.md`, "Try the updater without publishing") and a pretend
+version 1.5.0 signed by the tool with `--news=<a list>`:
+
+- At the first opening the question came with "What is new" and three
+  lines under "Version 1.5.0 is available. You have 1.4.0.", the third
+  of them running over three lines; **Update** and **Not now** under
+  it. The same in Russian ("Что нового") and in Serbian ("Šta je
+  novo"), each with its own lines (the app's language was set with
+  `cmd locale set-app-locales`).
+- Five lines of 120 signs each, in Russian: all on the screen at once,
+  with both buttons, nothing cut.
+- The same version signed with `--news=none`: the question as it was
+  before, with no heading.
+
+**Seen, painted on the Mac** (`docs/lessons.md`, "Look at a screen
+without a device"): the question of a computer in the three languages,
+as Windows shows it and as a Mac does (**Download**, with the line
+about the download page after the list).
+
+**Seen, with the code of the published 1.4.0** (`update_info.dart` as
+the tag has it, in a throwaway script; 1.3.0 has the same file): it
+reads a signed file with the lines as version 1.5.0 with its three
+files, and the signature fits. So the apps people have go on updating.
+
+**Not seen by anybody:**
+
+- A real phone, a real Windows window and a real Mac window with the
+  list (the computers only painted, in Flutter's own font).
+- The update itself going through after a question with a list, on a
+  device: a test does it against a server of its own, with a real
+  signature.
+- A published 1.4.0 taking a real release whose file has lines. To be
+  watched when 1.5.0 is published, as 1.3.0 was watched taking 1.4.0.
+- A language the app gets later: such an app shows the English lines of
+  a version that has none in its language. Tests only.
+
+**Known to be imperfect:**
+
+- **Update to the latest** in the settings takes a newer version at
+  once, without the question, so the list is not shown on that way.
+- A long line is cut by whole signs, not by what a reader takes for one
+  letter: an emoji made of several signs can be cut in two. The tool
+  refuses such a line long before (120 signs), so this needs a file
+  that the tool did not write.
 
 ## Copy on a text's notification: published in 1.4.0, tried by the owner
 

@@ -16,7 +16,7 @@ six files:
 | `FileSyncer-macos.dmg` | macOS 12 or newer, both kinds of Mac | `tool/package_mac.sh` | a Mac |
 | `FileSyncer-android.apk` | Android 7 or newer | `tool/package_android.sh` | a Mac |
 | `SHA256SUMS.txt` | people checking the three | `shasum -a 256` | a Mac |
-| `update.json`, `update.json.sig` | the installed apps: which version this is, its three files with their sizes and sums, and the signature that says so | `tool/make_update_file.sh` | the build Mac, which has the key |
+| `update.json`, `update.json.sig` | the installed apps: which version this is, its three files with their sizes and sums, what is new in it in a few lines, and the signature that says so | `tool/make_update_file.sh` | the build Mac, which has the key |
 
 **The last two are how the installed apps learn of the version**
 (`docs/how-it-works.md`, "Updates"). The releases up to 1.2.0 have
@@ -101,6 +101,15 @@ The owner keeps a copy of the three key files somewhere safe.
    Android installs a file only over one with a smaller number, and an
    installed app takes a version for newer only when that number is
    higher than its own.
+
+   **Write what is new** in the version into `tool/whats_new.json`,
+   under its number: at most five lines of at most 120 signs, in each
+   language of the app (`en`, `ru`, `sr`). The installed apps show them
+   in the question "Update File Syncer?" (the apps from the version
+   after 1.4.0 on). Say what a user gets, the most important first, as
+   the README says it; no full stop at the end. **Show the lines to the
+   owner before publishing** (their rule of 2026-12-09). A test fails
+   while the version in the pubspec has no lines.
 2. Run the three test suites and the analyzers (`AGENTS.md`). Commit.
 3. On the Mac:
 
@@ -125,9 +134,11 @@ The owner keeps a copy of the three key files somewhere safe.
    ```
 
 6. On the Mac: `tool/make_update_file.sh`. It writes
-   `dist/update.json` and `dist/update.json.sig` from the three files
-   and the version in the pubspec. Look into `update.json`: the version,
-   and the three sums are those of `SHA256SUMS.txt`. A file changed
+   `dist/update.json` and `dist/update.json.sig` from the three files,
+   the version in the pubspec and that version's lines in
+   `tool/whats_new.json`, and prints the lines as the apps will show
+   them. Look into `update.json`: the version, the lines, and the three
+   sums are those of `SHA256SUMS.txt`. A file changed
    after this step makes every app refuse the update: run it again.
 7. Check the three files before anybody gets them (done so for 1.1.0):
 

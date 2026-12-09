@@ -568,6 +568,15 @@ system, the file with its size and SHA-256; and `update.json.sig`, the
 Ed25519 signature of exactly those bytes, in base64. The private key is
 on the build Mac only; its public half is `kUpdateKey` in the app.
 
+Since the version after 1.4.0 the file can also say **what is new**:
+`"news": {"en": [...], "ru": [...], "sr": [...]}`, a few lines by
+language. The lines are written by version in `tool/whats_new.json`;
+`app/tool/update_file.dart sign` takes those of the version it signs and
+checks them strictly (`newsOf`: every language of the app, at most
+`kNewsMost` lines of at most `kNewsLineLength` signs, each exactly as
+the app will show it). A file without lines is written as it always
+was. The apps up to 1.4.0 do not read the field.
+
 **How the app looks** (`UpdateSource.latest`). It fetches the two files
 from `releases/latest/download/` of the repository on GitHub, at most
 64 KB and 1 KB. The file counts only if the signature fits the built-in
@@ -587,7 +596,12 @@ whatever was asked before, and says what came of it beside itself.
 
 **The pop-up** (`UpdatePopup`, drawn from `Updater.shown`, put on the
 screen by `PopupHost`). On Windows the window is shown first
-(`bringForward`), as for a question about incoming files. **Not now**
+(`bringForward`), as for a question about incoming files. Under the
+sentence with the two versions the question lists what is new
+(`UpdateView.news`, the lines of the reader's language picked by
+`newsFor`: that language, else English, else no list). The app reads
+the lines forgivingly (`readNews` in `update_info.dart`): whatever is
+wrong with them, the update is still offered. **Not now**
 closes it until the next check finds the version again. **Update**:
 
 1. The file is fetched from `releases/download/v<version>/<name>`, the

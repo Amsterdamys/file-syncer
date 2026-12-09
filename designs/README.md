@@ -181,8 +181,8 @@ busy. Try again in a moment.", "Other devices can't find this Mac. Allow
 File Syncer under System Settings › Privacy & Security › Local Network."
 The full list is in the project's main `README.md`.
 
-**The update (added in the app on 2026-12-07, after this design; not
-published yet).** Built with the design's own pop-up (`Panel`) and its
+**The update (added in the app on 2026-12-07, after this design;
+published in 1.3.0).** Built with the design's own pop-up (`Panel`) and its
 buttons, on Android, Windows and the Mac. An iPhone or iPad has none of
 it.
 
@@ -192,6 +192,12 @@ it.
   one, with the download sign) and **Not now**. On a Mac the main button
   is **Download**, with a small grey line above the buttons: "The
   download page opens in your browser."
+- *What is new* (added on 2026-12-09). When the version says so, under
+  that sentence: the heading "What is new" in the sentence's size and a
+  heavier weight, then at most five lines in the sentence's own style,
+  each with a small dot before it and its further lines indented under
+  its first word. On a Mac the grey line about the download page comes
+  after the list. A version that says nothing has no heading.
 - *The update under way.* The same pop-up with the headline "Updating
   File Syncer": a thin bar in the accent colour and under it "77% ·
   41.7 MB of 53.7 MB", with **Cancel**; while files are being sent or

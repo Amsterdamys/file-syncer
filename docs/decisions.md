@@ -739,6 +739,45 @@ What the design protects against, stated plainly:
   the release is also the first real update, seen on these devices
   before anybody else's app looks for one (`docs/releasing.md`, "A test
   version on the owner's devices").
+- **Owner's rule (2026-12-09): the update question says what is new.**
+  "When users on the mobile phones see the new version, can we show
+  what appeared there in all the languages which this application
+  supports, like the major features. Not a big list, but just several
+  items what was added." So the question lists, under the two versions,
+  a few lines of what the newer version brings, in the language the app
+  is shown in. The owner approved the short design shown to them ("Yes,
+  implement it this way"): at most five lines in English, Russian and
+  Serbian, written by the builder at each release and shown to the
+  owner before publishing; carried in the signed file; the same on a
+  phone, on Windows and on a Mac. They were told the catch first: the
+  pop-up is drawn by the app that is installed, so the apps up to 1.4.0
+  never show a list, and the first one is seen when an app that has
+  this is offered a later version.
+  `docs/superpowers/specs/2026-12-09-whats-new-in-update-design.md`.
+  - *The lines travel in `update.json`,* as one more field (`news`, by
+    language). The app already fetches that file and believes it only
+    with the author's signature, so nobody else can put words into the
+    pop-up, and nothing more is asked of the internet. The apps people
+    have read the fields they know and go on updating (looked up in
+    their code: `UpdateInfo.parse` of 1.3.0 and 1.4.0 takes `version`,
+    `build` and `files`, and nothing else can make it refuse).
+  - *The app reads the lines forgivingly; the tool that signs them is
+    strict.* Words that are not as they must be must never stop an
+    update: the app leaves out what is no text, cuts a line that is too
+    long and drops lines after the fifth. The tool refuses to sign a
+    version without lines in every language of the app, with more than
+    five, or with a line the app would show otherwise than it is
+    written. A line is at most 120 signs: three lines on a phone.
+  - *These texts do not stand in `l10n.dart`,* against rule 7 of
+    `AGENTS.md` as it was: the app that shows them is the version
+    before, which cannot have them built in. They are written by
+    version in `tool/whats_new.json`, and a test wants lines there for
+    the version in the pubspec.
+  - *A language without lines gets the English ones,* under the heading
+    in its own language; with no English ones either, there is no list.
+  - *Not done:* the list is not shown again after the update, and not
+    when the version is taken with **Update to the latest**, which asks
+    no question. The owner was told of the first and did not ask for it.
 - **The check of the built-in key in the release scripts never worked
   until 2026-12-07.** `dart format` had put the key's value on a line
   of its own in `token.dart`; the scripts looked for it on the line of

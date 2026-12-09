@@ -55,7 +55,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   `package_windows.ps1` with `windows/installer.iss` (build the files that
   are published, into `dist/`), `make_update_file.sh` (signs the small
   file that tells the installed apps of the new version; the Dart behind
-  it is `app/tool/update_file.dart`), `release_key_check.sh` (refuses
+  it is `app/tool/update_file.dart`), `whats_new.json` (what is new in
+  each version, in a few lines, for that file), `release_key_check.sh` (refuses
   another key than the published one), `make_token.sh` (create the token
   once),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
@@ -84,8 +85,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-07: protocol 22 tests, receiver 129,
-app 1232. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-09: protocol 22 tests, receiver 129,
+app 1273. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -130,6 +131,10 @@ the owner data.
 7. **Every text a user sees lives in `app/lib/src/l10n.dart`, in English,
    Russian and Serbian (Latin script).** No text in widgets or controllers.
    Russian and Serbian run up to twice as long: check that layouts hold.
+   One kind of text cannot stand there: the few lines of what is new in
+   a version, which the apps of the version *before* show. They are in
+   `tool/whats_new.json`, in the same three languages
+   (`docs/releasing.md`).
 8. **Received files are never hidden and never replaced.** No hidden
    folders for the user's files. A second file of the same name becomes
    `name (2).ext`.
