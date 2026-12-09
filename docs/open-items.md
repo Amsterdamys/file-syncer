@@ -325,7 +325,7 @@ starts the search there; that the search of a start in the background
 - **Of several texts that did not arrive, only the one typed last is in
   the Send text box;** the others are gone.
 
-## The downloads: published, nobody has installed from them
+## The downloads: published; the owner has installed from them, the builder has not seen it
 
 Version 1.0.0 was published on 2026-12-02 (`docs/releasing.md`,
 `docs/decisions.md` "Public downloads"); the branch `redesign` became
@@ -335,7 +335,29 @@ that waits for its device and the list with the two popups; the branch
 2026-12-07, with the search by asking ("A device on a cable" below) and
 the search at every opening of the app. Version 1.3.0 followed the same
 day, with the updates from inside the app; what was checked of its
-files is under "Updates from inside the app" below.
+files is under "Updates from inside the app" below. Version 1.4.0
+followed on 2026-12-09, with **Copy** on a text's notification; what
+was checked of its files is under "Copy on a text's notification"
+below.
+
+Told by the owner, of 1.3.0, not seen by the builder:
+
+- **On their Mac** (2026-12-08) they installed the downloaded app
+  themselves and asked for it to be "excluded from the quarantine". It
+  was the published 1.3.0 in Applications, marked by macOS as downloaded
+  with a browser; the mark was taken off at their word
+  (`docs/lessons.md`, macOS). What macOS had said to them before, they
+  did not say.
+- **On a Samsung phone with One UI 8.5** (2026-12-07) the file first
+  gave Android's "App not installed", with nothing more. The file on
+  the phone had the size of the published one, and the published file
+  was checked again that day (version, signature, alignment): nothing
+  wrong with it. The builder's guess was Samsung's Auto Blocker, which
+  stops apps that come from no store, and the owner was told where to
+  switch it off. On 2026-12-08 they said that it "installed properly"
+  after downloading again; whether the blocker was switched off in
+  between, they did not say. **So the cause is not known.** The README
+  names both ways out.
 
 Seen by the builder, of 1.2.0, each as for 1.1.0 below:
 
@@ -374,7 +396,8 @@ Seen by the builder, of 1.1.0:
 
 Not seen by anyone:
 
-- **Installing from a download, on any system.** What macOS says to an
+- **Installing from a download, on any system, by the builder** (the
+  owner did it on a Mac and on a Samsung phone: above). What macOS says to an
   app from the internet that Apple has not checked, and whether "Open
   Anyway" is where the README says on every macOS version; Windows'
   SmartScreen and the pages of the installer; Android's questions and
@@ -406,6 +429,10 @@ Not seen by anyone:
   done so by now is the owner's to say. **The laptop has the published
   1.3.0,** which it fetched and installed itself. The iPad still has
   1.2.0.
+- **Since 2026-12-09** the laptop has the published 1.4.0, the two
+  phones a test version that calls itself 1.3.9 (the code of 1.4.0),
+  the Mac the published 1.3.0 from a download: "Copy on a text's
+  notification" below.
 
 Left for the owner:
 
@@ -918,7 +945,7 @@ the phones on the PC. The addresses reach each other.
   whose adapter has an ordinary name and a home-range address gets its
   block asked too; at most four blocks.
 
-## Updates from inside the app: published in 1.3.0, one real update seen
+## Updates from inside the app: published in 1.3.0, real updates seen on Windows and in the Android emulator
 
 Built on 2026-12-07 (`docs/how-it-works.md`, "Updates";
 `docs/decisions.md` for what was decided) and **published the same day
@@ -933,9 +960,27 @@ login, found 1.3.0 on GitHub, brought its window up with "Version 1.3.0
 is available. You have 1.2.9."; after **Update** it showed the bar
 ("29% · 3.3 MB of 11.3 MB"), ended, and ran again as the published
 1.3.0 (Windows' list of apps says 1.3.0, the port answers, the
-settings were kept). **Not seen yet from the real GitHub:** an Android
-phone, and the Mac's **Download**; the owner's two phones and Mac have
-the test version for exactly that, and the owner was told how.
+settings were kept).
+
+**The second, on Android** (2026-12-09, minutes after 1.4.0 was
+published): the published 1.3.0 in the emulator (Android 15), with the
+sample code. It had looked once that day, before the release, so
+nothing came by itself. **Update to the latest** in its settings
+started at once: "Version 1.4.0 / Updating File Syncer", the bar ("25%
+· 13.5 MB of 53.7 MB"), then Android's box that the phone isn't allowed
+to install unknown apps from this source. **Settings** there, the
+switch **Allow from this source** on, and back: the app's settings
+again, with no question from Android (Back was pressed twice; the
+second press may have closed Android's question, which was not seen).
+**Update to the latest** once more: Android installed without asking
+anything and closed the app. Afterwards the app was 1.4.0 (build 5),
+ran again without being opened, and its settings showed "Version
+1.4.0" and the code.
+
+**Not seen yet from the real GitHub:** a real Android phone, and the
+Mac's **Download**. The owner's two phones have the test version 1.3.9
+and the Mac the published 1.3.0, so all three will offer 1.4.0; what
+they showed is the owner's to say.
 
 Seen of the files of 1.3.0 before they were published:
 
@@ -1068,7 +1113,7 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
-## Copy on a text's notification: tried by the owner, version 1.4.0 made ready and not published
+## Copy on a text's notification: published in 1.4.0, tried by the owner
 
 Built on 2026-12-07 at the owner's wish (`docs/decisions.md`, "Owner's
 rule (2026-12-07): a text can be copied from its notification"). A test
@@ -1079,15 +1124,11 @@ started, the HONOR by itself). On 2026-12-09 the owner said: "Yes, I
 tried it. It works. You can publish." On which of the two phones, and
 whether also with the phone locked, they did not say.
 
-**Version 1.4.0 (build 5) is made ready and not published.** Its
-Android file and its Mac file were built and checked on 2026-12-09. Its
-Windows file needs the laptop, which was switched off that day. Until
-that file is built, `dist/` holds a mix (two files of 1.4.0, the
-Windows file and the three small files of 1.3.0) and must not be
-published as it is: build the Windows file, then go on at step 5 of
-`docs/releasing.md`.
+**Published the same day as version 1.4.0** (build 5). Nothing else is
+new in it; on Windows and on a Mac only the number changed.
 
-**Seen of the 1.4.0 Android file, in the emulator (Android 15):**
+**Seen of the 1.4.0 Android file before it was published, in the
+emulator (Android 15):**
 
 - Its certificate is that of the 1.3.0 file, its build number is 5.
 - Installed with `adb install -r` over the published 1.3.0, into which
@@ -1105,6 +1146,27 @@ published as it is: build the Windows file, then go on at step 5 of
 **Seen of the 1.4.0 Mac file:** the image verifies; the app inside says
 1.4.0, build 5, is for both kinds of Mac, and its signature holds.
 Nobody has started it.
+
+**Seen of the 1.4.0 Windows installer:** run without its windows in
+the owner's session on the laptop, over the published 1.3.0: the app
+went, Windows' list of apps says 1.4.0, the three runtime files, the
+Start menu entry and "Start at login" are there, the app started again
+with its code, and its window says "Version 1.4.0" and "Ready to send
+and receive."
+
+**After publishing:** the six files came down through the README's
+`latest` links, each the same as the one built; the app's own code
+(`UpdateSource`, in a throwaway script) got "1.4.0, build 5" from
+GitHub and took each of the three files. And an app with 1.3.0 in the
+emulator updated itself from GitHub ("Updates from inside the app",
+above).
+
+**Where the owner's devices stand since then:** the laptop has the
+published 1.4.0 (from the check above). The two phones have the test
+version 1.3.9 and will offer 1.4.0 themselves; nobody has seen that
+yet. The Mac has the published 1.3.0, which the owner put there from a
+download on 2026-12-08, and will show its pop-up with **Download**.
+The iPad still has 1.2.0.
 
 **Seen while it was built, in the emulator (Android 15), with the test
 version and texts sent from the terminal under the sample code:**

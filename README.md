@@ -100,6 +100,11 @@ To remove it: Settings → Apps → File Syncer → Uninstall.
    on. The app needs it to save what it receives into `Download`.
 3. Allow notifications when asked.
 
+If the phone says only **App not installed**, download the file again.
+On a Samsung phone, **Auto Blocker** stops every app that doesn't come
+from a store, also when it is updated later: turn it off under Settings
+→ Security and privacy → Auto Blocker.
+
 Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
 
 ### Updating

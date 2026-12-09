@@ -2,8 +2,8 @@
 
 How the ready-made apps get to people, and what must never change once
 people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
-(1.1.0) and twice on 2026-12-07 (1.2.0, then 1.3.0, the first whose
-apps update themselves).
+(1.1.0), twice on 2026-12-07 (1.2.0, then 1.3.0, the first whose
+apps update themselves) and on 2026-12-09 (1.4.0).
 
 ## What is published
 
@@ -150,9 +150,11 @@ The owner keeps a copy of the three key files somewhere safe.
      the owner's devices on the version before (or on the test version,
      below) until the release is out, and watch it find the release,
      fetch it and install it: done so for 1.3.0 on the laptop, minutes
-     after publishing. If the updater's own code was changed, try it
-     before publishing too (`docs/lessons.md`, "Try the updater without
-     publishing").
+     after publishing, and for 1.4.0 with the published 1.3.0 in the
+     Android emulator (`docs/lessons.md`, "Watch a real update on
+     Android without a phone"). If the updater's own code was changed,
+     try it before publishing too (`docs/lessons.md`, "Try the updater
+     without publishing").
 
 8. Push the commit and a tag `v1.2.3` on it, then make the release,
    signed in to `gh` as the repository's owner (a computer can hold
@@ -196,7 +198,9 @@ The owner tries a version on their own devices before it is published
 themselves, the test version is numbered **below** the coming release,
 so that the release, once published, is newer to it and these devices
 are the first to update themselves from GitHub. Done so on 2026-12-07
-for 1.3.0 (test version 1.2.9, build 3; the release is to be 1.3.0+4).
+for 1.3.0 (test version 1.2.9, build 3; the release was 1.3.0+4) and
+for 1.4.0 (test version 1.3.9, build 4, on the two phones only: that
+version changed nothing on the other systems; the release was 1.4.0+5).
 
 Nothing is changed in the code or the pubspec for it; the version is
 given to the build:

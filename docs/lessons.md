@@ -117,6 +117,16 @@ its id, its name and its `code` tag, without a token; an older one says
   windows** (`kAXWindowsAttribute`), not at the app: the app's first
   child is the menu bar, and the Apple menu in it lists the user's
   recent documents and apps. Keep such output out of documents.
+- **An app that came through a browser is marked by macOS as
+  downloaded** ("quarantine"), the app and every file in it: `xattr -p
+  com.apple.quarantine <app>` shows the mark, and it is what makes
+  macOS refuse the published app until **Open Anyway**. `xattr -dr
+  com.apple.quarantine "/Applications/File Syncer.app"` takes it off
+  everything inside, and the app then opens like one built here (done
+  on the owner's Mac at their word on 2026-12-08, for the published
+  1.3.0). `spctl --assess` goes on saying "rejected" for an app without
+  an Apple Developer ID: that is what it says of every such app, and
+  without the mark nothing asks it.
 
 ## Android
 
@@ -246,6 +256,17 @@ its id, its name and its `code` tag, without a token; an older one says
   returns without answering, so the Dart call never ends: read in the
   compiled class (`javap -c` on `PlatformChannel$1`: "handler is null →
   return"), not tried. Copy through the app's own channel instead.
+- **"App not installed" and nothing more, on a Samsung** (One UI 8.5,
+  the published 1.3.0, 2026-12-07). Android's box for every failed
+  install: it names no reason. Check the published file first
+  (`apksigner verify`, `aapt2 dump badging`, `zipalign -c -P 16 4`, and
+  the size on the phone against the release's). It was sound. Samsung's
+  **Auto Blocker** (Settings → Security and privacy; on by default on
+  newer phones) stops every app that comes from no store, and an app it
+  let in once cannot be updated while it is on. The owner was told so,
+  and later said only that it installed after downloading again: which
+  of the two helped is not known. With the phone on a cable, `adb
+  install -r` names the real reason (`INSTALL_FAILED_…`).
 
 ## iPhone and iPad
 
@@ -586,6 +607,20 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   by itself.** Try the installer and the app by hand before publishing,
   as before, and try the updating too ("Try the updater without
   publishing").
+- **Watch a real update on Android without a phone.** Before
+  publishing, put the published file of the version before into the
+  emulator (there an uninstall is allowed) and type the sample code.
+  After publishing, open the app's settings and tap **Update to the
+  latest**: an app that has already looked that day does not ask again
+  by itself. Done so for 1.4.0. Keep the files of the version before
+  aside before the packaging scripts write over `dist/`: they are also
+  what the new file's certificate is compared with.
+- **No release without the Windows PC.** `update.json` names all three
+  files of a version, so a version cannot be published with the
+  installer of the one before: an app that updated to it would still
+  call itself the old version and be offered the update again, for
+  ever. When the laptop is off, build and check the other two, and
+  wait.
 
 ## Flutter and Dart
 
