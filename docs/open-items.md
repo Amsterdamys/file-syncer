@@ -1116,15 +1116,34 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
-## What is new, in the update question: built, seen with a pretend version only
+## What is new, in the update question: built, a test version on the owner's laptop and Mac
 
 Built on 2026-12-09 at the owner's wish (`docs/decisions.md`, "Owner's
 rule (2026-12-09): the update question says what is new"), on the
-branch `whats-new`. **Not published and not on any of the owner's
-devices.** The next version (1.5.0) is to bring it; its own lines are
-not written yet (`tool/whats_new.json` has those of 1.4.0, which no app
-will ever show: they are there as the example and because a test wants
-lines for the version in the pubspec).
+branch `whats-new`. **Not published.** The next version (1.5.0) is to
+bring it; its own lines are not written into `tool/whats_new.json` yet
+(the file has those of 1.4.0, which no app will ever show: they are
+there as the example and because a test wants lines for the version in
+the pubspec). The line proposed to the owner for 1.5.0, in the three
+languages, and not objected to: "The question about a new version now
+lists what is new in it" / "Вопрос о новой версии теперь показывает,
+что в ней нового" / "Pitanje o novoj verziji sada pokazuje šta je u
+njoj novo".
+
+**A test version (1.4.9, build 5) is on the owner's laptop and Mac
+since 2026-12-09,** at their word ("Do it"), so that these devices show
+the question with the list when 1.5.0 is published: with the apps they
+had (the old pop-up) they would have been offered 1.5.0 without one.
+Seen after installing: the laptop's program says 1.4.9+5, runs and
+answers on its port with its code still chosen; the Mac's app says
+1.4.9 (build 5), runs and answers on its port (it replaced the
+published 1.3.0 from a download, as `tool/install_mac.sh` replaces an
+app). **The two phones are not done:** they were on Wi-Fi, but the Mac
+reached them neither by a cable nor by Android's wireless debugging,
+and the owner was told. The file for them is built (signed like the
+published one, version 1.4.9, build 5) and lies outside the
+repository; if it is gone, build it again (`docs/releasing.md`, "A
+test version on the owner's devices").
 
 **What nobody can see before a release:** the list on a real device
 from the real GitHub. An app shows the lines of the version it is

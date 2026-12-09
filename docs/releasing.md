@@ -212,6 +212,9 @@ are the first to update themselves from GitHub. Done so on 2026-12-07
 for 1.3.0 (test version 1.2.9, build 3; the release was 1.3.0+4) and
 for 1.4.0 (test version 1.3.9, build 4, on the two phones only: that
 version changed nothing on the other systems; the release was 1.4.0+5).
+For 1.5.0 the test version is 1.4.9, build 5: the same number as the
+published 1.4.0, which is allowed (a file installs over one with the
+same number), and below the release's 6.
 
 Nothing is changed in the code or the pubspec for it; the version is
 given to the build:
