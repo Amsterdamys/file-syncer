@@ -1068,18 +1068,46 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
-## Copy on a text's notification: built, seen in the emulator only
+## Copy on a text's notification: tried by the owner, version 1.4.0 made ready and not published
 
 Built on 2026-12-07 at the owner's wish (`docs/decisions.md`, "Owner's
-rule (2026-12-07): a text can be copied from its notification"). Not
-published: the owner tests a version on their phones first. A test
-version for that (1.3.9, build 4: below the next release, with the real
-keys) is on the owner's two phones since 2026-12-07, installed over the
-app at their word; both run it (the Xiaomi again only after the app was
-started, the HONOR by itself). Nobody has tried the button on them yet.
+rule (2026-12-07): a text can be copied from its notification"). A test
+version (1.3.9, build 4: below the next release, with the real keys)
+was put on the owner's two phones that day, installed over the app at
+their word; both ran it (the Xiaomi again only after the app was
+started, the HONOR by itself). On 2026-12-09 the owner said: "Yes, I
+tried it. It works. You can publish." On which of the two phones, and
+whether also with the phone locked, they did not say.
 
-**Seen, in the emulator (Android 15), with the test version and texts
-sent from the terminal under the sample code:**
+**Version 1.4.0 (build 5) is made ready and not published.** Its
+Android file and its Mac file were built and checked on 2026-12-09. Its
+Windows file needs the laptop, which was switched off that day. Until
+that file is built, `dist/` holds a mix (two files of 1.4.0, the
+Windows file and the three small files of 1.3.0) and must not be
+published as it is: build the Windows file, then go on at step 5 of
+`docs/releasing.md`.
+
+**Seen of the 1.4.0 Android file, in the emulator (Android 15):**
+
+- Its certificate is that of the 1.3.0 file, its build number is 5.
+- Installed with `adb install -r` over the published 1.3.0, into which
+  the sample code had been typed: the code was still there, and the app
+  ran again by itself.
+- A text sent from the terminal with Android's Settings in front: the
+  notification with the beginning of the text and **Copy**. After
+  **Copy** it was gone, Settings was still in front, and Android's own
+  note of the clipboard showed the text.
+- A file sent the same way: its notification, and the file in
+  `Download/File Syncer`.
+- Not repeated for this version: a send from the emulator's app (that
+  needs the owner's Mac app stopped; nothing in sending changed).
+
+**Seen of the 1.4.0 Mac file:** the image verifies; the app inside says
+1.4.0, build 5, is for both kinds of Mac, and its signature holds.
+Nobody has started it.
+
+**Seen while it was built, in the emulator (Android 15), with the test
+version and texts sent from the terminal under the sample code:**
 
 - Android's Settings in front, File Syncer behind: the banner says
   "Text from MacBook Pro", the beginning of the text, and **Copy**.
@@ -1101,12 +1129,13 @@ sent from the terminal under the sample code:**
   the words. Locked again: "Tap to open" again.
 - A file sent the same way still made its own notification.
 
-**Not seen by anybody:**
+**Not seen by anybody, or only by the owner's word:**
 
-- **Any real phone.** In particular the owner's Xiaomi (Android 13) and
-  HONOR: whether their systems let an app without a screen write the
-  clipboard, whether their lock screens show the notification as
-  Android's does, and whether the unlocking is heard there. A HONOR
+- **A real phone, by the builder.** The owner tried the button on
+  their phones (a Xiaomi with Android 13 and a HONOR) and says it
+  works; the builder has seen none of it. Not known from that: whether
+  their lock screens show the notification as Android's does, and
+  whether the unlocking is heard there. A HONOR
   freezes the app off screen (below): a text then does not arrive until
   the app is opened, and this button changes nothing about that.
 - Android older than 15. On 12 and older Android shows no note of its
