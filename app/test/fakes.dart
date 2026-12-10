@@ -731,6 +731,18 @@ class FakeSend extends SendController {
   }
 
   @override
+  Future<void> chooseDevices(Iterable<String> ids) async {
+    calls.add('chooseDevices ${ids.join(' ')}'.trimRight());
+    await chooseHold?.future;
+    final wanted = ids.toSet();
+    await app.setTargets([
+      for (final row in choices)
+        if (wanted.contains(row.device.id)) row.device,
+    ]);
+    notifyListeners();
+  }
+
+  @override
   Future<void> sendFiles(List<PickedFile> files) async {
     calls.add('sendFiles ${files.length}');
     sentFiles = files;

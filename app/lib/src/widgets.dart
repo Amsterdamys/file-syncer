@@ -168,73 +168,127 @@ class SendToButton extends StatelessWidget {
     listenable: Listenable.merge([send, send.app]),
     builder: (context, _) {
       final s = send.app.strings;
-      final target = send.target;
+      final names = [for (final device in send.targets) device.name];
       return TargetPanel(
         label: s.sendTo,
-        name: target?.name ?? s.chooseDevice,
-        chosen: target != null,
+        name: names.isEmpty ? s.chooseDevice : s.names(names),
+        names: names,
+        listed: s.listed,
+        chosen: names.isNotEmpty,
         onTap: send.running ? null : () => _open(context),
       );
     },
   );
 }
 
-/// The devices found on the Wi-Fi right now, by name; a tap chooses one.
-/// They show up as they answer, while the search goes on.
-class DeviceList extends StatelessWidget {
+/// The devices to send to: those found on the Wi-Fi right now, by name,
+/// and each chosen one that was not found, which says so. A tap ticks a
+/// device or unticks it, **Select all** ticks every one that is listed,
+/// and **Done** makes the ticked ones the chosen ones. Leaving the list
+/// any other way leaves the choice as it was. The devices show up as
+/// they answer, while the search goes on.
+class DeviceList extends StatefulWidget {
   const DeviceList({super.key, required this.send});
 
   final SendController send;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([send, send.app]),
-    builder: (context, _) {
-      final s = send.app.strings;
-      final phone = Device.phoneOf(context);
-      final devices = send.devices;
-      final chosen = send.target?.id;
-      final nothing = devices.isEmpty && !send.searching;
-      return Panel(
-        title: s.chooseDevice,
-        symbol: Symbol.wifi,
-        description: !phone && devices.isNotEmpty ? s.deviceHint : null,
-        cancelLabel: s.cancel,
-        actions: [
-          if (nothing)
-            AppButton(
-              label: s.searchAgain,
-              kind: AppButtonKind.primary,
-              symbol: phone ? Symbol.search : null,
-              onPressed: send.search,
-            ),
-        ],
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          // A gap between the lines, none after the last.
-          spacing: phone ? 8 : 15,
-          children: [
-            for (final device in devices)
-              DeviceOption(
-                name: device.peer.name,
-                chosen: device.peer.id == chosen,
-                // Closed first: a second tap while the choice is saved
-                // must not close the screen underneath.
-                onTap: () {
-                  Navigator.of(context).pop();
-                  send.choose(device);
-                },
+  State<DeviceList> createState() => _DeviceListState();
+}
+
+class _DeviceListState extends State<DeviceList> {
+  /// The ids that are ticked, once the user has ticked or unticked
+  /// something; before that the list shows the choice as it is, also
+  /// when a search changes it meanwhile (a device that is alone on the
+  /// Wi-Fi is chosen by itself before the first choice).
+  Set<String>? _ticked;
+
+  Set<String> get _shown =>
+      _ticked ?? {for (final device in widget.send.targets) device.id};
+
+  void _toggle(String id) => setState(() {
+    final ticked = {..._shown};
+    if (!ticked.remove(id)) ticked.add(id);
+    _ticked = ticked;
+  });
+
+  void _all() => setState(() {
+    _ticked = {for (final row in widget.send.choices) row.device.id};
+  });
+
+  void _done() {
+    final ticked = _shown;
+    // Closed first: a second tap while the choice is saved must not
+    // close the screen underneath.
+    Navigator.of(context).pop();
+    widget.send.chooseDevices([
+      for (final row in widget.send.choices)
+        if (ticked.contains(row.device.id)) row.device.id,
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final send = widget.send;
+    return ListenableBuilder(
+      listenable: Listenable.merge([send, send.app]),
+      builder: (context, _) {
+        final s = send.app.strings;
+        final phone = Device.phoneOf(context);
+        final rows = send.choices;
+        final ticked = _shown;
+        // Nothing answered: what to check, and a way to look again.
+        final nothing = send.devices.isEmpty && !send.searching;
+        return Panel(
+          title: s.chooseDevices,
+          symbol: Symbol.wifi,
+          description: !phone && rows.isNotEmpty ? s.deviceHint : null,
+          cancelLabel: s.cancel,
+          actions: [
+            if (rows.isNotEmpty)
+              AppButton(
+                label: s.done,
+                kind: AppButtonKind.primary,
+                onPressed: _done,
               ),
-            if (send.searching)
-              _Searching(s.searching)
-            else if (devices.isEmpty)
-              _NoDevices(title: s.noDevices, help: s.noDevicesHelp),
+            if (nothing)
+              AppButton(
+                label: s.searchAgain,
+                kind: rows.isEmpty ? AppButtonKind.primary : AppButtonKind.base,
+                symbol: phone ? Symbol.search : null,
+                onPressed: send.search,
+              ),
           ],
-        ),
-      );
-    },
-  );
+          aside: rows.length > 1
+              ? AppButton(
+                  label: s.selectAll,
+                  kind: phone ? AppButtonKind.base : AppButtonKind.link,
+                  onPressed: _all,
+                )
+              : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            // A gap between the lines, none after the last.
+            spacing: phone ? 8 : 15,
+            children: [
+              for (final row in rows)
+                DeviceOption(
+                  name: row.device.name,
+                  chosen: ticked.contains(row.device.id),
+                  note: row.found ? null : s.notFoundNow,
+                  onTap: () => _toggle(row.device.id),
+                ),
+              if (send.searching)
+                _Searching(s.searching)
+              else if (nothing)
+                _NoDevices(title: s.noDevices, help: s.noDevicesHelp),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// The frame around one line of the list of devices.
@@ -248,24 +302,41 @@ BoxDecoration _optionFrame(BuildContext context) {
   );
 }
 
-/// One device in the list, with a check when it is the [chosen] one.
+/// One device in the list, with a box that is ticked when it is one of
+/// the [chosen], and a [note] after its name (that it was not found).
 class DeviceOption extends StatelessWidget {
   const DeviceOption({
     super.key,
     required this.name,
     required this.chosen,
     required this.onTap,
+    this.note,
   });
 
   final String name;
   final bool chosen;
   final VoidCallback onTap;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final radius = BorderRadius.circular(phone ? 12 : 8);
+    final side = phone ? 24.0 : 17.0;
+    final box = Container(
+      width: side,
+      height: side,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: chosen ? p.accent : p.surface,
+        borderRadius: BorderRadius.circular(phone ? 7 : 5),
+        border: Border.all(color: chosen ? p.accent : p.muted, width: 1.5),
+      ),
+      child: chosen
+          ? SymbolIcon(Symbol.check, size: phone ? 16 : 12, color: p.onAccent)
+          : null,
+    );
     // The app's own mark stands for "a device with File Syncer": whether
     // it is a phone or a computer is not known.
     final mark = phone
@@ -280,10 +351,11 @@ class DeviceOption extends StatelessWidget {
             child: BrandMark(size: 25, color: p.ink),
           )
         : BrandMark(size: 21, color: p.ink);
+    final note = this.note;
     return Semantics(
       button: true,
-      selected: chosen,
-      label: name,
+      checked: chosen,
+      label: note == null ? name : '$name, $note',
       child: Material(
         color: phone ? p.surface : p.paper,
         shape: RoundedRectangleBorder(
@@ -298,27 +370,40 @@ class DeviceOption extends StatelessWidget {
               padding: EdgeInsets.all(phone ? 10 : 13),
               child: Row(
                 children: [
+                  box,
+                  SizedBox(width: phone ? 12 : 10),
                   mark,
                   SizedBox(width: phone ? 12 : 10),
+                  // The note stands at the end of the name's line, and
+                  // under the name when the two don't fit side by side
+                  // (a long name, large text).
                   Expanded(
-                    child: Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: phone ? 17 : 13,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                        color: p.ink,
-                      ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: phone ? 17 : 13,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                            color: p.ink,
+                          ),
+                        ),
+                        if (note != null)
+                          Text(
+                            note,
+                            style: TextStyle(
+                              fontSize: phone ? 13 : 11.5,
+                              height: 1.3,
+                              color: p.muted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (chosen) ...[
-                    const SizedBox(width: 8),
-                    SymbolIcon(
-                      Symbol.check,
-                      size: phone ? 20 : 16,
-                      color: p.accent,
-                    ),
-                  ],
                 ],
               ),
             ),

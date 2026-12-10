@@ -517,15 +517,16 @@ class SendController extends ChangeNotifier {
   /// search found, then each chosen device it did not find.
   List<DeviceChoice> get choices {
     final chosen = targets;
+    final found = devices;
     return [
-      for (final device in _devices)
+      for (final device in found)
         DeviceChoice(
           _saved(device),
           found: true,
           chosen: chosen.any((t) => t.id == device.peer.id),
         ),
       for (final device in chosen)
-        if (!_devices.any((d) => d.peer.id == device.id))
+        if (!found.any((d) => d.peer.id == device.id))
           DeviceChoice(device, found: false, chosen: true),
     ];
   }

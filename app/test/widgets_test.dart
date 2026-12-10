@@ -82,6 +82,21 @@ void main() {
       expect(find.text('PC'), findsOneWidget);
     });
 
+    testWidgets('with several chosen it names them all, with commas', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(
+        targets: const [
+          SavedDevice(id: 'p1', name: 'Pixel 8'),
+          SavedDevice(id: 'pc2', name: 'PC'),
+          SavedDevice(id: 't3', name: 'iPad'),
+        ],
+      );
+      await pump(tester, SendToButton(send: send));
+      expect(find.text('Pixel 8, PC, iPad'), findsOneWidget);
+      expect(tester.widget<TargetPanel>(find.byType(TargetPanel)).chosen, true);
+    });
+
     testWidgets('opening it starts a search and shows the list', (
       tester,
     ) async {
@@ -167,38 +182,54 @@ void main() {
         expect(find.text('Search again'), findsNothing);
       });
 
-      testWidgets('tapping a device chooses it and closes the list', (
-        tester,
-      ) async {
+      DeviceOption option(WidgetTester tester, String name) =>
+          tester.widget<DeviceOption>(find.widgetWithText(DeviceOption, name));
+
+      testWidgets('a tap ticks a device and chooses nothing yet; Done '
+          'chooses the ticked ones and closes the list', (tester) async {
         send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
         await open(tester);
+        expect(find.text('Choose devices'), findsOneWidget);
         await tester.tap(find.widgetWithText(DeviceOption, 'PC'));
+        await tester.pump();
+        expect(option(tester, 'PC').chosen, isTrue);
+        expect(option(tester, 'Xiaomi 11T Pro').chosen, isFalse);
+        expect(send.calls, ['search']);
+        await tester.tap(find.widgetWithText(DeviceOption, 'Xiaomi 11T Pro'));
+        await tester.pump();
+        await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
-        expect(send.calls, ['search', 'choose pc2']);
+        expect(send.calls, ['search', 'chooseDevices p1 pc2']);
         expect(find.byType(DeviceList), findsNothing);
-        expect(find.text('PC'), findsOneWidget, reason: 'now on the button');
+        expect(
+          find.text('Xiaomi 11T Pro, PC'),
+          findsOneWidget,
+          reason: 'now on the button',
+        );
       });
 
-      testWidgets('a second tap while the choice is being saved leaves the '
-          'screen underneath alone', (tester) async {
+      testWidgets('a second tap on Done while the choice is being saved '
+          'leaves the screen underneath alone', (tester) async {
         send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
         send.chooseHold = Completer<void>();
         await open(tester);
         await tester.tap(find.widgetWithText(DeviceOption, 'PC'));
         await tester.pump();
-        await tester.tap(
-          find.widgetWithText(DeviceOption, 'PC'),
-          warnIfMissed: false,
-        );
+        await tester.tap(find.text('Done'));
+        await tester.pump();
+        await tester.tap(find.text('Done'), warnIfMissed: false);
         await tester.pump();
         send.chooseHold!.complete();
         await tester.pumpAndSettle();
         expect(find.byType(SendToButton), findsOneWidget);
-        expect(send.calls.where((c) => c.startsWith('choose')), ['choose pc2']);
+        expect(send.calls.where((c) => c.startsWith('choose')), [
+          'chooseDevices pc2',
+        ]);
         expect(find.byType(DeviceList), findsNothing);
       });
 
-      testWidgets('the chosen device is marked', (tester) async {
+      testWidgets('the chosen devices are ticked, and a screen reader '
+          'hears it', (tester) async {
         final handle = tester.ensureSemantics();
         app.current = app.current.copyWith(
           target: const SavedDevice(id: 'pc2', name: 'PC'),
@@ -221,8 +252,19 @@ void main() {
           matchesSemantics(
             label: 'PC',
             isButton: true,
-            hasSelectedState: true,
-            isSelected: true,
+            hasCheckedState: true,
+            isChecked: true,
+            hasTapAction: true,
+            isFocusable: true,
+            hasFocusAction: true,
+          ),
+        );
+        expect(
+          tester.getSemantics(other),
+          matchesSemantics(
+            label: 'Xiaomi 11T Pro',
+            isButton: true,
+            hasCheckedState: true,
             hasTapAction: true,
             isFocusable: true,
             hasFocusAction: true,
@@ -231,9 +273,100 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('leaving the list chooses nothing', (tester) async {
+      testWidgets('a tap on a ticked device unticks it; with none ticked, '
+          'Done leaves no device chosen', (tester) async {
+        app.current = app.current.copyWith(
+          target: const SavedDevice(id: 'pc2', name: 'PC'),
+        );
+        send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
+        await open(tester);
+        await tester.tap(find.widgetWithText(DeviceOption, 'PC'));
+        await tester.pump();
+        expect(option(tester, 'PC').chosen, isFalse);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(send.calls, ['search', 'chooseDevices']);
+        expect(find.text('Choose a device'), findsOneWidget);
+      });
+
+      testWidgets('Select all ticks every device that is listed', (
+        tester,
+      ) async {
+        send.found = [
+          device('p1', 'Xiaomi 11T Pro'),
+          device('pc2', 'PC'),
+          device('t3', 'iPad'),
+        ];
+        await open(tester);
+        await tester.tap(find.text('Select all'));
+        await tester.pump();
+        for (final name in ['Xiaomi 11T Pro', 'PC', 'iPad']) {
+          expect(option(tester, name).chosen, isTrue, reason: name);
+        }
+        expect(send.calls, ['search']);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(send.calls.last, 'chooseDevices p1 pc2 t3');
+      });
+
+      testWidgets('a chosen device that was not found is listed, ticked, '
+          'and says so; it can be unticked', (tester) async {
+        final handle = tester.ensureSemantics();
+        app.current = app.current.copyWith(
+          targets: const [
+            SavedDevice(id: 'pc2', name: 'PC'),
+            SavedDevice(id: 't3', name: 'iPad'),
+          ],
+        );
+        send.found = [device('pc2', 'PC')];
+        await open(tester);
+        final away = find.widgetWithText(DeviceOption, 'iPad');
+        expect(option(tester, 'iPad').chosen, isTrue);
+        expect(
+          find.descendant(of: away, matching: find.text('not found')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.widgetWithText(DeviceOption, 'PC'),
+            matching: find.text('not found'),
+          ),
+          findsNothing,
+        );
+        expect(tester.getSemantics(away).label, 'iPad, not found');
+        await tester.tap(away);
+        await tester.pump();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(send.calls.last, 'chooseDevices pc2');
+        handle.dispose();
+      });
+
+      testWidgets('a device that is chosen by itself while the list is '
+          'open is shown ticked', (tester) async {
+        send.busySearching = true;
+        await open(tester);
+        send.found = [device('pc2', 'PC')];
+        await app.setTarget(const SavedDevice(id: 'pc2', name: 'PC'));
+        send.set(searching: false);
+        await tester.pump();
+        expect(option(tester, 'PC').chosen, isTrue);
+      });
+
+      testWidgets('with one device listed there is nothing to select '
+          'all of', (tester) async {
+        send.found = [device('pc2', 'PC')];
+        await open(tester);
+        expect(find.text('Select all'), findsNothing);
+        expect(find.text('Done'), findsOneWidget);
+      });
+
+      testWidgets('leaving the list chooses nothing, whatever was '
+          'ticked', (tester) async {
         send.found = [device('p1', 'Xiaomi 11T Pro')];
         await open(tester);
+        await tester.tap(find.widgetWithText(DeviceOption, 'Xiaomi 11T Pro'));
+        await tester.pump();
         await cancel(tester, phone: phone);
         expect(send.calls, ['search']);
         expect(find.byType(DeviceList), findsNothing);
@@ -275,8 +408,8 @@ void main() {
     expect(first.top - tester.getRect(find.text(en.deviceHint)).bottom, 15);
     // The hint's line begins where the title's row ends: with the title
     // on one line that is 6.5 under its words, on two lines right under
-    // them. (The button under the list says "Choose a device" too.)
-    final title = tester.getRect(find.text('Choose a device').last);
+    // them.
+    final title = tester.getRect(find.text('Choose devices'));
     final hint = tester.getRect(find.text(en.deviceHint));
     expect(hint.top - title.bottom, inInclusiveRange(0, 6.5));
   });

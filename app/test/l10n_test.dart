@@ -168,6 +168,13 @@ void main() {
       expect(en.names(const []), '');
     });
 
+    test('on the card: the names with commas, and how many more when '
+        'not all of them fit', () {
+      expect(en.listed(['A', 'B', 'C'], 0), 'A, B, C');
+      expect(ru.listed(['A', 'B'], 3), 'A, B + 3');
+      expect(sr.listed(['A'], 1), 'A + 1');
+    });
+
     test('above such a send: how many devices, in the right form', () {
       expect(en.toDevices(3), 'To 3 devices');
       expect(ru.toDevices(2), 'На 2 устройства');

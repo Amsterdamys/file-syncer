@@ -157,6 +157,104 @@ void main() {
     }
 
     for (final phone in [true, false]) {
+      testWidgets('several names stand side by side with commas, in '
+          'smaller letters than one name (phone: $phone)', (tester) async {
+        size(tester, phone ? const Size(390, 844) : const Size(460, 760));
+        Future<double> letters(List<String> names) async {
+          await tester.pumpWidget(
+            on(
+              phone: phone,
+              child: TargetPanel(
+                label: 'Send to',
+                name: en.names(names),
+                names: names,
+                listed: en.listed,
+                chosen: true,
+                onTap: () {},
+              ),
+            ),
+          );
+          final shown = find.text(en.listed(names, 0));
+          expect(shown, findsOneWidget);
+          return tester.widget<Text>(shown).style!.fontSize!;
+        }
+
+        final one = await letters(['Pixel 8']);
+        final three = await letters(['Pixel 8', 'PC', 'iPad']);
+        expect(three, lessThan(one));
+        expect(three, greaterThanOrEqualTo(phone ? 17 : 15));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('names that do not fit the card: as many as fit, then '
+          'how many more, and the card is no higher (phone: $phone)', (
+        tester,
+      ) async {
+        size(tester, phone ? const Size(320, 680) : const Size(460, 720));
+        final names = [
+          for (final n in [1, 2, 3, 4, 5, 6, 7, 8]) 'Jordan’s MacBook Pro $n',
+        ];
+        await tester.pumpWidget(
+          on(
+            phone: phone,
+            child: TargetPanel(
+              label: 'Куда отправить',
+              name: ru.names(names),
+              names: names,
+              listed: ru.listed,
+              chosen: true,
+              onTap: () {},
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final shown = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(TargetPanel),
+                matching: find.byType(Text),
+              ),
+            )
+            .map((text) => text.data!)
+            .firstWhere((text) => text.startsWith('Jordan'));
+        final more = RegExp(r' \+ (\d)$').firstMatch(shown);
+        expect(more, isNotNull, reason: shown);
+        final left = int.parse(more!.group(1)!);
+        expect(left, inInclusiveRange(1, 7));
+        // What is shown and what is counted are all of them.
+        expect(shown, ru.listed(names.sublist(0, 8 - left), left));
+        expect(
+          tester.getSize(find.byType(TargetPanel)).height,
+          phone ? 160 : 109,
+        );
+      });
+
+      testWidgets('to a screen reader the card names every device '
+          '(phone: $phone)', (tester) async {
+        final handle = tester.ensureSemantics();
+        size(tester, phone ? const Size(390, 844) : const Size(460, 760));
+        await tester.pumpWidget(
+          on(
+            phone: phone,
+            child: TargetPanel(
+              label: 'Send to',
+              name: 'Pixel 8, PC and iPad',
+              names: const ['Pixel 8', 'PC', 'iPad'],
+              listed: en.listed,
+              chosen: true,
+              onTap: () {},
+            ),
+          ),
+        );
+        expect(
+          tester.getSemantics(find.byType(TargetPanel)).label,
+          'Send to, Pixel 8, PC and iPad',
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final phone in [true, false]) {
       testWidgets('the little arrow stands right after the name\'s last '
           'word, also when the name takes several lines (phone: $phone)', (
         tester,

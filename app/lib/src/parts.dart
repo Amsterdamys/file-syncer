@@ -38,12 +38,23 @@ class TargetPanel extends StatelessWidget {
     required this.name,
     required this.chosen,
     required this.onTap,
+    this.names = const [],
+    this.listed,
   });
 
   final String label;
+
+  /// What it shows in large letters, and reads out: the device's name,
+  /// or what to do when none is chosen.
   final String name;
   final bool chosen;
   final VoidCallback? onTap;
+
+  /// With several devices chosen: their names. They stand in smaller
+  /// letters, as [listed] puts them (given those that are shown and how
+  /// many more there are), as many as fit the card.
+  final List<String> names;
+  final String Function(List<String> shown, int more)? listed;
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +77,17 @@ class TargetPanel extends StatelessWidget {
                 final width = box.maxWidth;
                 // As in the design: a share of the screen's width, within
                 // limits.
-                final nameSize = phone
+                final several = names.length > 1;
+                final oneSize = phone
                     ? ((width + 44) * 0.076).clamp(25.0, 31.0)
                     : (width * 0.055).clamp(22.0, 31.0);
+                // Several names: small enough for three of them to stand
+                // in the card as it is, large enough to read at a glance.
+                final nameSize = !several
+                    ? oneSize
+                    : phone
+                    ? (oneSize * 0.66).clamp(17.0, 20.0)
+                    : (oneSize * 0.68).clamp(15.0, 18.0);
                 return ConstrainedBox(
                   constraints: BoxConstraints(
                     // Lower where the screen is: beside the two actions
@@ -145,11 +164,17 @@ class TargetPanel extends StatelessWidget {
                               SizedBox(height: phone ? 10 : 7),
                               _NameWithArrow(
                                 name: name,
+                                names: several ? names : null,
+                                listed: listed,
+                                // As many lines as the card has room
+                                // for without growing.
+                                maxLines: several ? (phone ? 3 : 2) : null,
                                 style: TextStyle(
                                   fontSize: nameSize,
                                   fontWeight: FontWeight.w600,
-                                  letterSpacing: nameSize * -0.045,
-                                  height: 1.08,
+                                  letterSpacing:
+                                      nameSize * (several ? -0.02 : -0.045),
+                                  height: several ? 1.25 : 1.08,
                                   color: p.onNight,
                                 ),
                                 arrow: SymbolIcon(
@@ -184,11 +209,20 @@ class _NameWithArrow extends StatelessWidget {
     required this.name,
     required this.style,
     required this.arrow,
+    this.names,
+    this.listed,
+    this.maxLines,
   });
 
   final String name;
   final TextStyle style;
   final SymbolIcon arrow;
+
+  /// Several names in place of [name]: as many as fit into [maxLines]
+  /// are shown, put together by [listed] with how many more there are.
+  final List<String>? names;
+  final String Function(List<String> shown, int more)? listed;
+  final int? maxLines;
 
   static const double _gap = 9;
 
@@ -201,26 +235,51 @@ class _NameWithArrow extends StatelessWidget {
         // Every line leaves room for the arrow, so it fits behind any of
         // them. Measured the way the words below are laid out.
         final width = (box.maxWidth - room).clamp(0.0, double.infinity);
-        final measure = TextPainter(
+        TextPainter measured(String text) => TextPainter(
           text: TextSpan(
-            text: name,
+            text: text,
             style: DefaultTextStyle.of(context).style.merge(style),
           ),
           textDirection: Directionality.of(context),
           textScaler: scaler,
           locale: Localizations.maybeLocaleOf(context),
+          maxLines: maxLines,
+          ellipsis: maxLines == null ? null : '…',
         )..layout(maxWidth: width);
-        final end = measure.getOffsetForCaret(
-          TextPosition(offset: name.length),
-          Rect.zero,
-        );
+        var shown = name;
+        var measure = measured(shown);
+        final all = names;
+        if (all != null && all.isNotEmpty) {
+          final put = listed ?? (List<String> some, int _) => some.join(', ');
+          // All of them if they fit, else one fewer and one fewer, each
+          // time with how many are left out; the first one always.
+          for (var count = all.length; count >= 1; count--) {
+            measure.dispose();
+            shown = put(all.sublist(0, count), all.length - count);
+            measure = measured(shown);
+            if (!measure.didExceedMaxLines) break;
+          }
+        }
         final line = measure.preferredLineHeight;
+        // Cut short: the arrow stands at the end of the last line.
+        final end = measure.didExceedMaxLines
+            ? Offset(width, measure.height - line)
+            : measure.getOffsetForCaret(
+                TextPosition(offset: shown.length),
+                Rect.zero,
+              );
         measure.dispose();
         return Stack(
           children: [
             Padding(
               padding: EdgeInsets.only(right: room),
-              child: Text(name, style: style, textScaler: scaler),
+              child: Text(
+                shown,
+                style: style,
+                textScaler: scaler,
+                maxLines: maxLines,
+                overflow: maxLines == null ? null : TextOverflow.ellipsis,
+              ),
             ),
             Positioned(
               left: end.dx + _gap,

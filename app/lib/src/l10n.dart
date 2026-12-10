@@ -433,6 +433,11 @@ abstract class Strings {
   /// Several names in a sentence: "A", "A and B", "A, B and C".
   String names(List<String> names);
 
+  /// The names on the Send to card, where they stand alone: with commas,
+  /// and when not all of them fit, how many [more] there are: "A, B + 3".
+  String listed(List<String> names, int more) =>
+      more > 0 ? '${names.join(', ')} + $more' : names.join(', ');
+
   /// Above a send to several devices, and above its files while one of
   /// the devices gets them.
   String toDevices(int count);
