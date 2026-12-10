@@ -1557,6 +1557,20 @@ fresh review is worth doing before they are relied on.
 
 Small things found and left, newest first.
 
+### The link "Update to the latest" in a computer's window: fixed in the code, not published
+
+In the published versions 1.3.0 to 1.5.0 the link begins in the middle
+of its row and leaves room at its right, on a Mac and on Windows; the
+owner saw it on 2026-12-10 (`docs/lessons.md`, "The wide test font also
+hides a control that stops short of its row's edge"). **Fixed that day
+on the branch `update-link-right`,** not merged, not published and on
+no device. **Seen:** the window painted on the Mac with a real font
+(`docs/lessons.md`, "Look at a screen without a device"): in English
+and in Russian the link ends at the row's edge, on one line, also with
+"Can't check right now" under the version; for Serbian only the
+numbers were read (the same edge, one line). **Not seen:** a real Mac
+window and a real Windows window with the fix.
+
 ### The phone in the background
 
 - **A HONOR phone does not receive while the app is off screen.** The

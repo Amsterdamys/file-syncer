@@ -187,9 +187,13 @@ class DeskUpdateRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 39),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
+        // As in a [DeskRow]: the two share the row as their words need,
+        // and the button ends at the row's edge. A version given a whole
+        // half would leave the button starting in the middle.
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,

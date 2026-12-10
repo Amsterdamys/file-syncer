@@ -567,6 +567,31 @@ void main() {
           expect(tester.takeException(), isNull, reason: '${lang.code} $note');
         }
       });
+
+      testWidgets('in "${lang.code}" the button that updates ends where the '
+          'row ends, as the links of the rows above it do, whatever the '
+          'row says', (tester) async {
+        app.current = app.current.copyWith(language: lang.code);
+        // Wider than the real window. The test's font is so wide that at
+        // 460 the button's words fill their share of the row, and then
+        // the button ends at the row's end wherever it starts.
+        await pumpWindow(tester, screen: const Size(900, 760));
+        final button = find.widgetWithText(
+          AppButton,
+          app.strings.updateToLatest,
+        );
+        for (final note in UpdateNote.values) {
+          updater.say(note);
+          await tester.pump();
+          await tester.ensureVisible(button);
+          await tester.pump();
+          expect(
+            tester.getTopRight(button).dx,
+            closeTo(tester.getTopRight(find.byType(DeskUpdateRow)).dx, 0.01),
+            reason: '${lang.code} $note',
+          );
+        }
+      });
     }
   });
 
