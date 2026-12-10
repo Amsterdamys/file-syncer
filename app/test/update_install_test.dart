@@ -205,6 +205,35 @@ void main() {
       expect(file.readAsBytesSync(), content);
     });
 
+    test('the version it asks about is written into the settings, and the '
+        'app started again the same day looks and is quiet', () async {
+      await publishVersion('1.3.0', 4);
+      final first = await updater();
+      await first.start();
+      expect(first.shown?.stage, UpdateStage.offered);
+      expect(app.calls, ['setUpdateChecked', 'setUpdateOffered 4']);
+      expect(app.settings.updateOffered?.$1, 4);
+      first.dispose();
+      // Three hours on, the app is started again.
+      app.current = app.current.copyWith(
+        updateCheckedAt: DateTime.now().subtract(const Duration(hours: 3)),
+        updateOffered: (4, DateTime.now().subtract(const Duration(hours: 3))),
+      );
+      var forwards = 0;
+      final u = await updater(bringForward: () async => forwards++);
+      await u.start();
+      expect(app.calls, [
+        'setUpdateChecked',
+        'setUpdateOffered 4',
+        'setUpdateChecked',
+      ]);
+      expect(u.shown, isNull);
+      expect(forwards, 0);
+      // The button of the settings still takes it.
+      await u.checkNow();
+      expect(u.shown?.stage, UpdateStage.installing);
+    });
+
     test('with nothing newer published says nothing', () async {
       await publishVersion('1.2.0', 3);
       final u = await updater();

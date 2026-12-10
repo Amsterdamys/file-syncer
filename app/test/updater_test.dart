@@ -34,6 +34,11 @@ void main() {
   late DateTime? checkedAt;
   late List<DateTime> saved;
 
+  /// The version the app put before the user last (its number), and
+  /// when; and whether remembering it works.
+  late (int, DateTime)? offered;
+  late bool rememberThrows;
+
   /// What the place of the versions answers; `null` is no answer.
   late UpdateInfo? published;
   late bool askThrows;
@@ -109,6 +114,11 @@ void main() {
       saved.add(at);
       checkedAt = at;
     },
+    offered: () => offered,
+    saveOffered: (number, at) async {
+      if (rememberThrows) throw const FileSystemException('disk full');
+      offered = (number, at);
+    },
     busy: () => busy,
     bringForward: () async => forwards++,
     clear: () async => cleared++,
@@ -127,6 +137,8 @@ void main() {
     enabled = true;
     checkedAt = null;
     saved = [];
+    offered = null;
+    rememberThrows = false;
     published = _version('1.3.0', 4);
     askThrows = false;
     asks = 0;
@@ -258,13 +270,13 @@ void main() {
     });
 
     test(
-      'asks once a day: not again within twenty hours of an answer',
+      'asks every two hours: not again within two hours of an answer',
       () async {
         published = _version('1.2.0', 3);
         final u = updater();
         await u.check();
         expect(asks, 1);
-        clock = clock.add(const Duration(hours: 19, minutes: 59));
+        clock = clock.add(const Duration(hours: 1, minutes: 59));
         await u.check();
         expect(asks, 1);
         clock = clock.add(const Duration(minutes: 1));
@@ -275,11 +287,11 @@ void main() {
     );
 
     test('counts from the answer the last run of the app got', () async {
-      checkedAt = clock.subtract(const Duration(hours: 3));
+      checkedAt = clock.subtract(const Duration(minutes: 30));
       final u = updater();
       await u.check();
       expect(asks, 0);
-      clock = clock.add(const Duration(hours: 17));
+      clock = clock.add(const Duration(minutes: 90));
       await u.check();
       expect(asks, 1);
     });
@@ -367,8 +379,8 @@ void main() {
       await u.start();
       expect(asks, 1);
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      expect(asks, 1, reason: 'not a day later yet');
-      clock = clock.add(const Duration(hours: 21));
+      expect(asks, 1, reason: 'not two hours later yet');
+      clock = clock.add(const Duration(hours: 3));
       published = _version('1.3.0', 4);
       await eventually(() => u.shown != null);
       expect(asks, 2);
@@ -391,15 +403,113 @@ void main() {
       u.dismiss();
       expect(u.shown, isNull);
       expect(downloads, 0);
+      // The app goes on looking, and finds the version it asked about.
       clock = clock.add(const Duration(hours: 5));
       await u.check();
+      expect(asks, 2);
       expect(u.shown, isNull);
-      expect(asks, 1);
-      clock = clock.add(const Duration(hours: 15));
+      expect(forwards, 1);
+      clock = clock.add(const Duration(hours: 14, minutes: 59));
+      await u.check();
+      expect(asks, 3);
+      expect(u.shown, isNull, reason: 'a minute short of twenty hours');
+      // The next look, two hours on, is the next day's.
+      clock = clock.add(const Duration(hours: 2));
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(u.shown?.version, '1.3.0');
+      expect(forwards, 2);
+    });
+
+    test('a version that comes out the same day is asked about at the '
+        'next look', () async {
+      final u = updater();
+      await u.check();
+      expect(u.shown?.version, '1.3.0');
+      u.dismiss();
+      published = _version('1.4.0', 5);
+      clock = clock.add(const Duration(hours: 1));
+      await u.check();
+      expect(u.shown, isNull, reason: 'no look within two hours');
+      clock = clock.add(const Duration(hours: 1));
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(u.shown?.version, '1.4.0');
+      expect(forwards, 2);
+      // And that one is now the one that was asked about.
+      u.dismiss();
+      clock = clock.add(const Duration(hours: 2));
+      await u.check();
+      expect(u.shown, isNull);
+    });
+  });
+
+  group('the version the app asked about', () {
+    test('is remembered when the question is put up: its number and the '
+        'moment', () async {
+      final u = updater();
+      expect(offered, isNull);
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(offered, (4, clock));
+    });
+
+    test('is not asked about again that day, also when nobody answered '
+        '(the app was closed with the question open)', () async {
+      final first = updater();
+      await first.check();
+      expect(first.shown, isNotNull);
+      first.dispose();
+      made = null;
+      clock = clock.add(const Duration(hours: 3));
+      final u = updater();
       await u.check();
       expect(asks, 2);
+      expect(u.shown, isNull);
+      expect(u.note, UpdateNote.none);
+      expect(forwards, 1, reason: 'the window is left where it is');
+      clock = clock.add(const Duration(hours: 17));
+      await u.check();
       expect(u.shown?.stage, UpdateStage.offered);
-      expect(forwards, 2);
+    });
+
+    test('is asked about when another version was the last one', () async {
+      offered = (3, clock.subtract(const Duration(minutes: 5)));
+      final u = updater();
+      await u.check();
+      expect(u.shown?.version, '1.3.0');
+      expect(offered, (4, clock));
+    });
+
+    test('is asked about when the clock was set back behind that '
+        'moment', () async {
+      offered = (4, clock.add(const Duration(days: 300)));
+      final u = updater();
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+    });
+
+    test('is asked about even when it can\'t be remembered', () async {
+      rememberThrows = true;
+      final u = updater();
+      await u.check();
+      expect(u.shown?.stage, UpdateStage.offered);
+      expect(offered, isNull);
+    });
+
+    test('the button of the settings takes it whatever was asked, and '
+        'that counts as asked too', () async {
+      offered = (4, clock.subtract(const Duration(hours: 1)));
+      checkedAt = clock.subtract(const Duration(minutes: 10));
+      final u = updater();
+      await u.check();
+      expect(asks, 0);
+      clock = clock.add(const Duration(minutes: 1));
+      await u.checkNow();
+      expect(asks, 1);
+      expect(downloads, 1);
+      expect(u.shown?.stage, UpdateStage.installing);
+      expect(offered, (4, clock));
     });
   });
 
@@ -478,8 +588,11 @@ void main() {
         await u.check();
         await u.accept();
         u.dismiss();
-        clock = clock.add(const Duration(hours: 20));
+        clock = clock.add(const Duration(hours: 18));
         arrives = true;
+        await u.check();
+        expect(u.shown, isNull, reason: 'not every two hours');
+        clock = clock.add(const Duration(hours: 2));
         await u.check();
         expect(u.shown?.stage, UpdateStage.offered);
       },

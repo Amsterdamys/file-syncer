@@ -121,6 +121,8 @@ Updater makeUpdater({
     enabled: () => app.settings.autoUpdate,
     checkedAt: () => app.settings.updateCheckedAt,
     saveChecked: app.setUpdateChecked,
+    offered: () => app.settings.updateOffered,
+    saveOffered: app.setUpdateOffered,
     busy: () => send.running || send.waiting != null || app.canCancelReceiving,
     bringForward: bringForward,
     clear: () => clearDownloads(downloads),

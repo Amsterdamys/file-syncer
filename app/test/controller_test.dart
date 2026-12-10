@@ -1753,5 +1753,15 @@ void main() {
         isTrue,
       );
     });
+
+    test('the version it asked about, and when, are saved', () async {
+      final (c, _) = await started();
+      final at = DateTime.utc(2026, 12, 10, 9);
+      await c.setUpdateOffered(6, at);
+      expect(c.settings.updateOffered, (6, at));
+      final (number, moment) = (await store.load()).updateOffered!;
+      expect(number, 6);
+      expect(moment.isAtSameMomentAs(at), isTrue);
+    });
   });
 }

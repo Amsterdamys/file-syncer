@@ -801,6 +801,11 @@ class AppController extends ChangeNotifier {
   Future<void> setUpdateChecked(DateTime at) =>
       _save(_settings.copyWith(updateCheckedAt: at));
 
+  /// Remembers that the newer version with [number] was put before the
+  /// user at [at].
+  Future<void> setUpdateOffered(int number, DateTime at) =>
+      _save(_settings.copyWith(updateOffered: (number, at)));
+
   Future<void> setStartAtLogin(bool value) async {
     await _save(_settings.copyWith(startAtLogin: value));
     await _applyLoginItem();

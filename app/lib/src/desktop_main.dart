@@ -127,8 +127,9 @@ Future<void> _macMain() async {
 final bool _published = isPublishedBuild(kToken);
 
 /// How often a computer, whose app runs for days, looks whether a check
-/// for a newer version is due.
-const Duration _lookEvery = Duration(hours: 1);
+/// for a newer version is due. A check is due every two hours; with this
+/// it is made at most half an hour late.
+const Duration _lookEvery = Duration(minutes: 30);
 
 /// Where a computer downloads an update to.
 Directory _downloads() => Directory(

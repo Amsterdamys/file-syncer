@@ -74,11 +74,14 @@ typedef FetchUpdate = Future<File?> Function(
 
 /// Looks for a newer version of the app, asks the user, and updates.
 ///
-/// By itself it asks at most once a day ([check]: when the app starts,
-/// when it comes to the front, and on a computer also by a timer); the
-/// button in the settings asks at any moment ([checkNow]). An automatic
-/// check that gets no answer leaves no trace: nothing is shown, nothing
-/// is remembered, the next occasion tries again.
+/// By itself it looks at most every two hours ([check]: when the app
+/// starts, when it comes to the front, and on a computer also by a
+/// timer), and puts one version before the user at most once a day: a
+/// version it asked about is left alone until the next day, a newer one
+/// is asked about at the next look. The button in the settings asks at
+/// any moment ([checkNow]). An automatic check that gets no answer
+/// leaves no trace: nothing is shown, nothing is remembered, the next
+/// occasion tries again.
 ///
 /// Everything it needs from outside is handed in, so that the rules can
 /// be tested without a network, a clock or an installer.
@@ -92,12 +95,15 @@ class Updater extends ChangeNotifier {
     required this.enabled,
     required this.checkedAt,
     required this.saveChecked,
+    required this.offered,
+    required this.saveOffered,
     this.busy = _never,
     this.bringForward,
     this.clear,
     this.version = kAppVersion,
     this.build = kAppBuild,
-    this.every = const Duration(hours: 20),
+    this.every = const Duration(hours: 2),
+    this.again = const Duration(hours: 20),
     this.retry = const Duration(hours: 1),
     this.tick,
     this.pause = const Duration(seconds: 1),
@@ -129,6 +135,11 @@ class Updater extends ChangeNotifier {
   final DateTime? Function() checkedAt;
   final Future<void> Function(DateTime at) saveChecked;
 
+  /// The version the app put before the user last, by its number, and
+  /// when; `null` when it never did. And the way to remember the next.
+  final (int, DateTime)? Function() offered;
+  final Future<void> Function(int number, DateTime at) saveOffered;
+
   /// Whether files are being sent or received. The app does not come
   /// with its question then, and does not install: both end a transfer.
   final bool Function() busy;
@@ -145,9 +156,14 @@ class Updater extends ChangeNotifier {
   final int build;
 
   /// The shortest time between two automatic checks that got an answer.
-  /// Less than a day, so that somebody who opens the app at about the
-  /// same time every day is asked every day.
+  /// Short, so that a version that comes out during the day is found
+  /// that day.
   final Duration every;
+
+  /// How long a version the app asked about is not asked about again by
+  /// itself. Less than a day, so that somebody who opens the app at
+  /// about the same time every day is asked every day.
+  final Duration again;
 
   /// The shortest time between two automatic checks after one that got
   /// no answer.
@@ -270,9 +286,30 @@ class Updater extends ChangeNotifier {
     return then.isAfter(at) ? null : at.difference(then);
   }
 
+  /// Whether the user was asked about [info] a short while ago, in this
+  /// run of the app or an earlier one, whatever they answered.
+  bool _askedLately(UpdateInfo info) {
+    final last = offered();
+    if (last == null) return false;
+    final (number, at) = last;
+    if (number != info.build) return false;
+    final since = _since(at);
+    return since != null && since < again;
+  }
+
+  /// Remembers that [info] is put before the user now.
+  Future<void> _remember(UpdateInfo info) async {
+    try {
+      await saveOffered(info.build, now());
+    } catch (e) {
+      log('update: $e');
+    }
+  }
+
   /// The check the app makes by itself: when one is due, and nothing
   /// stands in its way, asks for the newest version and offers it if it
-  /// is newer. No answer: nothing happens.
+  /// is newer and was not asked about lately. No answer: nothing
+  /// happens.
   Future<void> check() async {
     if (_closed || _view != null || _asking != null) return;
     if (!enabled() || busy()) return;
@@ -285,7 +322,7 @@ class Updater extends ChangeNotifier {
     // The button was pressed meanwhile: the answer is its to deal with.
     if (info == null || _closed || _pressed || _view != null) return;
     final file = _newer(info);
-    if (file == null) return;
+    if (file == null || _askedLately(info)) return;
     _offer = (info, file);
     try {
       await bringForward?.call();
@@ -294,6 +331,7 @@ class Updater extends ChangeNotifier {
     }
     if (_closed || _view != null) return;
     _show(UpdateStage.offered);
+    await _remember(info);
   }
 
   /// The button in the settings: asks now, whatever was asked before, and
@@ -325,6 +363,9 @@ class Updater extends ChangeNotifier {
       bytes: file.bytes,
       news: info.news,
     );
+    // The user has this version before them now: the app does not come
+    // with its question about it later the same day.
+    unawaited(_remember(info));
     await accept();
   }
 

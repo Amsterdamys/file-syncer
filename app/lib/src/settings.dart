@@ -56,6 +56,7 @@ class Settings {
     this.codeChosen = true,
     this.autoUpdate = true,
     this.updateCheckedAt,
+    this.updateOffered,
   });
 
   /// What tells this device apart from the others; made once by
@@ -96,11 +97,16 @@ class Settings {
   /// code of its own and asks.
   final bool codeChosen;
 
-  /// Whether the app looks by itself, once a day, for a newer version.
+  /// Whether the app looks by itself for a newer version.
   final bool autoUpdate;
 
   /// When it last asked and got an answer; `null` when it never did.
   final DateTime? updateCheckedAt;
+
+  /// The newer version the app put before the user last, by its number,
+  /// and when; `null` when it never did. That version is not asked about
+  /// again the same day; a newer one is.
+  final (int, DateTime)? updateOffered;
 
   static const Object _keep = Object();
 
@@ -121,6 +127,7 @@ class Settings {
     bool? codeChosen,
     bool? autoUpdate,
     DateTime? updateCheckedAt,
+    (int, DateTime)? updateOffered,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -135,6 +142,7 @@ class Settings {
     codeChosen: codeChosen ?? this.codeChosen,
     autoUpdate: autoUpdate ?? this.autoUpdate,
     updateCheckedAt: updateCheckedAt ?? this.updateCheckedAt,
+    updateOffered: updateOffered ?? this.updateOffered,
   );
 }
 
@@ -216,6 +224,11 @@ class SettingsStore {
     final codeChosen = map['codeChosen'];
     final autoUpdate = map['autoUpdate'];
     final checkedAt = map['updateCheckedAt'];
+    final offeredBuild = map['updateOfferedBuild'];
+    final offeredAt = map['updateOfferedAt'];
+    final offeredMoment = offeredAt is String
+        ? DateTime.tryParse(offeredAt)
+        : null;
     final savedCode = code is String ? cleanCode(code) : null;
     final adopted = savedCode == null && hasId ? oldCode : null;
     final settings = Settings(
@@ -239,6 +252,10 @@ class SettingsStore {
       autoUpdate: autoUpdate is bool ? autoUpdate : true,
       updateCheckedAt: checkedAt is String
           ? DateTime.tryParse(checkedAt)
+          : null,
+      // The two belong together: one without the other says nothing.
+      updateOffered: offeredBuild is int && offeredMoment != null
+          ? (offeredBuild, offeredMoment)
           : null,
     );
     if (!hasId || !hasName || savedCode == null) {
@@ -277,6 +294,10 @@ class SettingsStore {
         'autoUpdate': s.autoUpdate,
         if (s.updateCheckedAt case final at?)
           'updateCheckedAt': at.toUtc().toIso8601String(),
+        if (s.updateOffered case (final number, final at)?) ...{
+          'updateOfferedBuild': number,
+          'updateOfferedAt': at.toUtc().toIso8601String(),
+        },
       }),
       flush: true,
     );

@@ -474,7 +474,7 @@ abstract class Strings {
   String get upToDate;
   String get cantCheckUpdate;
 
-  /// The switch for the check the app makes by itself, once a day.
+  /// The switch for the check the app makes by itself, every two hours.
   String get autoUpdate;
 
   /// The question, and the heading once it was answered with yes.

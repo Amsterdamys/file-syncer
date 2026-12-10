@@ -387,6 +387,48 @@ void main() {
       final s = await store.load();
       expect(s.autoUpdate, isTrue);
       expect(s.updateCheckedAt, isNull);
+      expect(s.updateOffered, isNull);
+    });
+
+    test('the version the app asked about, and when, are remembered at '
+        'the next start', () async {
+      final first = await store.load();
+      final at = DateTime.utc(2026, 12, 10, 9, 15, 5);
+      await store.save(first.copyWith(updateOffered: (6, at.toLocal())));
+      final (number, moment) = (await store.load()).updateOffered!;
+      expect(number, 6);
+      expect(moment.isAtSameMomentAs(at), isTrue);
+      final json = jsonDecode(await store.file.readAsString()) as Map;
+      expect(json['updateOfferedBuild'], 6);
+      expect(json['updateOfferedAt'], '2026-12-10T09:15:05.000Z');
+    });
+
+    test('a version without its moment, a moment without its version, or '
+        'nonsense for either: the app asked about nothing', () async {
+      await store.file.parent.create(recursive: true);
+      for (final bad in <Map<String, Object?>>[
+        {'updateOfferedBuild': 6},
+        {'updateOfferedAt': '2026-12-10T09:15:05.000Z'},
+        {
+          'updateOfferedBuild': 'six',
+          'updateOfferedAt': '2026-12-10T09:15:05Z',
+        },
+        {'updateOfferedBuild': 6, 'updateOfferedAt': 'yesterday'},
+        {'updateOfferedBuild': 6.5, 'updateOfferedAt': '2026-12-10T09:15:05Z'},
+        {'updateOfferedBuild': 6, 'updateOfferedAt': 12},
+      ]) {
+        await store.file.writeAsString(
+          jsonEncode({'id': 'a1', 'name': 'Mac', 'code': '483920', ...bad}),
+        );
+        expect((await store.load()).updateOffered, isNull, reason: '$bad');
+      }
+    });
+
+    test('copyWith keeps what the app asked about unless it is given', () {
+      final at = DateTime.utc(2026, 12, 10);
+      final s = Settings(folder: '/x', updateOffered: (6, at));
+      expect(s.copyWith(name: 'B').updateOffered, (6, at));
+      expect(s.copyWith(updateOffered: (7, at)).updateOffered, (7, at));
     });
 
     test('switched off, it is off at the next start', () async {

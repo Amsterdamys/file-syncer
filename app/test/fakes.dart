@@ -494,6 +494,13 @@ class FakeApp extends AppController {
   }
 
   @override
+  Future<void> setUpdateOffered(int number, DateTime at) async {
+    calls.add('setUpdateOffered $number');
+    current = current.copyWith(updateOffered: (number, at));
+    notifyListeners();
+  }
+
+  @override
   Future<void> setAutoUpdate(bool value) async {
     calls.add('setAutoUpdate $value');
     current = current.copyWith(autoUpdate: value);
@@ -746,6 +753,8 @@ class FakeUpdater extends Updater {
         enabled: () => true,
         checkedAt: () => null,
         saveChecked: (_) async {},
+        offered: () => null,
+        saveOffered: (_, _) async {},
         version: '1.2.0',
         build: 3,
         log: (_) {},
