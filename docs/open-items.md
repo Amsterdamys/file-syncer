@@ -1116,7 +1116,7 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
-## What is new, in the update question: built, a test version on the owner's laptop and Mac
+## What is new, in the update question: built, a test version on the owner's laptop, Mac and one phone
 
 Built on 2026-12-09 at the owner's wish (`docs/decisions.md`, "Owner's
 rule (2026-12-09): the update question says what is new"), on the
@@ -1138,12 +1138,17 @@ Seen after installing: the laptop's program says 1.4.9+5, runs and
 answers on its port with its code still chosen; the Mac's app says
 1.4.9 (build 5), runs and answers on its port (it replaced the
 published 1.3.0 from a download, as `tool/install_mac.sh` replaces an
-app). **The two phones are not done:** they were on Wi-Fi, but the Mac
-reached them neither by a cable nor by Android's wireless debugging,
-and the owner was told. The file for them is built (signed like the
-published one, version 1.4.9, build 5) and lies outside the
-repository; if it is gone, build it again (`docs/releasing.md`, "A
-test version on the owner's devices").
+app). **The HONOR got it on 2026-12-10,** over Android's wireless
+debugging, which the owner had switched on: installed over the test
+version 1.3.9 with `adb install -r`; it says 1.4.9 (build 5), ran again
+by itself, and its receiving service is up. **The Xiaomi is not done:**
+it was on Wi-Fi, but the Mac reached it neither by a cable nor by
+wireless debugging, and the owner was told. It has the test version
+1.3.9 or, if it took the update, the published 1.4.0: either way the
+old pop-up, so it will offer 1.5.0 without a list. The file for it is
+built (signed like the published one, version 1.4.9, build 5) and lies
+outside the repository; if it is gone, build it again
+(`docs/releasing.md`, "A test version on the owner's devices").
 
 **What nobody can see before a release:** the list on a real device
 from the real GitHub. An app shows the lines of the version it is

@@ -256,6 +256,15 @@ its id, its name and its `code` tag, without a token; an older one says
   returns without answering, so the Dart call never ends: read in the
   compiled class (`javap -c` on `PlatformChannel$1`: "handler is null →
   return"), not tried. Copy through the app's own channel instead.
+- **A phone without a cable: Android's wireless debugging.** Settings →
+  Developer options → Wireless debugging (Russian: «Для разработчиков» →
+  «Беспроводная отладка»), with the phone on the Mac's Wi-Fi. A phone
+  that had allowed this Mac over a cable before needed no pairing: `adb
+  devices` listed it by itself within seconds of the switch (a HONOR
+  with Android 17, 2026-12-10), and `adb install -r` worked as over the
+  cable. `adb mdns services` says whether a phone offers it at all. A
+  phone that is only "on Wi-Fi" is not reachable: say so to the owner
+  at once, with the switch's name.
 - **"App not installed" and nothing more, on a Samsung** (One UI 8.5,
   the published 1.3.0, 2026-12-07). Android's box for every failed
   install: it names no reason. Check the published file first
