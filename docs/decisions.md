@@ -778,6 +778,35 @@ What the design protects against, stated plainly:
   - *Not done:* the list is not shown again after the update, and not
     when the version is taken with **Update to the latest**, which asks
     no question. The owner was told of the first and did not ask for it.
+- **Owner's rule (2026-12-10): the app looks every two hours, and "once
+  a day" holds for one version only.** "This update notification one
+  time per day should only work for the same version. So if … there
+  was a new version 1.5 … and users clicked … don't install it, and
+  then on the same day we release version 1.6, there should be another
+  notification about that right away when application detects that
+  this new version appeared, so probably we want to check it once like
+  every two hours or something." Until then the app looked once in
+  twenty hours, so a version that came out an hour after a look was
+  found the next day.
+  - *Builder's call: the version is written down when the question
+    goes up,* not when it is answered (`updateOffered` in the
+    settings). So "once a day for the same version" also holds when
+    nobody answers (the app is closed with the question open), when the
+    download is cancelled, and when the update did not work: none of
+    these brings the question back two hours later. Twenty hours and
+    not twenty-four, as before: somebody who opens the app at about the
+    same time every day is asked every day.
+  - *Builder's call: **Update to the latest** counts as asked too.*
+    Who started the update by hand and cancelled it is not asked about
+    that version by the app later the same day.
+  - *Builder's call: a computer's timer looks every half hour whether a
+    check is due* (before: every hour), so that "every two hours" is not
+    three.
+  - *What it costs:* each running app now asks GitHub for the two small
+    files up to twelve times a day in place of once. They are fetched
+    like any download, not through GitHub's rate-limited interface.
+    The README's words about what the app uses the internet for say
+    "every two hours" now.
 - **The check of the built-in key in the release scripts never worked
   until 2026-12-07.** `dart format` had put the key's value on a line
   of its own in `token.dart`; the scripts looked for it on the line of

@@ -1048,6 +1048,14 @@ the project.
    says what is new; `--news=none` signs it without. Only the "old"
    build and these two files are needed to see the question; the new
    file only when **Update** is to go through.
+   **To let hours pass,** set the emulator's clock: `adb root` (this
+   emulator allows it), `adb shell settings put global auto_time 0`,
+   then `adb shell "date @<seconds>"` with the emulator's own `date +%s`
+   plus the hours. Stop the app before, start it after: it looks when
+   it starts. Put `auto_time` back to 1 afterwards. The pretend
+   server's log says whether the app looked, which a picture cannot. A
+   format with a space in it (`date '+%d.%m %H:%M'`) does not survive
+   `adb shell`: use one without.
 5. **In the emulator** install the old one (`adb install -r`), allow
    all-files access, open it. To see the question again the same day,
    `adb shell pm clear dev.screensync.screensync` (the emulator only:

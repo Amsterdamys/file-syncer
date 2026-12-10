@@ -584,15 +584,25 @@ key and the file reads strictly as such a file. A version is newer when
 its `build` is higher than the app's own (`kAppBuild`): a lower or equal
 one is never taken, so an old signed file cannot push an app back.
 
-**When.** By itself at most once in twenty hours, counted from the last
-time it got an answer (`updateCheckedAt` in the settings): at start, when
-the app comes to the front, and on a computer also by a timer, every
-hour, because its app runs for days. Not while the switch is off
+**When.** By itself at most once in two hours (`Updater.every`; up to
+1.4.0: twenty), counted from the last time it got an answer
+(`updateCheckedAt` in the settings): at start, when the app comes to the
+front, and on a computer also by a timer, every half hour, because its
+app runs for days. Not while the switch is off
 (`autoUpdate`), not while files are sent, received or waiting to be sent,
 and not while its pop-up is open. A check that gets no answer shows
 nothing and remembers nothing; the next occasion tries again, an hour
 later at the earliest. The settings' button (`checkNow`) asks at once,
 whatever was asked before, and says what came of it beside itself.
+
+**One version is put before the user once a day.** When the question
+goes up, the app writes down which version it is about and when
+(`updateOffered` in the settings: `updateOfferedBuild` and
+`updateOfferedAt` in the file), whatever is answered, and also when
+nobody answers. A later look that finds that same version within twenty
+hours (`Updater.again`) says nothing and leaves the window where it is;
+one that finds a higher number asks at once. The settings' button takes
+the version whatever was asked, and writes it down too.
 
 **The pop-up** (`UpdatePopup`, drawn from `Updater.shown`, put on the
 screen by `PopupHost`). On Windows the window is shown first
@@ -602,7 +612,8 @@ sentence with the two versions the question lists what is new
 `newsFor`: that language, else English, else no list). The app reads
 the lines forgivingly (`readNews` in `update_info.dart`): whatever is
 wrong with them, the update is still offered. **Not now**
-closes it until the next check finds the version again. **Update**:
+closes it; that version is asked about again the next day, a newer one
+when it is found. **Update**:
 
 1. The file is fetched from `releases/download/v<version>/<name>`, the
    release the signed file names, into a folder of its own, and kept
@@ -628,7 +639,8 @@ closes it until the next check finds the version again. **Update**:
 
 The settings' button with a newer version there starts at step 1 without
 asking first. A download that fails, or a file that does not fit, ends in
-"The update didn't work"; the next day's check offers it again.
+"The update didn't work"; the version is offered again the next day, not
+at the next look.
 
 **Trying it without publishing.** Four values can be given to a build
 with `--dart-define`, and the packaging scripts never give them:

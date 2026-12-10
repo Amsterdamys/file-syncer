@@ -1150,6 +1150,27 @@ built (signed like the published one, version 1.4.9, build 5) and lies
 outside the repository; if it is gone, build it again
 (`docs/releasing.md`, "A test version on the owner's devices").
 
+**The looking every two hours** (the owner's rule of 2026-12-10,
+`docs/decisions.md`) was built the next day on the same branch and
+goes out with it. **Seen, in the emulator (Android 15),** with a
+try-out build, a pretend server and the emulator's clock set ahead by
+hand; the server's log says when the app looked:
+
+- First opening: one look, the question about a pretend 1.5.0 with its
+  two lines. **Not now.**
+- Opened again at once: no look, no question.
+- Three hours on: a look, no question.
+- A pretend 1.6.0 published; opened at once: no look (two hours were
+  not over). Two hours and ten minutes on: a look, and the question
+  about 1.6.0 with its line, five hours after the "Not now" to 1.5.0.
+  **Not now.**
+- Three hours on: a look, no question. Eighteen hours on (the next
+  day): a look, and the question about 1.6.0 again.
+
+**Not seen of it:** a computer's half-hourly timer on a real computer
+(tests only), **Update to the latest** counting as asked (tests only),
+and any of it on a real device.
+
 **What nobody can see before a release:** the list on a real device
 from the real GitHub. An app shows the lines of the version it is
 *offered*, so the first real list is seen when an app with 1.5.0 is

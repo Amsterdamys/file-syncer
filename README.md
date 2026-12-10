@@ -109,10 +109,11 @@ Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
 
 ### Updating
 
-From version 1.3.0 the apps look for a newer version themselves, once a
-day, and ask **Update File Syncer?** when there is one. From version
-1.5.0 the question also lists, in a few lines, what the newer version
-brings.
+From version 1.3.0 the apps look for a newer version themselves and ask
+**Update File Syncer?** when there is one. Up to version 1.4.0 they look
+once a day. From version 1.5.0 they look every two hours while the app
+runs (a phone: when it is opened), and the question also lists, in a few
+lines, what the newer version brings.
 
 - **Windows:** **Update** downloads the new version, installs it and
   starts File Syncer again. There is nothing else to do. The window
@@ -129,11 +130,12 @@ brings.
   Applications with the new one.
 - **iPhone and iPad:** build the new version from the code.
 
-**Not now** closes the question until the next day. In the settings,
-**Update to the latest** looks at once, whenever you like, and the switch
-**Check for updates automatically** turns the daily look off. With no
-internet nothing happens, and the app tries again later. An update waits
-while files are being sent or received.
+**Not now** closes the question about that version until the next day;
+a version that comes out meanwhile is asked about when the app finds it.
+In the settings, **Update to the latest** looks at once, whenever you
+like, and the switch **Check for updates automatically** turns the app's
+own looking off. With no internet nothing happens, and the app tries
+again later. An update waits while files are being sent or received.
 
 For this the app asks GitHub, where the versions are published, which one
 is the newest. It is the one thing the app uses the internet for:
@@ -565,12 +567,13 @@ limits before you use it anywhere else:
 - **Your files and texts never leave your network.** The app has no
   account and collects nothing.
 - **The one thing the app uses the internet for is to look for a newer
-  version.** Once a day it downloads one small file from this project's
-  page on GitHub, and the new version itself when you say yes. It sends
-  nothing about you, your devices or your files. GitHub sees the request
-  as any website does: the address of your network. The switch **Check
-  for updates automatically** in the settings turns the daily look off;
-  an iPhone or iPad never looks.
+  version.** Every two hours while it runs (up to version 1.4.0: once a
+  day) it downloads one small file from this project's page on GitHub,
+  and the new version itself when you say yes. It sends nothing about
+  you, your devices or your files. GitHub sees the request as any
+  website does: the address of your network. The switch **Check for
+  updates automatically** in the settings turns this looking off; an
+  iPhone or iPad never looks.
 - **An update is installed only if it is the author's.** The small file
   is signed, and the app checks the signature with a key that is built
   into it; the downloaded app must have exactly the size and the checksum
