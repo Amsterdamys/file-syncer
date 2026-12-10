@@ -104,6 +104,54 @@ void main() {
         ],
   );
 
+  /// A send to three devices: one has the files, one is getting them,
+  /// one is waited for.
+  SendView several({
+    SendPhase phase = SendPhase.underWay,
+    String line = 'Sending 2 of 3…',
+    bool ok = false,
+    String? current = 'Windows laptop',
+    List<DeviceView>? devices,
+    List<FileView>? files,
+  }) => SendView(
+    targets: const ['Pixel 8', 'Windows laptop', 'iPad'],
+    phase: phase,
+    line: (_) => line,
+    ok: ok,
+    current: current,
+    devices:
+        devices ??
+        [
+          DeviceView(
+            name: 'Pixel 8',
+            stage: DeviceStage.sent,
+            line: (s) => s.deviceSent,
+          ),
+          DeviceView(
+            name: 'Windows laptop',
+            stage: DeviceStage.underWay,
+            line: (s) => s.deviceNow,
+            progress: const Transfer(
+              done: 18 * mb,
+              total: 42 * mb,
+              left: Duration(minutes: 1),
+            ),
+          ),
+          DeviceView(
+            name: 'iPad',
+            stage: DeviceStage.waiting,
+            line: (s) => s.deviceWaitedFor(const Duration(minutes: 9)),
+          ),
+        ],
+    files: files ?? going().files,
+  );
+
+  /// The row of the device named [name] in a send to several.
+  Finder deviceRow(String name) =>
+      find.ancestor(of: find.text(name), matching: find.byType(DeviceRow));
+  Finder inDevice(String name, Finder what) =>
+      find.descendant(of: deviceRow(name), matching: what);
+
   /// The row of the file named [name].
   Finder row(String name) =>
       find.ancestor(of: find.text(name), matching: find.byType(FileRow));
@@ -346,6 +394,164 @@ void main() {
         final text = tester.widget<Text>(find.text('Sent 1 to iPad.'));
         final p = Palette.of(tester.element(find.text('Sent 1 to iPad.')));
         expect(text.style!.color, isNot(p.danger));
+      });
+    });
+
+    group('on $where, a send to several devices', () {
+      testWidgets('the list before sending names every device', (tester) async {
+        await pump(tester, phone: phone);
+        send.show(
+          const SendView(
+            targets: ['Pixel 8', 'Windows laptop', 'iPad'],
+            phase: SendPhase.choosing,
+            files: [FileView(name: 'a.pdf', bytes: 1200000)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        const to = 'To Pixel 8, Windows laptop and iPad';
+        expect(find.text(phone ? to.toUpperCase() : to), findsOneWidget);
+        expect(find.byType(DeviceRow), findsNothing);
+        expect(find.text('Send'), findsOneWidget);
+      });
+
+      testWidgets('says to how many, has a row for each device with how '
+          'it stands, and under them the files of the one that is being '
+          'sent to', (tester) async {
+        await pump(tester, phone: phone);
+        send.show(several());
+        await tester.pumpAndSettle();
+        expect(
+          find.text(phone ? 'TO 3 DEVICES' : 'To 3 devices'),
+          findsOneWidget,
+        );
+        expect(find.text('3 files · 47.9 MB'), findsOneWidget);
+        expect(find.text('Sending 2 of 3…'), findsOneWidget);
+        expect(find.byType(DeviceRow), findsNWidgets(3));
+        expect(inDevice('Pixel 8', find.text('Sent')), findsOneWidget);
+        expect(inDevice('Pixel 8', find.byType(TransferBar)), findsNothing);
+        expect(
+          inDevice('Windows laptop', find.byType(TransferBar)),
+          findsOneWidget,
+        );
+        expect(
+          inDevice(
+            'Windows laptop',
+            find.text(
+              en.fileProgress(
+                done: 18 * mb,
+                total: 42 * mb,
+                left: const Duration(minutes: 1),
+              ),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          inDevice('iPad', find.text('Waiting · about 9 min left')),
+          findsOneWidget,
+        );
+        expect(find.text('GOING TO WINDOWS LAPTOP NOW'), findsOneWidget);
+        // The devices stand above that label, the files under it.
+        final label = tester.getRect(find.text('GOING TO WINDOWS LAPTOP NOW'));
+        expect(tester.getRect(deviceRow('iPad')).bottom, lessThan(label.top));
+        expect(tester.getRect(row('photo-1.jpg')).top, greaterThan(label.top));
+        expect(inRow('photo-2.jpg', find.byType(TransferBar)), findsOneWidget);
+        expect(find.text('Stop sending'), findsOneWidget);
+        expect(find.text('Close'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Stop sending stops it; Close only hides it', (tester) async {
+        await pump(tester, phone: phone);
+        send.show(several());
+        await tester.pumpAndSettle();
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.text('Stop sending'));
+        expect(send.calls, ['stopShown']);
+        await tester.tap(find.text('Close'));
+        expect(send.calls, ['stopShown', 'closeShown']);
+      });
+
+      testWidgets('while no device is being sent to, nothing says where '
+          'the files are going', (tester) async {
+        await pump(tester, phone: phone);
+        send.show(
+          several(
+            phase: SendPhase.waiting,
+            line: en.waitingFor(['iPad']),
+            current: null,
+            files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('GOING TO'), findsNothing);
+        expect(find.text(en.waitingFor(['iPad'])), findsOneWidget);
+        expect(inRow('a.pdf', find.text('1.2 MB')), findsOneWidget);
+      });
+
+      testWidgets('over with a device that missed it: the line and that '
+          'device in the colour of a problem, the files a plain list, and '
+          'only Close', (tester) async {
+        await pump(tester, phone: phone);
+        const line = 'Sent 2 to Pixel 8 and Windows laptop. iPad wasn’t found.';
+        send.show(
+          several(
+            phase: SendPhase.over,
+            line: line,
+            current: null,
+            devices: [
+              DeviceView(
+                name: 'Pixel 8',
+                stage: DeviceStage.sent,
+                line: (s) => s.deviceSent,
+              ),
+              DeviceView(
+                name: 'Windows laptop',
+                stage: DeviceStage.failed,
+                line: (s) => s.partThen(1, 2, s.briefLost),
+              ),
+              DeviceView(
+                name: 'iPad',
+                stage: DeviceStage.failed,
+                line: (s) => s.briefNotFound,
+              ),
+            ],
+            files: const [
+              FileView(name: 'a.pdf', bytes: 1200000),
+              FileView(name: 'b.pdf', bytes: 2400000),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        final p = Palette.of(tester.element(find.text(line)));
+        expect(tester.widget<Text>(find.text(line)).style!.color, p.danger);
+        final missed = inDevice('iPad', find.text('Not found'));
+        expect(tester.widget<Text>(missed).style!.color, p.danger);
+        expect(
+          inDevice(
+            'Windows laptop',
+            find.text('1 of 2 sent. The connection was lost.'),
+          ),
+          findsOneWidget,
+        );
+        final sent = inDevice('Pixel 8', find.text('Sent'));
+        expect(tester.widget<Text>(sent).style!.color, p.good);
+        // Which file missed which device is not said: no file is marked.
+        expect(find.text('Not sent'), findsNothing);
+        expect(inRow('a.pdf', find.text('1.2 MB')), findsOneWidget);
+        expect(inRow('b.pdf', find.text('2.4 MB')), findsOneWidget);
+        expect(find.text('Stop sending'), findsNothing);
+        expect(find.text('Close'), findsOneWidget);
+      });
+
+      testWidgets('a send to one device has no rows of devices', (
+        tester,
+      ) async {
+        await pump(tester, phone: phone);
+        send.show(going());
+        await tester.pumpAndSettle();
+        expect(find.byType(DeviceRow), findsNothing);
+        expect(find.textContaining('GOING TO'), findsNothing);
       });
     });
 
@@ -801,6 +1007,74 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$code arrival $over');
         app.show(null);
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('a send to several devices with long names and the '
+        'longest words, in "$code": nothing runs over, on a small phone, '
+        'with text twice as large, and on a computer', (tester) async {
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      final views = [
+        several(
+          devices: [
+            DeviceView(
+              name: 'Jordan’s MacBook Pro',
+              stage: DeviceStage.failed,
+              line: (s) => s.partThen(2, 3, s.briefLost),
+            ),
+            DeviceView(
+              name: 'Windows laptop',
+              stage: DeviceStage.underWay,
+              line: (s) => s.deviceNow,
+              progress: const Transfer(
+                done: 1800 * mb,
+                total: 4200 * mb,
+                left: Duration(minutes: 12),
+              ),
+            ),
+            DeviceView(
+              name: 'W' * 30,
+              stage: DeviceStage.waiting,
+              line: (s) => s.deviceBusy(const Duration(minutes: 9)),
+            ),
+            DeviceView(
+              name: 'iPad',
+              stage: DeviceStage.failed,
+              line: (s) => s.briefCantSave,
+            ),
+          ],
+        ),
+        several(
+          phase: SendPhase.over,
+          current: null,
+          line:
+              '${s.sent(3, s.names(['Pixel 8', 'Windows laptop']))} '
+              '${s.werentFound(['iPad'])} ${s.vpnMayHide}',
+        ),
+      ];
+      for (final (phone, screen, scale) in const [
+        (true, Size(320, 640), 1.0),
+        (true, Size(320, 640), 2.0),
+        (false, Size(460, 760), 1.0),
+      ]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(tester, phone: phone, screen: screen);
+        for (final view in views) {
+          send.show(view);
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$code $screen x$scale ${view.phase}',
+          );
+          expect(find.byType(DeviceRow), findsWidgets);
+        }
+        send.show(null);
         await tester.pumpAndSettle();
       }
     });

@@ -267,6 +267,120 @@ class FileRows extends StatelessWidget {
   }
 }
 
+/// One device of a send to several devices: its name, and how it stands
+/// in a few words, green when it has everything and in the colour of a
+/// problem when it ended some other way. While its files travel it has a
+/// bar, and under it how far they are and for how long still.
+class DeviceRow extends StatelessWidget {
+  const DeviceRow({super.key, required this.device, required this.s});
+
+  final DeviceView device;
+  final Strings s;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final small = TextStyle(
+      fontSize: phone ? 13 : 12,
+      height: 1.3,
+      color: switch (device.stage) {
+        DeviceStage.sent => p.good,
+        DeviceStage.failed => p.danger,
+        DeviceStage.underWay => p.accent,
+        DeviceStage.waiting => p.muted,
+      },
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final progress = device.stage == DeviceStage.underWay
+        ? device.progress
+        : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    device.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: phone ? 15 : 13,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                // With large text or long words how it stands takes
+                // several lines, and leaves the name its share.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                  child: Text(
+                    device.line(s),
+                    textAlign: TextAlign.end,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: small,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: 6),
+            TransferBar(fraction: progress.fraction, color: p.accent),
+            const SizedBox(height: 4),
+            Text(
+              s.fileProgress(
+                done: progress.done,
+                total: progress.total,
+                left: progress.left,
+              ),
+              style: small.copyWith(color: p.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The devices of a send to several, one [DeviceRow] each, with a line
+/// between them.
+class _DeviceRows extends StatelessWidget {
+  const _DeviceRows({required this.devices, required this.s});
+
+  final List<DeviceView> devices;
+  final Strings s;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: p.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, device) in devices.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+            DeviceRow(device: device, s: s),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// What a popup says above its files: the [line], in the colour of a
 /// problem when it is one, and what stands under it.
 class _Line extends StatelessWidget {
@@ -317,6 +431,10 @@ class _Line extends StatelessWidget {
 /// the chosen files with Cancel and Send; then the send they became, with
 /// how each file stands, and Close and Stop sending.
 ///
+/// A send to several devices is one popup: under its line a row for each
+/// device with how it stands, and under those the files, for the device
+/// that is being sent to, which is named above them.
+///
 /// Leaving it (the cross, Cancel, Android's back button) is
 /// [SendController.closeShown]; the popup itself goes when the controller
 /// has nothing more to show.
@@ -339,6 +457,8 @@ class SendPopup extends StatelessWidget {
       final choosing = view.phase == SendPhase.choosing;
       final over = view.phase == SendPhase.over;
       final count = view.files.length;
+      // What was sent to several devices: each one has its row.
+      final several = view.devices.isNotEmpty;
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -350,7 +470,9 @@ class SendPopup extends StatelessWidget {
             title: choosing
                 ? s.sendFilesQuestion(count)
                 : s.filesOf(count, view.bytes),
-            kicker: s.toTarget(view.target),
+            kicker: several
+                ? s.toDevices(view.targets.length)
+                : s.toTarget(s.names(view.targets)),
             symbol: Symbol.file,
             cancelLabel: choosing ? s.cancel : null,
             actions: choosing
@@ -395,11 +517,29 @@ class SendPopup extends StatelessWidget {
                     problem: over && !view.ok,
                   ),
                 SizedBox(height: phone ? 12 : 10),
+                if (several) ...[
+                  _DeviceRows(devices: view.devices, s: s),
+                  // The files stand apart from the devices: under the
+                  // name of the one that is being sent to, or else
+                  // under a gap.
+                  if (view.current case final current?)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: phone ? 14 : 12,
+                        bottom: phone ? 8 : 6,
+                      ),
+                      child: Kicker(s.goingTo(current), size: phone ? 11 : 10),
+                    )
+                  else
+                    SizedBox(height: phone ? 18 : 15),
+                ],
                 FileRows(
                   files: view.files,
                   s: s,
                   onLeaveOut: choosing ? send.leaveOut : null,
-                  over: over,
+                  // Of a send to several, which file missed which device
+                  // is said in the devices' rows, not file by file.
+                  over: over && !several,
                 ),
               ],
             ),
