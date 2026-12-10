@@ -309,6 +309,71 @@ void main() {
         expect(send.calls.last, 'chooseDevices p1 pc2 t3');
       });
 
+      testWidgets('a device ticked here stays listed when the search no '
+          'longer finds it, says so, and Done chooses it', (tester) async {
+        send.found = [device('p1', 'Xiaomi 11T Pro'), device('t3', 'iPad')];
+        await open(tester);
+        await tester.tap(find.widgetWithText(DeviceOption, 'iPad'));
+        await tester.pump();
+        // The search that runs while the list is open ends without it.
+        send.set(devices: [device('p1', 'Xiaomi 11T Pro')]);
+        await tester.pump();
+        final away = find.widgetWithText(DeviceOption, 'iPad');
+        expect(option(tester, 'iPad').chosen, isTrue);
+        expect(
+          find.descendant(of: away, matching: find.text('not found')),
+          findsOneWidget,
+        );
+        // Unticked, it stays, so that it can be ticked again.
+        await tester.tap(away);
+        await tester.pump();
+        expect(option(tester, 'iPad').chosen, isFalse);
+        await tester.tap(away);
+        await tester.pump();
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(send.calls.last, 'chooseDevices t3');
+        expect([for (final t in app.current.targets) t.id], ['t3']);
+      });
+
+      testWidgets('a device that shows up after Select all is not ticked by '
+          'itself', (tester) async {
+        send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
+        await open(tester);
+        await tester.tap(find.text('Select all'));
+        await tester.pump();
+        send.set(
+          devices: [
+            device('p1', 'Xiaomi 11T Pro'),
+            device('pc2', 'PC'),
+            device('t3', 'iPad'),
+          ],
+        );
+        await tester.pump();
+        expect(option(tester, 'iPad').chosen, isFalse);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(send.calls.last, 'chooseDevices p1 pc2');
+      });
+
+      testWidgets('leaving the list without Done leaves the choice as it '
+          'was', (tester) async {
+        app.current = app.current.copyWith(
+          target: const SavedDevice(id: 'pc2', name: 'PC'),
+        );
+        send.found = [device('p1', 'Xiaomi 11T Pro'), device('pc2', 'PC')];
+        await open(tester);
+        await tester.tap(find.widgetWithText(DeviceOption, 'Xiaomi 11T Pro'));
+        await tester.pump();
+        // Android's back button, a swipe, the cross: the list is popped.
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(DeviceList), findsNothing);
+        expect(send.calls.where((c) => c.startsWith('choose')), isEmpty);
+        expect([for (final t in app.current.targets) t.id], ['pc2']);
+        expect(find.text('PC'), findsOneWidget, reason: 'still on the button');
+      });
+
       testWidgets('a chosen device that was not found is listed, ticked, '
           'and says so; it can be unticked', (tester) async {
         final handle = tester.ensureSemantics();

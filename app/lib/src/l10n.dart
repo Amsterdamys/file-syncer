@@ -443,8 +443,12 @@ abstract class Strings {
   String toDevices(int count);
   String goingTo(String target);
 
-  /// How a device of such a send stands, beside its name.
+  /// How a device of such a send stands, beside its name. The one in
+  /// front is first looked for, then perhaps asked about there (its user
+  /// decides), then it is "now", with how far it is.
   String get deviceSent;
+  String get deviceLooking;
+  String get deviceAsked;
   String get deviceNow;
   String get deviceWaits;
   String deviceWaitedFor(Duration left);
@@ -468,6 +472,10 @@ abstract class Strings {
 
   /// After [werentFound] for several devices, when a VPN was on.
   String get vpnMayHide;
+
+  /// After [werentFound] for several devices, when no VPN was on: what
+  /// to check, as a send to one device says it.
+  String get notFoundCheck;
 
   /// A sentence about one device of several that does not name it, with
   /// the name in front: "PC: Sent 1 of 2. The connection was lost."
@@ -916,6 +924,10 @@ class _En extends Strings {
   @override
   String get deviceSent => 'Sent';
   @override
+  String get deviceLooking => 'Looking for it…';
+  @override
+  String get deviceAsked => 'Waiting for an answer…';
+  @override
   String get deviceNow => 'Now';
   @override
   String get deviceWaits => 'Waits its turn';
@@ -955,6 +967,10 @@ class _En extends Strings {
   String get vpnMayHide =>
       'A VPN is on and may be hiding them. Turn off the VPN or exclude '
       'File Syncer in its settings.';
+  @override
+  String get notFoundCheck =>
+      'Check that all the devices use the same Wi-Fi and code, and open '
+      'File Syncer on them.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Device $index of $count.';
@@ -1434,6 +1450,10 @@ class _Ru extends Strings {
   @override
   String get deviceSent => 'Отправлено';
   @override
+  String get deviceLooking => 'Ищем…';
+  @override
+  String get deviceAsked => 'Ждём ответа…';
+  @override
   String get deviceNow => 'Сейчас';
   @override
   String get deviceWaits => 'Ждёт очереди';
@@ -1472,6 +1492,10 @@ class _Ru extends Strings {
   String get vpnMayHide =>
       'Включённый VPN может их скрывать. Отключите VPN или добавьте '
       'File Syncer в исключения в настройках VPN.';
+  @override
+  String get notFoundCheck =>
+      'Проверьте, что все устройства в одной сети Wi-Fi и используют '
+      'один код. Откройте на них File Syncer.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Устройство $index из $count.';
@@ -1957,6 +1981,10 @@ class _Sr extends Strings {
   @override
   String get deviceSent => 'Poslato';
   @override
+  String get deviceLooking => 'Tražim…';
+  @override
+  String get deviceAsked => 'Čeka se odgovor…';
+  @override
   String get deviceNow => 'Sada';
   @override
   String get deviceWaits => 'Čeka red';
@@ -1996,6 +2024,10 @@ class _Sr extends Strings {
   String get vpnMayHide =>
       'VPN je uključen i možda ih sakriva. Isključite VPN ili izuzmite '
       'File Syncer u njegovim podešavanjima.';
+  @override
+  String get notFoundCheck =>
+      'Proverite da svi uređaji koriste istu Wi-Fi mrežu i isti kod. '
+      'Otvorite File Syncer na njima.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Uređaj $index od $count.';

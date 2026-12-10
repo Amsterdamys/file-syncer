@@ -199,7 +199,31 @@ void main() {
       expect(en.stoppedFor('iPad'), 'Stopped for iPad.');
     });
 
+    test('what to check when several devices were not found', () {
+      expect(
+        en.notFoundCheck,
+        'Check that all the devices use the same Wi-Fi and code, and open '
+        'File Syncer on them.',
+      );
+      expect(
+        ru.notFoundCheck,
+        'Проверьте, что все устройства в одной сети Wi-Fi и используют '
+        'один код. Откройте на них File Syncer.',
+      );
+      expect(
+        sr.notFoundCheck,
+        'Proverite da svi uređaji koriste istu Wi-Fi mrežu i isti kod. '
+        'Otvorite File Syncer na njima.',
+      );
+    });
+
     test('how a device stands, beside its name', () {
+      expect(en.deviceLooking, 'Looking for it…');
+      expect(ru.deviceLooking, 'Ищем…');
+      expect(sr.deviceLooking, 'Tražim…');
+      expect(en.deviceAsked, 'Waiting for an answer…');
+      expect(ru.deviceAsked, 'Ждём ответа…');
+      expect(sr.deviceAsked, 'Čeka se odgovor…');
       const left = Duration(minutes: 9);
       expect(en.deviceWaitedFor(left), 'Waiting · ${en.timeLeft(left)}');
       expect(en.deviceBusy(left), 'Busy · ${en.timeLeft(left)}');
@@ -919,6 +943,8 @@ Map<String, String> phrases(Strings s) => {
   'toDevices': s.toDevices(3),
   'goingTo': s.goingTo('X'),
   'deviceSent': s.deviceSent,
+  'deviceLooking': s.deviceLooking,
+  'deviceAsked': s.deviceAsked,
   'deviceNow': s.deviceNow,
   'deviceWaits': s.deviceWaits,
   'deviceWaitedFor': s.deviceWaitedFor(const Duration(minutes: 9)),
@@ -936,6 +962,7 @@ Map<String, String> phrases(Strings s) => {
   'sentToNames': s.sentToNames('X'),
   'werentFound': s.werentFound(['X']),
   'werentFoundSeveral': s.werentFound(['X', 'Y']),
+  'notFoundCheck': s.notFoundCheck,
   'stoppedFor': s.stoppedFor('X'),
   'vpnMayHide': s.vpnMayHide,
   'deviceOf': s.deviceOf('L', 2, 3),

@@ -229,6 +229,48 @@ void main() {
         );
       });
 
+      testWidgets('when not all names fit, the little arrow stands on the '
+          'line of the "+ N", inside the card (phone: $phone)', (tester) async {
+        size(tester, phone ? const Size(320, 680) : const Size(460, 720));
+        final names = [
+          for (final n in [1, 2, 3, 4, 5, 6, 7, 8]) 'Jordan’s MacBook Pro $n',
+        ];
+        await tester.pumpWidget(
+          on(
+            phone: phone,
+            child: TargetPanel(
+              label: 'Send to',
+              name: en.names(names),
+              names: names,
+              listed: en.listed,
+              chosen: true,
+              onTap: () {},
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final card = tester.getRect(find.byType(TargetPanel));
+        final arrow = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is SymbolIcon && w.symbol == Symbol.chevronDown,
+          ),
+        );
+        final text = tester.getRect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                (w.data?.startsWith('Jordan') ?? false) &&
+                RegExp(r' \+ \d$').hasMatch(w.data!),
+          ),
+        );
+        expect(card.contains(arrow.topLeft), isTrue, reason: '$arrow $card');
+        expect(card.contains(arrow.bottomRight), isTrue, reason: '$arrow');
+        // On the last line of the names, after its start.
+        expect(arrow.center.dy, greaterThan(text.bottom - text.height / 3));
+        expect(arrow.center.dy, lessThan(text.bottom));
+        expect(arrow.left, greaterThan(text.left));
+      });
+
       testWidgets('to a screen reader the card names every device '
           '(phone: $phone)', (tester) async {
         final handle = tester.ensureSemantics();

@@ -291,7 +291,8 @@ class _Group {
 
   /// How it went, once it is over. For one device: what that send says.
   /// For several: who has it, then each device that ended its own way,
-  /// then those that were not found, then those it was stopped for.
+  /// then those that were not found, with what to check, then those it
+  /// was stopped for.
   String message(Strings s) {
     if (sends.length == 1) return sends.single.message(s);
     final got = <String>[];
@@ -330,11 +331,13 @@ class _Group {
       ...named,
       for (final MapEntry(key: line, value: names) in unnamed.entries)
         s.deviceLine(s.names(names), line),
-      if (missing.length == 1 && vpn)
-        s.notFoundVpn(missing.single)
+      // "Not found" says what to check (the owner's rule): for one device
+      // in the words a send to one device has.
+      if (missing.length == 1)
+        vpn ? s.notFoundVpn(missing.single) : s.notFound(missing.single)
       else if (missing.isNotEmpty) ...[
         s.werentFound(missing),
-        if (vpn) s.vpnMayHide,
+        vpn ? s.vpnMayHide : s.notFoundCheck,
       ],
       if (stopped.isNotEmpty) s.stoppedFor(s.names(stopped)),
     ].join(' ');
@@ -452,6 +455,9 @@ class SendController extends ChangeNotifier {
   int _texts = 0;
   int _keptText = 0;
   String? _sending;
+
+  /// Where the send in front stands, for its row in a send to several.
+  SendStage? _stage;
   Transfer? _progress;
   DateTime? _progressTold;
   (String Function(Strings s), DateTime)? _lastSent;
@@ -541,14 +547,24 @@ class SendController extends ChangeNotifier {
 
   /// The line to show for the send in front. In a send to several
   /// devices it also names the device, and says which of how many it is:
-  /// the first that is dealt with, the second, and so on.
+  /// the first that is dealt with, the second, and so on. A device that
+  /// was tried and is waited for now was dealt with, as one that is over;
+  /// when it comes back, it is the last.
   String? get sending {
     final line = _sending;
     final front = _front;
     if (line == null || front == null) return line;
     final sends = front.group.sends;
     if (sends.length == 1) return line;
-    final index = sends.where((send) => send.ended).length + 1;
+    final index =
+        sends
+            .where(
+              (send) =>
+                  send != front &&
+                  (send.ended || _away.containsKey(send.target.id)),
+            )
+            .length +
+        1;
     final name = front.target.name;
     final s = app.strings;
     return line.contains(name)
@@ -622,10 +638,13 @@ class SendController extends ChangeNotifier {
           if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
       }.toList(),
       vpn: ids.any((id) => _away[id]?.vpn ?? false),
+      // Not a device that is waited for itself, whatever another send
+      // gave it: the line would say both of it.
       have: {
         for (final group in groups)
           for (final send in group.sends)
-            if (send.ended && send.ok) send.target.name,
+            if (send.ended && send.ok && !ids.contains(send.target.id))
+              send.target.name,
       }.toList(),
     );
   }
@@ -747,7 +766,11 @@ class SendController extends ChangeNotifier {
         return DeviceView(
           name: name,
           stage: DeviceStage.underWay,
-          line: (s) => s.deviceNow,
+          line: switch (_stage) {
+            SendStage.looking => (s) => s.deviceLooking,
+            SendStage.asking => (s) => s.deviceAsked,
+            _ => (s) => s.deviceNow,
+          },
           progress: _progress,
         );
       }
@@ -1150,12 +1173,22 @@ class SendController extends ChangeNotifier {
 
   /// Makes the devices with these [ids] the ones files are sent to, in
   /// the order of the list they were ticked in ([choices]); none with no
-  /// id. What is not in that list is not chosen.
-  Future<void> chooseDevices(Iterable<String> ids) async {
+  /// id. Then those of [gone] that are not in that list: the list showed
+  /// them, and a search no longer found them while it was open. What is
+  /// in neither is not chosen.
+  Future<void> chooseDevices(
+    Iterable<String> ids, {
+    Iterable<SavedDevice> gone = const [],
+  }) async {
     final wanted = ids.toSet();
+    final rows = choices;
     await app.setTargets([
-      for (final row in choices)
+      for (final row in rows)
         if (wanted.contains(row.device.id)) row.device,
+      for (final device in gone)
+        if (wanted.contains(device.id) &&
+            !rows.any((row) => row.device.id == device.id))
+          device,
     ]);
     _changed();
   }
@@ -1321,6 +1354,7 @@ class SendController extends ChangeNotifier {
         // waits; a try that shows nothing makes way for it.
         _front = send;
         _sending = app.strings.looking(send.target.name);
+        _stage = SendStage.looking;
         if (_trying != null) {
           _makeWay = true;
           _cancel?.cancel();
@@ -1410,6 +1444,8 @@ class SendController extends ChangeNotifier {
     _trying = send;
     final pace = Pace();
     var reached = false;
+    // Where this try stands, as the runner last said.
+    var stage = SendStage.looking;
     for (final row in send.rows) {
       row.reset();
     }
@@ -1417,6 +1453,7 @@ class SendController extends ChangeNotifier {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
       _sending = line;
+      _stage = stage;
       _changed();
     }
 
@@ -1428,6 +1465,7 @@ class SendController extends ChangeNotifier {
         kind: send.kind,
         target: _whereNow(send.target),
         cancel: cancel,
+        onStage: (now) => stage = now,
         onStatus: (status) {
           if (_front != send) {
             // Still looking, in silence.
@@ -1562,6 +1600,7 @@ class SendController extends ChangeNotifier {
   void _leaveFront() {
     _front = null;
     _sending = null;
+    _stage = null;
     _progress = null;
     _progressTold = null;
   }

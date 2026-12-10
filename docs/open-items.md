@@ -129,6 +129,33 @@ while a device is waited for, and over with a device that missed it.
 - **An older version put back over this one.** The file keeps `target`
   for it; nobody tried.
 
+**Read by two independent reviewers** (2026-12-10), each without my
+conclusions. The first ran thirteen cases against the queue as
+throwaway tests (Stop and Cancel at every stage, two sends sharing a
+device, closing the app in the middle, the copies made for sending, a
+text that reached some): all ended as they should; it was cut short by
+a usage limit before it wrote anything else. The second read the
+whole change and found six things, all fixed the same day, test first:
+
+- With several devices "not found" did not say what to check (the
+  owner's rule); now it does.
+- "Device 2 of 3" counted only the devices that were over, so the
+  device after one that was waited for was "device 1 of 3" too.
+- A device ticked in the list a moment before the search ended without
+  it vanished with its tick.
+- The waiting line could say that a device has it and is waited for,
+  when two sends waited.
+- The row of the device in front said "Now" while it was still looked
+  for or asked about there; the design has a word for each.
+- With text twice as large a device's state was cut short with "…",
+  which could hide why it missed files.
+
+It also named tests that promised more than they checked, and behaviour
+without a test (the Send text box with several devices, Select all
+before a device shows up, leaving the list without Done, the card's
+arrow with names cut short, the file a text travels as while a device
+is waited for): each has a test now.
+
 **Known and left so:**
 
 - **On a phone, Select all is a button under Done,** not a link beside
@@ -141,7 +168,8 @@ while a device is waited for, and over with a device that missed it.
   for shows in the popup's rows; a text has no popup, so there it is
   heard only at the end, up to ten minutes later.
 - **The line at the end can be long** with several devices that each
-  ended their own way; it wraps. In Russian the part about those that
+  ended their own way, and with devices that were not found it also
+  says what to check (the owner's rule); it wraps. In Russian the part about those that
   have it reads "Отправлено на Pixel 8: 3." before the other
   sentences, which is the wording a send to one device has.
 - **A device named like a word of the status line** ("1") gets "Device

@@ -296,7 +296,11 @@ What this protects against, and what not, is in `docs/decisions.md` under
   `SendController.choices`: what the search found, then each chosen
   device it did not find, which says so. The ticks are kept in the list
   and reach the settings only with **Done** (`chooseDevices`), in the
-  order of the rows.
+  order of the rows. A device that was ticked or unticked in the open
+  list keeps its row while the list is open, also when the search that
+  runs meanwhile no longer finds it: it then says "not found", and
+  **Done** hands it over (`gone`), so that a tick is never lost with a
+  row that vanished.
 - A device is known by its id, which each install of the app makes for
   itself (`newDeviceId`) and keeps in its settings: an app installed
   afresh has a new one, and the old one is never found again. So each
@@ -478,19 +482,24 @@ for each device, so every published version receives it.
   line (`_lastSent`), from `_Group.message`: who has it ("Sent 2 to
   Pixel 8 and iPad."), then each device that ended its own way with the
   sentence a send to one device has (with the device's name in front
-  when that sentence does not name it), then those that were not found
-  ("iPad wasn't found.", with one sentence about a VPN when one was
-  on), then those it was stopped for. Stopped before anything went
+  when that sentence does not name it), then those that were not found,
+  with what to check (one device: the sentence a send to one device
+  has; several: "iPad and PC weren't found." and one sentence of what
+  to check, or about a VPN when one was on), then those it was stopped
+  for. Stopped before anything went
   anywhere, it says what one stopped send says.
 - While part of a group waits, `Waiting.have` names the devices that
   have it already and the waiting line begins with them: "Sent to
   Pixel 8. Waiting for iPad. Open File Syncer there." A text has no
-  popup, so this line is the one place that says so. `Waiting.count`
-  counts groups: two devices of one send that are waited for are one
-  send that waits.
+  popup, so this line is the one place that says so. A device that is
+  waited for itself is not among them, whatever another send gave it.
+  `Waiting.count` counts groups: two devices of one send that are
+  waited for are one send that waits.
 - `sending` names the device and which of how many it is ("Sending 1 of
   2… To iPad, device 2 of 3."): the count is of the devices dealt with
-  so far, not the device's place in the list.
+  so far, not the device's place in the list. A device that was tried
+  and is waited for counts as dealt with; when it comes back, it is the
+  last.
 - `cancel()` (Cancel on the status line while a send is in front) and
   `stopShown()` (Stop sending in the popup) end every send of the group
   that is not over (`_stop`). `cancelWaiting()` ends what waits, of
@@ -519,8 +528,9 @@ controllers and keep nothing themselves (`popups.dart`).
   waits.
 - For a send to several devices `shown` is the group as one
   (`_viewOfSeveral`): a `DeviceView` for each device (waiting its turn,
-  waited for with the time left, being sent to with how far, sent, or
-  how it ended in a few words), the name of the device that is being
+  waited for with the time left, looked for, asked about there, being
+  sent to with how far, sent, or how it ended in a few words; where the
+  one in front stands comes from the runner's `onStage`), the name of the device that is being
   sent to (`current`), and the files of that device. While no device is
   being sent to, and once it is over with something missing, the files
   are a plain list: which file missed which device is not kept apart,

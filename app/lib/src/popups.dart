@@ -319,14 +319,13 @@ class DeviceRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 // With large text or long words how it stands takes
-                // several lines, and leaves the name its share.
+                // several lines, and leaves the name its share. It is never
+                // cut short: the reason a device missed files is in it.
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
                   child: Text(
                     device.line(s),
                     textAlign: TextAlign.end,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                     style: small,
                   ),
                 ),

@@ -8,6 +8,10 @@ import 'peer_client.dart';
 import 'settings.dart';
 import 'transfer.dart';
 
+/// Where a send that is under way stands: its device is looked for, the
+/// other device's user is asked about it, or it travels.
+enum SendStage { looking, asking, sending }
+
 enum SendEnd {
   done,
   notFound,
@@ -161,7 +165,9 @@ class SendRunner {
   /// Sends [files] to [target] as one request of [kind].
   ///
   /// [onStatus] gets each line to show while the send is under way,
-  /// [onReached] the address at which [target] itself answered, and
+  /// [onStage] where it stands, once each time that changes, just before
+  /// the line that says so, [onReached] the address at which [target]
+  /// itself answered, and
   /// [onProgress] how far the files are (not for a text, which is through
   /// before anyone could look). [onFile] hears of each file by its place
   /// in [files]: that it started, how many of its bytes are through, and
@@ -176,6 +182,7 @@ class SendRunner {
     required OfferKind kind,
     required SavedDevice target,
     void Function(String status)? onStatus,
+    void Function(SendStage stage)? onStage,
     Future<void> Function(Uri address)? onReached,
     void Function(SendProgress progress)? onProgress,
     void Function(int index, FileStage stage, int sent)? onFile,
@@ -215,6 +222,14 @@ class SendRunner {
     if (total == 0) return result(SendEnd.done);
     if (stopped()) return result(SendEnd.cancelled);
 
+    SendStage? stage;
+    void stageIs(SendStage now) {
+      if (now == stage) return;
+      stage = now;
+      onStage?.call(now);
+    }
+
+    stageIs(SendStage.looking);
     onStatus?.call(strings().looking(target.name));
     Uri? found;
     try {
@@ -310,6 +325,7 @@ class SendRunner {
 
     if (stopped()) return stop(SendEnd.cancelled);
     if (state == OfferState.asking && id != null) {
+      stageIs(SendStage.asking);
       onStatus?.call(strings().waiting(target.name));
       final waited = Stopwatch()..start();
       while (state == OfferState.asking) {
@@ -365,6 +381,7 @@ class SendRunner {
       final index = first();
       if (index == said) return;
       said = index;
+      stageIs(SendStage.sending);
       onStatus?.call(
         shows ? strings().sendingOf(index, total) : strings().sendingText,
       );

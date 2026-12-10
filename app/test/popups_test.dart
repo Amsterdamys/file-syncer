@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
@@ -1076,6 +1077,42 @@ void main() {
         }
         send.show(null);
         await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('with text twice as large on a small phone, in "$code", how '
+        'a device stands is shown whole, not cut short', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      final states = [
+        s.partThen(2, 3, s.briefCantSave),
+        s.partThen(2, 3, s.briefStoppedThere),
+        s.deviceBusy(const Duration(minutes: 9)),
+      ];
+      await pump(tester, screen: const Size(320, 640));
+      send.show(
+        several(
+          devices: [
+            for (final (i, state) in states.indexed)
+              DeviceView(
+                name: 'Jordan’s MacBook Pro $i',
+                stage: DeviceStage.failed,
+                line: (_) => state,
+              ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final state in states) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(state),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: state);
       }
     });
   }

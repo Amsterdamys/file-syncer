@@ -8,6 +8,7 @@ import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'send_controller.dart';
+import 'settings.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -186,7 +187,9 @@ class SendToButton extends StatelessWidget {
 /// device or unticks it, **Select all** ticks every one that is listed,
 /// and **Done** makes the ticked ones the chosen ones. Leaving the list
 /// any other way leaves the choice as it was. The devices show up as
-/// they answer, while the search goes on.
+/// they answer, while the search goes on. A device that was ticked or
+/// unticked here stays listed while the list is open, also when a search
+/// no longer finds it: it then says so, as a chosen one does.
 class DeviceList extends StatefulWidget {
   const DeviceList({super.key, required this.send});
 
@@ -206,25 +209,59 @@ class _DeviceListState extends State<DeviceList> {
   Set<String> get _shown =>
       _ticked ?? {for (final device in widget.send.targets) device.id};
 
+  /// Each device a row was shown for since the list opened, by id.
+  final _seen = <String, SavedDevice>{};
+
+  /// The devices the user ticked or unticked here.
+  final _touched = <String>{};
+
+  /// The rows: [SendController.choices], then each device that was
+  /// touched here and is no longer among them, as not found. Without
+  /// that, a device ticked a moment before a search ended without it
+  /// would vanish with its tick.
+  List<DeviceChoice> get _rows {
+    final rows = widget.send.choices;
+    for (final row in rows) {
+      _seen[row.device.id] = row.device;
+    }
+    return [
+      ...rows,
+      for (final id in _touched)
+        if (!rows.any((row) => row.device.id == id))
+          if (_seen[id] case final device?)
+            DeviceChoice(device, found: false, chosen: false),
+    ];
+  }
+
   void _toggle(String id) => setState(() {
     final ticked = {..._shown};
     if (!ticked.remove(id)) ticked.add(id);
     _ticked = ticked;
+    _touched.add(id);
   });
 
   void _all() => setState(() {
-    _ticked = {for (final row in widget.send.choices) row.device.id};
+    final ids = {for (final row in _rows) row.device.id};
+    _ticked = ids;
+    _touched.addAll(ids);
   });
 
   void _done() {
     final ticked = _shown;
+    final rows = _rows;
     // Closed first: a second tap while the choice is saved must not
     // close the screen underneath.
     Navigator.of(context).pop();
-    widget.send.chooseDevices([
-      for (final row in widget.send.choices)
-        if (ticked.contains(row.device.id)) row.device.id,
-    ]);
+    widget.send.chooseDevices(
+      [
+        for (final row in rows)
+          if (ticked.contains(row.device.id)) row.device.id,
+      ],
+      gone: [
+        for (final row in rows)
+          if (!row.found) row.device,
+      ],
+    );
   }
 
   @override
@@ -235,7 +272,7 @@ class _DeviceListState extends State<DeviceList> {
       builder: (context, _) {
         final s = send.app.strings;
         final phone = Device.phoneOf(context);
-        final rows = send.choices;
+        final rows = _rows;
         final ticked = _shown;
         // Nothing answered: what to check, and a way to look again.
         final nothing = send.devices.isEmpty && !send.searching;

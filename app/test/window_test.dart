@@ -406,6 +406,19 @@ void main() {
       expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
     });
 
+    testWidgets('Send text names every chosen device', (tester) async {
+      app.current = app.current.copyWith(
+        targets: [
+          phone,
+          const SavedDevice(id: 'pc2', name: 'PC'),
+        ],
+      );
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      expect(find.text('To Pixel 8 and PC'), findsOneWidget);
+    });
+
     testWidgets('Send text sends the typed text', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);

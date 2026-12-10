@@ -422,6 +422,14 @@ this page disagree, this page is newer.
   - **On a phone, Select all is a button under Done,** where the sheets
     have their second button; the mockup had it as a link beside the
     heading, where the real sheet has its cross.
+  - **A device that was ticked or unticked in the open list keeps its
+    row while the list is open,** also when the search that runs
+    meanwhile no longer finds it; it then says "not found", as a chosen
+    one does. Without that, a tick made a moment before the search
+    ended went with its row.
+  - **"Device 2 of 3" counts the devices dealt with:** those that are
+    over and those that were tried and are waited for. A device that
+    comes back afterwards is the last.
   - **Nothing new travels.** A send to three devices is three sends of
     before, so every published version receives it and nobody has to
     update together (rule 5 is not touched). The settings file keeps

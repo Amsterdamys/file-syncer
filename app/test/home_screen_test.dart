@@ -406,6 +406,19 @@ void main() {
     expect(find.text('TO MACBOOK PRO'), findsOneWidget);
   });
 
+  testWidgets('Send text names every chosen device', (tester) async {
+    app.current = app.current.copyWith(
+      targets: const [
+        SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+        SavedDevice(id: 'pc2', name: 'PC'),
+      ],
+    );
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    expect(find.text('TO MACBOOK PRO AND PC'), findsOneWidget);
+  });
+
   testWidgets('Send text sends the typed text', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Send text'));

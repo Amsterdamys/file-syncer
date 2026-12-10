@@ -338,8 +338,9 @@ People who want to send to each other use the same code.
   is waited for (see below) while the others get theirs, and what one
   device does (declines, is busy, loses the connection) changes nothing
   for the others. The popup of such a send has a row for each device
-  with how it stands ("Sent", "Now" with a bar, "Waits its turn",
-  "Waiting · about 9 min left", "Not found"), and under them the files
+  with how it stands ("Sent", "Looking for it…", "Waiting for an
+  answer…", "Now" with a bar, "Waits its turn", "Waiting · about 9 min
+  left", "Not found"), and under them the files
   for the device that is being sent to. **Stop sending**, and **Cancel**
   on the status line, stop everything of that send that is not over;
   what a device already has stays there. At the end one line says who
@@ -549,7 +550,7 @@ something needs attention.
 | `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
 | `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. A tap on the line opens the popup that shows each file. |
 | `Sending 1 of 2… To X, device 2 of 3.` | A send to several devices: X is the one being sent to now, the second of the three to be dealt with. |
-| `Sent 3 to X and Y. Z wasn’t found.` / `Text sent to X. Stopped for Y.` | How a send to several devices ended: who has it, then every device that does not, with why. |
+| `Sent 3 to X and Y. Z wasn’t found. Check that…` / `Text sent to X. Stopped for Y.` | How a send to several devices ended: who has it, then every device that does not, with why and what to check. |
 | `Starts when the transfer under way is over.` (in the popup of a send) | Another send is travelling. This one goes right after it, by itself. |
 | `Saved 1 of 3.` (in red, in the popup of an arrival) | The transfer was stopped, or broke off: one file is in the folder, the others say `Not received`. Ask for them again. |
 | `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |

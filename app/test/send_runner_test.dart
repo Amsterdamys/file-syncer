@@ -313,6 +313,37 @@ void main() {
     ]);
   });
 
+  test('onStage hears where the send stands, once each: looked for, asked '
+      'about there, under way', () async {
+    final net = FakeNet(
+      offers: {before: asking},
+      checks: [OfferState.asking, OfferState.accepted],
+      outcomes: [saved, saved],
+    );
+    final stages = <SendStage>[];
+    final result = await runnerFor(net).run(
+      files(['a.pdf', 'b.pdf']),
+      kind: OfferKind.files,
+      target: target,
+      onStage: stages.add,
+    );
+    expect(result.ok, isTrue);
+    expect(stages, [SendStage.looking, SendStage.asking, SendStage.sending]);
+  });
+
+  test('onStage, when the other device takes it at once: looked for, under '
+      'way', () async {
+    final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
+    final stages = <SendStage>[];
+    await runnerFor(net).run(
+      files(['a.pdf']),
+      kind: OfferKind.files,
+      target: target,
+      onStage: stages.add,
+    );
+    expect(stages, [SendStage.looking, SendStage.sending]);
+  });
+
   test('asking, then declined', () async {
     final net = FakeNet(
       offers: {before: asking},
