@@ -3,5 +3,19 @@
     "en": ["On Android, copy a text right from its notification"],
     "ru": ["На Android текст можно скопировать прямо из уведомления"],
     "sr": ["Na Androidu tekst možete kopirati pravo iz obaveštenja"]
+  },
+  "1.5.0": {
+    "en": [
+      "The question about a new version now lists what is new in it",
+      "The app looks for a new version every two hours, not once a day"
+    ],
+    "ru": [
+      "Вопрос о новой версии теперь показывает, что в ней нового",
+      "Приложение ищет новую версию каждые два часа, а не раз в день"
+    ],
+    "sr": [
+      "Pitanje o novoj verziji sada pokazuje šta je u njoj novo",
+      "Aplikacija traži novu verziju na svaka dva sata, a ne jednom dnevno"
+    ]
   }
 }
