@@ -926,6 +926,10 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **zsh does not split variables into words.** `E="-s emulator-5584";
   adb $E shell` fails with "-s requires an argument". Use
   `export ANDROID_SERIAL=…` or a function: `a(){ adb -s <serial> "$@"; }`.
+  It fails silently where the program takes one long argument: with
+  `more="--build-name=1.5.9 --build-number=6 …"`, `flutter build $more`
+  made a Mac app of version "1.5.961.5.9" (2026-12-10). Use a list:
+  `more=(…)` and `"${more[@]}"` (`docs/releasing.md`).
 - **`adb shell` reads the rest of a script's input.** Inside a heredoc or
   a loop it swallows the following lines and the script stops silently.
   Add `</dev/null` to every `adb` call in a script.

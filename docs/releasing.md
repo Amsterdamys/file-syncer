@@ -231,12 +231,22 @@ Nothing is changed in the code or the pubspec for it; the version is
 given to the build:
 
 ```sh
-more="--build-name=1.2.9 --build-number=3 --dart-define=FS_VERSION=1.2.9"
-tool/release_key_check.sh                       # and app/android/key.properties must be there
-(cd app && flutter build apk --release $more)   # then adb install -r on each phone
-(cd app && flutter build macos --release $more) # then what tool/install_mac.sh does after its build
+more=(--build-name=1.2.9 --build-number=3 --dart-define=FS_VERSION=1.2.9)
+tool/release_key_check.sh                              # and app/android/key.properties must be there
+(cd app && flutter build apk --release "${more[@]}")   # then adb install -r on each phone
+(cd app && flutter build macos --release "${more[@]}") # then what tool/install_mac.sh does after its build
 # on the laptop: tool\package_windows.ps1 -TryArgs "<the same arguments>", then dist\try\...setup.exe
 ```
+
+The arguments are a list, not one string: zsh does not split `$more`
+into words, and Flutter then takes all three as the build name and
+keeps its digits and dots (2026-12-10: a Mac app of version
+"1.5.961.5.9", and a phone file whose version was the whole string;
+neither was installed). Read the version back before installing:
+`aapt2 dump badging <file> | head -1` for the phone file,
+`/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString'
+"<app>/Contents/Info.plist"` for the Mac app (`defaults read` may hand
+back what it read of that path before).
 
 - On Android a file installs over the app (`adb install -r`) when its
   build number is the same as the installed one's or higher, not when
