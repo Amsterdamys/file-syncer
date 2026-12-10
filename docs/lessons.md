@@ -668,6 +668,18 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **Widget tests use a wider font than the real Mac.** A layout that fits
   the real 460 × 760 window overflows in a test of that size. The window
   tests pump 460 × 820 and say why. Check the real build by eye as well.
+- **The wide test font also hides a control that stops short of its
+  row's edge.** From 1.3.0 to 1.5.0 the link **Update to the latest**
+  in a computer's window began in the middle of its row instead of
+  ending at the right edge: the version beside it was `Expanded`, which
+  takes a whole half whatever it holds, and the link, `Flexible`, began
+  where that half ended. No test saw it, and neither did the builder in
+  a picture of the real window; the owner did. At the window's own
+  width the test font makes the link's words as wide as their share of
+  the row, so the link ends at the edge wherever it starts: the test
+  for it pumps a wider window and says why. A row whose two sides
+  should end at its edges is built as `DeskRow` is: both sides
+  `Flexible`, the row `spaceBetween`.
 - **The Mac window has overflowed five times,** each time a row was added
   or a language got longer. The settings now scroll above the status line,
   buttons are `Flexible`, and long button labels shrink to one line. When
