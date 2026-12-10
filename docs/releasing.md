@@ -223,8 +223,9 @@ and one phone: the same number as the published 1.4.0, which is
 allowed (a file installs over one with the same number), and below the
 release's 6. It was built twice under that number, the second time with
 more code; that is allowed too. For 1.6.0 the test version is 1.5.9,
-build 6 (the same number as the published 1.5.0), on the HONOR and the
-Mac since 2026-12-10; the release must be 1.6.0+7 or higher.
+build 6 (the same number as the published 1.5.0), on the two phones,
+the Mac and the laptop since 2026-12-10; the release must be 1.6.0+7 or
+higher.
 
 Nothing is changed in the code or the pubspec for it; the version is
 given to the build:

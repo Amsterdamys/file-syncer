@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-10. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Sending to several devices: on the owner's HONOR, Mac and laptop as a test version, not published
+## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
 merged), which also holds the two changes that wait for the same
@@ -39,10 +39,18 @@ of apps says 1.5.0: the installer takes that label from
 `app/pubspec.yaml`, which is still 1.5.0. The test installer is kept
 there in `fs-tools\keep\`, beside the one of 1.4.9, for putting it
 back after the release check. The clone there is on the branch
-`send-to-several` now. **Not done:** the Xiaomi (the owner asked for it
-and switched its wireless debugging on, but the Mac had never been
-allowed on it: it must be paired once with a code from its screen) and
-the iPad (not asked). Nothing was sent with the test version on a real device yet:
+`send-to-several` now. **The Xiaomi** (the same evening; the Mac had
+never been allowed on it, so it was paired once with `adb pair` and the
+code from its screen, after the owner had switched its wireless
+debugging on): installed over the test version 1.3.9 (build 4) that it
+still had (it had taken neither 1.4.0 nor 1.5.0), with
+`adb install -r`. It says 1.5.9 (build 6), and the file on the phone is
+the one that was built. Unlike the HONOR the app did not start again by
+itself (Xiaomi's rules for apps in the background): it runs once the
+owner opens it. **Not done:** the iPad (not asked). All four had
+settings written by a version before this one, with one device chosen:
+what their **Send to** card shows after the update is the owner's to
+say. Nothing was sent with the test version on a real device yet:
 what the two showed is the owner's to say. The built file for the
 phones lies outside the repository; if it is gone, build it again the
 same way. The release must then be 1.6.0 with a build number above 6.
