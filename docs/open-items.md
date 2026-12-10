@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-10. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Sending to several devices: built on a branch, not installed, not published
+## Sending to several devices: on the owner's HONOR and Mac as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
 merged), which also holds the two changes that wait for the same
@@ -15,6 +15,26 @@ has no lines for 1.6.0 yet: the owner sees those before they are
 published. What it is: `docs/decisions.md`, "Sending and receiving"
 (the owner's rules of 2026-12-10); how it works: `docs/how-it-works.md`,
 "A send to several devices".
+
+**Installed as a test version on 2026-12-10,** at the owner's word
+("Install it on Honor phone and on the MacBook"): version 1.5.9, build
+6, built from the branch with the build flags of `docs/releasing.md`
+("A test version on the owner's devices"), signed with the published
+key. **The HONOR** (over wireless debugging, `adb install -r` over
+what it had): it says 1.5.9 (build 6), the file on the phone is the
+one that was built, and the app ran again by itself. It had the
+published 1.5.0 by then, not the test version 1.4.9 it got that
+morning: it had taken the release (below, "What is new, in the update
+question"). **The Mac:** the running copy (1.4.9, build 5) quit, the
+new one replaced it in `/Applications` as `tool/install_mac.sh` does,
+says 1.5.9 (build 6), runs, listens on its port, and its log has no
+error. **Not done:** the Xiaomi (the owner asked for it too; the Mac
+reached it neither by a cable nor by wireless debugging, and the owner
+was told which switch to turn on), the laptop and the iPad (not
+asked). Nothing was sent with the test version on a real device yet:
+what the two showed is the owner's to say. The built file for the
+phones lies outside the repository; if it is gone, build it again the
+same way. The release must then be 1.6.0 with a build number above 6.
 
 **Seen in the Android emulator** (Android 15; a release build of the
 branch numbered 1.5.9, installed new, with the sample code; the other
@@ -1313,6 +1333,15 @@ a computer when its window comes to the front or by its half-hourly
 timer. The owner was told when to expect it. **What the three showed
 is the owner's to say;** nobody has seen it yet. The Xiaomi has the old
 pop-up and is offered 1.5.0 without a list.
+
+**The HONOR took the release.** In the evening of 2026-12-10 it said
+1.5.0 (build 6) where the test version 1.4.9 had been installed that
+morning: so it was offered 1.5.0 and installed it, through the
+question or by hand. Whether the question showed the list, and how it
+looked, the owner has not said yet. The Mac still said 1.4.9 that
+evening (its question only opens the download page). Both then got
+the test version of the next version (above, "Sending to several
+devices").
 
 ### The release of 1.5.0
 
