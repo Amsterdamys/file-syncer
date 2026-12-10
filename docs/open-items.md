@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-10. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Sending to several devices: on the owner's HONOR and Mac as a test version, not published
+## Sending to several devices: on the owner's HONOR, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
 merged), which also holds the two changes that wait for the same
@@ -28,10 +28,21 @@ morning: it had taken the release (below, "What is new, in the update
 question"). **The Mac:** the running copy (1.4.9, build 5) quit, the
 new one replaced it in `/Applications` as `tool/install_mac.sh` does,
 says 1.5.9 (build 6), runs, listens on its port, and its log has no
-error. **Not done:** the Xiaomi (the owner asked for it too; the Mac
-reached it neither by a cable nor by wireless debugging, and the owner
-was told which switch to turn on), the laptop and the iPad (not
-asked). Nothing was sent with the test version on a real device yet:
+error. **The laptop** (asked for the same evening: "And also install it
+on Windows"): the branch went over as a git bundle, the test version
+was built there with `fs-tools\test-build.ps1 -Name 1.5.9 -Number 6`
+and its installer run without windows in the owner's session over the
+running app (`fs-tools\upd-install.ps1` through `insession.ps1`). It
+had the published 1.5.0+6 (the owner had taken that update); now the
+program says 1.5.9+6, runs and listens on its port. Windows' own list
+of apps says 1.5.0: the installer takes that label from
+`app/pubspec.yaml`, which is still 1.5.0. The test installer is kept
+there in `fs-tools\keep\`, beside the one of 1.4.9, for putting it
+back after the release check. The clone there is on the branch
+`send-to-several` now. **Not done:** the Xiaomi (the owner asked for it
+and switched its wireless debugging on, but the Mac had never been
+allowed on it: it must be paired once with a code from its screen) and
+the iPad (not asked). Nothing was sent with the test version on a real device yet:
 what the two showed is the owner's to say. The built file for the
 phones lies outside the repository; if it is gone, build it again the
 same way. The release must then be 1.6.0 with a build number above 6.
