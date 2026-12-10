@@ -328,7 +328,10 @@ People who want to send to each other use the same code.
   changes nothing. Your choice is remembered. A ticked device that is not
   around right now stays in the list, marked "not found", so that you can
   untick it. Before your first choice, when exactly one device is around,
-  that one is picked for you.
+  that one is picked for you. A device whose app was installed again is
+  a new device to the others; when it is found under the same name as a
+  ticked device that is not, it takes that one's place and tick by
+  itself. (So give your devices different names.)
 - **Several devices.** (From version 1.6.0.) With several devices ticked,
   **Send file** and **Send text** send to each of them, one device after
   another; the devices that are around go first. A device that is asleep

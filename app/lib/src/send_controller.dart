@@ -1067,6 +1067,13 @@ class SendController extends ChangeNotifier {
   /// Looks for devices on the Wi-Fi. Before the first choice, exactly
   /// one device that is found is chosen. Each chosen device that is
   /// found under a new name or address is remembered that way.
+  ///
+  /// A chosen device that is not found, while exactly one device of the
+  /// same name is, is taken to be that device under a new id: an app
+  /// that is installed afresh makes itself a new one. The found device
+  /// takes its place among the chosen, or, when it is chosen already,
+  /// the old one is dropped. Two devices of one name that are both found
+  /// are two devices, and nothing is changed for them.
   Future<void> search() {
     final already = _search;
     if (already != null) return already;
@@ -1101,10 +1108,25 @@ class SendController extends ChangeNotifier {
     }
     var moved = false;
     final fresh = <SavedDevice>[];
+    // The ids that stand among the chosen after this search.
+    final kept = {
+      for (final device in chosen)
+        if (found.any((d) => d.peer.id == device.id)) device.id,
+    };
     for (final device in chosen) {
       final same = found.where((d) => d.peer.id == device.id).firstOrNull;
-      if (same != null &&
-          (same.peer.name != device.name || same.address != device.address)) {
+      if (same == null) {
+        final named = found.where((d) => d.peer.name == device.name);
+        if (named.length == 1) {
+          // The same device under a new id.
+          moved = true;
+          final heir = named.single;
+          if (kept.add(heir.peer.id)) fresh.add(_saved(heir));
+        } else {
+          fresh.add(device);
+        }
+      } else if (same.peer.name != device.name ||
+          same.address != device.address) {
         moved = true;
         fresh.add(_saved(same));
       } else {

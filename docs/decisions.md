@@ -427,6 +427,21 @@ this page disagree, this page is newer.
     update together (rule 5 is not touched). The settings file keeps
     the first chosen device under the old name as well, so that an
     older version put back over a newer one still has its device.
+- **Owner's rule (2026-12-10): a device that comes back under a new id
+  replaces its old self at once.** With the test version on their
+  phones, the owner saw one of their phones twice in the other phone's
+  list, once found and once "not found": its app had been installed
+  afresh a few days before, which gives a device a new id, and the
+  other phone still had the old one chosen. "We should really handle
+  such situations and clean up such cache instantly." Builder's call:
+  after every search, a chosen device that is not found, while exactly
+  one found device has the same name, is taken to be that device. The
+  found one takes the old one's place among the chosen, or, when it is
+  chosen already, the old one is dropped. Not when two found devices
+  share the name (which one it was cannot be told), and not for a
+  device that is found under its own id. The price: of two devices with
+  the same name, one of them off, the tick moves to the one that is on.
+  Different names avoid it.
 - **Builder's call (2026-12-02): the Mac is kept awake while files
   travel,** with the system's own `caffeinate`, tied to the app so that
   it ends with it. It stops the Mac from sleeping because nobody touches

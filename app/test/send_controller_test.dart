@@ -2234,6 +2234,138 @@ void main() {
         expect([for (final t in send.targets) t.id], ['mac1', 'pc2', 'tab3']);
       });
 
+      // An app that is installed afresh makes itself a new id: the
+      // devices that had chosen it keep the old one, which is never
+      // found again, and listed it beside the new one under one name.
+      group('a chosen device that came back under a new id', () {
+        SavedDevice saved(
+          String id,
+          String name, [
+          String host = '192.168.1.23',
+        ]) => SavedDevice(
+          id: id,
+          name: name,
+          address: Uri.parse('http://$host:8765'),
+        );
+        List<String> chosenIds(SendController send) => [
+          for (final t in send.targets) t.id,
+        ];
+
+        test('the one chosen device becomes the found device of the same '
+            'name, and is saved so', () async {
+          final send = await build();
+          await app.setTargets([saved('hon9', 'HONOR', '192.168.1.40')]);
+          onWifi = [
+            device('mac1', 'Mac'),
+            device('hon2', 'HONOR', '192.168.1.41'),
+          ];
+          await send.search();
+          expect(
+            [for (final t in send.targets) (t.id, t.name, '${t.address}')],
+            [('hon2', 'HONOR', 'http://192.168.1.41:8765')],
+          );
+          expect(
+            [
+              for (final row in send.choices)
+                (row.device.id, row.found, row.chosen),
+            ],
+            [('hon2', true, true), ('mac1', true, false)],
+          );
+          expect(
+            [for (final t in (await store.load()).targets) t.id],
+            ['hon2'],
+          );
+        });
+
+        test('among several, the found one takes the old one\'s '
+            'place', () async {
+          final send = await build();
+          await app.setTargets([
+            saved('mac1', 'Mac'),
+            saved('hon9', 'HONOR', '192.168.1.40'),
+            saved('pc2', 'PC', pcHost),
+          ]);
+          onWifi = [
+            device('mac1', 'Mac'),
+            device('hon2', 'HONOR', '192.168.1.41'),
+            device('pc2', 'PC', pcHost),
+          ];
+          await send.search();
+          expect(chosenIds(send), ['mac1', 'hon2', 'pc2']);
+        });
+
+        test('when the found one is chosen as well, the old one is '
+            'dropped', () async {
+          final send = await build();
+          await app.setTargets([
+            saved('hon9', 'HONOR', '192.168.1.40'),
+            saved('mac1', 'Mac'),
+            saved('hon2', 'HONOR', '192.168.1.41'),
+          ]);
+          onWifi = [
+            device('mac1', 'Mac'),
+            device('hon2', 'HONOR', '192.168.1.41'),
+          ];
+          await send.search();
+          expect(chosenIds(send), ['mac1', 'hon2']);
+          expect(
+            [for (final row in send.choices) row.device.id],
+            ['hon2', 'mac1'],
+          );
+        });
+
+        test('two old ones of that name become the one that is '
+            'found', () async {
+          final send = await build();
+          await app.setTargets([
+            saved('hon8', 'HONOR', '192.168.1.39'),
+            saved('hon9', 'HONOR', '192.168.1.40'),
+          ]);
+          onWifi = [device('hon2', 'HONOR', '192.168.1.41')];
+          await send.search();
+          expect(chosenIds(send), ['hon2']);
+        });
+
+        test('not when two devices of that name are found: which one it '
+            'was cannot be told', () async {
+          final send = await build();
+          await app.setTargets([saved('hon9', 'HONOR', '192.168.1.40')]);
+          onWifi = [
+            device('hon2', 'HONOR', '192.168.1.41'),
+            device('hon3', 'HONOR', '192.168.1.42'),
+          ];
+          await send.search();
+          expect(chosenIds(send), ['hon9']);
+        });
+
+        test('not when it is found itself: two devices of one name are two '
+            'devices', () async {
+          final send = await build();
+          await app.setTargets([saved('hon9', 'HONOR', '192.168.1.40')]);
+          onWifi = [
+            device('hon9', 'HONOR', '192.168.1.40'),
+            device('hon2', 'HONOR', '192.168.1.41'),
+          ];
+          await send.search();
+          expect(chosenIds(send), ['hon9']);
+          expect(
+            [
+              for (final row in send.choices)
+                (row.device.id, row.found, row.chosen),
+            ],
+            [('hon2', true, false), ('hon9', true, true)],
+          );
+        });
+
+        test('not a device of another name', () async {
+          final send = await build();
+          await app.setTargets([saved('hon9', 'HONOR', '192.168.1.40')]);
+          onWifi = [device('mac1', 'Mac')];
+          await send.search();
+          expect(chosenIds(send), ['hon9']);
+        });
+      });
+
       test('the address a device answered at is stored with that device, '
           'and the others stay', () async {
         final send = await withThree();

@@ -99,20 +99,33 @@ for a computer's window: the card with three names and with six (it
 ends in "+ 1"), the list, the popup before sending, while it sends,
 while a device is waited for, and over with a device that missed it.
 
+**Seen on the owner's devices** (2026-12-10, the test version 1.5.9):
+
+- The owner: "Yes, it works", and "Other than that, everything works."
+  Which sends they made, from which device to which, they did not say.
+- A screenshot of the Xiaomi's list from the owner: four devices, all
+  ticked, and the dark card with the one device the Xiaomi had chosen
+  under 1.3.9. So a settings file from before was read as a choice of
+  one on a real device.
+- **One of the phones was listed twice there,** once found and once
+  "not found". Its app had been installed afresh on 2026-12-04 (the
+  phone's own record of its first install), which gives a device a new
+  id, and the Xiaomi still had the old one chosen. Before this version
+  the list showed only what is found, so the old one was out of sight
+  there. Fixed on the branch the same day (`docs/decisions.md`, "a
+  device that comes back under a new id"); the fix is on no device yet.
+
 **Not seen by anyone:**
 
-- **Any real device.** Not the owner's phones, Mac, laptop or iPad.
-  The Mac and Windows window were seen only painted; the iPhone and
-  iPad app not at all (it shares the phone's screens).
+- **The Mac and Windows windows and the iPhone and iPad app** with
+  several devices: what the owner saw of the windows they did not say
+  (they were seen painted); the iPhone and iPad app not at all (it
+  shares the phone's screens).
 - **More than two devices in one real send,** a device that declines
   or is busy in a real send, **Stop sending** and **Cancel** in a real
   send to several (all of these only in tests).
 - **A real device that sleeps and wakes** as the one that is waited
   for. The late device here was a program started late.
-- **The settings of a version from before, read by this one, on a
-  device.** In tests only: a file with the one `target` is read as
-  that one device. The owner's devices will do exactly this when the
-  test version is installed over 1.5.0 or 1.4.9.
 - **An older version put back over this one.** The file keeps `target`
   for it; nobody tried.
 
@@ -136,6 +149,12 @@ while a device is waited for, and over with a device that missed it.
   names the device is told by looking for its name in it.
 - **The waiting line joins several devices with commas** ("Waiting for
   iPad, PC."), as before; the new lines say "iPad and PC".
+- **Of two devices with the same name, one of them off, the tick moves
+  to the one that is on** at the next search (the rule of a device that
+  comes back under a new id). Different names avoid it.
+- **A send that already waits for a device's old id stays with it,** and
+  ends "not found" after its ten minutes. Only a send made before the
+  first search that saw the new id can do this.
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 

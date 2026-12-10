@@ -297,6 +297,15 @@ What this protects against, and what not, is in `docs/decisions.md` under
   device it did not find, which says so. The ticks are kept in the list
   and reach the settings only with **Done** (`chooseDevices`), in the
   order of the rows.
+- A device is known by its id, which each install of the app makes for
+  itself (`newDeviceId`) and keeps in its settings: an app installed
+  afresh has a new one, and the old one is never found again. So each
+  search also looks at every chosen device it did not find: when
+  exactly one found device has the same name, that is taken to be it
+  under its new id, and stands in its place among the chosen, or the
+  old one is dropped when the found one is chosen already. Not when two
+  found devices share the name, nor beside a device that is found under
+  its own id (`_doSearch`).
 - Each chosen device is saved with the address where it last answered. A
   send first looks for the announcement and, failing that, tries the last
   address. An answer always says who is answering, so a stranger at an old

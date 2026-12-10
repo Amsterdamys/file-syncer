@@ -34,6 +34,15 @@ Check in this order; it is the order of how often each was the cause.
    Cause never found. Another time the first two requests to the phone
    after an update got no answer and the next eight did. If it recurs,
    capture the exact error before retrying.
+7. **The device's app was installed afresh.** It made itself a new id,
+   and the devices that had chosen it keep the old one, which is never
+   found again: the list showed the same name twice, once "not found"
+   (the owner's Xiaomi, one of their phones, 2026-12-10). The phone's
+   own record of the first install gives the day:
+   `adb shell dumpsys package dev.screensync.screensync | grep firstInstallTime`.
+   From 1.6.0 a search puts the found device in the old one's place by
+   itself (`docs/decisions.md`, "a device that comes back under a new
+   id"); before, untick the old one and tick the new.
 
 How to see what is announced, from a Mac:
 
