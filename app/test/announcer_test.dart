@@ -8,7 +8,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 import 'fakes.dart';
 
 void main() {
-  const me = Peer(id: 'mac1', name: "Eugene's Mac ü");
+  const me = Peer(id: 'mac1', name: "Jordan's Mac ü");
   const registered =
       'Got a reply for service x: Name now registered and active';
   late FakeDnsSd dnsSd;
@@ -52,7 +52,7 @@ void main() {
     await start();
     final call = dnsSd.calls.single;
     expect((call.port, call.name), (8765, 'mac1'));
-    expect(call.txt, {'name': "Eugene's%20Mac%20%C3%BC", 'code': 'tag1'});
+    expect(call.txt, {'name': "Jordan's%20Mac%20%C3%BC", 'code': 'tag1'});
     expect(states, isEmpty, reason: 'not known to be findable yet');
   });
 

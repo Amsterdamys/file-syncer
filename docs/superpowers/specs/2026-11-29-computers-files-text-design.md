@@ -186,7 +186,7 @@ Every device receives the same way the Mac does today, with the same two setting
   Xiaomi 11T Pro". A text is shown in its own window instead (see Send text).
 - **One sender at a time.** While a device is receiving from one sender, or asking about
   its request, a request from a different sender gets "busy" and doesn't disturb the
-  first (my call). That sender shows "Eugene's MacBook Pro is busy. Try again in a
+  first (my call). That sender shows "Jordan's MacBook Pro is busy. Try again in a
   moment." A new request from the same sender replaces its old one, as today.
 
 **A computer as a receiver:** as today. Pop-up window for the question, notification
@@ -218,7 +218,7 @@ The same parts on every device. On the phone:
 │                                       │
 │  Send to                              │
 │  ┌─────────────────────────────────┐  │
-│  │ Eugene's MacBook Pro          ▾ │  │
+│  │ Jordan's MacBook Pro          ▾ │  │
 │  └─────────────────────────────────┘  │
 │                                       │
 │  [ Send files… ]     [ Send text… ]   │
@@ -239,7 +239,7 @@ On a computer, one window with everything:
 │  Send to   [ Xiaomi 11T Pro                       ▾ ]  │
 │  [ Send files… ]   [ Send text… ]                     │
 │                                                       │
-│  This device's name   [ Eugene's MacBook Pro       ]  │
+│  This device's name   [ Jordan's MacBook Pro       ]  │
 │  Save to   ~/Documents/phone-screenshots              │
 │            [ Change… ]  [ Show in Finder ]            │
 │  When files arrive       (•) Save automatically       │
@@ -258,10 +258,10 @@ last received.
 
 ### Wording
 
-- The receiver's name replaces "Mac": "Eugene's MacBook Pro not found. Make sure both
+- The receiver's name replaces "Mac": "Jordan's MacBook Pro not found. Make sure both
   devices are on the same Wi-Fi, and that File Syncer is open there.", "Waiting for an
-  answer on Eugene's MacBook Pro…", "Declined on Eugene's MacBook Pro", "No answer from
-  Eugene's MacBook Pro", "Eugene's MacBook Pro can't save files".
+  answer on Jordan's MacBook Pro…", "Declined on Jordan's MacBook Pro", "No answer from
+  Jordan's MacBook Pro", "Jordan's MacBook Pro can't save files".
 - With a VPN on: "…not found. A VPN is on and may be hiding it. Turn it off, or exclude
   this app in the VPN's settings."
 - New: "Choose a device first"; in an empty list, "No devices found. Make sure both
@@ -298,7 +298,7 @@ last received.
   setting is off, so the same throwaway build checks that the Mac app still builds.
 - **The phone announcing itself and accepting connections** on the home Wi-Fi, checked
   from the Mac with the real phone.
-- **Names with spaces and apostrophes** ("Eugene's MacBook Pro") surviving the
+- **Names with spaces and apostrophes** ("Jordan's MacBook Pro") surviving the
   announcement and the search on both systems.
 - **Large picked files** (a video of several GB) must not be read into memory, and
   should not need a second full copy on the sender.

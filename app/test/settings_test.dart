@@ -16,7 +16,7 @@ void main() {
     store = SettingsStore(
       File('${tmp.path}/Application Support/dev.screensync.mac/settings.json'),
       defaultFolder: '/Users/me/Documents/phone-screenshots',
-      defaultName: () async => "Eugene's MacBook Pro",
+      defaultName: () async => "Jordan's MacBook Pro",
       newId: () => 'id${++made}',
     );
   });
@@ -178,11 +178,11 @@ void main() {
       'them', () async {
     final s = await store.load();
     expect(s.id, 'id1');
-    expect(s.name, "Eugene's MacBook Pro");
-    expect(s.me, const Peer(id: 'id1', name: "Eugene's MacBook Pro"));
+    expect(s.name, "Jordan's MacBook Pro");
+    expect(s.me, const Peer(id: 'id1', name: "Jordan's MacBook Pro"));
     final onDisk = jsonDecode(store.file.readAsStringSync()) as Map;
     expect(onDisk['id'], 'id1');
-    expect(onDisk['name'], "Eugene's MacBook Pro");
+    expect(onDisk['name'], "Jordan's MacBook Pro");
   });
 
   test('a second load returns the same id', () async {
@@ -204,7 +204,7 @@ void main() {
       ('/Users/me/Documents/phone-screenshots', true, false, true),
     );
     expect(s.id, 'id1');
-    expect(s.name, "Eugene's MacBook Pro");
+    expect(s.name, "Jordan's MacBook Pro");
     final again = await store.load();
     expect(
       (again.askFirst, again.startAtLogin, again.id),

@@ -58,7 +58,7 @@ void main() {
     store = SettingsStore(
       File('${tmp.path}/support/settings.json'),
       defaultFolder: folder.path,
-      defaultName: () async => "Eugene's MacBook Pro",
+      defaultName: () async => "Jordan's MacBook Pro",
       newId: () => 'mac1',
       newCode: () => '123456',
     );
@@ -91,7 +91,7 @@ void main() {
       expect(c.listeningPort, greaterThan(0));
       expect(announcer.starts, [
         (
-          const Peer(id: 'mac1', name: "Eugene's MacBook Pro"),
+          const Peer(id: 'mac1', name: "Jordan's MacBook Pro"),
           c.listeningPort!,
         ),
       ]);
@@ -417,7 +417,7 @@ void main() {
 
   test('an unchanged name is not announced again', () async {
     final (c, _) = await started();
-    await c.setName("Eugene's MacBook Pro");
+    await c.setName("Jordan's MacBook Pro");
     expect(announcer.starts, hasLength(1));
   });
 
@@ -450,7 +450,7 @@ void main() {
   test('a new device gets an id and the system\'s name', () async {
     final (c, _) = await started();
     expect(c.settings.id, 'mac1');
-    expect(c.settings.name, "Eugene's MacBook Pro");
+    expect(c.settings.name, "Jordan's MacBook Pro");
   });
 
   test('setName cleans and saves', () async {
@@ -467,7 +467,7 @@ void main() {
   test('a blank name keeps the old one', () async {
     final (c, _) = await started();
     await c.setName('   ');
-    expect(c.settings.name, "Eugene's MacBook Pro");
+    expect(c.settings.name, "Jordan's MacBook Pro");
   });
 
   group('files on their way in', () {
@@ -1239,7 +1239,7 @@ void main() {
   test('the receiver answers with this device\'s id and name', () async {
     final (c, phone) = await started();
     final answer = await phone.offer(1, 10);
-    expect(answer['who'], {'id': 'mac1', 'name': "Eugene's MacBook Pro"});
+    expect(answer['who'], {'id': 'mac1', 'name': "Jordan's MacBook Pro"});
     await c.setName('Desk');
     expect((await phone.offer(1, 10))['who'], {'id': 'mac1', 'name': 'Desk'});
   });

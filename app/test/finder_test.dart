@@ -55,13 +55,13 @@ void main() {
     test('the id is the service\'s name, the display name is decoded', () {
       final found = foundFrom(
         name: 'fedcba9876543210',
-        attributes: {'name': "Eugene's%20Phone%20%C3%BC"},
+        attributes: {'name': "Jordan's%20Phone%20%C3%BC"},
         hostAddresses: ['fe80::a0b0:41ff:fe98:2b92%en0', '192.168.0.20'],
         port: 8765,
       )!;
       expect(
         found.peer,
-        const Peer(id: 'fedcba9876543210', name: "Eugene's Phone ü"),
+        const Peer(id: 'fedcba9876543210', name: "Jordan's Phone ü"),
       );
       expect(found.address, Uri.parse('http://192.168.0.20:8765'));
     });

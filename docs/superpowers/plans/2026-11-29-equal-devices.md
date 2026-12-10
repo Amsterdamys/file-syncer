@@ -94,11 +94,11 @@ Nothing from this task is committed. It answers the spec's "Risks to check first
   Expected: the build succeeds and never mentions CocoaPods.
 - [ ] **Step 2: The spike's Dart.** One `main` for both systems:
   - browse `_ssspike._tcp` with bonsoir, resolve every found service, and write each resolved service's name, attributes, addresses and port to the screen and to a log (`~/Library/Logs/filesyncer-spike.log` on the Mac, `print` on the phone);
-  - on Android only: `HttpServer.bind(InternetAddress.anyIPv6, 8799)` answering `ok`, and a bonsoir broadcast of name `fedcba9876543210`, type `_ssspike._tcp`, port 8799, attributes `{name: Uri.encodeComponent("Eugene's Phone ü")}`.
-- [ ] **Step 3: Mac finds a terminal announcement.** In a terminal: `dns-sd -R 0123456789abcdef _ssspike._tcp local 8799 "name=Eugene's%20MacBook%20Pro%20%C3%BC"`. Open the built Mac spike; ask the user to click Allow on the Local Network prompt.
+  - on Android only: `HttpServer.bind(InternetAddress.anyIPv6, 8799)` answering `ok`, and a bonsoir broadcast of name `fedcba9876543210`, type `_ssspike._tcp`, port 8799, attributes `{name: Uri.encodeComponent("Jordan's Phone ü")}`.
+- [ ] **Step 3: Mac finds a terminal announcement.** In a terminal: `dns-sd -R 0123456789abcdef _ssspike._tcp local 8799 "name=Jordan's%20MacBook%20Pro%20%C3%BC"`. Open the built Mac spike; ask the user to click Allow on the Local Network prompt.
   Expected: within 5 s the log has the service `0123456789abcdef` with attribute `name` exactly as announced. Quit, start it again with `open -gj -a <app> --args --background`: the log has it again, with no prompt.
 - [ ] **Step 4: Phone announces and accepts.** `flutter build apk --release`, `adb install` the spike, start it, phone on the home Wi-Fi, VPN off.
-  Expected, from the Mac: `dns-sd -B _ssspike._tcp` lists `fedcba9876543210`; `dns-sd -L fedcba9876543210 _ssspike._tcp` shows `name=Eugene's%20Phone%20%C3%BC`; `curl -m 3 http://<phone address>:8799` → `ok`; the Mac spike's log lists the phone's service with that attribute and an IPv4 address. From the phone (`adb logcat`): the terminal announcement with its attribute intact.
+  Expected, from the Mac: `dns-sd -B _ssspike._tcp` lists `fedcba9876543210`; `dns-sd -L fedcba9876543210 _ssspike._tcp` shows `name=Jordan's%20Phone%20%C3%BC`; `curl -m 3 http://<phone address>:8799` → `ok`; the Mac spike's log lists the phone's service with that attribute and an IPv4 address. From the phone (`adb logcat`): the terminal announcement with its attribute intact.
 - [ ] **Step 5: Note, don't decide;** write both results in the ledger.
   - Press Home on the phone, wait 30 s, `curl` again.
   - No internet at all: ask the user to turn mobile data off, turn the phone's hotspot on and join it from the Mac. With the spike open on both: does each side list the other, and does `curl` to the phone's hotspot address answer `ok`? If the two don't find each other on the hotspot, say so to the user before Task 2: the spec's hotspot advice would need a way to type an address, which is not in this plan.
@@ -187,7 +187,7 @@ Task test command: `bash -c "cd app && flutter test"`
 - Produces: `AppController.setName(String raw)` saves `cleanName(raw, fallback: <current name>)`.
 
 - [ ] **Step 1: Write the failing tests.**
-  - protocol: `newDeviceId is 16 hex chars and differs each time`; `cleanName trims, collapses whitespace and newlines, cuts to 30 characters` (`'  Eugene\'s \n MacBook  '` → `"Eugene's MacBook"`; 40 `ü` → 30 `ü`); `cleanName of blank → fallback`; `encodeName/decodeName round-trip "Eugene's MacBook Pro ü 📱"` and the encoded form is ASCII; `decodeName(null)`, `('')`, `('%E0%A4%A')` → null; `Peer.fromJson` accepts a good map and rejects a missing id, an empty name, a non-map.
+  - protocol: `newDeviceId is 16 hex chars and differs each time`; `cleanName trims, collapses whitespace and newlines, cuts to 30 characters` (`'  Jordan\'s \n MacBook  '` → `"Jordan's MacBook"`; 40 `ü` → 30 `ü`); `cleanName of blank → fallback`; `encodeName/decodeName round-trip "Jordan's MacBook Pro ü 📱"` and the encoded form is ASCII; `decodeName(null)`, `('')`, `('%E0%A4%A')` → null; `Peer.fromJson` accepts a good map and rejects a missing id, an empty name, a non-map.
   - settings: `first load makes an id and takes the default name, and saves them`; `a second load returns the same id`; `the old Mac file (folder, askFirst, startAtLogin, showOnReceive only) keeps its values and gains id and name`; `target round-trips with and without an address`; `a broken target is dropped`.
   - controller: `setName cleans and saves`; `a blank name keeps the old one`.
   - window: `the name field shows the name and saves on submit and on losing focus`.
