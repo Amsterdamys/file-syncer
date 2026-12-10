@@ -156,6 +156,85 @@ void main() {
     });
   });
 
+  group('sending to several devices', () {
+    test('several names in a sentence, in each language', () {
+      expect(en.names(['A']), 'A');
+      expect(en.names(['A', 'B']), 'A and B');
+      expect(en.names(['A', 'B', 'C']), 'A, B and C');
+      expect(ru.names(['A', 'B']), 'A и B');
+      expect(ru.names(['A', 'B', 'C']), 'A, B и C');
+      expect(sr.names(['A', 'B']), 'A i B');
+      expect(sr.names(['A', 'B', 'C']), 'A, B i C');
+      expect(en.names(const []), '');
+    });
+
+    test('above such a send: how many devices, in the right form', () {
+      expect(en.toDevices(3), 'To 3 devices');
+      expect(ru.toDevices(2), 'На 2 устройства');
+      expect(ru.toDevices(5), 'На 5 устройств');
+      expect(ru.toDevices(21), 'На 21 устройство');
+      expect(sr.toDevices(3), 'Na 3 uređaja');
+      expect(sr.toDevices(5), 'Na 5 uređaja');
+      expect(en.goingTo('Pixel 8'), 'Going to Pixel 8 now');
+    });
+
+    test('how it went: who has it, who was not found, for whom it was '
+        'stopped', () {
+      expect(en.sentToNames('Pixel 8 and iPad'), 'Sent to Pixel 8 and iPad.');
+      expect(en.werentFound(['iPad']), 'iPad wasn’t found.');
+      expect(en.werentFound(['iPad', 'PC']), 'iPad and PC weren’t found.');
+      expect(ru.werentFound(['iPad', 'PC']), 'Не удалось найти iPad и PC.');
+      expect(sr.werentFound(['iPad']), 'Uređaj iPad nije pronađen.');
+      expect(
+        sr.werentFound(['iPad', 'PC']),
+        'Uređaji iPad i PC nisu pronađeni.',
+      );
+      expect(en.stoppedFor('iPad'), 'Stopped for iPad.');
+    });
+
+    test('how a device stands, beside its name', () {
+      const left = Duration(minutes: 9);
+      expect(en.deviceWaitedFor(left), 'Waiting · ${en.timeLeft(left)}');
+      expect(en.deviceBusy(left), 'Busy · ${en.timeLeft(left)}');
+      expect(en.briefPart(2, 3), '2 of 3 sent');
+      expect(ru.briefPart(2, 3), 'Отправлено 2 из 3');
+      expect(sr.briefPart(2, 3), 'Poslato 2 od 3');
+      // A device that got only some of the files, with why.
+      expect(
+        en.partThen(2, 3, en.briefLost),
+        '2 of 3 sent. The connection was lost.',
+      );
+      expect(
+        ru.partThen(2, 3, ru.briefLost),
+        'Отправлено 2 из 3. Связь прервалась.',
+      );
+    });
+
+    test('a sentence that does not name its device gets the name in '
+        'front, and a VPN that may hide several devices is said once', () {
+      expect(
+        en.deviceLine('PC', en.stopped(1, 2)),
+        'PC: Sent 1 of 2. The connection was lost.',
+      );
+      expect(
+        en.vpnMayHide,
+        'A VPN is on and may be hiding them. Turn off the VPN or exclude '
+        'File Syncer in its settings.',
+      );
+    });
+
+    test('the status line names the device and which of how many', () {
+      expect(
+        en.toDeviceOf('Sending 1 of 2…', 'PC', 2, 3),
+        'Sending 1 of 2… To PC, device 2 of 3.',
+      );
+      expect(
+        en.deviceOf('Looking for PC…', 2, 3),
+        'Looking for PC… Device 2 of 3.',
+      );
+    });
+  });
+
   test('no phrase is left in English: every text of the other languages '
       'differs from the English one', () {
     for (final other in [ru, sr]) {
@@ -826,6 +905,34 @@ Map<String, String> phrases(Strings s) => {
   'searchAgain': s.searchAgain,
   'deviceHint': s.deviceHint,
   'toTarget': s.toTarget('X'),
+  'chooseDevices': s.chooseDevices,
+  'selectAll': s.selectAll,
+  'notFoundNow': s.notFoundNow,
+  'names': s.names(['X', 'Y', 'Z']),
+  'toDevices': s.toDevices(3),
+  'goingTo': s.goingTo('X'),
+  'deviceSent': s.deviceSent,
+  'deviceNow': s.deviceNow,
+  'deviceWaits': s.deviceWaits,
+  'deviceWaitedFor': s.deviceWaitedFor(const Duration(minutes: 9)),
+  'deviceBusy': s.deviceBusy(const Duration(minutes: 9)),
+  'briefNotFound': s.briefNotFound,
+  'briefDeclined': s.briefDeclined,
+  'briefNoAnswer': s.briefNoAnswer,
+  'briefCantSave': s.briefCantSave,
+  'briefBusy': s.briefBusy,
+  'briefStopped': s.briefStopped,
+  'briefStoppedThere': s.briefStoppedThere,
+  'briefNotSent': s.briefNotSent,
+  'briefLost': s.briefLost,
+  'briefPart': s.briefPart(2, 3),
+  'sentToNames': s.sentToNames('X'),
+  'werentFound': s.werentFound(['X']),
+  'werentFoundSeveral': s.werentFound(['X', 'Y']),
+  'stoppedFor': s.stoppedFor('X'),
+  'vpnMayHide': s.vpnMayHide,
+  'deviceOf': s.deviceOf('L', 2, 3),
+  'toDeviceOf': s.toDeviceOf('L', 'X', 2, 3),
   'fromDevice': s.fromDevice('X'),
   'textPlaceholder': s.textPlaceholder,
   'textToSend': s.textToSend,

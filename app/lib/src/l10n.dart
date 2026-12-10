@@ -420,6 +420,63 @@ abstract class Strings {
 
   /// Above a text about to be sent, and above what came from a device.
   String toTarget(String target);
+
+  // Sending to several devices.
+
+  /// The heading of the list of devices once several can be ticked, the
+  /// way to tick them all, and what stands beside a ticked device that
+  /// the search did not find.
+  String get chooseDevices;
+  String get selectAll;
+  String get notFoundNow;
+
+  /// Several names in a sentence: "A", "A and B", "A, B and C".
+  String names(List<String> names);
+
+  /// Above a send to several devices, and above its files while one of
+  /// the devices gets them.
+  String toDevices(int count);
+  String goingTo(String target);
+
+  /// How a device of such a send stands, beside its name.
+  String get deviceSent;
+  String get deviceNow;
+  String get deviceWaits;
+  String deviceWaitedFor(Duration left);
+  String deviceBusy(Duration left);
+  String get briefNotFound;
+  String get briefDeclined;
+  String get briefNoAnswer;
+  String get briefCantSave;
+  String get briefBusy;
+  String get briefStopped;
+  String get briefStoppedThere;
+  String get briefNotSent;
+  String get briefLost;
+  String briefPart(int sent, int total);
+
+  /// How a send to several devices went, in sentences that go one after
+  /// another: who has it, who was not found, for whom it was stopped.
+  String sentToNames(String names);
+  String werentFound(List<String> targets);
+  String stoppedFor(String names);
+
+  /// After [werentFound] for several devices, when a VPN was on.
+  String get vpnMayHide;
+
+  /// A sentence about one device of several that does not name it, with
+  /// the name in front: "PC: Sent 1 of 2. The connection was lost."
+  String deviceLine(String target, String line) => '$target: $line';
+
+  /// How a device that got only some of the files stands, with [why]:
+  /// "2 of 3 sent. The connection was lost."
+  String partThen(int sent, int total, String why) =>
+      '${briefPart(sent, total)}. $why.';
+
+  /// The status line of such a send: when its [line] names the device
+  /// already, and when it does not.
+  String deviceOf(String line, int index, int count);
+  String toDeviceOf(String line, String target, int index, int count);
   String fromDevice(String from);
   String get textPlaceholder;
   String get textToSend;
@@ -833,6 +890,72 @@ class _En extends Strings {
   String get deviceHint => 'Only devices with your code appear here.';
   @override
   String toTarget(String target) => 'To $target';
+  @override
+  String get chooseDevices => 'Choose devices';
+  @override
+  String get selectAll => 'Select all';
+  @override
+  String get notFoundNow => 'not found';
+  @override
+  String names(List<String> names) => switch (names.length) {
+    0 => '',
+    1 => names.single,
+    _ =>
+      '${names.sublist(0, names.length - 1).join(', ')} and '
+          '${names.last}',
+  };
+  @override
+  String toDevices(int count) => 'To $count devices';
+  @override
+  String goingTo(String target) => 'Going to $target now';
+  @override
+  String get deviceSent => 'Sent';
+  @override
+  String get deviceNow => 'Now';
+  @override
+  String get deviceWaits => 'Waits its turn';
+  @override
+  String deviceWaitedFor(Duration left) => 'Waiting · ${timeLeft(left)}';
+  @override
+  String deviceBusy(Duration left) => 'Busy · ${timeLeft(left)}';
+  @override
+  String get briefNotFound => 'Not found';
+  @override
+  String get briefDeclined => 'Declined';
+  @override
+  String get briefNoAnswer => 'No answer';
+  @override
+  String get briefCantSave => 'Can’t save files';
+  @override
+  String get briefBusy => 'Busy';
+  @override
+  String get briefStopped => 'Stopped';
+  @override
+  String get briefStoppedThere => 'Stopped there';
+  @override
+  String get briefNotSent => 'Not sent';
+  @override
+  String get briefLost => 'The connection was lost';
+  @override
+  String briefPart(int sent, int total) => '$sent of $total sent';
+  @override
+  String sentToNames(String names) => 'Sent to $names.';
+  @override
+  String werentFound(List<String> targets) => targets.length == 1
+      ? '${targets.single} wasn’t found.'
+      : '${names(targets)} weren’t found.';
+  @override
+  String stoppedFor(String names) => 'Stopped for $names.';
+  @override
+  String get vpnMayHide =>
+      'A VPN is on and may be hiding them. Turn off the VPN or exclude '
+      'File Syncer in its settings.';
+  @override
+  String deviceOf(String line, int index, int count) =>
+      '$line Device $index of $count.';
+  @override
+  String toDeviceOf(String line, String target, int index, int count) =>
+      '$line To $target, device $index of $count.';
   @override
   String fromDevice(String from) => 'From $from';
   @override
@@ -1284,6 +1407,72 @@ class _Ru extends Strings {
   String get deviceHint => 'Здесь видны устройства с вашим кодом.';
   @override
   String toTarget(String target) => 'На $target';
+  @override
+  String get chooseDevices => 'Выберите устройства';
+  @override
+  String get selectAll => 'Выбрать все';
+  @override
+  String get notFoundNow => 'не найдено';
+  @override
+  String names(List<String> names) => switch (names.length) {
+    0 => '',
+    1 => names.single,
+    _ =>
+      '${names.sublist(0, names.length - 1).join(', ')} и '
+          '${names.last}',
+  };
+  @override
+  String toDevices(int count) =>
+      'На $count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
+  @override
+  String goingTo(String target) => 'Сейчас отправляется на $target';
+  @override
+  String get deviceSent => 'Отправлено';
+  @override
+  String get deviceNow => 'Сейчас';
+  @override
+  String get deviceWaits => 'Ждёт очереди';
+  @override
+  String deviceWaitedFor(Duration left) => 'Ждём · ${timeLeft(left)}';
+  @override
+  String deviceBusy(Duration left) => 'Занято · ${timeLeft(left)}';
+  @override
+  String get briefNotFound => 'Не найдено';
+  @override
+  String get briefDeclined => 'Отклонено';
+  @override
+  String get briefNoAnswer => 'Нет ответа';
+  @override
+  String get briefCantSave => 'Не может сохранить файлы';
+  @override
+  String get briefBusy => 'Занято';
+  @override
+  String get briefStopped => 'Остановлено';
+  @override
+  String get briefStoppedThere => 'Остановлено там';
+  @override
+  String get briefNotSent => 'Не отправлено';
+  @override
+  String get briefLost => 'Связь прервалась';
+  @override
+  String briefPart(int sent, int total) => 'Отправлено $sent из $total';
+  @override
+  String sentToNames(String names) => 'Отправлено на $names.';
+  @override
+  String werentFound(List<String> targets) =>
+      'Не удалось найти ${names(targets)}.';
+  @override
+  String stoppedFor(String names) => 'Остановлено для $names.';
+  @override
+  String get vpnMayHide =>
+      'Включённый VPN может их скрывать. Отключите VPN или добавьте '
+      'File Syncer в исключения в настройках VPN.';
+  @override
+  String deviceOf(String line, int index, int count) =>
+      '$line Устройство $index из $count.';
+  @override
+  String toDeviceOf(String line, String target, int index, int count) =>
+      '$line На $target, устройство $index из $count.';
   @override
   String fromDevice(String from) => 'От $from';
   @override
@@ -1741,6 +1930,73 @@ class _Sr extends Strings {
   String get deviceHint => 'Ovde se vide samo uređaji sa vašim kodom.';
   @override
   String toTarget(String target) => 'Na $target';
+  @override
+  String get chooseDevices => 'Izaberite uređaje';
+  @override
+  String get selectAll => 'Izaberi sve';
+  @override
+  String get notFoundNow => 'nije pronađen';
+  @override
+  String names(List<String> names) => switch (names.length) {
+    0 => '',
+    1 => names.single,
+    _ =>
+      '${names.sublist(0, names.length - 1).join(', ')} i '
+          '${names.last}',
+  };
+  @override
+  String toDevices(int count) =>
+      'Na $count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String goingTo(String target) => 'Sada se šalje na $target';
+  @override
+  String get deviceSent => 'Poslato';
+  @override
+  String get deviceNow => 'Sada';
+  @override
+  String get deviceWaits => 'Čeka red';
+  @override
+  String deviceWaitedFor(Duration left) => 'Čekamo · ${timeLeft(left)}';
+  @override
+  String deviceBusy(Duration left) => 'Zauzet · ${timeLeft(left)}';
+  @override
+  String get briefNotFound => 'Nije pronađen';
+  @override
+  String get briefDeclined => 'Odbijeno';
+  @override
+  String get briefNoAnswer => 'Nema odgovora';
+  @override
+  String get briefCantSave => 'Ne može da sačuva fajlove';
+  @override
+  String get briefBusy => 'Zauzet';
+  @override
+  String get briefStopped => 'Zaustavljeno';
+  @override
+  String get briefStoppedThere => 'Zaustavljeno tamo';
+  @override
+  String get briefNotSent => 'Nije poslato';
+  @override
+  String get briefLost => 'Veza je prekinuta';
+  @override
+  String briefPart(int sent, int total) => 'Poslato $sent od $total';
+  @override
+  String sentToNames(String names) => 'Poslato na $names.';
+  @override
+  String werentFound(List<String> targets) => targets.length == 1
+      ? 'Uređaj ${targets.single} nije pronađen.'
+      : 'Uređaji ${names(targets)} nisu pronađeni.';
+  @override
+  String stoppedFor(String names) => 'Zaustavljeno za $names.';
+  @override
+  String get vpnMayHide =>
+      'VPN je uključen i možda ih sakriva. Isključite VPN ili izuzmite '
+      'File Syncer u njegovim podešavanjima.';
+  @override
+  String deviceOf(String line, int index, int count) =>
+      '$line Uređaj $index od $count.';
+  @override
+  String toDeviceOf(String line, String target, int index, int count) =>
+      '$line Na $target, uređaj $index od $count.';
   @override
   String fromDevice(String from) => 'Sa uređaja $from';
   @override

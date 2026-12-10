@@ -84,7 +84,7 @@ void main() {
         id: 'p1',
         name: 'Pixel 8',
         folder: '/storage/emulated/0/Download/File Syncer',
-        target: mac,
+        targets: [mac],
       );
     send = FakeSend(app);
     access = true;
@@ -376,7 +376,7 @@ void main() {
     expect(find.byType(SendPopup), findsNothing);
     send.show(
       const SendView(
-        target: 'MacBook Pro',
+        targets: ['MacBook Pro'],
         phase: SendPhase.choosing,
         files: [FileView(name: 'a.pdf', bytes: 1200000)],
       ),

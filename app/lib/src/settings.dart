@@ -49,7 +49,8 @@ class Settings {
     this.askFirst = false,
     this.startAtLogin = true,
     this.showOnReceive = false,
-    this.target,
+    this.targets = const [],
+    this.targetsChosen = false,
     this.language,
     this.background = true,
     this.code = '',
@@ -79,8 +80,17 @@ class Settings {
   /// has none: do nothing more than the window's status line).
   final bool showOnReceive;
 
-  /// The device this one sends to, once one was chosen.
-  final SavedDevice? target;
+  /// The devices this one sends to, in the order they were chosen in;
+  /// none before the first choice.
+  final List<SavedDevice> targets;
+
+  /// The first of [targets]: "the" device wherever one is asked for.
+  SavedDevice? get target => targets.firstOrNull;
+
+  /// Whether devices were chosen at some time, also when none is left
+  /// of them. Only before that is a device that is found alone chosen
+  /// by itself: who unticked every device wants none.
+  final bool targetsChosen;
 
   /// The language of the interface, as a code ("en", "ru", "sr"); `null`
   /// follows the system.
@@ -119,7 +129,10 @@ class Settings {
     bool? askFirst,
     bool? startAtLogin,
     bool? showOnReceive,
+    // The one device to send to, in place of all that were chosen.
     SavedDevice? target,
+    // Every device to send to; an empty list chooses none.
+    List<SavedDevice>? targets,
     // Unlike the others this can be set back to `null`.
     Object? language = _keep,
     bool? background,
@@ -135,7 +148,8 @@ class Settings {
     askFirst: askFirst ?? this.askFirst,
     startAtLogin: startAtLogin ?? this.startAtLogin,
     showOnReceive: showOnReceive ?? this.showOnReceive,
-    target: target ?? this.target,
+    targets: targets ?? (target != null ? [target] : this.targets),
+    targetsChosen: targetsChosen || targets != null || target != null,
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
     code: code ?? this.code,
@@ -188,6 +202,22 @@ class SettingsStore {
 
   static String _newCode() => protocol.newCode();
 
+  /// The chosen devices in a settings file: its list, each device once
+  /// and what is no device left out; without a list, the one device a
+  /// version from before the list wrote.
+  static List<SavedDevice> _targets(Map<dynamic, dynamic> map) {
+    final list = map['targets'];
+    if (list is! List) {
+      return [?SavedDevice.fromJson(map['target'])];
+    }
+    final ids = <String>{};
+    return [
+      for (final entry in list)
+        if (SavedDevice.fromJson(entry) case final device?)
+          if (ids.add(device.id)) device,
+    ];
+  }
+
   /// The code of a device that was set up before there were codes; such a
   /// device takes it without asking.
   final String? oldCode;
@@ -210,6 +240,7 @@ class SettingsStore {
       json = null;
     }
     final map = json is Map<String, dynamic> ? json : const <String, dynamic>{};
+    final targets = _targets(map);
     final id = map['id'];
     final name = map['name'];
     final folder = map['folder'];
@@ -242,7 +273,8 @@ class SettingsStore {
       showOnReceive: showOnReceive is bool
           ? showOnReceive
           : defaultShowOnReceive,
-      target: SavedDevice.fromJson(map['target']),
+      targets: targets,
+      targetsChosen: targets.isNotEmpty || map['targets'] is List,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
       code: savedCode ?? adopted ?? newCode(),
@@ -286,7 +318,12 @@ class SettingsStore {
         'askFirst': s.askFirst,
         'startAtLogin': s.startAtLogin,
         'showOnReceive': s.showOnReceive,
+        // The first one also as a version from before the list reads
+        // it: that version then still has its device.
         if (s.target != null) 'target': s.target!.toJson(),
+        // An empty list says that every device was unticked.
+        if (s.targets.isNotEmpty || s.targetsChosen)
+          'targets': [for (final device in s.targets) device.toJson()],
         if (s.language != null) 'language': s.language,
         'background': s.background,
         'code': s.code,

@@ -1258,6 +1258,25 @@ void main() {
     expect((saved.id, '${saved.address}'), ('p1', 'http://192.168.0.20:8765'));
   });
 
+  test('setTargets saves the devices in their order, and none', () async {
+    final (c, _) = await started();
+    await c.setTargets([
+      const SavedDevice(id: 'l1', name: 'Laptop'),
+      SavedDevice(
+        id: 'p1',
+        name: 'Phone',
+        address: Uri.parse('http://192.168.0.20:8765'),
+      ),
+    ]);
+    expect([for (final t in c.settings.targets) t.name], ['Laptop', 'Phone']);
+    final saved = (await store.load()).targets;
+    expect([for (final t in saved) t.id], ['l1', 'p1']);
+    expect('${saved[1].address}', 'http://192.168.0.20:8765');
+    await c.setTargets(const []);
+    expect(c.settings.targets, isEmpty);
+    expect((await store.load()).targets, isEmpty);
+  });
+
   test('problem, receiving and lastReceived say how receiving '
       'stands', () async {
     final (c, phone) = await started();

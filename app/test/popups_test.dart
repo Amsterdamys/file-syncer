@@ -56,7 +56,7 @@ void main() {
   }
 
   SendView list([List<FileView>? files]) => SendView(
-    target: 'iPad',
+    targets: ['iPad'],
     phase: SendPhase.choosing,
     files:
         files ??
@@ -74,7 +74,7 @@ void main() {
     bool ok = false,
     List<FileView>? files,
   }) => SendView(
-    target: 'iPad',
+    targets: ['iPad'],
     phase: phase,
     line: (_) => line,
     detail: detail == null ? null : (_) => detail,
@@ -777,7 +777,7 @@ void main() {
       for (final view in [
         list(files),
         going(),
-        const SendView(target: 'iPad', phase: SendPhase.over, files: files),
+        const SendView(targets: ['iPad'], phase: SendPhase.over, files: files),
       ]) {
         send.show(view);
         await tester.pumpAndSettle();

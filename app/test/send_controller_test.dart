@@ -49,13 +49,16 @@ class FakePeer {
   /// The stop signal the last upload was handed.
   CancelSignal? signal;
 
-  /// The ids of the devices that don't answer, and of those that answer
-  /// "busy".
+  /// The ids of the devices that don't answer, of those that answer
+  /// "busy", and of those whose user says no.
   final away = <String>{};
   final busy = <String>{};
+  final declining = <String>{};
 
-  /// How often a device was asked, answered or not.
+  /// How often a device was asked, answered or not, and which devices
+  /// were, in that order.
   int tried = 0;
+  final offered = <String?>[];
 
   /// Which device got which file.
   final sentTo = <(String to, String name)>[];
@@ -92,6 +95,7 @@ class FakePeer {
       throw StateError('boom, once');
     }
     tried++;
+    offered.add(to);
     if (away.contains(to)) return null;
     if (only != null && base != only) return null;
     final slow = answering;
@@ -103,6 +107,9 @@ class FakePeer {
     // It answers as the device that was asked for.
     final whoAnswers = Peer(id: to ?? who.id, name: who.name);
     if (busy.contains(to)) return OfferReply(OfferState.busy, null, whoAnswers);
+    if (declining.contains(to)) {
+      return OfferReply(OfferState.declined, null, whoAnswers);
+    }
     asked.add((kind, from, to, count));
     final id = 'r${asked.length}';
     _askedOf[id] = whoAnswers.id;
@@ -2086,6 +2093,674 @@ void main() {
         await Future.wait([first, second]);
         expect(peer.sentTo, [('mac1', 'a.pdf'), ('pc1', 'b.pdf')]);
         expect(send.shown!.line!(en), 'Sent 1 to PC.');
+      });
+    });
+  });
+
+  group('to several devices', () {
+    const wait = Duration(minutes: 10);
+    const pcHost = '192.168.1.60';
+    const tabHost = '192.168.1.70';
+
+    PickedFile named(String name, {bool copy = false}) => PickedFile(
+      File('${tmp.path}/$name')..writeAsStringSync(name),
+      temporary: copy,
+    );
+
+    /// A sender that found Mac, PC and Tablet (a search lists devices by
+    /// name), with all three chosen.
+    Future<SendController> withThree({
+      Duration waitFor = Duration.zero,
+      Duration closeAfter = const Duration(milliseconds: 80),
+      Future<bool> Function()? vpnOn,
+    }) async {
+      onWifi = [
+        device('mac1', 'Mac'),
+        device('pc2', 'PC', pcHost),
+        device('tab3', 'Tablet', tabHost),
+      ];
+      final send = await build(
+        waitFor: waitFor,
+        closeAfter: closeAfter,
+        vpnOn: vpnOn,
+      );
+      await send.search();
+      await send.chooseDevices(['mac1', 'pc2', 'tab3']);
+      return send;
+    }
+
+    List<String> names(SendController send) => [
+      for (final device in send.shown!.devices) device.name,
+    ];
+    List<DeviceStage> stages(SendController send) => [
+      for (final device in send.shown!.devices) device.stage,
+    ];
+    List<String> lines(SendController send) => [
+      for (final device in send.shown!.devices) device.line(en),
+    ];
+
+    group('choosing', () {
+      test('several are kept in the order of the list, each with where it '
+          'was found', () async {
+        final send = await withThree();
+        expect([for (final t in send.targets) t.id], ['mac1', 'pc2', 'tab3']);
+        final saved = (await store.load()).targets;
+        expect([for (final t in saved) t.name], ['Mac', 'PC', 'Tablet']);
+        expect('${saved[1].address}', 'http://$pcHost:8765');
+        // Ticked in another order, they are still in the list's order.
+        await send.chooseDevices(['tab3', 'mac1']);
+        expect([for (final t in send.targets) t.id], ['mac1', 'tab3']);
+      });
+
+      test('the order is that of the rows: a chosen device that is not '
+          'found now stands after those that are', () async {
+        final send = await withThree();
+        onWifi = [device('tab3', 'Tablet', tabHost)];
+        await send.search();
+        // The rows: Tablet (found), then Mac and PC (chosen, not found).
+        await send.chooseDevices(['mac1', 'pc2', 'tab3']);
+        expect([for (final t in send.targets) t.id], ['tab3', 'mac1', 'pc2']);
+      });
+
+      test('the rows to choose from: the devices that were found, then a '
+          'chosen one that was not', () async {
+        final send = await withThree();
+        await send.chooseDevices(['mac1', 'pc2']);
+        onWifi = [device('tab3', 'Tablet', tabHost), device('mac1', 'Mac')];
+        await send.search();
+        expect(
+          [
+            for (final row in send.choices)
+              (row.device.name, row.found, row.chosen),
+          ],
+          [('Mac', true, true), ('Tablet', true, false), ('PC', false, true)],
+        );
+        // One that is not found can be unticked like any other.
+        await send.chooseDevices(['mac1']);
+        expect(
+          [for (final row in send.choices) row.device.name],
+          ['Mac', 'Tablet'],
+        );
+      });
+
+      test('none ticked: no device is chosen', () async {
+        final send = await withThree();
+        await send.chooseDevices(const []);
+        expect(send.targets, isEmpty);
+        expect(send.target, isNull);
+        expect((await store.load()).targets, isEmpty);
+      });
+
+      test('who unticked every device is left with none: a search that '
+          'finds one device does not choose it, as it does before the '
+          'first choice', () async {
+        final send = await withThree();
+        await send.chooseDevices(const []);
+        onWifi = [device('mac1', 'Mac')];
+        await send.search();
+        expect(send.targets, isEmpty);
+      });
+
+      test('what is not in the list cannot be chosen', () async {
+        final send = await withThree();
+        await send.chooseDevices(['mac1', 'nobody']);
+        expect([for (final t in send.targets) t.id], ['mac1']);
+      });
+
+      test('each chosen device that is found under a new name or address '
+          'is remembered that way; one that is not found stays as it '
+          'was', () async {
+        final send = await withThree();
+        onWifi = [
+          device('mac1', 'Desk Mac'),
+          device('pc2', 'PC', '192.168.1.61'),
+        ];
+        await send.search();
+        expect(
+          [for (final t in send.targets) (t.name, '${t.address}')],
+          [
+            ('Desk Mac', 'http://192.168.1.23:8765'),
+            ('PC', 'http://192.168.1.61:8765'),
+            ('Tablet', 'http://$tabHost:8765'),
+          ],
+        );
+      });
+
+      test('with several chosen, a search chooses nothing by '
+          'itself', () async {
+        final send = await withThree();
+        onWifi = [device('new4', 'New phone', '192.168.1.80')];
+        await send.search();
+        expect([for (final t in send.targets) t.id], ['mac1', 'pc2', 'tab3']);
+      });
+
+      test('the address a device answered at is stored with that device, '
+          'and the others stay', () async {
+        final send = await withThree();
+        onWifi = [
+          device('mac1', 'Mac'),
+          device('pc2', 'PC', '192.168.1.99'),
+          device('tab3', 'Tablet', tabHost),
+        ];
+        await send.sendFiles([named('a.pdf')]);
+        expect(
+          [for (final t in send.targets) '${t.address}'],
+          [
+            'http://192.168.1.23:8765',
+            'http://192.168.1.99:8765',
+            'http://$tabHost:8765',
+          ],
+        );
+      });
+    });
+
+    group('files', () {
+      test('each chosen device gets them, one device after '
+          'another', () async {
+        final send = await withThree();
+        await send.sendFiles([named('a.pdf'), named('b.pdf')]);
+        expect([for (final ask in peer.asked) ask.$3], ['mac1', 'pc2', 'tab3']);
+        expect(peer.sentTo, [
+          ('mac1', 'a.pdf'),
+          ('mac1', 'b.pdf'),
+          ('pc2', 'a.pdf'),
+          ('pc2', 'b.pdf'),
+          ('tab3', 'a.pdf'),
+          ('tab3', 'b.pdf'),
+        ]);
+        expect(send.lastSent!.$1, 'Sent 2 to Mac, PC and Tablet.');
+        expect(send.lastSentOk, isTrue);
+        expect(send.running, isFalse);
+        expect(send.waiting, isNull);
+        expect(awake, [true, false]);
+      });
+
+      test('the devices the last search found go first', () async {
+        final send = await withThree();
+        onWifi = [
+          device('pc2', 'PC', pcHost),
+          device('tab3', 'Tablet', tabHost),
+        ];
+        await send.search();
+        peer.away.add('mac1');
+        await send.sendFiles([named('a.pdf')]);
+        // Mac, the first of the chosen, is asked only after the two that
+        // were found.
+        expect(peer.offered.first, 'pc2');
+        expect(peer.offered.indexOf('mac1'), greaterThan(1));
+        expect(peer.sentTo, [('pc2', 'a.pdf'), ('tab3', 'a.pdf')]);
+        expect(send.lastSent!.$1, 'Sent 1 to PC and Tablet. Mac wasn’t found.');
+        expect(send.lastSentOk, isFalse);
+      });
+
+      test('a device that is off is waited for while the others get '
+          'theirs, and the status says who has them already', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('mac1');
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        expect(send.waiting, isNotNull);
+        expect(peer.sentTo, [('pc2', 'a.pdf'), ('tab3', 'a.pdf')]);
+        expect(send.running, isFalse);
+        final waiting = send.waiting!;
+        expect(waiting.targets, ['Mac']);
+        expect(waiting.have, ['PC', 'Tablet']);
+        expect(
+          waiting.line(en),
+          'Sent to PC and Tablet. Waiting for Mac. Open File Syncer there.',
+        );
+        expect(send.lastSent, isNull);
+
+        peer.away.clear();
+        await sending;
+        expect(peer.sentTo.last, ('mac1', 'a.pdf'));
+        expect(send.lastSent!.$1, 'Sent 1 to Mac, PC and Tablet.');
+        expect(send.lastSentOk, isTrue);
+        expect(send.waiting, isNull);
+      });
+
+      test('what one device does has no effect on the others: one is '
+          'busy, the rest get theirs', () async {
+        final send = await withThree();
+        peer.busy.add('pc2');
+        await send.sendFiles([named('a.pdf')]);
+        expect(peer.sentTo, [('mac1', 'a.pdf'), ('tab3', 'a.pdf')]);
+        expect(
+          send.lastSent!.$1,
+          'Sent 1 to Mac and Tablet. PC is busy. Try again in a moment.',
+        );
+        expect(send.lastSentOk, isFalse);
+      });
+
+      test('a device whose user says no ends its own part, and is named '
+          'with that', () async {
+        final send = await withThree();
+        peer.declining.add('mac1');
+        await send.sendFiles([named('a.pdf')]);
+        expect(peer.sentTo, [('pc2', 'a.pdf'), ('tab3', 'a.pdf')]);
+        expect(
+          send.lastSent!.$1,
+          'Sent 1 to PC and Tablet. ${en.declined('Mac')}',
+        );
+        expect(send.lastSentOk, isFalse);
+      });
+
+      test('with a VPN on, devices that were not found are named '
+          'together, and the VPN is said once', () async {
+        final send = await withThree(vpnOn: () async => true);
+        peer.away.addAll(['mac1', 'pc2', 'tab3']);
+        await send.sendFiles([named('a.pdf')]);
+        expect(
+          send.lastSent!.$1,
+          'Mac, PC and Tablet weren’t found. ${en.vpnMayHide}',
+        );
+        // One alone has the sentence a send to one device has.
+        peer.away
+          ..clear()
+          ..add('pc2');
+        await send.sendFiles([named('b.pdf')]);
+        expect(
+          send.lastSent!.$1,
+          'Sent 1 to Mac and Tablet. ${en.notFoundVpn('PC')}',
+        );
+      });
+
+      test('two devices that are waited for are one send that waits, and '
+          'Cancel on that line gives both up', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.addAll(['mac1', 'tab3']);
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.sentTo.length == 1 && !send.running);
+        final waiting = send.waiting!;
+        expect(waiting.targets, ['Mac', 'Tablet']);
+        expect(waiting.count, 1);
+        expect(waiting.have, ['PC']);
+        expect(waiting.detail(en), 'about 10 min left');
+        send.cancelWaiting();
+        await sending;
+        expect(send.waiting, isNull);
+        expect(send.lastSent!.$1, 'Sent 1 to PC. Stopped for Mac and Tablet.');
+        expect(send.lastSentOk, isFalse);
+      });
+
+      test('when the time for a device is up, the others keep what they '
+          'have and it is said who missed it', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('pc2');
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        clock = clock.add(wait);
+        await sending;
+        expect(send.lastSent!.$1, 'Sent 1 to Mac and Tablet. PC wasn’t found.');
+      });
+
+      test('a send goes to the devices that were chosen when it was made, '
+          'also when the choice changes while it is under way', () async {
+        final send = await withThree();
+        peer.hold = Completer<void>();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.signal != null);
+        await send.chooseDevices(['mac1']);
+        peer.hold!.complete();
+        await sending;
+        expect(
+          [for (final sent in peer.sentTo) sent.$1],
+          ['mac1', 'pc2', 'tab3'],
+        );
+        expect(send.lastSent!.$1, 'Sent 1 to Mac, PC and Tablet.');
+      });
+
+      test('the second device is the second of three, also when the '
+          'first is still waited for', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('mac1');
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        // Tablet and PC have it: Mac is the third that is dealt with.
+        peer.hold = Completer<void>();
+        peer.away.clear();
+        await eventually(() => send.running && send.progress != null);
+        expect(send.sending, 'Sending 1 of 1… To Mac, device 3 of 3.');
+        peer.hold!.complete();
+        await sending;
+      });
+
+      test('a device that got only some of the files is named with how '
+          'many', () async {
+        final send = await withThree();
+        // Mac takes both; PC loses the connection at its second file.
+        peer.outcomes.addAll([
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.failed,
+        ]);
+        await send.sendFiles([named('a.pdf'), named('b.pdf')]);
+        final line = send.lastSent!.$1;
+        expect(line, startsWith('Sent 2 to Mac and Tablet. PC: '));
+        expect(send.lastSentOk, isFalse);
+      });
+
+      test('while a device is being sent to, the status names it and '
+          'which of how many it is', () async {
+        final send = await withThree();
+        peer.hold = Completer<void>();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.signal != null);
+        expect(send.sending, 'Sending 1 of 1… To Mac, device 1 of 3.');
+        peer.hold!.complete();
+        await sending;
+        expect(send.sending, isNull);
+      });
+
+      test('a line that names the device already gets only the '
+          'count', () async {
+        final send = await withThree();
+        finding['mac1'] = Completer<Uri?>();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => held == 1);
+        expect(send.sending, 'Looking for Mac… Device 1 of 3.');
+        finding.remove('mac1')!.complete(Uri.parse('http://192.168.1.23:8765'));
+        await sending;
+      });
+
+      test('Cancel stops the whole send: the device in front and all that '
+          'have not had their turn', () async {
+        final send = await withThree();
+        peer.hold = Completer<void>();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.signal != null);
+        send.cancel();
+        peer.hold!.complete();
+        await sending;
+        expect(peer.sentTo, isEmpty);
+        expect([for (final ask in peer.asked) ask.$3], ['mac1']);
+        expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
+        expect(send.running, isFalse);
+        expect(send.waiting, isNull);
+      });
+
+      test('copies made only for sending are deleted when the last device '
+          'is over, not the first', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('tab3');
+        final copy = named('a.pdf', copy: true);
+        final sending = send.sendFiles([copy]);
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        expect(send.waiting, isNotNull);
+        expect(copy.file.existsSync(), isTrue);
+        peer.away.clear();
+        await sending;
+        expect(peer.sentTo.length, 3);
+        expect(copy.file.existsSync(), isFalse);
+      });
+
+      test('a send to one device is as it was: no word of other '
+          'devices', () async {
+        final send = await withThree();
+        await send.chooseDevices(['pc2']);
+        peer.hold = Completer<void>();
+        final sending = send.sendFiles([named('a.pdf')]);
+        await eventually(() => peer.signal != null);
+        expect(send.sending, 'Sending 1 of 1…');
+        peer.hold!.complete();
+        await sending;
+        expect(send.lastSent!.$1, 'Sent 1 to PC.');
+      });
+    });
+
+    group('the popup', () {
+      test('the list before sending names every chosen device', () async {
+        final send = await withThree();
+        await send.prepare([named('a.pdf')]);
+        final shown = send.shown!;
+        expect(shown.phase, SendPhase.choosing);
+        expect(shown.targets, ['Mac', 'PC', 'Tablet']);
+        expect(shown.devices, isEmpty);
+      });
+
+      test('a send keeps its devices when the choice changes '
+          'afterwards', () async {
+        final send = await withThree();
+        await send.prepare([named('a.pdf')]);
+        await send.chooseDevices(['mac1']);
+        await send.sendPrepared();
+        expect(
+          [for (final sent in peer.sentTo) sent.$1],
+          ['mac1', 'pc2', 'tab3'],
+        );
+      });
+
+      test('it shows every device with how it stands, and the files of '
+          'the one that is being sent to', () async {
+        final send = await withThree();
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.signal != null);
+        var shown = send.shown!;
+        expect(shown.phase, SendPhase.underWay);
+        expect(shown.targets, ['Mac', 'PC', 'Tablet']);
+        expect(names(send), ['Mac', 'PC', 'Tablet']);
+        expect(stages(send), [
+          DeviceStage.underWay,
+          DeviceStage.waiting,
+          DeviceStage.waiting,
+        ]);
+        expect(lines(send), ['Now', 'Waits its turn', 'Waits its turn']);
+        expect(shown.current, 'Mac');
+        expect(shown.line!(en), 'Sending 1 of 1…');
+        expect(shown.files.single.name, 'a.pdf');
+        expect(shown.files.single.stage, FileStage.going);
+
+        peer.hold!.complete();
+        await sending;
+        shown = send.shown!;
+        expect(shown.phase, SendPhase.over);
+        expect(shown.ok, isTrue);
+        expect(stages(send), [
+          DeviceStage.sent,
+          DeviceStage.sent,
+          DeviceStage.sent,
+        ]);
+        expect(lines(send), ['Sent', 'Sent', 'Sent']);
+        expect(shown.current, isNull);
+        expect(shown.line!(en), 'Sent 1 to Mac, PC and Tablet.');
+        // Everything went: it closes by itself.
+        await eventually(() => send.shown == null);
+      });
+
+      test('a device that is waited for says so, with the time left; Stop '
+          'ends what is left, and what a device has stays there', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('tab3');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        expect(send.waiting, isNotNull);
+        var shown = send.shown!;
+        expect(shown.phase, SendPhase.waiting);
+        expect(stages(send), [
+          DeviceStage.sent,
+          DeviceStage.sent,
+          DeviceStage.waiting,
+        ]);
+        expect(lines(send).last, 'Waiting · about 10 min left');
+        expect(shown.current, isNull);
+        expect(shown.files.single.stage, FileStage.waiting);
+
+        send.stopShown();
+        await sending;
+        shown = send.shown!;
+        expect(shown.phase, SendPhase.over);
+        expect(shown.ok, isFalse);
+        expect(stages(send).last, DeviceStage.failed);
+        expect(lines(send), ['Sent', 'Sent', 'Stopped']);
+        expect(shown.line!(en), 'Sent 1 to Mac and PC. Stopped for Tablet.');
+        expect(send.lastSent!.$1, 'Sent 1 to Mac and PC. Stopped for Tablet.');
+        expect(peer.sentTo, [('mac1', 'a.pdf'), ('pc2', 'a.pdf')]);
+        // It did not all go: the popup stays until it is closed.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        expect(send.shown, isNotNull);
+      });
+
+      test('Stop while a device is being sent to stops that one and all '
+          'the others', () async {
+        final send = await withThree();
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.signal != null);
+        send.stopShown();
+        peer.hold!.complete();
+        await sending;
+        expect(peer.sentTo, isEmpty);
+        expect(send.shown!.phase, SendPhase.over);
+        expect(lines(send), ['Stopped', 'Stopped', 'Stopped']);
+        expect(send.shown!.line!(en), 'Cancelled. Nothing was sent.');
+      });
+
+      test('a device that ended its own way says how, in a few '
+          'words', () async {
+        final send = await withThree();
+        peer.busy.add('pc2');
+        peer.away.add('tab3');
+        await send.prepare([named('a.pdf')]);
+        await send.sendPrepared();
+        expect(stages(send), [
+          DeviceStage.sent,
+          DeviceStage.failed,
+          DeviceStage.failed,
+        ]);
+        expect(lines(send), ['Sent', 'Busy', 'Not found']);
+      });
+
+      test('a device that got only some of the files says so in its row '
+          'with why, and the files are then a list without marks', () async {
+        final send = await withThree();
+        // Mac takes both; PC loses the connection at its second file.
+        peer.outcomes.addAll([
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.networkError,
+        ]);
+        await send.prepare([named('a.pdf'), named('b.pdf')]);
+        await send.sendPrepared();
+        final shown = send.shown!;
+        expect(shown.phase, SendPhase.over);
+        expect(shown.ok, isFalse);
+        expect(lines(send), [
+          'Sent',
+          '1 of 2 sent. The connection was lost.',
+          'Sent',
+        ]);
+        expect(
+          shown.line!(en),
+          'Sent 2 to Mac and Tablet. PC: ${en.stopped(1, 2)}',
+        );
+        expect(
+          [for (final file in shown.files) (file.name, file.stage)],
+          [('a.pdf', FileStage.waiting), ('b.pdf', FileStage.waiting)],
+        );
+      });
+
+      test('while a device is waited for, the line says what to do about '
+          'it, and its row how long still', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('tab3');
+        peer.busy.add('pc2');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.sentTo.length == 1 && !send.running);
+        final shown = send.shown!;
+        expect(shown.phase, SendPhase.waiting);
+        expect(shown.line!(en), en.waitingFor(['Tablet']));
+        expect(shown.detail, isNull);
+        expect(lines(send), [
+          'Sent',
+          'Busy · about 10 min left',
+          'Waiting · about 10 min left',
+        ]);
+        send.stopShown();
+        await sending;
+      });
+
+      test('put away while a device is waited for, it comes back when '
+          'that device answers', () async {
+        final send = await withThree(waitFor: wait);
+        peer.away.add('tab3');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        expect(send.waiting, isNotNull);
+        send.closeShown();
+        expect(send.shown, isNull);
+        expect(send.canShowCurrent, isTrue);
+        peer.hold = Completer<void>();
+        peer.away.clear();
+        await eventually(() => send.shown != null);
+        expect(stages(send).last, DeviceStage.underWay);
+        peer.hold!.complete();
+        await sending;
+      });
+
+      test('a send to one device has the popup it always had', () async {
+        final send = await withThree();
+        await send.chooseDevices(['pc2']);
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.signal != null);
+        final shown = send.shown!;
+        expect(shown.targets, ['PC']);
+        expect(shown.target, 'PC');
+        expect(shown.devices, isEmpty);
+        expect(shown.current, isNull);
+        peer.hold!.complete();
+        await sending;
+      });
+    });
+
+    group('a text', () {
+      test('goes to each chosen device', () async {
+        final send = await withThree();
+        await send.sendText('hello');
+        expect(
+          [for (final ask in peer.asked) (ask.$1, ask.$3)],
+          [
+            (OfferKind.text, 'mac1'),
+            (OfferKind.text, 'pc2'),
+            (OfferKind.text, 'tab3'),
+          ],
+        );
+        expect(send.lastSent!.$1, 'Text sent to Mac, PC and Tablet.');
+        expect(send.lastSentOk, isTrue);
+        expect(send.unsentText, isNull);
+        expect(send.shown, isNull);
+        expect(leftIn(temp), isEmpty);
+      });
+
+      test('that did not reach every device is back in the box', () async {
+        final send = await withThree();
+        peer.away.add('tab3');
+        await send.sendText('hello');
+        expect(peer.uploads.length, 2);
+        expect(
+          send.lastSent!.$1,
+          'Text sent to Mac and PC. Tablet wasn’t found.',
+        );
+        expect(send.lastSentOk, isFalse);
+        expect(send.unsentText, 'hello');
+        expect(leftIn(temp), isEmpty);
+      });
+
+      test('that reached no device says so as before', () async {
+        final send = await withThree();
+        peer.away.addAll(['mac1', 'pc2', 'tab3']);
+        await send.sendText('hello');
+        expect(send.lastSent!.$1, 'Mac, PC and Tablet weren’t found.');
+        expect(send.unsentText, 'hello');
       });
     });
   });

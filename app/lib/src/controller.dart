@@ -781,9 +781,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Remembers the device this one sends to.
+  /// Remembers [device] as the one device this one sends to.
   Future<void> setTarget(SavedDevice device) =>
       _save(_settings.copyWith(target: device));
+
+  /// Remembers the devices this one sends to, in this order; none with
+  /// an empty list.
+  Future<void> setTargets(List<SavedDevice> devices) =>
+      _save(_settings.copyWith(targets: [...devices]));
 
   Future<void> setAskFirst(bool value) =>
       _save(_settings.copyWith(askFirst: value));

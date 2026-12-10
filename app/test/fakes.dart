@@ -547,6 +547,13 @@ class FakeApp extends AppController {
     current = current.copyWith(target: device);
     notifyListeners();
   }
+
+  @override
+  Future<void> setTargets(List<SavedDevice> devices) async {
+    calls.add('setTargets ${devices.map((d) => d.id).join(' ')}'.trimRight());
+    current = current.copyWith(targets: [...devices]);
+    notifyListeners();
+  }
 }
 
 Future<OfferReply?> _noOffer(

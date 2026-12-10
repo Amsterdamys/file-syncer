@@ -24,6 +24,7 @@ class Waiting {
     this.since,
     this.busy = const [],
     this.vpn = false,
+    this.have = const [],
   });
 
   /// The names of the devices that are waited for, in the order in which
@@ -47,10 +48,21 @@ class Waiting {
   /// A VPN was on when a device couldn't be found.
   final bool vpn;
 
+  /// The devices that have what the others are waited for: the rest of
+  /// a send to several devices. A text has no popup, so the line is the
+  /// one place that says who has it already.
+  final List<String> have;
+
   /// The line that says whom the sends wait for, and why. A device that
   /// is busy gets free by itself: when others don't answer at all, the
-  /// line is about those, because they need the user.
+  /// line is about those, because they need the user. Before it, who has
+  /// it already.
   String line(Strings s) {
+    final line = _line(s);
+    return have.isEmpty ? line : '${s.sentToNames(s.names(have))} $line';
+  }
+
+  String _line(Strings s) {
     if (vpn) return s.waitingVpn(targets);
     final silent = [
       for (final name in targets)
@@ -80,20 +92,75 @@ enum SendPhase {
   over,
 }
 
+/// Where one device of a send to several devices stands.
+enum DeviceStage {
+  /// Its turn has not come, or it is waited for.
+  waiting,
+
+  /// It is the one that is being sent to.
+  underWay,
+
+  /// It has everything.
+  sent,
+
+  /// It ended some other way.
+  failed,
+}
+
+/// One device of a send to several devices, as the popup shows it.
+class DeviceView {
+  const DeviceView({
+    required this.name,
+    required this.stage,
+    required this.line,
+    this.progress,
+  });
+
+  final String name;
+  final DeviceStage stage;
+
+  /// How it stands, in a few words.
+  final String Function(Strings s) line;
+
+  /// While its files travel: how far all of them are.
+  final Transfer? progress;
+}
+
+/// A device in the list the devices to send to are chosen from.
+class DeviceChoice {
+  const DeviceChoice(this.device, {required this.found, required this.chosen});
+
+  final SavedDevice device;
+
+  /// The last search found it. One that it did not find is listed
+  /// because it is chosen, so that it can be unticked.
+  final bool found;
+  final bool chosen;
+}
+
 /// What the popup of a send shows: the list of chosen files before they
-/// are sent, or one send from then on.
+/// are sent, or what was sent from then on, to one device or to several.
 class SendView {
   const SendView({
-    required this.target,
+    required this.targets,
     required this.files,
     required this.phase,
     this.line,
     this.detail,
     this.ok = false,
+    this.devices = const [],
+    this.current,
   });
 
-  /// The name of the device the files are for.
-  final String target;
+  /// The names of the devices the files are for.
+  final List<String> targets;
+
+  /// The first of them: the device, when there is one.
+  String get target => targets.first;
+
+  /// The files: of the send to one device; in a send to several, of the
+  /// device that is being sent to, and without marks while there is none
+  /// and once it is over with something missing.
   final List<FileView> files;
   final SendPhase phase;
 
@@ -104,8 +171,16 @@ class SendView {
   /// What stands under that line while the send waits for its device.
   final String Function(Strings s)? detail;
 
-  /// Once it is over: whether everything went.
+  /// Once it is over: whether everything went, to every device.
   final bool ok;
+
+  /// Of a send to several devices that was made: each device with how
+  /// it stands. None for a send to one device, which has no such rows,
+  /// and none while the files are only chosen.
+  final List<DeviceView> devices;
+
+  /// In a send to several devices: the one that is being sent to now.
+  final String? current;
 
   /// All the files together.
   int get bytes => files.fold(0, (all, file) => all + file.bytes);
@@ -139,20 +214,32 @@ class _Row {
   );
 }
 
-/// The files the user chose and has not sent yet.
+/// The files the user chose and has not sent yet, and the devices that
+/// were chosen at that moment.
 class _Draft {
-  _Draft(this.target, this.files, this.sizes);
+  _Draft(this.targets, this.files, this.sizes);
 
-  final SavedDevice target;
+  final List<SavedDevice> targets;
   final List<PickedFile> files;
   final List<int> sizes;
 }
 
-/// One thing the user sent: these files (or the one file a text travels
-/// as), to the device that was chosen at that moment.
+/// One thing the user sent, for one device: these files (or the one file
+/// a text travels as), to a device that was chosen at that moment.
 class _Send {
-  _Send(this.files, this.kind, this.target, this.made, this.until, this.rows);
+  _Send(
+    this.group,
+    this.files,
+    this.kind,
+    this.target,
+    this.made,
+    this.until,
+    this.rows,
+  );
 
+  /// What the user sent: this send, and those to the other devices that
+  /// were chosen with this one.
+  final _Group group;
   final List<File> files;
   final OfferKind kind;
   final SavedDevice target;
@@ -160,8 +247,11 @@ class _Send {
   /// Its files, for a popup; none for a text.
   final List<_Row> rows;
 
-  /// Once it is over: how it went, in words, and whether all of it went.
+  /// Once it is over: how it went ([result]; none when something went
+  /// wrong that nobody planned for), the same in words, and whether all
+  /// of it went.
   bool ended = false;
+  SendResult? result;
   String Function(Strings s) message = _nothing;
   bool ok = false;
 
@@ -179,22 +269,133 @@ class _Send {
   /// busy, since its popup last opened by itself: when it then reaches
   /// its device, the popup opens.
   bool waited = false;
-
-  /// Completes when the send is over, with how it went; with `null` when
-  /// something went wrong that nobody planned for.
-  final over = Completer<SendResult?>();
 }
 
-/// The sending side of a device: which devices are around, which one is
-/// chosen, and the two things that can be sent to it (picked files and a
-/// text).
+/// What the user sent with one **Send**: one [_Send] for each device that
+/// was chosen. The popup and the last line of the status are about all
+/// of it; with one device it is that send and nothing more.
+class _Group {
+  _Group(this.kind);
+
+  final OfferKind kind;
+
+  /// One for each device, in the order the devices were chosen in.
+  final sends = <_Send>[];
+
+  /// Every device is over, and every device got everything.
+  bool get ended => sends.every((send) => send.ended);
+  bool get ok => sends.every((send) => send.ended && send.ok);
+
+  /// Completes when the last of its sends is over, however they went.
+  final over = Completer<void>();
+
+  /// How it went, once it is over. For one device: what that send says.
+  /// For several: who has it, then each device that ended its own way,
+  /// then those that were not found, then those it was stopped for.
+  String message(Strings s) {
+    if (sends.length == 1) return sends.single.message(s);
+    final got = <String>[];
+    final missing = <String>[];
+    final stopped = <String>[];
+    final named = <String>[];
+    // The sentences that don't name their device, each with the devices
+    // it is about.
+    final unnamed = <String, List<String>>{};
+    var vpn = false;
+    for (final send in sends) {
+      final name = send.target.name;
+      final result = send.result;
+      if (send.ok) {
+        got.add(name);
+      } else if (result == null) {
+        unnamed.putIfAbsent(send.message(s), () => []).add(name);
+      } else if (result.end == SendEnd.notFound) {
+        missing.add(name);
+        vpn = vpn || result.vpn;
+      } else if (result.end == SendEnd.cancelled && result.sent == 0) {
+        stopped.add(name);
+      } else if (_namesDevice(result)) {
+        named.add(send.message(s));
+      } else {
+        unnamed.putIfAbsent(send.message(s), () => []).add(name);
+      }
+    }
+    // Stopped before anything went anywhere: as one send that was.
+    if (stopped.length == sends.length) return sends.first.message(s);
+    return [
+      if (got.isNotEmpty)
+        kind == OfferKind.text
+            ? s.textSent(s.names(got))
+            : s.sent(sends.first.files.length, s.names(got)),
+      ...named,
+      for (final MapEntry(key: line, value: names) in unnamed.entries)
+        s.deviceLine(s.names(names), line),
+      if (missing.length == 1 && vpn)
+        s.notFoundVpn(missing.single)
+      else if (missing.isNotEmpty) ...[
+        s.werentFound(missing),
+        if (vpn) s.vpnMayHide,
+      ],
+      if (stopped.isNotEmpty) s.stoppedFor(s.names(stopped)),
+    ].join(' ');
+  }
+
+  /// Whether the sentence [SendResult.message] has for [result] names
+  /// the device.
+  static bool _namesDevice(SendResult result) =>
+      result.total > 0 &&
+      switch (result.end) {
+        SendEnd.declined ||
+        SendEnd.noAnswer ||
+        SendEnd.cantSave ||
+        SendEnd.busy => true,
+        SendEnd.cancelledThere => result.kind != OfferKind.text,
+        _ => false,
+      };
+
+  /// How a device of a send to several stands once it is over, in a few
+  /// words for its row.
+  static String Function(Strings s) brief(_Send send) {
+    final result = send.result;
+    if (result == null) return (s) => s.briefNotSent;
+    if (send.ok) return (s) => s.deviceSent;
+    final text = result.kind == OfferKind.text;
+    final String Function(Strings s) why = switch (result.end) {
+      SendEnd.notFound => (s) => s.briefNotFound,
+      SendEnd.declined => (s) => s.briefDeclined,
+      SendEnd.noAnswer => (s) => s.briefNoAnswer,
+      SendEnd.cantSave => (s) => s.briefCantSave,
+      SendEnd.busy => (s) => s.briefBusy,
+      SendEnd.connectionLost => (s) => text ? s.briefNotSent : s.briefLost,
+      SendEnd.cancelled => (s) => s.briefStopped,
+      SendEnd.cancelledThere => (
+        s,
+      ) => text ? s.briefNotSent : s.briefStoppedThere,
+      SendEnd.done => (s) => s.briefNotSent,
+    };
+    if (text || result.sent == 0) return why;
+    // Some of the files are there: how many, and why not the rest.
+    final (sent, total) = (result.sent, result.total);
+    return result.end == SendEnd.done
+        ? (s) => s.briefPart(sent, total)
+        : (s) => s.partThen(sent, total, why(s));
+  }
+}
+
+/// The sending side of a device: which devices are around, which of them
+/// are chosen, and the two things that can be sent to them (picked files
+/// and a text).
 ///
-/// What is sent goes into a queue. One send at a time is tried. A send
-/// whose device does not answer, or is busy, stays in the queue and is
-/// tried again every [retryEvery] for [waitFor]: the user opens the app
-/// on the other device, and what waited goes by itself. Meanwhile more
-/// can be sent, to that device (it goes after what waits for it) or to
-/// another one (it goes at once).
+/// What is sent goes into a queue, as one send for each chosen device.
+/// One send at a time is tried. A send whose device does not answer, or
+/// is busy, stays in the queue and is tried again every [retryEvery] for
+/// [waitFor]: the user opens the app on the other device, and what
+/// waited goes by itself. Meanwhile more can be sent, to that device (it
+/// goes after what waits for it) or to another one (it goes at once).
+///
+/// The sends that one **Send** made for several devices are tied
+/// together: the popup shows them as one, the status says at the end how
+/// all of them went, and stopping stops all that are not over.
 class SendController extends ChangeNotifier {
   SendController({
     required this.app,
@@ -290,12 +491,12 @@ class SendController extends ChangeNotifier {
   /// before anything else it could show.
   _Draft? _draft;
 
-  /// The send a popup shows, and those that get it, in this order, when
-  /// what is shown is closed: a send that had the popup when a list was
-  /// sent over it, and sends whose device answered while something else
+  /// What a popup shows of what was sent, and what gets it, in this
+  /// order, when that is closed: what had the popup when a list was sent
+  /// over it, and what has a device that answered while something else
   /// was shown.
-  _Send? _shown;
-  final _wanting = <_Send>[];
+  _Group? _shown;
+  final _wanting = <_Group>[];
 
   /// Closes the popup of a send that went well.
   Timer? _closing;
@@ -305,8 +506,29 @@ class SendController extends ChangeNotifier {
 
   bool get searching => _search != null;
 
-  /// The device files are sent to, once one was chosen.
+  /// The devices files are sent to, in the order they were chosen in;
+  /// none before the first choice, and when every one was unticked.
+  List<SavedDevice> get targets => app.settings.targets;
+
+  /// The first of them: the device, when one is chosen.
   SavedDevice? get target => app.settings.target;
+
+  /// The rows of the list the devices are chosen from: what the last
+  /// search found, then each chosen device it did not find.
+  List<DeviceChoice> get choices {
+    final chosen = targets;
+    return [
+      for (final device in _devices)
+        DeviceChoice(
+          _saved(device),
+          found: true,
+          chosen: chosen.any((t) => t.id == device.peer.id),
+        ),
+      for (final device in chosen)
+        if (!_devices.any((d) => d.peer.id == device.id))
+          DeviceChoice(device, found: false, chosen: true),
+    ];
+  }
 
   /// The text of the last "Send text" that didn't arrive, to offer again.
   String? get unsentText => _unsentText;
@@ -316,8 +538,22 @@ class SendController extends ChangeNotifier {
   /// don't count.
   bool get running => _front != null;
 
-  /// The line to show for the send in front.
-  String? get sending => _sending;
+  /// The line to show for the send in front. In a send to several
+  /// devices it also names the device, and says which of how many it is:
+  /// the first that is dealt with, the second, and so on.
+  String? get sending {
+    final line = _sending;
+    final front = _front;
+    if (line == null || front == null) return line;
+    final sends = front.group.sends;
+    if (sends.length == 1) return line;
+    final index = sends.where((send) => send.ended).length + 1;
+    final name = front.target.name;
+    final s = app.strings;
+    return line.contains(name)
+        ? s.deviceOf(line, index, sends.length)
+        : s.toDeviceOf(line, name, index, sends.length);
+  }
 
   /// How far the files of the send in front are, how fast they go and how
   /// long they still take; `null` when no files are going out.
@@ -328,17 +564,35 @@ class SendController extends ChangeNotifier {
 
   /// Stops the send in front, wherever it stands. The file that is going
   /// out is dropped by the receiver; the files that went through stay
-  /// there. What waits goes on waiting. Nothing when no send is in front.
+  /// there. Of a send to several devices everything that is not over
+  /// stops with it: the devices that have not had their turn, and those
+  /// that are waited for. What else waits goes on waiting. Nothing when
+  /// no send is in front.
   void cancel() {
     final front = _front;
-    if (front == null) return;
-    if (_trying == front) {
-      _cancel?.cancel();
-      return;
+    if (front != null) _stop(front.group);
+  }
+
+  /// Ends every send of [group] that is not over.
+  void _stop(_Group group) {
+    final open = [
+      for (final send in group.sends)
+        if (!send.ended) send,
+    ];
+    if (open.isEmpty) return;
+    final trying = _trying;
+    // A try that is under way for one of them is stopped.
+    if (trying != null && open.contains(trying)) _cancel?.cancel();
+    // The oldest last: with one device its line is the one that stays.
+    for (final send in open.reversed) {
+      // The send in front that is being tried ends when its try comes
+      // back, which knows how much of it went. A try that shows nothing
+      // finds its send gone when it comes back; and a send in front
+      // whose turn has not come yet (a try for another device is still
+      // ending) has nothing to stop, it just never starts.
+      if (send == trying && send == _front) continue;
+      _finish(send, _resultOf(send, SendEnd.cancelled));
     }
-    // Its turn has not come yet (a try for another device is still
-    // ending): there is nothing to stop, it just never starts.
-    _finish(front, _resultOf(front, SendEnd.cancelled));
     _wakeUp();
   }
 
@@ -350,13 +604,16 @@ class SendController extends ChangeNotifier {
     ];
     if (waits.isEmpty) return null;
     final ids = {for (final send in waits) send.target.id};
+    final groups = {for (final send in waits) send.group};
     final soonest = waits
         .map((send) => send.until)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     final left = soonest.difference(now());
     return Waiting(
       targets: {for (final send in waits) send.target.name}.toList(),
-      count: waits.length,
+      // What the user sent with one Send counts once, however many of
+      // its devices are waited for.
+      count: groups.length,
       left: left.isNegative ? Duration.zero : left,
       since: waits.first.made,
       busy: {
@@ -364,6 +621,11 @@ class SendController extends ChangeNotifier {
           if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
       }.toList(),
       vpn: ids.any((id) => _away[id]?.vpn ?? false),
+      have: {
+        for (final group in groups)
+          for (final send in group.sends)
+            if (send.ended && send.ok) send.target.name,
+      }.toList(),
     );
   }
 
@@ -387,8 +649,9 @@ class SendController extends ChangeNotifier {
 
   /// What the popup of a send shows, or `null` when there is none: the
   /// list of the files that were chosen, until they are sent or given
-  /// up; after that the send they became, until it is closed, or over
-  /// with everything through.
+  /// up; after that what they became, until it is closed, or over with
+  /// everything through: one send, or the sends to several devices as
+  /// one.
   ///
   /// A popup that was closed opens again by itself only when a send that
   /// waited reaches its device; and by [showCurrent].
@@ -396,7 +659,7 @@ class SendController extends ChangeNotifier {
     final draft = _draft;
     if (draft != null) {
       return SendView(
-        target: draft.target.name,
+        targets: [for (final device in draft.targets) device.name],
         files: [
           for (final (i, picked) in draft.files.indexed)
             FileView(name: fileName(picked.file), bytes: draft.sizes[i]),
@@ -404,13 +667,19 @@ class SendController extends ChangeNotifier {
         phase: SendPhase.choosing,
       );
     }
-    final send = _shown;
-    if (send == null) return null;
+    final group = _shown;
+    if (group == null) return null;
+    return group.sends.length == 1
+        ? _viewOfOne(group.sends.single)
+        : _viewOfSeveral(group);
+  }
+
+  SendView _viewOfOne(_Send send) {
     final name = send.target.name;
     final files = [for (final row in send.rows) row.view];
     if (send.ended) {
       return SendView(
-        target: name,
+        targets: [name],
         files: files,
         phase: SendPhase.over,
         line: send.message,
@@ -420,7 +689,7 @@ class SendController extends ChangeNotifier {
     if (send == _front) {
       final line = _sending ?? '';
       return SendView(
-        target: name,
+        targets: [name],
         files: files,
         phase: SendPhase.underWay,
         line: (_) => line,
@@ -431,22 +700,21 @@ class SendController extends ChangeNotifier {
       // Its device is not known to be away: it stands behind the send
       // that travels.
       return SendView(
-        target: name,
+        targets: [name],
         files: files,
         phase: SendPhase.waiting,
         line: (s) => s.afterTransfer,
       );
     }
-    final left = send.until.difference(now());
     final waiting = Waiting(
       targets: [name],
       count: 1,
-      left: left.isNegative ? Duration.zero : left,
+      left: _left(send),
       busy: [if (away?.end == SendEnd.busy) name],
       vpn: away?.vpn ?? false,
     );
     return SendView(
-      target: name,
+      targets: [name],
       files: files,
       phase: SendPhase.waiting,
       line: waiting.line,
@@ -454,13 +722,129 @@ class SendController extends ChangeNotifier {
     );
   }
 
-  /// Lists [picked] for the device that is chosen, for the user to look
-  /// at: nothing is sent before [sendPrepared]. A list that is already
-  /// shown gives way to this one.
+  /// How long [send] still waits for its device; never less than nothing.
+  Duration _left(_Send send) {
+    final left = send.until.difference(now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// The sends of [group], to several devices, as one: each device with
+  /// how it stands, and the files of the device that is being sent to.
+  SendView _viewOfSeveral(_Group group) {
+    final names = [for (final send in group.sends) send.target.name];
+    final front = group.sends.where((send) => send == _front).firstOrNull;
+    DeviceView row(_Send send) {
+      final name = send.target.name;
+      if (send.ended) {
+        return DeviceView(
+          name: name,
+          stage: send.ok ? DeviceStage.sent : DeviceStage.failed,
+          line: _Group.brief(send),
+        );
+      }
+      if (send == front) {
+        return DeviceView(
+          name: name,
+          stage: DeviceStage.underWay,
+          line: (s) => s.deviceNow,
+          progress: _progress,
+        );
+      }
+      final away = _away[send.target.id];
+      if (away == null) {
+        return DeviceView(
+          name: name,
+          stage: DeviceStage.waiting,
+          line: (s) => s.deviceWaits,
+        );
+      }
+      final left = _left(send);
+      return DeviceView(
+        name: name,
+        stage: DeviceStage.waiting,
+        line: away.end == SendEnd.busy
+            ? (s) => s.deviceBusy(left)
+            : (s) => s.deviceWaitedFor(left),
+      );
+    }
+
+    final devices = [for (final send in group.sends) row(send)];
+    // The files as a plain list: which of them a device has, or misses,
+    // is said in that device's row.
+    List<FileView> plain(_Send send) => [
+      for (final row in send.rows) FileView(name: row.name, bytes: row.bytes),
+    ];
+    if (group.ended) {
+      final first = group.sends.first;
+      return SendView(
+        targets: names,
+        devices: devices,
+        files: group.ok
+            ? [for (final row in first.rows) row.view]
+            : plain(first),
+        phase: SendPhase.over,
+        line: group.message,
+        ok: group.ok,
+      );
+    }
+    if (front != null) {
+      final line = _sending ?? '';
+      return SendView(
+        targets: names,
+        devices: devices,
+        files: [for (final row in front.rows) row.view],
+        phase: SendPhase.underWay,
+        line: (_) => line,
+        current: front.target.name,
+      );
+    }
+    final open = [
+      for (final send in group.sends)
+        if (!send.ended) send,
+    ];
+    final waited = [
+      for (final send in open)
+        if (_away.containsKey(send.target.id)) send,
+    ];
+    if (waited.isEmpty) {
+      // None of its devices is known to be away: it stands behind the
+      // send that travels.
+      return SendView(
+        targets: names,
+        devices: devices,
+        files: plain(open.first),
+        phase: SendPhase.waiting,
+        line: (s) => s.afterTransfer,
+      );
+    }
+    // What to do about the devices that are waited for. How long each
+    // one still is, stands in its row.
+    final waiting = Waiting(
+      targets: [for (final send in waited) send.target.name],
+      count: 1,
+      left: Duration.zero,
+      busy: [
+        for (final send in waited)
+          if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
+      ],
+      vpn: waited.any((send) => _away[send.target.id]?.vpn ?? false),
+    );
+    return SendView(
+      targets: names,
+      devices: devices,
+      files: plain(open.first),
+      phase: SendPhase.waiting,
+      line: waiting.line,
+    );
+  }
+
+  /// Lists [picked] for the devices that are chosen, for the user to
+  /// look at: nothing is sent before [sendPrepared]. A list that is
+  /// already shown gives way to this one.
   Future<void> prepare(List<PickedFile> picked) async {
     if (picked.isEmpty) return;
-    final chosen = target;
-    if (chosen == null || _disposed) {
+    final chosen = targets;
+    if (chosen.isEmpty || _disposed) {
       _deleteCopies(picked);
       if (!_disposed) _noTarget();
       return;
@@ -477,7 +861,7 @@ class SendController extends ChangeNotifier {
     if (_disposed) return _deleteCopies(picked);
     final old = _draft;
     if (old != null) _deleteCopies(old.files);
-    _draft = _Draft(chosen, [...picked], sizes);
+    _draft = _Draft([...chosen], [...picked], sizes);
     _changed();
   }
 
@@ -492,8 +876,9 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
-  /// Sends the files of the list, and returns when that send is over.
-  /// The popup goes on with it. Nothing without a list.
+  /// Sends the files of the list, to every device the list names, and
+  /// returns when all of that is over. The popup goes on with it. Nothing
+  /// without a list.
   Future<void> sendPrepared() async {
     final draft = _draft;
     if (draft == null) return;
@@ -501,25 +886,22 @@ class SendController extends ChangeNotifier {
     // popup turns from the one into the other and never leaves.
     _draft = null;
     final files = draft.files;
-    // To the device the list names, as it is known now: a search may
-    // have renamed it or found it at another address.
-    final current = target;
-    final to = current != null && current.id == draft.target.id
-        ? current
-        : draft.target;
+    // To the devices the list names, each as it is known now: a search
+    // may have renamed it or found it at another address.
+    final known = {for (final device in targets) device.id: device};
     try {
-      final send = _enqueue(
+      final group = _enqueue(
         [for (final picked in files) picked.file],
         OfferKind.files,
         sizes: draft.sizes,
-        to: to,
+        to: [for (final device in draft.targets) known[device.id] ?? device],
         show: true,
       );
-      if (send == null) {
+      if (group == null) {
         _changed();
         return;
       }
-      await send.over.future;
+      await group.over.future;
     } finally {
       for (final picked in files.where((f) => f.temporary)) {
         try {
@@ -555,37 +937,33 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
-  /// Ends the send the popup shows, wherever it stands, and no other.
-  /// On a list of chosen files it is [closeShown].
+  /// Ends what the popup shows, wherever it stands, and nothing else:
+  /// one send, or of a send to several devices everything that is not
+  /// over. On a list of chosen files it is [closeShown].
   void stopShown() {
     if (_draft != null) return closeShown();
-    final send = _shown;
-    if (send == null || send.ended) return;
-    if (send == _front) return cancel();
-    // It waits. A try that shows nothing may be under way for it: that is
-    // stopped, and finds its send gone when it comes back.
-    if (_trying == send) _cancel?.cancel();
-    _finish(send, _resultOf(send, SendEnd.cancelled));
-    _wakeUp();
+    final group = _shown;
+    if (group != null) _stop(group);
   }
 
-  /// The send [showCurrent] is about: the one in front, or else the
-  /// oldest that waits. A text has no popup.
-  _Send? get _current {
+  /// What [showCurrent] is about: what the send in front belongs to, or
+  /// else the oldest send that waits. A text has no popup.
+  _Group? get _current {
     final front = _front;
-    return front != null && front.kind == OfferKind.files
+    final send = front != null && front.kind == OfferKind.files
         ? front
         : _queue
               .where((s) => s != front && s.kind == OfferKind.files)
               .firstOrNull;
+    return send?.group;
   }
 
   /// Whether [showCurrent] would open anything: files are under way or
   /// wait, and their popup was put away.
   bool get canShowCurrent {
     if (_draft != null) return false;
-    final send = _current;
-    return send != null && send != _shown;
+    final group = _current;
+    return group != null && group != _shown;
   }
 
   /// Opens the popup for the send in front, or else for the oldest that
@@ -593,34 +971,34 @@ class SendController extends ChangeNotifier {
   /// list of chosen files is shown.
   void showCurrent() {
     if (_draft != null) return;
-    final send = _current;
-    if (send == null || send == _shown) return;
+    final group = _current;
+    if (group == null || group == _shown) return;
     _closing?.cancel();
-    _shown = send;
-    _wanting.remove(send);
+    _shown = group;
+    _wanting.remove(group);
     _changed();
   }
 
-  /// A send that waited has reached its device: its popup opens, or
-  /// waits its turn behind what is shown and not dealt with. What is
-  /// shown and went well has nothing left to say, and makes way.
-  void _reopen(_Send send) {
-    if (send.kind != OfferKind.files || send == _shown) return;
+  /// A send of [group] that waited has reached its device: the popup
+  /// opens, or waits its turn behind what is shown and not dealt with.
+  /// What is shown and went well has nothing left to say, and makes way.
+  void _reopen(_Group group) {
+    if (group.kind != OfferKind.files || group == _shown) return;
     final shown = _shown;
     if (shown == null || (shown.ended && shown.ok)) {
       _closing?.cancel();
-      _shown = send;
-      _wanting.remove(send);
-    } else if (!_wanting.contains(send)) {
-      _wanting.add(send);
+      _shown = group;
+      _wanting.remove(group);
+    } else if (!_wanting.contains(group)) {
+      _wanting.add(group);
     }
   }
 
-  /// With nothing shown, the first send that waits for the popup and is
-  /// still under way gets it.
+  /// With nothing shown, the first that waits for the popup and is still
+  /// under way gets it.
   void _showNext() {
     if (_shown != null) return;
-    _wanting.removeWhere((send) => send.ended || !_queue.contains(send));
+    _wanting.removeWhere((group) => group.ended);
     if (_wanting.isNotEmpty) _shown = _wanting.removeAt(0);
   }
 
@@ -659,8 +1037,8 @@ class SendController extends ChangeNotifier {
       timer.cancel();
     }
     _resting.clear();
-    for (final send in [..._queue]) {
-      if (!send.over.isCompleted) send.over.complete(null);
+    for (final group in {for (final send in _queue) send.group}) {
+      if (!group.over.isCompleted) group.over.complete();
     }
     _queue.clear();
     _closing?.cancel();
@@ -685,9 +1063,9 @@ class SendController extends ChangeNotifier {
     unawaited(search());
   }
 
-  /// Looks for devices on the Wi-Fi. With nothing chosen yet and exactly one
-  /// device found, that device is chosen. A chosen device that is found
-  /// under a new name or address is remembered that way.
+  /// Looks for devices on the Wi-Fi. Before the first choice, exactly
+  /// one device that is found is chosen. Each chosen device that is
+  /// found under a new name or address is remembered that way.
   Future<void> search() {
     final already = _search;
     if (already != null) return already;
@@ -711,16 +1089,28 @@ class SendController extends ChangeNotifier {
       found = const [];
     }
     _devices = found;
-    final chosen = target;
-    if (chosen == null) {
-      if (found.length == 1) await choose(found.single);
+    final chosen = targets;
+    if (chosen.isEmpty) {
+      // Who unticked every device wants none: only before the first
+      // choice is one made here.
+      if (!app.settings.targetsChosen && found.length == 1) {
+        await choose(found.single);
+      }
       return;
     }
-    final same = found.where((d) => d.peer.id == chosen.id).firstOrNull;
-    if (same != null &&
-        (same.peer.name != chosen.name || same.address != chosen.address)) {
-      await app.setTarget(_saved(same));
+    var moved = false;
+    final fresh = <SavedDevice>[];
+    for (final device in chosen) {
+      final same = found.where((d) => d.peer.id == device.id).firstOrNull;
+      if (same != null &&
+          (same.peer.name != device.name || same.address != device.address)) {
+        moved = true;
+        fresh.add(_saved(same));
+      } else {
+        fresh.add(device);
+      }
     }
+    if (moved) await app.setTargets(fresh);
   }
 
   static SavedDevice _saved(FoundDevice device) => SavedDevice(
@@ -729,15 +1119,28 @@ class SendController extends ChangeNotifier {
     address: device.address,
   );
 
-  /// Makes [device] the one files are sent to.
+  /// Makes [device] the one device files are sent to.
   Future<void> choose(FoundDevice device) async {
     await app.setTarget(_saved(device));
     _changed();
   }
 
-  /// Sends the files the user picked, and returns when that is over: at
-  /// once if their device is there, after the wait if it is not. Copies
-  /// made only for sending are deleted afterwards.
+  /// Makes the devices with these [ids] the ones files are sent to, in
+  /// the order of the list they were ticked in ([choices]); none with no
+  /// id. What is not in that list is not chosen.
+  Future<void> chooseDevices(Iterable<String> ids) async {
+    final wanted = ids.toSet();
+    await app.setTargets([
+      for (final row in choices)
+        if (wanted.contains(row.device.id)) row.device,
+    ]);
+    _changed();
+  }
+
+  /// Sends the files the user picked to every chosen device, and returns
+  /// when all of that is over: at once if the devices are there, after
+  /// the wait if one is not. Copies made only for sending are deleted
+  /// afterwards.
   Future<void> sendFiles(List<PickedFile> files) async {
     try {
       if (files.isEmpty) return;
@@ -753,13 +1156,13 @@ class SendController extends ChangeNotifier {
     }
   }
 
-  /// Sends [text] as a `.txt` file named after this moment. Nothing is left
-  /// on this device.
+  /// Sends [text] as a `.txt` file named after this moment, to every
+  /// chosen device. Nothing is left on this device.
   ///
-  /// While the text is on its way, or waits for its device, the box it
-  /// was typed into is empty for the next one. A text that did not arrive
-  /// is back in the box ([unsentText]), so that it doesn't cost the typing;
-  /// of several, the one typed last.
+  /// While the text is on its way, or waits for a device, the box it
+  /// was typed into is empty for the next one. A text that did not
+  /// arrive on every chosen device is back in the box ([unsentText]), so
+  /// that it doesn't cost the typing; of several, the one typed last.
   ///
   /// [draft] is what the box showed when it was opened. A text that came
   /// back into the box since then was never seen there: sending another
@@ -792,8 +1195,8 @@ class SendController extends ChangeNotifier {
       holder = await tempDir.createTemp('text');
       final file = File('${holder.path}/${app.strings.textFileName(now())}');
       await file.writeAsString(text, flush: true);
-      final result = await _send([file], OfferKind.text);
-      if (result?.end != SendEnd.done || result?.sent != 1) keep();
+      final sent = await _send([file], OfferKind.text);
+      if (sent == null || !sent.ok) keep();
       _changed();
     } on FileSystemException {
       keep();
@@ -815,79 +1218,100 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
-  /// Puts [files] into the queue for the chosen device and returns how
-  /// that send went, once it is over.
-  Future<SendResult?> _send(List<File> files, OfferKind kind) =>
-      _enqueue(files, kind)?.over.future ?? Future.value(null);
+  /// Puts [files] into the queue for the chosen devices and returns
+  /// what that became, once all of it is over; `null` when nothing was
+  /// sent because there is no device.
+  Future<_Group?> _send(List<File> files, OfferKind kind) async {
+    final group = _enqueue(files, kind);
+    await group?.over.future;
+    return group;
+  }
 
-  /// Puts [files] into the queue for the chosen device, or for [to];
-  /// `null` when there is no device (which is then said) or the app is
-  /// closing. [sizes] are the files' sizes when they are known already.
-  /// With [show] the popup shows this send from the first moment.
-  _Send? _enqueue(
+  /// Puts [files] into the queue, once for each chosen device, or for
+  /// each of [to]; `null` when there is no device (which is then said)
+  /// or the app is closing. [sizes] are the files' sizes when they are
+  /// known already. With [show] the popup shows this from the first
+  /// moment.
+  _Group? _enqueue(
     List<File> files,
     OfferKind kind, {
     List<int>? sizes,
-    SavedDevice? to,
+    List<SavedDevice>? to,
     bool show = false,
   }) {
-    final chosen = to ?? target;
-    if (chosen == null) {
+    final chosen = to ?? targets;
+    if (chosen.isEmpty) {
       _noTarget();
       return null;
     }
     if (_disposed) return null;
-    final id = chosen.id;
-    // Nothing waits for this device and nothing says it is away: it may
-    // be right here, and its send must not stand behind a try for a
-    // device that is not.
-    final mayBeHere =
-        !_away.containsKey(id) && !_queue.any((s) => s.target.id == id);
     final made = now();
     final until = made.add(waitFor);
-    // Everything that waits for this device waits as long as its newest
-    // send: whoever sends more to a device still wants what waits for it,
-    // and one end for all of it is one line the user can understand.
-    for (final other in _queue) {
-      if (other.target.id == id) other.until = until;
+    final group = _Group(kind);
+    for (final device in chosen) {
+      group.sends.add(
+        _Send(group, files, kind, device, made, until, [
+          if (kind == OfferKind.files)
+            for (final (i, file) in files.indexed)
+              _Row(fileName(file), sizes?[i] ?? _sizeNow(file)),
+        ]),
+      );
     }
-    final send = _Send(files, kind, chosen, made, until, [
-      if (kind == OfferKind.files)
-        for (final (i, file) in files.indexed)
-          _Row(fileName(file), sizes?[i] ?? _sizeNow(file)),
-    ]);
-    // Its device does not answer: it waits with the others, and its
-    // popup opens when it gets there.
-    send.waited = _away.containsKey(id);
     if (show) {
-      // A send that had the popup under the list and is still under way
-      // gets it back after this one.
+      // What had the popup under the list and is still under way gets it
+      // back after this.
       final under = _shown;
       if (under != null && !under.ended && !_wanting.contains(under)) {
         _wanting.insert(0, under);
       }
       _closing?.cancel();
-      _shown = send;
+      _shown = group;
     }
-    _queue.add(send);
+    // The devices the last search found go first: one that sleeps and
+    // stood first would hold the others back while it is looked for,
+    // because a device counts as away only after a try for it failed.
+    final found = {for (final device in _devices) device.peer.id};
+    final order = [
+      ...group.sends.where((send) => found.contains(send.target.id)),
+      ...group.sends.where((send) => !found.contains(send.target.id)),
+    ];
+    for (final send in order) {
+      final id = send.target.id;
+      // Nothing waits for this device and nothing says it is away: it
+      // may be right here, and its send must not stand behind a try for
+      // a device that is not.
+      final mayBeHere =
+          !_away.containsKey(id) && !_queue.any((s) => s.target.id == id);
+      // Everything that waits for this device waits as long as its
+      // newest send: whoever sends more to a device still wants what
+      // waits for it, and one end for all of it is one line the user can
+      // understand.
+      for (final other in _queue) {
+        if (other.target.id == id) other.until = until;
+      }
+      // Its device does not answer: it waits with the others, and its
+      // popup opens when it gets there.
+      send.waited = _away.containsKey(id);
+      _queue.add(send);
+      if (mayBeHere && _front == null) {
+        // It is the send in front from this moment, not one more that
+        // waits; a try that shows nothing makes way for it.
+        _front = send;
+        _sending = app.strings.looking(send.target.name);
+        if (_trying != null) {
+          _makeWay = true;
+          _cancel?.cancel();
+        }
+      }
+    }
     if (!_awake) {
       _awake = true;
       keepAwake?.call(true);
     }
-    if (mayBeHere && _front == null) {
-      // It is the send in front from this moment, not one more that
-      // waits; a try that shows nothing makes way for it.
-      _front = send;
-      _sending = app.strings.looking(chosen.name);
-      if (_trying != null) {
-        _makeWay = true;
-        _cancel?.cancel();
-      }
-    }
     _wakeUp();
     unawaited(_work());
     _changed();
-    return send;
+    return group;
   }
 
   static int _sizeNow(File file) {
@@ -945,13 +1369,11 @@ class SendController extends ChangeNotifier {
   /// [device] with the address it is known at now. A send keeps the device
   /// as it was when the send was made; while it waits, a search may have
   /// found that device somewhere else, or the user may have chosen it
-  /// again. A device that is no longer the chosen one stays as it was.
+  /// again. A device that is no longer a chosen one stays as it was.
   SavedDevice _whereNow(SavedDevice device) {
-    final chosen = target;
+    final chosen = targets.where((t) => t.id == device.id).firstOrNull;
     final address = chosen?.address;
-    if (chosen == null || chosen.id != device.id || address == null) {
-      return device;
-    }
+    if (address == null) return device;
     return SavedDevice(id: device.id, name: device.name, address: address);
   }
 
@@ -993,7 +1415,7 @@ class SendController extends ChangeNotifier {
           if (reached && send.waited) {
             // What waited for this device is there now: once.
             send.waited = false;
-            _reopen(send);
+            _reopen(send.group);
           }
           show(status);
         },
@@ -1027,12 +1449,19 @@ class SendController extends ChangeNotifier {
         onReached: (address) async {
           reached = true;
           // Under the name it has now: a search may have renamed it.
-          final current = target;
-          if (current == null || current.id != id) return;
-          if (current.address == address) return;
-          await app.setTarget(
-            SavedDevice(id: current.id, name: current.name, address: address),
-          );
+          final chosen = targets;
+          final at = chosen.indexWhere((device) => device.id == id);
+          if (at < 0 || chosen[at].address == address) return;
+          await app.setTargets([
+            for (final (i, device) in chosen.indexed)
+              i == at
+                  ? SavedDevice(
+                      id: device.id,
+                      name: device.name,
+                      address: address,
+                    )
+                  : device,
+          ]);
         },
       );
     } catch (_) {
@@ -1114,8 +1543,9 @@ class SendController extends ChangeNotifier {
     _progressTold = null;
   }
 
-  /// Takes [send] out of the queue and says how it went: [result], or
-  /// that something went wrong when there is none. With the last send
+  /// Takes [send] out of the queue and keeps how it went: [result], or
+  /// that something went wrong when there is none. Once the last send of
+  /// what the user sent is over, that is said. With the last send of all
   /// gone the device may sleep again, and that is so before whoever sent
   /// it hears that it is over.
   void _finish(_Send send, SendResult? result) {
@@ -1126,30 +1556,34 @@ class SendController extends ChangeNotifier {
       _away.remove(id);
       _resting.remove(id)?.cancel();
     }
-    final message = result?.message ?? (s) => s.wentWrong;
     send
       ..ended = true
-      ..message = message
+      ..result = result
+      ..message = result?.message ?? ((s) => s.wentWrong)
       ..ok = result?.ok ?? false;
     for (final row in send.rows) {
       row.progress = null;
     }
-    _wanting.remove(send);
-    if (_shown == send && send.ok) {
-      // Everything went: nothing to deal with, so it goes by itself.
-      _closing?.cancel();
-      _closing = Timer(closeAfter, () {
-        if (_shown != send) return;
-        _shown = null;
-        _showNext();
-        _changed();
-      });
+    final group = send.group;
+    final over = group.ended;
+    if (over) {
+      _wanting.remove(group);
+      if (_shown == group && group.ok) {
+        // Everything went: nothing to deal with, so it goes by itself.
+        _closing?.cancel();
+        _closing = Timer(closeAfter, () {
+          if (_shown != group) return;
+          _shown = null;
+          _showNext();
+          _changed();
+        });
+      }
+      _lastSent = (group.message, now());
+      _lastSentOk = group.ok;
     }
-    _lastSent = (message, now());
-    _lastSentOk = send.ok;
     if (_queue.isEmpty) _letSleep();
     _changed();
-    if (!send.over.isCompleted) send.over.complete(result);
+    if (over && !group.over.isCompleted) group.over.complete();
   }
 
   void _letSleep() {

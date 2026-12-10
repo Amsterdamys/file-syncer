@@ -276,6 +276,117 @@ void main() {
 
   test('no target at first', () async {
     expect((await store.load()).target, isNull);
+    expect((await store.load()).targets, isEmpty);
+  });
+
+  group('several chosen devices', () {
+    final phone = SavedDevice(
+      id: 'ab12',
+      name: 'Pixel 8',
+      address: Uri.parse('http://192.168.0.20:8765'),
+    );
+    const laptop = SavedDevice(id: 'cd34', name: 'Windows laptop');
+    const tablet = SavedDevice(id: 'ef56', name: 'iPad');
+
+    test('are kept, in their order', () async {
+      final s = await store.load();
+      await store.save(s.copyWith(targets: [laptop, phone, tablet]));
+      final loaded = await store.load();
+      expect([for (final t in loaded.targets) t.id], ['cd34', 'ab12', 'ef56']);
+      expect(loaded.targets[1].address, Uri.parse('http://192.168.0.20:8765'));
+      // The first is "the" device wherever one is asked for.
+      expect(loaded.target?.id, 'cd34');
+    });
+
+    test('a settings file from before, with its one device, is read as '
+        'that one', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync(
+        '{"id":"me","name":"Mac","target":{"id":"ab12","name":"Pixel 8"}}',
+      );
+      final loaded = await store.load();
+      expect([for (final t in loaded.targets) t.id], ['ab12']);
+      expect(loaded.target?.name, 'Pixel 8');
+    });
+
+    test('the file names the first device as a version from before reads '
+        'it, beside the list', () async {
+      final s = await store.load();
+      await store.save(s.copyWith(targets: [laptop, phone]));
+      final onDisk = jsonDecode(store.file.readAsStringSync()) as Map;
+      expect((onDisk['target'] as Map)['id'], 'cd34');
+      expect(
+        [for (final t in onDisk['targets'] as List) (t as Map)['id']],
+        ['cd34', 'ab12'],
+      );
+    });
+
+    test('the list counts, not the one device beside it', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync(
+        '{"id":"me","name":"Mac","target":{"id":"zz","name":"Old"},'
+        '"targets":[{"id":"ab12","name":"Pixel 8"},'
+        '{"id":"cd34","name":"Windows laptop"}]}',
+      );
+      final loaded = await store.load();
+      expect([for (final t in loaded.targets) t.id], ['ab12', 'cd34']);
+    });
+
+    test('a broken entry is dropped and the others stay; a device named '
+        'twice counts once', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync(
+        '{"id":"me","name":"Mac","targets":[{"id":7},'
+        '{"id":"ab12","name":"Pixel 8"},"x",'
+        '{"id":"ab12","name":"Pixel 8 again"},'
+        '{"id":"cd34","name":"Windows laptop"}]}',
+      );
+      final loaded = await store.load();
+      expect(
+        [for (final t in loaded.targets) t.name],
+        ['Pixel 8', 'Windows laptop'],
+      );
+    });
+
+    test('every device unticked: the file holds an empty list, so that '
+        'this is told from never having chosen', () async {
+      final fresh = await store.load();
+      expect(fresh.targetsChosen, isFalse);
+      await store.save(fresh.copyWith(targets: [laptop]));
+      expect((await store.load()).targetsChosen, isTrue);
+      await store.save((await store.load()).copyWith(targets: const []));
+      final onDisk = jsonDecode(store.file.readAsStringSync()) as Map;
+      expect(onDisk.containsKey('target'), isFalse);
+      expect(onDisk['targets'], isEmpty);
+      final loaded = await store.load();
+      expect(loaded.targets, isEmpty);
+      expect(loaded.targetsChosen, isTrue);
+    });
+
+    test('a list that is no list falls back to the one device', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync(
+        '{"id":"me","name":"Mac","targets":"all",'
+        '"target":{"id":"ab12","name":"Pixel 8"}}',
+      );
+      final loaded = await store.load();
+      expect([for (final t in loaded.targets) t.id], ['ab12']);
+      expect(loaded.targetsChosen, isTrue);
+    });
+
+    test('a settings file from before with no device counts as never '
+        'having chosen', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync('{"id":"me","name":"Mac"}');
+      expect((await store.load()).targetsChosen, isFalse);
+    });
+
+    test('choosing one device makes it the only one', () async {
+      final s = (await store.load()).copyWith(targets: [laptop, phone]);
+      final one = s.copyWith(target: tablet);
+      expect([for (final t in one.targets) t.id], ['ef56']);
+      expect(one.targetsChosen, isTrue);
+    });
   });
 
   test('no language at first: the system decides', () async {

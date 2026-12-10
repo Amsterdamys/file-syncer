@@ -362,7 +362,7 @@ void main() {
       expect(find.byType(SendPopup), findsNothing);
       send.show(
         const SendView(
-          target: 'Pixel 8',
+          targets: ['Pixel 8'],
           phase: SendPhase.choosing,
           files: [FileView(name: 'a.pdf', bytes: 1200000)],
         ),
