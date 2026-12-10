@@ -92,5 +92,7 @@ With several phones attached, give each command `-s <the phone>` (from
   which asks for a Xiaomi account. **Android's own tile is there**
   (above), off. `cmd statusbar add-tile
   'com.android.settings/.development.qstile.DevelopmentTiles$WirelessDebugging'`
-  put it into the panel's list beforehand (20 tiles, then 21); whether
-  it shows there once the phone's switch is on was not seen yet.
+  put it into the panel's list beforehand (20 tiles, then 21). The
+  owner then turned the switch on, and the tile was in the panel: "now
+  it's there". The list still had it once; the switch had not added it
+  a second time.
