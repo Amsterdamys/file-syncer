@@ -36,6 +36,21 @@ It is signed with the debug key of the computer that builds it. A phone
 that has it from another computer must uninstall it before the new file
 goes on (it keeps nothing worth keeping).
 
+## First: does the phone have a tile of its own?
+
+Many phones have Android's own wireless debugging tile, switched off.
+Then this app is not needed:
+
+```sh
+adb shell dumpsys package com.android.settings | grep 'DevelopmentTiles\$WirelessDebugging'
+```
+
+When that prints a line, the phone has it: on the phone, Developer
+options → **Quick settings developer tiles** («Плитки быстрых настроек
+для разработчиков») → **Wireless debugging** on. A computer cannot
+switch it on ("Shell cannot change component state"); only the phone
+can. The Xiaomi has it; the HONOR has not.
+
 ## Put it on a phone (once)
 
 1. On the phone: Developer options on, then **Wireless debugging**
@@ -64,3 +79,18 @@ With several phones attached, give each command `-s <the phone>` (from
   to add its tile (the button in the app) answered 101 and added
   nothing; `cmd statusbar add-tile` added it. After a firmware update
   the phone no longer knew the Mac: `adb pair` again.
+- **Xiaomi, Android 13, HyperOS 1.0 (2026-12-10):** it had never allowed
+  the Mac, so it was paired once (`adb pair` with the code from its
+  screen); after that, updating an app that was already on it with
+  `adb install -r` went through. **This app was refused** twice:
+  `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. A new
+  app over `adb` needs a yes to the phone's own question; most likely
+  the question came and was not answered in time (not seen).
+  `pm grant` was refused too ("Neither user 2000 nor current process
+  has android.permission.GRANT_RUNTIME_PERMISSIONS"): that needs
+  Developer options → «Отладка по USB (настройки безопасности)» on,
+  which asks for a Xiaomi account. **Android's own tile is there**
+  (above), off. `cmd statusbar add-tile
+  'com.android.settings/.development.qstile.DevelopmentTiles$WirelessDebugging'`
+  put it into the panel's list beforehand (20 tiles, then 21); whether
+  it shows there once the phone's switch is on was not seen yet.
