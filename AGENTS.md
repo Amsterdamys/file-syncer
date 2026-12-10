@@ -109,6 +109,8 @@ the owner data.
    documents or pictures: no real device names, serial numbers, network
    addresses, home folder paths, email addresses, codes. Screenshots use the
    sample names "MacBook Pro" and "Pixel 8" and the sample code `483 920`.
+   A test or a document that needs a person in a device's name uses the
+   made-up "Jordan's MacBook Pro", never a name near a real one.
 3. **Update the phone only with `adb install -r`.** Never `flutter install`,
    never uninstall: both wipe the phone's name, id, code and settings, and
    it must be set up again as a new device. The same for the iPad: install

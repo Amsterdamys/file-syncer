@@ -36,8 +36,8 @@ void main() {
   test('cleanName trims, collapses whitespace and newlines, cuts to 30 '
       'characters', () {
     expect(
-      cleanName("  Eugene's \n MacBook  ", fallback: 'x'),
-      "Eugene's MacBook",
+      cleanName("  Jordan's \n MacBook  ", fallback: 'x'),
+      "Jordan's MacBook",
     );
     expect(cleanName('ü' * 40, fallback: 'x'), 'ü' * 30);
     expect(cleanName('📱' * 40, fallback: 'x'), '📱' * 30);
@@ -50,7 +50,7 @@ void main() {
   });
 
   test('encodeName/decodeName round-trip, and the encoded form is ASCII', () {
-    const name = "Eugene's MacBook Pro ü 📱";
+    const name = "Jordan's MacBook Pro ü 📱";
     final encoded = encodeName(name);
     expect(encoded.codeUnits.every((c) => c > 0x20 && c < 0x7f), isTrue);
     expect(decodeName(encoded), name);

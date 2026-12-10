@@ -56,7 +56,7 @@ class Incoming {
 
 /// What the app needs from the system it runs on.
 abstract class Shell {
-  /// The system's own name for this device, e.g. "Eugene's MacBook Pro".
+  /// The system's own name for this device, e.g. "Jordan's MacBook Pro".
   Future<String> deviceName();
 
   /// Shows the folder chooser, starting at [current]; `null` when cancelled.

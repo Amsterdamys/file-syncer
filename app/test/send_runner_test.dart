@@ -467,10 +467,10 @@ void main() {
   });
 
   test('status lines and results carry the device\'s name', () async {
-    const pc = SavedDevice(id: 'pc2', name: "Eugene's PC");
+    const pc = SavedDevice(id: 'pc2', name: "Jordan's PC");
     final result = await run(FakeNet(), ['a.pdf'], to: pc);
-    expect(statuses, ["Looking for Eugene's PC…"]);
-    expect(result.message(en), startsWith("Eugene's PC wasn’t found."));
+    expect(statuses, ["Looking for Jordan's PC…"]);
+    expect(result.message(en), startsWith("Jordan's PC wasn’t found."));
   });
 
   group('how far a send is', () {

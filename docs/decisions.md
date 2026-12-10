@@ -954,4 +954,9 @@ What the design protects against, stated plainly:
 - **Owner's rule (2026-11-30): the project is public on GitHub under the
   MIT licence,** and commits carry GitHub's private "noreply" address, not
   a personal one. The history was rewritten once, before the first push,
-  to make that so.
+  to make that so. On 2026-12-10 the sample device name in the tests and
+  in the first designs, which stood too near a real device's name, was
+  replaced by a made-up one ("Jordan's MacBook Pro") at the owner's
+  word. The commits before that still hold the old one: the history was
+  not rewritten a second time, because the published versions hang on
+  their tags.

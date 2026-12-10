@@ -19,7 +19,7 @@ import 'package:screensync_protocol/protocol.dart';
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements Shell {
   /// What the system calls this device.
-  String systemName = "Eugene's MacBook Pro";
+  String systemName = "Jordan's MacBook Pro";
 
   @override
   Future<String> deviceName() async => systemName;
@@ -384,7 +384,7 @@ class FakeApp extends AppController {
 
   Settings current = const Settings(
     id: 'mac1',
-    name: "Eugene's MacBook Pro",
+    name: "Jordan's MacBook Pro",
     folder: '/Users/me/Documents/phone-screenshots',
     code: '483920',
   );
