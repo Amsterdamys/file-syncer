@@ -1124,11 +1124,16 @@ branch `whats-new`. **Not published.** The next version (1.5.0) is to
 bring it; its own lines are not written into `tool/whats_new.json` yet
 (the file has those of 1.4.0, which no app will ever show: they are
 there as the example and because a test wants lines for the version in
-the pubspec). The line proposed to the owner for 1.5.0, in the three
-languages, and not objected to: "The question about a new version now
-lists what is new in it" / "Вопрос о новой версии теперь показывает,
-что в ней нового" / "Pitanje o novoj verziji sada pokazuje šta je u
-njoj novo".
+the pubspec). The lines proposed to the owner for 1.5.0, in the three
+languages (the first on 2026-12-09, not objected to; the second on
+2026-12-10, with the looking every two hours):
+
+- "The question about a new version now lists what is new in it" /
+  "Вопрос о новой версии теперь показывает, что в ней нового" /
+  "Pitanje o novoj verziji sada pokazuje šta je u njoj novo"
+- "The app looks for a new version every two hours, not once a day" /
+  "Приложение ищет новую версию каждые два часа, а не раз в день" /
+  "Aplikacija traži novu verziju na svaka dva sata, a ne jednom dnevno"
 
 **A test version (1.4.9, build 5) is on the owner's laptop and Mac
 since 2026-12-09,** at their word ("Do it"), so that these devices show
@@ -1149,6 +1154,15 @@ old pop-up, so it will offer 1.5.0 without a list. The file for it is
 built (signed like the published one, version 1.4.9, build 5) and lies
 outside the repository; if it is gone, build it again
 (`docs/releasing.md`, "A test version on the owner's devices").
+
+**On 2026-12-10 the test version was built again,** under the same
+number, with the looking every two hours in it, and put on the Mac and
+on the HONOR (both say 1.4.9, build 5, run and receive). **The laptop
+was switched off** and keeps the test version of the day before: the
+list, but the old looking once a day. That is enough for it to show the
+question with the list when 1.5.0 is out, within a day of it. For the
+release itself the laptop must be on anyway (`docs/lessons.md`, "No
+release without the Windows PC").
 
 **The looking every two hours** (the owner's rule of 2026-12-10,
 `docs/decisions.md`) was built the next day on the same branch and
