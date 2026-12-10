@@ -1,8 +1,102 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-07. Remove an entry when it is done or checked; add one when you
+2026-12-10. Remove an entry when it is done or checked; add one when you
 leave something behind.
+
+## Sending to several devices: built on a branch, not installed, not published
+
+Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
+merged), which also holds the two changes that wait for the same
+version: the link "Update to the latest" (below, "Known imperfections")
+and the made-up sample name in the tests. Meant to go out as 1.6.0. The
+version in `app/pubspec.yaml` is still 1.5.0+6, and `tool/whats_new.json`
+has no lines for 1.6.0 yet: the owner sees those before they are
+published. What it is: `docs/decisions.md`, "Sending and receiving"
+(the owner's rules of 2026-12-10); how it works: `docs/how-it-works.md`,
+"A send to several devices".
+
+**Seen in the Android emulator** (Android 15; a release build of the
+branch numbered 1.5.9, installed new, with the sample code; the other
+devices were two copies of the `receiver` package on the Mac, announced
+as "MacBook Pro" and "Windows laptop": `docs/lessons.md`, "Try the phone
+app without the real phone"):
+
+- **The list.** Both devices unticked at first (two were found, so
+  none was chosen by itself); **Select all** ticked both; **Done** put
+  "MacBook Pro, Windows laptop" on the card. With one of the two
+  stopped, the list showed it ticked with "not found".
+- **A text, one device started late.** The box said "To MacBook Pro
+  and Windows laptop". The first device had the text at once; the
+  status went "Looking for Windows laptop… Device 2 of 2." and then
+  "Sent to MacBook Pro. Waiting for Windows laptop. Open File Syncer
+  there." with "about 10 min left" and **Cancel**. The second device
+  was started, had the text within about 18 seconds, and the status
+  said "Text sent to MacBook Pro and Windows laptop."
+- **A file of 300 MB, one device started late.** The list said "To
+  MacBook Pro and Windows laptop". The popup showed "To 2 devices", the
+  row of the first device with "Now", the bar and the line of the
+  transfer, the second with "Waits its turn", and "Going to MacBook Pro
+  now" above the file. **Close** put it away; when the second device
+  was started the popup came back by itself and the file went there.
+  The file that arrived was compared with the one sent: the same.
+- **One device failing leaves the other alone.** In that run the
+  connection to the first device broke at about 15% (the emulator's
+  network sign had changed to mobile data a moment before, and the
+  transfer ran at about 3 MB a second until then): its row said "The
+  connection was lost" in red, the second device was waited for and
+  then got the file, and the end was "Sent 1 to Windows laptop. MacBook
+  Pro: Sent 0 of 1. The connection was lost.", in red, with only
+  **Close**.
+- **Both there.** The same file again with both devices running: one
+  after the other, "Sent 1 to MacBook Pro and Windows laptop.", a tick
+  beside the file, and the popup closed by itself. Both files were
+  compared with the one sent; the second device kept its first copy
+  and saved this one as `name (2)`.
+
+**Seen as painted pictures** (`docs/lessons.md`, "Look at a screen
+without a device"), in English, Russian and Serbian, for a phone and
+for a computer's window: the card with three names and with six (it
+ends in "+ 1"), the list, the popup before sending, while it sends,
+while a device is waited for, and over with a device that missed it.
+
+**Not seen by anyone:**
+
+- **Any real device.** Not the owner's phones, Mac, laptop or iPad.
+  The Mac and Windows window were seen only painted; the iPhone and
+  iPad app not at all (it shares the phone's screens).
+- **More than two devices in one real send,** a device that declines
+  or is busy in a real send, **Stop sending** and **Cancel** in a real
+  send to several (all of these only in tests).
+- **A real device that sleeps and wakes** as the one that is waited
+  for. The late device here was a program started late.
+- **The settings of a version from before, read by this one, on a
+  device.** In tests only: a file with the one `target` is read as
+  that one device. The owner's devices will do exactly this when the
+  test version is installed over 1.5.0 or 1.4.9.
+- **An older version put back over this one.** The file keeps `target`
+  for it; nobody tried.
+
+**Known and left so:**
+
+- **On a phone, Select all is a button under Done,** not a link beside
+  the heading as in the mockup the owner saw (the real sheet has its
+  cross there). The owner has not seen this placement.
+- **Changing from one device to another is three taps** (untick, tick,
+  **Done**) where it was one.
+- **Of a single device, nothing is said on the status line before the
+  whole send is over.** A device that declined while another is waited
+  for shows in the popup's rows; a text has no popup, so there it is
+  heard only at the end, up to ten minutes later.
+- **The line at the end can be long** with several devices that each
+  ended their own way; it wraps. In Russian the part about those that
+  have it reads "Отправлено на Pixel 8: 3." before the other
+  sentences, which is the wording a send to one device has.
+- **A device named like a word of the status line** ("1") gets "Device
+  2 of 3." where "To 1, device 2 of 3." was meant: whether the line
+  names the device is told by looking for its name in it.
+- **The waiting line joins several devices with commas** ("Waiting for
+  iPad, PC."), as before; the new lines say "iPad and PC".
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 

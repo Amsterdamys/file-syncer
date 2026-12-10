@@ -20,6 +20,8 @@ was tried only in Apple's simulator so far;
   in the other device's folder. Both devices show each file on its way.
 - **Send text**: type or paste a text (a link, a note); the other device
   shows it with **Copy** and **Save as file**.
+- **To one device or to several**: tick the devices under **Send to**,
+  and each of them gets what you send, one after another.
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
@@ -320,9 +322,26 @@ People who want to send to each other use the same code.
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
   the Mac, behind the gear on the phone.
-- **Send to.** The list shows the devices found on the network right now.
-  The one you pick is remembered. With nothing picked and exactly one device
-  around, that one is picked for you.
+- **Send to.** The list shows the devices found on the network right now,
+  each with a tick box. Tick one or several (**Select all** ticks every
+  one that is listed) and tap **Done**; leaving the list any other way
+  changes nothing. Your choice is remembered. A ticked device that is not
+  around right now stays in the list, marked "not found", so that you can
+  untick it. Before your first choice, when exactly one device is around,
+  that one is picked for you.
+- **Several devices.** (From version 1.6.0.) With several devices ticked,
+  **Send file** and **Send text** send to each of them, one device after
+  another; the devices that are around go first. A device that is asleep
+  is waited for (see below) while the others get theirs, and what one
+  device does (declines, is busy, loses the connection) changes nothing
+  for the others. The popup of such a send has a row for each device
+  with how it stands ("Sent", "Now" with a bar, "Waits its turn",
+  "Waiting · about 9 min left", "Not found"), and under them the files
+  for the device that is being sent to. **Stop sending**, and **Cancel**
+  on the status line, stop everything of that send that is not over;
+  what a device already has stays there. At the end one line says who
+  got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t found." The
+  receiving devices need nothing new: any version receives it.
 - **Send file.** Nothing is sent when you pick files. A popup lists them
   with their sizes: the cross beside a file takes it out, **Cancel**
   drops the list, **Send** sends it. The same popup then shows the send:
@@ -387,7 +406,9 @@ People who want to send to each other use the same code.
   **Close**. Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Send text** box the
   next time you open it. While a text waits for its device the box is
-  empty, for the next one.
+  empty, for the next one. A text sent to several devices is back in the
+  box unless every one of them got it; sending it again sends it to all
+  of them, so a device that had it gets it a second time.
 - **Languages.** English, Russian and Serbian (Latin script). The app
   follows the system's language; **Language** in the settings sets another
   one.
@@ -513,6 +534,7 @@ something needs attention.
 |---|---|
 | `Waiting for X. Open File Syncer there.` and under it `about 9 min left` or `2 sends · about 9 min left` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile. **Cancel** beside the line gives up everything that waits. A line in red under it is something else that did not go in the meantime. |
 | `Waiting for X. A VPN is on and may be in the way.` | The same, with a VPN on this device that may be hiding X. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
+| `Sent to X. Waiting for Y. Open File Syncer there.` | You sent to several devices: X has it, Y didn't answer and is waited for as above. |
 | `X is busy. Waiting until it is free.` | X is receiving from another device, or is asking its user about one. The send goes when X is free. |
 | `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | X didn't answer for 10 minutes; nothing was sent to it. The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X now has another code. |
 | `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tap it and pick a device. |
@@ -523,6 +545,8 @@ something needs attention.
 | `X is busy. Try again in a moment.` | The 10 minutes are over, and X was still busy when it was last tried: receiving from another device, or asking its user about one. |
 | `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
 | `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. A tap on the line opens the popup that shows each file. |
+| `Sending 1 of 2… To X, device 2 of 3.` | A send to several devices: X is the one being sent to now, the second of the three to be dealt with. |
+| `Sent 3 to X and Y. Z wasn’t found.` / `Text sent to X. Stopped for Y.` | How a send to several devices ended: who has it, then every device that does not, with why. |
 | `Starts when the transfer under way is over.` (in the popup of a send) | Another send is travelling. This one goes right after it, by itself. |
 | `Saved 1 of 3.` (in red, in the popup of an arrival) | The transfer was stopped, or broke off: one file is in the folder, the others say `Not received`. Ask for them again. |
 | `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
@@ -595,6 +619,9 @@ A device that isn't updated yet is not found by the updated ones.
 - **No sending over the internet** or between different networks.
 - **No resuming.** A file whose transfer broke off or was cancelled is
   sent again from its start, and only when you send it again.
+- **Not to several devices at the same moment.** They get it one after
+  another. And there is no sending again to only the devices that missed
+  it: untick the others, or send to all again.
 - **What waits for a device is not kept** when File Syncer is quit on
   the device that sends.
 - **No check for free space** before a file is received.

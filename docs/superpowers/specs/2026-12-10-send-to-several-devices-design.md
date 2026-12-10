@@ -1,9 +1,13 @@
 # Sending to several devices: design
 
 Written on 2026-12-10 from a conversation with the owner, with mockups
-they looked at in the browser. **Not approved yet, nothing built.** What
+they looked at in the browser. **Approved by the owner the same day
+("yes, implement it") and built on the branch `send-to-several`.** What
 the owner said or chose is marked **owner**; everything else is the
-builder's call and can be changed.
+builder's call and can be changed. Where the building went another way
+than this text, `docs/decisions.md` ("sending to several devices") says
+so: Select all on a phone, and what is said of a single device before
+the whole send is over.
 
 ## Why
 

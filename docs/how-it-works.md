@@ -33,7 +33,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which is chosen, the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet, the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `choices`, `chooseDevices`), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
@@ -287,9 +287,17 @@ What this protects against, and what not, is in `docs/decisions.md` under
     that answered when asked keeps that address, whatever is announced
     for it afterwards: an announcement may name an address that cannot
     be reached, the one that answered can.
-- A search lasts 3 seconds. With nothing chosen and exactly one device
-  found, that one is chosen.
-- The chosen device is saved with the address where it last answered. A
+- A search lasts 3 seconds. Before the first choice, exactly one device
+  that is found is chosen by itself. Once devices were chosen
+  (`targetsChosen` in the settings), also when every one of them was
+  unticked again, nothing is chosen by itself.
+- Several devices can be chosen: the **Send to** list (`DeviceList`) has
+  a tick box in each row, **Select all**, and **Done**. Its rows are
+  `SendController.choices`: what the search found, then each chosen
+  device it did not find, which says so. The ticks are kept in the list
+  and reach the settings only with **Done** (`chooseDevices`), in the
+  order of the rows.
+- Each chosen device is saved with the address where it last answered. A
   send first looks for the announcement and, failing that, tries the last
   address. An answer always says who is answering, so a stranger at an old
   address is noticed.
@@ -301,8 +309,8 @@ What this protects against, and what not, is in `docs/decisions.md` under
   that reaches the device. A device that sleeps is reached only at that
   address, so it has to be the one the device has now.
 - A send that waits takes the address its device is saved at, at every
-  try (`_whereNow`), as long as that device is still the chosen one: a
-  search or a new choice made meanwhile lets it go.
+  try (`_whereNow`), as long as that device is still one of the chosen:
+  a search or a new choice made meanwhile lets it go.
 
 ## A send, on the wire
 
@@ -441,6 +449,50 @@ new travels, and `SendRunner` does not know about it.
 - The device is kept awake from the first send that enters the queue to
   the last that leaves it.
 
+### A send to several devices
+
+Also only on the sending device: on the wire it is one send of today
+for each device, so every published version receives it.
+
+- **Send** (`_enqueue`) makes one send for each chosen device, each with
+  its own rows of files, and ties them into a group (`_Group`). A send
+  to one device is a group of one, and behaves as it always did.
+- They enter the queue with **the devices the last search found first**,
+  in the order of the list, then the others. The loop that tries sends
+  is unchanged: it takes a device for away only after a try for it has
+  failed, so a device that sleeps and stood first would hold the others
+  back while it is looked for.
+- A device that is off is waited for like any other send that waits;
+  the others get theirs meanwhile. What one device does (declines, is
+  busy, loses the connection, is not found) ends its own send only.
+- The group is over when its last send is. Only then is there a last
+  line (`_lastSent`), from `_Group.message`: who has it ("Sent 2 to
+  Pixel 8 and iPad."), then each device that ended its own way with the
+  sentence a send to one device has (with the device's name in front
+  when that sentence does not name it), then those that were not found
+  ("iPad wasn't found.", with one sentence about a VPN when one was
+  on), then those it was stopped for. Stopped before anything went
+  anywhere, it says what one stopped send says.
+- While part of a group waits, `Waiting.have` names the devices that
+  have it already and the waiting line begins with them: "Sent to
+  Pixel 8. Waiting for iPad. Open File Syncer there." A text has no
+  popup, so this line is the one place that says so. `Waiting.count`
+  counts groups: two devices of one send that are waited for are one
+  send that waits.
+- `sending` names the device and which of how many it is ("Sending 1 of
+  2… To iPad, device 2 of 3."): the count is of the devices dealt with
+  so far, not the device's place in the list.
+- `cancel()` (Cancel on the status line while a send is in front) and
+  `stopShown()` (Stop sending in the popup) end every send of the group
+  that is not over (`_stop`). `cancelWaiting()` ends what waits, of
+  every group, and leaves the send in front alone, as before.
+- The copies made only for sending, and the file a text travels as, are
+  deleted when the group is over. A text is back in the box unless
+  every device got it.
+- A send keeps the devices that were chosen when it was made (for
+  **Send file**, when the list of files was made), whatever is chosen
+  afterwards.
+
 ### The popups
 
 The popup of a send and the popup of an arrival are drawn from the two
@@ -456,6 +508,17 @@ controllers and keep nothing themselves (`popups.dart`).
   `closeShown` puts it away, `stopShown` stops that send, `showCurrent`
   (a tap on the status line) shows the send in front or the oldest that
   waits.
+- For a send to several devices `shown` is the group as one
+  (`_viewOfSeveral`): a `DeviceView` for each device (waiting its turn,
+  waited for with the time left, being sent to with how far, sent, or
+  how it ended in a few words), the name of the device that is being
+  sent to (`current`), and the files of that device. While no device is
+  being sent to, and once it is over with something missing, the files
+  are a plain list: which file missed which device is not kept apart,
+  the device's row says "2 of 3 sent" with the reason. The phase is
+  under way while one of its sends is in front, waiting while all that
+  are left wait, over when all are. `SendPopup` draws the devices as
+  `DeviceRow`s above the files.
 - The popup comes back by itself in one case: a send that waited for a
   device that did not answer, or was busy, has reached it (`waited` on
   the send, set for every send of a device whose try ended that way).
@@ -463,7 +526,8 @@ controllers and keep nothing themselves (`popups.dart`).
   a list or the popup of a send that did not go it waits its turn
   (`_wanting`, in order) until that one is closed.
 - A send that went well closes its popup after `closeAfter` (2 s). One
-  that did not stays until `closeShown`.
+  that did not stays until `closeShown`. A send to several devices went
+  well when every device got everything.
 - `AppController.arrival` is the same for the receiving side: made when
   the first file of the request that was last decided about starts to
   arrive, with the rows from the request's list, or a row for each file
@@ -679,7 +743,11 @@ The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`,
 `autoUpdate`, `updateCheckedAt` (when the app last asked for the newest
 version and got an answer), and
-`target` (the chosen device with its last `address`). A value that is
+`targets` (the chosen devices, each with its last `address`, in the
+order they were ticked in; an empty list says that every device was
+unticked) and `target` (the first of them once more, which is what a
+version before 1.6.0 reads; such a version writes only `target`, and a
+file without `targets` is read as that one device). A value that is
 missing takes its first value: `showOnReceive` is off on a Mac and a phone
 and on on a Windows PC (`windowsStore` in `computer.dart`), which has no
 notifications. Uninstalling the phone

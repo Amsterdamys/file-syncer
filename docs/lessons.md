@@ -680,6 +680,23 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   for it pumps a wider window and says why. A row whose two sides
   should end at its edges is built as `DeskRow` is: both sides
   `Flexible`, the row `spaceBetween`.
+- **A note at the end of a row needs a way down.** A row of a name and
+  a short note beside it ("not found") overflowed with the system's
+  text twice as large, because the note was a plain `Text` in a `Row`
+  and takes what its words need. The two are now in a `Wrap` inside
+  `Expanded`, `spaceBetween`: the note stands at the end of the name's
+  line, and under the name when they don't fit side by side. The tests
+  at double text size found it; they open every sheet, so a new row
+  type is covered only if such a row is in the sheet when they run.
+- **A search lists devices by name,** not in the order they answered
+  (`collect` in `finder.dart`). A test that expects "the order of the
+  list" expects the alphabet: three test devices named Mac, PC and iPad
+  come out as iPad, Mac, PC.
+- **A test that only waits for "something waits" can look too early.**
+  `SendController.waiting` counts every send that is queued and not in
+  front, also one whose turn simply has not come. A test of a send to
+  several devices waits for "nothing in front" (`!send.running`) as
+  well, or it reads the state between two devices.
 - **The Mac window has overflowed five times,** each time a row was added
   or a language got longer. The settings now scroll above the status line,
   buttons are `Flexible`, and long button labels shrink to one line. When
@@ -1011,8 +1028,21 @@ the Mac (not only the loopback: the emulator comes in over the Mac's
 Wi-Fi address), announced with `dns-sd -R` under the sample code. The
 app then lists it. In Android's file chooser a long press takes the
 first file (`adb shell input swipe X Y X Y 900`), a tap each further
-one, **Select** ends it. Find the places to tap in a screenshot: a tap
-on a button found by its description did not always land.
+one, **Select** ends it (one file alone: a tap on it). Find the places
+to tap in a screenshot: a tap on a button found by its description did
+not always land.
+
+Several devices are played the same way, each copy with an id, a name
+and a port of its own (2026-12-10: two of them, to try a send to
+several devices). Let the program that plays the device start `dns-sd`
+itself with the value for the code, so that this value is never on a
+command line or in a log; stop the announcement with the program. A
+device that is "off" is the program not running: start it late to see
+what waited go. **The emulator's network can break a long transfer by
+itself:** in one run its sign changed from Wi-Fi to mobile data, a
+transfer crawled at about 3 MB a second and then ended as a lost
+connection; the next one ran at full speed. Try again before looking
+for the fault in the app.
 
 Background checks that were run: app on screen; Home pressed; swiped away
 from recents; never opened after an update; after a reboot; forced Doze

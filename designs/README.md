@@ -168,6 +168,23 @@ owner approved it from sketches in words, not from a picture; real
 screens of 2026-12-03 from the iPhone simulator and a Mac window were
 shown to the owner with the report, and are not in this folder.
 
+**Sending to several devices (added in the app on 2026-12-10, after this
+design).** The owner chose it from mockups in the browser; the design
+with what they chose is
+`docs/superpowers/specs/2026-12-10-send-to-several-devices-design.md`.
+
+| | |
+|---|---|
+| ![](redesign/screens/app-several-list-phone.png) | **The Send to list** has a tick box in each row, **Done** and **Select all** (on a computer a link at the lower left). A tap ticks or unticks; nothing is chosen before **Done**. A chosen device that is not found now is listed with "not found". The dark card names every chosen device in smaller letters; when they do not fit, as many as fit and "+ 2". *The app on Android 15 in the emulator, with two play devices.* |
+| ![](redesign/screens/app-several-popup-phone.png) | **The popup of a send to several devices.** Small line "To 2 devices", headline, the bold line, then a row for each device: its name, and at the end how it stands ("Sent" in green, "Now" in the accent colour with the bar and the line of a transfer under it, "Waits its turn", "Waiting · about 9 min left", or how it ended, in the colour of a problem). Under a small label ("Going to MacBook Pro now") the rows of the files, as in the popup of one send. *The same emulator.* |
+| ![](redesign/screens/app-several-over-phone.png) | **Over, with a device that missed it.** One line says who has it and who does not; the device that missed it says why in its row; the files are a plain list, because which file missed which device is not shown. *The same emulator: the connection to the first play device broke.* |
+| ![](redesign/screens/app-several-list-computer.png) ![](redesign/screens/app-several-popup-computer.png) | **The same on a computer.** *Painted by the app's own drawing code on the build Mac, not pictures of a window: the window's own parts around them are missing.* |
+
+The list before sending, and the box a text is typed into, say "To
+MacBook Pro, Windows laptop and iPad". The editable preview and its other
+exported screens (`phone-02-choose-device`, `mac-state-devices`) still
+show the list as it was, with one device and a check.
+
 **Sending a text**
 
 1. Choose **Send text**, type or paste, then send.

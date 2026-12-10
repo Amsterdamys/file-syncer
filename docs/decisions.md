@@ -372,6 +372,61 @@ this page disagree, this page is newer.
     one, and one of them ended with the other's content while being
     reported as sent (found by the independent review, the one defect
     of this feature that could lose data).
+- **Owner's rules (2026-12-10): sending to several devices.** "Let's
+  say I have five devices in my circle, and I want to send something to
+  them all, or just a few of them." The design, with the mockups the
+  owner looked at, is
+  `docs/superpowers/specs/2026-12-10-send-to-several-devices-design.md`.
+  What the owner chose, each time out of two or three that were shown:
+  - **Several devices are ticked in the Send to list, and the choice is
+    remembered,** as the one device was (not: chosen anew for each
+    send).
+  - **A ticked device that is off is waited for, as before** (not: only
+    the devices that are there right now).
+  - **The dark card shows all the names, in smaller letters** (not
+    "Pixel 8 + 2", not "3 devices"). When they do not fit: as many as
+    fit, then "+ N".
+  - **One popup for the whole send, and Stop sending stops everything
+    that is left** (not: the old popup once for each device).
+
+  Builder's calls:
+  - **One device after another, never two at the same moment.** They
+    share one Wi-Fi, so it would hardly be faster, and the progress
+    would be harder to read.
+  - **The devices the last search found go first.** A device that
+    sleeps and stood first would hold the others back while it is
+    looked for.
+  - **Ticks apply with Done.** Leaving the list any other way keeps the
+    choice. The price: changing from one device to another is now three
+    taps (untick, tick, Done) where it was one.
+  - **Who unticks every device is left with none.** The app chooses a
+    device by itself (the only one it finds) only before the first
+    choice was ever made.
+  - **Cancel on the status line stops the whole send too,** as Stop
+    sending does. Left as it was, the next device would start right
+    after the one that was stopped.
+  - **Nothing is said of a single device before the whole send is
+    over,** except in the popup's rows: while part of it waits the
+    status says who has it and who is waited for, and a device that
+    declined or was busy meanwhile is named at the end. A text has no
+    popup, so there it is heard only then.
+  - **A text that did not reach every chosen device is back in the
+    box.** Sending it again sends it to all of them, so a device that
+    had it gets it twice. The other way costs the typing.
+  - **Which file missed which device is not shown.** A device that got
+    only some says "2 of 3 sent" with the reason in its row; the files
+    go in their order, so it is the last ones that are missing.
+  - **No "all my devices" that stands.** A device knows only the
+    devices it finds. **Select all** is a tick on each row that is
+    listed at that moment.
+  - **On a phone, Select all is a button under Done,** where the sheets
+    have their second button; the mockup had it as a link beside the
+    heading, where the real sheet has its cross.
+  - **Nothing new travels.** A send to three devices is three sends of
+    before, so every published version receives it and nobody has to
+    update together (rule 5 is not touched). The settings file keeps
+    the first chosen device under the old name as well, so that an
+    older version put back over a newer one still has its device.
 - **Builder's call (2026-12-02): the Mac is kept awake while files
   travel,** with the system's own `caffeinate`, tied to the app so that
   it ends with it. It stops the Mac from sleeping because nobody touches
