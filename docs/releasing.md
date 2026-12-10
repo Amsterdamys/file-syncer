@@ -3,7 +3,8 @@
 How the ready-made apps get to people, and what must never change once
 people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
 (1.1.0), twice on 2026-12-07 (1.2.0, then 1.3.0, the first whose
-apps update themselves) and on 2026-12-09 (1.4.0).
+apps update themselves), on 2026-12-09 (1.4.0) and on 2026-12-10
+(1.5.0, the first with lines of what is new).
 
 ## What is published
 
@@ -105,8 +106,8 @@ The owner keeps a copy of the three key files somewhere safe.
    **Write what is new** in the version into `tool/whats_new.json`,
    under its number: at most five lines of at most 120 signs, in each
    language of the app (`en`, `ru`, `sr`). The installed apps show them
-   in the question "Update File Syncer?" (the apps from the version
-   after 1.4.0 on). Say what a user gets, the most important first, as
+   in the question "Update File Syncer?" (the apps from 1.5.0 on). Say
+   what a user gets, the most important first, as
    the README says it; no full stop at the end. **Show the lines to the
    owner before publishing** (their rule of 2026-12-09). A test fails
    while the version in the pubspec has no lines.
@@ -161,9 +162,10 @@ The owner keeps a copy of the three key files somewhere safe.
      the owner's devices on the version before (or on the test version,
      below) until the release is out, and watch it find the release,
      fetch it and install it: done so for 1.3.0 on the laptop, minutes
-     after publishing, and for 1.4.0 with the published 1.3.0 in the
-     Android emulator (`docs/lessons.md`, "Watch a real update on
-     Android without a phone"). If the updater's own code was changed,
+     after publishing, and for 1.4.0 and 1.5.0 with the published
+     version before in the Android emulator (`docs/lessons.md`, "Watch
+     a real update on Android without a phone"). If the updater's own
+     code was changed,
      try it before publishing too (`docs/lessons.md`, "Try the updater
      without publishing").
 
@@ -189,7 +191,11 @@ The owner keeps a copy of the three key files somewhere safe.
    `releases/latest/download/update.json` is the file from `dist/`. Then
    open an installed app of the version before: it should offer the new
    one (**Update to the latest** in its settings asks at once). From
-   this moment every installed app does, within a day. The app's own
+   this moment every installed app does: one from 1.5.0 on within about
+   two hours of running, an older one within a day. In the first
+   minutes the answer can still be the version before: ask again
+   (`docs/lessons.md`, "Right after publishing, "latest" can still be
+   the version before"). The app's own
    code can be asked from the Mac as well: a throwaway script in
    `app/tool/` that calls `UpdateSource().latest()` and, for each file,
    `download(...)` says what an installed app would get (it takes a
@@ -212,9 +218,11 @@ are the first to update themselves from GitHub. Done so on 2026-12-07
 for 1.3.0 (test version 1.2.9, build 3; the release was 1.3.0+4) and
 for 1.4.0 (test version 1.3.9, build 4, on the two phones only: that
 version changed nothing on the other systems; the release was 1.4.0+5).
-For 1.5.0 the test version is 1.4.9, build 5: the same number as the
-published 1.4.0, which is allowed (a file installs over one with the
-same number), and below the release's 6.
+For 1.5.0 the test version was 1.4.9, build 5, on the laptop, the Mac
+and one phone: the same number as the published 1.4.0, which is
+allowed (a file installs over one with the same number), and below the
+release's 6. It was built twice under that number, the second time with
+more code; that is allowed too.
 
 Nothing is changed in the code or the pubspec for it; the version is
 given to the build:
@@ -233,8 +241,14 @@ tool/release_key_check.sh                       # and app/android/key.properties
   test's**, or the test version never takes the release for newer.
 - These are builds with the real keys and the real address: unlike a
   try-out build they may stay on the devices. They are not published.
-- Until the release is out, **Update to the latest** says "Can't check
-  right now" on them: GitHub has no `update.json` yet.
+- Until the release is out, **Update to the latest** finds nothing
+  newer on them. (Before 1.3.0 was out it said "Can't check right
+  now": GitHub had no `update.json` yet.)
+- **On the laptop the release check installs the release over the test
+  version.** Keep the test installer aside and put the test version
+  back after the check, or the laptop no longer finds the release by
+  itself (`docs/lessons.md`, "The laptop's test version and the release
+  check get in each other's way").
 
 ## What the people who download see
 

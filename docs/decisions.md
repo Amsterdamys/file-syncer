@@ -807,6 +807,13 @@ What the design protects against, stated plainly:
     like any download, not through GitHub's rate-limited interface.
     The README's words about what the app uses the internet for say
     "every two hours" now.
+  - *Published the same day as version 1.5.0,* with the list of what
+    is new, at the owner's word ("its on, publish it"). Unlike the
+    versions before, the owner could not try the two new things on
+    their devices first: a test version finds nothing newer to offer,
+    so it has no question to show. They had the test version on three
+    devices, pictures of the list, and the account of what the emulator
+    showed of the two hours.
 - **The check of the built-in key in the release scripts never worked
   until 2026-12-07.** `dart format` had put the key's value on a line
   of its own in `token.dart`; the scripts looked for it on the line of

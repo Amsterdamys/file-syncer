@@ -338,7 +338,10 @@ day, with the updates from inside the app; what was checked of its
 files is under "Updates from inside the app" below. Version 1.4.0
 followed on 2026-12-09, with **Copy** on a text's notification; what
 was checked of its files is under "Copy on a text's notification"
-below.
+below. Version 1.5.0 followed on 2026-12-10, with the list of what is
+new in the update question and the looking every two hours; the branch
+`whats-new` became `main` with it, and what was checked of its files is
+under "What is new, in the update question" below.
 
 Told by the owner, of 1.3.0, not seen by the builder:
 
@@ -433,6 +436,11 @@ Not seen by anyone:
   phones a test version that calls itself 1.3.9 (the code of 1.4.0),
   the Mac the published 1.3.0 from a download: "Copy on a text's
   notification" below.
+- **Since 2026-12-10** the laptop, the Mac and the HONOR have a test
+  version that calls itself 1.4.9 (the code of 1.5.0) and will offer
+  the published 1.5.0 themselves; the Xiaomi has what it had (the test
+  version 1.3.9 or the published 1.4.0): "What is new, in the update
+  question" below.
 
 Left for the owner:
 
@@ -980,10 +988,16 @@ anything and closed the app. Afterwards the app was 1.4.0 (build 5),
 ran again without being opened, and its settings showed "Version
 1.4.0" and the code.
 
+**The third, on Android again** (2026-12-10, minutes after 1.5.0 was
+published): the published 1.4.0 in the emulator took 1.5.0 the same
+way, from the first release whose `update.json` has lines of what is
+new: "The release of 1.5.0" below.
+
 **Not seen yet from the real GitHub:** a real Android phone, and the
 Mac's **Download**. The owner's two phones have the test version 1.3.9
 and the Mac the published 1.3.0, so all three will offer 1.4.0; what
-they showed is the owner's to say.
+they showed is the owner's to say. Since 2026-12-10 the laptop, the Mac
+and the HONOR have the test version 1.4.9 and will offer 1.5.0.
 
 Seen of the files of 1.3.0 before they were published:
 
@@ -1116,17 +1130,19 @@ Imperfect, and left so:
 - **A new phone with an old download** sees the pop-up over the very
   first screen, before it has a code.
 
-## What is new, in the update question: built, a test version on the owner's laptop, Mac and one phone
+## What is new, in the update question, and the looking every two hours: published in 1.5.0, no list seen on a real device yet
 
 Built on 2026-12-09 at the owner's wish (`docs/decisions.md`, "Owner's
 rule (2026-12-09): the update question says what is new"), on the
-branch `whats-new`. **Not published.** The next version (1.5.0) is to
-bring it; its own lines are not written into `tool/whats_new.json` yet
-(the file has those of 1.4.0, which no app will ever show: they are
-there as the example and because a test wants lines for the version in
-the pubspec). The lines proposed to the owner for 1.5.0, in the three
-languages (the first on 2026-12-09, not objected to; the second on
-2026-12-10, with the looking every two hours):
+branch `whats-new`. **Published on 2026-12-10 as version 1.5.0**
+(build 6), at the owner's word ("its on, publish it"), together with
+the looking every two hours; the branch became `main` with it. What was
+checked of the files is under "The release of 1.5.0" below. The lines
+of 1.5.0 in `tool/whats_new.json` (those of 1.4.0 beside them were
+never shown by any app: no published app that was offered 1.4.0 knew
+of lines), as shown to the owner before, in the three languages (the
+first on 2026-12-09, the second on 2026-12-10; they did not object and
+said to publish):
 
 - "The question about a new version now lists what is new in it" /
   "Вопрос о новой версии теперь показывает, что в ней нового" /
@@ -1157,16 +1173,18 @@ outside the repository; if it is gone, build it again
 
 **On 2026-12-10 the test version was built again,** under the same
 number, with the looking every two hours in it, and put on the Mac and
-on the HONOR (both say 1.4.9, build 5, run and receive). **The laptop
-was switched off** and keeps the test version of the day before: the
-list, but the old looking once a day. That is enough for it to show the
-question with the list when 1.5.0 is out, within a day of it. For the
-release itself the laptop must be on anyway (`docs/lessons.md`, "No
-release without the Windows PC").
+on the HONOR (both say 1.4.9, build 5, run and receive). The laptop
+was switched off then. It got the rebuilt test version an hour later,
+when the owner had switched it on for the release: first the release's
+own installer was run over the app as the check, then the test version
+was put back, so that the laptop finds the release by itself
+(`docs/lessons.md`, "The laptop's test version and the release check
+get in each other's way"). Its program says 1.4.9+5, runs and listens,
+and its Dart code is that day's build.
 
 **The looking every two hours** (the owner's rule of 2026-12-10,
 `docs/decisions.md`) was built the next day on the same branch and
-goes out with it. **Seen, in the emulator (Android 15),** with a
+went out with it. **Seen, in the emulator (Android 15),** with a
 try-out build, a pretend server and the emulator's clock set ahead by
 hand; the server's log says when the app looked:
 
@@ -1185,12 +1203,69 @@ hand; the server's log says when the app looked:
 (tests only), **Update to the latest** counting as asked (tests only),
 and any of it on a real device.
 
-**What nobody can see before a release:** the list on a real device
-from the real GitHub. An app shows the lines of the version it is
-*offered*, so the first real list is seen when an app with 1.5.0 is
-offered the version after it. The owner cannot try it on their devices
-the usual way either (a test version finds nothing newer to offer):
-they were shown pictures instead.
+**What nobody could see before the release:** the list on a real
+device from the real GitHub. An app shows the lines of the version it
+is *offered*, so people see their first list when an app with 1.5.0 is
+offered the version after it. The owner could not try it on their
+devices the usual way either (a test version finds nothing newer to
+offer): they were shown pictures instead.
+
+**The owner's laptop, Mac and HONOR are the first real devices to show
+a list,** now that 1.5.0 is out: their test version has the code of
+1.5.0 and is offered 1.5.0 with its two lines. Each had looked shortly
+before the release (when it was installed and started), so each asks
+at its first look two hours after that: a phone when the app is opened,
+a computer when its window comes to the front or by its half-hourly
+timer. The owner was told when to expect it. **What the three showed
+is the owner's to say;** nobody has seen it yet. The Xiaomi has the old
+pop-up and is offered 1.5.0 without a list.
+
+### The release of 1.5.0
+
+**Seen of the files before they were published** (2026-12-10):
+
+- **Android:** version 1.5.0, build 6 (1.4.0 has 5), signed with the
+  same certificate as the file of 1.4.0, and the 16 KB alignment
+  passes. In the emulator (Android 15) it was installed over the
+  published 1.4.0 with the sample code and ran again by itself. A text
+  sent to it while another app was in front came as a notification
+  with **Copy**; the tap took the notification away and left the other
+  app in front. A file sent to it was saved in `Download/File Syncer`.
+- **Mac:** the image verifies; the app inside says 1.5.0, build 6, is
+  for both kinds of Mac, and its signature holds.
+- **Windows:** the installer was run without its windows in the
+  signed-in session, over the installed test version: the running copy
+  went, Windows' list of apps says 1.5.0, the three runtime files are
+  beside the program, and the app started again by itself, listening,
+  with its code. Its window says "Version 1.5.0" and "Ready to send and
+  receive".
+- **`update.json`:** the version, the two lines in each language and
+  the three sums agree with the files and with `SHA256SUMS.txt`. The
+  code of the published 1.4.0 (as under "Seen, with the code of the
+  published 1.4.0" below) reads the signed file as version 1.5.0,
+  build 6, with its three files, and the signature fits.
+
+**Seen after publishing:**
+
+- The six files behind the README's links are, byte for byte, the ones
+  that were built, and the three sums fit.
+- The app's own code (`UpdateSource`, in a throwaway script) was still
+  told "1.4.0, build 5" for about three minutes after the release was
+  made, then "1.5.0, build 6", and took the three files with the signed
+  sizes and sums (`docs/lessons.md`, "Right after publishing, "latest"
+  can still be the version before").
+- **A published 1.4.0 took the real release,** whose file has lines,
+  in the emulator (Android 15): **Update to the latest** in its
+  settings started at once ("Version 1.5.0 / Updating File Syncer",
+  the bar at "13% · 7.3 MB of 53.7 MB"), then Android's box about
+  unknown apps, **Settings**, **Allow from this source**, and back by
+  that page's own arrow: the app's settings again, with no question
+  from Android. **Update to the latest** once more: about half a minute
+  later Android had installed without asking and closed the app.
+  Afterwards the app was 1.5.0 (build 6), ran again without being
+  opened, its receiving service was up, and its settings showed
+  "Version 1.5.0". As a 1.4.0 it showed no list: it does not know of
+  lines.
 
 **Seen, in the emulator (Android 15),** with a try-out build of this
 code (1.4.0, a try-out key, a pretend server on the Mac:
@@ -1225,8 +1300,8 @@ files, and the signature fits. So the apps people have go on updating.
 - The update itself going through after a question with a list, on a
   device: a test does it against a server of its own, with a real
   signature.
-- A published 1.4.0 taking a real release whose file has lines. To be
-  watched when 1.5.0 is published, as 1.3.0 was watched taking 1.4.0.
+- A real Mac taking a release: **Download** on the question only opens
+  the download page; nobody has reported it.
 - A language the app gets later: such an app shows the English lines of
   a version that has none in its language. Tests only.
 

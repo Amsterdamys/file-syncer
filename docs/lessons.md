@@ -631,15 +631,37 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   emulator (there an uninstall is allowed) and type the sample code.
   After publishing, open the app's settings and tap **Update to the
   latest**: an app that has already looked that day does not ask again
-  by itself. Done so for 1.4.0. Keep the files of the version before
-  aside before the packaging scripts write over `dist/`: they are also
-  what the new file's certificate is compared with.
+  by itself. Done so for 1.4.0 and 1.5.0. After **Allow from this
+  source**, leave Android's page by its own arrow: both times the app's
+  settings came back without Android's question, and a second tap on
+  **Update to the latest** installed without one. Keep the files of the
+  version before aside before the packaging scripts write over `dist/`:
+  they are also what the new file's certificate is compared with.
 - **No release without the Windows PC.** `update.json` names all three
   files of a version, so a version cannot be published with the
   installer of the one before: an app that updated to it would still
   call itself the old version and be offered the update again, for
   ever. When the laptop is off, build and check the other two, and
   wait.
+- **Right after publishing, "latest" can still be the version before.**
+  For 1.5.0 the README's links gave the new files at once, while the
+  app's own code, asked from the same Mac seconds later, was still told
+  "1.4.0" four times in two minutes, and "1.5.0" three minutes after
+  the release was made. GitHub turns `releases/latest/download/…` into
+  the newest release's address, and not every answer does so at once.
+  Ask again for a few minutes before taking it for a fault. An app that
+  looked in those minutes finds the version at its next look.
+- **The laptop's test version and the release check get in each other's
+  way.** The Windows check of a release runs the new installer over the
+  installed app, and that is the test version which should find the
+  release by itself afterwards. Copy the test installer out of
+  `dist\try\` before packaging, run the check, then put the test
+  version back with the same silent install. Done so for 1.5.0.
+- **The date of `screensync.exe` does not say which build is
+  installed.** The program file is linked again only when the C++ or
+  the version changes; the Dart code is `data\app.so` beside it. A
+  test version built again under the same number keeps the old program
+  file and gets a new `app.so`: look at that file's date.
 
 ## Flutter and Dart
 
