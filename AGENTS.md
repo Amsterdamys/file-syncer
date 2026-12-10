@@ -61,7 +61,10 @@ reaches strangers with the next release: `docs/releasing.md`.
   once),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
-  check the Swift part by running the app).
+  check the Swift part by running the app), `wireless_debug_tile/` (a
+  small Android app of its own, not part of File Syncer: a quick
+  settings tile that switches the phone's wireless debugging, so that
+  builds go onto a phone without a cable).
 - `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
   maps **Send file**, **Send text** and receiving flows to the app and its native checks.
   `designs/screenshots/` holds captures of the earlier installed interface.
