@@ -1036,6 +1036,26 @@ void main() {
       },
     );
 
+    test('an arrival cut off by a new key ends as every arrival does: over, '
+        'with what was saved, not stopped here, and kept as the last', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(2, 3000, files: {'a.bin': 1000, 'b.bin': 2000}))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+      await eventually(() => c.arrival?.files[1].through == 500);
+      await c.startOver();
+      final arrival = c.arrival!;
+      expect((arrival.over, arrival.saved, arrival.ok), (true, 1, false));
+      expect(arrival.stopped, isFalse, reason: 'nobody stopped it here');
+      expect(arrival.ended, clock);
+      expect(c.canCancelReceiving, isFalse);
+      c.closeArrival();
+      expect((c.lastArrival!.over, c.lastArrival!.saved), (true, 1));
+      expect(c.lastArrival!.stopped, isFalse);
+    });
+
     test(
       'the last arrival stays after its page closed and opens again',
       () async {
