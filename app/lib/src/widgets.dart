@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -5,9 +8,10 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
+import 'joiner.dart';
 import 'l10n.dart';
 import 'parts.dart';
-import 'settings_parts.dart';
+import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer_parts.dart';
@@ -396,254 +400,722 @@ class _NameBoxState extends State<_NameBox> {
   }
 }
 
-/// One of the first screens, on a page of its own: a drawing, a heading,
-/// perhaps something to show ([middle]), a few words, and what to do.
-///
-/// On a phone the buttons stand at the bottom, or beside the words when it
-/// is held sideways; on a computer everything is in the middle.
-class IntroPage extends StatelessWidget {
-  const IntroPage({
-    super.key,
-    required this.title,
-    required this.text,
-    required this.actions,
-    this.art,
-    this.middle,
-  });
+// ----------------------------------------------- the first screens' parts
 
-  final Widget? art;
-  final String title;
-  final Widget? middle;
+/// A part of a phone's page, with the room the design leaves above and
+/// under it (`settings.css`).
+class _Spaced {
+  const _Spaced(this.child, {this.top = 0, this.bottom = 0});
+
+  final Widget child;
+  final double top;
+  final double bottom;
+}
+
+/// [parts] one under the other as a browser stands them: between two of
+/// them the larger of the room under the one and the room above the other.
+List<Widget> _stacked(List<_Spaced> parts) => [
+  for (final (i, part) in parts.indexed) ...[
+    SizedBox(
+      height: i == 0 ? part.top : math.max(parts[i - 1].bottom, part.top),
+    ),
+    part.child,
+  ],
+];
+
+/// `.aux>p` (`settings.css:6`): muted words, 14 on 1.5, with 9 above them
+/// and 14 under.
+_Spaced _auxText(BuildContext context, String text) => _Spaced(
+  Text(
+    text,
+    style: TextStyle(
+      fontSize: 14,
+      height: 1.5,
+      color: Palette.of(context).muted,
+    ),
+  ),
+  top: 9,
+  bottom: 14,
+);
+
+/// `.aux-btn` (`settings.css:16-18`): a button across the page, 9 under
+/// what is above it.
+_Spaced _auxButton(
+  String label, {
+  required VoidCallback? onPressed,
+  AppButtonKind kind = AppButtonKind.base,
+  Symbol? symbol,
+}) => _Spaced(
+  TxButton(label: label, kind: kind, symbol: symbol, onPressed: onPressed),
+  top: 9,
+);
+
+/// `.dp-dialog p` (`preferences.css:52-53`): muted words, 14 on 1.55.
+class _DeskText extends StatelessWidget {
+  const _DeskText(this.text);
+
   final String text;
 
-  /// The buttons, the most important first.
-  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: TextStyle(
+      fontSize: 14,
+      height: 1.55,
+      color: Palette.of(context).muted,
+    ),
+  );
+}
+
+/// [child] in the accent, in a square of the tint at the start of the
+/// line: `.aux-emblem` on a phone, 60 rounded 15 (`settings.css:22`);
+/// `.dp-emblem` on a computer, 46 rounded 12 (`preferences.css:56`).
+class _Emblem extends StatelessWidget {
+  const _Emblem({required this.child});
+
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      Device.phoneOf(context) ? _phone(context) : _desk(context);
-
-  Widget _buttons({double minHeight = 0}) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, action) in actions.indexed) ...[
-        if (i > 0) const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minHeight),
-          child: action,
+  Widget build(BuildContext context) {
+    final phone = Device.phoneOf(context);
+    return ExcludeSemantics(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          width: phone ? 60 : 46,
+          height: phone ? 60 : 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Palette.of(context).tint,
+            borderRadius: BorderRadius.circular(phone ? 15 : 12),
+          ),
+          child: child,
         ),
-      ],
-    ],
-  );
+      ),
+    );
+  }
+}
 
-  Widget _phone(BuildContext context) {
+/// A computer's first screen, as the design's `.dp-centered > .dp-dialog`
+/// (`preferences.css:49-56`): a card at most 458 wide in the middle of
+/// what the window has left, scrolling where it does not fit; in it,
+/// 15 apart, the [emblem], the title and the [body], and the [buttons] in
+/// a row at the end, the most important last.
+class _DeskCard extends StatelessWidget {
+  const _DeskCard({
+    required this.title,
+    required this.body,
+    required this.buttons,
+    this.emblem,
+  });
+
+  final Widget? emblem;
+  final String title;
+  final List<Widget> body;
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final short = isShort(context);
+    // The design measures the window's whole width (`cqw`).
     final width = MediaQuery.sizeOf(context).width;
-    final pad = pageGutter(context);
-    // Side by side only where there is the width for it: a small phone
-    // with its keyboard up is short too.
-    final columns = short && width >= 480;
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ?art,
-        Padding(
-          padding: EdgeInsets.only(top: short ? 12 : 25, bottom: 11),
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              textScaler: headingScaler(context),
-              style: TextStyle(
-                fontSize: short ? 27 : (width * 0.085).clamp(29.0, 39.0),
-                fontWeight: FontWeight.w600,
-                letterSpacing: -2,
-                height: 1.08,
-                color: p.ink,
-              ),
+    final heading = deskHeadingSize(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all((width * 0.045).clamp(13.0, 42.0)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 458),
+          child: Container(
+            padding: EdgeInsets.all((width * 0.04).clamp(17.0, 29.0)),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.line),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 15,
+              children: [
+                if (emblem case final emblem?) _Emblem(child: emblem),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textScaler: headingScaler(context),
+                    style: TextStyle(
+                      fontSize: heading,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.045 * heading,
+                      height: 1.13,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                ...body,
+                // `.dp-buttons`: 4 more above them.
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: buttons,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        if (middle case final middle?)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: short ? 7 : 20),
-            child: middle,
-          ),
-        Text(text, style: TextStyle(fontSize: 16, height: 1.5, color: p.muted)),
-      ],
+      ),
     );
-    return SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  }
+}
+
+/// A line that says something is under way: a small turning circle, then
+/// the words in the muted colour, read out when it appears.
+class _Busy extends StatelessWidget {
+  const _Busy(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Row(
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: const Masthead(),
+          SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: p.accent,
+              backgroundColor: p.line,
+              // Stands still where the system asks for less motion.
+              value: MediaQuery.disableAnimationsOf(context) ? 0.25 : null,
+            ),
           ),
+          const SizedBox(width: 10),
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(pad, short ? 12 : 22, pad, 16),
-                child: columns
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(flex: 10, child: content),
-                          const SizedBox(width: 25),
-                          Expanded(flex: 7, child: _buttons()),
-                        ],
-                      )
-                    : ConstrainedBox(
-                        // The buttons at the bottom of the screen while
-                        // there is room, under the words when there isn't.
-                        constraints: BoxConstraints(
-                          minHeight: (box.maxHeight - 38).clamp(
-                            0,
-                            double.infinity,
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            content,
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: 25,
-                                bottom: 6,
-                              ),
-                              child: _buttons(),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 14, height: 1.5, color: p.muted),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _desk(BuildContext context) {
-    final p = Palette.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(30),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 330),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (art case final art?) ...[art, const SizedBox(height: 25)],
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 29,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1.3,
-                    height: 1.12,
-                    color: p.ink,
-                  ),
-                ),
-              ),
-              if (middle case final middle?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16, bottom: 2),
-                  child: middle,
-                ),
-              const SizedBox(height: 10),
-              Text(
-                text,
-                style: TextStyle(fontSize: 13, height: 1.55, color: p.muted),
-              ),
-              const SizedBox(height: 23),
-              _buttons(minHeight: 39),
-            ],
+/// How something ended: a sign, then the words, both in [color]; read
+/// out when it appears.
+class _Outcome extends StatelessWidget {
+  const _Outcome(this.text, {required this.color, required this.symbol});
+
+  final String text;
+  final Color color;
+  final Symbol symbol;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SymbolIcon(symbol, size: 17, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ),
+      ],
+    ),
+  );
+}
+
+// ------------------------------------------------------ the first screens
+
+/// One button of an [IntroPage]: its words, its sign, whether it is the
+/// one thing to do, and what it does.
+class IntroAction {
+  const IntroAction(
+    this.label, {
+    required this.onPressed,
+    this.primary = false,
+    this.symbol,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool primary;
+  final Symbol? symbol;
+}
+
+/// One of the first screens, on a page of its own: perhaps an [emblem], a
+/// heading, a few words, and what to do, the most important first.
+///
+/// On a phone it is the design's `.aux` page (`settings.css`): the bar
+/// with the app's name (a first screen has nothing to go back to), the
+/// title, the emblem, the words, and the buttons across the page, one
+/// under the other. On a computer it is the design's card in the middle
+/// of the window (`.dp-dialog`, `preferences.css:49-56`), with the buttons
+/// in a row at its end, the most important last.
+class IntroPage extends StatelessWidget {
+  const IntroPage({
+    super.key,
+    required this.title,
+    required this.text,
+    required this.actions,
+    this.emblem,
+  });
+
+  /// What stands in the tinted square: a sign, or the app's mark.
+  final Widget? emblem;
+  final String title;
+  final String text;
+  final List<IntroAction> actions;
+
+  @override
+  Widget build(BuildContext context) =>
+      Device.phoneOf(context) ? _phone(context) : _desk(context);
+
+  Widget _phone(BuildContext context) => AuxPage(
+    title: title,
+    body: _stacked([
+      if (emblem case final emblem?) _Spaced(_Emblem(child: emblem)),
+      _auxText(context, text),
+      for (final action in actions)
+        _auxButton(
+          action.label,
+          kind: action.primary ? AppButtonKind.primary : AppButtonKind.base,
+          symbol: action.symbol,
+          onPressed: action.onPressed,
+        ),
+    ]),
+  );
+
+  Widget _desk(BuildContext context) => _DeskCard(
+    emblem: emblem,
+    title: title,
+    body: [_DeskText(text)],
+    buttons: [
+      for (final action in actions.reversed)
+        AppButton(
+          label: action.label,
+          kind: action.primary ? AppButtonKind.primary : AppButtonKind.base,
+          symbol: action.symbol,
+          onPressed: action.onPressed,
+        ),
+    ],
+  );
+}
+
+/// What a device shows before anything else while it has no key, as the
+/// design's setup screen: what the key is, and the two ways to have one.
+/// **This is my first device** makes a key; **Add to my devices** joins
+/// the user's devices that have one ([showJoinBox]). [onDone] is called
+/// once this device has its key.
+class CircleSetup extends StatelessWidget {
+  const CircleSetup({
+    super.key,
+    required this.app,
+    required this.joiner,
+    this.onDone,
+  });
+
+  final AppController app;
+  final Joiner joiner;
+  final VoidCallback? onDone;
+
+  Future<void> _first() async {
+    await app.startFirstDevice();
+    if (app.hasKey) onDone?.call();
+  }
+
+  Future<void> _join(BuildContext context) async {
+    if (await showJoinBox(context, app, joiner)) onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = app.strings;
+    final p = Palette.of(context);
+    return IntroPage(
+      // The computer's card has the app's mark above its title
+      // (`preferences.js:137`); the phone's page has none (`settings.js:36`).
+      emblem: Device.phoneOf(context)
+          ? null
+          : BrandMark(size: 25, color: p.accent),
+      title: s.codeSetupTitle,
+      text: s.circleSetupText,
+      actions: [
+        IntroAction(
+          s.firstDevice,
+          primary: true,
+          symbol: Symbol.plus,
+          onPressed: _first,
+        ),
+        IntroAction(s.addToMine, onPressed: () => _join(context)),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------- joining
+
+/// Whether a join box added this device: kept apart from what the box is
+/// closed with, because it may be left any way once the device is in.
+class _Joined {
+  bool added = false;
+}
+
+/// Opens **Add to my devices** (on the first start) or **Join other
+/// devices** (in the settings), as the design's enter-code screen: the six
+/// digits that another device of the user's shows under **Add a device**,
+/// typed here, then the search for that device, then how it went. A page
+/// on a phone, a box on a computer; leaving it stops the search, and
+/// nothing comes of it. `true` once this device was added.
+///
+/// A device that has a key, and whose last search found [leaving] of its
+/// devices, first says that it will leave them, and goes on only on
+/// **Continue**.
+Future<bool> showJoinBox(
+  BuildContext context,
+  AppController app,
+  Joiner joiner, {
+  int leaving = 0,
+}) async {
+  final s = app.strings;
+  if (app.hasKey && leaving > 0) {
+    final go = await confirmBox(
+      context,
+      s: s,
+      title: s.joinOther,
+      text: s.leaveWarning(leaving),
+      action: s.continueButton,
+    );
+    if (!go || !context.mounted) return false;
+  }
+  final joined = _Joined();
+  Widget build(BuildContext _) =>
+      _JoinBox(app: app, joiner: joiner, joined: joined);
+  if (Device.phoneOf(context)) {
+    await showPage<void>(context, builder: build);
+  } else {
+    await showPanel<void>(context, builder: build);
+  }
+  return joined.added;
+}
+
+/// How many of its devices this device leaves by joining others: those of
+/// its last search that share its key.
+int devicesToLeave(SendController send) =>
+    send.devices.where((device) => !device.outdated).length;
+
+class _JoinBox extends StatefulWidget {
+  const _JoinBox({
+    required this.app,
+    required this.joiner,
+    required this.joined,
+  });
+
+  final AppController app;
+  final Joiner joiner;
+  final _Joined joined;
+
+  @override
+  State<_JoinBox> createState() => _JoinBoxState();
+}
+
+class _JoinBoxState extends State<_JoinBox> {
+  final _text = TextEditingController();
+
+  /// The button that led here: on the first start, or in the settings.
+  late final String _title = widget.app.hasKey
+      ? widget.app.strings.joinOther
+      : widget.app.strings.addToMine;
+
+  /// A search runs.
+  bool _looking = false;
+
+  /// How the last typing ended; `null` while none has, and once the digits
+  /// are changed.
+  JoinResult? _result;
+
+  @override
+  void dispose() {
+    // Leaving stops the search: nothing comes of it.
+    if (_looking) widget.joiner.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  bool get _added => _result == JoinResult.added;
+
+  bool get _canJoin => !_looking && !_added && cleanCode(_text.text) != null;
+
+  Future<void> _join() async {
+    if (!_canJoin) return;
+    setState(() {
+      _looking = true;
+      _result = null;
+    });
+    JoinResult result;
+    try {
+      result = await widget.joiner.join(_text.text);
+    } on FileSystemException {
+      // The key came, but could not be kept.
+      result = JoinResult.failed;
+    }
+    if (result == JoinResult.added) widget.joined.added = true;
+    if (!mounted) return;
+    setState(() {
+      _looking = false;
+      _result = result == JoinResult.cancelled ? null : result;
+    });
+  }
+
+  void _close() => Navigator.of(context).maybePop();
+
+  /// The search, or how it ended.
+  Widget? _status(BuildContext context) {
+    final s = widget.app.strings;
+    final p = Palette.of(context);
+    if (_looking) return _Busy(s.joinLooking);
+    final failed = switch (_result) {
+      null || JoinResult.added || JoinResult.cancelled => null,
+      JoinResult.noMatch => s.joinNoMatch,
+      JoinResult.nobodyAdding => s.joinNobody,
+      JoinResult.failed => s.joinFailed,
+      JoinResult.newDigits => s.joinNewDigits,
+    };
+    if (failed == null) return null;
+    return _Outcome(failed, color: p.danger, symbol: Symbol.alert);
+  }
+
+  /// The field, as the design's code input: on a phone `.aux input` with
+  /// `.aux-code-input` (`settings.css:19-20`), on a computer
+  /// `.dp-field input` with `.dp-code-input` (`preferences.css:58-59`).
+  Widget _field(BuildContext context, {required bool phone}) {
+    final p = Palette.of(context);
+    final size = phone ? 32.0 : 16.0;
+    final style = TextStyle(
+      fontSize: size,
+      fontWeight: phone ? FontWeight.w600 : FontWeight.w400,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      letterSpacing: size * 0.12,
+      height: 1.2,
+      color: p.ink,
+    );
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(phone ? 9 : 8),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final edge = phone ? p.line : p.muted;
+    return TextField(
+      controller: _text,
+      autofocus: true,
+      enabled: !_looking,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      inputFormatters: const [CodeFormatter()],
+      onChanged: (_) => setState(() => _result = null),
+      onSubmitted: (_) => _join(),
+      style: style,
+      decoration: fieldDecoration(context, hint: '••• •••').copyWith(
+        hintStyle: style.copyWith(color: p.muted),
+        fillColor: p.surface,
+        contentPadding: phone
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 13)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: border(edge),
+        enabledBorder: border(edge),
+        disabledBorder: border(p.line),
+        focusedBorder: border(p.accent, 2),
+      ),
+    );
+  }
+
+  /// The words over the field, which name it for a screen reader: on a
+  /// phone `.aux-label` (`settings.css:19`), on a computer `.dp-field`
+  /// (`preferences.css:57`).
+  Widget _labelled(BuildContext context, {required bool phone}) {
+    final s = widget.app.strings;
+    final p = Palette.of(context);
+    return Semantics(
+      container: true,
+      label: s.sixDigitCode,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              s.sixDigitCode,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: phone ? FontWeight.w500 : FontWeight.w600,
+                color: phone ? p.muted : p.ink,
+              ),
+            ),
+          ),
+          SizedBox(height: phone ? 6 : 7),
+          _field(context, phone: phone),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.app.strings;
+    final p = Palette.of(context);
+    final added = _Outcome(
+      s.addedName(widget.app.settings.name),
+      color: p.good,
+      symbol: Symbol.checkCircle,
+    );
+    final status = _status(context);
+    if (Device.phoneOf(context)) {
+      return AuxPage(
+        title: _title,
+        backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+        onBack: _close,
+        body: _stacked([
+          if (_added) ...[
+            _Spaced(added, top: 9, bottom: 14),
+            _auxButton(s.done, kind: AppButtonKind.primary, onPressed: _close),
+          ] else ...[
+            _Spaced(_labelled(context, phone: true), bottom: 16),
+            _auxText(context, s.joinText),
+            if (status != null) _Spaced(status, bottom: 14),
+            _auxButton(
+              s.joinButton,
+              kind: AppButtonKind.primary,
+              onPressed: _canJoin ? _join : null,
+            ),
+          ],
+        ]),
+      );
+    }
+    if (_added) {
+      return Panel(
+        title: _title,
+        actions: [
+          AppButton(
+            label: s.done,
+            kind: AppButtonKind.primary,
+            onPressed: _close,
+          ),
+        ],
+        child: added,
+      );
+    }
+    return Panel(
+      title: _title,
+      cancelLabel: s.cancel,
+      actions: [
+        AppButton(
+          label: s.joinButton,
+          kind: AppButtonKind.primary,
+          onPressed: _canJoin ? _join : null,
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 15,
+        children: [
+          _labelled(context, phone: false),
+          _DeskText(s.joinText),
+          ?status,
+        ],
       ),
     );
   }
 }
 
-/// What a new device shows before anything else: what a code is for, and
-/// the two ways to get one. A code the device made for itself is shown big
-/// first, to be typed on the other devices, and counts once that screen
-/// was left. [onDone] is called once the device has a code.
-class CodeSetup extends StatefulWidget {
-  const CodeSetup({super.key, required this.app, this.onDone});
+// --------------------------------------------------------------- asking
 
-  final AppController app;
-  final void Function()? onDone;
-
-  @override
-  State<CodeSetup> createState() => _CodeSetupState();
+/// Asks before something that cannot be undone, as the design's
+/// change-code screen: the words, [action] and **Cancel**; a page on a
+/// phone, a box on a computer. `true` on [action]; **Cancel**, or leaving
+/// it any other way, is `false`. A [danger] action is drawn as one.
+Future<bool> confirmBox(
+  BuildContext context, {
+  required Strings s,
+  required String title,
+  required String text,
+  required String action,
+  bool danger = false,
+}) async {
+  Widget build(BuildContext _) =>
+      _Confirm(s: s, title: title, text: text, action: action, danger: danger);
+  final yes = Device.phoneOf(context)
+      ? await showPage<bool>(context, builder: build)
+      : await showPanel<bool>(context, builder: build);
+  return yes ?? false;
 }
 
-class _CodeSetupState extends State<CodeSetup> {
-  /// The code the device made for itself is on the screen.
-  bool _created = false;
+class _Confirm extends StatelessWidget {
+  const _Confirm({
+    required this.s,
+    required this.title,
+    required this.text,
+    required this.action,
+    required this.danger,
+  });
 
-  AppController get _app => widget.app;
-
-  Future<void> _keep() async {
-    if (await _app.setCode(_app.settings.code)) widget.onDone?.call();
-  }
-
-  Future<void> _enter() async {
-    final code = await showCodeBox(context, s: _app.strings);
-    if (code != null && await _app.setCode(code)) widget.onDone?.call();
-  }
+  final Strings s;
+  final String title;
+  final String text;
+  final String action;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    final s = _app.strings;
-    final phone = Device.phoneOf(context);
-    if (_created) {
-      return PopScope(
-        // Back shows the two ways again instead of leaving the app.
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) setState(() => _created = false);
-        },
-        child: IntroPage(
-          art: phone ? null : const PairArt(),
-          title: s.codeCreatedTitle,
-          middle: CodeTicket(_app.settings.code),
-          text: phone ? s.codeCreatedText : s.codeCreatedTextDesktop,
-          actions: [
-            AppButton(
-              label: phone ? s.continueButton : s.done,
-              kind: AppButtonKind.primary,
-              symbol: phone ? Symbol.arrowRight : null,
-              onPressed: _keep,
-            ),
-          ],
-        ),
+    void answer(bool yes) => Navigator.of(context).pop(yes);
+    if (Device.phoneOf(context)) {
+      return AuxPage(
+        title: title,
+        backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+        onBack: () => Navigator.of(context).maybePop(),
+        body: _stacked([
+          _auxText(context, text),
+          _auxButton(
+            action,
+            kind: danger ? AppButtonKind.stop : AppButtonKind.primary,
+            onPressed: () => answer(true),
+          ),
+          _auxButton(s.cancel, onPressed: () => answer(false)),
+        ]),
       );
     }
-    return IntroPage(
-      art: phone
-          ? const Schematic(lead: Symbol.phone, end: Symbol.laptop)
-          : const PairArt(),
-      title: s.codeSetupTitle,
-      text: s.codeSetupText,
+    return Panel(
+      title: title,
+      cancelLabel: s.cancel,
       actions: [
         AppButton(
-          label: s.createCode,
-          kind: AppButtonKind.primary,
-          symbol: phone ? Symbol.plus : null,
-          onPressed: () => setState(() => _created = true),
+          label: action,
+          kind: danger ? AppButtonKind.danger : AppButtonKind.primary,
+          onPressed: () => answer(true),
         ),
-        AppButton(label: s.haveCode, onPressed: _enter),
       ],
+      child: _DeskText(text),
     );
   }
 }

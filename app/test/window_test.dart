@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
+import 'package:screensync/src/joiner.dart';
+import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -26,6 +29,7 @@ import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 const phone = SavedDevice(id: 'p1', name: 'Pixel 8');
 const notificationsOff =
@@ -42,8 +46,18 @@ void main() {
   late FakeApp app;
   late FakeSend send;
 
+  late FakeJoiner joiner;
+
   DesktopWindow window() =>
-      DesktopWindow(app: app, send: send, home: '/Users/me');
+      DesktopWindow(app: app, send: send, joiner: joiner, home: '/Users/me');
+
+  /// This computer as one that has no key yet: new to the user's devices.
+  void keyless({String? name, String? language}) => app.current = Settings(
+    id: app.current.id,
+    name: name ?? app.current.name,
+    folder: app.current.folder,
+    language: language,
+  );
 
   void sized(WidgetTester tester, Size size) {
     tester.view.physicalSize = size;
@@ -188,6 +202,7 @@ void main() {
     app = FakeApp();
     app.current = app.current.copyWith(name: 'MacBook Pro');
     send = FakeSend(app);
+    joiner = FakeJoiner(app);
   });
 
   group('what the window holds', () {
@@ -781,6 +796,7 @@ void main() {
             home: DesktopWindow(
               app: app,
               send: send,
+              joiner: FakeJoiner(app),
               home: '/Users/me',
               updater: updater,
             ),
@@ -832,6 +848,7 @@ void main() {
           home: DesktopWindow(
             app: pcApp,
             send: FakeSend(pcApp),
+            joiner: FakeJoiner(pcApp),
             home: r'C:\Users\me',
             windows: true,
           ),
@@ -861,17 +878,16 @@ void main() {
       expect(find.byType(DeskSettings), findsNothing);
     });
 
-    testWidgets('before the code is chosen neither opens anything, and once '
-        'it is chosen the window shows home', (tester) async {
-      app.current = app.current.copyWith(codeChosen: false);
+    testWidgets('before this computer has its key neither opens anything, '
+        'and once it has one the window shows home', (tester) async {
+      keyless();
       await pump(tester);
       app.fakeShell.openSettings();
       await tester.pumpAndSettle();
       await press(tester, LogicalKeyboardKey.metaLeft);
-      expect(find.byType(CodeSetup), findsOneWidget);
-      await tester.tap(find.text('Create a new code'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Done'));
+      expect(find.byType(CircleSetup), findsOneWidget);
+      expect(find.byType(DeskSettings), findsNothing);
+      await tester.tap(find.text('This is my first device'));
       await tester.pumpAndSettle();
       expect(find.byType(DeskHome), findsOneWidget);
       expect(find.byType(DeskSettings), findsNothing);
@@ -1534,6 +1550,7 @@ void main() {
             home: DesktopWindow(
               app: app,
               send: send,
+              joiner: FakeJoiner(app),
               home: '/Users/me',
               updater: FakeUpdater(),
             ),
@@ -1964,6 +1981,7 @@ void main() {
               home: DesktopWindow(
                 app: pcApp,
                 send: FakeSend(pcApp),
+                joiner: FakeJoiner(pcApp),
                 home: r'C:\Users\me',
                 windows: true,
                 updater: FakeUpdater(),
@@ -1975,9 +1993,9 @@ void main() {
           await tester.pumpAndSettle();
 
           Future<void> reachable(Finder finder, String reason) =>
-              _reachable(tester, finder, size, reason);
+              fit.reachable(tester, finder, size, reason);
           void whole(Finder finder, String reason) =>
-              _whole(tester, finder, reason);
+              fit.whole(tester, finder, reason);
 
           final stacked = size.width <= 435;
           Rect rectOf(Finder f) => tester.getRect(f.first);
@@ -2118,11 +2136,7 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final name = 'W' * 30;
-        app.current = app.current.copyWith(
-          language: code,
-          name: name,
-          codeChosen: false,
-        );
+        keyless(name: name, language: code);
         final s = app.strings;
         sized(tester, smallest);
         await tester.pumpWidget(
@@ -2132,6 +2146,7 @@ void main() {
             home: DesktopWindow(
               app: app,
               send: send,
+              joiner: FakeJoiner(app),
               home: '/Users/me',
               updater: FakeUpdater(),
             ),
@@ -2144,7 +2159,7 @@ void main() {
 
         /// [finder] takes a click, and the whole of it is in the window.
         Future<void> reachable(Finder finder, String reason) async {
-          await _reachable(tester, finder, smallest, reason);
+          await fit.reachable(tester, finder, smallest, reason);
           final rect = tester.getRect(finder.first);
           expect(rect.top, greaterThanOrEqualTo(0), reason: reason);
           expect(
@@ -2154,15 +2169,11 @@ void main() {
           );
         }
 
-        // The first screen, and the code the device made for itself.
+        // The first screen; joining has a test of its own below.
         holds('the first screen');
-        await reachable(find.text(s.createCode), 'Create a new code');
-        await reachable(find.text(s.haveCode), 'I have a code');
-        await tester.tap(find.text(s.createCode));
-        await tester.pumpAndSettle();
-        holds('the new code');
-        await reachable(find.text(s.done), 'Done');
-        await tester.tap(find.text(s.done));
+        await reachable(find.text(s.firstDevice), 'This is my first device');
+        await reachable(find.text(s.addToMine), 'Add to my devices');
+        await tester.tap(find.text(s.firstDevice));
         await tester.pumpAndSettle();
         expect(find.byType(DeskHome), findsOneWidget);
 
@@ -2198,7 +2209,7 @@ void main() {
             scrollable: rows,
           );
           await tester.pump();
-          _notCutToNothing(tester, find.text(device), device);
+          fit.notCutToNothing(tester, find.text(device), device);
         }
         for (final label in [
           s.selectAll,
@@ -2217,7 +2228,7 @@ void main() {
         await reachable(find.text(s.backToHome), 'Back to home');
         await goTo(tester, DeskSection.device);
         holds('this Mac');
-        _whole(tester, find.text(name), 'the name');
+        fit.whole(tester, find.text(name), 'the name');
         for (final change
             in find.widgetWithText(AppButton, s.change).evaluate().toList()) {
           await reachable(find.byWidget(change.widget), 'Change');
@@ -2289,6 +2300,7 @@ void main() {
           home: DesktopWindow(
             app: pcApp,
             send: pcSend,
+            joiner: FakeJoiner(pcApp),
             home: r'C:\Users\me',
             windows: true,
           ),
@@ -2303,66 +2315,193 @@ void main() {
         s.sendTextButton,
       ]) {
         final finder = find.text(label);
-        await _reachable(tester, finder, smallest, label);
+        await fit.reachable(tester, finder, smallest, label);
         final rect = tester.getRect(finder.first);
         expect(rect.top, greaterThanOrEqualTo(0), reason: label);
         expect(rect.bottom, lessThanOrEqualTo(smallest.height), reason: label);
-        _notCutToNothing(tester, finder, label);
+        fit.notCutToNothing(tester, finder, label);
       }
       expect(tester.takeException(), isNull);
     });
   }
 
-  group('a new device', () {
-    testWidgets('asks about the code first: nothing else is in the window '
-        'until it is chosen, then a search starts', (tester) async {
-      app.current = app.current.copyWith(codeChosen: false);
+  group('the first start', () {
+    Finder button(String label) => find.widgetWithText(AppButton, label);
+
+    testWidgets('the first start has the two ways and nothing else', (
+      tester,
+    ) async {
+      keyless();
       await pump(tester);
-      expect(find.text('Create a new code'), findsOneWidget);
+      expect(find.text('Connect your devices'), findsOneWidget);
+      expect(find.text(en.circleSetupText), findsOneWidget);
+      expect(find.byType(AppButton), findsNWidgets(2));
+      expect(button('This is my first device'), findsOneWidget);
+      expect(button('Add to my devices'), findsOneWidget);
+      // Under the bar with the app's mark and name, which has no Settings
+      // yet; nothing to send with.
+      expect(find.byType(DeskBar), findsOneWidget);
+      expect(find.text('Settings'), findsNothing);
       expect(find.text('Send file'), findsNothing);
-      expect(find.text('Your code'), findsNothing);
       expect(find.byType(ActivityPane), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      final bar = tester.getRect(find.byType(DeskBar));
+      final setup = tester.getRect(find.byType(CircleSetup));
+      expect(setup.top, bar.bottom);
+      expect(setup.size, Size(usual.width, usual.height - bar.height));
+      // The design's card: the app's mark over the title, and the one
+      // thing to do last in the row of buttons.
       expect(
-        tester.getSize(find.byType(CodeSetup)),
-        usual,
-        reason: 'the whole window is its',
+        find.descendant(
+          of: find.byType(CircleSetup),
+          matching: find.byType(BrandMark),
+        ),
+        findsOneWidget,
       );
-      await tester.tap(find.text('Create a new code'));
-      await tester.pumpAndSettle();
-      expect(find.text('483 920'), findsOneWidget);
-      expect(send.calls, isEmpty, reason: 'not chosen yet');
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
-      expect(find.text('Create a new code'), findsNothing);
-      expect(find.text('Send file'), findsOneWidget);
-      expect(send.calls, contains('search'));
+      // After the other in reading order: beside it, or under it where the
+      // two do not fit side by side, at the end of the row.
+      final first = tester.getRect(button('This is my first device'));
+      final add = tester.getRect(button('Add to my devices'));
+      expect(
+        first.top > add.top || (first.top == add.top && first.left > add.left),
+        isTrue,
+      );
+      expect(first.right, greaterThanOrEqualTo(add.right - 0.5));
+      expect(app.calls, isEmpty);
+      expect(send.calls, isEmpty);
     });
 
-    testWidgets('with a device already chosen, choosing the code starts no '
-        'search', (tester) async {
-      app.current = app.current.copyWith(codeChosen: false, target: phone);
+    testWidgets('This is my first device makes a key and shows the main '
+        'screen', (tester) async {
+      keyless();
       await pump(tester);
-      await tester.tap(find.text('I have a code'));
+      await tester.tap(button('This is my first device'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '654321');
+      expect(app.calls, ['startFirstDevice']);
+      expect(app.hasKey, isTrue);
+      expect(find.byType(CircleSetup), findsNothing);
+      expect(find.byType(DeskHome), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      // With nothing chosen yet, a lone device would be chosen at once.
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('Add to my devices: wrong digits say so; right ones lead to '
+        'the main screen', (tester) async {
+      keyless();
+      await pump(tester);
+      await tester.tap(button('Add to my devices'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsOneWidget);
+      expect(find.text(en.joinText), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '418205');
       await tester.pump();
-      await tester.tap(find.text('Save'));
+
+      joiner.result = JoinResult.noMatch;
+      await tester.tap(button('Join'));
       await tester.pumpAndSettle();
-      expect(app.calls, ['setCode 654321']);
-      expect(find.text('Send file'), findsOneWidget);
-      expect(send.calls, isNot(contains('search')));
+      expect(find.text(en.joinNoMatch), findsOneWidget);
+      expect(joiner.typed, ['418 205']);
+      expect(app.hasKey, isFalse);
+
+      joiner.result = JoinResult.added;
+      await tester.tap(button('Join'));
+      await tester.pumpAndSettle();
+      expect(find.text('Added: MacBook Pro'), findsOneWidget);
+      expect(app.calls, ['takeKey']);
+      await tester.tap(button('Done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(CircleSetup), findsNothing);
+      expect(find.byType(DeskHome), findsOneWidget);
+      expect(send.calls, contains('search'));
     });
 
     for (final brightness in Brightness.values) {
       testWidgets('its first screen fits the smallest window in the '
           '${brightness.name} look', (tester) async {
-        app.current = app.current.copyWith(codeChosen: false);
+        keyless();
         await pump(tester, size: smallest, brightness: brightness);
         expect(tester.takeException(), isNull);
         expect(find.text('Connect your devices'), findsOneWidget);
       });
     }
   });
+
+  // Review Focus 3 for the first start and joining, at the smallest window
+  // and the usual one: each language, the system's text as it is and twice
+  // as large, and a name of 30 letters.
+  for (final size in const [smallest, usual]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('the first start and joining hold at '
+            '${size.width.round()} × ${size.height.round()} in "$code" at '
+            'text ×$scale', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final name = 'W' * 30;
+          keyless(name: name, language: code);
+          final s = app.strings;
+          sized(tester, size);
+          await tester.pumpWidget(
+            LocalizedApp(app: app, phone: false, home: window()),
+          );
+          await tester.pumpAndSettle();
+          void holds(String where) =>
+              expect(tester.takeException(), isNull, reason: where);
+          Future<void> reachable(String label) => fit.reachable(
+            tester,
+            find.widgetWithText(AppButton, label),
+            size,
+            label,
+          );
+          void whole(String text) => fit.whole(tester, find.text(text), text);
+
+          holds('the first start');
+          whole(s.codeSetupTitle);
+          whole(s.circleSetupText);
+          await reachable(s.firstDevice);
+          await reachable(s.addToMine);
+
+          // The join box: empty, looking, with its longest answer, and
+          // once the computer is in.
+          await tester.tap(find.widgetWithText(AppButton, s.addToMine));
+          await tester.pumpAndSettle();
+          holds('the join box');
+          whole(s.addToMine);
+          whole(s.sixDigitCode);
+          whole(s.joinText);
+          await fit.reachable(tester, find.byType(TextField), size, 'field');
+          await reachable(s.cancel);
+          await tester.enterText(find.byType(TextField), '418205');
+          await tester.pump();
+          await reachable(s.joinButton);
+          joiner.hold = Completer<void>();
+          await tester.tap(find.widgetWithText(AppButton, s.joinButton));
+          await tester.pump();
+          holds('looking');
+          whole(s.joinLooking);
+          joiner.result = JoinResult.newDigits;
+          joiner.hold!.complete();
+          joiner.hold = null;
+          await tester.pumpAndSettle();
+          holds('the answer');
+          whole(s.joinNewDigits);
+          await reachable(s.joinButton);
+          joiner.result = JoinResult.added;
+          await tester.tap(find.widgetWithText(AppButton, s.joinButton));
+          await tester.pumpAndSettle();
+          holds('added');
+          whole(s.addedName(name));
+          await reachable(s.done);
+          await tester.tap(find.widgetWithText(AppButton, s.done));
+          await tester.pumpAndSettle();
+          expect(find.byType(DeskHome), findsOneWidget);
+          holds('home');
+        });
+      }
+    }
+  }
 
   group('on Windows', () {
     late int quits;
@@ -2371,6 +2510,7 @@ void main() {
     DesktopWindow pc() => DesktopWindow(
       app: app,
       send: send,
+      joiner: joiner,
       home: home,
       windows: true,
       onQuit: () => quits++,
@@ -2389,6 +2529,7 @@ void main() {
         folder: '$home\\Downloads\\File Syncer',
       );
       send = FakeSend(app);
+      joiner = FakeJoiner(app);
     });
 
     testWidgets('the window names the PC and Explorer, and shows the folder '
@@ -2459,6 +2600,20 @@ void main() {
       await click(tester, quit);
       await tester.pump();
       expect(quits, 1);
+    });
+
+    testWidgets('its first start fills the window: Windows keeps its own '
+        'title', (tester) async {
+      app.current = Settings(
+        id: app.current.id,
+        name: app.current.name,
+        folder: app.current.folder,
+      );
+      await pumpPc(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskBar), findsNothing);
+      expect(tester.getSize(find.byType(CircleSetup)), usual);
+      expect(find.text('This is my first device'), findsOneWidget);
     });
 
     testWidgets('the code is in a type Windows has', (tester) async {
@@ -2556,52 +2711,4 @@ void main() {
       expect(send.calls, isNot(contains('cancelWaiting')));
     });
   });
-}
-
-/// Matches a rectangle that holds [point].
-Matcher _containsPoint(Offset point) =>
-    predicate<Rect>((rect) => rect.contains(point), 'holds $point');
-
-/// What can be clicked, after scrolling to it where the page scrolls,
-/// takes the click: it is not under anything, and it is inside the
-/// [window].
-Future<void> _reachable(
-  WidgetTester tester,
-  Finder finder,
-  Size window,
-  String reason,
-) async {
-  expect(finder, findsWidgets, reason: reason);
-  await tester.ensureVisible(finder.first);
-  await tester.pump();
-  final box = tester.renderObject<RenderBox>(finder.first);
-  final middle = box.localToGlobal(box.size.center(Offset.zero));
-  expect(
-    Offset.zero & window,
-    _containsPoint(middle),
-    reason: '$reason is in the window',
-  );
-  final hit = tester.hitTestOnBinding(middle);
-  expect(
-    hit.path.any((entry) => entry.target == box),
-    isTrue,
-    reason: '$reason can be hit',
-  );
-}
-
-/// Text that was not cut to nothing: it is whole, and it has room to be
-/// read.
-void _whole(WidgetTester tester, Finder finder, String reason) {
-  final shown = tester.renderObject<RenderParagraph>(finder.first);
-  expect(shown.didExceedMaxLines, isFalse, reason: reason);
-  expect(shown.size.width, greaterThan(20), reason: reason);
-  expect(shown.size.height, greaterThan(8), reason: reason);
-}
-
-/// A name on one line that may end in "…" but still shows enough of
-/// itself to be read.
-void _notCutToNothing(WidgetTester tester, Finder finder, String reason) {
-  final shown = tester.renderObject<RenderParagraph>(finder.first);
-  expect(shown.size.width, greaterThan(40), reason: reason);
-  expect(shown.size.height, greaterThan(8), reason: reason);
 }

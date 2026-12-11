@@ -581,6 +581,7 @@ void main() {
             home: DesktopWindow(
               app: app,
               send: send,
+              joiner: FakeJoiner(app),
               home: '/Users/me',
               updater: withUpdater ? updater : null,
             ),
@@ -895,6 +896,7 @@ void main() {
               home: HomeScreen(
                 app: app,
                 send: send,
+                joiner: FakeJoiner(app),
                 updater: updater,
                 hasAccess: () async => true,
                 askAccess: () async {},

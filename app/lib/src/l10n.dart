@@ -1050,7 +1050,7 @@ class _En extends Strings {
   String get addDevice => 'Add a device';
   @override
   String get addingText =>
-      'On the new device, choose “Add to my devices” and type:';
+      'On the new device, choose "Add to my devices" and type:';
   @override
   String addingOpenFor(Duration left) => 'Open for ${clock(left)}';
   @override
@@ -1059,32 +1059,32 @@ class _En extends Strings {
   String addedName(String name) => 'Added: $name';
   @override
   String get addingTooMany =>
-      'Three wrong tries. Open “Add a device” again for new digits.';
+      'Three wrong tries. Open "Add a device" again for new digits.';
   @override
   String get addingExpired =>
-      'Closed after five minutes. Open “Add a device” again for new digits.';
+      'Closed after five minutes. Open "Add a device" again for new digits.';
   @override
   String get addingStrangers =>
       'Wrong tries can come from someone else on this Wi-Fi.';
   @override
   String get joinText =>
-      'Type the six digits that “Add a device” shows on one of your '
+      'Type the six digits that "Add a device" shows on one of your '
       'devices.';
   @override
   String get joinLooking => 'Looking for your other device…';
   @override
   String get joinNoMatch =>
-      'The code didn’t match. Check the six digits on your other device.';
+      "The code didn't match. Check the six digits on your other device.";
   @override
   String get joinNobody =>
-      'No device is adding right now. Open “Add a device” on one of your '
+      'No device is adding right now. Open "Add a device" on one of your '
       'devices.';
   @override
-  String get joinFailed => 'Couldn’t add this device. Try again.';
+  String get joinFailed => "Couldn't add this device. Try again.";
   @override
   String get joinNewDigits =>
       'These digits were tried too often. On your other device, open '
-      '“Add a device” again for new digits.';
+      '"Add a device" again for new digits.';
   @override
   String leaveWarning(int count) =>
       'This device will leave its $count '

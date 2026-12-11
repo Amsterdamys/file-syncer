@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,15 +9,16 @@ import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
+import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
-import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
@@ -24,6 +26,7 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 import 'tls_helpers.dart';
 
 const mac = SavedDevice(id: 'mac1', name: 'MacBook Pro');
@@ -31,6 +34,7 @@ const mac = SavedDevice(id: 'mac1', name: 'MacBook Pro');
 void main() {
   late FakeApp app;
   late FakeSend send;
+  late FakeJoiner joiner;
   late bool access;
   late int asked;
 
@@ -50,6 +54,7 @@ void main() {
           home: HomeScreen(
             app: app,
             send: send,
+            joiner: joiner,
             hasAccess: () async => access,
             askAccess: () async {
               asked++;
@@ -118,6 +123,7 @@ void main() {
         key: testKey.encode(),
       );
     send = FakeSend(app);
+    joiner = FakeJoiner(app);
     access = true;
     asked = 0;
   });
@@ -165,7 +171,12 @@ void main() {
   });
 
   testWidgets('both actions are off with no device ticked', (tester) async {
-    app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
+    app.current = Settings(
+      id: 'p1',
+      name: 'Phone',
+      folder: '/f',
+      key: testKey.encode(),
+    );
     send.rows = [row('mac1', 'MacBook Pro'), row('ipad', 'iPad')];
     await pump(tester);
     expect(actions(tester).onFile, isNull);
@@ -412,7 +423,12 @@ void main() {
 
   testWidgets('without a target the two actions are off, and the status '
       'says what to do first', (tester) async {
-    app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
+    app.current = Settings(
+      id: 'p1',
+      name: 'Phone',
+      folder: '/f',
+      key: testKey.encode(),
+    );
     await pump(tester);
     expect(actions(tester).onFile, isNull);
     expect(actions(tester).onText, isNull);
@@ -707,12 +723,20 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(Schematic), findsOneWidget);
+    // The design's page: a folder in the tinted square, and the folder
+    // again on the one button, across the page.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is SymbolIcon && w.symbol == Symbol.folder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(find.byType(TxButton), findsOneWidget);
     expect(find.text('Send file'), findsNothing);
     expect(find.byTooltip('Settings'), findsNothing);
     // The heading and the button say the same.
     expect(find.text('Allow file access'), findsNWidgets(2));
-    await tester.tap(find.widgetWithText(AppButton, 'Allow file access'));
+    await tester.tap(find.widgetWithText(TxButton, 'Allow file access'));
     await tester.pumpAndSettle();
     expect(asked, 1);
     expect(find.text('Send file'), findsOneWidget);
@@ -751,7 +775,12 @@ void main() {
 
   testWidgets('the idle line asks for a device while none is ticked, and '
       'says ready after', (tester) async {
-    app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
+    app.current = Settings(
+      id: 'p1',
+      name: 'Phone',
+      folder: '/f',
+      key: testKey.encode(),
+    );
     await pump(tester);
     expect(find.text('Choose a device to start sending.'), findsOneWidget);
     app.current = app.current.copyWith(targets: const [mac]);
@@ -799,29 +828,172 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a new phone asks about the code once it has file access: '
-      'nothing else is on the screen until it is chosen', (tester) async {
-    app.current = Settings(
+  group('the first start', () {
+    /// A phone that has no key yet: new to the user's devices.
+    void keyless() => app.current = Settings(
       id: 'p1',
       name: 'Pixel 8',
       folder: app.current.folder,
-      code: '483920',
-      codeChosen: false,
     );
-    access = false;
-    await pump(tester);
-    expect(find.text('Create a new code'), findsNothing);
-    await tester.tap(find.widgetWithText(AppButton, 'Allow file access'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create a new code'), findsOneWidget);
-    expect(find.text('Send file'), findsNothing);
-    await tester.tap(find.text('Create a new code'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CodeTicket), findsOneWidget);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Send file'), findsOneWidget);
-    expect(send.calls, contains('search'));
+
+    Finder button(String label) => find.widgetWithText(TxButton, label);
+
+    testWidgets('the first start has the two ways and nothing else', (
+      tester,
+    ) async {
+      keyless();
+      await pump(tester);
+      expect(find.text('Connect your devices'), findsOneWidget);
+      expect(find.text(en.circleSetupText), findsOneWidget);
+      expect(find.byType(TxButton), findsNWidgets(2));
+      expect(button('This is my first device'), findsOneWidget);
+      expect(button('Add to my devices'), findsOneWidget);
+      // Nothing to go back to, no settings, nothing to send with.
+      expect(find.byType(IconButton), findsNothing);
+      expect(find.byType(AppButton), findsNothing);
+      expect(find.text('Send file'), findsNothing);
+      expect(find.byType(RecipientList), findsNothing);
+      expect(find.byType(StatusArea), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(app.calls, isEmpty);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('This is my first device makes a key and shows the main '
+        'screen', (tester) async {
+      keyless();
+      await pump(tester);
+      await tester.tap(button('This is my first device'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['startFirstDevice']);
+      expect(app.hasKey, isTrue);
+      expect(find.text('Connect your devices'), findsNothing);
+      expect(find.text('Send file'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      // With nothing chosen yet, a lone device would be chosen at once.
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('Add to my devices: wrong digits say so; right ones lead to '
+        'the main screen', (tester) async {
+      keyless();
+      await pump(tester);
+      await tester.tap(button('Add to my devices'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.joinText), findsOneWidget);
+      expect(find.text('Send file'), findsNothing);
+      await tester.enterText(find.byType(TextField), '418205');
+      await tester.pump();
+
+      joiner.result = JoinResult.noMatch;
+      await tester.tap(button('Join'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.joinNoMatch), findsOneWidget);
+      expect(joiner.typed, ['418 205']);
+      expect(app.hasKey, isFalse);
+      expect(find.text('Send file'), findsNothing);
+
+      joiner.result = JoinResult.added;
+      await tester.tap(button('Join'));
+      await tester.pumpAndSettle();
+      expect(find.text('Added: Pixel 8'), findsOneWidget);
+      expect(app.calls, ['takeKey']);
+      await tester.tap(button('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send file'), findsOneWidget);
+      expect(find.text(en.joinText), findsNothing);
+      expect(send.calls, contains('search'));
+    });
+
+    testWidgets('it comes after file access: nothing else is on the screen '
+        'until the phone has its key', (tester) async {
+      keyless();
+      access = false;
+      await pump(tester);
+      expect(find.text('Connect your devices'), findsNothing);
+      await tester.tap(find.widgetWithText(TxButton, 'Allow file access'));
+      await tester.pumpAndSettle();
+      expect(find.text('Connect your devices'), findsOneWidget);
+      expect(find.text('Send file'), findsNothing);
+    });
+
+    // Review Focus 3: file access, the first start and joining on small
+    // phones, in each language, with the system's text as it is and twice
+    // as large.
+    for (final size in const [Size(320, 568), Size(320, 640)]) {
+      for (final lang in Lang.values) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('file access, the first start and joining hold at '
+              '${size.width.round()} × ${size.height.round()} in '
+              '"${lang.code}" at text ×$scale', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            keyless();
+            app.current = app.current.copyWith(language: lang.code);
+            access = false;
+            final s = app.strings;
+            await pump(tester, size: size);
+            void holds(String where) =>
+                expect(tester.takeException(), isNull, reason: where);
+            Future<void> reachable(String label) => fit.reachable(
+              tester,
+              find.widgetWithText(TxButton, label),
+              size,
+              label,
+            );
+            void whole(String text) => fit.whole(tester, find.text(text), text);
+
+            holds('file access');
+            whole(s.accessTitle);
+            whole(s.needsAccess(phoneFolderShown(app.settings.folder)));
+            await reachable(s.allowAccess);
+            await tester.tap(find.widgetWithText(TxButton, s.allowAccess));
+            await tester.pumpAndSettle();
+
+            holds('the first start');
+            whole(s.codeSetupTitle);
+            whole(s.circleSetupText);
+            await reachable(s.firstDevice);
+            await reachable(s.addToMine);
+            await tester.tap(find.widgetWithText(TxButton, s.addToMine));
+            await tester.pumpAndSettle();
+
+            holds('the join page');
+            whole(s.addToMine);
+            whole(s.sixDigitCode);
+            whole(s.joinText);
+            await fit.reachable(tester, find.byType(TextField), size, 'field');
+            await tester.enterText(find.byType(TextField), '418205');
+            await tester.pump();
+            await reachable(s.joinButton);
+            joiner.hold = Completer<void>();
+            await tester.tap(find.widgetWithText(TxButton, s.joinButton));
+            await tester.pump();
+            holds('looking');
+            whole(s.joinLooking);
+            joiner.result = JoinResult.newDigits;
+            joiner.hold!.complete();
+            joiner.hold = null;
+            await tester.pumpAndSettle();
+            holds('the answer');
+            whole(s.joinNewDigits);
+            await reachable(s.joinButton);
+            joiner.result = JoinResult.added;
+            await tester.tap(find.widgetWithText(TxButton, s.joinButton));
+            await tester.pumpAndSettle();
+            holds('added');
+            whole(s.addedName('Pixel 8'));
+            await reachable(s.done);
+            await tester.tap(find.widgetWithText(TxButton, s.done));
+            await tester.pumpAndSettle();
+            expect(find.byType(RecipientList), findsOneWidget);
+            holds('home');
+          });
+        }
+      }
+    }
   });
 
   group('a transfer under way', () {

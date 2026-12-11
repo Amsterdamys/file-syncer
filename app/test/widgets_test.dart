@@ -1,11 +1,15 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
-import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/widgets.dart';
@@ -394,131 +398,240 @@ void main() {
   }
 
   for (final phone in [true, false]) {
-    group('CodeSetup (phone: $phone)', () {
-      late int done;
+    final where = phone ? 'phone' : 'computer';
 
-      Future<void> open(WidgetTester tester, {Size? size}) async {
-        done = 0;
-        app.current = app.current.copyWith(codeChosen: false);
+    // Joining: on the first start (Add to my devices) and in the settings
+    // (Join other devices).
+    group('the join box ($where)', () {
+      late FakeJoiner joiner;
+      late Future<bool> result;
+
+      Future<void> open(WidgetTester tester, {int leaving = 0}) async {
+        joiner = FakeJoiner(app);
         await pump(
           tester,
-          LocalizedSetup(app: app, onDone: () => done++),
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  result = showJoinBox(context, app, joiner, leaving: leaving),
+              child: const Text('open'),
+            ),
+          ),
           phone: phone,
         );
-        if (size != null) {
-          tester.view.physicalSize = size;
-          await tester.pump();
-        }
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
       }
 
-      final next = phone ? 'Continue' : 'Done';
+      /// A button of the page (phone) or of the box (computer).
+      Finder button(String label) =>
+          find.widgetWithText(phone ? TxButton : AppButton, label);
 
-      testWidgets('says what a code is for and offers the two ways', (
-        tester,
-      ) async {
+      bool on(WidgetTester tester, String label) => phone
+          ? tester.widget<TxButton>(button(label)).onPressed != null
+          : tester.widget<AppButton>(button(label)).onPressed != null;
+
+      Future<void> type(WidgetTester tester, [String digits = '418205']) async {
+        await tester.enterText(find.byType(TextField), digits);
+        await tester.pump();
+      }
+
+      /// Leaves it the way its kind is left: the arrow, or Cancel.
+      Future<void> leave(WidgetTester tester) async {
+        await tester.tap(
+          phone
+              ? find.byTooltip('Back')
+              : find.widgetWithText(AppButton, 'Cancel'),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('is a ${phone ? 'page' : 'Panel'}, named after the button '
+          'that led to it', (tester) async {
         await open(tester);
-        expect(find.text('Connect your devices'), findsOneWidget);
-        expect(find.text(en.codeSetupText), findsOneWidget);
-        expect(find.text('Create a new code'), findsOneWidget);
-        expect(find.text('I have a code'), findsOneWidget);
-        expect(find.byType(phone ? Schematic : PairArt), findsOneWidget);
+        expect(find.byType(Panel), phone ? findsNothing : findsOneWidget);
+        expect(find.byType(AuxPage), phone ? findsOneWidget : findsNothing);
+        expect(find.text('Join other devices'), findsOneWidget);
+        await leave(tester);
+        app.current = Settings(
+          id: app.current.id,
+          name: app.current.name,
+          folder: app.current.folder,
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add to my devices'), findsOneWidget);
+        expect(find.text('Join other devices'), findsNothing);
       });
 
-      testWidgets('"Create a new code" shows the code the device made for '
-          'itself, big; it is kept once that was seen', (tester) async {
+      testWidgets('Join is on only with six digits, which stand in two '
+          'groups of three', (tester) async {
         await open(tester);
-        await tester.tap(find.text('Create a new code'));
+        expect(find.text('Six-digit code'), findsOneWidget);
+        expect(find.text(en.joinText), findsOneWidget);
+        expect(on(tester, 'Join'), isFalse);
+        await type(tester, '4182');
+        expect(find.text('418 2'), findsOneWidget);
+        expect(on(tester, 'Join'), isFalse);
+        await type(tester, 'ab41820567');
+        expect(find.text('418 205'), findsOneWidget);
+        expect(on(tester, 'Join'), isTrue);
+        // Done on the keyboard joins too.
+        await tester.testTextInput.receiveAction(TextInputAction.done);
         await tester.pumpAndSettle();
-        expect(find.text('Your device code'), findsOneWidget);
+        expect(joiner.typed, ['418 205']);
+      });
+
+      testWidgets('while it looks it says so, and neither the digits nor '
+          'Join can be used; other digits put the answer away', (tester) async {
+        await open(tester);
+        await type(tester);
+        joiner.hold = Completer<void>();
+        await tester.tap(button('Join'));
+        await tester.pump();
+        expect(find.text('Looking for your other device…'), findsOneWidget);
+        expect(on(tester, 'Join'), isFalse);
         expect(
-          tester.widget<CodeTicket>(find.byType(CodeTicket)).code,
-          '483920',
+          tester.widget<TextField>(find.byType(TextField)).enabled,
+          isFalse,
         );
+        expect(joiner.running, isTrue);
+        joiner.result = JoinResult.noMatch;
+        joiner.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Looking for your other device…'), findsNothing);
+        expect(find.text(en.joinNoMatch), findsOneWidget);
+        expect(on(tester, 'Join'), isTrue);
+        await type(tester, '418206');
+        expect(find.text(en.joinNoMatch), findsNothing);
+      });
+
+      testWidgets('leaving it while it looks (${phone ? 'the arrow' : 'Cancel'}'
+          ') stops the search, and nothing comes of it', (tester) async {
+        await open(tester);
+        await type(tester);
+        joiner.hold = Completer<void>();
+        await tester.tap(button('Join'));
+        await tester.pump();
+        await leave(tester);
+        expect(joiner.cancels, 1);
+        expect(joiner.running, isFalse);
+        expect(find.byType(TextField), findsNothing);
+        expect(await result, isFalse);
+        joiner.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(app.calls, isEmpty);
+      });
+
+      testWidgets('each way it can end has its words; digits that were tried '
+          'too often ask for new ones', (tester) async {
+        await open(tester);
+        await type(tester);
+        for (final (end, words) in [
+          (JoinResult.noMatch, en.joinNoMatch),
+          (JoinResult.nobodyAdding, en.joinNobody),
+          (JoinResult.failed, en.joinFailed),
+          (JoinResult.newDigits, en.joinNewDigits),
+        ]) {
+          joiner.result = end;
+          await tester.tap(button('Join'));
+          await tester.pumpAndSettle();
+          expect(find.text(words), findsOneWidget, reason: '$end');
+          expect(on(tester, 'Join'), isTrue, reason: '$end');
+        }
         expect(
-          find.text(phone ? en.codeCreatedText : en.codeCreatedTextDesktop),
+          en.joinNewDigits,
+          contains('"Add a device" again for new digits'),
+        );
+        expect(app.calls, isEmpty);
+      });
+
+      testWidgets('a key that could not be kept says that it did not work, '
+          'and the digits can be tried again', (tester) async {
+        await open(tester);
+        await type(tester);
+        joiner.error = const FileSystemException('cannot write');
+        await tester.tap(button('Join'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(en.joinFailed), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(on(tester, 'Join'), isTrue);
+      });
+
+      testWidgets('once added it says so with this device\'s name, and is '
+          'left with Done or any other way', (tester) async {
+        await open(tester);
+        await type(tester);
+        await tester.tap(button('Join'));
+        await tester.pumpAndSettle();
+        expect(find.text("Added: Jordan's MacBook Pro"), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(button('Join'), findsNothing);
+        expect(app.calls, ['takeKey']);
+        await tester.tap(button('Done'));
+        await tester.pumpAndSettle();
+        expect(await result, isTrue);
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await type(tester);
+        await tester.tap(button('Join'));
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNothing);
+        expect(await result, isTrue);
+      });
+
+      testWidgets('a device with a key whose last search found 2 of its '
+          'devices warns first: Cancel leaves the key as it was, Continue '
+          'goes on to the digits', (tester) async {
+        final key = app.current.key;
+        await open(tester, leaving: 2);
+        expect(
+          find.text(
+            'This device will leave its 2 devices and join the new ones.',
+          ),
           findsOneWidget,
         );
+        expect(find.text('Join other devices'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        await tester.tap(button('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await result, isFalse);
+        expect(find.byType(TextField), findsNothing);
+        expect(joiner.typed, isEmpty);
         expect(app.calls, isEmpty);
-        expect(done, 0);
-        await tester.tap(find.text(next));
+        expect(app.current.key, key);
+
+        await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
-        expect(app.calls, ['setCode 483920']);
-        expect(app.settings.codeChosen, isTrue);
-        expect(done, 1);
+        await tester.tap(button('Continue'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+        await type(tester);
+        await tester.tap(button('Join'));
+        await tester.pumpAndSettle();
+        await tester.tap(button('Done'));
+        await tester.pumpAndSettle();
+        expect(await result, isTrue);
+        expect(app.calls, ['takeKey']);
       });
 
-      testWidgets('"I have a code" takes the typed one', (tester) async {
+      testWidgets('without devices found, or without a key, it warns of '
+          'nothing', (tester) async {
         await open(tester);
-        await tester.tap(find.text('I have a code'));
-        await tester.pumpAndSettle();
-        expect(find.text('New code'), findsNothing);
-        await tester.enterText(find.byType(TextField), '654321');
-        await tester.pump();
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(app.calls, ['setCode 654321']);
-        expect(done, 1);
+        expect(find.byType(TextField), findsOneWidget);
+        await leave(tester);
+        app.current = Settings(
+          id: app.current.id,
+          name: app.current.name,
+          folder: app.current.folder,
+        );
+        await open(tester, leaving: 2);
+        expect(find.byType(TextField), findsOneWidget);
       });
-
-      testWidgets('"I have a code", then out again: nothing is chosen', (
-        tester,
-      ) async {
-        await open(tester);
-        await tester.tap(find.text('I have a code'));
-        await tester.pumpAndSettle();
-        await cancel(tester, phone: phone);
-        expect(app.calls, isEmpty);
-        expect(app.settings.codeChosen, isFalse);
-        expect(done, 0);
-      });
-
-      for (final lang in Lang.values) {
-        testWidgets('fits a small screen in "${lang.code}"', (tester) async {
-          app.current = app.current.copyWith(language: lang.code);
-          for (final size
-              in phone
-                  ? const [Size(320, 480), Size(760, 360)]
-                  : const [Size(460, 720)]) {
-            await open(tester, size: size);
-            expect(tester.takeException(), isNull, reason: '$size');
-            await tester.ensureVisible(find.text(stringsOf(lang).createCode));
-            await tester.tap(find.text(stringsOf(lang).createCode));
-            await tester.pumpAndSettle();
-            expect(tester.takeException(), isNull, reason: '$size, created');
-            // A fresh screen for the next size.
-            await tester.pumpWidget(const SizedBox());
-          }
-        });
-      }
     });
   }
-
-  testWidgets('on the phone, Back from the new code returns to the two ways', (
-    tester,
-  ) async {
-    app.current = app.current.copyWith(codeChosen: false);
-    await pump(tester, LocalizedSetup(app: app));
-    await tester.tap(find.text('Create a new code'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CodeTicket), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(CodeTicket), findsNothing);
-    expect(find.text('Create a new code'), findsOneWidget);
-    expect(app.calls, isEmpty);
-  });
-}
-
-/// [CodeSetup] as the app shows it: in the language of [app].
-class LocalizedSetup extends StatelessWidget {
-  const LocalizedSetup({super.key, required this.app, this.onDone});
-
-  final FakeApp app;
-  final void Function()? onDone;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
-    builder: (context, _) => CodeSetup(app: app, onDone: onDone),
-  );
 }

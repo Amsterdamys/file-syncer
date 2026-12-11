@@ -6,6 +6,7 @@ import 'controller.dart';
 import 'desk_home.dart';
 import 'desk_settings.dart';
 import 'design.dart';
+import 'joiner.dart';
 import 'popups.dart';
 import 'send_controller.dart';
 import 'updater.dart';
@@ -20,6 +21,7 @@ class DesktopWindow extends StatefulWidget {
     super.key,
     required this.app,
     required this.send,
+    required this.joiner,
     required this.home,
     this.windows = false,
     this.onQuit,
@@ -28,6 +30,10 @@ class DesktopWindow extends StatefulWidget {
 
   final AppController app;
   final SendController send;
+
+  /// Adds this computer to the user's other devices, with the six digits
+  /// that one of them shows.
+  final Joiner joiner;
 
   /// Looks for newer versions of the app; `null` where there is no such
   /// thing.
@@ -72,14 +78,14 @@ class _DesktopWindowState extends State<DesktopWindow> {
     super.dispose();
   }
 
-  /// Opens Settings at its first section. Before the code is chosen there
-  /// is nothing to open, and an open Settings stays on its section. While a
+  /// Opens Settings at its first section. Before this computer has its key
+  /// there is nothing to open, and an open Settings stays on its section. While a
   /// page or a box is in front of the window, the menu's Settings… does
   /// nothing, as the keys do there: the page keeps the keyboard, and what
   /// it holds (a send, an unsent text).
   void _openSettings() {
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
-    if (!app.settings.codeChosen || _settings) return;
+    if (!app.hasKey || _settings) return;
     setState(() {
       _settings = true;
       _section = DeskSection.device;
@@ -118,9 +124,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
     if (text != null) await send.sendText(text, draft: draft);
   }
 
-  /// With nothing chosen yet, a lone device with the same code is chosen
-  /// at once.
-  void _codeChosen() {
+  /// With nothing chosen yet, a lone device with the same key is chosen at
+  /// once.
+  void _hasKey() {
     if (send.target == null) send.search();
   }
 
@@ -149,10 +155,23 @@ class _DesktopWindowState extends State<DesktopWindow> {
         listenable: Listenable.merge([app, send, ?widget.updater]),
         builder: (context, _) {
           final s = app.strings;
-          // The first screens lay themselves out: the whole window is
-          // theirs.
-          if (!app.settings.codeChosen) {
-            return CodeSetup(app: app, onDone: _codeChosen);
+          // Nothing else until this computer has its key: it reaches no
+          // device without one. The first start has the rest of the window
+          // under a Mac's bar; Windows keeps its own title.
+          if (!app.hasKey) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!widget.windows) DeskBar(s: s, windows: false),
+                Expanded(
+                  child: CircleSetup(
+                    app: app,
+                    joiner: widget.joiner,
+                    onDone: _hasKey,
+                  ),
+                ),
+              ],
+            );
           }
           final canSend = send.targets.isNotEmpty && !send.running;
           // Windows keeps its own title: its bar is for the Settings

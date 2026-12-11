@@ -166,21 +166,25 @@ class Masthead extends StatelessWidget {
 }
 
 /// A page of the phone's inner screens (settings, the name, the language,
-/// an update, a received text), as the design's `.aux`: the way back and
-/// the app's name on top, then the page's big [title] and the [body], which
-/// scrolls. On a tablet it is [kPageWidth] wide, in the middle.
+/// an update, a received text, the first screens), as the design's `.aux`:
+/// the way back and the app's name on top, then the page's big [title] and
+/// the [body], which scrolls. On a tablet it is [kPageWidth] wide, in the
+/// middle.
+///
+/// Without [onBack] the bar holds the app's name alone: a first screen has
+/// nothing to go back to.
 class AuxPage extends StatelessWidget {
   const AuxPage({
     super.key,
     required this.title,
-    required this.backLabel,
-    required this.onBack,
+    this.backLabel,
+    this.onBack,
     required this.body,
   });
 
   final String title;
-  final String backLabel;
-  final VoidCallback onBack;
+  final String? backLabel;
+  final VoidCallback? onBack;
   final List<Widget> body;
 
   @override
@@ -196,12 +200,18 @@ class AuxPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  // The arrow's box starts 10 before the cards, the line
-                  // under the bar at their edge.
-                  padding: const EdgeInsets.fromLTRB(13, 0, 23, 0),
-                  child: Masthead(backLabel: backLabel, onBack: onBack),
-                ),
+                if (onBack case final onBack?)
+                  Padding(
+                    // The arrow's box starts 10 before the cards, the line
+                    // under the bar at their edge.
+                    padding: const EdgeInsets.fromLTRB(13, 0, 23, 0),
+                    child: Masthead(backLabel: backLabel, onBack: onBack),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 23),
+                    child: _NameBar(),
+                  ),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(23, 0, 23, 28),
@@ -235,6 +245,33 @@ class AuxPage extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The design's `.aux-nav` without its arrow (`settings.css:3`): the app's
+/// name, 14 and bold, at least 58 high with the line under it.
+class _NameBar extends StatelessWidget {
+  const _NameBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 58),
+      alignment: AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.line)),
+      ),
+      child: Text(
+        'File Syncer',
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: p.ink,
+        ),
+        textScaler: headingScaler(context),
       ),
     );
   }

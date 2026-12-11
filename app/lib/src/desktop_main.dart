@@ -280,6 +280,7 @@ class DesktopApp extends StatelessWidget {
     home: DesktopWindow(
       app: app,
       send: send,
+      joiner: joiner,
       home: home,
       windows: windows,
       onQuit: onQuit,

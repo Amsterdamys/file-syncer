@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:screensync/src/announcer.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -934,4 +935,64 @@ class FakeUpdater extends Updater {
     said = note;
     notifyListeners();
   }
+}
+
+/// A [Joiner] that answers what a test sets, and remembers what it was
+/// asked. Added, it hands [app] a key, as the real one does.
+class FakeJoiner implements Joiner {
+  FakeJoiner([this.app]);
+
+  final AppController? app;
+
+  /// What the next typing answers.
+  JoinResult result = JoinResult.added;
+
+  /// When set, a typing answers only once this completes; [cancel]
+  /// answers it at once.
+  Completer<void>? hold;
+
+  /// When set, a typing that would add the device throws it instead: a
+  /// key that could not be kept.
+  Object? error;
+
+  /// The digits of each typing, as they were typed.
+  final typed = <String>[];
+  var cancels = 0;
+
+  Completer<JoinResult>? _running;
+
+  /// A typing runs.
+  bool get running => !(_running?.isCompleted ?? true);
+
+  @override
+  Future<JoinResult> join(String digits) async {
+    typed.add(digits);
+    final run = _running = Completer<JoinResult>();
+    final wait = hold;
+    if (wait == null) {
+      run.complete(result);
+    } else {
+      unawaited(
+        wait.future.then((_) {
+          if (!run.isCompleted) run.complete(result);
+        }),
+      );
+    }
+    final answer = await run.future;
+    if (answer == JoinResult.added) {
+      if (error case final error?) throw error;
+      await app?.takeKey(CircleKey.random());
+    }
+    return answer;
+  }
+
+  @override
+  void cancel() {
+    cancels++;
+    final run = _running;
+    if (run != null && !run.isCompleted) run.complete(JoinResult.cancelled);
+  }
+
+  @override
+  int get digitsHeld => 0;
 }

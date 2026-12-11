@@ -817,30 +817,5 @@ void main() {
       expect(find.text('483'), findsOneWidget);
       expect(find.text('920'), findsOneWidget);
     });
-
-    testWidgets('the drawings paint and say nothing', (tester) async {
-      final handle = tester.ensureSemantics();
-      await tester.pumpWidget(
-        on(
-          phone: true,
-          width: 346,
-          child: const Column(
-            children: [
-              Schematic(lead: Symbol.folder, end: Symbol.file),
-              PairArt(),
-            ],
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(
-        find.descendant(
-          of: find.byType(Schematic),
-          matching: find.byType(ExcludeSemantics),
-        ),
-        findsWidgets,
-      );
-      handle.dispose();
-    });
   });
 }

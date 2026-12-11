@@ -6,6 +6,7 @@ import 'compose_page.dart';
 import 'activity.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'joiner.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'phone_settings.dart';
@@ -13,8 +14,6 @@ import 'phone_shell.dart';
 import 'popups.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
-import 'settings_parts.dart';
-import 'sheets.dart';
 import 'symbols.dart';
 import 'updater.dart';
 import 'widgets.dart';
@@ -26,6 +25,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.app,
     required this.send,
+    required this.joiner,
     required this.hasAccess,
     required this.askAccess,
     this.updater,
@@ -33,6 +33,10 @@ class HomeScreen extends StatefulWidget {
 
   final AppController app;
   final SendController send;
+
+  /// Adds this phone to the user's other devices, with the six digits that
+  /// one of them shows.
+  final Joiner joiner;
 
   /// Looks for newer versions of the app; `null` on a device that has no
   /// updates from inside the app (an iPhone, an iPad).
@@ -133,21 +137,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         body: switch (_hasAccess) {
           null => Center(child: CircularProgressIndicator(color: p.accent)),
           false => IntroPage(
-            art: const Schematic(lead: Symbol.folder, end: Symbol.file),
+            emblem: SymbolIcon(Symbol.folder, size: 30, color: p.accent),
             title: s.accessTitle,
             text: s.needsAccess(phoneFolderShown(widget.app.settings.folder)),
             actions: [
-              AppButton(
-                label: s.allowAccess,
-                kind: AppButtonKind.primary,
+              IntroAction(
+                s.allowAccess,
+                primary: true,
                 symbol: Symbol.folder,
                 onPressed: _askAccess,
               ),
             ],
           ),
-          true when !widget.app.settings.codeChosen => CodeSetup(
+          // Nothing else until the phone has its key: it reaches no
+          // device without one.
+          true when !widget.app.hasKey => CircleSetup(
             app: widget.app,
+            joiner: widget.joiner,
             onDone: () {
+              // With nothing chosen yet, a lone device is chosen at once.
               if (widget.send.target == null) widget.send.search();
             },
           ),

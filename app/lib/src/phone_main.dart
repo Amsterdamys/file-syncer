@@ -283,6 +283,7 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
     home: HomeScreen(
       app: widget.app,
       send: widget.send,
+      joiner: widget.joiner,
       hasAccess: widget.hasAccess,
       askAccess: widget.askAccess,
       updater: widget.updater,
