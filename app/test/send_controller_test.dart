@@ -2286,9 +2286,15 @@ void main() {
         vpnOn: vpnOn,
       );
       await send.search();
-      await send.chooseDevices(['mac1', 'pc2', 'tab3']);
+      await send.selectAll();
       return send;
     }
+
+    /// Makes these devices, among the rows, the chosen ones.
+    Future<void> pick(SendController send, List<String> ids) => app.setTargets([
+      for (final row in send.recipients)
+        if (ids.contains(row.device.id)) row.device,
+    ]);
 
     List<String> names(SendController send) => [
       for (final device in send.shown!.devices) device.name,
@@ -2308,64 +2314,6 @@ void main() {
         final saved = (await store.load()).targets;
         expect([for (final t in saved) t.name], ['Mac', 'PC', 'Tablet']);
         expect('${saved[1].address}', 'http://$pcHost:8765');
-        // Ticked in another order, they are still in the list's order.
-        await send.chooseDevices(['tab3', 'mac1']);
-        expect([for (final t in send.targets) t.id], ['mac1', 'tab3']);
-      });
-
-      test('the order is that of the rows: a chosen device that is not '
-          'found now stands after those that are', () async {
-        final send = await withThree();
-        onWifi = [device('tab3', 'Tablet', tabHost)];
-        await send.search();
-        // The rows: Tablet (found), then Mac and PC (chosen, not found).
-        await send.chooseDevices(['mac1', 'pc2', 'tab3']);
-        expect([for (final t in send.targets) t.id], ['tab3', 'mac1', 'pc2']);
-      });
-
-      test('the rows to choose from: the devices that were found, then a '
-          'chosen one that was not', () async {
-        final send = await withThree();
-        await send.chooseDevices(['mac1', 'pc2']);
-        onWifi = [device('tab3', 'Tablet', tabHost), device('mac1', 'Mac')];
-        await send.search();
-        expect(
-          [
-            for (final row in send.choices)
-              (row.device.name, row.found, row.chosen),
-          ],
-          [('Mac', true, true), ('Tablet', true, false), ('PC', false, true)],
-        );
-        // One that is not found can be unticked like any other.
-        await send.chooseDevices(['mac1']);
-        expect(
-          [for (final row in send.choices) row.device.name],
-          ['Mac', 'Tablet'],
-        );
-      });
-
-      test('none ticked: no device is chosen', () async {
-        final send = await withThree();
-        await send.chooseDevices(const []);
-        expect(send.targets, isEmpty);
-        expect(send.target, isNull);
-        expect((await store.load()).targets, isEmpty);
-      });
-
-      test('who unticked every device is left with none: a search that '
-          'finds one device does not choose it, as it does before the '
-          'first choice', () async {
-        final send = await withThree();
-        await send.chooseDevices(const []);
-        onWifi = [device('mac1', 'Mac')];
-        await send.search();
-        expect(send.targets, isEmpty);
-      });
-
-      test('what is not in the list cannot be chosen', () async {
-        final send = await withThree();
-        await send.chooseDevices(['mac1', 'nobody']);
-        expect([for (final t in send.targets) t.id], ['mac1']);
       });
 
       test('each chosen device that is found under a new name or address '
@@ -2427,7 +2375,7 @@ void main() {
           );
           expect(
             [
-              for (final row in send.choices)
+              for (final row in send.recipients)
                 (row.device.id, row.found, row.chosen),
             ],
             [('hon2', true, true), ('mac1', true, false)],
@@ -2470,7 +2418,7 @@ void main() {
           await send.search();
           expect(chosenIds(send), ['mac1', 'hon2']);
           expect(
-            [for (final row in send.choices) row.device.id],
+            [for (final row in send.recipients) row.device.id],
             ['hon2', 'mac1'],
           );
         });
@@ -2511,7 +2459,7 @@ void main() {
           expect(chosenIds(send), ['hon9']);
           expect(
             [
-              for (final row in send.choices)
+              for (final row in send.recipients)
                 (row.device.id, row.found, row.chosen),
             ],
             [('hon2', true, false), ('hon9', true, true)],
@@ -2699,7 +2647,7 @@ void main() {
         peer.hold = Completer<void>();
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => peer.signal != null);
-        await send.chooseDevices(['mac1']);
+        await pick(send, ['mac1']);
         peer.hold!.complete();
         await sending;
         expect(
@@ -2760,13 +2708,13 @@ void main() {
       test('a device that is waited for is not among those that have it, '
           'whatever another send gave it', () async {
         final send = await withThree(waitFor: wait);
-        await send.chooseDevices(['mac1', 'tab3']);
+        await pick(send, ['mac1', 'tab3']);
         peer.away.add('tab3');
         final first = send.sendFiles([named('a.pdf')]);
         await eventually(() => peer.sentTo.length == 1 && !send.running);
         // Mac has the first send; now it sleeps, and is sent a second.
         peer.away.add('mac1');
-        await send.chooseDevices(['mac1', 'pc2']);
+        await pick(send, ['mac1', 'pc2']);
         final second = send.sendFiles([named('b.pdf')]);
         await eventually(() => peer.sentTo.length == 2 && !send.running);
         final waiting = send.waiting!;
@@ -2877,7 +2825,7 @@ void main() {
       test('a send to one device is as it was: no word of other '
           'devices', () async {
         final send = await withThree();
-        await send.chooseDevices(['pc2']);
+        await pick(send, ['pc2']);
         peer.hold = Completer<void>();
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => peer.signal != null);
@@ -2902,7 +2850,7 @@ void main() {
           'afterwards', () async {
         final send = await withThree();
         await send.prepare([named('a.pdf')]);
-        await send.chooseDevices(['mac1']);
+        await pick(send, ['mac1']);
         await send.sendPrepared();
         expect(
           [for (final sent in peer.sentTo) sent.$1],
@@ -3086,7 +3034,7 @@ void main() {
 
       test('a send to one device has the popup it always had', () async {
         final send = await withThree();
-        await send.chooseDevices(['pc2']);
+        await pick(send, ['pc2']);
         peer.hold = Completer<void>();
         await send.prepare([named('a.pdf')]);
         final sending = send.sendPrepared();

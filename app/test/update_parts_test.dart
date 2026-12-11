@@ -469,6 +469,11 @@ void main() {
         ),
       );
       await tester.pump();
+      // The update rows are in General, on the Settings page.
+      await tester.tap(find.text(app.strings.settings));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(app.strings.general));
+      await tester.pumpAndSettle();
     }
 
     Future<void> click(WidgetTester tester, Finder finder) async {

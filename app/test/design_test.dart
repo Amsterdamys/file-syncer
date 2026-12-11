@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 
@@ -191,11 +190,6 @@ void main() {
       ),
     );
     expect(found, Palette.mobileDark);
-  });
-
-  testWidgets('the route picture is part of the app', (tester) async {
-    final data = await rootBundle.load(kRouteAsset);
-    expect(data.lengthInBytes, greaterThan(1000));
   });
 
   testWidgets('a heading grows with the system\'s text, but by no more than '

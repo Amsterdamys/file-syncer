@@ -41,7 +41,6 @@ void main() {
       'Text is too long. Shorten your draft in Send text and try again.',
     );
     expect(en.chooseDeviceFirst, 'Choose a device to start sending.');
-    expect(en.chooseDevice, 'Choose a device');
     expect(en.sendFiles, 'Send file');
     expect(en.sendTextButton, 'Send text');
     expect(en.send, 'Send');
@@ -119,6 +118,18 @@ void main() {
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');
     expect(sr.transferStatus, 'Status prenosa');
     expect(sr.codeSetupTitle, 'Povežite svoje uređaje');
+  });
+
+  test('the computer\'s home and its settings page have their words', () {
+    expect(en.activity, 'Activity');
+    expect(en.backToHome, 'Back to home');
+    expect(en.noTransfersYet, 'No transfers yet');
+    expect(ru.activity, 'Активность');
+    expect(ru.backToHome, 'На главную');
+    expect(ru.noTransfersYet, 'Передач пока нет');
+    expect(sr.activity, 'Aktivnost');
+    expect(sr.backToHome, 'Na početnu');
+    expect(sr.noTransfersYet, 'Još nema prenosa');
   });
 
   group('what kind of news the status is', () {

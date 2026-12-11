@@ -519,24 +519,6 @@ class SendController extends ChangeNotifier {
   /// The first of them: the device, when one is chosen.
   SavedDevice? get target => app.settings.target;
 
-  /// The rows of the list the devices are chosen from: what the last
-  /// search found, then each chosen device it did not find.
-  List<DeviceChoice> get choices {
-    final chosen = targets;
-    final found = devices;
-    return [
-      for (final device in found)
-        DeviceChoice(
-          _saved(device),
-          found: true,
-          chosen: chosen.any((t) => t.id == device.peer.id),
-        ),
-      for (final device in chosen)
-        if (!found.any((d) => d.peer.id == device.id))
-          DeviceChoice(device, found: false, chosen: true),
-    ];
-  }
-
   /// The ids of the rows of [recipients], in the order they were first
   /// listed in. In memory only.
   final _order = <String>[];
@@ -1240,28 +1222,6 @@ class SendController extends ChangeNotifier {
   /// Makes [device] the one device files are sent to.
   Future<void> choose(FoundDevice device) async {
     await app.setTarget(_saved(device));
-    _changed();
-  }
-
-  /// Makes the devices with these [ids] the ones files are sent to, in
-  /// the order of the list they were ticked in ([choices]); none with no
-  /// id. Then those of [gone] that are not in that list: the list showed
-  /// them, and a search no longer found them while it was open. What is
-  /// in neither is not chosen.
-  Future<void> chooseDevices(
-    Iterable<String> ids, {
-    Iterable<SavedDevice> gone = const [],
-  }) async {
-    final wanted = ids.toSet();
-    final rows = choices;
-    await app.setTargets([
-      for (final row in rows)
-        if (wanted.contains(row.device.id)) row.device,
-      for (final device in gone)
-        if (wanted.contains(device.id) &&
-            !rows.any((row) => row.device.id == device.id))
-          device,
-    ]);
     _changed();
   }
 

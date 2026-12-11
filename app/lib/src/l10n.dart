@@ -299,7 +299,6 @@ abstract class Strings {
 
   // Both screens.
   String get sendTo;
-  String get chooseDevice;
   String get searching;
   String get noDevices;
   String get cancel;
@@ -344,6 +343,12 @@ abstract class Strings {
 
   // The phone's screens.
   String get settings;
+
+  /// A computer's home: what it says about transfers, the way back from
+  /// Settings, and what stands there before the first transfer.
+  String get activity;
+  String get backToHome;
+  String get noTransfersYet;
 
   /// Why the phone asks for access to files; [folder] is where received
   /// files go, as the phone's file manager shows it.
@@ -425,28 +430,16 @@ abstract class Strings {
   String get searchForDevices;
   String sameNameId(String tail);
 
-  /// Under the heading of the list of devices.
-  String get deviceHint;
-
   /// Above a text about to be sent, and above what came from a device.
   String toTarget(String target);
 
   // Sending to several devices.
 
-  /// The heading of the list of devices once several can be ticked, the
-  /// way to tick them all, and what stands beside a ticked device that
-  /// the search did not find.
-  String get chooseDevices;
+  /// The way to tick every listed device.
   String get selectAll;
-  String get notFoundNow;
 
   /// Several names in a sentence: "A", "A and B", "A, B and C".
   String names(List<String> names);
-
-  /// The names on the Send to card, where they stand alone: with commas,
-  /// and when not all of them fit, how many [more] there are: "A, B + 3".
-  String listed(List<String> names, int more) =>
-      more > 0 ? '${names.join(', ')} + $more' : names.join(', ');
 
   /// Above a send to several devices, and above its files while one of
   /// the devices gets them.
@@ -763,8 +756,6 @@ class _En extends Strings {
   @override
   String get sendTo => 'Send to';
   @override
-  String get chooseDevice => 'Choose a device';
-  @override
   String get searching => 'Searching your Wi-Fi…';
   @override
   String get noDevices => 'No devices found';
@@ -836,6 +827,12 @@ class _En extends Strings {
 
   @override
   String get settings => 'Settings';
+  @override
+  String get activity => 'Activity';
+  @override
+  String get backToHome => 'Back to home';
+  @override
+  String get noTransfersYet => 'No transfers yet';
   @override
   String needsAccess(String folder) =>
       'Allow file access so File Syncer can save incoming files to '
@@ -921,15 +918,9 @@ class _En extends Strings {
   @override
   String sameNameId(String tail) => 'ID ending $tail';
   @override
-  String get deviceHint => 'Only devices with your code appear here.';
-  @override
   String toTarget(String target) => 'To $target';
   @override
-  String get chooseDevices => 'Choose devices';
-  @override
   String get selectAll => 'Select all';
-  @override
-  String get notFoundNow => 'not found';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',
@@ -1295,8 +1286,6 @@ class _Ru extends Strings {
   @override
   String get sendTo => 'Куда отправить';
   @override
-  String get chooseDevice => 'Выберите устройство';
-  @override
   String get searching => 'Поиск устройств в сети Wi-Fi…';
   @override
   String get noDevices => 'Устройства не найдены';
@@ -1370,6 +1359,12 @@ class _Ru extends Strings {
 
   @override
   String get settings => 'Настройки';
+  @override
+  String get activity => 'Активность';
+  @override
+  String get backToHome => 'На главную';
+  @override
+  String get noTransfersYet => 'Передач пока нет';
   @override
   String needsAccess(String folder) =>
       'Разрешите доступ к файлам, чтобы File Syncer мог сохранять '
@@ -1456,15 +1451,9 @@ class _Ru extends Strings {
   @override
   String sameNameId(String tail) => 'ID оканчивается на $tail';
   @override
-  String get deviceHint => 'Здесь видны устройства с вашим кодом.';
-  @override
   String toTarget(String target) => 'На $target';
   @override
-  String get chooseDevices => 'Выберите устройства';
-  @override
   String get selectAll => 'Выбрать все';
-  @override
-  String get notFoundNow => 'не найдено';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',
@@ -1838,8 +1827,6 @@ class _Sr extends Strings {
   @override
   String get sendTo => 'Pošalji na';
   @override
-  String get chooseDevice => 'Izaberite uređaj';
-  @override
   String get searching => 'Pretraga uređaja na Wi-Fi mreži…';
   @override
   String get noDevices => 'Nema pronađenih uređaja';
@@ -1913,6 +1900,12 @@ class _Sr extends Strings {
 
   @override
   String get settings => 'Podešavanja';
+  @override
+  String get activity => 'Aktivnost';
+  @override
+  String get backToHome => 'Na početnu';
+  @override
+  String get noTransfersYet => 'Još nema prenosa';
   @override
   String needsAccess(String folder) =>
       'Dozvolite pristup fajlovima da bi File Syncer mogao da sačuva '
@@ -1998,15 +1991,9 @@ class _Sr extends Strings {
   @override
   String sameNameId(String tail) => 'ID se završava na $tail';
   @override
-  String get deviceHint => 'Ovde se vide samo uređaji sa vašim kodom.';
-  @override
   String toTarget(String target) => 'Na $target';
   @override
-  String get chooseDevices => 'Izaberite uređaje';
-  @override
   String get selectAll => 'Izaberi sve';
-  @override
-  String get notFoundNow => 'nije pronađen';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',

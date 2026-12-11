@@ -381,11 +381,16 @@ class AppButton extends StatelessWidget {
     this.symbol,
     this.symbolAfter = false,
     this.compact = false,
+    this.focusNode,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final AppButtonKind kind;
+
+  /// Lets the screen put the focus here, as when a page is left for the
+  /// one it was opened from.
+  final FocusNode? focusNode;
   final Symbol? symbol;
 
   /// Puts the [symbol] after the words instead of before them.
@@ -423,6 +428,7 @@ class AppButton extends StatelessWidget {
       opacity: onPressed == null ? (phone ? 0.55 : 0.48) : 1,
       child: TextButton(
         onPressed: onPressed,
+        focusNode: focusNode,
         style: ButtonStyle(
           foregroundColor: WidgetStatePropertyAll(front),
           backgroundColor: WidgetStateProperty.resolveWith(

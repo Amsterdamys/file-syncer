@@ -139,7 +139,6 @@ void main() {
       above = top;
     }
     expect(status(tester).tone, Tone.done);
-    expect(find.byType(TargetPanel), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

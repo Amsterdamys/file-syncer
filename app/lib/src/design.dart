@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// The picture of crossing routes in the "Send to" panel.
-const String kRouteAsset = 'assets/route.webp';
-
 /// The design's colours, by what they are for. There is one set for a light
 /// screen and one for a dark one; the app follows the system.
 @immutable

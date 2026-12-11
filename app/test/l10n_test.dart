@@ -168,13 +168,6 @@ void main() {
       expect(en.names(const []), '');
     });
 
-    test('on the card: the names with commas, and how many more when '
-        'not all of them fit', () {
-      expect(en.listed(['A', 'B', 'C'], 0), 'A, B, C');
-      expect(ru.listed(['A', 'B'], 3), 'A, B + 3');
-      expect(sr.listed(['A'], 1), 'A + 1');
-    });
-
     test('above such a send: how many devices, in the right form', () {
       expect(en.toDevices(3), 'To 3 devices');
       expect(ru.toDevices(2), 'На 2 устройства');
@@ -835,7 +828,6 @@ Map<String, String> phrases(Strings s) => {
   'wentWrong': s.wentWrong,
   'chooseDeviceFirst': s.chooseDeviceFirst,
   'sendTo': s.sendTo,
-  'chooseDevice': s.chooseDevice,
   'searching': s.searching,
   'noDevices': s.noDevices,
   'cancel': s.cancel,
@@ -868,6 +860,9 @@ Map<String, String> phrases(Strings s) => {
   'chooseFilesPrompt': s.chooseFilesPrompt,
   'chooseFilesMessage': s.chooseFilesMessage,
   'settings': s.settings,
+  'activity': s.activity,
+  'backToHome': s.backToHome,
+  'noTransfersYet': s.noTransfersYet,
   'needsAccess': s.needsAccess('Download/File Syncer'),
   'folderUnusableTitle': s.folderUnusableTitle,
   'folderUnusableText': s.folderUnusableText,
@@ -939,11 +934,8 @@ Map<String, String> phrases(Strings s) => {
   'waitsForSelected': s.waitsForSelected,
   'searchForDevices': s.searchForDevices,
   'sameNameId': s.sameNameId('A1B2'),
-  'deviceHint': s.deviceHint,
   'toTarget': s.toTarget('X'),
-  'chooseDevices': s.chooseDevices,
   'selectAll': s.selectAll,
-  'notFoundNow': s.notFoundNow,
   'names': s.names(['X', 'Y', 'Z']),
   'toDevices': s.toDevices(3),
   'goingTo': s.goingTo('X'),

@@ -33,7 +33,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `choices`, `chooseDevices`), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients`, `toggle`, `selectAll`), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
@@ -51,7 +51,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (with each file, when the sender listed them) and a received text shown inside the app: sheets on a phone, iPhone or iPad, boxes in the window on Windows. The Mac has floating panels of its own instead. |
-| `window.dart` | The computer's one window. On Windows it names the PC and Explorer and has a last row with **Quit**. |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape. `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a last row with **Quit**. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
@@ -291,16 +291,13 @@ What this protects against, and what not, is in `docs/decisions.md` under
   that is found is chosen by itself. Once devices were chosen
   (`targetsChosen` in the settings), also when every one of them was
   unticked again, nothing is chosen by itself.
-- Several devices can be chosen: the **Send to** list (`DeviceList`) has
-  a tick box in each row, **Select all**, and **Done**. Its rows are
-  `SendController.choices`: what the search found, then each chosen
-  device it did not find, which says so. The ticks are kept in the list
-  and reach the settings only with **Done** (`chooseDevices`), in the
-  order of the rows. A device that was ticked or unticked in the open
-  list keeps its row while the list is open, also when the search that
-  runs meanwhile no longer finds it: it then says "not found", and
-  **Done** hands it over (`gone`), so that a tick is never lost with a
-  row that vanished.
+- Several devices can be chosen: the **Send to** list on home
+  (`RecipientList`) has a tick box in each row and **Select all**. Its
+  rows are `SendController.recipients`: what the search found, each
+  chosen device it did not find (which says so) and each one touched
+  since the last search ended, in the order they were first listed in.
+  A tick applies at once (`toggle`, `selectAll`) and is saved in the
+  order of the rows; there is no **Done**.
 - A device is known by its id, which each install of the app makes for
   itself (`newDeviceId`) and keeps in its settings: an app installed
   afresh has a new one, and the old one is never found again. So each
