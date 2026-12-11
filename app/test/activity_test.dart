@@ -631,6 +631,19 @@ void main() {
         isLiveRegion: true,
       ),
     );
+    app.lastEnded = ended(ok: false, saved: 1);
+    await show(activityOf(app, send)!);
+    expect(
+      tester.getSemantics(find.byType(InkWell).first),
+      matchesSemantics(
+        label: 'Receiving interrupted',
+        value: 'From Pixel 8 · 1 of 3 saved',
+        hint: 'Show details',
+        isButton: true,
+        hasTapAction: true,
+        isLiveRegion: true,
+      ),
+    );
     // Nothing to open (the page is shown already): no button, and the
     // heading alone is the live region.
     final view = activityOf(app, send)!;
@@ -644,7 +657,7 @@ void main() {
     );
     expect(find.byType(InkWell), findsNothing);
     final live = find.ancestor(
-      of: find.text('Files saved'),
+      of: find.text('Receiving interrupted'),
       matching: find.byType(Semantics),
     );
     expect([

@@ -50,12 +50,6 @@ void main() {
       expect(s.files(1), '1 file');
       expect(s.files(3), '3 files');
     });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'today at 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 Nov at 09:05');
-      expect(s.when(DateTime(2026, 1, 3, 23, 59), now), '3 Jan at 23:59');
-    });
     test('phrases', () {
       expect(
         s.ask('Phone', 3, 4200000),
@@ -65,13 +59,7 @@ void main() {
       expect(s.receivedTitle('S', 3), '3 files received from S');
       expect(s.textTitle('S'), 'Text from S');
       expect(s.textSavedTitle('S'), 'Text from S saved');
-      expect(s.lastReceivedFiles('S', 3), '3 files from S');
-      expect(s.lastReceivedText('S'), 'text from S');
       expect(s.ready, 'Ready to send and receive.');
-      expect(
-        s.readyLast('3 files from S', 'today at 14:09'),
-        'Last received: 3 files from S, today at 14:09.',
-      );
       expect(s.noDevicesHelp, contains('same Wi-Fi and code'));
       expect(s.sent(3, 'Mac'), 'Sent 3 to Mac.');
       expect(s.sentFailed(3, 1), 'Sent 3 files. 1 file could not be sent.');
@@ -100,11 +88,6 @@ void main() {
       expect(s.files(22), '22 файла');
       expect(s.files(100), '100 файлов');
       expect(s.files(112), '112 файлов');
-    });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'сегодня в 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 ноя в 09:05');
     });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac хочет отправить 3 файла (4,2 МБ)');
@@ -136,11 +119,6 @@ void main() {
       expect(s.files(21), '21 fajl');
       expect(s.files(22), '22 fajla');
       expect(s.files(100), '100 fajlova');
-    });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'danas u 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26. nov u 09:05');
     });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac želi da pošalje 3 fajla (4,2 MB)');
@@ -857,15 +835,11 @@ Map<String, String> phrases(Strings s) => {
   'channelEvents': s.channelEvents,
   'size': s.size(4200000),
   'files': s.files(3),
-  'when': s.when(DateTime(2026, 11, 26, 9, 5), DateTime(2026, 11, 29, 15)),
   'ask': s.ask('X', 3, 4200000),
   'receivedTitle': s.receivedTitle('X', 3),
   'textTitle': s.textTitle('X'),
   'textSavedTitle': s.textSavedTitle('X'),
-  'lastReceivedFiles': s.lastReceivedFiles('X', 3),
-  'lastReceivedText': s.lastReceivedText('X'),
   'inFolder': s.inFolder('F'),
-  'readyLast': s.readyLast('W', 'T'),
   'receiving': s.receiving(2, 3),
   'portBusy': s.portBusy(8765),
   'textFileName': s.textFileName(DateTime(2026, 11, 29, 15)),

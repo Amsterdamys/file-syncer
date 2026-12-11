@@ -10,7 +10,6 @@ import 'l10n.dart';
 import 'login_item.dart';
 import 'settings.dart';
 import 'shell.dart';
-import 'text.dart' as text;
 import 'transfer.dart';
 
 /// What the popup of an arrival shows: who sends, how many files and how
@@ -225,9 +224,6 @@ class AppController extends ChangeNotifier {
   _Coming? _coming;
   Timer? _closingArrival;
 
-  /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
-  (String Function(Strings s), DateTime)? _last;
-
   Arrival? _lastArrival;
   bool _lastOpen = false;
   TextReceipt? _textReceipt;
@@ -421,22 +417,6 @@ class AppController extends ChangeNotifier {
     }
     _receiver?.cancel();
   }
-
-  /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
-  (String, DateTime)? get lastReceived => switch (_last) {
-    (final what, final at) => (what(strings), at),
-    null => null,
-  };
-
-  /// How receiving stands, in one line: a problem and what to do about it,
-  /// or what is arriving, or what arrived last.
-  String get status => text.statusLine(
-    s: strings,
-    now: now(),
-    problem: problem,
-    receiving: receiving,
-    received: lastReceived,
-  );
 
   /// A second line for something worth fixing that doesn't stop the app.
   String? get hint => _notificationsOff ? notificationsOff(strings) : null;
@@ -681,8 +661,6 @@ class AppController extends ChangeNotifier {
         _folderBad = true;
         _changed();
       case TextReceived():
-        final from = event.from.name;
-        _last = ((s) => s.lastReceivedText(from), now());
         _changed();
         _textShown = _textShown
             .then((_) => _showText(event))
@@ -706,7 +684,6 @@ class AppController extends ChangeNotifier {
   Future<void> _arrived(BatchFinished batch) async {
     final names = batch.names;
     final from = batch.from.name;
-    _last = ((s) => s.lastReceivedFiles(from, names.length), now());
     _changed();
     if (_settings.showOnReceive) {
       unawaited(shell.showInFinder(batch.folder.path, names));

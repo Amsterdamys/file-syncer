@@ -62,11 +62,6 @@ const Strings _srIPhone = _Sr(apple: 'iPhone');
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String _clock(DateTime at) => '${_two(at.hour)}:${_two(at.minute)}';
-
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
 /// Megabytes with one decimal, never "0.0" for a real file, as
 /// (whole, tenth).
 (int, int) _megabytes(int bytes) {
@@ -165,9 +160,6 @@ abstract class Strings {
     if (left != null) timeLeft(left),
   ].join(' · ');
 
-  /// "today 14:09", or "26 Nov 09:05" for another day.
-  String when(DateTime at, DateTime now);
-
   // Receiving.
 
   /// The question a receiver puts to its user.
@@ -182,14 +174,9 @@ abstract class Strings {
   /// The notification's title once a received text was saved as a file.
   String textSavedTitle(String from);
 
-  /// What arrived last, for the status line.
-  String lastReceivedFiles(String from, int count);
-  String lastReceivedText(String from);
-
   /// The notification's body for several files: "in phone-screenshots".
   String inFolder(String folder);
   String get ready;
-  String readyLast(String what, String when);
   String receiving(int index, int count);
   String portBusy(int port);
   String get cantSave;
@@ -639,11 +626,6 @@ abstract class Strings {
 class _En extends Strings {
   const _En({super.windows, super.apple});
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   @override
   Lang get lang => Lang.en;
   @override
@@ -670,11 +652,6 @@ class _En extends Strings {
   @override
   String files(int count) => count == 1 ? '1 file' : '$count files';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'today at ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} at ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from wants to send ${files(count)} (${size(bytes)})';
   @override
@@ -686,16 +663,9 @@ class _En extends Strings {
   @override
   String textSavedTitle(String from) => 'Text from $from saved';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} from $from';
-  @override
-  String lastReceivedText(String from) => 'text from $from';
-  @override
   String inFolder(String folder) => 'in $folder';
   @override
   String get ready => 'Ready to send and receive.';
-  @override
-  String readyLast(String what, String when) => 'Last received: $what, $when.';
   @override
   String receiving(int index, int count) => 'Receiving file $index of $count…';
   @override
@@ -1237,11 +1207,6 @@ class _En extends Strings {
 class _Ru extends Strings {
   const _Ru({super.windows, super.apple});
 
-  static const _months = [
-    'янв', 'фев', 'мар', 'апр', 'мая', 'июн', //
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ];
-
   @override
   Lang get lang => Lang.ru;
   @override
@@ -1269,11 +1234,6 @@ class _Ru extends Strings {
   String files(int count) =>
       '$count ${_slavic(count, 'файл', 'файла', 'файлов')}';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'сегодня в ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} в ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from хочет отправить ${files(count)} (${size(bytes)})';
   @override
@@ -1286,17 +1246,9 @@ class _Ru extends Strings {
   @override
   String textSavedTitle(String from) => 'Текст от $from сохранён';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} от $from';
-  @override
-  String lastReceivedText(String from) => 'текст от $from';
-  @override
   String inFolder(String folder) => 'в папке $folder';
   @override
   String get ready => 'Можно отправлять и принимать.';
-  @override
-  String readyLast(String what, String when) =>
-      'Последнее получение: $what, $when.';
   @override
   String receiving(int index, int count) => 'Получение файла $index из $count…';
   @override
@@ -1848,11 +1800,6 @@ class _Ru extends Strings {
 class _Sr extends Strings {
   const _Sr({super.windows, super.apple});
 
-  static const _months = [
-    'jan', 'feb', 'mar', 'apr', 'maj', 'jun', //
-    'jul', 'avg', 'sep', 'okt', 'nov', 'dec',
-  ];
-
   @override
   Lang get lang => Lang.sr;
   @override
@@ -1880,11 +1827,6 @@ class _Sr extends Strings {
   String files(int count) =>
       '$count ${_slavic(count, 'fajl', 'fajla', 'fajlova')}';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'danas u ${_clock(at)}'
-      : '${at.day}. ${_months[at.month - 1]} u ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from želi da pošalje ${files(count)} (${size(bytes)})';
   @override
@@ -1897,17 +1839,9 @@ class _Sr extends Strings {
   @override
   String textSavedTitle(String from) => 'Tekst od $from je sačuvan';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} sa uređaja $from';
-  @override
-  String lastReceivedText(String from) => 'tekst sa uređaja $from';
-  @override
   String inFolder(String folder) => 'u fascikli $folder';
   @override
   String get ready => 'Spremno za slanje i prijem.';
-  @override
-  String readyLast(String what, String when) =>
-      'Poslednje primljeno: $what, $when.';
   @override
   String receiving(int index, int count) => 'Prijem fajla $index od $count…';
   @override

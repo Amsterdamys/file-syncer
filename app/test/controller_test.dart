@@ -82,7 +82,7 @@ void main() {
   });
 
   test(
-    'start loads settings, listens, announces on its port, status Ready.',
+    'start loads settings, listens, announces on its port, no problem.',
     () async {
       final (c, _) = await started(
         saved: Settings(folder: folder.path, askFirst: true),
@@ -97,7 +97,7 @@ void main() {
       ]);
       announcer.say(true);
       await pumpEventQueue();
-      expect(c.status, 'Ready to send and receive.');
+      expect(c.problem, isNull);
     },
   );
 
@@ -197,21 +197,6 @@ void main() {
     },
   );
 
-  test('while files arrive the status is Receiving i of N…', () async {
-    final (c, phone) = await started();
-    final seen = <String>[];
-    c.addListener(() => seen.add(c.status));
-    final id = (await phone.offer(3, 30))['id'] as String;
-    await phone.put('a.jpg', [1], id);
-    await phone.put('b.jpg', [1], id);
-    await pumpEventQueue();
-    expect(
-      seen,
-      containsAllInOrder(['Receiving file 1 of 3…', 'Receiving file 2 of 3…']),
-    );
-    expect(c.status, 'Receiving file 2 of 3…');
-  });
-
   test(
     'after one file arrived: notification with its name, last arrival shown',
     () async {
@@ -225,7 +210,6 @@ void main() {
       expect(n.body, 'Screenshot_1.jpg');
       expect(n.folder, folder.path);
       expect(n.names, ['Screenshot_1.jpg']);
-      expect(c.status, 'Last received: 1 file from Phone, today at 14:09.');
     },
   );
 
@@ -243,7 +227,6 @@ void main() {
       expect(n.title, '3 files received from Phone');
       expect(n.body, 'in phone-screenshots');
       expect(n.names, ['a.jpg', 'b.jpg', 'c.jpg']);
-      expect(c.status, 'Last received: 3 files from Phone, today at 14:09.');
     },
   );
 
@@ -286,7 +269,7 @@ void main() {
     await phone.done(id);
     await pumpEventQueue(times: 50);
     expect(shell.notifications, isEmpty);
-    expect(c.status, 'Ready to send and receive.');
+    expect(c.problem, isNull);
   });
 
   test(
@@ -365,30 +348,30 @@ void main() {
       );
       expect((await phone.offer(1, 10))['state'], 'unavailable');
       await pumpEventQueue();
-      expect(c.status, "Can't save to this folder. Choose another one.");
+      expect(c.problem, "Can't save to this folder. Choose another one.");
       shell.nextFolder = folder.path;
       await c.chooseFolder();
       expect((await phone.offer(1, 10))['state'], 'accepted');
       await pumpEventQueue();
-      expect(c.status, 'Ready to send and receive.');
+      expect(c.problem, isNull);
     },
   );
 
   test(
-    'port in use → status says so, and it recovers when the port frees up',
+    'port in use → the problem says so, and it recovers when the port frees up',
     () async {
       final squatter = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final c = build(port: squatter.port);
       await c.start();
       expect(
-        c.status,
+        c.problem,
         'Port ${squatter.port} is in use. Quit the other copy of File Syncer.',
       );
       expect(c.listeningPort, isNull);
       expect(announcer.starts, isEmpty);
       await squatter.close();
       await eventually(() => c.listeningPort != null);
-      expect(c.status, 'Ready to send and receive.');
+      expect(c.problem, isNull);
       expect(announcer.starts.single.$2, c.listeningPort);
     },
   );
@@ -400,9 +383,9 @@ void main() {
         "Other devices can't find this Mac. Allow File Syncer under "
         'System Settings › Privacy & Security › Local Network.';
     announcer.say(false);
-    expect(c.status, cantFind);
+    expect(c.problem, cantFind);
     announcer.say(true);
-    expect(c.status, 'Ready to send and receive.');
+    expect(c.problem, isNull);
   });
 
   test('a new name is announced', () async {
@@ -512,7 +495,7 @@ void main() {
       expect(c.receiving, isNull);
     });
 
-    test('the status names the file that is arriving, from its first '
+    test('the receiving line names the file that is arriving, from its first '
         'bytes, and the screen knows how far the whole request is', () async {
       final (c, phone) = await started();
       final id = (await phone.offer(2, 3000))['id'] as String;
@@ -579,7 +562,6 @@ void main() {
       expect(await phone.state(id), 'declined');
       await eventually(() => shell.notifications.isNotEmpty);
       expect(shell.notifications.single.names, ['a.bin']);
-      expect(c.status, 'Last received: 1 file from Phone, today at 14:09.');
       // The device may sleep again.
       expect(awake.last, isFalse);
     });
@@ -1224,7 +1206,7 @@ void main() {
 
     test('is shown with its sender; nothing is saved, copied or notified '
         'by itself', () async {
-      final (c, _) = await withText('Buy milk\nand eggs');
+      await withText('Buy milk\nand eggs');
       expect(shell.shownTexts.single, (
         from: 'Phone',
         text: 'Buy milk\nand eggs',
@@ -1232,7 +1214,6 @@ void main() {
       expect(inFolder(), isEmpty);
       expect(shell.copied, isEmpty);
       expect(shell.notifications, isEmpty);
-      expect(c.status, 'Last received: text from Phone, today at 14:09.');
     });
 
     test('is shown without asking, also with "Ask me first"', () async {
@@ -1307,7 +1288,7 @@ void main() {
       );
       shell.clickText(TextAction.save);
       await eventually(() => c.problem != null);
-      expect(c.status, "Can't save to this folder. Choose another one.");
+      expect(c.problem, "Can't save to this folder. Choose another one.");
     });
 
     test('a Copy that fails shows the text again, and later texts still '
@@ -1468,10 +1449,10 @@ void main() {
     expect((await store.load()).targets, isEmpty);
   });
 
-  test('problem, receiving and lastReceived say how receiving '
+  test('problem, receiving and lastArrival say how receiving '
       'stands', () async {
     final (c, phone) = await started();
-    expect((c.problem, c.receiving, c.lastReceived), (null, null, null));
+    expect((c.problem, c.receiving, c.lastArrival), (null, null, null));
 
     announcer.say(false);
     expect(c.problem, startsWith("Other devices can't find this Mac."));
@@ -1484,9 +1465,9 @@ void main() {
     expect(c.receiving, 'Receiving file 1 of 2…');
     await phone.put('b.jpg', [1], id);
     await phone.done(id);
-    await eventually(() => c.lastReceived != null);
+    await eventually(() => c.lastArrival != null);
     expect(c.receiving, isNull);
-    expect(c.lastReceived, ('2 files from Phone', clock));
+    expect((c.lastArrival!.from, c.lastArrival!.count), ('Phone', 2));
   });
 
   group('suspend and resume', () {
@@ -1518,7 +1499,7 @@ void main() {
       expect(announcer.starts, hasLength(2));
       final answer = await Phone(c.listeningPort!).offer(1, 10);
       expect(answer['state'], 'accepted');
-      expect(c.status, 'Ready to send and receive.');
+      expect(c.problem, isNull);
     });
 
     test('resume without suspend does nothing', () async {
@@ -1683,8 +1664,8 @@ void main() {
     expect(c.strings.apple, 'iPad');
     expect(c.strings.thisPhone, 'This iPad');
     announcer.say(false);
-    expect(c.status, contains("can't find this iPad"));
-    expect(c.status, contains('Local Network'));
+    expect(c.problem, contains("can't find this iPad"));
+    expect(c.problem, contains('Local Network'));
     await c.setLanguage('ru');
     expect(c.strings.thisPhone, 'Этот iPad');
   });
@@ -1703,7 +1684,7 @@ void main() {
     await c.start();
     announcer.say(false);
     expect(
-      c.status,
+      c.problem,
       "Other devices can't find this phone. Check that Wi-Fi is on.",
     );
   });
@@ -1794,13 +1775,12 @@ void main() {
       system = ['ru', 'en'];
       final (c, _) = await started();
       expect(c.strings.lang, Lang.ru);
-      expect(c.status, 'Можно отправлять и принимать.');
     });
 
     test('a system language the app doesn\'t have → English', () async {
       system = ['de'];
       final (c, _) = await started();
-      expect(c.status, 'Ready to send and receive.');
+      expect(c.strings.lang, Lang.en);
     });
 
     test('a saved choice wins over the system', () async {
@@ -1808,7 +1788,7 @@ void main() {
       final (c, _) = await started(
         saved: Settings(folder: folder.path, language: 'sr'),
       );
-      expect(c.status, 'Spremno za slanje i prijem.');
+      expect(c.strings.lang, Lang.sr);
     });
 
     test('setLanguage changes it at once, saves it, tells the screen and '
@@ -1818,14 +1798,14 @@ void main() {
       c.addListener(() => told++);
       shell.menus.clear();
       await c.setLanguage('ru');
-      expect(c.status, 'Можно отправлять и принимать.');
+      expect(c.strings.lang, Lang.ru);
       expect(told, greaterThan(0));
       expect(shell.menus, [Lang.ru]);
       expect((await store.load()).language, 'ru');
 
       system = ['sr'];
       await c.setLanguage(null);
-      expect(c.status, 'Spremno za slanje i prijem.');
+      expect(c.strings.lang, Lang.sr);
       expect(shell.menus, [Lang.ru, Lang.sr]);
       expect((await store.load()).language, isNull);
     });
@@ -1847,27 +1827,11 @@ void main() {
       shell.answer(false);
     });
 
-    test('what arrived last is said in the language of now, not of '
-        'then', () async {
-      final (c, phone) = await started();
-      final id = (await phone.offer(1, 3))['id'] as String;
-      await phone.put('a.jpg', [1, 2, 3], id);
-      await phone.done(id);
-      await eventually(() => c.lastReceived != null);
-      expect(c.status, 'Last received: 1 file from Phone, today at 14:09.');
-      await c.setLanguage('ru');
-      expect(
-        c.status,
-        'Последнее получение: 1 файл от Phone, сегодня в 14:09.',
-      );
-      expect(shell.notifications.single.title, 'File received from Phone');
-    });
-
     test('a problem is said in the language', () async {
       system = ['sr'];
       final (c, _) = await started();
       announcer.say(false);
-      expect(c.status, startsWith('Drugi uređaji ne vide ovaj Mac.'));
+      expect(c.problem, startsWith('Drugi uređaji ne vide ovaj Mac.'));
     });
   });
 

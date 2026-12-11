@@ -329,6 +329,15 @@ void main() {
         findsOneWidget,
       );
       final quote = tester.getRect(find.byType(SelectableText));
+      // The card the quote stands in: the buttons are as wide as it is.
+      final card = tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(SelectableText),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
       final copy = tester.getRect(find.byType(TxButton).at(0));
       final save = tester.getRect(find.byType(TxButton).at(1));
       final close = tester.getRect(find.byType(TxButton).at(2));
@@ -338,8 +347,8 @@ void main() {
       expect(close.top, greaterThanOrEqualTo(save.bottom + 9));
       for (final r in [copy, save, close]) {
         expect(r.height, greaterThanOrEqualTo(48));
-        expect(r.left, copy.left);
-        expect(r.width, copy.width);
+        expect(r.left, card.left);
+        expect(r.width, card.width);
       }
       expect(copy.width, greaterThan(width * 0.6));
       // Close is the quiet one, in the accent, with no frame.
