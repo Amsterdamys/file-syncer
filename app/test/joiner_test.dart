@@ -54,6 +54,46 @@ class _CountingClient extends PeerClient {
   }
 }
 
+/// The new device's client, holding each start of a handshake back until
+/// two of them wait, or a short while: two typings that run at once then
+/// come to their proofs at the same moment. [proofs] counts the proofs it
+/// sent.
+class _TogetherClient extends PeerClient {
+  _TogetherClient({required super.access});
+
+  var proofs = 0;
+  final _waiting = <Completer<void>>[];
+  Timer? _alone;
+
+  @override
+  Future<JoinStart> joinStart(Uri base, Peer from, Uint8List share) async {
+    final mine = Completer<void>();
+    _waiting.add(mine);
+    if (_waiting.length == 2) {
+      _letGo();
+    } else {
+      _alone ??= Timer(const Duration(milliseconds: 300), _letGo);
+    }
+    await mine.future;
+    return super.joinStart(base, from, share);
+  }
+
+  void _letGo() {
+    _alone?.cancel();
+    _alone = null;
+    for (final waiting in _waiting) {
+      waiting.complete();
+    }
+    _waiting.clear();
+  }
+
+  @override
+  Future<JoinFinish> joinFinish(Uri base, String session, Uint8List confirm) {
+    proofs++;
+    return super.joinFinish(base, session, confirm);
+  }
+}
+
 /// Six digits that are none of [taken].
 String otherThan(Iterable<String> taken) {
   for (var n = 418205; ; n++) {
@@ -122,6 +162,7 @@ void main() {
   Joiner joinerOf(
     AppController app, {
     List<FoundDevice> announced = const [],
+    List<FoundDevice> Function()? announcing,
     DirectSearch? direct,
     PeerClient? client,
     Duration busyFor = kJoinStepTimeout,
@@ -136,7 +177,7 @@ void main() {
       announced: ({required tag, oldTag}) => const Stream.empty(),
       announcedJoining: () {
         searching?.call();
-        return Stream.fromIterable(announced);
+        return Stream.fromIterable(announcing?.call() ?? announced);
       },
       direct:
           direct ??
@@ -332,6 +373,92 @@ void main() {
       expect([for (final host in hosts) host.adding!.failures], [1, 1, 1, 0]);
       expect(counting.asked, hasLength(3));
       expect(await joiner.join(typed), JoinResult.newDigits);
+    });
+
+    test('two typings of the same digits at once prove them in three '
+        'handshakes at most, together', () async {
+      final hosts = [
+        for (var i = 1; i <= 6; i++)
+          await adding('c0ffee000000000$i', 'Mac $i'),
+      ];
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final together = _TogetherClient(access: () => phone.access);
+      // Each typing finds three devices of its own, so that neither waits
+      // for the other's.
+      var searches = 0;
+      final joiner = joinerOf(
+        phone,
+        announcing: () => [
+          for (final host in hosts.skip(3 * searches++).take(3)) found(host),
+        ],
+        client: together,
+      );
+      final typed = otherThan([for (final host in hosts) host.adding!.digits]);
+
+      await Future.wait([joiner.join(typed), joiner.join(typed)]);
+
+      expect(together.proofs, lessThanOrEqualTo(3));
+      expect(
+        [for (final host in hosts) host.adding!.failures]
+            .reduce((a, b) => a + b),
+        together.proofs,
+      );
+      expect(await joiner.join(typed), JoinResult.newDigits);
+    });
+
+    test('a typing whose digits the other typing spent while it waited '
+        'sends no proof, and says to ask for new digits', () async {
+      final hosts = [
+        for (var i = 1; i <= 4; i++)
+          await adding('c0ffee000000000$i', 'Mac $i'),
+      ];
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final together = _TogetherClient(access: () => phone.access);
+      var searches = 0;
+      final joiner = joinerOf(
+        phone,
+        announcing: () => [found(hosts[searches++])],
+        client: together,
+      );
+      final typed = otherThan([for (final host in hosts) host.adding!.digits]);
+      expect(await joiner.join(typed), JoinResult.noMatch);
+      expect(await joiner.join(typed), JoinResult.noMatch);
+
+      // One proof is left, and both typings come to it at the same moment.
+      final results = await Future.wait([
+        joiner.join(typed),
+        joiner.join(typed),
+      ]);
+
+      expect(together.proofs, 3);
+      expect(
+        results,
+        unorderedEquals([JoinResult.noMatch, JoinResult.newDigits]),
+      );
+    });
+
+    test('typed digits are kept no longer than they count: not once five '
+        'minutes have passed, and none once the device is added', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      var clock = DateTime(2026, 12, 11, 12);
+      final joiner = joinerOf(phone, announced: [found(mac)], now: () => clock);
+      final wrong = otherThan([mac.adding!.digits]);
+      expect(await joiner.join(wrong), JoinResult.noMatch);
+      expect(joiner.digitsHeld, 1);
+
+      clock = clock.add(kJoinOpenFor);
+      // Anything typed, even what is not six digits, lets old digits go.
+      expect(await joiner.join('12'), JoinResult.noMatch);
+      expect(joiner.digitsHeld, 0);
+
+      expect(
+        await joiner.join(otherThan([mac.adding!.digits, wrong])),
+        JoinResult.noMatch,
+      );
+      expect(joiner.digitsHeld, 1);
+      expect(await joiner.join(mac.adding!.digits), JoinResult.added);
+      expect(joiner.digitsHeld, 0);
     });
 
     test('a typing that proved nothing spends nothing: nobody found, a '

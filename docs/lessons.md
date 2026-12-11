@@ -676,6 +676,14 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 
 ## Flutter and Dart
 
+- **`pumpEventQueue()` is no wait for a file or the network.** It lets a
+  fixed number of turns pass; a file written or read for real finishes
+  when the system is done, which under load is later. Two send tests
+  now and then checked or stopped a send before it had even begun, when
+  the whole suite ran beside them (a device that answers 5 ms later, or
+  a text written 5 ms later, made them fail every time). A test waits
+  for what it means: `eventually(() => peer.signal != null)`, the upload
+  has begun.
 - **Widget tests use a wider font than the real Mac.** A layout that fits
   the real 460 × 760 window overflows in a test of that size. The window
   tests pump 460 × 820 and say why. Check the real build by eye as well.

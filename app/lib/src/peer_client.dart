@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show Listenable, visibleForTesting;
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/tls_socket.dart';
 
@@ -193,10 +193,13 @@ typedef CircleAccess = ({CircleIdentity identity, String bearer});
 class PeerClient {
   PeerClient({
     required this.access,
+    Listenable? keyChanges,
     this.connectTimeout = const Duration(seconds: 3),
     this.stallTimeout = const Duration(seconds: 10),
     this.joinTimeout = kJoinStepTimeout,
-  });
+  }) : _keyChanges = keyChanges {
+    keyChanges?.addListener(_keyChanged);
+  }
 
   /// This device's circle as it is now; `null` while it has no key, and
   /// then no device is reached. Asked for once at the start of each
@@ -218,16 +221,38 @@ class PeerClient {
   /// the last byte of the answer.
   final Duration joinTimeout;
 
+  /// Tells of changes that may be a new key (the app's settings): one
+  /// that is closes the client of the key before at once, with every
+  /// connection it holds or is still making.
+  final Listenable? _keyChanges;
+
   /// The client of [_clientIdentity], the circle of the last request.
   HttpClient? _client;
   CircleIdentity? _clientIdentity;
   bool _closed = false;
 
+  /// The key changed (Start over, or this device was added to others):
+  /// every connection made under the key before ends now, also one still
+  /// waiting for a device that never finishes its handshake, and what was
+  /// under way on it fails at once; the send it belonged to is stopped by
+  /// the same change, in the send controller. Otherwise such a connection
+  /// would end only at the next request, or at the connect limit.
+  void _keyChanged() {
+    final client = _client;
+    if (client == null || identical(access()?.identity, _clientIdentity)) {
+      return;
+    }
+    client.close(force: true);
+    _client = null;
+    _clientIdentity = null;
+  }
+
   /// The client for the circle of [identity]. Each circle has a client of
   /// its own: when a request comes with another identity than the last
   /// one, the client of that one is closed with every connection it holds,
   /// so that a connection checked against another key never carries a
-  /// request again. Nobody has to tell this client that the key changed.
+  /// request again, even when nobody told this client that the key
+  /// changed.
   HttpClient _clientFor(CircleIdentity identity) {
     if (_closed) throw StateError('The client is closed');
     final client = _client;
@@ -655,6 +680,7 @@ class PeerClient {
 
   void close() {
     _closed = true;
+    _keyChanges?.removeListener(_keyChanged);
     _client?.close(force: true);
   }
 }

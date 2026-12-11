@@ -1711,7 +1711,7 @@ void main() {
       await c.start();
       expect(c.hasKey, isFalse);
       expect((c.circle, c.identity, c.tag), (null, null, null));
-      expect(c.token, isEmpty);
+      expect(c.access?.bearer, isNull);
       expect(c.listeningPort, isNull);
       expect(announcer.starts, isEmpty);
       await expectLater(
@@ -1740,7 +1740,7 @@ void main() {
       // announces with.
       final key = CircleKey.decode((await store.load()).key!)!;
       expect(c.circle, key);
-      expect((c.token, c.tag), (key.bearer, key.tag));
+      expect((c.access?.bearer, c.tag), (key.bearer, key.tag));
       expect(announcer.tags, [key.tag]);
       expect(announcer.joinings, [false]);
       final port = c.listeningPort!;
@@ -1771,7 +1771,7 @@ void main() {
     test('requests need the circle\'s bearer: another circle\'s, or the '
         'build\'s bare secret, is refused', () async {
       final (c, phone) = await started();
-      expect(c.token, testKey.bearer);
+      expect(c.access?.bearer, testKey.bearer);
       expect((await phone.offer(1, 10))['state'], 'accepted');
       await phone.done('x');
       final port = c.listeningPort!;

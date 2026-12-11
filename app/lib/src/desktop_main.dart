@@ -192,7 +192,11 @@ Future<void> _windowsMain() async {
   AppController controller, {
   void Function(bool on)? keepAwake,
 }) {
-  final client = PeerClient(access: () => controller.access);
+  // A new key ends the old key's connections at once.
+  final client = PeerClient(
+    access: () => controller.access,
+    keyChanges: controller,
+  );
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(

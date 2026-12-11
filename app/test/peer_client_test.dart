@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:basic_utils/basic_utils.dart' show CryptoUtils, X509Utils;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -1206,16 +1207,20 @@ void main() {
     });
 
     /// A device that kept the old key (a lost phone, say), with the test
-    /// circle's certificate: it takes each connection, holds its TLS
-    /// handshake back for [stall], and then says yes to whatever it is
-    /// asked. [heard] says which bearer each request that reached it
+    /// circle's certificate: it takes each connection, tells [taken], holds
+    /// its TLS handshake back for [stall], and then says yes to whatever it
+    /// is asked. [heard] says which bearer each request that reached it
     /// carried: 'old', 'new', 'other' or 'none'; never the bearer itself.
-    Future<({Uri base, List<String> heard})> oldDevice(Duration stall) async {
+    Future<({Uri base, List<String> heard})> oldDevice(
+      Duration stall, {
+      void Function()? taken,
+    }) async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final heard = <String>[];
       final held = <Socket>[];
       server.listen((tcp) async {
         held.add(tcp);
+        taken?.call();
         await Future<void>.delayed(stall);
         final SecureSocket tls;
         try {
@@ -1272,22 +1277,24 @@ void main() {
     test('the key changes while a request to a device of the old key is '
         'being connected: that device never hears the new bearer, nor any '
         'request at all', () async {
-      final old = await oldDevice(const Duration(milliseconds: 800));
       // What the controller gives: both change together, with the key.
       var identity = testIdentity;
       var bearer = 'old-bearer';
+      // Start over, while the connection to the old device is being made:
+      // it has taken the connection and holds its handshake back.
+      final old = await oldDevice(
+        const Duration(milliseconds: 800),
+        taken: () {
+          identity = otherIdentity;
+          bearer = 'new-bearer';
+        },
+      );
       final sender = PeerClient(
         access: () => (identity: identity, bearer: bearer),
       );
       addTearDown(sender.close);
 
-      final asked = ask(sender, old.base);
-      // Start over, while the connection to the old device is being made.
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      identity = otherIdentity;
-      bearer = 'new-bearer';
-
-      final reply = await asked;
+      final reply = await ask(sender, old.base);
       expect(old.heard, isNot(contains('new')));
       expect(old.heard, isEmpty);
       expect(reply, isNull);
@@ -1296,24 +1303,25 @@ void main() {
     test(
       '…and an upload that is being connected then sends nothing either',
       () async {
-        final old = await oldDevice(const Duration(milliseconds: 800));
         var identity = testIdentity;
         var bearer = 'old-bearer';
+        final old = await oldDevice(
+          const Duration(milliseconds: 800),
+          taken: () {
+            identity = otherIdentity;
+            bearer = 'new-bearer';
+          },
+        );
         final sender = PeerClient(
           access: () => (identity: identity, bearer: bearer),
         );
         addTearDown(sender.close);
 
-        final uploading = sender.upload(
+        final outcome = await sender.upload(
           old.base,
           makeFile('a.txt', utf8.encode('hello')),
           'abc123',
         );
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        identity = otherIdentity;
-        bearer = 'new-bearer';
-
-        final outcome = await uploading;
         expect(old.heard, isNot(contains('new')));
         expect(old.heard, isEmpty);
         expect(outcome, UploadOutcome.networkError);
@@ -1406,6 +1414,48 @@ void main() {
       await eventually(() => device.taken() == 1);
       http.close(force: true);
       await expectLater(asking, throwsA(anything));
+      await eventually(() => device.ended() == 1);
+    });
+
+    test('the key changes while an upload waits for such a device: its '
+        'connection is closed at once, and the upload, stopped with the '
+        'send, ends at once, not at the connect limit', () async {
+      final device = await mute();
+      var identity = testIdentity;
+      var bearer = 'old-bearer';
+      // Stands for the app, which tells of each change of its settings.
+      final app = ValueNotifier(0);
+      addTearDown(app.dispose);
+      final sender = PeerClient(
+        access: () => (identity: identity, bearer: bearer),
+        keyChanges: app,
+        connectTimeout: const Duration(seconds: 2),
+      );
+      addTearDown(sender.close);
+      final stop = CancelSignal();
+      // As the send controller does: a new key stops the send under way.
+      app.addListener(() {
+        if (!identical(identity, testIdentity)) stop.cancel();
+      });
+      final uploading = sender.upload(
+        Uri.parse('https://127.0.0.1:${device.port}'),
+        makeFile('a.txt', utf8.encode('hello')),
+        'abc123',
+        cancel: stop,
+      );
+      await eventually(() => device.taken() == 1);
+      // A change of another setting leaves the connection alone.
+      app.value++;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(device.ended(), 0);
+
+      final watch = Stopwatch()..start();
+      identity = otherIdentity;
+      bearer = 'new-bearer';
+      app.value++;
+
+      expect(await uploading, UploadOutcome.cancelled);
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 300)));
       await eventually(() => device.ended() == 1);
     });
   });

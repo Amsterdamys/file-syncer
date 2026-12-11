@@ -713,7 +713,23 @@ What the design protects against, stated plainly:
   come with the screens). A typing in which no proof went out costs
   nothing. The price: a device that answers at two addresses (a Mac on
   Wi-Fi and on a cable) is tried at both, and wrong digits then count
-  twice there.
+  twice there. Two typings of the same digits that run at the same time
+  share the three: the count is taken again at the moment of each proof,
+  and a handshake that finds them spent ends without one (the adding
+  device counts it as dropped); found by the review of this change, where
+  two typings at once sent four. Typed digits are kept only while they
+  count: those older than five minutes go at the next typing, and all go
+  once the device is added.
+- **Builder's call (2026-12-11, with the second reading's fixes): a new
+  key ends the old key's connections at once.** When this device's key
+  changes (Start over, or it is added to other devices), its client
+  closes every connection made under the key before, one still being
+  made included, and the send under way, stopped by the same change,
+  ends at once. Before, a connection still waiting for a device that
+  never finished its handshake ended only at the connect limit (3 s), or
+  at the next request. A user's Stop does not close them: the client is
+  shared by every send, so a connection still being made then ends at
+  the connect limit, with nothing sent (`docs/open-items.md`).
 - **Builder's call (2026-12-11, after a second security reading, with
   the limits the reading's brief set): a TLS handshake has 10 seconds,
   and a device keeps at most 64 connections open.** Dart's own TLS

@@ -1916,6 +1916,12 @@ window and a real Windows window with the fix.
   places are full (it would raise the rate an attacker needs about
   two-hundred-fold, but needs each request tied to its socket on every
   request's way).
+- **A Stop while a connection is still being made waits for it.** A
+  send stopped while its device has taken the connection but not
+  finished the TLS handshake ends at the connect limit (3 s), with
+  nothing sent and nothing left open: the client is shared by every send,
+  and closing it would stop the others too. A new key does close it at
+  once (2026-12-11).
 - **The linger of a closed connection (5 s) is seen only on the Mac,**
   over loopback, in the tests and the measured waves. How Android, iOS
   and Windows (whose sockets run over IOCP) close the plain socket under

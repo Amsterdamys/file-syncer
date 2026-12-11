@@ -499,10 +499,13 @@ void main() {
       peer.hold = Completer<void>();
       final a = File('${tmp.path}/a.pdf')..writeAsStringSync('A');
       final first = send.sendFiles([PickedFile(a)]);
-      await pumpEventQueue();
+      // The first send's file is on its way, held there.
+      await eventually(() => peer.signal != null);
       expect(send.running, isTrue);
       expect(send.sending, 'Sending 1 of 1…');
       final second = send.sendText('hello');
+      // The text waits behind it, and its device is not asked meanwhile.
+      await eventually(() => send.waiting != null);
       await pumpEventQueue();
       expect(peer.asked, hasLength(1));
       peer.hold!.complete();
@@ -706,7 +709,8 @@ void main() {
       await send.search();
       peer.hold = Completer<void>();
       final sending = send.sendText('do not lose me');
-      await pumpEventQueue();
+      // Stopped while it is on its way, held there.
+      await eventually(() => peer.signal != null);
       send.cancel();
       peer.hold!.complete();
       await sending;

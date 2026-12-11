@@ -352,14 +352,11 @@ class AppController extends ChangeNotifier {
   /// as long as the key stays, and a new one when the key changes.
   CircleIdentity? get identity => _current?.identity;
 
-  /// What this device's requests carry and what it wants to see in the
-  /// ones it gets: only the devices with its key know it. Empty without a
-  /// key.
-  String get token => _current?.bearer ?? '';
-
   /// How this device reaches the devices of its circle: the [identity]
-  /// their certificates must hold and the [token] its requests carry, both
-  /// of one key, the key of the moment; `null` without a key.
+  /// their certificates must hold and the bearer its requests carry (and
+  /// that it wants to see in the requests it gets: only the devices with
+  /// its key know it), both of one key, the key of the moment; `null`
+  /// without a key.
   CircleAccess? get access {
     final circle = _current;
     if (circle == null) return null;

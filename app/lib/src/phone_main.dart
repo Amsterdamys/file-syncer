@@ -144,7 +144,8 @@ Future<void> _run({
     notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
   );
-  final client = PeerClient(access: () => app.access);
+  // A new key ends the old key's connections at once.
+  final client = PeerClient(access: () => app.access, keyChanges: app);
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(

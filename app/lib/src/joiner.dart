@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
@@ -25,15 +26,24 @@ enum JoinResult {
   failed,
 
   /// These digits were proved in [kJoinTries] handshakes already and are
-  /// not tried again: nothing was asked. The adding device has to be asked
-  /// for new digits, by closing **Add a device** there and opening it
-  /// again.
+  /// not tried again: nothing was asked, or no proof went (another typing
+  /// of them, running at the same time, spent them). The adding device has
+  /// to be asked for new digits, by closing **Add a device** there and
+  /// opening it again.
   newDigits,
 }
 
 /// How one adding device answered: [busy] when it was busy for longer than
-/// it is waited for, or when it said so to a finish.
-enum _Outcome { added, noMatch, closed, busy, failed }
+/// it is waited for, or when it said so to a finish; [spent] when the digits
+/// had been proved in [kJoinTries] handshakes by the time this one came to
+/// its proof, which then never went.
+enum _Outcome { added, noMatch, closed, busy, failed, spent }
+
+/// The digits were proved as often as they may be while this handshake
+/// waited for its start.
+class _Spent implements Exception {
+  const _Spent();
+}
 
 /// The new device's side of **Add to my devices**: with the six digits
 /// that a device of the user's shows under **Add a device**, it finds the
@@ -50,8 +60,9 @@ enum _Outcome { added, noMatch, closed, busy, failed }
 ///
 /// A stranger posing as a device that adds gets a guess at the digits from
 /// every proof it is sent. So one set of digits is proved in [kJoinTries]
-/// handshakes at most, over all its typings, for as long as digits work
-/// ([kJoinOpenFor]); then it is refused at once ([JoinResult.newDigits]).
+/// handshakes at most, over all its typings, those that run at the same
+/// time included, for as long as digits work ([kJoinOpenFor]); then it is
+/// refused at once ([JoinResult.newDigits]).
 /// A typing in which no proof went out spends nothing.
 ///
 /// Nothing it sends or gets is logged: not the digits, a share, a proof, a
@@ -91,6 +102,19 @@ class Joiner {
   /// only while it counts, for [kJoinOpenFor].
   final _proved = <String, List<DateTime>>{};
 
+  /// How many sets of typed digits are kept now.
+  @visibleForTesting
+  int get digitsHeld => _proved.length;
+
+  /// Lets go of every set of digits whose proofs no longer count.
+  void _forgetOld() {
+    final now = _now();
+    _proved.removeWhere((_, proved) {
+      proved.removeWhere((at) => now.difference(at) >= kJoinOpenFor);
+      return proved.isEmpty;
+    });
+  }
+
   /// How many more handshakes [digits] may be proved in now.
   int _proofsLeft(String digits) {
     final now = _now();
@@ -110,6 +134,8 @@ class Joiner {
   /// work. Anything but six digits is [JoinResult.noMatch] at once, and
   /// digits that were proved too often are [JoinResult.newDigits] at once.
   Future<JoinResult> join(String digits) async {
+    // Digits that no longer count are not kept, whatever is typed now.
+    _forgetOld();
     final typed = cleanCode(digits);
     if (typed == null) return JoinResult.noMatch;
     if (_proofsLeft(typed) <= 0) return JoinResult.newDigits;
@@ -170,12 +196,15 @@ class Joiner {
       await found.cancel();
     }
     if (key != null) {
+      // With the key here, no digits are of use any more: none is kept.
+      _proved.clear();
       await _app.takeKey(key);
       final after = _afterAdded;
       if (after != null) unawaited(after());
       return JoinResult.added;
     }
     if (outcomes.contains(_Outcome.noMatch)) return JoinResult.noMatch;
+    if (outcomes.contains(_Outcome.spent)) return JoinResult.newDigits;
     if (outcomes.every((outcome) => outcome == _Outcome.closed)) {
       return JoinResult.nobodyAdding;
     }
@@ -206,6 +235,10 @@ class Joiner {
         return (refused!, false, null);
       }
       final (key, failed) = await _step(() async {
+        // Counted again, at once before the proof: another typing of the
+        // same digits may have proved them meanwhile, while this one waited
+        // for its start. The host counts a handshake left here as dropped.
+        if (_proofsLeft(digits) <= 0) throw const _Spent();
         final confirm = guest.confirmFor(started);
         // From here on the host can check a guess at the digits against
         // the proof: it counts, however the handshake ends.
@@ -232,6 +265,8 @@ class Joiner {
       return (null, _Outcome.closed);
     } on JoinBusy {
       return (null, _Outcome.busy);
+    } on _Spent {
+      return (null, _Outcome.spent);
     } on IOException {
       // Unreachable, no TLS, or another status: SocketException,
       // TlsException (HandshakeException among them), HttpException.
