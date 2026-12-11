@@ -59,6 +59,7 @@ reaches strangers with the next release: `docs/releasing.md`.
   each version, in a few lines, for that file), `release_key_check.sh` (refuses
   another key than the published one), `make_token.sh` (create the token
   once),
+  `make_icons.sh` (every icon file from the approved drawings),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
   check the Swift part by running the app).

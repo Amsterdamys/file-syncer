@@ -227,6 +227,35 @@ The Windows installer (`tool/windows/installer.iss`) is also what updates
 the app: started with `/RELAUNCH=1` and without its windows it asks the
 running app to quit, replaces it and starts it again.
 
+### Icons
+
+Two drawings are the masters: `designs/mobile/assets/app-icon.svg` (the app
+icon; the tile fills 928 of its 1024) and
+`designs/redesign/assets/status-symbol.svg` (the Mac's menu bar symbol,
+drawn with `currentColor`). `tool/make_icons.sh` draws every picture from
+them, from the repository root or any folder:
+
+- Mac `AppIcon.appiconset` (7 sizes, 16 to 1024): the drawing at 910/1024 of
+  the size, centred on a transparent square, so the tile stands at about
+  826 of 1024.
+- Mac `MenuBarIcon.imageset` (18 and 36): the symbol in black on
+  transparent, a template the system colours.
+- Android `mipmap-*/ic_launcher.png` (48 to 192, Android 7 and older): the
+  drawing as it is.
+- Windows `app_icon.ico` (16, 20, 24, 32, 40, 48, 64, 256), packed by
+  `tool/make_ico.py`.
+- iPhone and iPad: `tool/make_ios_icon.sh`, from `app-icon-ios.svg`, which it
+  runs last.
+
+Not drawn by the script: Android 8 and later draw the launcher icon from
+`drawable/ic_launcher_background.xml` and `ic_launcher_foreground.xml`
+(through `mipmap-anydpi-v26/ic_launcher.xml`) and the notification from
+`drawable/ic_notice.xml`. Their paths are the masters' own (compared by
+reading, 2026-12-11); when a master changes, change them by hand. Running
+the script again rewrites the pictures with tiny resampling differences
+(the committed ones were made with other tools; no more than a pixel in
+place), so keep the committed files unless a drawing really changed.
+
 ## Who may talk to whom
 
 - **The token** (`kToken` in `protocol/lib/token.dart`): 64 hex characters,
