@@ -415,6 +415,16 @@ abstract class Strings {
   String get noDevicesHelp;
   String get searchAgain;
 
+  /// The home list of devices: how many are ticked, what stands under a
+  /// ticked device the search did not find, the wait that is promised for
+  /// it, the computer's search button, and what tells two devices of one
+  /// name apart (the last characters of the id).
+  String selectedCount(int count);
+  String get notFoundInLastSearch;
+  String get waitsForSelected;
+  String get searchForDevices;
+  String sameNameId(String tail);
+
   /// Under the heading of the list of devices.
   String get deviceHint;
 
@@ -895,10 +905,21 @@ class _En extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Connect both devices to the same Wi-Fi, check their codes '
-      'match and open File Syncer on the other device.';
+      'Open File Syncer on the other device. Check that both devices use '
+      'the same Wi-Fi and code. A VPN can hide devices.';
   @override
   String get searchAgain => 'Search again';
+  @override
+  String selectedCount(int count) => '$count selected';
+  @override
+  String get notFoundInLastSearch => 'Not found in last search';
+  @override
+  String get waitsForSelected =>
+      'File Syncer waits up to 10 minutes for a selected device to return.';
+  @override
+  String get searchForDevices => 'Search for devices';
+  @override
+  String sameNameId(String tail) => 'ID ending $tail';
   @override
   String get deviceHint => 'Only devices with your code appear here.';
   @override
@@ -1419,11 +1440,21 @@ class _Ru extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Подключите оба устройства к одной сети Wi-Fi, проверьте, что '
-      'их коды совпадают, и откройте File Syncer на другом '
-      'устройстве.';
+      'Откройте File Syncer на другом устройстве. Проверьте, что сеть '
+      'Wi-Fi и код совпадают. VPN может скрывать устройства.';
   @override
   String get searchAgain => 'Искать снова';
+  @override
+  String selectedCount(int count) => 'Выбрано: $count';
+  @override
+  String get notFoundInLastSearch => 'Не найдено при последнем поиске';
+  @override
+  String get waitsForSelected =>
+      'File Syncer ждёт выбранное устройство до 10 минут.';
+  @override
+  String get searchForDevices => 'Поиск устройств';
+  @override
+  String sameNameId(String tail) => 'ID оканчивается на $tail';
   @override
   String get deviceHint => 'Здесь видны устройства с вашим кодом.';
   @override
@@ -1951,10 +1982,21 @@ class _Sr extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Povežite oba uređaja na istu Wi-Fi mrežu, proverite da li '
-      'imaju isti kod i otvorite File Syncer na drugom uređaju.';
+      'Otvorite File Syncer na drugom uređaju. Proverite da li oba uređaja '
+      'koriste istu Wi-Fi mrežu i kod. VPN može da sakrije uređaje.';
   @override
   String get searchAgain => 'Pretraži ponovo';
+  @override
+  String selectedCount(int count) => 'Izabrano: $count';
+  @override
+  String get notFoundInLastSearch => 'Poslednja pretraga ga nije pronašla';
+  @override
+  String get waitsForSelected =>
+      'File Syncer čeka izabrani uređaj do 10 minuta.';
+  @override
+  String get searchForDevices => 'Potraži uređaje';
+  @override
+  String sameNameId(String tail) => 'ID se završava na $tail';
   @override
   String get deviceHint => 'Ovde se vide samo uređaji sa vašim kodom.';
   @override

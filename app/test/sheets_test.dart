@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/sheets.dart';
@@ -443,6 +444,65 @@ void main() {
     expect(size.height, greaterThanOrEqualTo(48));
     await tester.tap(find.byTooltip('Settings'));
     expect(taps, 1);
+  });
+
+  group('the focus ring of a button', () {
+    tearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+
+    BorderSide edge(WidgetTester tester) {
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(TextButton),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      return (material.shape! as RoundedRectangleBorder).side;
+    }
+
+    Future<void> pumpButton(WidgetTester tester) => tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: AppButton(
+                label: 'Other',
+                kind: AppButtonKind.primary,
+                onPressed: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('is 2 px in the accent when the keyboard moved the focus', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      await pumpButton(tester);
+      expect(edge(tester).width, isNot(2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(edge(tester).width, 2);
+      expect(edge(tester).color, Palette.mobileLight.accent);
+    });
+
+    testWidgets('is not there when the focus came by touch', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      await pumpButton(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(edge(tester).width, isNot(2));
+    });
   });
 
   testWidgets('without a Device above, the platform decides', (tester) async {

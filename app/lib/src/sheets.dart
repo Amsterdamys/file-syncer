@@ -503,6 +503,7 @@ class IconAction extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.round = false,
+    this.turning = false,
   });
 
   final Symbol symbol;
@@ -510,13 +511,19 @@ class IconAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool round;
 
+  /// The symbol turns once a second: something is under way. It stands
+  /// still where the system asks for less motion.
+  final bool turning;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return IconButton(
       tooltip: label,
       onPressed: onPressed,
-      icon: SymbolIcon(symbol, size: 21, color: p.ink),
+      icon: turning && !MediaQuery.disableAnimationsOf(context)
+          ? _Turning(child: SymbolIcon(symbol, size: 21, color: p.ink))
+          : SymbolIcon(symbol, size: 21, color: p.ink),
       style: IconButton.styleFrom(
         fixedSize: const Size(48, 48),
         minimumSize: const Size(48, 48),
@@ -533,4 +540,32 @@ class IconAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns [child] once a second for as long as it is there.
+class _Turning extends StatefulWidget {
+  const _Turning({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Turning> createState() => _TurningState();
+}
+
+class _TurningState extends State<_Turning>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turns = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _turns.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RotationTransition(turns: _turns, child: widget.child);
 }

@@ -351,6 +351,160 @@ void main() {
     });
   });
 
+  group('home rows', () {
+    const wait = Duration(minutes: 10);
+
+    List<String> names(SendController send) => [
+      for (final row in send.recipients) row.device.name,
+    ];
+    List<String> targetIds() => [for (final t in app.settings.targets) t.id];
+
+    test('rows keep their places and newcomers go last, unticked', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
+      final send = await build();
+      await send.search();
+      expect(names(send), ['MacBook Pro', 'Windows laptop']);
+      onWifi = [
+        device('tab3', 'iPad'),
+        device('mac1', 'MacBook Pro'),
+        device('pc2', 'Windows laptop'),
+      ];
+      await send.search();
+      expect(names(send), ['MacBook Pro', 'Windows laptop', 'iPad']);
+      expect(send.recipients.last.chosen, isFalse);
+      expect(send.recipients.last.found, isTrue);
+    });
+
+    test('a ticked device that a search misses keeps its row, not '
+        'found', () async {
+      onWifi = [device('mac1', 'MacBook Pro')];
+      final send = await build();
+      await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+      await send.search();
+      final rows = send.recipients;
+      expect(names(send), ['MacBook Pro', 'iPad']);
+      expect((rows[0].found, rows[0].chosen), (true, false));
+      expect((rows[1].found, rows[1].chosen), (false, true));
+    });
+
+    test('an unticked row that is not found stays until the next search '
+        'ends', () async {
+      onWifi = [device('mac1', 'MacBook Pro')];
+      final send = await build();
+      await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+      await send.search();
+      await send.toggle('tab3');
+      expect(names(send), ['MacBook Pro', 'iPad']);
+      expect(send.recipients.last.chosen, isFalse);
+      await send.search();
+      expect(names(send), ['MacBook Pro']);
+    });
+
+    test('a tick is saved at once, in row order', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
+      final send = await build();
+      await send.search();
+      await send.toggle('pc2');
+      await send.toggle('mac1');
+      expect(targetIds(), ['mac1', 'pc2']);
+      expect(
+        [for (final t in (await store.load()).targets) t.id],
+        ['mac1', 'pc2'],
+      );
+    });
+
+    test('unticking the last device is remembered: a search chooses '
+        'nothing', () async {
+      onWifi = [device('mac1', 'MacBook Pro')];
+      final send = await build();
+      await send.search();
+      expect(targetIds(), ['mac1']);
+      await send.toggle('mac1');
+      expect(targetIds(), isEmpty);
+      await send.search();
+      expect(targetIds(), isEmpty);
+      expect(send.recipients.single.chosen, isFalse);
+    });
+
+    test('toggling an id that is not listed does nothing', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
+      final send = await build();
+      await send.search();
+      await send.toggle('nobody');
+      expect(targetIds(), isEmpty);
+      expect(names(send), ['MacBook Pro', 'Windows laptop']);
+    });
+
+    test('Select all ticks every listed row, a missing one too', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
+      final send = await build();
+      await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+      await send.search();
+      await send.selectAll();
+      expect(names(send), ['MacBook Pro', 'Windows laptop', 'iPad']);
+      expect(send.recipients.every((row) => row.chosen), isTrue);
+      expect(targetIds(), ['mac1', 'pc2', 'tab3']);
+    });
+
+    test('a device back under a new id takes its old row and its '
+        'tick', () async {
+      onWifi = [device('mac1', 'MacBook Pro')];
+      final send = await build();
+      await app.setTargets([const SavedDevice(id: 'p1', name: 'Pixel 8')]);
+      await send.search();
+      expect(names(send), ['MacBook Pro', 'Pixel 8']);
+      onWifi = [device('mac1', 'MacBook Pro'), device('p9', 'Pixel 8')];
+      await send.search();
+      final rows = send.recipients;
+      expect(rows.length, 2);
+      expect(rows[1].device.id, 'p9');
+      expect((rows[1].found, rows[1].chosen), (true, true));
+      expect(rows[0].chosen, isFalse);
+      expect(targetIds(), ['p9']);
+    });
+
+    test(
+      'a device back under a new id keeps its place in the middle',
+      () async {
+        onWifi = [
+          device('mac1', 'MacBook Pro'),
+          device('pc2', 'Windows laptop'),
+        ];
+        final send = await build();
+        await app.setTargets([const SavedDevice(id: 'p1', name: 'Pixel 8')]);
+        await send.search();
+        expect(names(send), ['MacBook Pro', 'Windows laptop', 'Pixel 8']);
+        onWifi = [
+          device('mac1', 'MacBook Pro'),
+          device('p9', 'Pixel 8'),
+          device('pc2', 'Windows laptop'),
+        ];
+        await send.search();
+        expect(names(send), ['MacBook Pro', 'Windows laptop', 'Pixel 8']);
+        expect(send.recipients.last.device.id, 'p9');
+      },
+    );
+
+    test('ticks changed while a send waits leave that send\'s devices '
+        'alone', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('tab3', 'iPad')];
+      final send = await build(waitFor: wait);
+      await send.search();
+      await send.toggle('mac1');
+      peer.away.add('mac1');
+      final sending = send.sendFiles([
+        PickedFile(File('${tmp.path}/a.pdf')..writeAsStringSync('a')),
+      ]);
+      await eventually(() => send.waiting != null);
+      await send.toggle('mac1');
+      await send.toggle('tab3');
+      expect(send.waiting!.targets, ['MacBook Pro']);
+      expect(targetIds(), ['tab3']);
+      send.cancelWaiting();
+      await sending;
+    });
+  });
+
   group('sending', () {
     test(
       'no target → "Choose a device to start sending.", nothing sent',

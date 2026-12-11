@@ -537,6 +537,73 @@ class SendController extends ChangeNotifier {
     ];
   }
 
+  /// The ids of the rows of [recipients], in the order they were first
+  /// listed in. In memory only.
+  final _order = <String>[];
+
+  /// The ids ticked or unticked since the last search ended: their rows
+  /// stay until then, found or not.
+  final _touched = <String>{};
+
+  /// The last known device of every id that was listed.
+  final _known = <String, SavedDevice>{};
+
+  /// The rows of the list on the home screen: what the last search
+  /// found, each chosen device it did not find, and each one touched
+  /// since that search ended, in the order they were first listed in.
+  /// A device that is listed is found, or is the saved one, or the last
+  /// one known by its id.
+  List<DeviceChoice> get recipients {
+    final chosen = targets;
+    final found = devices;
+    final listed = <String>[
+      for (final device in found) device.peer.id,
+      for (final device in chosen) device.id,
+      ..._touched,
+    ];
+    final rows = <String, DeviceChoice>{};
+    for (final id in listed) {
+      if (rows.containsKey(id)) continue;
+      final foundOne = found.where((d) => d.peer.id == id).firstOrNull;
+      final saved = chosen.where((t) => t.id == id).firstOrNull;
+      final device = foundOne != null ? _saved(foundOne) : saved ?? _known[id];
+      if (device == null) continue;
+      _known[id] = device;
+      rows[id] = DeviceChoice(
+        device,
+        found: foundOne != null,
+        chosen: saved != null,
+      );
+    }
+    _order.removeWhere((id) => !rows.containsKey(id));
+    for (final id in rows.keys) {
+      if (!_order.contains(id)) _order.add(id);
+    }
+    return [for (final id in _order) rows[id]!];
+  }
+
+  /// Ticks or unticks the listed device with this [id], and saves it at
+  /// once, in the order of the rows. Sends that exist keep the devices
+  /// they were made with.
+  Future<void> toggle(String id) async {
+    final rows = recipients;
+    if (!rows.any((row) => row.device.id == id)) return;
+    _touched.add(id);
+    await app.setTargets([
+      for (final row in rows)
+        if (row.device.id == id ? !row.chosen : row.chosen) row.device,
+    ]);
+    _changed();
+  }
+
+  /// Ticks every listed device and saves that at once.
+  Future<void> selectAll() async {
+    final rows = recipients;
+    _touched.addAll(rows.map((row) => row.device.id));
+    await app.setTargets([for (final row in rows) row.device]);
+    _changed();
+  }
+
   /// The text of the last "Send text" that didn't arrive, to offer again.
   String? get unsentText => _unsentText;
 
@@ -1102,6 +1169,7 @@ class SendController extends ChangeNotifier {
     if (already != null) return already;
     final started = _search = _doSearch().whenComplete(() {
       _search = null;
+      _touched.clear();
       _changed();
     });
     _changed();
@@ -1144,6 +1212,10 @@ class SendController extends ChangeNotifier {
           // The same device under a new id.
           moved = true;
           final heir = named.single;
+          final place = _order.indexOf(device.id);
+          if (place >= 0 && !_order.contains(heir.peer.id)) {
+            _order[place] = heir.peer.id;
+          }
           if (kept.add(heir.peer.id)) fresh.add(_saved(heir));
         } else {
           fresh.add(device);

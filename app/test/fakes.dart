@@ -730,6 +730,22 @@ class FakeSend extends SendController {
     notifyListeners();
   }
 
+  /// The rows home shows, as a test sets them.
+  List<DeviceChoice> rows = const [];
+
+  @override
+  List<DeviceChoice> get recipients => rows;
+
+  @override
+  Future<void> toggle(String id) async {
+    calls.add('toggle $id');
+  }
+
+  @override
+  Future<void> selectAll() async {
+    calls.add('selectAll');
+  }
+
   @override
   Future<void> chooseDevices(
     Iterable<String> ids, {

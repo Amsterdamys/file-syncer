@@ -72,7 +72,7 @@ void main() {
         s.readyLast('3 files from S', 'today at 14:09'),
         'Last received: 3 files from S, today at 14:09.',
       );
-      expect(s.noDevicesHelp, contains('check their codes match'));
+      expect(s.noDevicesHelp, contains('same Wi-Fi and code'));
       expect(s.sent(3, 'Mac'), 'Sent 3 to Mac.');
       expect(s.sentFailed(3, 1), 'Sent 3 files. 1 file could not be sent.');
       expect(s.stopped(3, 5), 'Sent 3 of 5. The connection was lost.');
@@ -814,7 +814,7 @@ void main() {
   });
 
   test('every language says that an empty search may mean another code', () {
-    expect(en.noDevicesHelp, contains('codes match'));
+    expect(en.noDevicesHelp, contains('Wi-Fi and code'));
     expect(ru.noDevicesHelp, contains('код'));
     expect(sr.noDevicesHelp, contains('kod'));
   });
@@ -934,6 +934,11 @@ Map<String, String> phrases(Strings s) => {
   'haveCode': s.haveCode,
   'noDevicesHelp': s.noDevicesHelp,
   'searchAgain': s.searchAgain,
+  'selectedCount': s.selectedCount(2),
+  'notFoundInLastSearch': s.notFoundInLastSearch,
+  'waitsForSelected': s.waitsForSelected,
+  'searchForDevices': s.searchForDevices,
+  'sameNameId': s.sameNameId('A1B2'),
   'deviceHint': s.deviceHint,
   'toTarget': s.toTarget('X'),
   'chooseDevices': s.chooseDevices,
