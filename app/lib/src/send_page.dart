@@ -10,7 +10,6 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
 import 'symbols.dart';
-import 'transfer.dart';
 import 'transfer_parts.dart';
 
 export 'transfer_parts.dart' show RowTone;
@@ -219,7 +218,6 @@ class _SendPageState extends State<SendPage> {
 
   Widget _review(BuildContext context, SendView view) {
     final s = app.strings;
-    final p = Palette.of(context);
     final count = view.files.length;
     return TransferScaffold(
       title: s.reviewFiles,
@@ -245,29 +243,7 @@ class _SendPageState extends State<SendPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionHead(s.filesHeading, trailing: s.files(count)),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.surface,
-                border: Border.all(color: p.line),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Column(
-                  children: [
-                    for (final (i, file) in view.files.indexed) ...[
-                      if (i > 0)
-                        Divider(height: 1, thickness: 1, color: p.line),
-                      _ReviewRow(
-                        file: file,
-                        s: s,
-                        onLeaveOut: () => send.leaveOut(i),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+            PlainFileList(files: view.files, s: s, onLeaveOut: send.leaveOut),
           ],
         ),
       ],
@@ -353,24 +329,7 @@ class _SendPageState extends State<SendPage> {
           several ? s.recipientsHeading : s.recipientHeading,
           trailing: several ? s.deliveredCount(delivered, rows.length) : null,
         ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.surface,
-            border: Border.all(color: p.line),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-                  row(i),
-                ],
-              ],
-            ),
-          ),
-        ),
+        TxRows(rows: [for (var i = 0; i < rows.length; i++) row(i)]),
         if (advice != null)
           Padding(
             padding: const EdgeInsets.only(top: 9),
@@ -427,76 +386,6 @@ class _SendPageState extends State<SendPage> {
           TxButton(label: s.hide, onPressed: late(send.closeShown)),
         ],
       ],
-    );
-  }
-}
-
-/// One file of the review: its tile, name and size, and the minus that
-/// leaves it out.
-class _ReviewRow extends StatelessWidget {
-  const _ReviewRow({
-    required this.file,
-    required this.s,
-    required this.onLeaveOut,
-  });
-
-  final FileView file;
-  final Strings s;
-  final VoidCallback onLeaveOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final narrow = MediaQuery.sizeOf(context).width <= 350;
-    return Padding(
-      padding: narrow
-          ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 43),
-        child: Row(
-          children: [
-            FileTile(file.name),
-            SizedBox(width: narrow ? 7 : 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    file.name,
-                    style: TextStyle(
-                      fontSize: 15,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.27,
-                      color: p.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    s.size(file.bytes),
-                    style: TextStyle(fontSize: 12, height: 1.3, color: p.muted),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: s.leaveOut(file.name),
-              onPressed: onLeaveOut,
-              icon: SymbolIcon(Symbol.minus, size: 17, color: p.muted),
-              style: IconButton.styleFrom(
-                fixedSize: const Size(48, 48),
-                minimumSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

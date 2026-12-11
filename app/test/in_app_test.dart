@@ -6,6 +6,7 @@ import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -294,12 +295,127 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      // A phone's page scrolls as a whole; a box keeps its buttons in sight.
+      if (phone) await tester.ensureVisible(find.text('Close'));
+      await tester.pumpAndSettle();
       expect(find.text('Close').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(await clicked, TextAction.close);
     });
   }
+
+  for (final width in [390.0, 700.0]) {
+    testWidgets('the received text on a ${width == 700 ? 'tablet' : 'phone'}: '
+        'the byline says who with the device mark, and Copy, Save as file '
+        'and Close stand stacked, each the width of the quote, in that order', (
+      tester,
+    ) async {
+      await pump(tester, phone: true, size: Size(width, 844));
+      final clicked = inApp.showText(
+        from: 'Pixel 8',
+        text: 'Meet at 10:30',
+        s: en,
+      );
+      await tester.pumpAndSettle();
+      // The sender is in the byline, not in a line under the heading.
+      final byline = find.text('From Pixel 8');
+      expect(byline, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(of: byline, matching: find.byType(Row)).first,
+          matching: find.byType(BrandMark),
+        ),
+        findsOneWidget,
+      );
+      final quote = tester.getRect(find.byType(SelectableText));
+      final copy = tester.getRect(find.byType(TxButton).at(0));
+      final save = tester.getRect(find.byType(TxButton).at(1));
+      final close = tester.getRect(find.byType(TxButton).at(2));
+      expect(find.text('Copy'), findsOneWidget);
+      expect(copy.top, greaterThan(quote.bottom));
+      expect(save.top, greaterThanOrEqualTo(copy.bottom + 9));
+      expect(close.top, greaterThanOrEqualTo(save.bottom + 9));
+      for (final r in [copy, save, close]) {
+        expect(r.height, greaterThanOrEqualTo(48));
+        expect(r.left, copy.left);
+        expect(r.width, copy.width);
+      }
+      expect(copy.width, greaterThan(width * 0.6));
+      // Close is the quiet one, in the accent, with no frame.
+      final p = Palette.of(tester.element(find.text('Close')));
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Close'))
+            .style!
+            .foregroundColor!
+            .resolve({}),
+        p.accent,
+      );
+      inApp.answerText(TextAction.close);
+      await tester.pumpAndSettle();
+      await clicked;
+    });
+  }
+
+  testWidgets('a long text at 320 x 568 and text x2: Copy can be scrolled '
+      'to and tapped', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, phone: true, size: const Size(320, 568));
+    final clicked = inApp.showText(from: 'Pixel 8', text: 'word ' * 600, s: en);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(await clicked, TextAction.copy);
+  });
+
+  testWidgets('the question and the review share one file list, and the '
+      'question\'s folder is a FolderLine', (tester) async {
+    await pump(tester, phone: true);
+    final answer = inApp.ask(
+      const Incoming(
+        from: 'Pixel 8',
+        count: 1,
+        bytes: 5,
+        folder: 'x',
+        files: [OfferFile('a.pdf', 5)],
+      ),
+      en,
+      folder: 'Downloads',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PlainFileList), findsOneWidget);
+    expect(find.byType(FolderLine), findsOneWidget);
+    // Nothing can be taken out of what another device sends.
+    expect(find.byIcon(Icons.remove), findsNothing);
+    inApp.answer(false);
+    await tester.pumpAndSettle();
+    await answer;
+  });
+
+  testWidgets('the Windows box holds the text in at most 260 and its '
+      'buttons in sight', (tester) async {
+    await pump(tester, phone: false);
+    final clicked = inApp.showText(
+      from: 'Pixel 8',
+      text: 'word ' * 4000,
+      s: en,
+    );
+    await tester.pumpAndSettle();
+    final quote = find.ancestor(
+      of: find.byType(SelectableText),
+      matching: find.byType(Container),
+    );
+    expect(tester.getSize(quote.first).height, 260);
+    expect(find.text('Copy').hitTestable(), findsOneWidget);
+    inApp.answerText(TextAction.close);
+    await tester.pumpAndSettle();
+    await clicked;
+  });
 
   const longSender = 'Xiaomi 11T Pro рабочий телефон 12';
   const longFile = 'Отчёт о проделанной работе за четвёртый квартал 2026.docx';
@@ -350,6 +466,9 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'text $code');
           for (final label in [s.copy, s.saveAsFile, s.close]) {
+            // A phone's page scrolls as a whole.
+            if (phone) await tester.ensureVisible(find.text(label));
+            await tester.pumpAndSettle();
             expect(find.text(label).hitTestable(), findsOneWidget);
           }
           inApp.answerText(TextAction.close);

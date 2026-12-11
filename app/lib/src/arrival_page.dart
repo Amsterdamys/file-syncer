@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'controller.dart';
-import 'design.dart';
 import 'l10n.dart';
 import 'popups.dart';
 import 'sheets.dart';
@@ -76,7 +75,6 @@ class _ArrivalPageState extends State<ArrivalPage> {
     VoidCallback Function(VoidCallback act) late,
   ) {
     final s = app.strings;
-    final p = Palette.of(context);
     final over = arrival.over;
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final progress = app.receivingProgress;
@@ -113,17 +111,7 @@ class _ArrivalPageState extends State<ArrivalPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHead(s.fromHeading),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: p.surface,
-            border: Border.all(color: p.line),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: sender,
-          ),
-        ),
+        TxCard(child: sender),
       ],
     );
     final files = Column(
@@ -136,24 +124,7 @@ class _ArrivalPageState extends State<ArrivalPage> {
     final folder = over && arrival.ok
         ? Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              children: [
-                SymbolIcon(Symbol.folder, size: 16, color: p.muted),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    widget.folderName(app.settings.folder),
-                    // A path reads from the left in every language.
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: p.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: FolderLine(widget.folderName(app.settings.folder)),
           )
         : null;
     return TransferScaffold(

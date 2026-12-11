@@ -390,7 +390,6 @@ class FakeApp extends AppController {
   );
   String? problemLine;
   String? receivingLine;
-  (String, DateTime)? last;
   String? note;
   String? nextFolder;
   final calls = <String>[];
@@ -403,9 +402,6 @@ class FakeApp extends AppController {
 
   @override
   String? get receiving => receivingLine;
-
-  @override
-  (String, DateTime)? get lastReceived => last;
 
   @override
   String? get hint => note;
@@ -437,20 +433,12 @@ class FakeApp extends AppController {
   @override
   void showArrival() => calls.add('showArrival');
 
-  /// The arrival whose files come in now, when a test says so; with a
-  /// receiving line and none set, a sample one.
-  Arrival? incomingNow;
-
+  /// The arrival whose files come in now: a sample while there is a
+  /// receiving line.
   @override
   Arrival? get incoming => receivingLine == null
       ? null
-      : (incomingNow ??
-            const Arrival(
-              from: 'Pixel 8',
-              count: 2,
-              bytes: 3000000,
-              files: [],
-            ));
+      : const Arrival(from: 'Pixel 8', count: 2, bytes: 3000000, files: []);
 
   /// The last arrival that ended, when a test says so.
   Arrival? lastEnded;
@@ -478,15 +466,9 @@ class FakeApp extends AppController {
   }
 
   /// Changes what the controller reports and tells the screen.
-  void set({
-    String? problem,
-    String? receiving,
-    (String, DateTime)? lastReceived,
-    String? hint,
-  }) {
+  void set({String? problem, String? receiving, String? hint}) {
     problemLine = problem;
     receivingLine = receiving;
-    last = lastReceived ?? last;
     note = hint;
     notifyListeners();
   }

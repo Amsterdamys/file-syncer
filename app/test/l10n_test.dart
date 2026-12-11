@@ -768,6 +768,9 @@ void main() {
       expect(en.savingNow, 'Saving');
       expect(en.receivedKept, 'Completed files stay in your receiving folder.');
       expect(en.textCopied, 'Text copied');
+      expect(en.textSavedToFolder, 'Text saved to receiving folder');
+      expect(ru.textSavedToFolder, 'Текст сохранён в папке получения');
+      expect(sr.textSavedToFolder, 'Tekst je sačuvan u prijemnoj fascikli');
       expect(en.textSavedTo('Downloads'), 'Text saved to Downloads');
       expect(en.savedCount(3, 3), '3 of 3 saved');
       expect(en.savedCount(1, 3), '1 of 3 saved');
@@ -896,6 +899,7 @@ Map<String, String> phrases(Strings s) => {
   'savingNow': s.savingNow,
   'receivedKept': s.receivedKept,
   'textCopied': s.textCopied,
+  'textSavedToFolder': s.textSavedToFolder,
   'textSavedTo': s.textSavedTo('X'),
   'savedCount': s.savedCount(1, 3),
   'yourCode': s.yourCode,

@@ -275,9 +275,9 @@ class AppController extends ChangeNotifier {
   /// Whether files are arriving that the user can stop.
   bool get canCancelReceiving => _receiving != null;
 
-  /// What the popup of an arrival shows, or `null` when there is none:
+  /// What the page of an arrival shows, or `null` when there is none:
   /// from the first file of a request that starts to arrive, until it is
-  /// closed, or over with every file saved.
+  /// closed; and [lastArrival] while [showLastArrival] has it open.
   Arrival? get arrival {
     final coming = _coming;
     if (coming == null || !coming.shown) return _lastOpen ? _lastArrival : null;
@@ -296,8 +296,9 @@ class AppController extends ChangeNotifier {
     ended: coming.ended,
   );
 
-  /// Closes the popup of the arrival. The files go on arriving without
-  /// it; one that is over is gone for good.
+  /// Closes the page of the arrival (also one that [showLastArrival]
+  /// opened). The files go on arriving without it; one that is over is
+  /// kept as [lastArrival] only.
   void closeArrival() {
     final coming = _coming;
     if (coming == null || !coming.shown) {
@@ -339,7 +340,11 @@ class AppController extends ChangeNotifier {
   Arrival? get lastArrival => _lastArrival;
 
   /// Whether [showLastArrival] would open anything.
-  bool get canShowLastArrival => lastArrival != null && arrival == null;
+  ///
+  /// Not while files come in with their page put away: the page would
+  /// switch to them when they end.
+  bool get canShowLastArrival =>
+      lastArrival != null && arrival == null && incoming == null;
 
   /// Opens the page of [lastArrival] again, until [closeArrival]; a new
   /// arrival takes its place.
@@ -754,13 +759,17 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Copy and Save as file leave a receipt; Close (`neither`) takes the
+  /// last one away, as the design's text page does.
   void _receipt(TextReceived received, {bool copied = false, String? folder}) {
-    _textReceipt = TextReceipt(
-      from: received.from.name,
-      at: now(),
-      copied: copied,
-      folder: folder,
-    );
+    _textReceipt = copied || folder != null
+        ? TextReceipt(
+            from: received.from.name,
+            at: now(),
+            copied: copied,
+            folder: folder,
+          )
+        : null;
     _changed();
   }
 

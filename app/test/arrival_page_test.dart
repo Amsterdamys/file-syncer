@@ -186,6 +186,11 @@ void main() {
     await tester.pumpAndSettle();
     // The sender and each of the files that were saved.
     expect(find.text('Saved'), findsNWidgets(2));
+    // The sender's word is the colour of what went well, not of a problem.
+    final sender = find.text('Saved').first;
+    final palette = Palette.of(tester.element(sender));
+    expect(tester.widget<Text>(sender).style!.color, palette.good);
+    expect(tester.widget<Text>(sender).style!.color, isNot(palette.danger));
     expect(find.text('/Users/me/Documents/phone-screenshots'), findsOneWidget);
     expect(find.text('Stop receiving'), findsNothing);
     expect(find.text('Hide'), findsNothing);
@@ -242,6 +247,31 @@ void main() {
     await tester.pump();
     expect(app.calls, ['closeArrival']);
     expect(find.byType(ArrivalPage), findsOneWidget);
+
+    app
+      ..receivingLine = null
+      ..show(arriving(over: true, ok: true, saved: 3));
+    await tester.pumpAndSettle();
+    await tester.pump(kPopupSettle);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(app.calls, ['closeArrival', 'closeArrival']);
+  });
+
+  testWidgets('Back and Escape wait out the settle, as on the sending page: '
+      'right after the page opened by itself they do nothing', (tester) async {
+    await pump(tester, phone: false);
+    comes(arriving());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.binding.handlePopRoute();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(app.calls, isEmpty);
+    await tester.pump(kPopupSettle);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(app.calls, ['closeArrival']);
   });
 
   testWidgets('Escape does what Back does, on a computer', (tester) async {
@@ -279,33 +309,47 @@ void main() {
     comes(arriving());
     await tester.pumpAndSettle();
     expect(find.byType(ArrivalPage), findsOneWidget);
+    await tester.pump(kPopupSettle);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArrivalPage), findsOneWidget);
+    expect(app.calls, isEmpty);
     app.show(null);
     await tester.pumpAndSettle();
     expect(find.byType(ArrivalPage), findsNothing);
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('opens over the page of a send, and leaves it there when it '
-      'goes', (tester) async {
-    await pump(tester);
-    send.show(
-      const SendView(
+  for (final phone in [true, false]) {
+    testWidgets('on ${phone ? 'a phone' : 'a computer'} it opens over the '
+        'page of a send, and leaves it there when it goes; and when the '
+        'send goes, it stays', (tester) async {
+      await pump(tester, phone: phone);
+      const review = SendView(
         targets: ['iPad'],
         phase: SendPhase.choosing,
         files: [FileView(name: 'photo-1.jpg', bytes: 4100000)],
-      ),
-    );
-    await tester.pumpAndSettle();
-    comes(arriving());
-    await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPage), findsOneWidget);
-    app.show(null);
-    await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPage), findsNothing);
-    expect(find.text('Review files'), findsOneWidget);
-  });
+      );
+      send.show(review);
+      await tester.pumpAndSettle();
+      comes(arriving());
+      await tester.pumpAndSettle();
+      expect(find.byType(ArrivalPage), findsOneWidget);
+      app.show(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(ArrivalPage), findsNothing);
+      expect(find.text('Review files'), findsOneWidget);
 
-  testWidgets('a hidden arrival comes back with the last one opened again', (
+      comes(arriving());
+      await tester.pumpAndSettle();
+      send.show(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Review files'), findsNothing);
+      expect(find.byType(ArrivalPage), findsOneWidget);
+    });
+  }
+
+  testWidgets('Close on a finished arrival asks the controller to close it', (
     tester,
   ) async {
     await pump(tester);

@@ -512,7 +512,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // The page scrolls, so the buttons at its foot stay in reach.
+      // The page scrolls as a whole: the buttons can be scrolled to.
+      await tester.ensureVisible(find.text('Закрыть'));
+      await tester.pumpAndSettle();
       expect(find.text('Закрыть').hitTestable(), findsOneWidget);
       expect(find.text('Копировать').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Закрыть'));
@@ -851,6 +853,8 @@ void main() {
         final shown = (told().single.arguments as Map)['text'] as String;
         expect(shown, noticeText(long));
         expect(shown.length, lessThan(long.length));
+        await tester.ensureVisible(find.text('Close'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
         await clicked;

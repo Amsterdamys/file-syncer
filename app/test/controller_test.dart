@@ -1094,6 +1094,31 @@ void main() {
       },
     );
 
+    test(
+      'the last arrival cannot be opened while a hidden one comes in',
+      () async {
+        final (c, phone) = await started();
+        final first =
+            (await phone.offer(1, 1, files: {'a.bin': 1}))['id'] as String;
+        await phone.put('a.bin', [1], first, file: 0);
+        await phone.done(first);
+        await eventually(() => c.arrival?.over ?? false);
+        c.closeArrival();
+        expect(c.canShowLastArrival, isTrue);
+
+        final next =
+            (await phone.offer(1, 2000, files: {'c.bin': 2000}))['id']
+                as String;
+        await half(phone, 'c.bin', next, 2000, [1], file: 0);
+        await eventually(() => c.arrival != null);
+        c.closeArrival();
+        expect(c.incoming, isNotNull);
+        expect(c.canShowLastArrival, isFalse);
+        c.showLastArrival();
+        expect(c.arrival, isNull);
+      },
+    );
+
     test('incoming is there while files come in, page shown or not', () async {
       final (c, phone) = await started();
       expect(c.incoming, isNull);
@@ -1355,16 +1380,26 @@ void main() {
       expect(c.textReceipt, isNull);
     });
 
-    test('a closed text leaves a receipt with only its sender', () async {
-      final (c, _) = await withText('hello');
-      shell.clickText(TextAction.close);
-      await eventually(() => c.textReceipt != null);
-      final receipt = c.textReceipt!;
-      expect(
-        (receipt.from, receipt.copied, receipt.folder),
-        ('Phone', false, null),
-      );
-    });
+    test(
+      'a closed text leaves no receipt, and clears an earlier one',
+      () async {
+        final (c, phone) = await withText('first');
+        shell.clickText(TextAction.copy);
+        await eventually(() => c.textReceipt != null);
+        var told = 0;
+        c.addListener(() => told++);
+
+        final bytes = utf8.encode('second');
+        final id =
+            (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
+        await phone.put('Text 2026-11-29 12.31.00.txt', bytes, id);
+        await phone.done(id);
+        await eventually(() => shell.shownTexts.length == 2);
+        shell.clickText(TextAction.close);
+        await eventually(() => c.textReceipt == null);
+        expect(told, greaterThan(0), reason: 'the screen is told');
+      },
+    );
 
     test('a second text waits until the first one\'s window is '
         'closed', () async {

@@ -79,18 +79,35 @@ class ActivityView {
   final ActivityFiles? files;
 }
 
+/// When each result of a transfer ended: the last send, a line that has
+/// no send behind it (that send's own is said by it), the last arrival.
+({DateTime? latest, DateTime? line, DateTime? arrived}) _resultTimes(
+  AppController app,
+  SendController send,
+) {
+  final never = DateTime.fromMillisecondsSinceEpoch(0);
+  final latest = send.latest;
+  final line = send.lastSent;
+  final arrived = app.lastArrival;
+  final latestAt = latest == null ? null : (latest.ended ?? never);
+  return (
+    latest: latestAt,
+    line: line != null && (latestAt == null || line.$2.isAfter(latestAt))
+        ? line.$2
+        : null,
+    arrived: arrived == null ? null : (arrived.ended ?? never),
+  );
+}
+
 /// What Activity says about transfers: the first that applies of the send
 /// that runs, the files that arrive, the sends that wait, and then the
 /// newest of the last send, the last line that has no send behind it, and
-/// the last arrival; `null` when there is nothing yet.
+/// the last arrival; `null` when there is nothing yet. What was done with
+/// a text is not a card: see [receiptOf].
 ///
 /// A problem of the device (`app.problem`) is not part of it: it stands
 /// above the card and never hides a transfer.
-ActivityView? activityOf(
-  AppController app,
-  SendController send, {
-  required String Function(String path) folderName,
-}) {
+ActivityView? activityOf(AppController app, SendController send) {
   final s = app.strings;
   String names(Iterable<DeviceView> rows) =>
       s.names([for (final row in rows) row.name]);
@@ -170,20 +187,15 @@ ActivityView? activityOf(
   }
 
   // The newest result; on a tie the one listed first.
-  final never = DateTime.fromMillisecondsSinceEpoch(0);
   final latest = send.latest;
   final line = send.lastSent;
   final arrived = app.lastArrival;
-  final receipt = app.textReceipt;
-  final latestAt = latest == null ? null : (latest.ended ?? never);
-  // A line with a send behind it is that send's, and is said by it.
-  final lineAt = line != null && (latestAt == null || line.$2.isAfter(latestAt))
-      ? line.$2
-      : null;
-  final arrivedAt = arrived == null ? null : (arrived.ended ?? never);
-  final receiptAt = receipt?.at;
+  final times = _resultTimes(app, send);
+  final latestAt = times.latest;
+  final lineAt = times.line;
+  final arrivedAt = times.arrived;
   DateTime? newest;
-  for (final at in [latestAt, lineAt, arrivedAt, receiptAt]) {
+  for (final at in [latestAt, lineAt, arrivedAt]) {
     if (at != null && (newest == null || at.isAfter(newest))) newest = at;
   }
   if (newest == null) return null;
@@ -231,25 +243,94 @@ ActivityView? activityOf(
       tone: ok ? ActivityTone.good : ActivityTone.bad,
       symbol: ok ? Symbol.check : Symbol.alert,
       onOpen: app.canShowLastArrival ? app.showLastArrival : null,
-      files: ActivityFiles(
-        count: arrived.count,
-        bytes: arrived.bytes,
-        files: arrived.files,
-      ),
+      // As a send's, its files are listed when all of them came.
+      files: ok
+          ? ActivityFiles(
+              count: arrived.count,
+              bytes: arrived.bytes,
+              files: arrived.files,
+            )
+          : null,
     );
   }
-  final folder = receipt!.folder;
-  final saved = folder != null;
-  return ActivityView(
-    title: saved
-        ? s.textSavedTo(folderName(folder))
-        : receipt.copied
-        ? s.textCopied
-        : s.receivedTextTitle,
-    subtitle: s.fromDevice(receipt.from),
-    tone: ActivityTone.good,
-    symbol: saved || receipt.copied ? Symbol.checkCircle : Symbol.text,
-  );
+  return null;
+}
+
+/// What was done with the last text, in one line, or `null`: the design's
+/// `textReceipt`. It shows while no transfer is live (a send on the wire,
+/// files coming in, sends that wait) and only while it is the newest news.
+/// A phone names the folder ([folderName] is how the user knows it), a
+/// computer says "receiving folder".
+String? receiptOf(
+  AppController app,
+  SendController send, {
+  required String Function(String path) folderName,
+  required bool desktop,
+}) {
+  final receipt = app.textReceipt;
+  if (receipt == null) return null;
+  if (send.active != null || app.incoming != null || send.waiting != null) {
+    return null;
+  }
+  final times = _resultTimes(app, send);
+  for (final at in [times.latest, times.line, times.arrived]) {
+    if (at != null && !receipt.at.isAfter(at)) return null;
+  }
+  final s = app.strings;
+  final folder = receipt.folder;
+  if (folder == null) return s.textCopied;
+  return desktop ? s.textSavedToFolder : s.textSavedTo(folderName(folder));
+}
+
+/// The one quiet line that says what was done with a text, as the design's
+/// `.ms-idle` with a tick (phone, a line above it) and `.dh-receipt`
+/// (computer, in the card's place): a live region.
+class ReceiptLine extends StatelessWidget {
+  const ReceiptLine(this.text, {super.key, required this.desktop});
+
+  final String text;
+  final bool desktop;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final line = Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: SymbolIcon(
+              Symbol.checkCircle,
+              size: desktop ? 17 : 18,
+              color: p.good,
+            ),
+          ),
+          SizedBox(width: desktop ? 10 : 9),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: desktop ? p.good : p.muted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return desktop
+        ? Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: line)
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.line)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: line,
+            ),
+          );
+  }
 }
 
 /// A problem or a hint, in the colour of one: [danger] for what is wrong,
@@ -573,10 +654,12 @@ class StatusArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = app.strings;
-    final view = activityOf(
+    final view = activityOf(app, send);
+    final receipt = receiptOf(
       app,
       send,
       folderName: (path) => folderShown(context, app, path),
+      desktop: false,
     );
     final problem = app.problem;
     final idle = send.targets.isEmpty;
@@ -588,9 +671,11 @@ class StatusArea extends StatelessWidget {
           ProblemNote(problem, danger: true),
           const SizedBox(height: 8),
         ],
+        // The line stands above the card, or instead of the idle line.
+        if (receipt != null) ReceiptLine(receipt, desktop: false),
         if (view != null)
           ActivityCard(view: view, s: s)
-        else
+        else if (receipt == null)
           DecoratedBox(
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: p.line)),
@@ -637,24 +722,22 @@ class ActivityPane extends StatelessWidget {
     required this.app,
     required this.send,
     required this.wide,
-    required this.home,
   });
 
   final AppController app;
   final SendController send;
   final bool wide;
 
-  /// The user's home folder, to write the receiving folder short.
-  final String home;
-
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = app.strings;
-    final view = activityOf(
+    final view = activityOf(app, send);
+    final receipt = receiptOf(
       app,
       send,
-      folderName: (path) => folderShown(context, app, path, home: home),
+      folderName: (path) => path,
+      desktop: true,
     );
     final problem = app.problem;
     final hint = app.hint;
@@ -668,7 +751,7 @@ class ActivityPane extends StatelessWidget {
         color: p.ink,
       ),
     );
-    final brief = view?.files;
+    final brief = receipt == null ? view?.files : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -694,7 +777,10 @@ class ActivityPane extends StatelessWidget {
           ProblemNote(hint, danger: false),
           const SizedBox(height: 8),
         ],
-        if (view != null)
+        // On a computer the line takes the card's place.
+        if (receipt != null)
+          ReceiptLine(receipt, desktop: true)
+        else if (view != null)
           ActivityCard(view: view, s: s, compact: !wide, showFiles: wide)
         else
           DecoratedBox(

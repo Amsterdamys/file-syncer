@@ -74,7 +74,7 @@ void main() {
   const live = Transfer(done: 25, total: 100);
 
   test('nothing yet: no card', () {
-    expect(activityOf(app, send, folderName: (path) => path), isNull);
+    expect(activityOf(app, send), isNull);
   });
 
   test('a send under way: heading, to whom, who has it, a bar named after '
@@ -88,7 +88,7 @@ void main() {
         progress: live,
       ),
     ]);
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Sending files');
     expect(a.subtitle, 'To iPad · Delivered — MacBook Pro');
     expect(a.tone, ActivityTone.live);
@@ -104,7 +104,7 @@ void main() {
     send.activeView = view([
       row('iPad', DeviceStage.underWay, step: SendStage.asking),
     ]);
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Waiting for approval');
     expect(a.tone, ActivityTone.wait);
     expect(a.symbol, Symbol.clock);
@@ -122,7 +122,7 @@ void main() {
         progress: live,
       ),
     ]);
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Sending files');
     a.onStop!();
     expect(send.calls, contains('cancel'));
@@ -133,7 +133,7 @@ void main() {
     app
       ..arriving = const Transfer(done: 25, total: 100)
       ..set(receiving: 'Receiving 2 files from Pixel 8');
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Receiving files');
     expect(a.subtitle, 'From Pixel 8');
     expect(a.barLabel, 'Pixel 8');
@@ -159,14 +159,14 @@ void main() {
         progress: live,
       ),
     ]);
-    var a = activityOf(app, send, folderName: (path) => path)!;
+    var a = activityOf(app, send)!;
     expect(a.title, 'Sending files');
     a.onStop!();
     expect(send.calls, contains('cancel'));
     expect(app.calls, isNot(contains('cancelReceiving')));
 
     send.activeView = null;
-    a = activityOf(app, send, folderName: (path) => path)!;
+    a = activityOf(app, send)!;
     expect(a.title, 'Receiving files');
     expect(a.subtitle, 'From Pixel 8');
     expect(a.stopLabel, 'Stop receiving');
@@ -195,7 +195,7 @@ void main() {
 
   test('the last arrival: Files saved, from whom, opens its page', () {
     app.lastEnded = ended();
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Files saved');
     expect(a.subtitle, 'From Pixel 8');
     expect(a.tone, ActivityTone.good);
@@ -214,7 +214,7 @@ void main() {
       (ended(ok: false, stopped: true, saved: 1), 'Receiving stopped'),
     ]) {
       app.lastEnded = arrival;
-      final a = activityOf(app, send, folderName: (path) => path)!;
+      final a = activityOf(app, send)!;
       expect(a.title, title);
       expect(a.subtitle, 'From Pixel 8 · 1 of 3 saved');
       expect(a.tone, ActivityTone.bad);
@@ -222,39 +222,14 @@ void main() {
     }
   });
 
-  test('a text receipt says Text copied, where it was saved, or Received '
-      'text, and opens nothing', () {
-    final at = DateTime(2026, 11, 29, 14);
-    for (final (receipt, title, symbol) in [
-      (
-        TextReceipt(from: 'Pixel 8', at: at, copied: true),
-        'Text copied',
-        Symbol.checkCircle,
-      ),
-      (
-        TextReceipt(from: 'Pixel 8', at: at, folder: '/a/Downloads'),
-        'Text saved to Downloads',
-        Symbol.checkCircle,
-      ),
-      (TextReceipt(from: 'Pixel 8', at: at), 'Received text', Symbol.text),
-    ]) {
-      app.receipt = receipt;
-      final a = activityOf(
-        app,
-        send,
-        folderName: (path) => path.split('/').last,
-      )!;
-      expect(a.title, title);
-      expect(a.subtitle, 'From Pixel 8');
-      expect(a.tone, ActivityTone.good);
-      expect(a.symbol, symbol);
-      expect(a.onOpen, isNull);
-      expect(a.files, isNull);
-    }
+  test('a cut-off arrival lists no files, one that all came does', () {
+    app.lastEnded = ended(ok: false, saved: 1);
+    expect(activityOf(app, send)!.files, isNull);
+    app.lastEnded = ended();
+    expect(activityOf(app, send)!.files, isNotNull);
   });
 
-  test('the newest of the last send, the last arrival and the last text '
-      'is shown', () {
+  test('the newest of the last send and the last arrival is shown', () {
     send.latestView = view(
       [row('iPad', DeviceStage.sent)],
       phase: SendPhase.over,
@@ -262,33 +237,9 @@ void main() {
       ended: DateTime(2026, 11, 29, 13),
     );
     app.lastEnded = ended(at: DateTime(2026, 11, 29, 14));
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Files saved',
-    );
-    app.receipt = TextReceipt(
-      from: 'Pixel 8',
-      at: DateTime(2026, 11, 29, 15),
-      copied: true,
-    );
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Text copied',
-    );
-    app.receipt = TextReceipt(
-      from: 'Pixel 8',
-      at: DateTime(2026, 11, 29, 12),
-      copied: true,
-    );
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Files saved',
-    );
+    expect(activityOf(app, send)!.title, 'Files saved');
     app.lastEnded = ended(at: DateTime(2026, 11, 29, 12, 30));
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Files sent',
-    );
+    expect(activityOf(app, send)!.title, 'Files sent');
   });
 
   Waiting waits({
@@ -311,7 +262,7 @@ void main() {
   test('waiting: the soonest end, who has it, how many sends, Stop all '
       'waiting sends', () {
     send.waits = waits();
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Waiting for a device');
     expect(
       a.subtitle,
@@ -327,7 +278,7 @@ void main() {
 
   test('every device busy: said so', () {
     send.waits = waits(busy: ['Windows laptop'], have: [], count: 1);
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, 'Waiting for a busy device');
     expect(a.notes, isEmpty);
     expect(a.subtitle, 'Windows laptop · about 10 min left');
@@ -341,10 +292,7 @@ void main() {
       have: [],
       count: 1,
     );
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Waiting for a device',
-    );
+    expect(activityOf(app, send)!.title, 'Waiting for a device');
   });
 
   test('a result that was not found says what to check', () {
@@ -366,16 +314,14 @@ void main() {
       phase: SendPhase.over,
       ended: DateTime(2026, 11, 29, 14),
     );
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.notes, [en.notFound('iPad')]);
     expect(a.subtitle, 'iPad — ${en.briefNotFound}');
   });
 
   test('a VPN while waiting is said', () {
     send.waits = waits(vpn: true, count: 1);
-    expect(activityOf(app, send, folderName: (path) => path)!.notes, [
-      en.vpnMayHide,
-    ]);
+    expect(activityOf(app, send)!.notes, [en.vpnMayHide]);
   });
 
   test('a send that failed while others wait is said in red', () {
@@ -387,7 +333,7 @@ void main() {
       lastSentOk: false,
     );
     expect(
-      activityOf(app, send, folderName: (path) => path)!.alert,
+      activityOf(app, send)!.alert,
       'Sent 0 of 2. The connection was lost.',
     );
     // One that failed before the waiting began was on the screen then.
@@ -395,7 +341,7 @@ void main() {
       lastSent: ('Old', since.subtract(const Duration(minutes: 1))),
       lastSentOk: false,
     );
-    expect(activityOf(app, send, folderName: (path) => path)!.alert, isNull);
+    expect(activityOf(app, send)!.alert, isNull);
   });
 
   test('the last result: all went, and partly', () {
@@ -407,7 +353,7 @@ void main() {
       ended: ended,
     );
     send.latestShowable = true;
-    var a = activityOf(app, send, folderName: (path) => path)!;
+    var a = activityOf(app, send)!;
     expect(a.title, 'Files sent');
     expect(a.subtitle, 'To MacBook Pro and iPad');
     expect(a.tone, ActivityTone.good);
@@ -430,7 +376,7 @@ void main() {
       phase: SendPhase.over,
       ended: ended,
     );
-    a = activityOf(app, send, folderName: (path) => path)!;
+    a = activityOf(app, send)!;
     expect(a.title, 'Partially delivered');
     expect(
       a.subtitle,
@@ -449,7 +395,7 @@ void main() {
       ok: true,
       ended: DateTime(2026, 11, 29, 14),
     );
-    expect(activityOf(app, send, folderName: (path) => path)!.onOpen, isNull);
+    expect(activityOf(app, send)!.onOpen, isNull);
   });
 
   test('a newer line without a send replaces an older result', () {
@@ -463,7 +409,7 @@ void main() {
       lastSent: (en.textTooLong, DateTime(2026, 11, 29, 14, 30)),
       lastSentOk: false,
     );
-    final a = activityOf(app, send, folderName: (path) => path)!;
+    final a = activityOf(app, send)!;
     expect(a.title, en.textTooLong);
     expect(a.tone, ActivityTone.bad);
     expect(a.symbol, Symbol.alert);
@@ -478,10 +424,67 @@ void main() {
       ended: at,
     );
     send.set(lastSent: ('Sent 1 to iPad.', at));
-    expect(
-      activityOf(app, send, folderName: (path) => path)!.title,
-      'Files sent',
+    expect(activityOf(app, send)!.title, 'Files sent');
+  });
+
+  String? receipt({bool desktop = false}) => receiptOf(
+    app,
+    send,
+    folderName: (path) => path.split('/').last,
+    desktop: desktop,
+  );
+
+  final receiptAt = DateTime(2026, 11, 29, 14);
+
+  test('a text receipt is one line: copied, saved to the folder on a phone, '
+      'saved to the receiving folder on a computer', () {
+    expect(receipt(), isNull);
+    app.receipt = TextReceipt(from: 'Pixel 8', at: receiptAt, copied: true);
+    expect(receipt(), 'Text copied');
+    expect(receipt(desktop: true), 'Text copied');
+    app.receipt = TextReceipt(
+      from: 'Pixel 8',
+      at: receiptAt,
+      folder: '/a/Downloads',
     );
+    expect(receipt(), 'Text saved to Downloads');
+    expect(receipt(desktop: true), 'Text saved to receiving folder');
+    // It is no card: the card says nothing of a text.
+    expect(activityOf(app, send), isNull);
+  });
+
+  test('a live transfer hides the receipt line', () {
+    app.receipt = TextReceipt(from: 'Pixel 8', at: receiptAt, copied: true);
+    send.activeView = view([
+      row('iPad', DeviceStage.underWay, step: SendStage.sending),
+    ]);
+    expect(receipt(), isNull);
+    send.activeView = null;
+    app.set(receiving: 'Receiving 2 files from Pixel 8');
+    expect(receipt(), isNull);
+    app.set();
+    send.waits = waits();
+    expect(receipt(), isNull);
+    send.waits = null;
+    expect(receipt(), 'Text copied');
+  });
+
+  test('a newer result shows its card and no line; the receipt is the '
+      'line only while it is the newest', () {
+    app.receipt = TextReceipt(from: 'Pixel 8', at: receiptAt, copied: true);
+    send.latestView = view(
+      [row('iPad', DeviceStage.sent)],
+      phase: SendPhase.over,
+      ok: true,
+      ended: receiptAt.add(const Duration(minutes: 5)),
+    );
+    expect(receipt(), isNull);
+    expect(activityOf(app, send)!.title, 'Files sent');
+    send.latestView = null;
+    app.lastEnded = ended(at: receiptAt.add(const Duration(minutes: 5)));
+    expect(receipt(), isNull);
+    app.lastEnded = ended(at: receiptAt.subtract(const Duration(minutes: 5)));
+    expect(receipt(), 'Text copied');
   });
 
   Widget host(Widget child, {bool phone = true}) => Device(
@@ -585,6 +588,141 @@ void main() {
     );
     await tester.tap(find.text('Files sent'));
     expect(opened, 1);
+    handle.dispose();
+  });
+
+  testWidgets('three views from activityOf through the card: receiving, an '
+      'arrival result, a cut-off one; the live label is the heading, the '
+      'subtitle the value, the hint Show details, and with nothing to open '
+      'there is no button', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    Future<ActivityView> show(ActivityView view) async {
+      await tester.pumpWidget(host(ActivityCard(view: view, s: en)));
+      return view;
+    }
+
+    app
+      ..arriving = const Transfer(done: 25, total: 100)
+      ..set(receiving: 'Receiving 2 files from Pixel 8');
+    await show(activityOf(app, send)!);
+    expect(
+      tester.getSemantics(find.byType(InkWell).first),
+      matchesSemantics(
+        label: 'Receiving files',
+        value: 'From Pixel 8',
+        hint: 'Show details',
+        isButton: true,
+        hasTapAction: true,
+        isLiveRegion: true,
+      ),
+    );
+    app.set();
+    app.lastEnded = ended();
+    await show(activityOf(app, send)!);
+    expect(
+      tester.getSemantics(find.byType(InkWell).first),
+      matchesSemantics(
+        label: 'Files saved',
+        value: 'From Pixel 8',
+        hint: 'Show details',
+        isButton: true,
+        hasTapAction: true,
+        isLiveRegion: true,
+      ),
+    );
+    // Nothing to open (the page is shown already): no button, and the
+    // heading alone is the live region.
+    final view = activityOf(app, send)!;
+    await show(
+      ActivityView(
+        title: view.title,
+        subtitle: view.subtitle,
+        tone: view.tone,
+        symbol: view.symbol,
+      ),
+    );
+    expect(find.byType(InkWell), findsNothing);
+    final live = find.ancestor(
+      of: find.text('Files saved'),
+      matching: find.byType(Semantics),
+    );
+    expect([
+      for (final w in tester.widgetList<Semantics>(live))
+        if (w.properties.liveRegion == true) w,
+    ], hasLength(1));
+    expect([
+      for (final w in tester.widgetList<Semantics>(live))
+        if (w.properties.button == true) w,
+    ], isEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('the receipt line: a live region; on a phone it stands above '
+      'the card, on a computer it takes the card\'s place', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    app.receipt = TextReceipt(from: 'Pixel 8', at: receiptAt, copied: true);
+    await tester.pumpWidget(
+      host(StatusArea(app: app, send: send), phone: true),
+    );
+    expect(find.text('Text copied'), findsOneWidget);
+    expect(find.text('No transfers yet'), findsNothing);
+    expect([
+      for (final w in tester.widgetList<Semantics>(
+        find.ancestor(
+          of: find.text('Text copied'),
+          matching: find.byType(Semantics),
+        ),
+      ))
+        if (w.properties.liveRegion == true) w,
+    ], hasLength(1));
+    expect(
+      tester
+          .widget<SymbolIcon>(
+            find.descendant(
+              of: find.byType(ReceiptLine),
+              matching: find.byType(SymbolIcon),
+            ),
+          )
+          .symbol,
+      Symbol.checkCircle,
+    );
+
+    // Above an older result's card.
+    app.lastEnded = ended(at: receiptAt.subtract(const Duration(hours: 1)));
+    await tester.pumpWidget(
+      host(StatusArea(app: app, send: send), phone: true),
+    );
+    expect(
+      tester.getTopLeft(find.text('Text copied')).dy,
+      lessThan(tester.getTopLeft(find.text('Files saved')).dy),
+    );
+
+    app.lastEnded = null;
+    screen(tester, const Size(900, 700));
+    await tester.pumpWidget(
+      host(ActivityPane(app: app, send: send, wide: true), phone: false),
+    );
+    expect(find.text('Text copied'), findsOneWidget);
+    expect(find.byType(ActivityCard), findsNothing);
+    app.receipt = TextReceipt(
+      from: 'Pixel 8',
+      at: receiptAt,
+      folder: '/a/Downloads',
+    );
+    await tester.pumpWidget(
+      host(ActivityPane(app: app, send: send, wide: true), phone: false),
+    );
+    expect(find.text('Text saved to receiving folder'), findsOneWidget);
+
+    // Closed: no line, and the quiet state is back.
+    app.receipt = null;
+    await tester.pumpWidget(
+      host(ActivityPane(app: app, send: send, wide: true), phone: false),
+    );
+    expect(find.byType(ReceiptLine), findsNothing);
+    expect(find.text('No transfers yet'), findsOneWidget);
     handle.dispose();
   });
 

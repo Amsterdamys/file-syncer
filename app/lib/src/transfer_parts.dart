@@ -97,74 +97,61 @@ class TransferScaffold extends StatelessWidget {
         : (!phone && w >= 640
               ? math.max(32.0, (w - 808) / 2)
               : math.max(36.0, (w - 664) / 2));
-    final foot = Container(
-      padding: narrow
-          ? const EdgeInsets.fromLTRB(13, 10, 13, 10)
-          : EdgeInsets.fromLTRB(side, 13, side, 16),
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(top: BorderSide(color: p.line)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (note case final note?)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Text(
-                note,
-                textAlign: wide ? TextAlign.end : TextAlign.center,
-                style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
-              ),
+    final foot = actions.isEmpty && note == null
+        ? null
+        : Container(
+            padding: narrow
+                ? const EdgeInsets.fromLTRB(13, 10, 13, 10)
+                : EdgeInsets.fromLTRB(side, 13, side, 16),
+            decoration: BoxDecoration(
+              color: p.surface,
+              border: Border(top: BorderSide(color: p.line)),
             ),
-          if (wide)
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 9,
-              runSpacing: 9,
-              children: [
-                for (final action in actions)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 130),
-                    child: IntrinsicWidth(child: action),
-                  ),
-              ],
-            )
-          else if (actions.length == 3)
-            // The first takes the width; the other two share the next row.
-            Column(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                actions[0],
-                const SizedBox(height: 9),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: actions[1]),
-                      const SizedBox(width: 9),
-                      Expanded(child: actions[2]),
-                    ],
+                if (note case final note?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Text(
+                      note,
+                      textAlign: wide ? TextAlign.end : TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: p.muted,
+                      ),
+                    ),
                   ),
-                ),
+                if (wide)
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 9,
+                    runSpacing: 9,
+                    children: [
+                      for (final action in actions)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 130),
+                          child: IntrinsicWidth(child: action),
+                        ),
+                    ],
+                  )
+                else
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, action) in actions.indexed) ...[
+                          if (i > 0) const SizedBox(width: 9),
+                          Expanded(child: action),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
-            )
-          else
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, action) in actions.indexed) ...[
-                    if (i > 0) const SizedBox(width: 9),
-                    Expanded(child: action),
-                  ],
-                ],
-              ),
             ),
-        ],
-      ),
-    );
+          );
     return Scaffold(
       backgroundColor: p.paper,
       body: SafeArea(
@@ -226,7 +213,7 @@ class TransferScaffold extends StatelessWidget {
                     ),
                   ),
                 ),
-                foot,
+                ?foot,
               ],
             ),
           ),
@@ -367,6 +354,165 @@ class FileTile extends StatelessWidget {
   }
 }
 
+/// The framed card every list of the transfer pages stands in, as the
+/// design's `.tx-file-list` and `.tx-devices`: surface, a line round it,
+/// radius 15; [inline] is the smaller one that stands inside a row, 9.
+class TxCard extends StatelessWidget {
+  const TxCard({super.key, required this.child, this.inline = false});
+
+  final Widget child;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(inline ? 9 : 15),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(inline ? 8 : 14),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Rows with a line between them, in a [TxCard].
+class TxRows extends StatelessWidget {
+  const TxRows({super.key, required this.rows, this.inline = false});
+
+  final List<Widget> rows;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return TxCard(
+      inline: inline,
+      child: Column(
+        children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+            row,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A folder: its sign and its name, as the design's `.tx-save-folder`.
+class FolderLine extends StatelessWidget {
+  const FolderLine(this.folder, {super.key});
+
+  final String folder;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Row(
+      children: [
+        SymbolIcon(Symbol.folder, size: 16, color: p.muted),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            folder,
+            // A path reads from the left in every language.
+            textDirection: TextDirection.ltr,
+            style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The files of a review or of a question, as the design's `plainFiles`:
+/// a tile, the name and the size of each. With [onLeaveOut] each has the
+/// minus that leaves it out.
+class PlainFileList extends StatelessWidget {
+  const PlainFileList({
+    super.key,
+    required this.files,
+    required this.s,
+    this.onLeaveOut,
+  });
+
+  final List<FileView> files;
+  final Strings s;
+  final void Function(int index)? onLeaveOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final narrow = MediaQuery.sizeOf(context).width <= 350;
+    final leave = onLeaveOut;
+    return TxRows(
+      rows: [
+        for (final (i, file) in files.indexed)
+          Padding(
+            padding: narrow
+                ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7)
+                : const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 43),
+              child: Row(
+                children: [
+                  FileTile(file.name),
+                  SizedBox(width: narrow ? 7 : 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          file.name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.27,
+                            color: p.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          s.size(file.bytes),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.3,
+                            color: p.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (leave != null)
+                    IconButton(
+                      tooltip: s.leaveOut(file.name),
+                      onPressed: () => leave(i),
+                      icon: SymbolIcon(Symbol.minus, size: 17, color: p.muted),
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(48, 48),
+                        minimumSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A device's name in a frame, with the app's mark before it. With
 /// [small] the lighter chip that stands after "To" in the composer.
 class NameChip extends StatelessWidget {
@@ -439,6 +585,8 @@ class TxButton extends StatelessWidget {
         p.danger,
         Color.alphaBlend(p.danger.withValues(alpha: 0.42), p.line),
       ),
+      // The way out, as the design's `.aux-btn.quiet`: no frame, the accent.
+      AppButtonKind.quiet => (Colors.transparent, p.accent, Colors.transparent),
       _ => (p.surface, p.ink, p.line),
     };
     return Opacity(
@@ -1009,23 +1157,12 @@ class FileStatusList extends StatelessWidget {
         FileStage.waiting => _Mark.queued,
       },
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(inline ? 9 : 15),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(inline ? 8 : 14),
-        child: Column(
-          children: [
-            for (final (i, file) in files.indexed) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-              _FileStatus(file: file, mark: markOf(file), s: s, inline: inline),
-            ],
-          ],
-        ),
-      ),
+    return TxRows(
+      inline: inline,
+      rows: [
+        for (final file in files)
+          _FileStatus(file: file, mark: markOf(file), s: s, inline: inline),
+      ],
     );
   }
 }
@@ -1175,36 +1312,24 @@ class ArrivalFileList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
     _Mark markOf(FileView file) => switch (file.stage) {
       FileStage.done => _Mark.sent,
       FileStage.going => _Mark.going,
       FileStage.failed => _Mark.failed,
       FileStage.waiting => over ? _Mark.notSent : _Mark.queued,
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(inline ? 9 : 15),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(inline ? 8 : 14),
-        child: Column(
-          children: [
-            for (final (i, file) in files.indexed) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-              _FileStatus(
-                file: file,
-                mark: markOf(file),
-                s: s,
-                inline: inline,
-                received: true,
-              ),
-            ],
-          ],
-        ),
-      ),
+    return TxRows(
+      inline: inline,
+      rows: [
+        for (final file in files)
+          _FileStatus(
+            file: file,
+            mark: markOf(file),
+            s: s,
+            inline: inline,
+            received: true,
+          ),
+      ],
     );
   }
 }

@@ -252,6 +252,9 @@ abstract class Strings {
 
   /// What Activity says of the last text: copied, or saved into [folder].
   String get textCopied;
+
+  /// What a computer says of a text saved as a file.
+  String get textSavedToFolder;
   String textSavedTo(String folder);
 
   /// How many of an arrival's files are in the folder.
@@ -782,6 +785,8 @@ class _En extends Strings {
   String get receivedKept => 'Completed files stay in your receiving folder.';
   @override
   String get textCopied => 'Text copied';
+  @override
+  String get textSavedToFolder => 'Text saved to receiving folder';
   @override
   String textSavedTo(String folder) => 'Text saved to $folder';
   @override
@@ -1388,6 +1393,8 @@ class _Ru extends Strings {
   String get receivedKept => 'Полученные файлы остаются в папке сохранения.';
   @override
   String get textCopied => 'Текст скопирован';
+  @override
+  String get textSavedToFolder => 'Текст сохранён в папке получения';
   @override
   String textSavedTo(String folder) => 'Текст сохранён в $folder';
   @override
@@ -2000,6 +2007,8 @@ class _Sr extends Strings {
   String get receivedKept => 'Završeni fajlovi ostaju u prijemnoj fascikli.';
   @override
   String get textCopied => 'Tekst je kopiran';
+  @override
+  String get textSavedToFolder => 'Tekst je sačuvan u prijemnoj fascikli';
   @override
   String textSavedTo(String folder) => 'Tekst je sačuvan u $folder';
   @override

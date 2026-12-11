@@ -63,15 +63,18 @@ class InApp {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SectionHead(s.filesHeading),
-                  _Files([
-                    for (final file in request.files)
-                      FileView(name: file.name, bytes: file.bytes),
-                  ], s),
+                  PlainFileList(
+                    files: [
+                      for (final file in request.files)
+                        FileView(name: file.name, bytes: file.bytes),
+                    ],
+                    s: s,
+                  ),
                 ],
               ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [SectionHead(s.saveToHeading), _Folder(folder)],
+              children: [SectionHead(s.saveToHeading), FolderLine(folder)],
             ),
           ],
           actions: [
@@ -117,25 +120,37 @@ class InApp {
         state.context,
         builder: (context) => TransferScaffold(
           title: s.receivedTextTitle,
-          meta: s.fromDevice(from),
-          body: [_Quote(text)],
-          actions: [
-            TxButton(
-              label: s.copy,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.copy,
-              onPressed: () => Navigator.of(context).pop(TextAction.copy),
-            ),
-            TxButton(
-              label: s.saveAsFile,
-              symbol: Symbol.file,
-              onPressed: () => Navigator.of(context).pop(TextAction.save),
-            ),
-            TxButton(
-              label: s.close,
-              onPressed: () => Navigator.of(context).pop(TextAction.close),
+          // The whole page scrolls: the byline, the quote and the buttons,
+          // as the design's `.aux` page does.
+          body: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Byline(s.fromDevice(from)),
+                _Quote(text),
+                for (final (label, symbol, kind, action) in [
+                  (s.copy, Symbol.copy, AppButtonKind.primary, TextAction.copy),
+                  (
+                    s.saveAsFile,
+                    Symbol.file,
+                    AppButtonKind.base,
+                    TextAction.save,
+                  ),
+                  (s.close, null, AppButtonKind.quiet, TextAction.close),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 9),
+                    child: TxButton(
+                      label: label,
+                      kind: kind,
+                      symbol: symbol,
+                      onPressed: () => Navigator.of(context).pop(action),
+                    ),
+                  ),
+              ],
             ),
           ],
+          actions: const [],
         ),
       );
     } else {
@@ -181,99 +196,35 @@ class InApp {
   }
 }
 
-/// The files a question lists: a tile, the name and the size of each.
-class _Files extends StatelessWidget {
-  const _Files(this.files, this.s);
+/// Who a text is from, under the page's heading, as the design's
+/// `.aux-byline`: the device mark and the name in bold.
+class _Byline extends StatelessWidget {
+  const _Byline(this.text);
 
-  final List<FileView> files;
-  final Strings s;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final narrow = MediaQuery.sizeOf(context).width <= 350;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          children: [
-            for (final (i, file) in files.indexed) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-              Padding(
-                padding: narrow
-                    ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7)
-                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 43),
-                  child: Row(
-                    children: [
-                      FileTile(file.name),
-                      SizedBox(width: narrow ? 7 : 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              file.name,
-                              style: TextStyle(
-                                fontSize: 15,
-                                height: 1.25,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.27,
-                                color: p.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              s.size(file.bytes),
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.3,
-                                color: p.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      child: Row(
+        children: [
+          BrandMark(size: 19, color: p.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: p.ink,
               ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A folder, as the design's `.tx-save-folder`: its sign and its name.
-class _Folder extends StatelessWidget {
-  const _Folder(this.folder);
-
-  final String folder;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Row(
-      children: [
-        SymbolIcon(Symbol.folder, size: 16, color: p.muted),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            folder,
-            // A path reads from the left in every language.
-            textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -333,11 +284,8 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    // At most 260 high, and less in a short window, so that the buttons
-    // under it stay in sight.
-    final room = MediaQuery.sizeOf(context).height;
     return Container(
-      constraints: BoxConstraints(maxHeight: (room * 0.3).clamp(96, 260)),
+      constraints: const BoxConstraints(maxHeight: 260),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: p.paper,

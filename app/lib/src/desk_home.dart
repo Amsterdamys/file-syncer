@@ -130,8 +130,7 @@ class DeskHome extends StatelessWidget {
         ),
       ],
     );
-    Widget activity() =>
-        ActivityPane(app: app, send: send, wide: !compact, home: home);
+    Widget activity() => ActivityPane(app: app, send: send, wide: !compact);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

@@ -973,9 +973,8 @@ void main() {
       expect(find.text('Receiving files'), findsOneWidget);
       expect(find.text(line), findsNothing);
 
-      app.set(
-        lastReceived: ('3 files from Pixel 8', DateTime(2026, 12, 3, 11)),
-      );
+      // The files stopped coming: the last send's line is back.
+      app.set();
       await tester.pump();
       expect(find.text(line), findsOneWidget);
     });

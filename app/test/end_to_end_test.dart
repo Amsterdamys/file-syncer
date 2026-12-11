@@ -552,10 +552,7 @@ void main() {
       ]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.busy, ['Mac']);
-      expect(
-        activityOf(app, send, folderName: (path) => path)!.title,
-        'Waiting for a busy device',
-      );
+      expect(activityOf(app, send)!.title, 'Waiting for a busy device');
       expect(send.running, isFalse);
       expect(names(dest), isEmpty);
 

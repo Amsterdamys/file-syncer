@@ -553,4 +553,46 @@ void main() {
     // Tests run as Android unless told otherwise.
     expect(phone, isTrue);
   });
+
+  testWidgets('on a computer a box taller than the window keeps its buttons '
+      'in sight and tappable, and a short box does not change', (tester) async {
+    phoneSize(tester, const Size(420, 540));
+    final results = <Object?>[];
+    Widget tall(int lines) => host(
+      phone: false,
+      results: results,
+      panel: (context) => Panel(
+        title: 'Text from Pixel 8',
+        actions: [
+          AppButton(
+            label: 'Copy',
+            kind: AppButtonKind.primary,
+            onPressed: () => Navigator.of(context).pop('copy'),
+          ),
+        ],
+        child: Text('line\n' * lines),
+      ),
+    );
+    await tester.pumpWidget(tall(3));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final shortBox = tester.getRect(find.byType(Panel));
+    final shortButton = tester.getRect(find.byType(AppButton));
+    expect(shortBox.height, lessThan(300));
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(tall(200));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Copy').hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.byType(Panel)).bottom, lessThanOrEqualTo(540));
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(results, ['copy', 'copy']);
+
+    // A short box is as it was: the buttons end 19 above its edge.
+    expect(shortButton.bottom, closeTo(shortBox.bottom - 19, 0.5));
+  });
 }
