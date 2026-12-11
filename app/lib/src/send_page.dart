@@ -44,6 +44,7 @@ class SendPage extends StatelessWidget {
           },
           child: Focus(
             autofocus: true,
+            skipTraversal: true,
             child: choosing ? _review(context, view) : _sending(context, view),
           ),
         ),

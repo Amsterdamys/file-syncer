@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/design.dart';
@@ -91,14 +93,25 @@ void main() {
     });
   }
 
-  testWidgets('it opens with the text that did not go, ready to send', (
+  for (final phone in [true, false]) {
+    testWidgets('on ${phone ? 'a phone' : 'a computer'} it opens with the text '
+        'that did not go, ready to send', (tester) async {
+      await open(tester, phone: phone, initial: 'Buy milk\nand bread');
+      expect(find.text('Buy milk\nand bread'), findsOneWidget);
+      await tester.tap(sendButton());
+      await tester.pumpAndSettle();
+      expect(await result, 'Buy milk\nand bread');
+    });
+  }
+
+  testWidgets('Escape leaves it like Cancel, and gives back nothing', (
     tester,
   ) async {
-    await open(tester, initial: 'Buy milk\nand bread');
-    expect(find.text('Buy milk\nand bread'), findsOneWidget);
-    await tester.tap(sendButton());
+    await open(tester, phone: false, initial: 'draft');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(await result, 'Buy milk\nand bread');
+    expect(await result, isNull);
+    expect(find.byType(ComposePage), findsNothing);
   });
 
   testWidgets('a text over the limit says so and cannot be sent', (
@@ -116,11 +129,23 @@ void main() {
     expect(tester.widget<AppButton>(sendButton()).onPressed, isNotNull);
   });
 
-  testWidgets('the field and the page follow the design: 205 at most, a '
-      'centred 740 body, the button full width on a phone', (tester) async {
+  testWidgets('the field is named for a screen reader: Message', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    expect(
+      tester.getSemantics(find.byType(TextField)).label,
+      contains('Message'),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('on a 390 × 844 phone the field is 205 high, at the page\'s '
+      'edges, and the button fills the width', (tester) async {
     await open(tester);
     final field = tester.getRect(find.byType(TextField));
-    expect(field.height, closeTo(844 * 0.22, 0.5));
+    expect(field.height, 205);
     expect(field.left, 22);
     final button = tester.getRect(sendButton());
     expect(button.left, 22);
@@ -128,22 +153,55 @@ void main() {
     expect(button.height, 48);
   });
 
-  testWidgets('on a computer the field is 205 high at most and the button '
-      'stands right, at least 140 wide', (tester) async {
-    await open(tester, phone: false, size: const Size(1000, 1000));
+  testWidgets('on a phone 800 wide the page is 740 wide in the middle', (
+    tester,
+  ) async {
+    await open(tester, size: const Size(800, 900));
+    expect(tester.getRect(find.byType(TextField)).left, 30 + 22);
+    expect(tester.getRect(find.byType(TextField)).width, 740 - 44);
+  });
+
+  testWidgets('in the default 810 × 620 window the field is 205 high and the '
+      'button stands right, at least 140 wide', (tester) async {
+    await open(tester, phone: false, size: const Size(810, 620));
     expect(tester.getRect(find.byType(TextField)).height, 205);
     final button = tester.getRect(sendButton());
     expect(button.width, greaterThanOrEqualTo(140));
-    // The page is 760 wide in the middle, the foot 740 in that.
-    expect(button.right, 130 + 740 - 22);
+    expect(button.right, 810 - 35 - 22);
   });
 
-  testWidgets('in Russian at 320 × 568 with the keyboard up, and held '
-      'sideways: the text typed is on screen and Send is reached', (
+  testWidgets('in a computer window under 640 wide the button fills the '
+      'width', (tester) async {
+    await open(tester, phone: false, size: const Size(600, 800));
+    final button = tester.getRect(sendButton());
+    expect(button.left, 22);
+    expect(button.right, 600 - 22);
+  });
+
+  testWidgets('the title spaces its letters by -0.045em; the chips are ink', (
+    tester,
+  ) async {
+    await open(tester);
+    final title = tester.widget<Text>(find.text('Send text').first);
+    expect(
+      title.style!.letterSpacing,
+      closeTo(-0.045 * title.style!.fontSize!, 0.001),
+    );
+    final p = Palette.of(tester.element(find.byType(ComposePage)));
+    final mark = tester.widget<BrandMark>(
+      find.descendant(
+        of: find.byType(NameChip).first,
+        matching: find.byType(BrandMark),
+      ),
+    );
+    expect(mark.color, p.ink);
+  });
+
+  testWidgets('held sideways with the keyboard up the field keeps 110, is in '
+      'view above the keyboard, and Cancel and Send text are reachable', (
     tester,
   ) async {
     await open(tester, s: ru, size: const Size(320, 568));
-    expect(tester.takeException(), isNull);
     tester.view.physicalSize = const Size(800, 360);
     tester.view.viewInsets = const FakeViewPadding(bottom: 200);
     await tester.pump();
@@ -151,14 +209,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final field = tester.getRect(find.byType(TextField));
-    expect(field.height, greaterThanOrEqualTo(40));
-    expect(field.top, greaterThanOrEqualTo(0));
-    expect(find.text('Купить молоко').hitTestable(), findsOneWidget);
+    expect(field.height, greaterThanOrEqualTo(110));
+    // The whole page scrolls here: the field is in view after typing, and
+    // the link and the button are reached by scrolling.
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    expect(tester.getRect(find.byType(TextField)).top, lessThan(160));
+    expect(tester.getRect(find.byType(TextField)).bottom, greaterThan(0));
+    await tester.ensureVisible(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(find.text('Отмена').hitTestable(), findsOneWidget);
     final send = find.widgetWithText(AppButton, 'Отправить текст');
     await tester.ensureVisible(send);
     await tester.pumpAndSettle();
+    expect(send.hitTestable(), findsOneWidget);
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(160));
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(await result, 'Купить молоко');
   });
+
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final scale in [1.0, 2.0]) {
+      for (final (label, phone, size) in [
+        ('a 320 × 568 phone', true, const Size(320, 568)),
+        ('a 420 × 540 window', false, const Size(420, 540)),
+      ]) {
+        testWidgets('the composer in "$code" at text ×$scale on $label: '
+            'nothing overflows, Cancel and Send text are reachable, long '
+            'names stay', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final s = stringsOf(
+            Lang.values.firstWhere((l) => l.code == code),
+            apple: 'iPhone',
+          );
+          const longName = 'Office laptop with a very long device name';
+          await open(
+            tester,
+            phone: phone,
+            s: s,
+            size: size,
+            to: const [longName, 'Pixel 8'],
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text(longName), findsOneWidget);
+          expect(find.text(s.cancel).hitTestable(), findsOneWidget);
+          expect(
+            find.widgetWithText(AppButton, s.sendTextButton).hitTestable(),
+            findsOneWidget,
+          );
+          await tester.ensureVisible(find.byType(TextField));
+          await tester.pumpAndSettle();
+          expect(find.byType(TextField).hitTestable(), findsOneWidget);
+        });
+      }
+    }
+  }
 }

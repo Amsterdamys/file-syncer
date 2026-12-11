@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -40,6 +39,10 @@ class ComposePage extends StatefulWidget {
   State<ComposePage> createState() => _ComposePageState();
 }
 
+/// What the page holds besides the field, in a phone's size: the link, the
+/// title, who it goes to, the label and the foot.
+const _chrome = 330.0;
+
 class _ComposePageState extends State<ComposePage> {
   late final _text = TextEditingController(text: widget.initial);
 
@@ -56,8 +59,11 @@ class _ComposePageState extends State<ComposePage> {
     final media = MediaQuery.of(context);
     final tooLong = utf8.encode(_text.text).length > kMaxTextBytes;
     final blank = _text.text.trim().isEmpty;
-    // The design: a fifth of the screen's height, from 110 to 205.
-    final height = math.min(205.0, math.max(110.0, media.size.height * 0.22));
+    // The design draws it 205 high; with less room than the head and the
+    // foot leave, it shrinks, to 110 at the least.
+    final room =
+        media.size.height - media.viewInsets.bottom - media.padding.vertical;
+    final height = (room - _chrome).clamp(110.0, 205.0);
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
       borderSide: BorderSide(color: color, width: width),
@@ -106,29 +112,33 @@ class _ComposePageState extends State<ComposePage> {
         ),
         SizedBox(
           height: height,
-          child: TextField(
-            controller: _text,
-            autofocus: true,
-            expands: true,
-            minLines: null,
-            maxLines: null,
-            textAlignVertical: TextAlignVertical.top,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
-            style: TextStyle(fontSize: 16, height: 1.45, color: p.ink),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: p.surface,
-              hintText: s.textPlaceholder,
-              hintStyle: TextStyle(color: p.muted),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 13,
+          child: Semantics(
+            container: true,
+            label: s.message,
+            child: TextField(
+              controller: _text,
+              autofocus: true,
+              expands: true,
+              minLines: null,
+              maxLines: null,
+              textAlignVertical: TextAlignVertical.top,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {}),
+              style: TextStyle(fontSize: 16, height: 1.45, color: p.ink),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: p.surface,
+                hintText: s.textPlaceholder,
+                hintStyle: TextStyle(color: p.muted),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                border: border(p.muted, 1),
+                enabledBorder: border(p.muted, 1),
+                focusedBorder: border(p.accent, 2),
               ),
-              border: border(p.muted, 1),
-              enabledBorder: border(p.muted, 1),
-              focusedBorder: border(p.accent, 2),
             ),
           ),
         ),

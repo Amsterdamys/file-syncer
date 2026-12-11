@@ -78,23 +78,19 @@ class _SteadyState extends State<Steady> {
 ///
 /// Not started, it shows its size; going, a bar and how much of it is
 /// through, with the time left once that can be told; through, a tick;
-/// lost, that it was, in the colour of a problem. With [onLeaveOut] it is
-/// a file of a list that is not sent yet, and has a cross that takes it
-/// out. [arriving] chooses the words of the receiving side, and [over]
+/// lost, that it was, in the colour of a problem. [arriving] chooses the words of the receiving side, and [over]
 /// says that the transfer has ended: a file that never went then says so.
 class FileRow extends StatelessWidget {
   const FileRow({
     super.key,
     required this.file,
     required this.s,
-    this.onLeaveOut,
     this.arriving = false,
     this.over = false,
   });
 
   final FileView file;
   final Strings s;
-  final VoidCallback? onLeaveOut;
   final bool arriving;
   final bool over;
 
@@ -135,9 +131,8 @@ class FileRow extends StatelessWidget {
         style: small,
       ),
     };
-    final leaveOut = onLeaveOut;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: leaveOut == null ? 8 : 2),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -166,21 +161,6 @@ class FileRow extends StatelessWidget {
                     child: end,
                   ),
                 ],
-                if (leaveOut != null)
-                  IconButton(
-                    tooltip: s.leaveOut(file.name),
-                    onPressed: leaveOut,
-                    icon: SymbolIcon(
-                      Symbol.close,
-                      size: phone ? 17 : 14,
-                      color: p.muted,
-                    ),
-                    style: IconButton.styleFrom(
-                      fixedSize: Size.square(phone ? 44 : 30),
-                      minimumSize: Size.square(phone ? 44 : 30),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -214,7 +194,6 @@ class FileRows extends StatelessWidget {
     super.key,
     required this.files,
     required this.s,
-    this.onLeaveOut,
     this.arriving = false,
     this.over = false,
   });
@@ -222,8 +201,6 @@ class FileRows extends StatelessWidget {
   final List<FileView> files;
   final Strings s;
 
-  /// For a list that is not sent yet: takes the file at this place out.
-  final void Function(int index)? onLeaveOut;
   final bool arriving;
   final bool over;
 
@@ -236,20 +213,14 @@ class FileRows extends StatelessWidget {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final room = phone ? MediaQuery.sizeOf(context).height * 0.36 : 230.0;
-    final leaveOut = onLeaveOut;
     final list = ListView.separated(
       shrinkWrap: files.length <= _few,
       padding: EdgeInsets.zero,
       itemCount: files.length,
       separatorBuilder: (_, _) =>
           Divider(height: 1, thickness: 1, color: p.line),
-      itemBuilder: (_, i) => FileRow(
-        file: files[i],
-        s: s,
-        onLeaveOut: leaveOut == null ? null : () => leaveOut(i),
-        arriving: arriving,
-        over: over,
-      ),
+      itemBuilder: (_, i) =>
+          FileRow(file: files[i], s: s, arriving: arriving, over: over),
     );
     return DecoratedBox(
       decoration: BoxDecoration(

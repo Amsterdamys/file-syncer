@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
@@ -547,6 +548,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk and bread');
     expect(send.sentDraft, 'Buy milk');
+  });
+
+  testWidgets('Escape leaves the composer, and the unsent text stays', (
+    tester,
+  ) async {
+    send.unsent = 'Buy milk';
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Buy milk and bread');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(ComposePage), findsNothing);
+    expect(send.calls, isEmpty);
+    expect(send.unsent, 'Buy milk');
   });
 
   testWidgets('Send text, then out again: nothing is sent', (tester) async {

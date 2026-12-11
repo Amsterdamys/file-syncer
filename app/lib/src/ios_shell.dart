@@ -171,6 +171,7 @@ class IosShell implements Shell {
         child: StepScaffold(
           cancelLabel: s.cancel,
           onCancel: _cancelPick,
+          escapeCancels: false,
           title: s.preparingTitle,
           body: [
             Padding(
@@ -300,47 +301,53 @@ class _SourceChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Material(
-      color: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: p.line),
-      ),
-      child: InkWell(
-        customBorder: RoundedRectangleBorder(
+    return Semantics(
+      button: true,
+      enabled: true,
+      container: true,
+      child: Material(
+        color: p.surface,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: p.line),
         ),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 68),
-          child: Padding(
-            padding: const EdgeInsets.all(13),
-            child: Row(
-              children: [
-                Container(
-                  width: 39,
-                  height: 39,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: p.tint,
-                    borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 39,
+                    height: 39,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.tint,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: SymbolIcon(symbol, size: 24, color: p.accent),
                   ),
-                  child: SymbolIcon(symbol, size: 24, color: p.accent),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 16,
-                      height: 1.3,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
+                      ),
                     ),
                   ),
-                ),
-                SymbolIcon(Symbol.chevronRight, size: 19, color: p.muted),
-              ],
+                  const SizedBox(width: 13),
+                  SymbolIcon(Symbol.chevronRight, size: 19, color: p.ink),
+                ],
+              ),
             ),
           ),
         ),

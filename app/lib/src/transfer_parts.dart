@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'design.dart';
+import 'parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 
@@ -194,13 +196,14 @@ class TransferScaffold extends StatelessWidget {
   }
 }
 
-TextStyle _titleStyle(Palette p, double size) => TextStyle(
-  fontSize: size,
-  fontWeight: FontWeight.w700,
-  letterSpacing: -0.05 * size,
-  height: 1.1,
-  color: p.ink,
-);
+TextStyle _titleStyle(Palette p, double size, {double spacing = 0.05}) =>
+    TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -spacing * size,
+      height: 1.1,
+      color: p.ink,
+    );
 
 /// A heading of a section of a page, with something small at its end:
 /// "Files" and "3 files".
@@ -339,7 +342,7 @@ class NameChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BrandMark(size: small ? 15 : 18, color: p.muted),
+            BrandMark(size: small ? 15 : 18, color: small ? p.ink : p.muted),
             SizedBox(width: small ? 5 : 7),
             Flexible(
               child: Text(
@@ -452,7 +455,11 @@ class StepScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.foot,
+    this.escapeCancels = true,
   });
+
+  /// Whether Escape does what the link at the top does.
+  final bool escapeCancels;
 
   final String cancelLabel;
   final VoidCallback onCancel;
@@ -475,9 +482,9 @@ class StepScaffold extends StatelessWidget {
         media.size.shortestSide >= 600 &&
         w >= 650;
     final gutter = ipad ? 34.0 : (w <= 345 ? 15.0 : 22.0);
-    // The page is 720 wide on a tablet and 760 in a computer's window;
+    // The page is 740 wide on a tablet and 760 in a computer's window;
     // what is on it 740.
-    final page = math.min(w, phone ? 720.0 : 760.0);
+    final page = math.min(w, phone ? 740.0 : 760.0);
     final inner = math.min(page, 740.0);
     final cancel = TextButton(
       onPressed: onCancel,
@@ -491,96 +498,100 @@ class StepScaffold extends StatelessWidget {
       ),
       child: Text(cancelLabel),
     );
-    return Scaffold(
+    final topRow = Center(
+      child: Container(
+        width: inner,
+        constraints: BoxConstraints(minHeight: phone ? 52 : 50),
+        padding: EdgeInsets.fromLTRB(gutter - 10, phone ? 0 : 10, gutter, 0),
+        alignment: Alignment.centerLeft,
+        child: cancel,
+      ),
+    );
+    final bodyBox = Center(
+      child: SizedBox(
+        width: inner,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(gutter, phone ? 9 : 10, gutter, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  textScaler: headingScaler(context),
+                  style: _titleStyle(
+                    p,
+                    (w * 0.075).clamp(28.0, 35.0),
+                    spacing: 0.045,
+                  ),
+                ),
+              ),
+              ...body,
+            ],
+          ),
+        ),
+      ),
+    );
+    final footBox = foot == null
+        ? null
+        : Center(
+            child: Container(
+              width: inner,
+              padding: phone
+                  ? EdgeInsets.fromLTRB(gutter, 12, gutter, 12)
+                  : const EdgeInsets.fromLTRB(22, 14, 22, 17),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              // This page's button looks the same on a phone and on a
+              // computer.
+              child: Device(
+                phone: true,
+                child: phone || w < 640
+                    ? foot!
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 140),
+                          child: IntrinsicWidth(child: foot!),
+                        ),
+                      ),
+              ),
+            ),
+          );
+    // Held sideways with the keyboard up there is no room to keep the link
+    // and the button in place around the field: the whole page scrolls.
+    final short = isShort(context);
+    final scaffold = Scaffold(
       backgroundColor: p.paper,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: inner,
-                    constraints: BoxConstraints(minHeight: phone ? 52 : 50),
-                    padding: EdgeInsets.fromLTRB(
-                      gutter - 10,
-                      phone ? 0 : 10,
-                      gutter,
-                      0,
+            child: short
+                ? SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [topRow, bodyBox, ?footBox],
                     ),
-                    alignment: Alignment.centerLeft,
-                    child: cancel,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      topRow,
+                      Expanded(child: SingleChildScrollView(child: bodyBox)),
+                      ?footBox,
+                    ],
                   ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Center(
-                      child: SizedBox(
-                        width: inner,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            gutter,
-                            phone ? 9 : 10,
-                            gutter,
-                            22,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  title,
-                                  textScaler: headingScaler(context),
-                                  style: _titleStyle(
-                                    p,
-                                    (w * 0.075).clamp(28.0, 35.0),
-                                  ),
-                                ),
-                              ),
-                              ...body,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (foot case final foot?)
-                  Center(
-                    child: Container(
-                      width: inner,
-                      padding: phone
-                          ? EdgeInsets.fromLTRB(gutter, 12, gutter, 12)
-                          : const EdgeInsets.fromLTRB(22, 14, 22, 17),
-                      decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: p.line)),
-                      ),
-                      // This page's button looks the same on a phone and on
-                      // a computer.
-                      child: Device(
-                        phone: true,
-                        child: phone
-                            ? foot
-                            : Align(
-                                alignment: Alignment.centerRight,
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minWidth: w >= 640 ? 140 : 0,
-                                  ),
-                                  child: IntrinsicWidth(child: foot),
-                                ),
-                              ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
           ),
         ),
       ),
+    );
+    if (!escapeCancels) return scaffold;
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onCancel},
+      child: Focus(autofocus: true, skipTraversal: true, child: scaffold),
     );
   }
 }

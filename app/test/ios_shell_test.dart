@@ -9,6 +9,7 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
 
 const _folder = '/var/mobile/Containers/Data/Application/NOW/Documents';
@@ -122,6 +123,78 @@ void main() {
       expect(find.byType(Panel), findsNothing);
       expect(tester.getSize(find.byType(StepScaffold)), const Size(390, 844));
     });
+
+    testWidgets('Escape on the source page is Cancel', (tester) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(await chosen, isEmpty);
+      expect(calls, isEmpty);
+      expect(find.text('home'), findsOneWidget);
+    });
+
+    testWidgets('the source rows are buttons with ink arrows, 13 before them', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      unawaited(shell.chooseFiles(en));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Photos and videos')),
+        matchesSemantics(
+          label: 'Photos and videos',
+          isButton: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasEnabledState: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      final p = Palette.of(tester.element(find.byType(StepScaffold)));
+      final arrow = find.descendant(
+        of: find.ancestor(
+          of: find.text('Photos and videos'),
+          matching: find.byType(InkWell),
+        ),
+        matching: find.byWidgetPredicate(
+          (w) => w is SymbolIcon && w.symbol == Symbol.chevronRight,
+        ),
+      );
+      expect(tester.widget<SymbolIcon>(arrow).color, p.ink);
+      expect(
+        tester.getTopLeft(arrow).dx -
+            tester.getTopRight(find.text('Photos and videos')).dx,
+        13,
+      );
+      handle.dispose();
+    });
+
+    for (final lang in Lang.values) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('the source page in "${lang.code}" at text ×$scale on a '
+            '320 × 568 phone: nothing overflows, both rows and Cancel are '
+            'reachable', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final s = stringsOf(lang, apple: 'iPhone');
+          await pump(tester, size: const Size(320, 568));
+          unawaited(shell.chooseFiles(s));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          for (final label in [s.photosAndVideos, s.fromFiles, s.cancel]) {
+            expect(
+              find.text(label).hitTestable(),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+        });
+      }
+    }
 
     testWidgets('Cancel on the source page chooses nothing', (tester) async {
       await pump(tester);
@@ -255,6 +328,35 @@ void main() {
         expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
       },
     );
+
+    for (final lang in Lang.values) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('the preparing page in "${lang.code}" at text ×$scale on '
+            'a 320 × 568 phone: nothing overflows, Cancel is reachable', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final s = stringsOf(lang, apple: 'iPhone');
+          holdTheAnswer();
+          await pump(tester, size: const Size(320, 568));
+          final chosen = shell.chooseFiles(s);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(s.photosAndVideos));
+          await tester.pumpAndSettle();
+          await sayPreparing();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(tester.takeException(), isNull);
+          expect(find.text(s.preparingTitle), findsOneWidget);
+          expect(find.text(s.preparingFiles), findsOneWidget);
+          expect(find.text(s.cancel).hitTestable(), findsOneWidget);
+          copied.complete({'paths': <String>[], 'failed': 0});
+          await tester.pumpAndSettle();
+          await chosen;
+        });
+      }
+    }
 
     testWidgets('it can\'t be closed: not by Back, not by a tap beside it', (
       tester,
