@@ -700,6 +700,7 @@ class Masthead extends StatelessWidget {
     this.trailing,
     this.backLabel,
     this.onBack,
+    this.inset = 0,
   });
 
   final String? title;
@@ -707,22 +708,32 @@ class Masthead extends StatelessWidget {
   final String? backLabel;
   final VoidCallback? onBack;
 
+  /// How far its content stands from each side; its line under it runs
+  /// the full width.
+  final double inset;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final short = isShort(context);
+    // Only the home form is restyled; the one with a title (settings) is
+    // built in its own task.
+    final home = title == null;
     final name = TextStyle(
       fontSize: 22,
       fontWeight: FontWeight.w700,
-      letterSpacing: -1.2,
+      letterSpacing: home ? -0.5 : -1.2,
       height: 1.12,
       color: p.ink,
     );
     return Container(
-      constraints: BoxConstraints(minHeight: short ? 48 : 72),
-      padding: short
-          ? const EdgeInsets.only(top: 3, bottom: 5)
-          : const EdgeInsets.only(top: 15, bottom: 17),
+      constraints: BoxConstraints(minHeight: home ? 62 : (short ? 48 : 72)),
+      padding: EdgeInsets.fromLTRB(
+        inset,
+        home ? 0 : (short ? 3 : 15),
+        inset,
+        home ? 0 : (short ? 5 : 17),
+      ),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: p.line)),
       ),
@@ -748,8 +759,8 @@ class Masthead extends StatelessWidget {
               ),
             ),
           ] else ...[
-            BrandMark(size: 32, color: p.ink),
-            const SizedBox(width: 9),
+            BrandMark(size: 30, color: p.accent),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 'File Syncer',
@@ -760,6 +771,43 @@ class Masthead extends StatelessWidget {
           ],
           ?trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// The 44 square button at the end of the home's [Masthead]: a symbol in
+/// a box with a line round it.
+class MastheadButton extends StatelessWidget {
+  const MastheadButton({
+    super.key,
+    required this.symbol,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Symbol symbol;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return IconButton(
+      tooltip: label,
+      onPressed: onPressed,
+      icon: SymbolIcon(symbol, size: 21, color: p.ink),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(44, 44),
+        minimumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: p.line),
+        ),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
       ),
     );
   }

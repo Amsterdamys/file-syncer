@@ -83,33 +83,34 @@ class RecipientList extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final ticked = rows.where((row) => row.chosen).length;
     final searching = send.searching;
-    final header = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    // A heading and the link beside it; where they do not fit side by
+    // side (long words, large text) the link goes under the heading.
+    final header = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                s.sendTo,
-                style: TextStyle(
-                  fontSize: (size.width * 0.075).clamp(28, 35),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  height: 1.1,
-                  color: p.ink,
-                ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.sendTo,
+              style: TextStyle(
+                fontSize: (size.width * 0.075).clamp(28, 35),
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.6,
+                height: 1.1,
+                color: p.ink,
               ),
-              const SizedBox(height: 4),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  s.selectedCount(ticked),
-                  style: TextStyle(fontSize: 13, color: p.muted),
-                ),
+            ),
+            const SizedBox(height: 4),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                s.selectedCount(ticked),
+                style: TextStyle(fontSize: 13, color: p.muted),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         if (rows.length >= 2)
           AppButton(
