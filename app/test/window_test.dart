@@ -54,7 +54,10 @@ void main() {
     await tester.pumpWidget(
       Device(
         phone: false,
-        child: MaterialApp(theme: appTheme(brightness), home: window()),
+        child: MaterialApp(
+          theme: appTheme(brightness, desktop: true),
+          home: window(),
+        ),
       ),
     );
   }
@@ -236,8 +239,8 @@ void main() {
         expect(
           page.color,
           brightness == Brightness.dark
-              ? Palette.dark.paper
-              : Palette.light.paper,
+              ? Palette.desktopDark.paper
+              : Palette.desktopLight.paper,
         );
       });
     }

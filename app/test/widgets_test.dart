@@ -642,7 +642,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         final context = tester.element(find.text('home'));
-        expect(Palette.of(context), dark ? Palette.dark : Palette.light);
+        expect(
+          Palette.of(context),
+          phone
+              ? (dark ? Palette.mobileDark : Palette.mobileLight)
+              : (dark ? Palette.desktopDark : Palette.desktopLight),
+        );
         expect(Device.phoneOf(context), phone);
       }
     });
@@ -668,7 +673,7 @@ void main() {
         expect(style.systemNavigationBarIconBrightness, signs);
         expect(
           style.systemNavigationBarColor,
-          (dark ? Palette.dark : Palette.light).paper,
+          (dark ? Palette.mobileDark : Palette.mobileLight).paper,
         );
         // No veil of the system's behind the three buttons: the page's
         // own colour is there.

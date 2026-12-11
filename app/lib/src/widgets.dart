@@ -1270,8 +1270,8 @@ class LocalizedApp extends StatelessWidget {
         locale: localeOf(app.strings.lang),
         supportedLocales: [for (final lang in Lang.values) localeOf(lang)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: appTheme(Brightness.light),
-        darkTheme: appTheme(Brightness.dark),
+        theme: appTheme(Brightness.light, desktop: phone == false),
+        darkTheme: appTheme(Brightness.dark, desktop: phone == false),
         // No page has a bar of its own to tell the system which colour its
         // clock and its buttons should have over the app's background.
         builder: (context, child) {

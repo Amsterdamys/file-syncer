@@ -238,7 +238,7 @@ class Panel extends StatelessWidget {
     final p = Palette.of(context);
     final under = description ?? kicker;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 354),
+      constraints: const BoxConstraints(maxWidth: 458),
       child: Material(
         color: p.surface,
         elevation: 14,
@@ -361,6 +361,12 @@ enum AppButtonKind {
 
   /// Looks like a link in a line of text.
   link,
+
+  /// Stops what is under way: danger words on a soft danger ground.
+  stop,
+
+  /// Stops what is under way, in a line of text: danger words only.
+  stopLink,
 }
 
 /// A button with words on it, in the design's look for a phone or for a
@@ -394,14 +400,15 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
-    final link = kind == AppButtonKind.link;
+    final link = kind == AppButtonKind.link || kind == AppButtonKind.stopLink;
     final tight = compact && !phone;
     final (Color back, Color front, bool framed) = switch (kind) {
-      AppButtonKind.primary =>
-        phone ? (p.ink, p.paper, false) : (p.accent, p.onAccent, false),
+      AppButtonKind.primary => (p.accent, p.onAccent, false),
       AppButtonKind.base => (p.surface, p.ink, true),
       AppButtonKind.quiet => (Colors.transparent, p.ink, false),
       AppButtonKind.link => (Colors.transparent, p.accent, false),
+      AppButtonKind.stop => (p.dangerSoft, p.danger, true),
+      AppButtonKind.stopLink => (Colors.transparent, p.danger, false),
     };
     final radius = BorderRadius.circular(phone ? 12 : 8);
     final icon = symbol == null
@@ -443,8 +450,18 @@ class AppButton extends StatelessWidget {
             RoundedRectangleBorder(borderRadius: radius),
           ),
           side: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.focused)
+            (states) =>
+                states.contains(WidgetState.focused) &&
+                    FocusManager.instance.highlightMode ==
+                        FocusHighlightMode.traditional
                 ? BorderSide(color: p.accent, width: 2)
+                : kind == AppButtonKind.stop
+                ? BorderSide(
+                    color: Color.alphaBlend(
+                      p.danger.withValues(alpha: 0.45),
+                      p.surface,
+                    ),
+                  )
                 : framed
                 ? BorderSide(color: p.line)
                 : BorderSide.none,

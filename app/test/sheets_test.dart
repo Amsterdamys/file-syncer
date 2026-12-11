@@ -108,7 +108,9 @@ void main() {
     expect(send.height, greaterThanOrEqualTo(48));
   });
 
-  testWidgets('on a computer a panel is a box in the middle', (tester) async {
+  testWidgets('on a computer a panel is a box at most 458 wide', (
+    tester,
+  ) async {
     phoneSize(tester, const Size(460, 760));
     final results = <Object?>[];
     await tester.pumpWidget(
@@ -118,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final box = tester.getRect(find.byType(Panel));
-    expect(box.width, lessThanOrEqualTo(354));
+    expect(box.width, lessThanOrEqualTo(458));
     expect(box.center.dx, closeTo(230, 1));
     expect(box.top, greaterThan(100));
     expect(box.bottom, lessThan(660));
@@ -241,6 +243,79 @@ void main() {
     // The buttons are reached by scrolling.
     await tester.scrollUntilVisible(find.text('Close'), 200);
     expect(find.text('Close'), findsOneWidget);
+  });
+
+  for (final phone in [true, false]) {
+    testWidgets('a primary button is the accent colour on '
+        '${phone ? 'a phone' : 'a computer'}', (tester) async {
+      await tester.pumpWidget(
+        Device(
+          phone: phone,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light, desktop: !phone),
+            home: Scaffold(
+              body: Center(
+                child: AppButton(
+                  label: 'Send',
+                  kind: AppButtonKind.primary,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final p = Palette.of(tester.element(find.byType(AppButton)));
+      final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
+      expect(style.backgroundColor!.resolve({}), p.accent);
+      expect(style.foregroundColor!.resolve({}), p.onAccent);
+    });
+  }
+
+  testWidgets('a stop button has danger words on a soft danger ground', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppButton(
+                  label: 'Stop',
+                  kind: AppButtonKind.stop,
+                  onPressed: () {},
+                ),
+                AppButton(
+                  label: 'Stop sending',
+                  kind: AppButtonKind.stopLink,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final p = Palette.of(tester.element(find.byType(Scaffold)));
+    final stop = tester
+        .widget<TextButton>(find.byType(TextButton).at(0))
+        .style!;
+    expect(stop.foregroundColor!.resolve({}), p.danger);
+    expect(stop.backgroundColor!.resolve({}), p.dangerSoft);
+    expect(
+      stop.side!.resolve({}),
+      BorderSide(
+        color: Color.alphaBlend(p.danger.withValues(alpha: 0.45), p.surface),
+      ),
+    );
+    final link = tester
+        .widget<TextButton>(find.byType(TextButton).at(1))
+        .style!;
+    expect(link.foregroundColor!.resolve({}), p.danger);
+    expect(link.backgroundColor!.resolve({}), Colors.transparent);
   });
 
   testWidgets('a button without an action is off', (tester) async {

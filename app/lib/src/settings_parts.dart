@@ -255,7 +255,7 @@ class _Toggle extends StatelessWidget {
         height: knob,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Palette.light.surface,
+          color: Palette.mobileLight.surface,
         ),
       ),
     );

@@ -6,7 +6,9 @@ void main() {
   for (final symbol in Symbol.values) {
     test('${symbol.name} is drawn inside its 24-unit box', () {
       final box = boundsOf(symbol);
-      expect(box.isEmpty, isFalse);
+      // A flat line (minus) has no height, so the box is not asked to
+      // have an area.
+      expect(box.width + box.height, greaterThan(0));
       expect(box.left, greaterThanOrEqualTo(0));
       expect(box.top, greaterThanOrEqualTo(0));
       expect(box.right, lessThanOrEqualTo(24));
@@ -15,6 +17,15 @@ void main() {
       expect(box.longestSide, greaterThanOrEqualTo(10));
     });
   }
+
+  test('the new symbols have the design\'s shapes', () {
+    expect(boundsOf(Symbol.minus), const Rect.fromLTRB(5, 12, 19, 12));
+    expect(boundsOf(Symbol.stop), const Rect.fromLTWH(5, 5, 14, 14));
+    expect(boundsOf(Symbol.chevronRight), const Rect.fromLTRB(9, 5, 16, 19));
+    expect(boundsOf(Symbol.checkCircle), const Rect.fromLTWH(3, 3, 18, 18));
+    expect(boundsOf(Symbol.image), const Rect.fromLTWH(3, 3, 18, 18));
+    expect(boundsOf(Symbol.film), const Rect.fromLTWH(3, 4, 18, 16));
+  });
 
   testWidgets('every symbol paints, at the size asked for', (tester) async {
     await tester.pumpWidget(

@@ -86,7 +86,7 @@ class IosShell implements Shell {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ActionTile(
-              symbol: Symbol.photo,
+              symbol: Symbol.image,
               label: s.photosAndVideos,
               onTap: () => Navigator.of(context).pop('photos'),
             ),
