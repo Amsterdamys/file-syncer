@@ -824,7 +824,26 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   set to {1, 0}, not seen working until the laptop check (Task 11 of the
   encryption plan). All of them are little-endian. A peer in the same
   process sees the reset as an error, and dart:io closes a socket on any
-  error: a test that counts the process's descriptors sees both ends go.
+  error: a test that counts the process's descriptors sees both ends go,
+  and a test socket that has written finds the reset in its `done`, which
+  it must listen to. A small receive buffer does not make such a peer:
+  on this Mac one set to 256 bytes before connecting still took a
+  576-byte answer whole, and the socket closed on it waited in
+  FIN_WAIT_2 with nothing unsent, which this Mac ends after 60 s
+  (`net.inet.tcp.fin_timeout`). Only a network stack of the peer's own
+  keeps a window shut from the start.
+- **A server can be made to take a connection that is already gone:
+  hold its isolate while another one resets it.** macOS hands over a
+  connection reset between the system's queue and the program's accept,
+  and Dart then cannot read its other end's address (`remotePort`
+  fails), so `RawSecureSocket.secureServer` throws before its TLS socket
+  exists, and no `_close()` will ever come for it. A test makes that
+  happen at will: the receiver's isolate is held in a synchronous `sleep`
+  while a stranger in an isolate of its own connects and resets
+  (`SO_LINGER` 0), and a file the stranger writes tells the held isolate
+  when it is done (`resetBeforeTaken` in `receiver/test/helpers.dart`).
+  A client never meets this: dart:io has read its local port while
+  connecting, and its address is the one it dialled.
 - **`HttpClientRequest.abort()` does nothing once the answer's head has
   come.** A `Future.timeout` around a request leaves the request and its
   connection open; `abort()` ends it while the answer has not begun, and

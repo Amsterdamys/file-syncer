@@ -543,8 +543,9 @@ test('a point not on the curve and the point at infinity are refused', () {
     and its connections and sockets come back down. Seen so far only on
     the Mac (`docs/open-items.md`, "Connections over TLS").
   - the same strangers keeping every end open: the device resets each
-    connection it ends at the end of the 5 s, so that its closed sockets
-    do not pile up in the system with their unsent answers. The stranger's
+    connection it ends at the end of the 5 s, and each handshake it gives
+    up at its deadline, so that its closed sockets do not pile up in the
+    system with their unsent answers. The stranger's
     next read fails with a reset; where the device lets one look
     (Android: `ss -tan` over `adb shell`, Windows: `netstat -an -p tcp`),
     no socket of its port waits in FIN_WAIT_1. Above all on Windows, whose

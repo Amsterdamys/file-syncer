@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/tls_socket.dart' show resetOnClose;
 import 'package:test/test.dart';
 
 /// The identity of the circle that every test receiver belongs to.
@@ -43,6 +45,41 @@ Future<int?> finWait1({required int local}) async {
     }
   }
   return count;
+}
+
+/// A stranger, in an isolate of its own, who connects to [port] and resets
+/// the connection at once, while this isolate, which holds the receiver,
+/// is kept from taking it. The receiver then takes a connection that is
+/// already gone, and Dart cannot even begin its TLS socket: the other
+/// end's address cannot be read any more.
+Future<void> resetBeforeTaken(int port) async {
+  final dir = Directory.systemTemp.createTempSync('reset_before_taken');
+  final signal = File('${dir.path}/reset');
+  final ready = ReceivePort();
+  await Isolate.spawn(_resetAtOnce, [port, signal.path, ready.sendPort]);
+  final go = await ready.first as SendPort;
+  go.send(null);
+  // From here nothing runs in this isolate until the stranger has reset:
+  // the connection waits, untaken, meanwhile.
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (!signal.existsSync()) {
+    if (DateTime.now().isAfter(deadline)) fail('the stranger did not reset');
+    sleep(const Duration(milliseconds: 5));
+  }
+  dir.deleteSync(recursive: true);
+}
+
+Future<void> _resetAtOnce(List<Object> args) async {
+  final go = ReceivePort();
+  (args[2] as SendPort).send(go.sendPort);
+  await go.first;
+  final tcp = await RawSocket.connect(
+    InternetAddress.loopbackIPv4,
+    args[0] as int,
+  );
+  tcp.setRawOption(resetOnClose!);
+  await tcp.close();
+  File(args[1] as String).writeAsStringSync('');
 }
 
 /// How many descriptors this process has open: sockets, files, all.

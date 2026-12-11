@@ -597,12 +597,12 @@ Each device counts for itself; no numbers travel.
 
 | Who | Limit |
 |---|---|
-| Sender: connecting, the TLS handshake included | 3 s |
+| Sender: connecting, the TLS handshake included | 3 s, then a handshake still running is reset |
 | Sender: looking for the device | 5 s |
 | Sender: no bytes moving during an upload | 10 s |
 | Sender: waiting for the user's answer | 60 s, checking every 1 s |
 | Sender: a device that does not answer or is busy | 10 min for each send, a try 3 s after the last one ended |
-| Receiver: a connection's TLS handshake | 10 s |
+| Receiver: a connection's TLS handshake | 10 s, then it is given up and reset |
 | Receiver: a connection that asks nothing | closed after 20 to 40 s |
 | Receiver: the body of `POST /offer` or of an adding route, from its start | 10 s |
 | Receiver: the body of a refused upload of the user's own device | as an upload: no more than 10 s between two pieces |
@@ -681,11 +681,17 @@ line holds no address, path, header or body.
   connects through `startTlsConnect` in the same file. On both sides
   Dart's TLS runs over a plain socket of that file's own (`_Plain`),
   which passes everything through, can end the TLS socket over it
-  whatever that still holds, and resets the connection when it ends one
-  at the end of its 5 s. Dart's TLS closes that plain socket only in its
-  `_close()`, at the TLS socket's own end, where it frees its TLS state;
-  the counts that the tests read (`openTlsSockets`, `tlsEnded`) are
-  taken there.
+  whatever that still holds, and resets the connection when this code
+  gives one up: at the end of its 5 s, and during its handshake (at the
+  receiver's deadline, at its close, or when the sender gives it up). A
+  handshake that fails is closed by Dart's TLS itself, plainly. Dart's
+  TLS closes that plain socket only in its `_close()`, at the TLS
+  socket's own end, where it frees its TLS state; the counts that the
+  tests read (`openTlsSockets`, `tlsEnded`) are taken there. A TLS socket
+  that Dart could not even begin (the stranger reset the connection
+  before it was taken, so its address can no longer be read) never
+  reaches `_close()`, and is counted off when its connection is given
+  up.
 
 ## Updates
 

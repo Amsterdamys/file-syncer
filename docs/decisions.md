@@ -817,6 +817,16 @@ What the design protects against, stated plainly:
   last bytes too. If the option cannot be set, the socket is closed
   plainly, and nothing is written down. Its values differ by system
   (`docs/lessons.md`); those of Windows are not seen working yet.
+- **Builder's call (2026-12-11, with the second reading's fixes, round
+  4): a handshake given up is reset too.** On the receiver's side at its
+  deadline and when the receiver closes; on the app's side when it gives
+  up its own connection while the handshake still runs (at its 3 s to
+  connect, a Stop, a new key). What such a socket has sent is small (the
+  receiver's answer to a client hello is 576 bytes), but nothing bounded
+  how long a stranger who holds its end shut could make the system keep
+  it. Not reset: a handshake that fails, which Dart's TLS closes itself
+  before this code hears of it, and a connection the app gives up after
+  it was handed over, which is no longer a handshake.
 - **Builder's call (2026-12-11, with the second reading's fixes): a file
   of the user's own device that is refused is read to its end first.**
   When the bearer is right and the file is refused (more bytes or files

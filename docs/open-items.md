@@ -1939,6 +1939,22 @@ window and a real Windows window with the fix.
   reads included, still closes gracefully. Not seen on Android, an
   iPhone or iPad, or Windows, whose values of the option are the least
   sure (`docs/lessons.md`; Task 11 of the plan).
+- **A handshake given up is reset as well since 2026-12-11; a handshake
+  that fails is not. Seen on the Mac only.** The receiver gives a
+  handshake up at its deadline (10 s) and when it closes; the app gives
+  one up at its 3 s to connect. What such a socket has sent is at most
+  the receiver's answer to a client hello, 576 bytes. On this Mac no
+  ordinary stranger can keep even that unsent: one whose receive buffer
+  was set to 256 bytes before it connected still took all 576, and the
+  closed sockets waited in FIN_WAIT_2, with nothing unsent, until the
+  system dropped them about 60 s later; only a stranger with a network
+  stack of its own, which keeps its window shut, could make FIN_WAIT_1 of
+  it (not tried). Now 50 such handshakes, given up at a deadline of 1 s,
+  leave no socket at all. A handshake that fails at once (a stranger who
+  follows its client hello with a broken record) is closed by Dart's TLS
+  itself, plainly, before this code hears of it: its socket still waits
+  in FIN_WAIT_2, up to the same 60 s. Not seen on Android, an iPhone or
+  iPad, or Windows.
 - **A Stop while a connection is still being made waits for it.** A
   send stopped while its device has taken the connection but not
   finished the TLS handshake ends at the connect limit (3 s), with

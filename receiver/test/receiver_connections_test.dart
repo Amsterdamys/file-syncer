@@ -215,11 +215,34 @@ void main() {
       final hello = await recordedClientHello();
       final socket = await plain();
       addTearDown(socket.destroy);
+      // Given up, its connection is reset: what was written ends in error.
+      unawaited(socket.done.then((_) {}, onError: (Object _) {}));
       socket.add(hello);
       final after = await closedAfter(socket, const Duration(seconds: 3));
       expect(after, isNotNull, reason: 'still open after 3 s');
       expect(after!, greaterThan(handshake - const Duration(milliseconds: 50)));
       await eventually(() => receiver.connections == 0);
+    });
+
+    test('one that its stranger resets before the receiver takes it, so that '
+        'Dart cannot begin its TLS socket: the socket is closed and its place '
+        'freed, nothing is written but the count of handshakes given up, and '
+        'no TLS socket stays counted', () async {
+      await receiver.close();
+      await start(tallyEvery: const Duration(milliseconds: 200));
+      final descriptors = openDescriptors();
+      final tls = openTlsSockets;
+      await resetBeforeTaken(receiver.port);
+      await eventually(
+        () => logs.isNotEmpty,
+        timeout: const Duration(seconds: 2),
+      );
+      expect(logs.single, contains('1 handshakes given up'));
+      expect(openTlsSockets, lessThanOrEqualTo(tls), reason: 'TLS counted');
+      expect(receiver.connections, 0);
+      await eventually(() => openDescriptors() == descriptors);
+      await receiver.close();
+      expect(logs, hasLength(1));
     });
 
     test('and at once when the receiver is closed: it is started again with '

@@ -233,9 +233,12 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
     void giveUp() {
       // Once, whichever comes first: the deadline, the listener's close or
       // the handshake's failure, which giving it up brings about as well.
+      // Reset, as a connection given up at the end of its linger: what this
+      // side sent of the handshake is not kept for a stranger who holds its
+      // end without reading. A failed handshake is closed by Dart already.
       if (_handshakes.remove(raw) == null) return;
       deadline.cancel();
-      plain.end();
+      plain.end(reset: true);
       ended();
       if (!_closed) _turnedAway?.call(TurnedAway.handshake);
     }
@@ -343,7 +346,8 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
   );
   return ConnectionTask.fromSocket(secured.future, () {
     connecting.cancel();
-    plain?.end();
+    // A handshake given up is reset, as on the listener's side.
+    plain?.end(reset: !secured.isCompleted);
     if (!secured.isCompleted) {
       secured.completeError(
         const SocketException('The connection was given up'),
