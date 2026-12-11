@@ -1668,7 +1668,6 @@ void main() {
         expect(listed(send), [('a.bin', 3 * mb), ('b.pdf', 5)]);
         expect(shown.bytes, 3 * mb + 5);
         expect(stages(send), [FileStage.waiting, FileStage.waiting]);
-        expect(shown.line, isNull);
         await pumpEventQueue();
         expect(peer.asked, isEmpty);
         expect(peer.tried, 0);
@@ -1759,13 +1758,12 @@ void main() {
         await send.prepare([named('a.pdf'), copy]);
         final sending = send.sendPrepared();
         expect(send.shown!.phase, SendPhase.underWay);
-        expect(send.shown!.line!(en), 'Looking for Mac…');
+        expect(send.shown!.devices.single.step, SendStage.looking);
         await sending;
         expect(peer.uploads.map((u) => u.$1), ['a.pdf', 'b.pdf']);
         final shown = send.shown!;
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isTrue);
-        expect(shown.line!(en), 'Sent 2 to Mac.');
         expect(stages(send), [FileStage.done, FileStage.done]);
         expect(copy.file.existsSync(), isFalse);
 
@@ -1841,8 +1839,6 @@ void main() {
         await pumpEventQueue();
         final shown = send.shown!;
         expect(shown.phase, SendPhase.underWay);
-        expect(shown.line!(en), 'Sending 1 of 2…');
-        expect(shown.detail, isNull);
         expect(stages(send), [FileStage.going, FileStage.waiting]);
         final first = shown.files.first;
         expect(first.through, 4 * mb);
@@ -1870,7 +1866,6 @@ void main() {
         final shown = send.shown!;
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isFalse);
-        expect(shown.line!(en), 'Sent 1 file. 1 file could not be sent.');
         expect(stages(send), [FileStage.done, FileStage.failed]);
 
         send.closeShown();
@@ -1884,7 +1879,6 @@ void main() {
         await send.prepare([named('a.pdf'), named('b.pdf')]);
         final sending = send.sendPrepared();
         await pumpEventQueue();
-        expect(send.shown!.line!(en), 'Sending 1 of 2…');
 
         send.closeShown();
         expect(send.shown, isNull);
@@ -1912,7 +1906,6 @@ void main() {
         final shown = send.shown!;
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isFalse);
-        expect(shown.line!(en), 'Cancelled. Nothing was sent.');
         expect(stages(send), [FileStage.waiting, FileStage.waiting]);
         expect(peer.uploads, isEmpty);
       });
@@ -2038,16 +2031,13 @@ void main() {
         await send.prepare([named('a.pdf')]);
         final sending = send.sendPrepared();
         await eventually(() => send.shown?.phase == SendPhase.waiting);
-        final shown = send.shown!;
-        expect(shown.line!(en), 'Waiting for Mac. Open File Syncer there.');
-        expect(shown.detail!(en), 'about 10 min left');
+        expect(send.shown!.devices.single.left, wait);
         expect(stages(send), [FileStage.waiting]);
         clock = clock.add(const Duration(minutes: 4));
-        expect(send.shown!.detail!(en), 'about 6 min left');
+        expect(send.shown!.devices.single.left, const Duration(minutes: 6));
 
         peer.away.clear();
         await sending;
-        expect(send.shown!.line!(en), 'Sent 1 to Mac.');
       });
 
       test('a busy device and a VPN are said as the status says '
@@ -2057,7 +2047,7 @@ void main() {
         await send.prepare([named('a.pdf')]);
         final sending = send.sendPrepared();
         await eventually(() => send.shown?.phase == SendPhase.waiting);
-        expect(send.shown!.line!(en), 'Mac is busy. Waiting until it is free.');
+        expect(send.shown!.devices.single.busy, isTrue);
         peer.busy.clear();
         await sending;
       });
@@ -2080,7 +2070,6 @@ void main() {
         peer.away.clear();
         await eventually(() => send.shown != null);
         expect(send.shown!.phase, SendPhase.underWay);
-        expect(send.shown!.line!(en), 'Sending 1 of 1…');
         peer.hold!.complete();
         await sending;
         expect(peer.uploads.map((u) => u.$1), ['a.pdf']);
@@ -2117,7 +2106,6 @@ void main() {
         expect(send.shown!.phase, SendPhase.underWay);
         holdSecond.complete();
         await second;
-        expect(send.shown!.line!(en), 'Sent 1 to Mac.');
         expect(peer.uploads.map((u) => u.$1), ['a.pdf', 'b.pdf']);
       });
 
@@ -2194,7 +2182,7 @@ void main() {
         final shown = send.shown!;
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isFalse);
-        expect(shown.line!(en), startsWith('Mac wasn’t found.'));
+        expect(shown.devices.single.result!.end, SendEnd.notFound);
       });
 
       test('Stop sending on a send that waits ends that send, and no '
@@ -2211,7 +2199,6 @@ void main() {
         await second;
         expect(send.waiting!.count, 1);
         expect(send.shown!.phase, SendPhase.over);
-        expect(send.shown!.line!(en), 'Cancelled. Nothing was sent.');
 
         peer.away.clear();
         await first;
@@ -2341,13 +2328,10 @@ void main() {
         final shown = send.shown!;
         expect(shown.target, 'PC');
         expect(shown.phase, SendPhase.waiting);
-        expect(shown.line!(en), en.afterTransfer);
-        expect(shown.detail, isNull);
 
         peer.hold!.complete();
         await Future.wait([first, second]);
         expect(peer.sentTo, [('mac1', 'a.pdf'), ('pc1', 'b.pdf')]);
-        expect(send.shown!.line!(en), 'Sent 1 to PC.');
       });
     });
   });
@@ -2830,9 +2814,14 @@ void main() {
         await send.prepare([named('a.pdf')]);
         final sending = send.sendPrepared();
         await eventually(() => held == 1);
-        expect(lines(send), ['Looking for it…', 'Up next', 'Up next']);
+        expect(
+          [for (final d in send.shown!.devices) d.step],
+          [SendStage.looking, null, null],
+        );
         finding['mac1']!.complete(onWifi.first.address);
-        await eventually(() => lines(send).first == 'Waiting for an answer…');
+        await eventually(
+          () => send.shown!.devices.first.step == SendStage.asking,
+        );
         expect(stages(send).first, DeviceStage.underWay);
         send.stopShown();
         await sending;
@@ -2964,8 +2953,6 @@ void main() {
           DeviceStage.waiting,
           DeviceStage.waiting,
         ]);
-        expect(lines(send), ['Now', 'Up next', 'Up next']);
-        expect(shown.line!(en), 'Sending 1 of 1…');
         expect(shown.files.single.name, 'a.pdf');
         expect(shown.files.single.stage, FileStage.going);
 
@@ -2980,7 +2967,6 @@ void main() {
           DeviceStage.sent,
         ]);
         expect(lines(send), ['Delivered', 'Delivered', 'Delivered']);
-        expect(shown.line!(en), 'Sent 1 to Mac, PC and Tablet.');
         // Everything went: it closes by itself.
         await eventually(() => send.shown == null);
       });
@@ -3000,7 +2986,8 @@ void main() {
           DeviceStage.sent,
           DeviceStage.waiting,
         ]);
-        expect(lines(send).last, 'Waiting · about 10 min left');
+        expect(send.shown!.devices.last.away, isTrue);
+        expect(send.shown!.devices.last.left, wait);
         expect(shown.files.single.stage, FileStage.waiting);
 
         send.stopShown();
@@ -3010,7 +2997,6 @@ void main() {
         expect(shown.ok, isFalse);
         expect(stages(send).last, DeviceStage.failed);
         expect(lines(send), ['Delivered', 'Delivered', 'Stopped']);
-        expect(shown.line!(en), 'Sent 1 to Mac and PC. Stopped for Tablet.');
         expect(send.lastSent!.$1, 'Sent 1 to Mac and PC. Stopped for Tablet.');
         expect(peer.sentTo, [('mac1', 'a.pdf'), ('pc2', 'a.pdf')]);
         // It did not all go: the popup stays until it is closed.
@@ -3031,7 +3017,6 @@ void main() {
         expect(peer.sentTo, isEmpty);
         expect(send.shown!.phase, SendPhase.over);
         expect(lines(send), ['Stopped', 'Stopped', 'Stopped']);
-        expect(send.shown!.line!(en), 'Cancelled. Nothing was sent.');
       });
 
       test('a device that ended its own way says how, in a few '
@@ -3070,10 +3055,6 @@ void main() {
           'Delivered',
         ]);
         expect(
-          shown.line!(en),
-          'Sent 2 to Mac and Tablet. PC: ${en.stopped(1, 2)}',
-        );
-        expect(
           [for (final file in shown.files) (file.name, file.stage)],
           [('a.pdf', FileStage.waiting), ('b.pdf', FileStage.waiting)],
         );
@@ -3089,13 +3070,11 @@ void main() {
         await eventually(() => peer.sentTo.length == 1 && !send.running);
         final shown = send.shown!;
         expect(shown.phase, SendPhase.waiting);
-        expect(shown.line!(en), en.waitingFor(['Tablet']));
-        expect(shown.detail, isNull);
-        expect(lines(send), [
-          'Delivered',
-          'Busy · about 10 min left',
-          'Waiting · about 10 min left',
-        ]);
+        final rows = send.shown!.devices;
+        expect(rows[1].busy, isTrue);
+        expect(rows[1].left, wait);
+        expect(rows[2].away && !rows[2].busy, isTrue);
+        expect(rows[2].left, wait);
         send.stopShown();
         await sending;
       });

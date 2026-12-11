@@ -112,7 +112,7 @@ class DeviceView {
   const DeviceView({
     required this.name,
     required this.stage,
-    required this.line,
+    this.line = _noLine,
     this.progress,
     this.step,
     this.away = false,
@@ -139,8 +139,11 @@ class DeviceView {
   /// How it ended, once it has.
   final SendResult? result;
 
-  /// How it stands, in a few words.
+  /// How it ended, in a few words, once it has failed; nothing for a
+  /// device that is waited for or under way, which the page words itself.
   final String Function(Strings s) line;
+
+  static String _noLine(Strings s) => '';
 
   /// While its files travel: how far all of them are.
   final Transfer? progress;
@@ -165,12 +168,11 @@ class SendView {
     required this.targets,
     required this.files,
     required this.phase,
-    this.line,
-    this.detail,
     this.ok = false,
     this.devices = const [],
     this.kind = OfferKind.files,
     this.ended,
+    this.id,
   });
 
   /// The names of the devices the files are for.
@@ -185,13 +187,6 @@ class SendView {
   final List<FileView> files;
   final SendPhase phase;
 
-  /// What it says above the files: the line the status has for this
-  /// send. Nothing while the files are only chosen.
-  final String Function(Strings s)? line;
-
-  /// What stands under that line while the send waits for its device.
-  final String Function(Strings s)? detail;
-
   /// Once it is over: whether everything went, to every device.
   final bool ok;
 
@@ -204,6 +199,10 @@ class SendView {
 
   /// When the last of its devices was over; `null` while it is not.
   final DateTime? ended;
+
+  /// What the user sent, as one thing: a later send, even to the same
+  /// devices, has another. `null` while the files are only chosen.
+  final Object? id;
 
   /// All the files together.
   int get bytes => files.fold(0, (all, file) => all + file.bytes);
@@ -778,62 +777,19 @@ class SendController extends ChangeNotifier {
   }
 
   SendView _viewOfOne(_Send send) {
-    final name = send.target.name;
-    final front = send == _front ? send : null;
-    final files = [for (final row in send.rows) row.view];
-    final devices = [_rowOf(send, front)];
-    final kind = send.kind, ended = send.group.endedAt;
-    if (send.ended) {
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.over,
-        line: send.message,
-        ok: send.ok,
-        devices: devices,
-        kind: kind,
-        ended: ended,
-      );
-    }
-    if (front != null) {
-      final line = _sending ?? '';
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.underWay,
-        line: (_) => line,
-        devices: devices,
-        kind: kind,
-      );
-    }
-    final away = _away[send.target.id];
-    if (away == null && (_front != null || _trying != null)) {
-      // Its device is not known to be away: it stands behind the send
-      // that travels.
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.waiting,
-        line: (s) => s.afterTransfer,
-        devices: devices,
-        kind: kind,
-      );
-    }
-    final waiting = Waiting(
-      targets: [name],
-      count: 1,
-      left: _left(send),
-      busy: [if (away?.end == SendEnd.busy) name],
-      vpn: away?.vpn ?? false,
-    );
     return SendView(
-      targets: [name],
-      files: files,
-      phase: SendPhase.waiting,
-      line: waiting.line,
-      detail: waiting.detail,
-      devices: devices,
-      kind: kind,
+      targets: [send.target.name],
+      files: [for (final row in send.rows) row.view],
+      phase: send.ended
+          ? SendPhase.over
+          : send == _front
+          ? SendPhase.underWay
+          : SendPhase.waiting,
+      ok: send.ok,
+      devices: [_rowOf(send, send == _front ? send : null)],
+      kind: send.kind,
+      ended: send.group.endedAt,
+      id: send.group,
     );
   }
 
@@ -860,29 +816,19 @@ class SendController extends ChangeNotifier {
       return DeviceView(
         name: name,
         stage: DeviceStage.underWay,
-        line: switch (_stage) {
-          SendStage.looking => (s) => s.deviceLooking,
-          SendStage.asking => (s) => s.deviceAsked,
-          _ => (s) => s.deviceNow,
-        },
         step: _stage,
         progress: _progress,
       );
     }
     final away = _away[send.target.id];
     if (away == null) {
-      return DeviceView(
-        name: name,
-        stage: DeviceStage.waiting,
-        line: (s) => s.deviceWaits,
-      );
+      return DeviceView(name: name, stage: DeviceStage.waiting);
     }
     final left = _left(send);
     final busy = away.end == SendEnd.busy;
     return DeviceView(
       name: name,
       stage: DeviceStage.waiting,
-      line: busy ? (s) => s.deviceBusy(left) : (s) => s.deviceWaitedFor(left),
       away: true,
       busy: busy,
       left: left,
@@ -910,62 +856,33 @@ class SendController extends ChangeNotifier {
             ? [for (final row in first.rows) row.view]
             : plain(first),
         phase: SendPhase.over,
-        line: group.message,
         ok: group.ok,
         kind: kind,
         ended: group.endedAt,
+        id: group,
       );
     }
     if (front != null) {
-      final line = _sending ?? '';
       return SendView(
         targets: names,
         devices: devices,
         files: [for (final row in front.rows) row.view],
         phase: SendPhase.underWay,
-        line: (_) => line,
         kind: kind,
+        id: group,
       );
     }
     final open = [
       for (final send in group.sends)
         if (!send.ended) send,
     ];
-    final waited = [
-      for (final send in open)
-        if (_away.containsKey(send.target.id)) send,
-    ];
-    if (waited.isEmpty) {
-      // None of its devices is known to be away: it stands behind the
-      // send that travels.
-      return SendView(
-        targets: names,
-        devices: devices,
-        files: plain(open.first),
-        phase: SendPhase.waiting,
-        line: (s) => s.afterTransfer,
-        kind: kind,
-      );
-    }
-    // What to do about the devices that are waited for. How long each
-    // one still is, stands in its row.
-    final waiting = Waiting(
-      targets: [for (final send in waited) send.target.name],
-      count: 1,
-      left: Duration.zero,
-      busy: [
-        for (final send in waited)
-          if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
-      ],
-      vpn: waited.any((send) => _away[send.target.id]?.vpn ?? false),
-    );
     return SendView(
       targets: names,
       devices: devices,
       files: plain(open.first),
       phase: SendPhase.waiting,
-      line: waiting.line,
       kind: kind,
+      id: group,
     );
   }
 

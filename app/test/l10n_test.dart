@@ -179,9 +179,16 @@ void main() {
         'Sending resumes when iPad finishes its current transfer. About 10 min left.',
       );
       expect(en.deliveredCount(1, 3), '1/3 delivered');
-      expect(en.confirmedOf(1, 3), 'Confirmed files: 1 of 3');
+      expect(en.confirmedLabel, 'Confirmed files');
+      expect(en.countOf(1, 3), '1 of 3');
+      expect(ru.countOf(1, 3), '1 из 3');
+      expect(ru.confirmedLabel, 'Подтверждённые файлы');
+      expect(
+        en.expiredHelp,
+        'Open File Syncer on the device and start a new send.',
+      );
       expect(ru.filesFor('iPad'), 'Файлы для iPad');
-      expect(sr.confirmedOf(1, 3), 'Potvrđeni fajlovi: 1 od 3');
+      expect(sr.countOf(1, 3), '1 od 3');
       expect(
         en.meter(
           done: 21200000,
@@ -230,12 +237,6 @@ void main() {
       expect(en.deviceLooking, 'Looking for it…');
       expect(ru.deviceLooking, 'Ищем…');
       expect(sr.deviceLooking, 'Tražim…');
-      expect(en.deviceAsked, 'Waiting for an answer…');
-      expect(ru.deviceAsked, 'Ждём ответа…');
-      expect(sr.deviceAsked, 'Čeka se odgovor…');
-      const left = Duration(minutes: 9);
-      expect(en.deviceWaitedFor(left), 'Waiting · ${en.timeLeft(left)}');
-      expect(en.deviceBusy(left), 'Busy · ${en.timeLeft(left)}');
       expect(en.briefPart(2, 3), '2 of 3 sent');
       expect(ru.briefPart(2, 3), 'Отправлено 2 из 3');
       expect(sr.briefPart(2, 3), 'Poslato 2 od 3');
@@ -249,6 +250,10 @@ void main() {
         sr.partThen(2, 3, sr.briefLost),
         'Veza je prekinuta · Poslato 2 od 3',
       );
+      expect(ru.deviceSent, 'Доставлено');
+      expect(sr.deviceSent, 'Isporučeno');
+      expect(ru.deviceWaits, 'В очереди');
+      expect(sr.deviceWaits, 'Na redu');
       expect(en.deviceSent, 'Delivered');
       expect(en.deviceWaits, 'Up next');
     });
@@ -1016,7 +1021,9 @@ Map<String, String> phrases(Strings s) => {
   'completedStay': s.completedStay,
   'deliveredCount': s.deliveredCount(2, 3),
   'filesFor': s.filesFor('X'),
-  'confirmedOf': s.confirmedOf(1, 3),
+  'confirmedLabel': s.confirmedLabel,
+  'countOf': s.countOf(1, 3),
+  'expiredHelp': s.expiredHelp,
   'meter': s.meter(
     done: 1000000,
     total: 3000000,
@@ -1025,11 +1032,7 @@ Map<String, String> phrases(Strings s) => {
   ),
   'deviceSent': s.deviceSent,
   'deviceLooking': s.deviceLooking,
-  'deviceAsked': s.deviceAsked,
-  'deviceNow': s.deviceNow,
   'deviceWaits': s.deviceWaits,
-  'deviceWaitedFor': s.deviceWaitedFor(const Duration(minutes: 9)),
-  'deviceBusy': s.deviceBusy(const Duration(minutes: 9)),
   'briefNotFound': s.briefNotFound,
   'briefDeclined': s.briefDeclined,
   'briefNoAnswer': s.briefNoAnswer,

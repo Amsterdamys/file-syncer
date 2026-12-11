@@ -463,6 +463,7 @@ abstract class Strings {
   String sameNameId(String tail);
 
   /// Above a text about to be sent, and above what came from a device.
+  /// "To iPad". No page reads it now; the activity card of Task 7 does.
   String toTarget(String target);
 
   // Sending to several devices.
@@ -478,11 +479,7 @@ abstract class Strings {
   /// decides), then it is "now", with how far it is.
   String get deviceSent;
   String get deviceLooking;
-  String get deviceAsked;
-  String get deviceNow;
   String get deviceWaits;
-  String deviceWaitedFor(Duration left);
-  String deviceBusy(Duration left);
   String get briefNotFound;
   String get briefDeclined;
   String get briefNoAnswer;
@@ -530,7 +527,11 @@ abstract class Strings {
   /// "1/3 delivered", "Files for iPad", "Confirmed files: 1 of 3".
   String deliveredCount(int done, int total);
   String filesFor(String name);
-  String confirmedOf(int sent, int total);
+  String get confirmedLabel;
+  String countOf(int a, int b);
+
+  /// Under a device whose wait ran out.
+  String get expiredHelp;
 
   /// How a send to several devices went, in sentences that go one after
   /// another: who has it, who was not found, for whom it was stopped.
@@ -1015,15 +1016,7 @@ class _En extends Strings {
   @override
   String get deviceLooking => 'Looking for it…';
   @override
-  String get deviceAsked => 'Waiting for an answer…';
-  @override
-  String get deviceNow => 'Now';
-  @override
   String get deviceWaits => 'Up next';
-  @override
-  String deviceWaitedFor(Duration left) => 'Waiting · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Busy · ${timeLeft(left)}';
   @override
   String get briefNotFound => 'Not found';
   @override
@@ -1100,7 +1093,12 @@ class _En extends Strings {
   @override
   String filesFor(String name) => 'Files for $name';
   @override
-  String confirmedOf(int sent, int total) => 'Confirmed files: $sent of $total';
+  String get confirmedLabel => 'Confirmed files';
+  @override
+  String countOf(int a, int b) => '$a of $b';
+  @override
+  String get expiredHelp =>
+      'Open File Syncer on the device and start a new send.';
   @override
   String sentToNames(String names) => 'Sent to $names.';
   @override
@@ -1612,19 +1610,11 @@ class _Ru extends Strings {
           '${names.last}',
   };
   @override
-  String get deviceSent => 'Отправлено';
+  String get deviceSent => 'Доставлено';
   @override
   String get deviceLooking => 'Ищем…';
   @override
-  String get deviceAsked => 'Ждём ответа…';
-  @override
-  String get deviceNow => 'Сейчас';
-  @override
-  String get deviceWaits => 'Ждёт очереди';
-  @override
-  String deviceWaitedFor(Duration left) => 'Ждём · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Занято · ${timeLeft(left)}';
+  String get deviceWaits => 'В очереди';
   @override
   String get briefNotFound => 'Не найдено';
   @override
@@ -1702,8 +1692,12 @@ class _Ru extends Strings {
   @override
   String filesFor(String name) => 'Файлы для $name';
   @override
-  String confirmedOf(int sent, int total) =>
-      'Подтверждённые файлы: $sent из $total';
+  String get confirmedLabel => 'Подтверждённые файлы';
+  @override
+  String countOf(int a, int b) => '$a из $b';
+  @override
+  String get expiredHelp =>
+      'Откройте File Syncer на устройстве и отправьте заново.';
   @override
   String sentToNames(String names) => 'Отправлено на $names.';
   @override
@@ -2221,19 +2215,11 @@ class _Sr extends Strings {
           '${names.last}',
   };
   @override
-  String get deviceSent => 'Poslato';
+  String get deviceSent => 'Isporučeno';
   @override
   String get deviceLooking => 'Tražim…';
   @override
-  String get deviceAsked => 'Čeka se odgovor…';
-  @override
-  String get deviceNow => 'Sada';
-  @override
-  String get deviceWaits => 'Čeka red';
-  @override
-  String deviceWaitedFor(Duration left) => 'Čekamo · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Zauzet · ${timeLeft(left)}';
+  String get deviceWaits => 'Na redu';
   @override
   String get briefNotFound => 'Nije pronađen';
   @override
@@ -2310,8 +2296,12 @@ class _Sr extends Strings {
   @override
   String filesFor(String name) => 'Fajlovi za $name';
   @override
-  String confirmedOf(int sent, int total) =>
-      'Potvrđeni fajlovi: $sent od $total';
+  String get confirmedLabel => 'Potvrđeni fajlovi';
+  @override
+  String countOf(int a, int b) => '$a od $b';
+  @override
+  String get expiredHelp =>
+      'Otvorite File Syncer na uređaju i pošaljite ponovo.';
   @override
   String sentToNames(String names) => 'Poslato na $names.';
   @override

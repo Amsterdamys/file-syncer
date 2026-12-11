@@ -70,15 +70,11 @@ void main() {
 
   SendView going({
     SendPhase phase = SendPhase.underWay,
-    String line = 'Sending 2 of 3…',
-    String? detail,
     bool ok = false,
     List<FileView>? files,
   }) => SendView(
     targets: ['iPad'],
     phase: phase,
-    line: (_) => line,
-    detail: detail == null ? null : (_) => detail,
     ok: ok,
     devices: [
       DeviceView(
@@ -88,7 +84,6 @@ void main() {
           SendPhase.over => ok ? DeviceStage.sent : DeviceStage.failed,
           _ => DeviceStage.waiting,
         },
-        line: (s) => s.deviceWaits,
         step: phase == SendPhase.underWay ? SendStage.sending : null,
         away: phase == SendPhase.waiting,
         left: const Duration(minutes: 10),
@@ -504,7 +499,7 @@ void main() {
 
   testWidgets('long names and long words on a small phone, in Russian and '
       'Serbian: nothing runs over', (tester) async {
-    for (final (code, s) in [('ru', ru), ('sr', sr)]) {
+    for (final code in ['ru', 'sr']) {
       app.current = app.current.copyWith(language: code);
       await pump(tester, screen: const Size(320, 640));
       const long =
@@ -517,8 +512,6 @@ void main() {
         ]),
         going(
           phase: SendPhase.waiting,
-          line: s.waitingVpn(['MacBook Pro']),
-          detail: s.waitingDetail(1, const Duration(minutes: 10)),
           files: const [
             FileView(
               name: long,
@@ -537,7 +530,6 @@ void main() {
         ),
         going(
           phase: SendPhase.over,
-          line: s.notFound('MacBook Pro'),
           files: const [FileView(name: long, bytes: 123456789)],
         ),
       ]) {

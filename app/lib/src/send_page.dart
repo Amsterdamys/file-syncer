@@ -121,9 +121,11 @@ class _SendPageState extends State<SendPage> {
   bool _open = false;
 
   /// What the page last looked at, to tell when something starts.
-  String? _of;
+  Object? _of;
+  bool _seen = false;
   int _lastSending = -1;
   int _lastAsking = -1;
+  bool _lastAway = false;
 
   static bool _sends(DeviceView row) =>
       row.stage == DeviceStage.underWay &&
@@ -133,7 +135,8 @@ class _SendPageState extends State<SendPage> {
   /// Chooses what is selected and open as [view] changes: at first the
   /// device that is under way, else the first that waits or failed, else
   /// the first; a device that starts to send is selected and opened; when
-  /// none sends any more, or one is asked, the details close.
+  /// a device turns to waiting for its device, or one is asked, the
+  /// details close, and not otherwise (as the design does).
   void _follow(SendView view) {
     final rows = view.devices;
     final sending = rows.indexWhere(_sends);
@@ -141,9 +144,10 @@ class _SendPageState extends State<SendPage> {
       (row) =>
           row.stage == DeviceStage.underWay && row.step == SendStage.asking,
     );
-    final key = '${view.kind}${view.targets.join('\u0000')}';
-    if (key != _of) {
-      _of = key;
+    final away = rows.any((row) => row.away);
+    if (!_seen || view.id != _of) {
+      _seen = true;
+      _of = view.id;
       var first = rows.indexWhere((row) => row.stage == DeviceStage.underWay);
       if (first < 0) {
         first = rows.indexWhere(
@@ -157,14 +161,15 @@ class _SendPageState extends State<SendPage> {
     } else if (sending >= 0 && sending != _lastSending) {
       _selected = sending;
       _open = true;
-    } else if (sending < 0 && _lastSending >= 0) {
-      _open = false;
     } else if (asking >= 0 && asking != _lastAsking) {
       _selected = asking;
+      _open = false;
+    } else if (away && !_lastAway) {
       _open = false;
     }
     _lastSending = sending;
     _lastAsking = asking;
+    _lastAway = away;
     if (_selected >= rows.length) _selected = 0;
   }
 
@@ -312,6 +317,12 @@ class _SendPageState extends State<SendPage> {
           device.left ?? Duration.zero,
         ),
         DeviceStage.underWay when device.step == SendStage.asking => s.askHelp,
+        // The wait ran out: the design says to open the app there and send
+        // again.
+        DeviceStage.failed
+            when device.result?.end == SendEnd.notFound ||
+                device.result?.end == SendEnd.busy =>
+          s.expiredHelp,
         _ => null,
       };
       return StatusRow(

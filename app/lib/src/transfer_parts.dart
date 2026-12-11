@@ -221,42 +221,47 @@ class SectionHead extends StatelessWidget {
     final p = Palette.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 16,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  color: p.ink,
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // The title takes what the trailing leaves: the trailing keeps
+            // its natural width, up to half of the row.
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: p.ink,
+                  ),
                 ),
               ),
             ),
-          ),
-          if (trailing case final trailing?) ...[
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                trailing,
-                textAlign: TextAlign.end,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                  color: p.muted,
+            if (trailing case final trailing?) ...[
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                child: Text(
+                  trailing,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                    color: p.muted,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -652,7 +657,12 @@ class Meter extends StatelessWidget {
                 child: FractionallySizedBox(
                   widthFactor: part,
                   heightFactor: 1,
-                  child: ColoredBox(color: p.accent),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: p.accent,
+                      borderRadius: BorderRadius.circular(thickness),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -919,12 +929,34 @@ class FileStatusList extends StatelessWidget {
           border: Border.all(color: p.line),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(
-          s.confirmedOf(
-            device.result?.sent ?? 0,
-            device.result?.total ?? files.length,
-          ),
-          style: TextStyle(fontSize: 14, height: 1.4, color: p.ink),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                s.confirmedLabel,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              s.countOf(
+                device.result?.sent ?? 0,
+                device.result?.total ?? files.length,
+              ),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: p.muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       );
     }
