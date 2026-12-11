@@ -39,6 +39,7 @@ void main() {
       port: 0,
       address: InternetAddress.loopbackIPv4,
       log: logs.add,
+      idleTimeout: const Duration(milliseconds: 300),
     );
     wire = Wire(receiver.port);
   });
@@ -166,6 +167,43 @@ void main() {
       expect(logs.join(), isNot(contains(digits)));
     },
   );
+
+  test('an error of the server stream is told by its type only', () {
+    // No loopback client could make the server stream fail (it drops every
+    // failed handshake by itself), so the line is tested where it is made.
+    expect(
+      connectionFailedLine(const SocketException('GET /secret-path')),
+      'connection failed: SocketException',
+    );
+    expect(
+      connectionFailedLine(const HandshakeException('Authorization: x')),
+      isNot(contains('Authorization')),
+    );
+  });
+
+  test('both routes that read a body answer 408 when it stalls', () async {
+    host = openHost();
+    for (final path in ['/offer', '/join/start']) {
+      final socket = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+        onBadCertificate: (_) => true,
+      );
+      addTearDown(socket.destroy);
+      socket.write(
+        'POST $path HTTP/1.1\r\nhost: x\r\n'
+        'authorization: Bearer ${key.bearer}\r\n'
+        'content-length: 100\r\n\r\n{',
+      );
+      final head = StringBuffer();
+      await for (final chunk in socket.timeout(const Duration(seconds: 3))) {
+        head.write(latin1.decode(chunk));
+        if (head.toString().contains('\r\n')) break;
+      }
+      expect(head.toString(), startsWith('HTTP/1.1 408'));
+      socket.destroy();
+    }
+  });
 
   group('the join routes', () {
     Future<JoinStart> started(JoinGuest guest) async {

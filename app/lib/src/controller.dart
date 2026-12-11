@@ -84,6 +84,11 @@ class _Coming {
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the device, asks and notifies through
 /// [Shell], and says in one line how things stand.
+/// TEMPORARY until Task 8, which makes the receiver's context from the
+/// circle's key. Made once (building a certificate is slow), from a random
+/// key that nobody knows: nothing can talk to it until Task 8 replaces it.
+final _temporaryIdentity = CircleIdentity.of(CircleKey.random());
+
 class AppController extends ChangeNotifier {
   AppController({
     required this.store,
@@ -466,10 +471,7 @@ class AppController extends ChangeNotifier {
     if (_closed || _suspended || _receiver != null) return;
     try {
       final receiver = await Receiver.start(
-        // TEMPORARY until Task 8: a context made from a fixed throwaway key,
-        // so that this compiles. Task 8 makes it from the circle's key.
-        security: CircleIdentity.of(CircleKey(List.generate(32, (i) => i)))
-            .serverContext(),
+        security: _temporaryIdentity.serverContext(),
         folder: () => Directory(_settings.folder),
         token: () => token,
         tag: () => tag,

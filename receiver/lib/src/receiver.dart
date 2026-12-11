@@ -211,6 +211,11 @@ class _Stopped implements Exception {
   const _Stopped();
 }
 
+/// The log line for an error of the server stream: its type only, so that
+/// no line can quote a request.
+String connectionFailedLine(Object error) =>
+    'connection failed: ${error.runtimeType}';
+
 /// The most bytes a request to a join route may have.
 const _kMaxJoinBytes = 4 * 1024;
 
@@ -339,10 +344,14 @@ class Receiver {
           }
         });
       },
-      onError: (Object _) {
-        // A client that does not speak TLS with this circle's certificate (a
-        // 1.x device in plain HTTP, another circle) fails its handshake. It is
-        // not a request: nothing about it is logged, and the server goes on.
+      onError: (Object e) {
+        // The server already drops every failed TLS handshake by itself (a 1.x
+        // device in plain HTTP, another circle): those never come here. What
+        // comes is a socket error during a handshake, or a failure to accept
+        // at all (no file descriptors left). Without this handler the first
+        // would be an unhandled error; the server must go on. Only the type
+        // is logged, so that no line can quote a request.
+        log(connectionFailedLine(e));
       },
       cancelOnError: false,
     );
@@ -566,23 +575,9 @@ class Receiver {
   ) async {
     final host = _join?.call();
     if (host == null) return reject(404, 'not found');
-    final Object? json;
-    try {
-      final bytes = await request
-          .fold<List<int>>([], (all, chunk) {
-            if (all.length <= _kMaxJoinBytes) all.addAll(chunk);
-            return all;
-          })
-          .timeout(idleTimeout);
-      if (bytes.length > _kMaxJoinBytes) {
-        return await reject(400, 'bad request');
-      }
-      json = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      return reject(400, 'bad request');
-    } on TimeoutException {
-      return reject(408, 'timeout');
-    }
+    final read = await _readJson(request, _kMaxJoinBytes, reject);
+    if (read == null) return;
+    final json = read.json;
     try {
       if (step == kJoinStartSegment) {
         final asked = JoinStartRequest.fromJson(json);
@@ -610,30 +605,44 @@ class Receiver {
     return open != null && open.offer.id == id ? open.state : kStateGone;
   }
 
+  /// The body of [request] as JSON, for the routes that strangers can reach.
+  /// Null when it was refused: more than [limit] bytes or not JSON is a 400,
+  /// and a body that stalls for [idleTimeout] is a 408 (said through
+  /// [reject]).
+  Future<({Object? json})?> _readJson(
+    HttpRequest request,
+    int limit,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    try {
+      final bytes = await request
+          .fold<List<int>>([], (all, chunk) {
+            if (all.length <= limit) all.addAll(chunk);
+            return all;
+          })
+          .timeout(idleTimeout);
+      if (bytes.length > limit) {
+        await reject(400, 'bad request');
+        return null;
+      }
+      return (json: jsonDecode(utf8.decode(bytes)));
+    } on FormatException {
+      await reject(400, 'bad request');
+    } on TimeoutException {
+      await reject(408, 'timeout');
+    }
+    return null;
+  }
+
   Future<void> _newOffer(
     HttpRequest request,
     Future<void> Function(int status, String reason) reject,
   ) async {
-    final Object? body;
-    try {
-      // A request is a few small values and, at most, the names of its
-      // files; anything longer is not one.
-      final bytes = await request
-          .fold<List<int>>([], (all, chunk) {
-            if (all.length <= kMaxOfferBytes) all.addAll(chunk);
-            return all;
-          })
-          .timeout(idleTimeout);
-      if (bytes.length > kMaxOfferBytes) {
-        await reject(400, 'bad request');
-        return;
-      }
-      body = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      return reject(400, 'bad request');
-    } on TimeoutException {
-      return reject(408, 'timeout');
-    }
+    // A request is a few small values and, at most, the names of its
+    // files; anything longer is not one.
+    final read = await _readJson(request, kMaxOfferBytes, reject);
+    if (read == null) return;
+    final body = read.json;
     final count = body is Map ? body[kCountKey] : null;
     final bytes = body is Map ? body[kBytesKey] : null;
     if (count is! int || bytes is! int || count < 1 || bytes < 0) {

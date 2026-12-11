@@ -1,5 +1,5 @@
 @Skip(
-  'TEMPORARY: the client of the app still speaks plain HTTP; Task 6 and Task 8 give it TLS and put these tests back',
+  'TEMPORARY: PeerClient still speaks plain HTTP; Task 6 gives it TLS and puts these tests back',
 )
 library;
 
