@@ -683,7 +683,8 @@ What the design protects against, stated plainly:
   itself). Told to the owner and not objected to: TLS between the
   devices, a hard cut to 2.0.0, a lost device means a new key. **The
   design:** `docs/superpowers/specs/2026-12-11-encryption-design.md`,
-  written 2026-12-11, not approved yet, nothing built. **Measured on the
+  written and approved by the owner on 2026-12-11 ("approved"),
+  nothing built yet; building starts after 1.6.0. **Measured on the
   build Mac (2026-12-10, outside the app):** TLS in `dart:io` 145 MB a
   second with both ends on the Mac (plain HTTP 2510); sealing in Dart
   with the `cryptography` package 13 to 24 MB a second, below the

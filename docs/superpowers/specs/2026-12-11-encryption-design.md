@@ -3,7 +3,8 @@
 Written on 2026-12-11 from the conversations with the owner on
 2026-12-06 and 2026-12-10, and from an experiment on the build Mac on
 2026-12-10. Read by an independent builder the same day ("What a
-reviewer asked", at the end). **Not approved yet; nothing is built.**
+reviewer asked", at the end). **Approved by the owner on 2026-12-11
+("approved"); nothing is built yet.** Building starts after 1.6.0.
 What the owner said or chose is marked **owner**; everything else is the
 builder's call and can be changed.
 
