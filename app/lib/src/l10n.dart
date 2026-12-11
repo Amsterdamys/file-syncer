@@ -229,24 +229,6 @@ abstract class Strings {
   // A send that waits for its device. [targets] are the names of the
   // devices waited for: one, seldom more.
 
-  /// "2 sends".
-  String sends(int count);
-
-  /// The devices do not answer: the app is closed there, or they sleep.
-  String waitingFor(List<String> targets);
-
-  /// The same, with a VPN on this device that may be why.
-  String waitingVpn(List<String> targets);
-
-  /// The devices answer, but are taking something else right now.
-  String waitingBusy(List<String> targets);
-
-  /// What stands under those lines: how long the wait still lasts and,
-  /// with more than one, how many sends wait. "2 sends · about 9 min
-  /// left".
-  String waitingDetail(int count, Duration left) =>
-      count > 1 ? '${sends(count)} · ${timeLeft(left)}' : timeLeft(left);
-
   /// The heading of the list of files before they are sent.
 
   /// Ends the send a popup shows; the others in the queue stay.
@@ -529,9 +511,6 @@ abstract class Strings {
   /// Under a device whose wait ran out.
   String get expiredHelp;
 
-  /// How a send to several devices went, in sentences that go one after
-  /// another: who has it, who was not found, for whom it was stopped.
-  String sentToNames(String names);
   String werentFound(List<String> targets);
   String stoppedFor(String names);
 
@@ -766,18 +745,6 @@ class _En extends Strings {
   String looking(String target) => 'Looking for $target…';
   @override
   String waiting(String target) => 'Waiting for an answer on $target…';
-  @override
-  String sends(int count) => count == 1 ? '1 send' : '$count sends';
-  @override
-  String waitingFor(List<String> targets) =>
-      'Waiting for ${targets.join(', ')}. Open File Syncer there.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      'Waiting for ${targets.join(', ')}. A VPN is on and may be in the way.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? '${targets.single} is busy. Waiting until it is free.'
-      : '${targets.join(', ')} are busy. Waiting until they are free.';
   @override
   String get stopSending => 'Stop sending';
   @override
@@ -1105,8 +1072,6 @@ class _En extends Strings {
   String get expiredHelp =>
       'Open File Syncer on the device and start a new send.';
   @override
-  String sentToNames(String names) => 'Sent to $names.';
-  @override
   String werentFound(List<String> targets) => targets.length == 1
       ? '${targets.single} wasn’t found.'
       : '${names(targets)} weren’t found.';
@@ -1368,19 +1333,6 @@ class _Ru extends Strings {
   String looking(String target) => 'Ищем $target…';
   @override
   String waiting(String target) => 'Ждём ответа на $target…';
-  @override
-  String sends(int count) =>
-      '$count ${_slavic(count, 'отправка', 'отправки', 'отправок')}';
-  @override
-  String waitingFor(List<String> targets) =>
-      'Ждём ${targets.join(', ')}. Откройте там File Syncer.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      'Ждём ${targets.join(', ')}. Включён VPN: возможно, он мешает.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? '${targets.single} занят. Ждём, пока освободится.'
-      : 'Заняты: ${targets.join(', ')}. Ждём, пока освободятся.';
   @override
   String get stopSending => 'Остановить отправку';
   @override
@@ -1712,8 +1664,6 @@ class _Ru extends Strings {
   String get expiredHelp =>
       'Откройте File Syncer на устройстве и отправьте заново.';
   @override
-  String sentToNames(String names) => 'Отправлено на $names.';
-  @override
   String werentFound(List<String> targets) =>
       'Не удалось найти ${names(targets)}.';
   @override
@@ -1976,25 +1926,7 @@ class _Sr extends Strings {
   String looking(String target) => 'Tražim uređaj „$target“…';
   @override
   String waiting(String target) => 'Čeka se odgovor na uređaju „$target“…';
-  @override
-  String sends(int count) =>
-      '$count ${_slavic(count, 'slanje', 'slanja', 'slanja')}';
-  @override
-  String waitingFor(List<String> targets) =>
-      '${_srAwaited(targets)}. Otvorite File Syncer '
-      '${targets.length == 1 ? 'na njemu' : 'na njima'}.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      '${_srAwaited(targets)}. VPN je uključen i možda smeta.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? 'Uređaj „${targets.single}“ je zauzet. Čeka se da se oslobodi.'
-      : 'Uređaji su zauzeti: ${targets.join(', ')}. Čeka se da se oslobode.';
 
-  /// "Čeka se uređaj „iPad“" / "Čekaju se uređaji: iPad, Pixel 8".
-  static String _srAwaited(List<String> targets) => targets.length == 1
-      ? 'Čeka se uređaj „${targets.single}“'
-      : 'Čekaju se uređaji: ${targets.join(', ')}';
   @override
   String get stopSending => 'Zaustavi slanje';
   @override
@@ -2323,8 +2255,6 @@ class _Sr extends Strings {
   @override
   String get expiredHelp =>
       'Otvorite File Syncer na uređaju i pošaljite ponovo.';
-  @override
-  String sentToNames(String names) => 'Poslato na $names.';
   @override
   String werentFound(List<String> targets) => targets.length == 1
       ? 'Uređaj ${targets.single} nije pronađen.'

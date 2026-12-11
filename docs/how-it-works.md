@@ -58,7 +58,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the status with its sign (and, during a transfer, its bar, its numbers and Cancel), the top of a phone page. |
+| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the top of a phone page. (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `text.dart` | The one status sentence, built from the state of both directions; `AppController.status` (the tray and the window title) uses it. What the home shows about transfers is `activity.dart`: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |

@@ -170,6 +170,7 @@ void main() {
     Duration waitFor = Duration.zero,
     Future<bool> Function()? vpnOn,
     Duration closeAfter = const Duration(milliseconds: 1),
+    DateTime Function()? now,
   }) async {
     app = AppController(
       store: store,
@@ -206,7 +207,7 @@ void main() {
         vpnOn: vpnOn,
       ),
       tempDir: temp,
-      now: () => clock,
+      now: now ?? () => clock,
       keepAwake: awake.add,
       searchFor: const Duration(milliseconds: 50),
       waitFor: waitFor,
@@ -867,8 +868,9 @@ void main() {
       expect(waiting.since, clock);
       expect(waiting.busy, isEmpty);
       expect(waiting.vpn, isFalse);
-      expect(waiting.line(en), 'Waiting for Mac. Open File Syncer there.');
-      expect(waiting.detail(en), 'about 10 min left');
+      final card = activityOf(app, send)!;
+      expect(card.title, 'Waiting for a device');
+      expect(card.subtitle, 'Mac · about 10 min left');
       expect(send.lastSent, isNull);
       expect(awake, [true]);
       expect(peer.uploads, isEmpty);
@@ -965,10 +967,7 @@ void main() {
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.vpn, isTrue);
-      expect(
-        send.waiting!.line(en),
-        'Waiting for Mac. A VPN is on and may be in the way.',
-      );
+      expect(activityOf(app, send)!.notes, [en.vpnMayHide]);
       clock = clock.add(wait);
       await sending;
       expect(send.lastSent!.$1, startsWith('Mac wasn’t found. A VPN is on'));
@@ -981,7 +980,7 @@ void main() {
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.busy, ['Mac']);
-      expect(send.waiting!.line(en), 'Mac is busy. Waiting until it is free.');
+      expect(activityOf(app, send)!.title, 'Waiting for a busy device');
       peer.busy.clear();
       await sending;
       expect(send.lastSent!.$1, 'Sent 1 to Mac.');
@@ -1009,7 +1008,8 @@ void main() {
       final third = send.sendText('hello');
       await eventually(() => send.waiting!.count == 3);
       expect(send.waiting!.targets, ['Mac']);
-      expect(send.waiting!.detail(en), '3 sends · about 10 min left');
+      expect(send.waiting!.left, wait);
+      expect(activityOf(app, send)!.notes, ['3 sends waiting']);
       expect(send.running, isFalse);
 
       final lines = linesOf(send);
@@ -1068,8 +1068,8 @@ void main() {
       await eventually(() => send.waiting?.count == 2);
       expect(send.waiting!.targets, ['Mac', 'PC']);
       expect(
-        send.waiting!.line(en),
-        'Waiting for Mac, PC. Open File Syncer there.',
+        activityOf(app, send)!.subtitle,
+        startsWith('Mac and PC · about '),
       );
       peer.away.clear();
       await Future.wait([first, second]);
@@ -1333,7 +1333,7 @@ void main() {
       await eventually(() => held == 1);
       clock = clock.add(wait + const Duration(minutes: 1));
       expect(send.waiting!.left, Duration.zero);
-      expect(send.waiting!.detail(en), 'less than a minute left');
+      expect(activityOf(app, send)!.subtitle, 'Mac · less than a minute left');
 
       finding.remove('mac1');
       search.complete(null);
@@ -1354,7 +1354,13 @@ void main() {
       await eventually(() => send.waiting?.count == 2);
       expect(send.waiting!.targets, ['Mac', 'PC']);
       expect(send.waiting!.busy, ['Mac']);
-      expect(send.waiting!.line(en), 'Waiting for PC. Open File Syncer there.');
+      // One answers busy and one does not answer: what the user can do
+      // something about comes first.
+      expect(activityOf(app, send)!.title, 'Waiting for a device');
+      expect(
+        activityOf(app, send)!.subtitle,
+        startsWith('Mac and PC · about '),
+      );
 
       peer.busy.clear();
       peer.away.clear();
@@ -1487,6 +1493,38 @@ void main() {
         send.cancelWaiting();
         await first;
       });
+    });
+
+    test('the card of a text in front opens nothing, though a files send '
+        'waits; the card of a files send opens that send', () async {
+      final send = await withMacAway();
+      final first = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      await send.choose(device('pc1', 'PC', pc));
+      peer.hold = Completer<void>();
+      final text = send.sendText('Buy milk');
+      await eventually(() => peer.signal != null);
+      expect(send.active!.kind, OfferKind.text);
+      // The waiting files send could be opened, but it is not this card's.
+      expect(send.canShowCurrent, isTrue);
+      expect(activityOf(app, send)!.title, 'Sending text');
+      expect(activityOf(app, send)!.onOpen, isNull);
+      peer.hold!.complete();
+      await text;
+
+      peer.hold = Completer<void>();
+      peer.signal = null;
+      final files = send.sendFiles([named('b.pdf')]);
+      await eventually(() => peer.signal != null);
+      expect(send.active!.kind, OfferKind.files);
+      send.closeShown();
+      final open = activityOf(app, send)!.onOpen;
+      expect(open, isNotNull);
+      open!();
+      expect(send.shown!.id, send.active!.id);
+      peer.hold!.complete();
+      peer.away.clear();
+      await Future.wait([first, files]);
     });
 
     test('a text waits too. While it does the Send text box is empty, for '
@@ -2089,7 +2127,13 @@ void main() {
       });
 
       test('the end of a send and its line carry the same moment', () async {
-        final send = await ready();
+        // A clock that moves on at every reading: two readings in `_finish`
+        // would give two moments.
+        var reads = 0;
+        final send = await build(
+          now: () => clock.add(Duration(milliseconds: reads++)),
+        );
+        await send.search();
         await send.sendText('Buy milk');
         expect(send.latest!.ended, send.lastSent!.$2);
       });
@@ -2723,8 +2767,8 @@ void main() {
         expect(waiting.targets, ['Mac']);
         expect(waiting.have, ['PC', 'Tablet']);
         expect(
-          waiting.line(en),
-          'Sent to PC and Tablet. Waiting for Mac. Open File Syncer there.',
+          activityOf(app, send)!.subtitle,
+          'Mac · about 10 min left · Delivered — PC and Tablet',
         );
         expect(send.lastSent, isNull);
 
@@ -2792,7 +2836,10 @@ void main() {
         expect(waiting.targets, ['Mac', 'Tablet']);
         expect(waiting.count, 1);
         expect(waiting.have, ['PC']);
-        expect(waiting.detail(en), 'about 10 min left');
+        expect(
+          activityOf(app, send)!.subtitle,
+          'Mac and Tablet · about 10 min left · Delivered — PC',
+        );
         send.cancelWaiting();
         await sending;
         expect(send.waiting, isNull);
@@ -2894,9 +2941,10 @@ void main() {
         expect(waiting.targets, ['Tablet', 'Mac']);
         expect(waiting.have, ['PC']);
         expect(
-          waiting.line(en),
-          'Sent to PC. Waiting for Tablet, Mac. Open File Syncer there.',
+          activityOf(app, send)!.subtitle,
+          startsWith('Tablet and Mac · about '),
         );
+        expect(activityOf(app, send)!.subtitle, endsWith('Delivered — PC'));
         send.cancelWaiting();
         await Future.wait([first, second]);
       });

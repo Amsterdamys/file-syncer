@@ -52,27 +52,6 @@ class Waiting {
   /// a send to several devices. A text has no popup, so the line is the
   /// one place that says who has it already.
   final List<String> have;
-
-  /// The line that says whom the sends wait for, and why. A device that
-  /// is busy gets free by itself: when others don't answer at all, the
-  /// line is about those, because they need the user. Before it, who has
-  /// it already.
-  String line(Strings s) {
-    final line = _line(s);
-    return have.isEmpty ? line : '${s.sentToNames(s.names(have))} $line';
-  }
-
-  String _line(Strings s) {
-    if (vpn) return s.waitingVpn(targets);
-    final silent = [
-      for (final name in targets)
-        if (!busy.contains(name)) name,
-    ];
-    return silent.isEmpty ? s.waitingBusy(targets) : s.waitingFor(silent);
-  }
-
-  /// What stands under it: how many sends, and for how long still.
-  String detail(Strings s) => s.waitingDetail(count, left);
 }
 
 /// Where the send that a popup shows stands.

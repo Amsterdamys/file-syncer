@@ -129,92 +129,78 @@ void main() {
     expect(sr.noTransfersYet, 'Još nema prenosa');
   });
 
-  group('what kind of news the status is', () {
+  group('what the status says', () {
     final now = DateTime(2026, 11, 29, 15);
     final earlier = DateTime(2026, 11, 29, 14, 9);
     final later = DateTime(2026, 11, 29, 14, 30);
 
     test('nothing yet: ready', () {
-      final s = status(s: en, now: now);
-      expect(s.line, 'Ready to send and receive.');
-      expect(s.tone, Tone.ready);
+      expect(status(s: en, now: now), 'Ready to send and receive.');
     });
 
-    test('nothing yet and nowhere to send: choose a device', () {
-      final s = status(s: en, now: now, hasTarget: false);
-      expect(s.line, 'Choose a device to start sending.');
-      expect(s.tone, Tone.hint);
-    });
-
-    test('a problem is a warning, before everything', () {
-      final s = status(
-        s: en,
-        now: now,
-        problem: 'Port 8765 is in use.',
-        sending: 'Sending 1 of 2…',
-        hasTarget: false,
+    test('a problem comes before everything', () {
+      expect(
+        status(
+          s: en,
+          now: now,
+          problem: 'Port 8765 is in use.',
+          sending: 'Sending 1 of 2…',
+        ),
+        'Port 8765 is in use.',
       );
-      expect(s.line, 'Port 8765 is in use.');
-      expect(s.tone, Tone.warn);
     });
 
-    test('sending, then receiving', () {
+    test('sending, then receiving, then the past', () {
       expect(
         status(
           s: en,
           now: now,
           sending: 'Sending 1 of 2…',
           receiving: 'Receiving file 1 of 3…',
-        ).tone,
-        Tone.sending,
+        ),
+        'Sending 1 of 2…',
       );
-      final s = status(
-        s: en,
-        now: now,
-        receiving: 'Receiving file 1 of 3…',
-        sent: ('Sent 5 to Mac.', later),
-      );
-      expect(s.line, 'Receiving file 1 of 3…');
-      expect(s.tone, Tone.receiving);
-    });
-
-    test('the last send: done when it went through, a warning when not', () {
       expect(
-        status(s: en, now: now, sent: ('Sent 5 to Mac.', later)).tone,
-        Tone.done,
+        status(
+          s: en,
+          now: now,
+          receiving: 'Receiving file 1 of 3…',
+          sent: ('Sent 5 to Mac.', later),
+        ),
+        'Receiving file 1 of 3…',
       );
-      final failed = status(
-        s: en,
-        now: now,
-        sent: ('Declined on Mac.', later),
-        sentOk: false,
-        received: ('3 files from Phone', earlier),
-      );
-      expect(failed.line, 'Declined on Mac.');
-      expect(failed.tone, Tone.warn);
     });
 
-    test('the last arrival is done, even after a failed send', () {
-      final s = status(
-        s: en,
-        now: now,
-        sent: ('Declined on Mac.', earlier),
-        sentOk: false,
-        received: ('3 files from Phone', later),
+    test('the last send is said as it is, a failed one too', () {
+      expect(
+        status(s: en, now: now, sent: ('Sent 5 to Mac.', later)),
+        'Sent 5 to Mac.',
       );
-      expect(s.line, 'Last received: 3 files from Phone, today at 14:30.');
-      expect(s.tone, Tone.done);
+      expect(
+        status(
+          s: en,
+          now: now,
+          sent: ('Declined on Mac.', later),
+          received: ('3 files from Phone', earlier),
+        ),
+        'Declined on Mac.',
+      );
     });
 
-    test('a past result is shown even with nowhere to send', () {
-      final s = status(
-        s: en,
-        now: now,
-        received: ('text from Phone', earlier),
-        hasTarget: false,
+    test('the last arrival, when it is the newer', () {
+      expect(
+        status(
+          s: en,
+          now: now,
+          sent: ('Declined on Mac.', earlier),
+          received: ('3 files from Phone', later),
+        ),
+        'Last received: 3 files from Phone, today at 14:30.',
       );
-      expect(s.line, 'Last received: text from Phone, today at 14:09.');
-      expect(s.tone, Tone.done);
+      expect(
+        status(s: en, now: now, received: ('text from Phone', earlier)),
+        'Last received: text from Phone, today at 14:09.',
+      );
     });
 
     test('statusLine is the same sentence', () {

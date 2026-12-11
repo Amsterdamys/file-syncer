@@ -429,6 +429,10 @@ class AppButton extends StatelessWidget {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final link = kind == AppButtonKind.link || kind == AppButtonKind.stopLink;
+    // The design's stop link in a card (`.tx-status-stop`, `.dh-activity-card
+    // .tx-status-stop`): 13 high words, 48 high on a phone and 32 on a
+    // computer, with 2 by 4 padding.
+    final stopLink = kind == AppButtonKind.stopLink;
     final tight = compact && !phone;
     final (Color back, Color front, bool framed) = switch (kind) {
       AppButtonKind.primary => (p.accent, p.onAccent, false),
@@ -464,11 +468,15 @@ class AppButton extends StatelessWidget {
           ),
           overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
           minimumSize: WidgetStatePropertyAll(
-            tight ? Size.zero : Size(0, phone ? 48 : (link ? 26 : 32)),
+            tight
+                ? Size.zero
+                : Size(0, phone ? 48 : (link && !stopLink ? 26 : 32)),
           ),
           padding: WidgetStatePropertyAll(
             tight
                 ? const EdgeInsets.only(top: 3)
+                : stopLink
+                ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
                 : link
                 ? const EdgeInsets.symmetric(vertical: 4)
                 : phone
@@ -500,7 +508,7 @@ class AppButton extends StatelessWidget {
           textStyle: WidgetStatePropertyAll(
             (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
                 .copyWith(
-                  fontSize: phone ? 15 : (link ? 11.5 : 12.5),
+                  fontSize: stopLink ? 13 : (phone ? 15 : (link ? 11.5 : 12.5)),
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0,
                   height: 1.22,

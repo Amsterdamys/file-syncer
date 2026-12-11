@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
@@ -180,6 +182,41 @@ void main() {
     expect(a.subtitle, 'Windows laptop · about 10 min left');
   });
 
+  test('one device busy and another not answering: what the user can do '
+      'something about comes first', () {
+    send.waits = waits(
+      targets: ['iPad', 'Windows laptop'],
+      busy: ['iPad'],
+      have: [],
+      count: 1,
+    );
+    expect(activityOf(app, send)!.title, 'Waiting for a device');
+  });
+
+  test('a result that was not found says what to check', () {
+    final lostRow = DeviceView(
+      name: 'iPad',
+      stage: DeviceStage.failed,
+      result: const SendResult(
+        end: SendEnd.notFound,
+        kind: OfferKind.files,
+        target: 'iPad',
+        total: 3,
+        sent: 0,
+        failed: 0,
+      ),
+      line: (s) => s.briefNotFound,
+    );
+    send.latestView = view(
+      [lostRow],
+      phase: SendPhase.over,
+      ended: DateTime(2026, 11, 29, 14),
+    );
+    final a = activityOf(app, send)!;
+    expect(a.notes, [en.notFound('iPad')]);
+    expect(a.subtitle, 'iPad — ${en.briefNotFound}');
+  });
+
   test('a VPN while waiting is said', () {
     send.waits = waits(vpn: true, count: 1);
     expect(activityOf(app, send)!.notes, [en.vpnMayHide]);
@@ -359,9 +396,22 @@ void main() {
     }
   }
 
-  testWidgets('the card is one button with the details as its hint', (
-    tester,
-  ) async {
+  ActivityView waitingView({
+    String subtitle = 'Windows laptop · about 10 min left',
+    String title = 'Waiting for a device',
+    String? alert,
+    VoidCallback? onOpen,
+  }) => ActivityView(
+    title: title,
+    subtitle: subtitle,
+    tone: ActivityTone.wait,
+    symbol: Symbol.clock,
+    alert: alert,
+    onOpen: onOpen,
+  );
+
+  testWidgets('the card is one button: the heading is its label, the '
+      'details its hint, who and how its value', (tester) async {
     screen(tester, const Size(390, 800));
     var opened = 0;
     final handle = tester.ensureSemantics();
@@ -382,7 +432,8 @@ void main() {
     expect(
       tester.getSemantics(find.byType(InkWell)),
       matchesSemantics(
-        label: 'Files sent, To iPad',
+        label: 'Files sent',
+        value: 'To iPad',
         hint: 'Show details',
         isButton: true,
         hasTapAction: true,
@@ -391,6 +442,170 @@ void main() {
     );
     await tester.tap(find.text('Files sent'));
     expect(opened, 1);
+    handle.dispose();
+  });
+
+  testWidgets('what changes while the state lasts is not in the live '
+      'label: the minutes left, a percent; a new heading is', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    Future<SemanticsNode> node(ActivityView view) async {
+      await tester.pumpWidget(host(ActivityCard(view: view, s: en)));
+      return tester.getSemantics(find.byType(InkWell));
+    }
+
+    final first = await node(waitingView(onOpen: () {}));
+    expect(first.flagsCollection.isLiveRegion, isTrue);
+    final label = first.label;
+    expect(label, 'Waiting for a device');
+    expect(first.value, contains('about 10 min left'));
+
+    final later = await node(
+      waitingView(subtitle: 'Windows laptop · about 9 min left', onOpen: () {}),
+    );
+    expect(later.label, label);
+    expect(later.value, contains('about 9 min left'));
+
+    final sending = await node(
+      ActivityView(
+        title: 'Sending files',
+        subtitle: 'To iPad',
+        tone: ActivityTone.live,
+        symbol: Symbol.send,
+        fraction: 0.25,
+        barLabel: 'iPad',
+        onOpen: () {},
+      ),
+    );
+    final moved = await node(
+      ActivityView(
+        title: 'Sending files',
+        subtitle: 'To iPad',
+        tone: ActivityTone.live,
+        symbol: Symbol.send,
+        fraction: 0.5,
+        barLabel: 'iPad',
+        onOpen: () {},
+      ),
+    );
+    expect(moved.label, sending.label);
+
+    final heading = await node(
+      waitingView(title: 'Waiting for a busy device', onOpen: () {}),
+    );
+    expect(heading.label, isNot(label));
+    handle.dispose();
+  });
+
+  testWidgets('without a page to open the heading alone is the live '
+      'region, and the subtitle is read as itself', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host(ActivityCard(view: waitingView(), s: en)));
+    final title = tester.getSemantics(find.text('Waiting for a device'));
+    expect(title.flagsCollection.isLiveRegion, isTrue);
+    expect(title.label, 'Waiting for a device');
+    final sub = tester.getSemantics(
+      find.text('Windows laptop · about 10 min left'),
+    );
+    expect(sub.flagsCollection.isLiveRegion, isFalse);
+    handle.dispose();
+  });
+
+  for (final phone in [false, true]) {
+    testWidgets('on ${phone ? 'a phone' : 'a computer'} the title '
+        '${phone ? 'stays ink' : 'turns accent'} when pointed at', (
+      tester,
+    ) async {
+      screen(tester, const Size(500, 400));
+      await tester.pumpWidget(
+        host(
+          ActivityCard(
+            view: waitingView(onOpen: () {}),
+            s: en,
+          ),
+          phone: phone,
+        ),
+      );
+      Color? ink() =>
+          tester.widget<Text>(find.text('Waiting for a device')).style!.color;
+      final normal = ink();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Waiting for a device')));
+      await tester.pump();
+      const palette = Palette.mobileLight;
+      if (phone) {
+        expect(ink(), normal);
+      } else {
+        expect(ink(), palette.accent);
+        await mouse.moveTo(const Offset(490, 390));
+        await tester.pump();
+        expect(ink(), normal);
+      }
+    });
+  }
+
+  testWidgets('the files of a result: the count is heavier than its size', (
+    tester,
+  ) async {
+    screen(tester, const Size(500, 600));
+    await tester.pumpWidget(
+      host(
+        ActivityCard(
+          view: ActivityView(
+            title: 'Files sent',
+            tone: ActivityTone.good,
+            symbol: Symbol.check,
+            files: ActivityFiles(count: 2, bytes: 8200000, files: files),
+          ),
+          s: en,
+          showFiles: true,
+        ),
+        phone: false,
+      ),
+    );
+    final meta = tester.widget<RichText>(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText() == '2 files · 8.2 MB',
+      ),
+    );
+    final parts = <FontWeight?>[];
+    meta.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null) {
+        parts.add(span.style?.fontWeight);
+      }
+      return true;
+    });
+    expect(parts.length, 2);
+    expect(parts[0]!.value, greaterThan(parts[1]?.value ?? 400));
+  });
+
+  testWidgets('a failure is its own live region, in red', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    const words = 'Sent 0 of 2. The connection was lost.';
+    await tester.pumpWidget(
+      host(
+        ActivityCard(
+          view: waitingView(alert: words, onOpen: () {}),
+          s: en,
+        ),
+      ),
+    );
+    final alert = tester.getSemantics(find.text(words));
+    expect(alert.flagsCollection.isLiveRegion, isTrue);
+    expect(alert.label, words);
+    expect(
+      tester.widget<Text>(find.text(words)).style!.color,
+      Palette.mobileLight.danger,
+    );
+    // The button's label does not carry it.
+    expect(
+      tester.getSemantics(find.byType(InkWell)).label,
+      'Waiting for a device',
+    );
     handle.dispose();
   });
 }

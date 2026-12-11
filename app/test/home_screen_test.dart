@@ -341,6 +341,39 @@ void main() {
     });
   }
 
+  for (final code in ['ru', 'sr']) {
+    testWidgets('the whole foot at text x2 in "$code" on a 320 x 568 phone: a '
+        'problem above a waiting card with long names, a VPN, 12 sends and '
+        'a failure; Stop can be reached', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      final names = ['A', 'B', 'C'].map((c) => c * 30).toList();
+      send.waits = Waiting(
+        targets: names,
+        count: 12,
+        left: const Duration(minutes: 10),
+        since: DateTime(2026, 12, 3, 10),
+        vpn: true,
+        have: ['D' * 30],
+      );
+      send.set(
+        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+        lastSentOk: false,
+      );
+      app.set(problem: s.computerNotFindable);
+      await pump(tester, size: const Size(320, 568));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(s.stopAllWaiting));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(s.stopAllWaiting).hitTestable(), findsOneWidget);
+      await tester.tap(find.text(s.stopAllWaiting));
+      expect(send.calls, contains('cancelWaiting'));
+    });
+  }
+
   testWidgets('each time the app comes back to the front it looks for the '
       'devices again, without a word: the chosen one may have moved', (
     tester,
@@ -372,7 +405,21 @@ void main() {
     expect(actions(tester).onText, isNull);
     expect(find.text('Choose a device to start sending.'), findsOneWidget);
     expect(find.byType(ActivityCard), findsNothing);
-    expect(find.byType(BrandMark), findsWidgets);
+    final mark = find.descendant(
+      of: find.byType(StatusArea),
+      matching: find.byType(BrandMark),
+    );
+    expect(mark, findsOneWidget);
+    expect(tester.widget<BrandMark>(mark).size, 18);
+    // `.ms-idle svg`: green, as the design has it.
+    expect(tester.widget<BrandMark>(mark).color, Palette.mobileLight.good);
+    expect(
+      tester
+          .widget<Text>(find.text('Choose a device to start sending.'))
+          .style!
+          .color,
+      Palette.mobileLight.muted,
+    );
   });
 
   testWidgets('Send file lists what the picker returned, and sends '
@@ -457,8 +504,8 @@ void main() {
     expect(app.calls, contains('showArrival'));
   });
 
-  testWidgets('with a send under way and files arriving, both put away, a '
-      'tap on the status opens both', (tester) async {
+  testWidgets('with a send under way and files arriving, the card is the '
+      'send\'s: a tap opens its page and not the arrival\'s', (tester) async {
     await pump(tester);
     app.set(receiving: 'Receiving file 1 of 2…');
     send.set(running: true);
@@ -709,6 +756,13 @@ void main() {
           .map((icon) => icon.symbol),
       [Symbol.wifi],
     );
+    expect(
+      find.descendant(
+        of: find.byType(StatusArea),
+        matching: find.byType(BrandMark),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('a problem with receiving is shown as a warning', (tester) async {
@@ -864,7 +918,7 @@ void main() {
     const line = 'Waiting for a device';
 
     testWidgets('the status says whom they wait for and for how long, and '
-        'Cancel gives them up', (tester) async {
+        'Stop all waiting sends gives them up', (tester) async {
       await pump(tester);
       send.waits = waiting;
       send.set();

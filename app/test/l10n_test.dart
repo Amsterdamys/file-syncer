@@ -203,7 +203,6 @@ void main() {
 
     test('how it went: who has it, who was not found, for whom it was '
         'stopped', () {
-      expect(en.sentToNames('Pixel 8 and iPad'), 'Sent to Pixel 8 and iPad.');
       expect(en.werentFound(['iPad']), 'iPad wasn’t found.');
       expect(en.werentFound(['iPad', 'PC']), 'iPad and PC weren’t found.');
       expect(ru.werentFound(['iPad', 'PC']), 'Не удалось найти iPad и PC.');
@@ -614,107 +613,18 @@ void main() {
     });
   });
 
-  group('a send that waits for its device', () {
-    test('how many sends: one, a few, many', () {
-      expect(en.sends(1), '1 send');
-      expect(en.sends(2), '2 sends');
-      expect(ru.sends(1), '1 отправка');
-      expect(ru.sends(2), '2 отправки');
-      expect(ru.sends(5), '5 отправок');
-      expect(ru.sends(11), '11 отправок');
-      expect(ru.sends(21), '21 отправка');
-      expect(ru.sends(22), '22 отправки');
-      expect(sr.sends(1), '1 slanje');
-      expect(sr.sends(2), '2 slanja');
-      expect(sr.sends(5), '5 slanja');
-      expect(sr.sends(21), '21 slanje');
-    });
-
-    test('the line says whom it waits for and what to do', () {
+  group('Activity words', () {
+    test('how many sends wait, who has it, and who failed', () {
+      expect(en.sendsWaiting(2), '2 sends waiting');
+      expect(ru.sendsWaiting(12), 'Отправок в ожидании: 12');
+      expect(sr.sendsWaiting(12), 'Slanja na čekanju: 12');
       expect(
-        en.waitingFor(['iPad']),
-        'Waiting for iPad. Open File Syncer there.',
+        en.deliveredTo('Pixel 8 and iPad'),
+        'Delivered — Pixel 8 and iPad',
       );
-      expect(
-        en.waitingFor(['iPad', 'Pixel 8']),
-        'Waiting for iPad, Pixel 8. Open File Syncer there.',
-      );
-      expect(ru.waitingFor(['iPad']), 'Ждём iPad. Откройте там File Syncer.');
-      expect(
-        ru.waitingFor(['iPad', 'Pixel 8']),
-        'Ждём iPad, Pixel 8. Откройте там File Syncer.',
-      );
-      // Serbian names the device as its neighbours do, and follows the
-      // number.
-      expect(
-        sr.waitingFor(['iPad']),
-        'Čeka se uređaj „iPad“. Otvorite File Syncer na njemu.',
-      );
-      expect(
-        sr.waitingFor(['iPad', 'Pixel 8']),
-        'Čekaju se uređaji: iPad, Pixel 8. Otvorite File Syncer na njima.',
-      );
-    });
-
-    test('with a VPN on it says so', () {
-      expect(
-        en.waitingVpn(['iPad']),
-        'Waiting for iPad. A VPN is on and may be in the way.',
-      );
-      expect(
-        ru.waitingVpn(['iPad', 'Pixel 8']),
-        'Ждём iPad, Pixel 8. Включён VPN: возможно, он мешает.',
-      );
-      expect(
-        sr.waitingVpn(['iPad']),
-        'Čeka se uređaj „iPad“. VPN je uključen i možda smeta.',
-      );
-      expect(
-        sr.waitingVpn(['iPad', 'Pixel 8']),
-        'Čekaju se uređaji: iPad, Pixel 8. VPN je uključen i možda smeta.',
-      );
-    });
-
-    test('a busy device is said to be busy, as the line beside it says '
-        'it', () {
-      expect(
-        en.waitingBusy(['iPad']),
-        'iPad is busy. Waiting until it is free.',
-      );
-      expect(
-        en.waitingBusy(['iPad', 'Pixel 8']),
-        'iPad, Pixel 8 are busy. Waiting until they are free.',
-      );
-      expect(ru.waitingBusy(['iPad']), 'iPad занят. Ждём, пока освободится.');
-      expect(
-        ru.waitingBusy(['iPad', 'Pixel 8']),
-        'Заняты: iPad, Pixel 8. Ждём, пока освободятся.',
-      );
-      expect(
-        sr.waitingBusy(['iPad']),
-        'Uređaj „iPad“ je zauzet. Čeka se da se oslobodi.',
-      );
-      expect(
-        sr.waitingBusy(['iPad', 'Pixel 8']),
-        'Uređaji su zauzeti: iPad, Pixel 8. Čeka se da se oslobode.',
-      );
-    });
-
-    test('the second line: the time, and how many sends when more than '
-        'one', () {
-      const ten = Duration(minutes: 10);
-      expect(en.waitingDetail(1, ten), 'about 10 min left');
-      expect(
-        en.waitingDetail(2, const Duration(minutes: 9, seconds: 10)),
-        '2 sends · about 10 min left',
-      );
-      expect(
-        en.waitingDetail(3, const Duration(seconds: 40)),
-        '3 sends · less than a minute left',
-      );
-      expect(en.waitingDetail(1, Duration.zero), 'less than a minute left');
-      expect(ru.waitingDetail(2, ten), '2 отправки · осталось около 10 мин');
-      expect(sr.waitingDetail(5, ten), '5 slanja · još oko 10 min');
+      expect(ru.deliveredTo('iPad'), 'Доставлено — iPad');
+      expect(sr.deliveredTo('iPad'), 'Isporučeno — iPad');
+      expect(en.failedDevice('iPad', en.briefLost), 'iPad — Connection lost');
     });
   });
 
@@ -951,13 +861,6 @@ Map<String, String> phrases(Strings s) => {
   'stopped': s.stopped(3, 5),
   'looking': s.looking('X'),
   'waiting': s.waiting('X'),
-  'sends': s.sends(3),
-  'waitingFor': s.waitingFor(['X']),
-  'waitingForMany': s.waitingFor(['X', 'Y']),
-  'waitingVpn': s.waitingVpn(['X']),
-  'waitingVpnMany': s.waitingVpn(['X', 'Y']),
-  'waitingBusy': s.waitingBusy(['X']),
-  'waitingBusyMany': s.waitingBusy(['X', 'Y']),
   'sendingOf': s.sendingOf(2, 5),
   'stopSending': s.stopSending,
   'stopReceiving': s.stopReceiving,
@@ -1033,7 +936,6 @@ Map<String, String> phrases(Strings s) => {
   'briefNotSent': s.briefNotSent,
   'briefLost': s.briefLost,
   'briefPart': s.briefPart(2, 3),
-  'sentToNames': s.sentToNames('X'),
   'werentFound': s.werentFound(['X']),
   'werentFoundSeveral': s.werentFound(['X', 'Y']),
   'notFoundCheck': s.notFoundCheck,

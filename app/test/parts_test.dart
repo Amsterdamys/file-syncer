@@ -36,6 +36,45 @@ List<Symbol> symbolsIn(WidgetTester tester, Finder finder) => [
 ];
 
 void main() {
+  group('TransferBar', () {
+    Widget bar(bool phone, double fraction) => on(
+      phone: phone,
+      width: 300,
+      child: TransferBar(fraction: fraction, color: Colors.blue),
+    );
+
+    for (final phone in [true, false]) {
+      final where = phone ? 'a phone' : 'a computer';
+
+      testWidgets('on $where: a bar as far as the transfer is', (tester) async {
+        await tester.pumpWidget(bar(phone, 0.42));
+        final track = tester.getRect(find.byType(TransferBar));
+        final filled = tester.getRect(
+          find.byKey(const ValueKey('transfer-bar-fill')),
+        );
+        expect(filled.left, track.left);
+        expect(filled.width / track.width, closeTo(0.42, 0.005));
+        expect(track.height, lessThanOrEqualTo(6));
+      });
+
+      testWidgets('on $where: a bar that is full or empty stays inside its '
+          'track', (tester) async {
+        for (final fraction in [0.0, 1.0, 1.7, -0.3]) {
+          await tester.pumpWidget(bar(phone, fraction));
+          final track = tester.getRect(find.byType(TransferBar));
+          final filled = tester.getRect(
+            find.byKey(const ValueKey('transfer-bar-fill')),
+          );
+          expect(
+            filled.width,
+            closeTo(track.width * fraction.clamp(0, 1), 0.5),
+          );
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  });
+
   group('Masthead', () {
     testWidgets('shows the app\'s name and what is put at its end', (
       tester,

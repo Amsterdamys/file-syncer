@@ -1328,6 +1328,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    for (final code in ['ru', 'sr']) {
+      testWidgets('the whole column at text x2 in "$code" in a 420 x 540 '
+          'window: a problem, the hint and a waiting card with long names; '
+          'Stop and Send file can be reached', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        app.current = app.current.copyWith(language: code, target: phone);
+        final s = app.strings;
+        send.waits = Waiting(
+          targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+          count: 12,
+          left: const Duration(minutes: 10),
+          since: DateTime(2026, 12, 3, 10),
+          vpn: true,
+          have: ['D' * 30],
+        );
+        send.set(
+          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+          lastSentOk: false,
+        );
+        app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+        await pumpLocalized(tester, size: smallest);
+        expect(tester.takeException(), isNull);
+        for (final target in [
+          find.text(s.stopAllWaiting),
+          find.text(s.sendFiles),
+        ]) {
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          expect(target.hitTestable(), findsOneWidget);
+        }
+        await tester.tap(find.text(s.stopAllWaiting));
+        expect(send.calls, contains('cancelWaiting'));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a result with a 75-character file name fits at 810 x 620 '
+        'in Russian', (tester) async {
+      app.current = app.current.copyWith(language: 'ru', target: phone);
+      send.latestView = SendView(
+        targets: const ['MacBook Pro'],
+        files: [FileView(name: '${'long-file-name-' * 5}.pdf', bytes: 2400000)],
+        phase: SendPhase.over,
+        ok: true,
+        ended: DateTime(2026, 11, 29, 14),
+        devices: const [
+          DeviceView(name: 'MacBook Pro', stage: DeviceStage.sent),
+        ],
+      );
+      await pumpLocalized(tester);
+      expect(find.text('long-file-name-' * 5 + '.pdf'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the card opens the details of the last result', (
       tester,
     ) async {
@@ -1667,7 +1722,7 @@ void main() {
     setUp(() => app.current = app.current.copyWith(target: phone));
 
     testWidgets('the status says whom they wait for and for how long, and '
-        'Cancel gives them up', (tester) async {
+        'Stop all waiting sends gives them up', (tester) async {
       await pump(tester);
       send.waits = waiting;
       send.set();

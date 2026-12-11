@@ -113,7 +113,11 @@ ActivityView? activityOf(AppController app, SendController send) {
       barLabel: row?.name,
       stopLabel: s.stopSending,
       onStop: send.cancel,
-      onOpen: send.canShowCurrent ? send.showCurrent : null,
+      // A text has no page. And `showCurrent` opens the send in front only
+      // when it is files, so the card never opens another send's page.
+      onOpen: active.kind == OfferKind.files && send.canShowCurrent
+          ? send.showCurrent
+          : null,
     );
   }
 
@@ -260,7 +264,7 @@ class ProblemNote extends StatelessWidget {
 /// under it who and how, then perhaps a bar, notes, what went wrong and the
 /// link that stops it. On a computer it also holds the list of the files
 /// ([showFiles]); in a compact window [compact] closes it up.
-class ActivityCard extends StatelessWidget {
+class ActivityCard extends StatefulWidget {
   const ActivityCard({
     super.key,
     required this.view,
@@ -275,7 +279,19 @@ class ActivityCard extends StatelessWidget {
   final bool showFiles;
 
   @override
+  State<ActivityCard> createState() => _ActivityCardState();
+}
+
+class _ActivityCardState extends State<ActivityCard> {
+  /// The pointer is over the top row of a computer's card.
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final view = widget.view;
+    final s = widget.s;
+    final compact = widget.compact;
+    final showFiles = widget.showFiles;
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final (Color back, Color front) = switch (view.tone) {
@@ -292,7 +308,8 @@ class ActivityCard extends StatelessWidget {
         height: 1.3,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.3,
-        color: p.ink,
+        // `button:hover b { color: var(--accent) }` on a computer.
+        color: _hover && !phone && view.onOpen != null ? p.accent : p.ink,
       ),
     );
     Widget head = ConstrainedBox(
@@ -343,15 +360,18 @@ class ActivityCard extends StatelessWidget {
       head = Semantics(
         button: true,
         liveRegion: true,
-        label: view.subtitle.isEmpty
-            ? view.title
-            : '${view.title}, ${view.subtitle}',
+        // Only the heading is the live label: what changes while the
+        // state lasts (the minutes left, the count) is the value, read
+        // when the card is focused and not announced by itself.
+        label: view.title,
+        value: view.subtitle,
         hint: s.showDetails,
         excludeSemantics: true,
         onTap: open,
         child: InkWell(
           borderRadius: BorderRadius.circular(9),
           onTap: open,
+          onHover: (over) => setState(() => _hover = over),
           child: head,
         ),
       );
@@ -385,9 +405,13 @@ class ActivityCard extends StatelessWidget {
           ],
           if (view.alert case final alert?) ...[
             gap,
-            Text(
-              alert,
-              style: TextStyle(fontSize: 12, height: 1.4, color: p.danger),
+            // A failure is announced once, when it appears.
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                alert,
+                style: TextStyle(fontSize: 12, height: 1.4, color: p.danger),
+              ),
             ),
           ],
           if (stop != null) ...[
@@ -448,13 +472,22 @@ class _Manifest extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
-                s.batchMeta(files.count, files.bytes, perDevice: false),
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  fontWeight: FontWeight.w600,
-                  color: p.muted,
+              // `h3 span { font-weight: 480 }`: the size part is lighter.
+              child: Text.rich(
+                TextSpan(
+                  text: s.files(files.count),
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    fontWeight: FontWeight.w600,
+                    color: p.muted,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: ' · ${s.size(files.bytes)}',
+                      style: const TextStyle(fontWeight: FontWeight.w400),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -534,7 +567,7 @@ class StatusArea extends StatelessWidget {
                   children: [
                     ExcludeSemantics(
                       child: idle
-                          ? BrandMark(size: 18, color: p.muted)
+                          ? BrandMark(size: 18, color: p.good)
                           : SymbolIcon(Symbol.wifi, size: 18, color: p.good),
                     ),
                     const SizedBox(width: 9),

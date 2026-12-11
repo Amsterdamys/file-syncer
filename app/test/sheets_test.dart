@@ -319,6 +319,41 @@ void main() {
     expect(link.backgroundColor!.resolve({}), Colors.transparent);
   });
 
+  for (final (phone, high) in [(true, 48.0), (false, 32.0)]) {
+    testWidgets('the stop link is 13 high words at least $high high with '
+        '2 by 4 padding, on ${phone ? 'a phone' : 'a computer'}', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        Device(
+          phone: phone,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light, desktop: !phone),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: AppButton(
+                  label: 'Stop sending',
+                  kind: AppButtonKind.stopLink,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final style = tester.widget<TextButton>(find.byType(TextButton)).style!;
+      expect(style.minimumSize!.resolve({}), Size(0, high));
+      expect(
+        style.padding!.resolve({}),
+        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      );
+      expect(style.textStyle!.resolve({})!.fontSize, 13);
+      expect(style.textStyle!.resolve({})!.fontWeight, FontWeight.w600);
+      expect(tester.getSize(find.byType(TextButton)).height, high);
+    });
+  }
+
   testWidgets('a button without an action is off', (tester) async {
     await tester.pumpWidget(
       Device(
