@@ -1036,25 +1036,32 @@ void main() {
       },
     );
 
-    test('an arrival cut off by a new key ends as every arrival does: over, '
-        'with what was saved, not stopped here, and kept as the last', () async {
-      final (c, phone) = await started();
-      final id =
-          (await phone.offer(2, 3000, files: {'a.bin': 1000, 'b.bin': 2000}))['id']
-              as String;
-      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
-      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
-      await eventually(() => c.arrival?.files[1].through == 500);
-      await c.startOver();
-      final arrival = c.arrival!;
-      expect((arrival.over, arrival.saved, arrival.ok), (true, 1, false));
-      expect(arrival.stopped, isFalse, reason: 'nobody stopped it here');
-      expect(arrival.ended, clock);
-      expect(c.canCancelReceiving, isFalse);
-      c.closeArrival();
-      expect((c.lastArrival!.over, c.lastArrival!.saved), (true, 1));
-      expect(c.lastArrival!.stopped, isFalse);
-    });
+    test(
+      'an arrival cut off by a new key ends as every arrival does: over, '
+      'with what was saved, not stopped here, and kept as the last',
+      () async {
+        final (c, phone) = await started();
+        final id =
+            (await phone.offer(
+                  2,
+                  3000,
+                  files: {'a.bin': 1000, 'b.bin': 2000},
+                ))['id']
+                as String;
+        await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+        await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+        await eventually(() => c.arrival?.files[1].through == 500);
+        await c.startOver();
+        final arrival = c.arrival!;
+        expect((arrival.over, arrival.saved, arrival.ok), (true, 1, false));
+        expect(arrival.stopped, isFalse, reason: 'nobody stopped it here');
+        expect(arrival.ended, clock);
+        expect(c.canCancelReceiving, isFalse);
+        c.closeArrival();
+        expect((c.lastArrival!.over, c.lastArrival!.saved), (true, 1));
+        expect(c.lastArrival!.stopped, isFalse);
+      },
+    );
 
     test(
       'the last arrival stays after its page closed and opens again',
@@ -2226,6 +2233,52 @@ void main() {
       expect(c.adding, isNull);
       expect(announcer.joinings.last, isFalse);
       await expectLater(handshake(c, digits), throwsA(isA<JoinClosed>()));
+    });
+
+    test('it keeps the screen on while it is open: on when it opens; off '
+        'once a device was added, after three wrong tries, after five '
+        'minutes, when it is closed, with a new key, and when the app '
+        'closes', () async {
+      final (c, _) = await started();
+      final kept = shell.keptAwake;
+
+      await c.openAdding();
+      expect(kept, [true]);
+      await handshake(c, c.adding!.digits);
+      expect(kept, [true, false]);
+      // Done: it stays off.
+      c.closeAdding();
+      expect(kept, [true, false]);
+
+      await c.openAdding();
+      for (var i = 0; i < kJoinTries; i++) {
+        await expectLater(
+          handshake(c, other(c.adding!.digits)),
+          throwsA(isA<JoinNoMatch>()),
+        );
+      }
+      expect(kept, [true, false, true, false]);
+      c.closeAdding();
+
+      await c.openAdding();
+      clock = clock.add(kJoinOpenFor);
+      await eventually(() => c.adding!.state == JoinHostState.expired);
+      expect(kept, [true, false, true, false, true, false]);
+      c.closeAdding();
+
+      // Cancel, or the box closed while it is open.
+      kept.clear();
+      await c.openAdding();
+      c.closeAdding();
+      expect(kept, [true, false]);
+
+      await c.openAdding();
+      await c.startOver();
+      expect(kept, [true, false, true, false]);
+
+      await c.openAdding();
+      await c.close();
+      expect(kept, [true, false, true, false, true, false]);
     });
 
     test('a controller started anew has nothing open', () async {

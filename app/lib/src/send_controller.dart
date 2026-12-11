@@ -98,10 +98,15 @@ class DeviceView {
     this.busy = false,
     this.left,
     this.result,
+    this.outdated = false,
   });
 
   final String name;
   final DeviceStage stage;
+
+  /// The last search found it with version 1 of the app: it is never
+  /// reached.
+  final bool outdated;
 
   /// While it is under way: whether it is looked for, asked about, or
   /// receives the files.
@@ -130,7 +135,12 @@ class DeviceView {
 
 /// A device in the list the devices to send to are chosen from.
 class DeviceChoice {
-  const DeviceChoice(this.device, {required this.found, required this.chosen});
+  const DeviceChoice(
+    this.device, {
+    required this.found,
+    required this.chosen,
+    this.outdated = false,
+  });
 
   final SavedDevice device;
 
@@ -138,6 +148,11 @@ class DeviceChoice {
   /// because it is chosen, so that it can be unticked.
   final bool found;
   final bool chosen;
+
+  /// The last search found it with version 1 of the app, which this one
+  /// does not talk to: it cannot be ticked, and nothing is sent to it.
+  /// One that is ticked from before can be unticked.
+  final bool outdated;
 }
 
 /// What the popup of a send shows: the list of chosen files before they
@@ -332,7 +347,9 @@ class _Group {
       } else if (result.end == SendEnd.notFound) {
         missing.add(name);
         vpn = vpn || result.vpn;
-      } else if (result.end == SendEnd.cancelled && result.sent == 0) {
+      } else if ((result.end == SendEnd.cancelled ||
+              result.end == SendEnd.keyChanged) &&
+          result.sent == 0) {
         stopped.add(name);
       } else if (_namesDevice(result)) {
         named.add(send.message(s));
@@ -382,7 +399,7 @@ class _Group {
       SendEnd.cantSave => (s) => s.briefCantSave,
       SendEnd.busy => (s) => s.briefBusy,
       SendEnd.connectionLost => (s) => text ? s.briefNotSent : s.briefLost,
-      SendEnd.cancelled => (s) => s.briefStopped,
+      SendEnd.cancelled || SendEnd.keyChanged => (s) => s.briefStopped,
       SendEnd.cancelledThere => (
         s,
       ) => text ? s.briefNotSent : s.briefStoppedThere,
@@ -492,6 +509,9 @@ class SendController extends ChangeNotifier {
   /// The key this device had when the try under way began.
   String? _triedWith;
 
+  /// The try under way was stopped because this device got a new key.
+  bool _keyStopped = false;
+
   /// The try under way was stopped to let another send go first, not by
   /// the user: its send stays in the queue.
   bool _makeWay = false;
@@ -575,6 +595,7 @@ class SendController extends ChangeNotifier {
         device,
         found: foundOne != null,
         chosen: saved != null,
+        outdated: foundOne?.outdated ?? false,
       );
     }
     _order.removeWhere((id) => !rows.containsKey(id));
@@ -586,10 +607,12 @@ class SendController extends ChangeNotifier {
 
   /// Ticks or unticks the listed device with this [id], and saves it at
   /// once, in the order of the rows. Sends that exist keep the devices
-  /// they were made with.
+  /// they were made with. An outdated device is not ticked; one that is
+  /// ticked from before is unticked.
   Future<void> toggle(String id) async {
     final rows = recipients;
-    if (!rows.any((row) => row.device.id == id)) return;
+    final row = rows.where((row) => row.device.id == id).firstOrNull;
+    if (row == null || (row.outdated && !row.chosen)) return;
     _touched.add(id);
     await app.setTargets([
       for (final row in rows)
@@ -598,9 +621,13 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
-  /// Ticks every listed device and saves that at once.
+  /// Ticks every listed device but the outdated ones, and saves that at
+  /// once. An outdated one that is ticked from before stays so.
   Future<void> selectAll() async {
-    final rows = recipients;
+    final rows = [
+      for (final row in recipients)
+        if (!row.outdated || row.chosen) row,
+    ];
     _touched.addAll(rows.map((row) => row.device.id));
     await app.setTargets([for (final row in rows) row.device]);
     _changed();
@@ -665,7 +692,9 @@ class SendController extends ChangeNotifier {
   /// the old key reaches, the very one that was lost. What waits is tried
   /// again under the new key.
   void _keyChanged() {
-    if (_trying != null && app.settings.key != _triedWith) _cancel?.cancel();
+    if (_trying == null || app.settings.key == _triedWith) return;
+    _keyStopped = true;
+    _cancel?.cancel();
   }
 
   /// Ends every send of [group] that is not over.
@@ -837,12 +866,16 @@ class SendController extends ChangeNotifier {
   /// or for a device that is away.
   DeviceView _rowOf(_Send send, _Send? front) {
     final name = send.target.name;
+    final id = send.target.id;
+    // Found with version 1 by the last search: it is never reached.
+    final outdated = _devices.any((d) => d.peer.id == id && d.outdated);
     if (send.ended) {
       return DeviceView(
         name: name,
         stage: send.ok ? DeviceStage.sent : DeviceStage.failed,
         line: _Group.brief(send),
         result: send.result,
+        outdated: outdated,
       );
     }
     if (send == front) {
@@ -851,11 +884,16 @@ class SendController extends ChangeNotifier {
         stage: DeviceStage.underWay,
         step: _stage,
         progress: _progress,
+        outdated: outdated,
       );
     }
-    final away = _away[send.target.id];
+    final away = _away[id];
     if (away == null) {
-      return DeviceView(name: name, stage: DeviceStage.waiting);
+      return DeviceView(
+        name: name,
+        stage: DeviceStage.waiting,
+        outdated: outdated,
+      );
     }
     final left = _left(send);
     final busy = away.end == SendEnd.busy;
@@ -865,6 +903,7 @@ class SendController extends ChangeNotifier {
       away: true,
       busy: busy,
       left: left,
+      outdated: outdated,
     );
   }
 
@@ -1180,12 +1219,17 @@ class SendController extends ChangeNotifier {
       found = const [];
     }
     _devices = found;
+    // An outdated device is never chosen here: nothing is sent to it.
+    final reachable = [
+      for (final device in found)
+        if (!device.outdated) device,
+    ];
     final chosen = targets;
     if (chosen.isEmpty) {
       // Who unticked every device wants none: only before the first
       // choice is one made here.
-      if (!app.settings.targetsChosen && found.length == 1) {
-        await choose(found.single);
+      if (!app.settings.targetsChosen && reachable.length == 1) {
+        await choose(reachable.single);
       }
       return;
     }
@@ -1199,7 +1243,7 @@ class SendController extends ChangeNotifier {
     for (final device in chosen) {
       final same = found.where((d) => d.peer.id == device.id).firstOrNull;
       if (same == null) {
-        final named = found.where((d) => d.peer.name == device.name);
+        final named = reachable.where((d) => d.peer.name == device.name);
         if (named.length == 1) {
           // The same device under a new id.
           moved = true;
@@ -1485,6 +1529,7 @@ class SendController extends ChangeNotifier {
     final cancel = _cancel = CancelSignal();
     _trying = send;
     _triedWith = app.settings.key;
+    _keyStopped = false;
     final pace = Pace();
     var reached = false;
     // Where this try stands, as the runner last said.
@@ -1577,6 +1622,12 @@ class SendController extends ChangeNotifier {
     }
     final madeWay = _makeWay;
     _makeWay = false;
+    // Stopped by a new key, it says so, in place of Cancel's words.
+    final stopped = _keyStopped ? SendEnd.keyChanged : SendEnd.cancelled;
+    _keyStopped = false;
+    if (stopped == SendEnd.keyChanged && result?.end == SendEnd.cancelled) {
+      result = _withEnd(result!, stopped);
+    }
     // Given up while it was tried, or the app is closing.
     if (_disposed || !_queue.contains(send)) return;
     if (result == null) {
@@ -1597,7 +1648,7 @@ class SendController extends ChangeNotifier {
     if (cancel.cancelled && !madeWay) {
       // The user stopped this try just as it found nobody: stopped is
       // stopped, the send does not go on to wait.
-      _finish(send, _resultOf(send, SendEnd.cancelled));
+      _finish(send, _resultOf(send, stopped));
       return;
     }
 
@@ -1627,6 +1678,17 @@ class SendController extends ChangeNotifier {
     }
     _changed();
   }
+
+  /// [result] as it is, but ended as [end].
+  static SendResult _withEnd(SendResult result, SendEnd end) => SendResult(
+    end: end,
+    kind: result.kind,
+    target: result.target,
+    total: result.total,
+    sent: result.sent,
+    failed: result.failed,
+    vpn: result.vpn,
+  );
 
   /// How [send] ended when it never got to its device.
   static SendResult _resultOf(_Send send, SendEnd end, {bool vpn = false}) =>

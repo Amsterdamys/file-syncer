@@ -114,6 +114,12 @@ abstract class Shell {
   /// it. Nothing on a computer, which receives all the time anyway.
   Future<void> setBackground(bool on, Strings s);
 
+  /// On a phone: keeps the screen on ([on]) while **Add a device** is
+  /// open, or lets it go to sleep again. An iPhone or iPad that locks
+  /// stops listening, and the new device would find nobody adding.
+  /// Nothing on a computer.
+  Future<void> keepAwake(bool on);
+
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
 
@@ -178,6 +184,9 @@ class ChannelShell implements Shell {
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}
+
+  @override
+  Future<void> keepAwake(bool on) async {}
 
   /// The menu bar icon's three lines, and the app menu's Settings…; the
   /// rest of the app menu stays in English.

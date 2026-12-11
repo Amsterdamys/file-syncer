@@ -102,6 +102,7 @@ class PhoneShell implements Shell {
     this.navigator, {
     bool Function()? onScreen,
     Future<bool> Function()? allowNotices,
+    this.awake,
   }) : _onScreen = onScreen ?? _resumed,
        _allowNotices = allowNotices ?? _yes,
        _inApp = InApp(navigator) {
@@ -242,6 +243,14 @@ class PhoneShell implements Shell {
 
   @override
   Future<void> setMenu(Strings s) async {}
+
+  /// Hears `true` while **Add a device** is open, and `false` once it is
+  /// not: the app keeps the screen on in one place, with what else keeps
+  /// it on.
+  final void Function(bool on)? awake;
+
+  @override
+  Future<void> keepAwake(bool on) async => awake?.call(on);
 
   /// What the phone was last told about receiving in the background.
   Map<String, Object?>? _backgroundTold;

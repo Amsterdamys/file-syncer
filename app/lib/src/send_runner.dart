@@ -26,6 +26,11 @@ enum SendEnd {
 
   /// The user of the other device stopped it while files were arriving.
   cancelledThere,
+
+  /// This device got a new key while the send was under way (Start over,
+  /// or it was added to other devices): it was stopped, as Cancel stops
+  /// it.
+  keyChanged,
 }
 
 /// How far a send of files is: [sent] of all the files' [bytes] are
@@ -85,6 +90,7 @@ class SendResult {
       SendEnd.busy => s.busy(target),
       SendEnd.connectionLost => text ? s.textNotSent : s.stopped(sent, total),
       SendEnd.cancelled => text ? s.textNotSent : s.cancelled(sent, total),
+      SendEnd.keyChanged => s.stoppedNewKey(sent, total),
       SendEnd.cancelledThere =>
         text ? s.textNotSent : s.stoppedThere(target, sent, total),
       SendEnd.done =>

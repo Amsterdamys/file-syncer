@@ -40,7 +40,10 @@ String sendHeading(SendView view, Strings s) {
     return text ? s.textSentTitle : s.filesSent;
   }
   final results = [for (final row in rows) ?row.result];
-  if (results.any((result) => result.end == SendEnd.cancelled)) {
+  if (results.any(
+    (result) =>
+        result.end == SendEnd.cancelled || result.end == SendEnd.keyChanged,
+  )) {
     return s.sendingStopped;
   }
   if (sent == 0 && results.every((result) => result.sent == 0)) {
@@ -56,6 +59,10 @@ String sendHeading(SendView view, Strings s) {
 
 /// How [row] stands, in a few words, and in what tone.
 ({String label, RowTone tone}) rowState(DeviceView row, Strings s) {
+  // Version 1 there: nothing reaches it, whatever the send does.
+  if (row.outdated && row.stage != DeviceStage.sent) {
+    return (label: s.outdatedHint, tone: RowTone.wait);
+  }
   switch (row.stage) {
     case DeviceStage.underWay:
       return switch (row.step) {

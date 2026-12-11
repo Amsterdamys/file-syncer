@@ -671,7 +671,10 @@ void main() {
       final first = joiner.join(mac.adding!.digits);
       await held.holding.future;
 
-      for (final typed in [mac.adding!.digits, otherThan([mac.adding!.digits])]) {
+      for (final typed in [
+        mac.adding!.digits,
+        otherThan([mac.adding!.digits]),
+      ]) {
         expect(await joiner.join(typed), JoinResult.failed);
       }
       expect(mac.adding!.failures, 0);

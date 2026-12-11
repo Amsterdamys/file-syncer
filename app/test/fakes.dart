@@ -127,6 +127,12 @@ class FakeShell implements Shell {
     backgrounds.add((on, s.lang));
   }
 
+  /// Each time the screen was to be kept on (`true`), or let go.
+  final keptAwake = <bool>[];
+
+  @override
+  Future<void> keepAwake(bool on) async => keptAwake.add(on);
+
   /// When set, the next Copy fails with it.
   Object? copyError;
 

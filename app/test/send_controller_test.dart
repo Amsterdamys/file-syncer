@@ -401,6 +401,87 @@ void main() {
       expect(names(send), ['MacBook Pro']);
     });
 
+    group('a device of one\'s own with version 1 (outdated)', () {
+      FoundDevice outdated(String id, String name) => FoundDevice(
+        peer: Peer(id: id, name: name),
+        address: Uri.parse('http://192.168.1.24:8765'),
+        outdated: true,
+      );
+
+      test('is listed and marked, but its tick cannot be set: neither one '
+          'by one nor with all the others', () async {
+        onWifi = [outdated('tab3', 'iPad'), device('mac1', 'MacBook Pro')];
+        final send = await build();
+        await send.search();
+        final rows = send.recipients;
+        expect(names(send), ['iPad', 'MacBook Pro']);
+        expect([for (final row in rows) row.outdated], [true, false]);
+
+        // The one device that can be sent to was chosen by itself.
+        expect(targetIds(), ['mac1']);
+        await send.toggle('tab3');
+        expect(targetIds(), ['mac1']);
+        expect(send.recipients.first.chosen, isFalse);
+        await send.toggle('mac1');
+        await send.selectAll();
+        expect(targetIds(), ['mac1']);
+      });
+
+      test('a tick from before can be removed', () async {
+        onWifi = [outdated('tab3', 'iPad'), device('mac1', 'MacBook Pro')];
+        final send = await build();
+        await app.setTargets([
+          const SavedDevice(id: 'tab3', name: 'iPad'),
+          const SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+        ]);
+        await send.search();
+        expect(send.recipients.first.chosen, isTrue);
+        // Select all leaves it as it is.
+        await send.selectAll();
+        expect(targetIds(), ['tab3', 'mac1']);
+
+        await send.toggle('tab3');
+        expect(targetIds(), ['mac1']);
+        await send.toggle('tab3');
+        expect(targetIds(), ['mac1']);
+      });
+
+      test('is never chosen by itself: not as the one device found, nor in '
+          'place of a chosen device of its name that was not found', () async {
+        onWifi = [outdated('tab3', 'iPad')];
+        final send = await build();
+        await send.search();
+        expect(send.target, isNull);
+
+        await app.setTargets([const SavedDevice(id: 'old9', name: 'iPad')]);
+        await send.search();
+        expect(targetIds(), ['old9']);
+      });
+
+      test('beside it, the one device that can be sent to is chosen as the '
+          'one device found', () async {
+        onWifi = [outdated('tab3', 'iPad'), device('mac1', 'MacBook Pro')];
+        final send = await build();
+        await send.search();
+        expect(targetIds(), ['mac1']);
+      });
+
+      test('a send to it says so on its row', () async {
+        onWifi = [outdated('tab3', 'iPad')];
+        final send = await build(waitFor: const Duration(minutes: 10));
+        await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+        await send.search();
+        finding['tab3'] = Completer<Uri?>();
+        final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+        unawaited(send.sendFiles([PickedFile(picked)]));
+        await eventually(() => send.active?.devices.isNotEmpty ?? false);
+        expect(send.active!.devices.single.outdated, isTrue);
+        finding['tab3']!.complete(null);
+        send.cancel();
+        send.cancelWaiting();
+      });
+    });
+
     test('a tick is saved at once, in row order', () async {
       onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
       final send = await build();
@@ -804,7 +885,7 @@ void main() {
       expect(awake, [true, false]);
     });
 
-    test('a new key stops the send that is under way, as Cancel does: it '
+    test('a new key stops the send that is under way, and says why: it '
         'may be going to the very device that was lost', () async {
       final send = await build();
       await app.startFirstDevice();
@@ -828,7 +909,14 @@ void main() {
         peer.hold!.complete();
         await sending;
         expect(send.running, isFalse, reason: how);
-        expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.', reason: how);
+        expect(
+          send.lastSent!.$1,
+          'Stopped: this device has a new key.',
+          reason: how,
+        );
+        final row = send.latest!.devices.single;
+        expect(row.line(en), 'Stopped', reason: how);
+        expect(row.result!.end, SendEnd.keyChanged, reason: how);
         expect(peer.uploads, isEmpty, reason: how);
       }
     });

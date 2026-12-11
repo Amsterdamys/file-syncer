@@ -58,7 +58,11 @@ class RecipientList extends StatelessWidget {
         RecipientRow(
           choice: rows[i],
           s: s,
-          onTap: () => send.toggle(rows[i].device.id),
+          // An outdated device is not ticked; one ticked from before can
+          // be unticked.
+          onTap: rows[i].outdated && !rows[i].chosen
+              ? null
+              : () => send.toggle(rows[i].device.id),
           sameName: names[rows[i].device.name]! > 1,
           desktop: desktop,
         ),
@@ -420,10 +424,11 @@ class _Spinner extends StatelessWidget {
   );
 }
 
-/// One device in the list: its name, what is wrong with it (it was not
-/// found in the last search), what tells it from another device of the
-/// same name, and a box that is ticked when it is chosen. It is one
-/// control for a screen reader, and for the keyboard (Enter and Space).
+/// One device in the list: its name, what is wrong with it (it runs
+/// version 1, or it was not found in the last search), what tells it from
+/// another device of the same name, and a box that is ticked when it is
+/// chosen. It is one control for a screen reader, and for the keyboard
+/// (Enter and Space); without [onTap] it is off, its box faded.
 class RecipientRow extends StatefulWidget {
   RecipientRow({
     required this.choice,
@@ -435,7 +440,7 @@ class RecipientRow extends StatefulWidget {
 
   final DeviceChoice choice;
   final Strings s;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Another listed device has this one's name.
   final bool sameName;
@@ -473,11 +478,16 @@ class _RecipientRowState extends State<RecipientRow> {
     final screen = MediaQuery.sizeOf(context);
     final chosen = choice.chosen;
     final tail = _tail(choice.device.id);
+    final outdated = choice.found && choice.outdated;
     final label = [
       choice.device.name,
-      if (!choice.found) s.notFoundInLastSearch,
+      if (outdated)
+        s.outdatedHint
+      else if (!choice.found)
+        s.notFoundInLastSearch,
       if (widget.sameName) s.sameNameId(tail),
     ].join(', ');
+    final off = widget.onTap == null;
     // The keyboard's ring, and not after a tap.
     final ring =
         _focused &&
@@ -486,21 +496,37 @@ class _RecipientRowState extends State<RecipientRow> {
         ? 15.0
         : (screen.width * 0.046).clamp(17.0, 20.0).toDouble();
     final iconBox = desktop ? 34.0 : 39.0;
-    final tick = Container(
-      width: desktop ? 19 : 23,
-      height: desktop ? 19 : 23,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: chosen ? p.accent : null,
-        borderRadius: BorderRadius.circular(desktop ? 5 : 7),
-        border: chosen ? null : Border.all(color: p.muted, width: 1.5),
+    final tick = Opacity(
+      // A box that cannot be ticked, as a control that is off.
+      opacity: off ? 0.42 : 1,
+      child: Container(
+        width: desktop ? 19 : 23,
+        height: desktop ? 19 : 23,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: chosen ? p.accent : null,
+          borderRadius: BorderRadius.circular(desktop ? 5 : 7),
+          border: chosen ? null : Border.all(color: p.muted, width: 1.5),
+        ),
+        child: chosen
+            ? SymbolIcon(
+                Symbol.check,
+                size: desktop ? 13 : 15,
+                color: p.onAccent,
+              )
+            : null,
       ),
-      child: chosen
-          ? SymbolIcon(Symbol.check, size: desktop ? 13 : 15, color: p.onAccent)
-          : null,
     );
     final notes = <Widget>[
-      if (!choice.found)
+      if (outdated)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            s.outdatedHint,
+            style: TextStyle(fontSize: 12, height: 1.3, color: p.warning),
+          ),
+        )
+      else if (!choice.found)
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(
@@ -545,6 +571,7 @@ class _RecipientRowState extends State<RecipientRow> {
           child: Semantics(
             button: true,
             checked: chosen,
+            enabled: off ? false : null,
             label: label,
             child: InkWell(
               onTap: widget.onTap,

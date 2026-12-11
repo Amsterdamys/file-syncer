@@ -16,10 +16,12 @@ DeviceChoice row(
   String name, {
   bool found = true,
   bool chosen = false,
+  bool outdated = false,
 }) => DeviceChoice(
   SavedDevice(id: id, name: name),
   found: found,
   chosen: chosen,
+  outdated: outdated,
 );
 
 void main() {
@@ -235,6 +237,47 @@ void main() {
       expect(await height(const Size(679, 700)), 49);
       // The list stands in a column, not as wide as the content.
       expect(await height(const Size(1100, 700), column: 500), 62);
+    });
+  });
+
+  group('an outdated device', () {
+    for (final desktop in [false, true]) {
+      testWidgets('an outdated device\'s row cannot be ticked '
+          '(${desktop ? 'computer' : 'phone'}): it says to update File '
+          'Syncer there, in place of its state', (tester) async {
+        final handle = tester.ensureSemantics();
+        send.rows = [row('tab3', 'iPad', outdated: true)];
+        await pump(tester, list(desktop: desktop));
+        expect(find.text('update File Syncer there'), findsOneWidget);
+        final inner = find
+            .descendant(
+              of: find.byType(RecipientRow),
+              matching: find.byType(Semantics),
+            )
+            .first;
+        expect(
+          tester.getSemantics(inner),
+          matchesSemantics(
+            label: 'iPad, update File Syncer there',
+            isButton: true,
+            hasCheckedState: true,
+            hasEnabledState: true,
+          ),
+        );
+        await tester.tap(find.text('iPad'));
+        await tester.pump();
+        expect(send.calls, isEmpty);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('one ticked from before can be unticked', (tester) async {
+      send.rows = [row('tab3', 'iPad', outdated: true, chosen: true)];
+      await pump(tester, list());
+      expect(find.text('update File Syncer there'), findsOneWidget);
+      await tester.tap(find.text('iPad'));
+      await tester.pump();
+      expect(send.calls, ['toggle tab3']);
     });
   });
 

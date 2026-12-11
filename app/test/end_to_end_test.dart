@@ -656,7 +656,10 @@ void main() {
         await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
 
         expect(started, isTrue);
-        expect(send.lastSent!.$1, 'Cancelled. Sent 1 of 2.');
+        expect(
+          send.lastSent!.$1,
+          'Stopped: this device has a new key. Sent 1 of 2.',
+        );
         await eventually(() => batches.isNotEmpty);
         expect(batches.single.names, ['a.txt']);
         await eventually(() => names(dest).length == 1);

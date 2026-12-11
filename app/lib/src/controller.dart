@@ -1054,6 +1054,7 @@ class AppController extends ChangeNotifier {
       stepped: _followHost,
     );
     _adding = Adding(digits: host.digits, left: _leftUntil(host.closesAt));
+    _awakeForAdding(true);
     _countdown = Timer.periodic(countdownEvery, (_) => _followHost());
     _changed();
     await _startAnnouncing();
@@ -1078,6 +1079,18 @@ class AppController extends ChangeNotifier {
     _host?.cancel();
     _host = null;
     _adding = null;
+    _awakeForAdding(false);
+  }
+
+  /// Whether the screen is kept on for **Add a device**.
+  bool _addingAwake = false;
+
+  /// Keeps the screen on while **Add a device** is open ([on]), or lets it
+  /// go, telling the shell only of a change.
+  void _awakeForAdding(bool on) {
+    if (_addingAwake == on) return;
+    _addingAwake = on;
+    unawaited(shell.keepAwake(on));
   }
 
   /// Whether **Add a device** is open now. The host is read after its
@@ -1110,6 +1123,7 @@ class AppController extends ChangeNotifier {
     if (open) return;
     _countdown?.cancel();
     _countdown = null;
+    _awakeForAdding(false);
     if (was == JoinHostState.open) {
       _changed();
       unawaited(_startAnnouncing());

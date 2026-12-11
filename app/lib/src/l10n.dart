@@ -443,6 +443,62 @@ abstract class Strings {
   String get codeSetupText;
   String get createCode;
   String get haveCode;
+  // The key that one person's devices share, and how a device gets it.
+
+  /// The first start: the two ways, and what they are about.
+  String get firstDevice;
+  String get addToMine;
+  String get circleSetupText;
+
+  /// **Add a device**: what the new device is to do, how long the digits
+  /// still work ("Open for 4:52"), and how it stands.
+  String get addDevice;
+  String get addingText;
+  String addingOpenFor(Duration left);
+  String get addingWaiting;
+  String addedName(String name);
+  String get addingTooMany;
+  String get addingExpired;
+
+  /// With [addingTooMany]: whom the wrong tries may come from.
+  String get addingStrangers;
+
+  /// **Add to my devices** on the new device: what to type, the search,
+  /// and how it ended.
+  String get joinText;
+  String get joinLooking;
+  String get joinNoMatch;
+  String get joinNobody;
+  String get joinFailed;
+
+  /// The digits were tried as often as they may be.
+  String get joinNewDigits;
+
+  /// Before a device that has a key joins other devices, when the last
+  /// search found [count] of its own.
+  String leaveWarning(int count);
+
+  /// The settings: the phone's rows, the computer's labels and short
+  /// buttons, what Start over asks first, and the note under them.
+  String get joinOther;
+  String get startOver;
+  String get startOverWarning;
+  String get yourDevices;
+  String get otherDevices;
+  String get keyLabel;
+  String get joinButton;
+  String get startOverButton;
+  String get circleNote;
+
+  /// In place of the state of one's own device that runs version 1.
+  String get outdatedHint;
+
+  /// A send that a new key on this device stopped.
+  String stoppedNewKey(int sent, int total);
+
+  /// "4:52": minutes and seconds.
+  String clock(Duration left) =>
+      '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}';
 
   // The redesign's words.
 
@@ -982,6 +1038,84 @@ class _En extends Strings {
   String get createCode => 'Create a new code';
   @override
   String get haveCode => 'I have a code';
+  @override
+  String get firstDevice => 'This is my first device';
+  @override
+  String get addToMine => 'Add to my devices';
+  @override
+  String get circleSetupText =>
+      'Your devices share a key that only they know. Start on your first '
+      'device, then add the others from it.';
+  @override
+  String get addDevice => 'Add a device';
+  @override
+  String get addingText =>
+      'On the new device, choose “Add to my devices” and type:';
+  @override
+  String addingOpenFor(Duration left) => 'Open for ${clock(left)}';
+  @override
+  String get addingWaiting => 'Waiting for the new device…';
+  @override
+  String addedName(String name) => 'Added: $name';
+  @override
+  String get addingTooMany =>
+      'Three wrong tries. Open “Add a device” again for new digits.';
+  @override
+  String get addingExpired =>
+      'Closed after five minutes. Open “Add a device” again for new digits.';
+  @override
+  String get addingStrangers =>
+      'Wrong tries can come from someone else on this Wi-Fi.';
+  @override
+  String get joinText =>
+      'Type the six digits that “Add a device” shows on one of your '
+      'devices.';
+  @override
+  String get joinLooking => 'Looking for your other device…';
+  @override
+  String get joinNoMatch =>
+      'The code didn’t match. Check the six digits on your other device.';
+  @override
+  String get joinNobody =>
+      'No device is adding right now. Open “Add a device” on one of your '
+      'devices.';
+  @override
+  String get joinFailed => 'Couldn’t add this device. Try again.';
+  @override
+  String get joinNewDigits =>
+      'These digits were tried too often. On your other device, open '
+      '“Add a device” again for new digits.';
+  @override
+  String leaveWarning(int count) =>
+      'This device will leave its $count '
+      '${count == 1 ? 'device' : 'devices'} and join the new ones.';
+  @override
+  String get joinOther => 'Join other devices';
+  @override
+  String get startOver => 'Start over with a new key';
+  @override
+  String get startOverWarning =>
+      'Every other device will have to be added again.';
+  @override
+  String get yourDevices => 'Your devices';
+  @override
+  String get otherDevices => 'Other devices';
+  @override
+  String get keyLabel => 'Key';
+  @override
+  String get joinButton => 'Join';
+  @override
+  String get startOverButton => 'Start over';
+  @override
+  String get circleNote =>
+      'Only devices that share the key see each other. What they send is '
+      'encrypted.';
+  @override
+  String get outdatedHint => 'update File Syncer there';
+  @override
+  String stoppedNewKey(int sent, int total) => sent == 0
+      ? 'Stopped: this device has a new key.'
+      : 'Stopped: this device has a new key. Sent $sent of $total.';
 
   @override
   String get noDevicesHelp =>
@@ -1579,6 +1713,93 @@ class _Ru extends Strings {
   String get createCode => 'Создать новый код';
   @override
   String get haveCode => 'У меня есть код';
+  @override
+  String get firstDevice => 'Это моё первое устройство';
+  @override
+  String get addToMine => 'Добавить к моим устройствам';
+  @override
+  String get circleSetupText =>
+      'У ваших устройств общий ключ, который знают только они. Начните с '
+      'первого устройства, затем добавьте с него остальные.';
+  @override
+  String get addDevice => 'Добавить устройство';
+  @override
+  String get addingText =>
+      'На новом устройстве выберите «Добавить к моим устройствам» и '
+      'введите:';
+  @override
+  String addingOpenFor(Duration left) => 'Открыто ещё ${clock(left)}';
+  @override
+  String get addingWaiting => 'Ждём новое устройство…';
+  @override
+  String addedName(String name) => 'Добавлено: $name';
+  @override
+  String get addingTooMany =>
+      'Три неверные попытки. Откройте «Добавить устройство» снова, чтобы '
+      'получить новые цифры.';
+  @override
+  String get addingExpired =>
+      'Закрыто через пять минут. Откройте «Добавить устройство» снова, '
+      'чтобы получить новые цифры.';
+  @override
+  String get addingStrangers =>
+      'Неверные попытки могут быть и от кого-то другого в этой сети Wi-Fi.';
+  @override
+  String get joinText =>
+      'Введите шесть цифр, которые показывает «Добавить устройство» на '
+      'одном из ваших устройств.';
+  @override
+  String get joinLooking => 'Ищем ваше другое устройство…';
+  @override
+  String get joinNoMatch =>
+      'Код не подошёл. Проверьте шесть цифр на другом устройстве.';
+  @override
+  String get joinNobody =>
+      'Сейчас ни одно устройство не добавляет. Откройте «Добавить '
+      'устройство» на одном из ваших устройств.';
+  @override
+  String get joinFailed =>
+      'Не удалось добавить это устройство. Попробуйте ещё раз.';
+  @override
+  String get joinNewDigits =>
+      'Эти цифры пробовали слишком много раз. Откройте «Добавить '
+      'устройство» на другом устройстве снова, чтобы получить новые цифры.';
+  @override
+  String leaveWarning(int count) {
+    final one = count % 10 == 1 && count % 100 != 11;
+    return 'Это устройство отключится от $count '
+        '${one ? 'вашего устройства' : 'ваших устройств'} и подключится к '
+        'новым.';
+  }
+
+  @override
+  String get joinOther => 'Присоединиться к другим устройствам';
+  @override
+  String get startOver => 'Начать заново с новым ключом';
+  @override
+  String get startOverWarning =>
+      'Все остальные устройства придётся добавить заново.';
+  @override
+  String get yourDevices => 'Ваши устройства';
+  @override
+  String get otherDevices => 'Другие устройства';
+  @override
+  String get keyLabel => 'Ключ';
+  @override
+  String get joinButton => 'Присоединиться';
+  @override
+  String get startOverButton => 'Начать заново';
+  @override
+  String get circleNote =>
+      'Друг друга видят только устройства с общим ключом. Всё, что они '
+      'отправляют, зашифровано.';
+  @override
+  String get outdatedHint => 'обновите там File Syncer';
+  @override
+  String stoppedNewKey(int sent, int total) => sent == 0
+      ? 'Остановлено: у этого устройства новый ключ.'
+      : 'Остановлено: у этого устройства новый ключ. Отправлено $sent из '
+            '$total.';
 
   @override
   String get noDevicesHelp =>
@@ -2178,6 +2399,94 @@ class _Sr extends Strings {
   String get createCode => 'Napravi novi kod';
   @override
   String get haveCode => 'Imam kod';
+  @override
+  String get firstDevice => 'Ovo je moj prvi uređaj';
+  @override
+  String get addToMine => 'Dodaj mojim uređajima';
+  @override
+  String get circleSetupText =>
+      'Vaši uređaji dele ključ koji znaju samo oni. Počnite na prvom '
+      'uređaju, pa sa njega dodajte ostale.';
+  @override
+  String get addDevice => 'Dodaj uređaj';
+  @override
+  String get addingText =>
+      'Na novom uređaju izaberite „Dodaj mojim uređajima“ i unesite:';
+  @override
+  String addingOpenFor(Duration left) => 'Otvoreno još ${clock(left)}';
+  @override
+  String get addingWaiting => 'Čeka se novi uređaj…';
+  @override
+  String addedName(String name) => 'Dodato: $name';
+  @override
+  String get addingTooMany =>
+      'Tri pogrešna pokušaja. Ponovo otvorite „Dodaj uređaj“ za nove cifre.';
+  @override
+  String get addingExpired =>
+      'Zatvoreno posle pet minuta. Ponovo otvorite „Dodaj uređaj“ za nove '
+      'cifre.';
+  @override
+  String get addingStrangers =>
+      'Pogrešni pokušaji mogu doći i od nekog drugog na ovoj Wi-Fi mreži.';
+  @override
+  String get joinText =>
+      'Unesite šest cifara koje „Dodaj uređaj“ prikazuje na jednom od vaših '
+      'uređaja.';
+  @override
+  String get joinLooking => 'Traži se vaš drugi uređaj…';
+  @override
+  String get joinNoMatch =>
+      'Kod se ne poklapa. Proverite šest cifara na drugom uređaju.';
+  @override
+  String get joinNobody =>
+      'Nijedan uređaj trenutno ne dodaje. Otvorite „Dodaj uređaj“ na '
+      'jednom od vaših uređaja.';
+  @override
+  String get joinFailed =>
+      'Dodavanje ovog uređaja nije uspelo. Pokušajte ponovo.';
+  @override
+  String get joinNewDigits =>
+      'Ove cifre su isprobane previše puta. Na drugom uređaju ponovo '
+      'otvorite „Dodaj uređaj“ za nove cifre.';
+  @override
+  String leaveWarning(int count) {
+    final ones = count % 10;
+    final tens = count % 100;
+    final mine = ones == 1 && tens != 11
+        ? 'svoj $count uređaj'
+        : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)
+        ? 'svoja $count uređaja'
+        : 'svojih $count uređaja';
+    return 'Ovaj uređaj će napustiti $mine i pridružiti se novima.';
+  }
+
+  @override
+  String get joinOther => 'Pridruži se drugim uređajima';
+  @override
+  String get startOver => 'Počni ispočetka sa novim ključem';
+  @override
+  String get startOverWarning =>
+      'Sve ostale uređaje moraćete ponovo da dodate.';
+  @override
+  String get yourDevices => 'Vaši uređaji';
+  @override
+  String get otherDevices => 'Drugi uređaji';
+  @override
+  String get keyLabel => 'Ključ';
+  @override
+  String get joinButton => 'Pridruži se';
+  @override
+  String get startOverButton => 'Počni ispočetka';
+  @override
+  String get circleNote =>
+      'Jedan drugog vide samo uređaji sa zajedničkim ključem. Sve što '
+      'šalju je šifrovano.';
+  @override
+  String get outdatedHint => 'ažurirajte tamo File Syncer';
+  @override
+  String stoppedNewKey(int sent, int total) => sent == 0
+      ? 'Zaustavljeno: ovaj uređaj ima novi ključ.'
+      : 'Zaustavljeno: ovaj uređaj ima novi ključ. Poslato $sent od $total.';
 
   @override
   String get noDevicesHelp =>

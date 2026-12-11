@@ -238,4 +238,7 @@ class WindowShell implements Shell {
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}
+
+  @override
+  Future<void> keepAwake(bool on) async {}
 }

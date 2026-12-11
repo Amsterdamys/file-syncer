@@ -1268,6 +1268,29 @@ void main() {
     );
   });
 
+  test('a device that runs version 1 says to update File Syncer there, in '
+      'place of its state', () {
+    for (final view in [
+      const DeviceView(
+        name: 'iPad',
+        stage: DeviceStage.waiting,
+        away: true,
+        outdated: true,
+      ),
+      const DeviceView(
+        name: 'iPad',
+        stage: DeviceStage.underWay,
+        step: SendStage.looking,
+        outdated: true,
+      ),
+    ]) {
+      expect(rowState(view, en), (
+        label: 'update File Syncer there',
+        tone: RowTone.wait,
+      ));
+    }
+  });
+
   test('every row state has its tone', () {
     final cases = <(DeviceView, RowTone)>[
       (sending('a'), RowTone.live),

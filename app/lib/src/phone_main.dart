@@ -35,6 +35,7 @@ class _Awake {
   bool _sending = false;
   bool _receiving = false;
   bool _preparing = false;
+  bool _adding = false;
 
   void sending(bool on) => _apply(() => _sending = on);
 
@@ -44,10 +45,14 @@ class _Awake {
   /// or that is over.
   void preparing(bool on) => _apply(() => _preparing = on);
 
+  /// **Add a device** is open, or that is over: the device keeps
+  /// listening for the new one.
+  void adding(bool on) => _apply(() => _adding = on);
+
   void _apply(void Function() change) {
     change();
     // The screen lock is the system's to sort out if this fails.
-    final on = _sending || _receiving || _preparing;
+    final on = _sending || _receiving || _preparing || _adding;
     WakelockPlus.toggle(enable: on).catchError((Object _) {});
     phoneChannel
         .invokeMethod<void>('hold', {'on': on})
@@ -60,8 +65,10 @@ Future<void> phoneMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
   final navigator = GlobalKey<NavigatorState>();
+  final awake = _Awake();
   final shell = PhoneShell(
     navigator,
+    awake: awake.adding,
     allowNotices: () async {
       try {
         return (await Permission.notification.request()).isGranted;
@@ -74,6 +81,7 @@ Future<void> phoneMain() async {
   await _run(
     navigator: navigator,
     shell: shell,
+    awake: awake,
     store: SettingsStore(
       File('${support.path}/settings.json'),
       defaultFolder: kPhoneFolder,
@@ -96,7 +104,7 @@ Future<void> iosMain() async {
   final model = await iosModel();
   final navigator = GlobalKey<NavigatorState>();
   final awake = _Awake();
-  final shell = IosShell(navigator, busy: awake.preparing);
+  final shell = IosShell(navigator, busy: awake.preparing, awake: awake.adding);
   await _run(
     navigator: navigator,
     shell: shell,

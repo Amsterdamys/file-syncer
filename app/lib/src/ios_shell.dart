@@ -34,7 +34,8 @@ Future<String> iosModel() async {
 /// send come from two places, the photo library and the Files app, and
 /// are handed over as copies.
 class IosShell implements Shell {
-  IosShell(this.navigator, {this.busy}) : _inApp = InApp(navigator) {
+  IosShell(this.navigator, {this.busy, this.awake})
+    : _inApp = InApp(navigator) {
     phoneChannel.setMethodCallHandler((call) async {
       // The picked photos are being copied out of the library.
       if (call.method == 'preparing') _showPreparing();
@@ -45,6 +46,11 @@ class IosShell implements Shell {
   /// and `false` when that is over: a long video takes longer than the
   /// screen stays on by itself, and a device that locks stops the app.
   final void Function(bool on)? busy;
+
+  /// Hears `true` while **Add a device** is open, and `false` once it is
+  /// not: a device that locks stops listening, and the new device would
+  /// find nobody adding.
+  final void Function(bool on)? awake;
 
   /// The app's navigator, to put sheets on whatever screen is showing.
   final GlobalKey<NavigatorState> navigator;
@@ -287,6 +293,9 @@ class IosShell implements Shell {
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}
+
+  @override
+  Future<void> keepAwake(bool on) async => awake?.call(on);
 }
 
 /// One place the files can come from, as a row on the source page: a tinted
