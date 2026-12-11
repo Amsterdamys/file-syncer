@@ -25,6 +25,100 @@ Widget on({required bool phone, required Widget child, double? width}) =>
 
 void main() {
   group('on the phone', () {
+    // The design's `settings.css`: `.aux-section h2`, `.aux-box`,
+    // `.aux-row`, `.aux-radio`, `.aux-switch`, `.aux-section>p`.
+    testWidgets('the look is the design\'s: sizes, symbols, colours', (
+      tester,
+    ) async {
+      final p = Palette.mobileLight;
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: Column(
+            children: [
+              const SectionTitle('Receiving'),
+              SettingsGroup(
+                children: [
+                  SettingRow(
+                    label: 'Device name',
+                    value: 'Pixel 8',
+                    symbol: Symbol.edit,
+                    onTap: () {},
+                  ),
+                  ChoiceRow(
+                    label: 'Ask me first',
+                    selected: true,
+                    onTap: () {},
+                  ),
+                  ChoiceRow(label: 'Save', selected: false, onTap: () {}),
+                  SwitchRow(label: 'Switch', value: true, onChanged: (_) {}),
+                ],
+              ),
+              const Note('A note'),
+            ],
+          ),
+        ),
+      );
+      final title = tester.widget<Text>(find.text('Receiving')).style!;
+      expect(title.fontSize, 15);
+      expect(title.fontWeight, FontWeight.w600);
+      expect(tester.widget<Text>(find.text('Device name')).style!.fontSize, 12);
+      expect(
+        tester.widget<Text>(find.text('Device name')).style!.color,
+        p.muted,
+      );
+      final value = tester.widget<Text>(find.text('Pixel 8')).style!;
+      expect(value.fontSize, 15);
+      expect(value.fontWeight, FontWeight.w600);
+      expect(
+        tester.widget<Text>(find.text('Ask me first')).style!.fontSize,
+        15,
+      );
+      expect(tester.widget<Text>(find.text('A note')).style!.fontSize, 14);
+      // The sign at the row's end: 16, in the accent.
+      final sign = tester.widget<SymbolIcon>(
+        find.descendant(
+          of: find.byType(SettingRow),
+          matching: find.byType(SymbolIcon),
+        ),
+      );
+      expect(sign.size, 16);
+      expect(sign.color, p.accent);
+      // The chosen radio is an accent disc of 18 with a check on it.
+      final radio = find.descendant(
+        of: find.widgetWithText(ChoiceRow, 'Ask me first'),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.constraints?.maxWidth == 18,
+        ),
+      );
+      expect(radio, findsOneWidget);
+      expect(tester.getSize(radio), const Size(18, 18));
+      final check = tester.widget<SymbolIcon>(
+        find.descendant(
+          of: find.widgetWithText(ChoiceRow, 'Ask me first'),
+          matching: find.byType(SymbolIcon),
+        ),
+      );
+      expect(check.symbol, Symbol.check);
+      expect(check.size, 13);
+      expect(check.color, p.onAccent);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ChoiceRow, 'Save'),
+          matching: find.byType(SymbolIcon),
+        ),
+        findsNothing,
+      );
+      // The switch: 38 × 22.
+      final toggle = find.descendant(
+        of: find.byType(SwitchRow),
+        matching: find.byWidgetPredicate(
+          (w) => w is AnimatedContainer && w.constraints?.maxWidth == 38,
+        ),
+      );
+      expect(tester.getSize(toggle), const Size(38, 22));
+    });
+
     testWidgets('a row shows what it is and what it holds, and opens', (
       tester,
     ) async {
@@ -56,7 +150,7 @@ void main() {
       expect(find.text('Pixel 8'), findsOneWidget);
       expect(find.text('483 920'), findsOneWidget);
       final first = find.byType(SettingRow).first;
-      expect(tester.getSize(first).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(first).height, greaterThanOrEqualTo(51));
       expect(
         tester.getSemantics(first),
         matchesSemantics(
@@ -99,7 +193,7 @@ void main() {
         ),
       );
       final rows = find.byType(ChoiceRow);
-      expect(tester.getSize(rows.first).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(rows.first).height, greaterThanOrEqualTo(51));
       expect(
         tester.getSemantics(rows.first),
         matchesSemantics(
@@ -136,10 +230,14 @@ void main() {
       await tester.pumpWidget(
         on(
           phone: true,
-          child: SwitchRow(
-            label: 'Receive when closed',
-            value: true,
-            onChanged: values.add,
+          child: SettingsGroup(
+            children: [
+              SwitchRow(
+                label: 'Receive when closed',
+                value: true,
+                onChanged: values.add,
+              ),
+            ],
           ),
         ),
       );
@@ -156,7 +254,7 @@ void main() {
       );
       expect(
         tester.getSize(find.byType(SwitchRow)).height,
-        greaterThanOrEqualTo(48),
+        greaterThanOrEqualTo(51),
       );
       await tester.tap(find.text('Receive when closed'));
       expect(values, [false]);
@@ -190,10 +288,14 @@ void main() {
                   ),
                 ],
               ),
-              SwitchRow(
-                label: 'Принимать, когда приложение закрыто',
-                value: false,
-                onChanged: (_) {},
+              SettingsGroup(
+                children: [
+                  SwitchRow(
+                    label: 'Принимать, когда приложение закрыто',
+                    value: false,
+                    onChanged: (_) {},
+                  ),
+                ],
               ),
               const Note(
                 'Телефон принимает файлы, только пока File Syncer открыт.',
@@ -207,15 +309,21 @@ void main() {
   });
 
   group('on a computer', () {
-    testWidgets('a group has its name in capitals above its rows', (
-      tester,
-    ) async {
+    void windowOf(WidgetTester tester, double width) {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a group\'s title stands above its card, not in capitals; '
+        'the rows are 57 high with a line between them', (tester) async {
+      windowOf(tester, 600);
       await tester.pumpWidget(
         on(
           phone: false,
           width: 414,
           child: const DeskGroup(
-            title: 'This Mac',
+            title: 'Updates',
             children: [
               DeskRow(label: 'Device name', child: Text('MacBook Pro')),
               DeskRow(label: 'Your code', child: Text('483 920')),
@@ -223,15 +331,218 @@ void main() {
           ),
         ),
       );
-      expect(find.text('THIS MAC'), findsOneWidget);
+      expect(find.text('Updates'), findsOneWidget);
+      expect(find.text('UPDATES'), findsNothing);
+      final title = tester.widget<Text>(find.text('Updates'));
+      // `.dp-page h3`: 15, 640 (the nearest weight is 600), 10 above the card.
+      expect(title.style!.fontSize, 15);
+      expect(title.style!.fontWeight, FontWeight.w600);
+      final card = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(DeskGroup),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        tester.getRect(find.text('Updates')).bottom,
+        lessThanOrEqualTo(card.top - 10),
+      );
       final label = tester.getRect(find.text('Device name'));
       final value = tester.getRect(find.text('MacBook Pro'));
       expect(value.left, greaterThan(label.right));
-      expect(tester.getSize(find.byType(DeskRow).first).height, 39);
-      // Every row ends at the same place: the group's inner right edge.
+      expect(tester.getSize(find.byType(DeskRow).first).height, 57);
+      // Every row ends at the same place: the card's inner right edge.
       final inner = tester.getRect(find.byType(DeskRow).first).right;
       expect(value.right, inner);
       expect(tester.getRect(find.text('483 920')).right, inner);
+      final dividers = tester.widgetList<Divider>(find.byType(Divider));
+      expect(dividers, hasLength(1));
+      expect(dividers.single.color, Palette.desktopLight.line);
+    });
+
+    testWidgets('a group without a title has no heading above its card', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: const DeskGroup(
+            children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+          ),
+        ),
+      );
+      final group = tester.getRect(find.byType(DeskGroup));
+      final card = tester.getRect(find.byType(DecoratedBox).first);
+      expect(card.top, group.top);
+    });
+
+    testWidgets('the card is the surface with a 13 radius and a 1 px line, '
+        'and 16 of room on its sides, 19 from 760 of the window', (
+      tester,
+    ) async {
+      final p = Palette.desktopLight;
+      for (final (width, inset) in [(600.0, 16.0), (760.0, 19.0)]) {
+        windowOf(tester, width);
+        await tester.pumpWidget(
+          on(
+            phone: false,
+            width: 400,
+            child: const DeskGroup(
+              children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(DeskGroup),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final decoration = box.decoration as BoxDecoration;
+        expect(decoration.color, p.surface, reason: '$width');
+        expect(decoration.borderRadius, BorderRadius.circular(13));
+        expect(decoration.border, Border.all(color: p.line));
+        expect(
+          tester.getRect(find.text('Device name')).left -
+              tester.getRect(find.byType(DeskGroup)).left,
+          inset + 1,
+          reason: '$width',
+        );
+      }
+    });
+
+    testWidgets('a row names what it holds in 14 words, weight 600', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: const DeskGroup(
+            children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+          ),
+        ),
+      );
+      final label = tester.widget<Text>(find.text('Device name'));
+      expect(label.style!.fontSize, 14);
+      expect(label.style!.fontWeight, FontWeight.w600);
+    });
+
+    testWidgets('an info row has its name small and its value 14 under it, '
+        'the button at the end, 73 high', (tester) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            children: [
+              DeskInfoRow(
+                label: 'Device name',
+                value: 'MacBook Pro',
+                action: AppButton(label: 'Change', onPressed: () {}),
+              ),
+            ],
+          ),
+        ),
+      );
+      final label = tester.getRect(find.text('Device name'));
+      final value = tester.getRect(find.text('MacBook Pro'));
+      final button = tester.getRect(find.widgetWithText(AppButton, 'Change'));
+      expect(tester.widget<Text>(find.text('Device name')).style!.fontSize, 12);
+      expect(tester.widget<Text>(find.text('MacBook Pro')).style!.fontSize, 14);
+      expect(value.top, greaterThanOrEqualTo(label.bottom));
+      expect(value.left, label.left);
+      expect(button.left, greaterThan(value.right));
+      expect(button.right, tester.getRect(find.byType(DeskInfoRow)).right);
+      expect(tester.getSize(find.byType(DeskInfoRow)).height, 73);
+    });
+
+    testWidgets('a long name in an info row wraps and keeps its button', (
+      tester,
+    ) async {
+      windowOf(tester, 420);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 360,
+          child: DeskGroup(
+            children: [
+              DeskInfoRow(
+                label: 'Имя устройства',
+                value: 'W' * 30,
+                action: AppButton(label: 'Изменить', onPressed: () {}),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final row = tester.getRect(find.byType(DeskInfoRow));
+      expect(tester.getRect(find.text('W' * 30)).right, lessThan(row.right));
+      expect(
+        tester.getRect(find.widgetWithText(AppButton, 'Изменить')).right,
+        row.right,
+      );
+    });
+
+    testWidgets('a select is at most 58 % of its row, at the row\'s end', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 500,
+          child: DeskGroup(
+            children: [
+              DeskSelect<bool>(
+                label: 'When files arrive',
+                value: false,
+                options: {false: 'Save automatically ' * 6, true: 'Ask'},
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final row = tester.getRect(find.byType(DeskRow));
+      final select = tester.getRect(find.byType(PopupMenuButton<bool>));
+      expect(select.width, lessThanOrEqualTo(row.width * 0.58 + 0.01));
+      expect(select.width, greaterThan(row.width * 0.5));
+      expect(select.right, row.right);
+      // The select is a framed box of its own, 32 high at least.
+      expect(select.height, greaterThanOrEqualTo(32));
+    });
+
+    testWidgets('a switch is 34 by 21 and its row is 57 high', (tester) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            children: [
+              DeskSwitch(
+                label: 'Start at login',
+                value: true,
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(DeskSwitch)).height, 57);
+      final toggle = tester.getSize(find.byType(HotFrame));
+      expect(toggle, const Size(34, 21));
     });
 
     testWidgets('a select and a switch end at the same right edge as a '
@@ -359,20 +670,39 @@ void main() {
         allOf(contains('When files arrive'), contains('Save automatically')),
       );
       HotFrame frame() => tester.widget<HotFrame>(find.byType(HotFrame));
-      expect(frame().hovered, isFalse);
+      Color edge() =>
+          ((tester
+                      .widget<Container>(
+                        find
+                            .descendant(
+                              of: find.byType(PopupMenuButton<bool>),
+                              matching: find.byType(Container),
+                            )
+                            .first,
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .border!
+              .top
+              .color);
+      final p = Palette.desktopLight;
+      // The box fits its frame: the ring stands 2 off a radius of 6.
+      expect(frame().radius, 6);
+      expect(edge(), p.line);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
       await mouse.moveTo(tester.getCenter(find.text('Save automatically')));
       await tester.pump();
-      expect(frame().hovered, isTrue);
+      // Under the pointer the box's own line darkens: a change to see.
+      expect(edge(), p.muted);
       // However long the pointer rests there, the row's name is not shown
       // a second time.
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('When files arrive'), findsOneWidget);
       await mouse.moveTo(tester.getCenter(find.text('When files arrive')));
       await tester.pump();
-      expect(frame().hovered, isFalse);
+      expect(edge(), p.line);
       handle.dispose();
     });
 

@@ -50,12 +50,6 @@ void main() {
       expect(s.files(1), '1 file');
       expect(s.files(3), '3 files');
     });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'today at 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 Nov at 09:05');
-      expect(s.when(DateTime(2026, 1, 3, 23, 59), now), '3 Jan at 23:59');
-    });
     test('phrases', () {
       expect(
         s.ask('Phone', 3, 4200000),
@@ -65,14 +59,8 @@ void main() {
       expect(s.receivedTitle('S', 3), '3 files received from S');
       expect(s.textTitle('S'), 'Text from S');
       expect(s.textSavedTitle('S'), 'Text from S saved');
-      expect(s.lastReceivedFiles('S', 3), '3 files from S');
-      expect(s.lastReceivedText('S'), 'text from S');
       expect(s.ready, 'Ready to send and receive.');
-      expect(
-        s.readyLast('3 files from S', 'today at 14:09'),
-        'Last received: 3 files from S, today at 14:09.',
-      );
-      expect(s.noDevicesHelp, contains('check their codes match'));
+      expect(s.noDevicesHelp, contains('same Wi-Fi and code'));
       expect(s.sent(3, 'Mac'), 'Sent 3 to Mac.');
       expect(s.sentFailed(3, 1), 'Sent 3 files. 1 file could not be sent.');
       expect(s.stopped(3, 5), 'Sent 3 of 5. The connection was lost.');
@@ -100,11 +88,6 @@ void main() {
       expect(s.files(22), '22 файла');
       expect(s.files(100), '100 файлов');
       expect(s.files(112), '112 файлов');
-    });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'сегодня в 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26 ноя в 09:05');
     });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac хочет отправить 3 файла (4,2 МБ)');
@@ -137,11 +120,6 @@ void main() {
       expect(s.files(22), '22 fajla');
       expect(s.files(100), '100 fajlova');
     });
-    test('when', () {
-      final now = DateTime(2026, 11, 29, 15);
-      expect(s.when(DateTime(2026, 11, 29, 14, 9), now), 'danas u 14:09');
-      expect(s.when(DateTime(2026, 11, 26, 9, 5), now), '26. nov u 09:05');
-    });
     test('phrases', () {
       expect(s.ask('Mac', 3, 4200000), 'Mac želi da pošalje 3 fajla (4,2 MB)');
       expect(s.receivedTitle('Mac', 1), 'Primljen fajl od Mac');
@@ -156,6 +134,16 @@ void main() {
     });
   });
 
+  test('the files a question does not list by name are counted under the '
+      'list', () {
+    expect(en.moreFiles(2), 'and 2 more');
+    expect(en.moreFiles(1), 'and 1 more');
+    expect(ru.moreFiles(2), 'и ещё 2');
+    expect(ru.moreFiles(21), 'и ещё 21');
+    expect(sr.moreFiles(2), 'i još 2');
+    expect(stringsOf(Lang.ru, windows: true).moreFiles(5), 'и ещё 5');
+  });
+
   group('sending to several devices', () {
     test('several names in a sentence, in each language', () {
       expect(en.names(['A']), 'A');
@@ -168,26 +156,41 @@ void main() {
       expect(en.names(const []), '');
     });
 
-    test('on the card: the names with commas, and how many more when '
-        'not all of them fit', () {
-      expect(en.listed(['A', 'B', 'C'], 0), 'A, B, C');
-      expect(ru.listed(['A', 'B'], 3), 'A, B + 3');
-      expect(sr.listed(['A'], 1), 'A + 1');
-    });
-
-    test('above such a send: how many devices, in the right form', () {
-      expect(en.toDevices(3), 'To 3 devices');
-      expect(ru.toDevices(2), 'На 2 устройства');
-      expect(ru.toDevices(5), 'На 5 устройств');
-      expect(ru.toDevices(21), 'На 21 устройство');
-      expect(sr.toDevices(3), 'Na 3 uređaja');
-      expect(sr.toDevices(5), 'Na 5 uređaja');
-      expect(en.goingTo('Pixel 8'), 'Going to Pixel 8 now');
+    test('the sending page words, with the time left capitalised', () {
+      const left = Duration(minutes: 10);
+      expect(
+        en.waitHelp('iPad', left),
+        'Open File Syncer on iPad. Sending resumes when it answers. About 10 min left.',
+      );
+      expect(
+        en.busyHelp('iPad', left),
+        'Sending resumes when iPad finishes its current transfer. About 10 min left.',
+      );
+      expect(en.deliveredCount(1, 3), '1/3 delivered');
+      expect(en.confirmedLabel, 'Confirmed files');
+      expect(en.countOf(1, 3), '1 of 3');
+      expect(ru.countOf(1, 3), '1 из 3');
+      expect(ru.confirmedLabel, 'Подтверждённые файлы');
+      expect(
+        en.expiredHelp,
+        'Open File Syncer on the device and start a new send.',
+      );
+      expect(ru.filesFor('iPad'), 'Файлы для iPad');
+      expect(sr.countOf(1, 3), '1 od 3');
+      expect(
+        en.meter(
+          done: 21200000,
+          total: 50200000,
+          speed: 4200000,
+          left: const Duration(minutes: 1),
+        ),
+        '21.2 MB of 50.2 MB · 4.2 MB/s · about 1 min left',
+      );
+      expect(en.meter(done: 0, total: 50200000), '0.0 MB of 50.2 MB');
     });
 
     test('how it went: who has it, who was not found, for whom it was '
         'stopped', () {
-      expect(en.sentToNames('Pixel 8 and iPad'), 'Sent to Pixel 8 and iPad.');
       expect(en.werentFound(['iPad']), 'iPad wasn’t found.');
       expect(en.werentFound(['iPad', 'PC']), 'iPad and PC weren’t found.');
       expect(ru.werentFound(['iPad', 'PC']), 'Не удалось найти iPad и PC.');
@@ -221,24 +224,25 @@ void main() {
       expect(en.deviceLooking, 'Looking for it…');
       expect(ru.deviceLooking, 'Ищем…');
       expect(sr.deviceLooking, 'Tražim…');
-      expect(en.deviceAsked, 'Waiting for an answer…');
-      expect(ru.deviceAsked, 'Ждём ответа…');
-      expect(sr.deviceAsked, 'Čeka se odgovor…');
-      const left = Duration(minutes: 9);
-      expect(en.deviceWaitedFor(left), 'Waiting · ${en.timeLeft(left)}');
-      expect(en.deviceBusy(left), 'Busy · ${en.timeLeft(left)}');
       expect(en.briefPart(2, 3), '2 of 3 sent');
       expect(ru.briefPart(2, 3), 'Отправлено 2 из 3');
       expect(sr.briefPart(2, 3), 'Poslato 2 od 3');
       // A device that got only some of the files, with why.
-      expect(
-        en.partThen(2, 3, en.briefLost),
-        '2 of 3 sent. The connection was lost.',
-      );
+      expect(en.partThen(2, 3, en.briefLost), 'Connection lost · 2 of 3 sent');
       expect(
         ru.partThen(2, 3, ru.briefLost),
-        'Отправлено 2 из 3. Связь прервалась.',
+        'Связь прервалась · Отправлено 2 из 3',
       );
+      expect(
+        sr.partThen(2, 3, sr.briefLost),
+        'Veza je prekinuta · Poslato 2 od 3',
+      );
+      expect(ru.deviceSent, 'Доставлено');
+      expect(sr.deviceSent, 'Isporučeno');
+      expect(ru.deviceWaits, 'В очереди');
+      expect(sr.deviceWaits, 'Na redu');
+      expect(en.deviceSent, 'Delivered');
+      expect(en.deviceWaits, 'Up next');
     });
 
     test('a sentence that does not name its device gets the name in '
@@ -288,7 +292,12 @@ void main() {
     test('in English', () {
       expect(en.version('1.2.0'), 'Version 1.2.0');
       expect(en.updates, 'Updates');
-      expect(en.updateToLatest, 'Update to the latest');
+      expect(en.updateToLatest, 'Check for updates');
+      expect(en.preferences, 'Preferences');
+      expect(ru.preferences, 'Параметры');
+      expect(sr.preferences, 'Opcije');
+      expect(ru.updateToLatest, 'Проверить обновления');
+      expect(sr.updateToLatest, 'Proveri ažuriranja');
       expect(en.checkingForUpdate, 'Checking…');
       expect(en.upToDate, 'You have the latest version');
       expect(en.cantCheckUpdate, 'Can’t check right now');
@@ -402,9 +411,7 @@ void main() {
       );
       expect(s.changeCodeHelpDesktop, endsWith('no longer see this PC.'));
       expect(s.codeCreatedTextDesktop, endsWith('under This PC.'));
-      expect(s.askDetail('Pixel 8'), 'Pixel 8 wants to send files to this PC.');
-      expect(s.keepsRunning, 'Closing the window keeps the app running');
-      expect(s.quit, 'Quit');
+      expect(s.quitApp, 'Quit File Syncer');
     });
 
     test('in Russian and Serbian too', () {
@@ -414,13 +421,41 @@ void main() {
       expect(r.showThemInFinder, 'Показывать в Проводнике');
       expect(r.justNotify, 'Ничего не делать');
       expect(r.codeCreatedTextDesktop, endsWith('«Этот компьютер».'));
-      expect(r.quit, 'Выйти');
+      expect(r.quitApp, 'Выйти из File Syncer');
       final z = stringsOf(Lang.sr, windows: true);
       expect(z.thisComputer, 'Ovaj računar');
       expect(z.showInFinder, 'Prikaži u Exploreru');
       expect(z.justNotify, 'Ne radi ništa');
       expect(z.codeCreatedTextDesktop, endsWith('„Ovaj računar“.'));
-      expect(z.quit, 'Izađi');
+      expect(z.quitApp, 'Zatvori File Syncer');
+    });
+
+    test('the receiving folder and what closing the window does', () {
+      for (final windows in [false, true]) {
+        final en = stringsOf(Lang.en, windows: windows);
+        final ru = stringsOf(Lang.ru, windows: windows);
+        final sr = stringsOf(Lang.sr, windows: windows);
+        expect(en.versionLabel, 'Version');
+        expect(ru.versionLabel, 'Версия');
+        expect(sr.versionLabel, 'Verzija');
+        expect(en.receivingFolder, 'Receiving folder');
+        expect(ru.receivingFolder, 'Папка для полученных файлов');
+        expect(sr.receivingFolder, 'Prijemna fascikla');
+        expect(
+          en.quitNote,
+          'Closing the window minimizes File Syncer. Quit to stop receiving.',
+        );
+        expect(
+          ru.quitNote,
+          'Закрытие окна сворачивает File Syncer. '
+          'Чтобы прекратить приём, выйдите из приложения.',
+        );
+        expect(
+          sr.quitNote,
+          'Zatvaranjem prozora File Syncer se umanjuje. '
+          'Izađite iz aplikacije da zaustavite prijem.',
+        );
+      }
     });
 
     test('no phrase names the Mac or Finder, and none is left in English', () {
@@ -589,147 +624,84 @@ void main() {
       expect(sr.timeLeft(h1), 'još oko 1 h 20 min');
     });
 
-    test('all of it in one line; what is not known yet is left out', () {
-      expect(
-        en.transfer(
-          done: 4200000000,
-          total: 10 * gb,
-          speed: 31000000,
-          left: const Duration(minutes: 3, seconds: 10),
-        ),
-        '42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left',
-      );
-      expect(ru.transfer(done: 0, total: 10 * gb), '0% · 0,0 МБ из 10,0 ГБ');
-      // Not "100%" before it is through, and nothing odd for an empty file.
-      expect(en.transfer(done: gb - 1, total: gb), startsWith('99% · '));
-      expect(en.transfer(done: 0, total: 0), startsWith('0% · '));
-      expect(en.transfer(done: 5, total: 3), startsWith('100% · '));
+    test('the percent is never a hundred before all of it is through', () {
+      expect(en.percent(4200000000, 10 * gb), '42%');
+      expect(en.percent(gb - 1, gb), '99%');
+      expect(en.percent(0, 0), '0%');
+      expect(en.percent(5, 3), '100%');
     });
   });
 
-  group('a send that waits for its device', () {
-    test('how many sends: one, a few, many', () {
-      expect(en.sends(1), '1 send');
-      expect(en.sends(2), '2 sends');
-      expect(ru.sends(1), '1 отправка');
-      expect(ru.sends(2), '2 отправки');
-      expect(ru.sends(5), '5 отправок');
-      expect(ru.sends(11), '11 отправок');
-      expect(ru.sends(21), '21 отправка');
-      expect(ru.sends(22), '22 отправки');
-      expect(sr.sends(1), '1 slanje');
-      expect(sr.sends(2), '2 slanja');
-      expect(sr.sends(5), '5 slanja');
-      expect(sr.sends(21), '21 slanje');
-    });
-
-    test('the line says whom it waits for and what to do', () {
+  group('Activity words', () {
+    test('how many sends wait, who has it, and who failed', () {
+      expect(en.sendsWaiting(2), '2 sends waiting');
+      expect(ru.sendsWaiting(12), 'Отправок в ожидании: 12');
+      expect(sr.sendsWaiting(12), 'Slanja na čekanju: 12');
       expect(
-        en.waitingFor(['iPad']),
-        'Waiting for iPad. Open File Syncer there.',
+        en.deliveredTo('Pixel 8 and iPad'),
+        'Delivered — Pixel 8 and iPad',
       );
-      expect(
-        en.waitingFor(['iPad', 'Pixel 8']),
-        'Waiting for iPad, Pixel 8. Open File Syncer there.',
-      );
-      expect(ru.waitingFor(['iPad']), 'Ждём iPad. Откройте там File Syncer.');
-      expect(
-        ru.waitingFor(['iPad', 'Pixel 8']),
-        'Ждём iPad, Pixel 8. Откройте там File Syncer.',
-      );
-      // Serbian names the device as its neighbours do, and follows the
-      // number.
-      expect(
-        sr.waitingFor(['iPad']),
-        'Čeka se uređaj „iPad“. Otvorite File Syncer na njemu.',
-      );
-      expect(
-        sr.waitingFor(['iPad', 'Pixel 8']),
-        'Čekaju se uređaji: iPad, Pixel 8. Otvorite File Syncer na njima.',
-      );
-    });
-
-    test('with a VPN on it says so', () {
-      expect(
-        en.waitingVpn(['iPad']),
-        'Waiting for iPad. A VPN is on and may be in the way.',
-      );
-      expect(
-        ru.waitingVpn(['iPad', 'Pixel 8']),
-        'Ждём iPad, Pixel 8. Включён VPN: возможно, он мешает.',
-      );
-      expect(
-        sr.waitingVpn(['iPad']),
-        'Čeka se uređaj „iPad“. VPN je uključen i možda smeta.',
-      );
-      expect(
-        sr.waitingVpn(['iPad', 'Pixel 8']),
-        'Čekaju se uređaji: iPad, Pixel 8. VPN je uključen i možda smeta.',
-      );
-    });
-
-    test('a busy device is said to be busy, as the line beside it says '
-        'it', () {
-      expect(
-        en.waitingBusy(['iPad']),
-        'iPad is busy. Waiting until it is free.',
-      );
-      expect(
-        en.waitingBusy(['iPad', 'Pixel 8']),
-        'iPad, Pixel 8 are busy. Waiting until they are free.',
-      );
-      expect(ru.waitingBusy(['iPad']), 'iPad занят. Ждём, пока освободится.');
-      expect(
-        ru.waitingBusy(['iPad', 'Pixel 8']),
-        'Заняты: iPad, Pixel 8. Ждём, пока освободятся.',
-      );
-      expect(
-        sr.waitingBusy(['iPad']),
-        'Uređaj „iPad“ je zauzet. Čeka se da se oslobodi.',
-      );
-      expect(
-        sr.waitingBusy(['iPad', 'Pixel 8']),
-        'Uređaji su zauzeti: iPad, Pixel 8. Čeka se da se oslobode.',
-      );
-    });
-
-    test('the second line: the time, and how many sends when more than '
-        'one', () {
-      const ten = Duration(minutes: 10);
-      expect(en.waitingDetail(1, ten), 'about 10 min left');
-      expect(
-        en.waitingDetail(2, const Duration(minutes: 9, seconds: 10)),
-        '2 sends · about 10 min left',
-      );
-      expect(
-        en.waitingDetail(3, const Duration(seconds: 40)),
-        '3 sends · less than a minute left',
-      );
-      expect(en.waitingDetail(1, Duration.zero), 'less than a minute left');
-      expect(ru.waitingDetail(2, ten), '2 отправки · осталось около 10 мин');
-      expect(sr.waitingDetail(5, ten), '5 slanja · još oko 10 min');
+      expect(ru.deliveredTo('iPad'), 'Доставлено — iPad');
+      expect(sr.deliveredTo('iPad'), 'Isporučeno — iPad');
+      expect(en.failedDevice('iPad', en.briefLost), 'iPad — Connection lost');
     });
   });
 
   group('a popup for a send or an arrival', () {
-    test('asks before it sends: "Send 3 files?"', () {
-      expect(en.sendFilesQuestion(1), 'Send 1 file?');
-      expect(en.sendFilesQuestion(3), 'Send 3 files?');
-      expect(ru.sendFilesQuestion(1), 'Отправить 1 файл?');
-      expect(ru.sendFilesQuestion(3), 'Отправить 3 файла?');
-      expect(ru.sendFilesQuestion(5), 'Отправить 5 файлов?');
-      expect(sr.sendFilesQuestion(1), 'Poslati 1 fajl?');
-      expect(sr.sendFilesQuestion(3), 'Poslati 3 fajla?');
-      expect(sr.sendFilesQuestion(5), 'Poslati 5 fajlova?');
+    test(
+      'a review of the files to send: its headings and what it comes to',
+      () {
+        expect(en.reviewFiles, 'Review files');
+        expect(ru.reviewFiles, 'Проверьте файлы');
+        expect(sr.reviewFiles, 'Pregled fajlova');
+        expect(en.recipientHeading, 'Recipient');
+        expect(en.recipientsHeading, 'Recipients');
+        expect(en.filesHeading, 'Files');
+        expect(ru.recipientHeading, 'Получатель');
+        expect(ru.recipientsHeading, 'Получатели');
+        expect(ru.filesHeading, 'Файлы');
+        expect(sr.recipientHeading, 'Primalac');
+        expect(sr.recipientsHeading, 'Primaoci');
+        expect(sr.filesHeading, 'Fajlovi');
+        expect(en.perDevice, 'per device');
+        expect(
+          en.batchMeta(3, 50200000, perDevice: true),
+          '3 files · 50.2 MB per device',
+        );
+        expect(en.batchMeta(1, 2400000, perDevice: false), '1 file · 2.4 MB');
+        expect(
+          ru.batchMeta(3, 50200000, perDevice: true),
+          '3 файла · 50,2 МБ на устройство',
+        );
+        expect(
+          sr.batchMeta(5, 5000000, perDevice: true),
+          '5 fajlova · 5,0 MB po uređaju',
+        );
+      },
+    );
+
+    test('the composer and the iPhone and iPad pages', () {
+      expect(en.composeTo, 'To');
+      expect(ru.composeTo, 'Кому');
+      expect(sr.composeTo, 'Za');
+      expect(en.message, 'Message');
+      expect(ru.message, 'Сообщение');
+      expect(sr.message, 'Poruka');
+      expect(en.chooseFiles, 'Choose files');
+      expect(ru.chooseFiles, 'Выберите файлы');
+      expect(sr.chooseFiles, 'Izaberite fajlove');
+      expect(en.preparingTitle, 'Preparing files');
+      expect(ru.preparingTitle, 'Подготовка файлов');
+      expect(sr.preparingTitle, 'Priprema fajlova');
     });
 
     test('its buttons', () {
       expect(en.stopSending, 'Stop sending');
       expect(ru.stopSending, 'Остановить отправку');
       expect(sr.stopSending, 'Zaustavi slanje');
-      expect(en.stopReceiving, 'Stop');
-      expect(ru.stopReceiving, 'Остановить');
-      expect(sr.stopReceiving, 'Zaustavi');
+      expect(en.stopReceiving, 'Stop receiving');
+      expect(ru.stopReceiving, 'Остановить получение');
+      expect(sr.stopReceiving, 'Zaustavi prijem');
       expect(en.leaveOut('photo.jpg'), 'Don’t send photo.jpg');
       expect(ru.leaveOut('photo.jpg'), 'Не отправлять photo.jpg');
       expect(sr.leaveOut('photo.jpg'), 'Ne šalji photo.jpg');
@@ -805,16 +777,35 @@ void main() {
       expect(sr.afterTransfer, 'Počinje kad se završi prenos koji je u toku.');
     });
 
-    test('how an arrival ended', () {
-      expect(en.savedOf(3, 3), 'Saved 3 of 3.');
-      expect(en.savedOf(1, 3), 'Saved 1 of 3.');
-      expect(ru.savedOf(1, 3), 'Сохранено: 1 из 3.');
-      expect(sr.savedOf(1, 3), 'Sačuvano: 1 od 3.');
+    test('what an arrival and a text say of themselves', () {
+      expect(en.receivingFiles, 'Receiving files');
+      expect(en.filesSaved, 'Files saved');
+      expect(en.receivingStopped, 'Receiving stopped');
+      expect(en.receivingInterrupted, 'Receiving interrupted');
+      expect(en.fromHeading, 'From');
+      expect(en.saveToHeading, 'Save to');
+      expect(en.savingNow, 'Saving');
+      expect(en.receivedKept, 'Completed files stay in your receiving folder.');
+      expect(en.textCopied, 'Text copied');
+      expect(en.textSavedToFolder, 'Text saved to receiving folder');
+      expect(ru.textSavedToFolder, 'Текст сохранён в папке получения');
+      expect(sr.textSavedToFolder, 'Tekst je sačuvan u prijemnoj fascikli');
+      expect(en.textSavedTo('Downloads'), 'Text saved to Downloads');
+      expect(en.savedCount(3, 3), '3 of 3 saved');
+      expect(en.savedCount(1, 3), '1 of 3 saved');
+      expect(ru.receivingFiles, 'Получение файлов');
+      expect(ru.filesSaved, 'Файлы сохранены');
+      expect(ru.textSavedTo('Загрузки'), 'Текст сохранён в Загрузки');
+      expect(ru.savedCount(1, 3), 'Сохранено 1 из 3');
+      expect(sr.receivingFiles, 'Prijem fajlova');
+      expect(sr.filesSaved, 'Fajlovi su sačuvani');
+      expect(sr.textSavedTo('Preuzimanja'), 'Tekst je sačuvan u Preuzimanja');
+      expect(sr.savedCount(1, 3), 'Sačuvano 1 od 3');
     });
   });
 
   test('every language says that an empty search may mean another code', () {
-    expect(en.noDevicesHelp, contains('codes match'));
+    expect(en.noDevicesHelp, contains('Wi-Fi and code'));
     expect(ru.noDevicesHelp, contains('код'));
     expect(sr.noDevicesHelp, contains('kod'));
   });
@@ -835,7 +826,6 @@ Map<String, String> phrases(Strings s) => {
   'wentWrong': s.wentWrong,
   'chooseDeviceFirst': s.chooseDeviceFirst,
   'sendTo': s.sendTo,
-  'chooseDevice': s.chooseDevice,
   'searching': s.searching,
   'noDevices': s.noDevices,
   'cancel': s.cancel,
@@ -862,19 +852,22 @@ Map<String, String> phrases(Strings s) => {
   'startAtLogin': s.startAtLogin,
   'menuOpen': s.menuOpen,
   'menuShowFolder': s.menuShowFolder,
+  'menuSettings': s.menuSettings,
   'menuQuit': s.menuQuit,
   'chooseFolderPrompt': s.chooseFolderPrompt,
   'chooseFolderMessage': s.chooseFolderMessage,
   'chooseFilesPrompt': s.chooseFilesPrompt,
   'chooseFilesMessage': s.chooseFilesMessage,
   'settings': s.settings,
+  'activity': s.activity,
+  'backToHome': s.backToHome,
+  'noTransfersYet': s.noTransfersYet,
   'needsAccess': s.needsAccess('Download/File Syncer'),
   'folderUnusableTitle': s.folderUnusableTitle,
   'folderUnusableText': s.folderUnusableText,
   'allowAccess': s.allowAccess,
   'phoneNote': s.phoneNote,
   'phoneNoteBackground': s.phoneNoteBackground,
-  'backgroundTitle': s.backgroundTitle,
   'receiveInBackground': s.receiveInBackground,
   'listeningText': s.listeningText,
   'tapToOpen': s.tapToOpen,
@@ -883,16 +876,11 @@ Map<String, String> phrases(Strings s) => {
   'channelEvents': s.channelEvents,
   'size': s.size(4200000),
   'files': s.files(3),
-  'when': s.when(DateTime(2026, 11, 26, 9, 5), DateTime(2026, 11, 29, 15)),
   'ask': s.ask('X', 3, 4200000),
   'receivedTitle': s.receivedTitle('X', 3),
   'textTitle': s.textTitle('X'),
   'textSavedTitle': s.textSavedTitle('X'),
-  'lastReceivedFiles': s.lastReceivedFiles('X', 3),
-  'lastReceivedText': s.lastReceivedText('X'),
   'inFolder': s.inFolder('F'),
-  'readyLast': s.readyLast('W', 'T'),
-  'receiving': s.receiving(2, 3),
   'portBusy': s.portBusy(8765),
   'textFileName': s.textFileName(DateTime(2026, 11, 29, 15)),
   'notFound': s.notFound('X'),
@@ -906,15 +894,7 @@ Map<String, String> phrases(Strings s) => {
   'stopped': s.stopped(3, 5),
   'looking': s.looking('X'),
   'waiting': s.waiting('X'),
-  'sends': s.sends(3),
-  'waitingFor': s.waitingFor(['X']),
-  'waitingForMany': s.waitingFor(['X', 'Y']),
-  'waitingVpn': s.waitingVpn(['X']),
-  'waitingVpnMany': s.waitingVpn(['X', 'Y']),
-  'waitingBusy': s.waitingBusy(['X']),
-  'waitingBusyMany': s.waitingBusy(['X', 'Y']),
   'sendingOf': s.sendingOf(2, 5),
-  'sendFilesQuestion': s.sendFilesQuestion(3),
   'stopSending': s.stopSending,
   'stopReceiving': s.stopReceiving,
   'leaveOut': s.leaveOut('X'),
@@ -924,7 +904,18 @@ Map<String, String> phrases(Strings s) => {
   'fileFailed': s.fileFailed,
   'fileNotReceived': s.fileNotReceived,
   'afterTransfer': s.afterTransfer,
-  'savedOf': s.savedOf(1, 3),
+  'receivingFiles': s.receivingFiles,
+  'filesSaved': s.filesSaved,
+  'receivingStopped': s.receivingStopped,
+  'receivingInterrupted': s.receivingInterrupted,
+  'fromHeading': s.fromHeading,
+  'saveToHeading': s.saveToHeading,
+  'savingNow': s.savingNow,
+  'receivedKept': s.receivedKept,
+  'textCopied': s.textCopied,
+  'textSavedToFolder': s.textSavedToFolder,
+  'textSavedTo': s.textSavedTo('X'),
+  'savedCount': s.savedCount(1, 3),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
   'enterCode': s.enterCode,
@@ -934,21 +925,51 @@ Map<String, String> phrases(Strings s) => {
   'haveCode': s.haveCode,
   'noDevicesHelp': s.noDevicesHelp,
   'searchAgain': s.searchAgain,
-  'deviceHint': s.deviceHint,
+  'selectedCount': s.selectedCount(2),
+  'notFoundInLastSearch': s.notFoundInLastSearch,
+  'waitsForSelected': s.waitsForSelected,
+  'searchForDevices': s.searchForDevices,
+  'sameNameId': s.sameNameId('A1B2'),
   'toTarget': s.toTarget('X'),
-  'chooseDevices': s.chooseDevices,
   'selectAll': s.selectAll,
-  'notFoundNow': s.notFoundNow,
   'names': s.names(['X', 'Y', 'Z']),
-  'toDevices': s.toDevices(3),
-  'goingTo': s.goingTo('X'),
+  'sendingFilesTitle': s.sendingFilesTitle,
+  'sendingTextTitle': s.sendingTextTitle,
+  'waitingForApproval': s.waitingForApproval,
+  'filesSent': s.filesSent,
+  'textSentTitle': s.textSentTitle,
+  'partiallyDelivered': s.partiallyDelivered,
+  'transferIncomplete': s.transferIncomplete,
+  'waitExpired': s.waitExpired,
+  'sendingStopped': s.sendingStopped,
+  'waitingForDevice': s.waitingForDevice,
+  'waitingForBusy': s.waitingForBusy,
+  'waitingTurn': s.waitingTurn,
+  'deviceUnavailable': s.deviceUnavailable,
+  'deviceBusyState': s.deviceBusyState,
+  'sendingNow': s.sendingNow,
+  'fileQueued': s.fileQueued,
+  'textKind': s.textKind,
+  'hide': s.hide,
+  'waitHelp': s.waitHelp('X', const Duration(minutes: 9)),
+  'busyHelp': s.busyHelp('X', const Duration(minutes: 9)),
+  'askHelp': s.askHelp,
+  'stopsAllRemaining': s.stopsAllRemaining,
+  'completedStay': s.completedStay,
+  'deliveredCount': s.deliveredCount(2, 3),
+  'filesFor': s.filesFor('X'),
+  'confirmedLabel': s.confirmedLabel,
+  'countOf': s.countOf(1, 3),
+  'expiredHelp': s.expiredHelp,
+  'meter': s.meter(
+    done: 1000000,
+    total: 3000000,
+    speed: 500000,
+    left: const Duration(minutes: 4),
+  ),
   'deviceSent': s.deviceSent,
   'deviceLooking': s.deviceLooking,
-  'deviceAsked': s.deviceAsked,
-  'deviceNow': s.deviceNow,
   'deviceWaits': s.deviceWaits,
-  'deviceWaitedFor': s.deviceWaitedFor(const Duration(minutes: 9)),
-  'deviceBusy': s.deviceBusy(const Duration(minutes: 9)),
   'briefNotFound': s.briefNotFound,
   'briefDeclined': s.briefDeclined,
   'briefNoAnswer': s.briefNoAnswer,
@@ -959,7 +980,6 @@ Map<String, String> phrases(Strings s) => {
   'briefNotSent': s.briefNotSent,
   'briefLost': s.briefLost,
   'briefPart': s.briefPart(2, 3),
-  'sentToNames': s.sentToNames('X'),
   'werentFound': s.werentFound(['X']),
   'werentFoundSeveral': s.werentFound(['X', 'Y']),
   'notFoundCheck': s.notFoundCheck,
@@ -969,12 +989,20 @@ Map<String, String> phrases(Strings s) => {
   'toDeviceOf': s.toDeviceOf('L', 'X', 2, 3),
   'fromDevice': s.fromDevice('X'),
   'textPlaceholder': s.textPlaceholder,
-  'textToSend': s.textToSend,
+  'reviewFiles': s.reviewFiles,
+  'recipientHeading': s.recipientHeading,
+  'recipientsHeading': s.recipientsHeading,
+  'filesHeading': s.filesHeading,
+  'perDevice': s.perDevice,
+  'batchMeta': s.batchMeta(3, 50200000, perDevice: true),
+  'moreFiles': s.moreFiles(2),
+  'composeTo': s.composeTo,
+  'message': s.message,
+  'chooseFiles': s.chooseFiles,
+  'preparingTitle': s.preparingTitle,
   'send': s.send,
   'receivedTextTitle': s.receivedTextTitle,
   'askTitle': s.askTitle,
-  'askDetail': s.askDetail('X'),
-  'total': s.total('S'),
   'thisPhone': s.thisPhone,
   'photosAndVideos': s.photosAndVideos,
   'fromFiles': s.fromFiles,
@@ -999,8 +1027,14 @@ Map<String, String> phrases(Strings s) => {
   'codeCreatedTextDesktop': s.codeCreatedTextDesktop,
   'continueButton': s.continueButton,
   'done': s.done,
-  'transferStatus': s.transferStatus,
-  'keepsRunning': s.keepsRunning,
+  'stopAllWaiting': s.stopAllWaiting,
+  'sendsWaiting': s.sendsWaiting(12),
+  'deliveredTo': s.deliveredTo('X and Y'),
+  'showDetails': s.showDetails,
+  'failedDevice': s.failedDevice('X', s.briefLost),
+  'versionLabel': s.versionLabel,
+  'receivingFolder': s.receivingFolder,
+  'quitNote': s.quitNote,
   'cancelled': s.cancelled(2, 5),
   'cancelledNothing': s.cancelled(0, 5),
   'stoppedThere': s.stoppedThere('X', 2, 5),
@@ -1008,10 +1042,11 @@ Map<String, String> phrases(Strings s) => {
   'timeLeftShort': s.timeLeft(const Duration(seconds: 5)),
   'timeLeftMinutes': s.timeLeft(const Duration(minutes: 5)),
   'timeLeftHours': s.timeLeft(const Duration(hours: 2, minutes: 5)),
-  'quit': s.quit,
+  'quitApp': s.quitApp,
   'version': s.version('1.2.0'),
   'updates': s.updates,
   'updateToLatest': s.updateToLatest,
+  'preferences': s.preferences,
   'checkingForUpdate': s.checkingForUpdate,
   'upToDate': s.upToDate,
   'cantCheckUpdate': s.cantCheckUpdate,

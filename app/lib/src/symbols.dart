@@ -27,7 +27,16 @@ enum Symbol {
   search,
   bell,
   clock,
-  photo,
+  image,
+  chevronRight,
+  chevronUp,
+  film,
+  checkCircle,
+  stop,
+  send,
+  minus,
+  refresh,
+  activity,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -204,11 +213,29 @@ const Map<Symbol, List<_Piece>> _pieces = {
     ),
   ],
   Symbol.clock: [_Piece.oval(12, 12, 9, 9), _Piece.path('M12 6.5V12l3.5 2')],
-  Symbol.photo: [
-    _Piece.rect(3, 4.5, 18, 15, 2.2),
-    _Piece.oval(8.4, 9.7, 1.6, 1.6),
-    _Piece.path('m3.6 17.4 4.8-4.6 3.3 3 3.5-4.2 5.2 5.6'),
+  Symbol.image: [
+    _Piece.rect(3, 3, 18, 18, 2.5),
+    _Piece.oval(8, 8, 1.2, 1.2),
+    _Piece.path('m4 18 5-5 3 3 4.5-6 4 5'),
   ],
+  Symbol.chevronRight: [_Piece.path('m9 5 7 7-7 7')],
+  Symbol.chevronUp: [_Piece.path('m6 15 6-6 6 6')],
+  Symbol.film: [
+    _Piece.rect(3, 4, 18, 16, 2),
+    _Piece.path('M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4'),
+  ],
+  Symbol.checkCircle: [
+    _Piece.oval(12, 12, 9, 9),
+    _Piece.path('m7.5 12 3 3L17 8.8'),
+  ],
+  Symbol.stop: [_Piece.rect(5, 5, 14, 14, 2.5)],
+  Symbol.send: [
+    _Piece.path('m3 10 18-7-7 18-3.5-7.5Z'),
+    _Piece.path('M10.5 13.5 21 3'),
+  ],
+  Symbol.minus: [_Piece.path('M5 12h14')],
+  Symbol.refresh: [_Piece.path('M20 10a8 8 0 1 0-.5 6m.5-6v-6m0 6h-6')],
+  Symbol.activity: [_Piece.path('M2 12h5l3-7 4 14 2.8-7H22')],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.

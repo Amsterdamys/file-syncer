@@ -74,9 +74,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(80, 40);
-  // The size of the design's window, and the smallest it lays out in.
-  Win32Window::Size size(460, 760);
-  window.SetMinimumSize(Win32Window::Size(460, 720));
+  // The size of the design's window, and the smallest it lays out in: the
+  // content, inside the frame and the title bar.
+  Win32Window::Size size(810, 620);
+  window.SetMinimumSize(Win32Window::Size(420, 540));
   if (start_minimized) {
     window.SetShowCommand(SW_SHOWMINNOACTIVE);
   }

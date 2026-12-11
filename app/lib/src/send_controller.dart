@@ -52,27 +52,6 @@ class Waiting {
   /// a send to several devices. A text has no popup, so the line is the
   /// one place that says who has it already.
   final List<String> have;
-
-  /// The line that says whom the sends wait for, and why. A device that
-  /// is busy gets free by itself: when others don't answer at all, the
-  /// line is about those, because they need the user. Before it, who has
-  /// it already.
-  String line(Strings s) {
-    final line = _line(s);
-    return have.isEmpty ? line : '${s.sentToNames(s.names(have))} $line';
-  }
-
-  String _line(Strings s) {
-    if (vpn) return s.waitingVpn(targets);
-    final silent = [
-      for (final name in targets)
-        if (!busy.contains(name)) name,
-    ];
-    return silent.isEmpty ? s.waitingBusy(targets) : s.waitingFor(silent);
-  }
-
-  /// What stands under it: how many sends, and for how long still.
-  String detail(Strings s) => s.waitingDetail(count, left);
 }
 
 /// Where the send that a popup shows stands.
@@ -112,15 +91,38 @@ class DeviceView {
   const DeviceView({
     required this.name,
     required this.stage,
-    required this.line,
+    this.line = _noLine,
     this.progress,
+    this.step,
+    this.away = false,
+    this.busy = false,
+    this.left,
+    this.result,
   });
 
   final String name;
   final DeviceStage stage;
 
-  /// How it stands, in a few words.
+  /// While it is under way: whether it is looked for, asked about, or
+  /// receives the files.
+  final SendStage? step;
+
+  /// It waits because its last try did not reach it; with [busy] it
+  /// answered that it is busy.
+  final bool away;
+  final bool busy;
+
+  /// How long it is still waited for.
+  final Duration? left;
+
+  /// How it ended, once it has.
+  final SendResult? result;
+
+  /// How it ended, in a few words, once it has failed; nothing for a
+  /// device that is waited for or under way, which the page words itself.
   final String Function(Strings s) line;
+
+  static String _noLine(Strings s) => '';
 
   /// While its files travel: how far all of them are.
   final Transfer? progress;
@@ -145,11 +147,11 @@ class SendView {
     required this.targets,
     required this.files,
     required this.phase,
-    this.line,
-    this.detail,
     this.ok = false,
     this.devices = const [],
-    this.current,
+    this.kind = OfferKind.files,
+    this.ended,
+    this.id,
   });
 
   /// The names of the devices the files are for.
@@ -164,27 +166,41 @@ class SendView {
   final List<FileView> files;
   final SendPhase phase;
 
-  /// What it says above the files: the line the status has for this
-  /// send. Nothing while the files are only chosen.
-  final String Function(Strings s)? line;
-
-  /// What stands under that line while the send waits for its device.
-  final String Function(Strings s)? detail;
-
   /// Once it is over: whether everything went, to every device.
   final bool ok;
 
-  /// Of a send to several devices that was made: each device with how
-  /// it stands. None for a send to one device, which has no such rows,
-  /// and none while the files are only chosen.
+  /// Of a send that was made: each device with how it stands, one row
+  /// for a send to one device too. None while the files are only chosen.
   final List<DeviceView> devices;
 
-  /// In a send to several devices: the one that is being sent to now.
-  final String? current;
+  /// Files, or a text.
+  final OfferKind kind;
+
+  /// When the last of its devices was over; `null` while it is not.
+  final DateTime? ended;
+
+  /// What the user sent, as one thing: a later send, even to the same
+  /// devices, has another. `null` while the files are only chosen.
+  final Object? id;
 
   /// All the files together.
   int get bytes => files.fold(0, (all, file) => all + file.bytes);
 }
+
+/// What to say about the devices that were not found, in sentences that
+/// go one after another (the owner's rule: "not found" says what to
+/// check): none for none; for one device the words a send to one device
+/// has; for several, who they are and what to check, or that a VPN may
+/// hide them when [vpn].
+List<String> notFoundSentences(
+  Strings s,
+  List<String> names, {
+  required bool vpn,
+}) => switch (names.length) {
+  0 => const [],
+  1 => [vpn ? s.notFoundVpn(names.single) : s.notFound(names.single)],
+  _ => [s.werentFound(names), vpn ? s.vpnMayHide : s.notFoundCheck],
+};
 
 /// One file of a send, while the send exists.
 class _Row {
@@ -289,6 +305,9 @@ class _Group {
   /// Completes when the last of its sends is over, however they went.
   final over = Completer<void>();
 
+  /// When its last send was over; `null` until then.
+  DateTime? endedAt;
+
   /// How it went, once it is over. For one device: what that send says.
   /// For several: who has it, then each device that ended its own way,
   /// then those that were not found, with what to check, then those it
@@ -331,14 +350,7 @@ class _Group {
       ...named,
       for (final MapEntry(key: line, value: names) in unnamed.entries)
         s.deviceLine(s.names(names), line),
-      // "Not found" says what to check (the owner's rule): for one device
-      // in the words a send to one device has.
-      if (missing.length == 1)
-        vpn ? s.notFoundVpn(missing.single) : s.notFound(missing.single)
-      else if (missing.isNotEmpty) ...[
-        s.werentFound(missing),
-        vpn ? s.vpnMayHide : s.notFoundCheck,
-      ],
+      ...notFoundSentences(s, missing, vpn: vpn),
       if (stopped.isNotEmpty) s.stoppedFor(s.names(stopped)),
     ].join(' ');
   }
@@ -507,6 +519,9 @@ class SendController extends ChangeNotifier {
   /// over it, and what has a device that answered while something else
   /// was shown.
   _Group? _shown;
+
+  /// The last group that ended.
+  _Group? _latest;
   final _wanting = <_Group>[];
 
   /// Closes the popup of a send that went well.
@@ -524,22 +539,71 @@ class SendController extends ChangeNotifier {
   /// The first of them: the device, when one is chosen.
   SavedDevice? get target => app.settings.target;
 
-  /// The rows of the list the devices are chosen from: what the last
-  /// search found, then each chosen device it did not find.
-  List<DeviceChoice> get choices {
+  /// The ids of the rows of [recipients], in the order they were first
+  /// listed in. In memory only.
+  final _order = <String>[];
+
+  /// The ids ticked or unticked since the last search ended: their rows
+  /// stay until then, found or not.
+  final _touched = <String>{};
+
+  /// The last known device of every id that was listed.
+  final _known = <String, SavedDevice>{};
+
+  /// The rows of the list on the home screen: what the last search
+  /// found, each chosen device it did not find, and each one touched
+  /// since that search ended, in the order they were first listed in.
+  /// A device that is listed is found, or is the saved one, or the last
+  /// one known by its id.
+  List<DeviceChoice> get recipients {
     final chosen = targets;
     final found = devices;
-    return [
-      for (final device in found)
-        DeviceChoice(
-          _saved(device),
-          found: true,
-          chosen: chosen.any((t) => t.id == device.peer.id),
-        ),
-      for (final device in chosen)
-        if (!found.any((d) => d.peer.id == device.id))
-          DeviceChoice(device, found: false, chosen: true),
+    final listed = <String>[
+      for (final device in found) device.peer.id,
+      for (final device in chosen) device.id,
+      ..._touched,
     ];
+    final rows = <String, DeviceChoice>{};
+    for (final id in listed) {
+      if (rows.containsKey(id)) continue;
+      final foundOne = found.where((d) => d.peer.id == id).firstOrNull;
+      final saved = chosen.where((t) => t.id == id).firstOrNull;
+      final device = foundOne != null ? _saved(foundOne) : saved ?? _known[id];
+      if (device == null) continue;
+      _known[id] = device;
+      rows[id] = DeviceChoice(
+        device,
+        found: foundOne != null,
+        chosen: saved != null,
+      );
+    }
+    _order.removeWhere((id) => !rows.containsKey(id));
+    for (final id in rows.keys) {
+      if (!_order.contains(id)) _order.add(id);
+    }
+    return [for (final id in _order) rows[id]!];
+  }
+
+  /// Ticks or unticks the listed device with this [id], and saves it at
+  /// once, in the order of the rows. Sends that exist keep the devices
+  /// they were made with.
+  Future<void> toggle(String id) async {
+    final rows = recipients;
+    if (!rows.any((row) => row.device.id == id)) return;
+    _touched.add(id);
+    await app.setTargets([
+      for (final row in rows)
+        if (row.device.id == id ? !row.chosen : row.chosen) row.device,
+    ]);
+    _changed();
+  }
+
+  /// Ticks every listed device and saves that at once.
+  Future<void> selectAll() async {
+    final rows = recipients;
+    _touched.addAll(rows.map((row) => row.device.id));
+    await app.setTargets([for (final row in rows) row.device]);
+    _changed();
   }
 
   /// The text of the last "Send text" that didn't arrive, to offer again.
@@ -702,57 +766,63 @@ class SendController extends ChangeNotifier {
       );
     }
     final group = _shown;
-    if (group == null) return null;
-    return group.sends.length == 1
-        ? _viewOfOne(group.sends.single)
-        : _viewOfSeveral(group);
+    return group == null ? null : _viewOf(group);
+  }
+
+  SendView _viewOf(_Group group) => group.sends.length == 1
+      ? _viewOfOne(group.sends.single)
+      : _viewOfSeveral(group);
+
+  /// The send in front as its page would show it, whether that page is
+  /// shown or put away; `null` when no send is in front. Sends that only
+  /// wait are [waiting].
+  SendView? get active {
+    final front = _front;
+    return front == null ? null : _viewOf(front.group);
+  }
+
+  /// The last send that ended, files or a text, as its page shows it,
+  /// until the next one ends.
+  SendView? get latest {
+    final group = _latest;
+    return group == null ? null : _viewOf(group);
+  }
+
+  /// Whether [showLatest] would open anything: the last send is files,
+  /// its page is not shown, and no list of chosen files is.
+  bool get canShowLatest {
+    final group = _latest;
+    return group != null &&
+        group.kind == OfferKind.files &&
+        _draft == null &&
+        group != _shown;
+  }
+
+  /// Opens the page of the last send that ended. It stays until it is
+  /// closed: nothing closes it by itself.
+  void showLatest() {
+    final group = _latest;
+    if (!canShowLatest || group == null) return;
+    _closing?.cancel();
+    _shown = group;
+    _wanting.remove(group);
+    _changed();
   }
 
   SendView _viewOfOne(_Send send) {
-    final name = send.target.name;
-    final files = [for (final row in send.rows) row.view];
-    if (send.ended) {
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.over,
-        line: send.message,
-        ok: send.ok,
-      );
-    }
-    if (send == _front) {
-      final line = _sending ?? '';
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.underWay,
-        line: (_) => line,
-      );
-    }
-    final away = _away[send.target.id];
-    if (away == null && (_front != null || _trying != null)) {
-      // Its device is not known to be away: it stands behind the send
-      // that travels.
-      return SendView(
-        targets: [name],
-        files: files,
-        phase: SendPhase.waiting,
-        line: (s) => s.afterTransfer,
-      );
-    }
-    final waiting = Waiting(
-      targets: [name],
-      count: 1,
-      left: _left(send),
-      busy: [if (away?.end == SendEnd.busy) name],
-      vpn: away?.vpn ?? false,
-    );
     return SendView(
-      targets: [name],
-      files: files,
-      phase: SendPhase.waiting,
-      line: waiting.line,
-      detail: waiting.detail,
+      targets: [send.target.name],
+      files: [for (final row in send.rows) row.view],
+      phase: send.ended
+          ? SendPhase.over
+          : send == _front
+          ? SendPhase.underWay
+          : SendPhase.waiting,
+      ok: send.ok,
+      devices: [_rowOf(send, send == _front ? send : null)],
+      kind: send.kind,
+      ended: send.group.endedAt,
+      id: send.group,
     );
   }
 
@@ -762,51 +832,49 @@ class SendController extends ChangeNotifier {
     return left.isNegative ? Duration.zero : left;
   }
 
+  /// One device of a send as the page shows it: over with how it went,
+  /// the one in [front] with the step it is at, or waiting: for its turn,
+  /// or for a device that is away.
+  DeviceView _rowOf(_Send send, _Send? front) {
+    final name = send.target.name;
+    if (send.ended) {
+      return DeviceView(
+        name: name,
+        stage: send.ok ? DeviceStage.sent : DeviceStage.failed,
+        line: _Group.brief(send),
+        result: send.result,
+      );
+    }
+    if (send == front) {
+      return DeviceView(
+        name: name,
+        stage: DeviceStage.underWay,
+        step: _stage,
+        progress: _progress,
+      );
+    }
+    final away = _away[send.target.id];
+    if (away == null) {
+      return DeviceView(name: name, stage: DeviceStage.waiting);
+    }
+    final left = _left(send);
+    final busy = away.end == SendEnd.busy;
+    return DeviceView(
+      name: name,
+      stage: DeviceStage.waiting,
+      away: true,
+      busy: busy,
+      left: left,
+    );
+  }
+
   /// The sends of [group], to several devices, as one: each device with
   /// how it stands, and the files of the device that is being sent to.
   SendView _viewOfSeveral(_Group group) {
     final names = [for (final send in group.sends) send.target.name];
     final front = group.sends.where((send) => send == _front).firstOrNull;
-    DeviceView row(_Send send) {
-      final name = send.target.name;
-      if (send.ended) {
-        return DeviceView(
-          name: name,
-          stage: send.ok ? DeviceStage.sent : DeviceStage.failed,
-          line: _Group.brief(send),
-        );
-      }
-      if (send == front) {
-        return DeviceView(
-          name: name,
-          stage: DeviceStage.underWay,
-          line: switch (_stage) {
-            SendStage.looking => (s) => s.deviceLooking,
-            SendStage.asking => (s) => s.deviceAsked,
-            _ => (s) => s.deviceNow,
-          },
-          progress: _progress,
-        );
-      }
-      final away = _away[send.target.id];
-      if (away == null) {
-        return DeviceView(
-          name: name,
-          stage: DeviceStage.waiting,
-          line: (s) => s.deviceWaits,
-        );
-      }
-      final left = _left(send);
-      return DeviceView(
-        name: name,
-        stage: DeviceStage.waiting,
-        line: away.end == SendEnd.busy
-            ? (s) => s.deviceBusy(left)
-            : (s) => s.deviceWaitedFor(left),
-      );
-    }
-
-    final devices = [for (final send in group.sends) row(send)];
+    final devices = [for (final send in group.sends) _rowOf(send, front)];
+    final kind = group.kind;
     // The files as a plain list: which of them a device has, or misses,
     // is said in that device's row.
     List<FileView> plain(_Send send) => [
@@ -821,58 +889,33 @@ class SendController extends ChangeNotifier {
             ? [for (final row in first.rows) row.view]
             : plain(first),
         phase: SendPhase.over,
-        line: group.message,
         ok: group.ok,
+        kind: kind,
+        ended: group.endedAt,
+        id: group,
       );
     }
     if (front != null) {
-      final line = _sending ?? '';
       return SendView(
         targets: names,
         devices: devices,
         files: [for (final row in front.rows) row.view],
         phase: SendPhase.underWay,
-        line: (_) => line,
-        current: front.target.name,
+        kind: kind,
+        id: group,
       );
     }
     final open = [
       for (final send in group.sends)
         if (!send.ended) send,
     ];
-    final waited = [
-      for (final send in open)
-        if (_away.containsKey(send.target.id)) send,
-    ];
-    if (waited.isEmpty) {
-      // None of its devices is known to be away: it stands behind the
-      // send that travels.
-      return SendView(
-        targets: names,
-        devices: devices,
-        files: plain(open.first),
-        phase: SendPhase.waiting,
-        line: (s) => s.afterTransfer,
-      );
-    }
-    // What to do about the devices that are waited for. How long each
-    // one still is, stands in its row.
-    final waiting = Waiting(
-      targets: [for (final send in waited) send.target.name],
-      count: 1,
-      left: Duration.zero,
-      busy: [
-        for (final send in waited)
-          if (_away[send.target.id]?.end == SendEnd.busy) send.target.name,
-      ],
-      vpn: waited.any((send) => _away[send.target.id]?.vpn ?? false),
-    );
     return SendView(
       targets: names,
       devices: devices,
       files: plain(open.first),
       phase: SendPhase.waiting,
-      line: waiting.line,
+      kind: kind,
+      id: group,
     );
   }
 
@@ -1085,6 +1128,7 @@ class SendController extends ChangeNotifier {
     _draft = null;
     if (draft != null) _deleteCopies(draft.files);
     _shown = null;
+    _latest = null;
     _wanting.clear();
     _letSleep();
     _wakeUp();
@@ -1117,6 +1161,7 @@ class SendController extends ChangeNotifier {
     if (already != null) return already;
     final started = _search = _doSearch().whenComplete(() {
       _search = null;
+      _touched.clear();
       _changed();
     });
     _changed();
@@ -1159,6 +1204,10 @@ class SendController extends ChangeNotifier {
           // The same device under a new id.
           moved = true;
           final heir = named.single;
+          final place = _order.indexOf(device.id);
+          if (place >= 0 && !_order.contains(heir.peer.id)) {
+            _order[place] = heir.peer.id;
+          }
           if (kept.add(heir.peer.id)) fresh.add(_saved(heir));
         } else {
           fresh.add(device);
@@ -1183,28 +1232,6 @@ class SendController extends ChangeNotifier {
   /// Makes [device] the one device files are sent to.
   Future<void> choose(FoundDevice device) async {
     await app.setTarget(_saved(device));
-    _changed();
-  }
-
-  /// Makes the devices with these [ids] the ones files are sent to, in
-  /// the order of the list they were ticked in ([choices]); none with no
-  /// id. Then those of [gone] that are not in that list: the list showed
-  /// them, and a search no longer found them while it was open. What is
-  /// in neither is not chosen.
-  Future<void> chooseDevices(
-    Iterable<String> ids, {
-    Iterable<SavedDevice> gone = const [],
-  }) async {
-    final wanted = ids.toSet();
-    final rows = choices;
-    await app.setTargets([
-      for (final row in rows)
-        if (wanted.contains(row.device.id)) row.device,
-      for (final device in gone)
-        if (wanted.contains(device.id) &&
-            !rows.any((row) => row.device.id == device.id))
-          device,
-    ]);
     _changed();
   }
 
@@ -1645,6 +1672,9 @@ class SendController extends ChangeNotifier {
     final group = send.group;
     final over = group.ended;
     if (over) {
+      final at = now();
+      group.endedAt = at;
+      _latest = group;
       _wanting.remove(group);
       if (_shown == group && group.ok) {
         // Everything went: nothing to deal with, so it goes by itself.
@@ -1656,7 +1686,7 @@ class SendController extends ChangeNotifier {
           _changed();
         });
       }
-      _lastSent = (group.message, now());
+      _lastSent = (group.message, at);
       _lastSentOk = group.ok;
     }
     if (_queue.isEmpty) _letSleep();

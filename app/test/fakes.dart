@@ -48,6 +48,13 @@ class FakeShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  @override
+  void Function()? onOpenSettings;
+
+  /// The user chooses Settings… in the app menu, or presses ⌘, where the
+  /// menu takes it first.
+  void openSettings() => onOpenSettings?.call();
+
   bool get askOpen => _ask != null && !_ask!.isCompleted;
 
   /// The user clicks Save (`true`) or Decline (`false`).
@@ -422,7 +429,6 @@ class FakeApp extends AppController {
   );
   String? problemLine;
   String? receivingLine;
-  (String, DateTime)? last;
   String? note;
   String? nextFolder;
   final calls = <String>[];
@@ -432,12 +438,6 @@ class FakeApp extends AppController {
 
   @override
   String? get problem => problemLine;
-
-  @override
-  String? get receiving => receivingLine;
-
-  @override
-  (String, DateTime)? get lastReceived => last;
 
   @override
   String? get hint => note;
@@ -469,6 +469,31 @@ class FakeApp extends AppController {
   @override
   void showArrival() => calls.add('showArrival');
 
+  /// The arrival whose files come in now: a sample while there is a
+  /// receiving line.
+  @override
+  Arrival? get incoming => receivingLine == null
+      ? null
+      : const Arrival(from: 'Pixel 8', count: 2, bytes: 3000000, files: []);
+
+  /// The last arrival that ended, when a test says so.
+  Arrival? lastEnded;
+
+  @override
+  Arrival? get lastArrival => lastEnded;
+
+  @override
+  bool get canShowLastArrival => lastEnded != null && coming == null;
+
+  @override
+  void showLastArrival() => calls.add('showLastArrival');
+
+  /// What was done with the last text, when a test says so.
+  TextReceipt? receipt;
+
+  @override
+  TextReceipt? get textReceipt => receipt;
+
   /// Shows [arrival] in the popup, or takes the popup away, and tells the
   /// screen.
   void show(Arrival? arrival) {
@@ -477,15 +502,9 @@ class FakeApp extends AppController {
   }
 
   /// Changes what the controller reports and tells the screen.
-  void set({
-    String? problem,
-    String? receiving,
-    (String, DateTime)? lastReceived,
-    String? hint,
-  }) {
+  void set({String? problem, String? receiving, String? hint}) {
     problemLine = problem;
     receivingLine = receiving;
-    last = lastReceived ?? last;
     note = hint;
     notifyListeners();
   }
@@ -752,6 +771,25 @@ class FakeSend extends SendController {
   @override
   bool get canShowCurrent => view == null && (running || waits != null);
 
+  /// The send in front and the last one that ended, when a test says so.
+  SendView? activeView;
+  SendView? latestView;
+
+  /// Whether the last send's page can be opened again.
+  bool latestShowable = false;
+
+  @override
+  SendView? get active => activeView;
+
+  @override
+  SendView? get latest => latestView;
+
+  @override
+  bool get canShowLatest => latestShowable;
+
+  @override
+  void showLatest() => calls.add('showLatest');
+
   /// Shows [view] in the popup, or takes the popup away, and tells the
   /// screen.
   void show(SendView? view) {
@@ -803,24 +841,20 @@ class FakeSend extends SendController {
     notifyListeners();
   }
 
+  /// The rows home shows, as a test sets them.
+  List<DeviceChoice> rows = const [];
+
   @override
-  Future<void> chooseDevices(
-    Iterable<String> ids, {
-    Iterable<SavedDevice> gone = const [],
-  }) async {
-    calls.add('chooseDevices ${ids.join(' ')}'.trimRight());
-    await chooseHold?.future;
-    final wanted = ids.toSet();
-    final rows = choices;
-    await app.setTargets([
-      for (final row in rows)
-        if (wanted.contains(row.device.id)) row.device,
-      for (final device in gone)
-        if (wanted.contains(device.id) &&
-            !rows.any((row) => row.device.id == device.id))
-          device,
-    ]);
-    notifyListeners();
+  List<DeviceChoice> get recipients => rows;
+
+  @override
+  Future<void> toggle(String id) async {
+    calls.add('toggle $id');
+  }
+
+  @override
+  Future<void> selectAll() async {
+    calls.add('selectAll');
   }
 
   @override

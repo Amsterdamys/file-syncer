@@ -134,7 +134,7 @@ lines, what the newer version brings.
 
 **Not now** closes the question about that version until the next day;
 a version that comes out meanwhile is asked about when the app finds it.
-In the settings, **Update to the latest** looks at once, whenever you
+In the settings, **Check for updates** looks at once, whenever you
 like, and the switch **Check for updates automatically** turns the app's
 own looking off. With no internet nothing happens, and the app tries
 again later. An update waits while files are being sent or received.
@@ -424,7 +424,7 @@ People who want to send to each other use the same code.
   for received files, **Save automatically** or **Ask me first**, and what
   happens after files are saved: **Just notify me** or **Show in Finder**.
   **General**: **Start at login**, the language, the app's version with
-  **Update to the latest**, and **Check for updates automatically**. The
+  **Check for updates**, and **Check for updates automatically**. The
   line at the bottom says how things stand.
 - **In the background:** closing the window keeps the app running behind
   its menu bar icon. Open it again from the menu bar icon, Spotlight or

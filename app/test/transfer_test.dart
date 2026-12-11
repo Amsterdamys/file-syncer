@@ -99,23 +99,6 @@ void main() {
       expect(const Transfer(done: 9, total: 4).fraction, 1);
     });
 
-    test('in one line, in the language given', () {
-      const t = Transfer(
-        done: 4200 * mb,
-        total: 10000 * mb,
-        speed: 31 * mb,
-        left: Duration(minutes: 3, seconds: 10),
-      );
-      expect(
-        t.line(en),
-        '42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left',
-      );
-      expect(
-        const Transfer(done: 0, total: 5 * mb).line(ru),
-        '0% · 0,0 МБ из 5,0 МБ',
-      );
-    });
-
     test('made from a pace', () {
       final pace = Pace()
         ..at(0, at(0))
@@ -124,6 +107,25 @@ void main() {
       expect(
         (t.done, t.total, t.speed, t.left),
         (20 * mb, 120 * mb, 10 * mb, const Duration(seconds: 10)),
+      );
+    });
+  });
+
+  group('the meter line', () {
+    test('the meter line has no percent', () {
+      const transfer = Transfer(
+        done: 21200000,
+        total: 50200000,
+        speed: 4200000,
+        left: Duration(minutes: 1),
+      );
+      expect(
+        transfer.meter(en),
+        '21.2 MB of 50.2 MB · 4.2 MB/s · about 1 min left',
+      );
+      expect(
+        const Transfer(done: 0, total: 10 * mb).meter(en),
+        '0.0 MB of 10.0 MB',
       );
     });
   });

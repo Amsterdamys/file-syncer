@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
-import 'popups.dart';
+import 'parts.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
 import 'transfer.dart';
+import 'transfer_parts.dart';
 
 /// The question about incoming files and a received text, shown inside the
 /// app: sheets at the bottom of a phone, boxes in the middle of a
@@ -39,34 +40,53 @@ class InApp {
     final state = navigator.currentState;
     if (state == null) return false;
     answer(false);
-    final route = _ask = panelRoute<bool>(
+    final route = _ask = pageRoute<bool>(
       state.context,
       // It stays until it is answered.
-      dismissible: false,
       builder: (context) => PopScope(
         canPop: false,
-        child: Panel(
+        child: TransferScaffold(
           title: s.askTitle,
-          kicker: s.fromDevice(request.from),
+          meta: s.batchMeta(request.count, request.bytes, perDevice: false),
+          body: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHead(s.fromHeading),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: NameChip(request.from),
+                ),
+              ],
+            ),
+            if (request.files.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionHead(s.filesHeading),
+                  PlainFileList(
+                    files: [
+                      for (final file in request.files)
+                        FileView(name: file.name, bytes: file.bytes),
+                    ],
+                    s: s,
+                  ),
+                ],
+              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [SectionHead(s.saveToHeading), FolderLine(folder)],
+            ),
+          ],
           actions: [
-            AppButton(
+            TxButton(label: s.decline, onPressed: () => answer(false)),
+            TxButton(
               label: s.save,
               kind: AppButtonKind.primary,
               symbol: Symbol.download,
               onPressed: () => answer(true),
             ),
-            AppButton(label: s.decline, onPressed: () => answer(false)),
           ],
-          child: _Offer(
-            count: s.files(request.count),
-            size: s.total(s.size(request.bytes)),
-            folder: folder,
-            files: [
-              for (final file in request.files)
-                FileView(name: file.name, bytes: file.bytes),
-            ],
-            s: s,
-          ),
         ),
       ),
     );
@@ -93,34 +113,66 @@ class InApp {
   }) async {
     final state = navigator.currentState;
     if (state == null) return TextAction.close;
-    final route = panelRoute<TextAction>(
-      state.context,
+    final phone = Device.phoneOf(state.context);
+    final Route<TextAction> route;
+    if (phone) {
       // Only its buttons close it; Back counts as Close.
-      dismissible: false,
-      builder: (context) => Panel(
-        title: s.receivedTextTitle,
-        kicker: s.fromDevice(from),
-        actions: [
-          AppButton(
-            label: s.copy,
-            kind: AppButtonKind.primary,
-            symbol: Symbol.copy,
-            onPressed: () => Navigator.of(context).pop(TextAction.copy),
-          ),
-          AppButton(
-            label: s.saveAsFile,
-            symbol: Symbol.file,
-            onPressed: () => Navigator.of(context).pop(TextAction.save),
-          ),
-          AppButton(
+      route = pageRoute<TextAction>(
+        state.context,
+        builder: (context) => AuxPage(
+          title: s.receivedTextTitle,
+          backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+          // The way back is Close.
+          onBack: () => Navigator.of(context).pop(TextAction.close),
+          // The whole page scrolls: the byline, the quote and the buttons,
+          // as the design's `.aux` page does.
+          body: [
+            _Byline(s.fromDevice(from)),
+            _Quote(text),
+            for (final (label, symbol, kind, action) in [
+              (s.copy, Symbol.copy, AppButtonKind.primary, TextAction.copy),
+              (s.saveAsFile, Symbol.file, AppButtonKind.base, TextAction.save),
+              (s.close, null, AppButtonKind.quiet, TextAction.close),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: TxButton(
+                  label: label,
+                  kind: kind,
+                  symbol: symbol,
+                  onPressed: () => Navigator.of(context).pop(action),
+                ),
+              ),
+          ],
+        ),
+      );
+    } else {
+      route = panelRoute<TextAction>(
+        state.context,
+        dismissible: false,
+        builder: (context) => Panel(
+          title: s.textTitle(from),
+          actions: [
+            AppButton(
+              label: s.copy,
+              kind: AppButtonKind.primary,
+              symbol: Symbol.copy,
+              onPressed: () => Navigator.of(context).pop(TextAction.copy),
+            ),
+            AppButton(
+              label: s.saveAsFile,
+              onPressed: () => Navigator.of(context).pop(TextAction.save),
+            ),
+          ],
+          aside: AppButton(
             label: s.close,
             kind: AppButtonKind.quiet,
             onPressed: () => Navigator.of(context).pop(TextAction.close),
           ),
-        ],
-        child: _Message(text),
-      ),
-    );
+          child: _Message(text),
+        ),
+      );
+    }
     _text = route;
     final clicked = await state.push(route);
     if (identical(_text, route)) _text = null;
@@ -137,113 +189,86 @@ class InApp {
   }
 }
 
-/// What is offered in a question: how many files and how big, which
-/// files when the sender listed them, and where they would be saved.
-class _Offer extends StatelessWidget {
-  const _Offer({
-    required this.count,
-    required this.size,
-    required this.folder,
-    required this.files,
-    required this.s,
-  });
+/// Who a text is from, under the page's heading, as the design's
+/// `.aux-byline`: the device mark and the name in bold.
+class _Byline extends StatelessWidget {
+  const _Byline(this.text);
 
-  final String count;
-  final String size;
-
-  /// The files by name, or none when the sender did not list them.
-  final List<FileView> files;
-  final Strings s;
-
-  /// The folder, as the device's file manager shows it.
-  final String folder;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: p.line),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 45,
-                height: 45,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.soft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SymbolIcon(Symbol.file, size: 24, color: p.ink),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      count,
-                      style: TextStyle(
-                        fontSize: phone ? 17 : 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
-                        color: p.ink,
-                      ),
-                    ),
-                    Text(
-                      size,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: p.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (files.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          FileRows(files: files, s: s, arriving: true),
-        ],
-        const SizedBox(height: 11),
-        Row(
-          children: [
-            SymbolIcon(Symbol.folder, size: 16, color: p.muted),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                folder,
-                // A path reads from the left in every language.
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  fontSize: phone ? 14 : 13,
-                  height: 1.42,
-                  color: p.muted,
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      child: Row(
+        children: [
+          BrandMark(size: 19, color: p.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.3,
+                fontWeight: FontWeight.w700,
+                color: p.ink,
               ),
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// A text that arrived, to read and to select from. A long one scrolls
-/// inside its box, so the buttons under it stay in reach.
+/// A text that arrived, on a phone's page, as the design's `blockquote`:
+/// a card with a bar of the accent at its start, to select from.
+class _Quote extends StatelessWidget {
+  const _Quote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(17),
+              child: SizedBox(
+                width: double.infinity,
+                child: SelectableText(
+                  text,
+                  style: TextStyle(fontSize: 18, height: 1.5, color: p.ink),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: 0,
+              width: 3,
+              child: ColoredBox(color: p.accent),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A text that arrived, in a computer's box, as the design's
+/// `.dp-message-body blockquote`. A long one scrolls inside its box, so
+/// the buttons under it stay in reach.
 class _Message extends StatelessWidget {
   const _Message(this.text);
 
@@ -252,47 +277,25 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final media = MediaQuery.of(context);
-    final room = media.size.height - media.viewInsets.bottom;
     return Container(
-      constraints: BoxConstraints(maxHeight: (room * 0.32).clamp(96, 420)),
+      constraints: const BoxConstraints(maxHeight: 260),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: const BorderRadius.horizontal(
-          left: Radius.circular(4),
-          right: Radius.circular(12),
-        ),
+        color: p.paper,
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(color: p.line),
       ),
-      child: Stack(
-        children: [
-          Scrollbar(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 15, 16, 15),
-              child: SizedBox(
-                width: double.infinity,
-                child: SelectableText(
-                  text,
-                  style: TextStyle(
-                    fontSize: phone ? 17 : 14,
-                    height: 1.5,
-                    color: p.ink,
-                  ),
-                ),
-              ),
+      child: Scrollbar(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: SizedBox(
+            width: double.infinity,
+            child: SelectableText(
+              text,
+              style: TextStyle(fontSize: 14, height: 1.55, color: p.ink),
             ),
           ),
-          // The mark down the side that sets a message apart.
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 3,
-            child: ColoredBox(color: p.accent),
-          ),
-        ],
+        ),
       ),
     );
   }

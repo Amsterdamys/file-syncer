@@ -62,11 +62,6 @@ const Strings _srIPhone = _Sr(apple: 'iPhone');
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String _clock(DateTime at) => '${_two(at.hour)}:${_two(at.minute)}';
-
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
 /// Megabytes with one decimal, never "0.0" for a real file, as
 /// (whole, tenth).
 (int, int) _megabytes(int bytes) {
@@ -152,23 +147,18 @@ abstract class Strings {
     return '${done >= total ? 100 : done * 100 ~/ total}%';
   }
 
-  /// Everything about a transfer under way in one line: "42% · 4.2 GB of
-  /// 10.0 GB · 31.0 MB/s · about 4 min left". The speed and the time are
-  /// left out until they are known.
-  String transfer({
+  /// The line under a meter, which already shows how far it is: "21.2 MB
+  /// of 50.2 MB · 4.2 MB/s · about 1 min left".
+  String meter({
     required int done,
     required int total,
     int? speed,
     Duration? left,
   }) => [
-    percent(done, total),
     progressOf(done, total),
     if (speed != null) this.speed(speed),
     if (left != null) timeLeft(left),
   ].join(' · ');
-
-  /// "today 14:09", or "26 Nov 09:05" for another day.
-  String when(DateTime at, DateTime now);
 
   // Receiving.
 
@@ -184,15 +174,9 @@ abstract class Strings {
   /// The notification's title once a received text was saved as a file.
   String textSavedTitle(String from);
 
-  /// What arrived last, for the status line.
-  String lastReceivedFiles(String from, int count);
-  String lastReceivedText(String from);
-
   /// The notification's body for several files: "in phone-screenshots".
   String inFolder(String folder);
   String get ready;
-  String readyLast(String what, String when);
-  String receiving(int index, int count);
   String portBusy(int port);
   String get cantSave;
 
@@ -231,32 +215,47 @@ abstract class Strings {
   // A send that waits for its device. [targets] are the names of the
   // devices waited for: one, seldom more.
 
-  /// "2 sends".
-  String sends(int count);
-
-  /// The devices do not answer: the app is closed there, or they sleep.
-  String waitingFor(List<String> targets);
-
-  /// The same, with a VPN on this device that may be why.
-  String waitingVpn(List<String> targets);
-
-  /// The devices answer, but are taking something else right now.
-  String waitingBusy(List<String> targets);
-
-  /// What stands under those lines: how long the wait still lasts and,
-  /// with more than one, how many sends wait. "2 sends · about 9 min
-  /// left".
-  String waitingDetail(int count, Duration left) =>
-      count > 1 ? '${sends(count)} · ${timeLeft(left)}' : timeLeft(left);
-
   /// The heading of the list of files before they are sent.
-  String sendFilesQuestion(int count);
 
   /// Ends the send a popup shows; the others in the queue stay.
   String get stopSending;
 
   /// Ends the arrival a popup shows.
   String get stopReceiving;
+
+  /// The receiving pages: what an arrival is called while and after it
+  /// comes in, the headings over its sender and its folder.
+  String get receivingFiles;
+  String get filesSaved;
+  String get receivingStopped;
+  String get receivingInterrupted;
+  String get fromHeading;
+  String get saveToHeading;
+  String get savingNow;
+
+  /// Under the buttons of an arrival that ended before all was saved.
+  String get receivedKept;
+
+  /// What Activity says of the last text: copied, or saved into [folder].
+  String get textCopied;
+
+  /// What a computer says of a text saved as a file.
+  String get textSavedToFolder;
+  String textSavedTo(String folder);
+
+  /// How many of an arrival's files are in the folder.
+  String savedCount(int saved, int count);
+
+  /// Activity, while sends wait: the link that gives all of them up, how
+  /// many wait, who already has what they carry, and what a screen reader
+  /// is told a card opens.
+  String get stopAllWaiting;
+  String sendsWaiting(int count);
+  String deliveredTo(String names);
+  String get showDetails;
+
+  /// A device that did not get what was sent, and why, in one line.
+  String failedDevice(String name, String why);
 
   /// What the cross beside a file in the list says: it is not sent.
   String leaveOut(String name);
@@ -289,8 +288,30 @@ abstract class Strings {
   /// What a send or an arrival comes to: "3 files · 48.0 MB".
   String filesOf(int count, int bytes) => '${files(count)} · ${size(bytes)}';
 
-  /// How an arrival ended: how many of its files are in the folder.
-  String savedOf(int saved, int count);
+  /// The page that lists the files before they are sent.
+  String get reviewFiles;
+  String get recipientHeading;
+  String get recipientsHeading;
+  String get filesHeading;
+  String get perDevice;
+
+  /// What a batch comes to, under the review's title: "3 files · 50.2 MB",
+  /// with "per device" when it goes to several devices.
+  String batchMeta(int count, int bytes, {required bool perDevice}) => perDevice
+      ? '${filesOf(count, bytes)} ${this.perDevice}'
+      : filesOf(count, bytes);
+
+  /// Under the files a question lists by name, how many more come with
+  /// them: "and 2 more".
+  String moreFiles(int count);
+
+  /// The page where a text is written, and the pages that ask where the
+  /// files come from on an iPhone or iPad.
+  String get composeTo;
+  String get message;
+  String get chooseFiles;
+  String get preparingTitle;
+
   String sendingOf(int index, int total);
   String get sendingText;
   String get textTooLong;
@@ -299,7 +320,6 @@ abstract class Strings {
 
   // Both screens.
   String get sendTo;
-  String get chooseDevice;
   String get searching;
   String get noDevices;
   String get cancel;
@@ -330,13 +350,23 @@ abstract class Strings {
   String get startAtLogin;
   String get menuOpen;
   String get menuShowFolder;
+
+  /// The Mac's app menu item that opens Settings (⌘,).
+  String get menuSettings;
   String get menuQuit;
 
-  /// Beside [quit] in a window whose close button only minimises it.
-  String get keepsRunning;
+  /// The name of the folder files are received into, on a computer's
+  /// Settings.
+  String get receivingFolder;
+
+  /// Under Quit on Windows: closing the window only minimises the app.
+  String get quitNote;
+
+  /// "Version", over the number, in a computer's Settings.
+  String get versionLabel;
 
   /// Ends the app.
-  String get quit;
+  String get quitApp;
   String get chooseFolderPrompt;
   String get chooseFolderMessage;
   String get chooseFilesPrompt;
@@ -344,6 +374,12 @@ abstract class Strings {
 
   // The phone's screens.
   String get settings;
+
+  /// A computer's home: what it says about transfers, the way back from
+  /// Settings, and what stands there before the first transfer.
+  String get activity;
+  String get backToHome;
+  String get noTransfersYet;
 
   /// Why the phone asks for access to files; [folder] is where received
   /// files go, as the phone's file manager shows it.
@@ -375,7 +411,6 @@ abstract class Strings {
 
   /// [phoneNote] for a phone that receives in the background.
   String get phoneNoteBackground;
-  String get backgroundTitle;
   String get receiveInBackground;
 
   /// The permanent notification of a phone that receives in the background.
@@ -415,44 +450,34 @@ abstract class Strings {
   String get noDevicesHelp;
   String get searchAgain;
 
-  /// Under the heading of the list of devices.
-  String get deviceHint;
+  /// The home list of devices: how many are ticked, what stands under a
+  /// ticked device the search did not find, the wait that is promised for
+  /// it, the computer's search button, and what tells two devices of one
+  /// name apart (the last characters of the id).
+  String selectedCount(int count);
+  String get notFoundInLastSearch;
+  String get waitsForSelected;
+  String get searchForDevices;
+  String sameNameId(String tail);
 
   /// Above a text about to be sent, and above what came from a device.
+  /// "To iPad". No page reads it now; the activity card of Task 7 does.
   String toTarget(String target);
 
   // Sending to several devices.
 
-  /// The heading of the list of devices once several can be ticked, the
-  /// way to tick them all, and what stands beside a ticked device that
-  /// the search did not find.
-  String get chooseDevices;
+  /// The way to tick every listed device.
   String get selectAll;
-  String get notFoundNow;
 
   /// Several names in a sentence: "A", "A and B", "A, B and C".
   String names(List<String> names);
-
-  /// The names on the Send to card, where they stand alone: with commas,
-  /// and when not all of them fit, how many [more] there are: "A, B + 3".
-  String listed(List<String> names, int more) =>
-      more > 0 ? '${names.join(', ')} + $more' : names.join(', ');
-
-  /// Above a send to several devices, and above its files while one of
-  /// the devices gets them.
-  String toDevices(int count);
-  String goingTo(String target);
 
   /// How a device of such a send stands, beside its name. The one in
   /// front is first looked for, then perhaps asked about there (its user
   /// decides), then it is "now", with how far it is.
   String get deviceSent;
   String get deviceLooking;
-  String get deviceAsked;
-  String get deviceNow;
   String get deviceWaits;
-  String deviceWaitedFor(Duration left);
-  String deviceBusy(Duration left);
   String get briefNotFound;
   String get briefDeclined;
   String get briefNoAnswer;
@@ -464,9 +489,48 @@ abstract class Strings {
   String get briefLost;
   String briefPart(int sent, int total);
 
-  /// How a send to several devices went, in sentences that go one after
-  /// another: who has it, who was not found, for whom it was stopped.
-  String sentToNames(String names);
+  /// The headings of the sending page, by what the send does.
+  String get sendingFilesTitle;
+  String get sendingTextTitle;
+  String get waitingForApproval;
+  String get filesSent;
+  String get textSentTitle;
+  String get partiallyDelivered;
+  String get transferIncomplete;
+  String get waitExpired;
+  String get sendingStopped;
+  String get waitingForDevice;
+  String get waitingForBusy;
+  String get waitingTurn;
+
+  /// How a device and its files stand on the sending page.
+  String get deviceUnavailable;
+  String get deviceBusyState;
+  String get sendingNow;
+  String get fileQueued;
+  String get textKind;
+  String get hide;
+
+  /// What to do about a device that is waited for: "Open File Syncer on
+  /// iPad. Sending resumes when it answers. About 10 min left."
+  String waitHelp(String name, Duration left);
+  String busyHelp(String name, Duration left);
+  String get askHelp;
+
+  /// The note under the buttons of a send to several devices, and of a
+  /// send that was stopped.
+  String get stopsAllRemaining;
+  String get completedStay;
+
+  /// "1/3 delivered", "Files for iPad", "Confirmed files: 1 of 3".
+  String deliveredCount(int done, int total);
+  String filesFor(String name);
+  String get confirmedLabel;
+  String countOf(int a, int b);
+
+  /// Under a device whose wait ran out.
+  String get expiredHelp;
+
   String werentFound(List<String> targets);
   String stoppedFor(String names);
 
@@ -482,9 +546,9 @@ abstract class Strings {
   String deviceLine(String target, String line) => '$target: $line';
 
   /// How a device that got only some of the files stands, with [why]:
-  /// "2 of 3 sent. The connection was lost."
+  /// "Connection lost · 2 of 3 sent".
   String partThen(int sent, int total, String why) =>
-      '${briefPart(sent, total)}. $why.';
+      '$why · ${briefPart(sent, total)}';
 
   /// The status line of such a send: when its [line] names the device
   /// already, and when it does not.
@@ -492,16 +556,11 @@ abstract class Strings {
   String toDeviceOf(String line, String target, int index, int count);
   String fromDevice(String from);
   String get textPlaceholder;
-  String get textToSend;
   String get send;
 
   /// The headings of the pop-ups for a text and for a question.
   String get receivedTextTitle;
   String get askTitle;
-  String askDetail(String from);
-
-  /// "2.4 MB total"; [size] is already written out.
-  String total(String size);
 
   // The headings of the settings.
   String get thisPhone;
@@ -528,7 +587,6 @@ abstract class Strings {
   String get done;
 
   /// The small heading above the status.
-  String get transferStatus;
 
   // Updates: the rows of the settings, and the pop-up.
 
@@ -540,6 +598,9 @@ abstract class Strings {
 
   /// The button that looks for a newer version now and takes it.
   String get updateToLatest;
+
+  /// The section of settings about language and the like.
+  String get preferences;
   String get checkingForUpdate;
   String get upToDate;
   String get cantCheckUpdate;
@@ -579,11 +640,6 @@ abstract class Strings {
 class _En extends Strings {
   const _En({super.windows, super.apple});
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   @override
   Lang get lang => Lang.en;
   @override
@@ -610,11 +666,6 @@ class _En extends Strings {
   @override
   String files(int count) => count == 1 ? '1 file' : '$count files';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'today at ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} at ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from wants to send ${files(count)} (${size(bytes)})';
   @override
@@ -626,18 +677,9 @@ class _En extends Strings {
   @override
   String textSavedTitle(String from) => 'Text from $from saved';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} from $from';
-  @override
-  String lastReceivedText(String from) => 'text from $from';
-  @override
   String inFolder(String folder) => 'in $folder';
   @override
   String get ready => 'Ready to send and receive.';
-  @override
-  String readyLast(String what, String when) => 'Last received: $what, $when.';
-  @override
-  String receiving(int index, int count) => 'Receiving file $index of $count…';
   @override
   String portBusy(int port) =>
       'Port $port is in use. Quit the other copy of File Syncer.';
@@ -704,23 +746,43 @@ class _En extends Strings {
   @override
   String waiting(String target) => 'Waiting for an answer on $target…';
   @override
-  String sends(int count) => count == 1 ? '1 send' : '$count sends';
-  @override
-  String waitingFor(List<String> targets) =>
-      'Waiting for ${targets.join(', ')}. Open File Syncer there.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      'Waiting for ${targets.join(', ')}. A VPN is on and may be in the way.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? '${targets.single} is busy. Waiting until it is free.'
-      : '${targets.join(', ')} are busy. Waiting until they are free.';
-  @override
-  String sendFilesQuestion(int count) => 'Send ${files(count)}?';
-  @override
   String get stopSending => 'Stop sending';
   @override
-  String get stopReceiving => 'Stop';
+  String get stopReceiving => 'Stop receiving';
+  @override
+  String get receivingFiles => 'Receiving files';
+  @override
+  String get filesSaved => 'Files saved';
+  @override
+  String get receivingStopped => 'Receiving stopped';
+  @override
+  String get receivingInterrupted => 'Receiving interrupted';
+  @override
+  String get fromHeading => 'From';
+  @override
+  String get saveToHeading => 'Save to';
+  @override
+  String get savingNow => 'Saving';
+  @override
+  String get receivedKept => 'Completed files stay in your receiving folder.';
+  @override
+  String get textCopied => 'Text copied';
+  @override
+  String get textSavedToFolder => 'Text saved to receiving folder';
+  @override
+  String textSavedTo(String folder) => 'Text saved to $folder';
+  @override
+  String savedCount(int saved, int count) => '$saved of $count saved';
+  @override
+  String get stopAllWaiting => 'Stop all waiting sends';
+  @override
+  String sendsWaiting(int count) => '$count sends waiting';
+  @override
+  String deliveredTo(String names) => 'Delivered — $names';
+  @override
+  String get showDetails => 'Show details';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Don’t send $name';
   @override
@@ -735,8 +797,27 @@ class _En extends Strings {
   String get fileNotReceived => 'Not received';
   @override
   String get afterTransfer => 'Starts when the transfer under way is over.';
+
   @override
-  String savedOf(int saved, int count) => 'Saved $saved of $count.';
+  String get reviewFiles => 'Review files';
+  @override
+  String get recipientHeading => 'Recipient';
+  @override
+  String get recipientsHeading => 'Recipients';
+  @override
+  String get filesHeading => 'Files';
+  @override
+  String get perDevice => 'per device';
+  @override
+  String moreFiles(int count) => 'and $count more';
+  @override
+  String get composeTo => 'To';
+  @override
+  String get message => 'Message';
+  @override
+  String get chooseFiles => 'Choose files';
+  @override
+  String get preparingTitle => 'Preparing files';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override
@@ -752,8 +833,6 @@ class _En extends Strings {
 
   @override
   String get sendTo => 'Send to';
-  @override
-  String get chooseDevice => 'Choose a device';
   @override
   String get searching => 'Searching your Wi-Fi…';
   @override
@@ -810,11 +889,18 @@ class _En extends Strings {
   @override
   String get menuShowFolder => 'Show folder';
   @override
+  String get menuSettings => 'Settings…';
+  @override
   String get menuQuit => 'Quit';
   @override
-  String get keepsRunning => 'Closing the window keeps the app running';
+  String get versionLabel => 'Version';
   @override
-  String get quit => 'Quit';
+  String get receivingFolder => 'Receiving folder';
+  @override
+  String get quitNote =>
+      'Closing the window minimizes File Syncer. Quit to stop receiving.';
+  @override
+  String get quitApp => 'Quit File Syncer';
   @override
   String get chooseFolderPrompt => 'Choose';
   @override
@@ -826,6 +912,12 @@ class _En extends Strings {
 
   @override
   String get settings => 'Settings';
+  @override
+  String get activity => 'Activity';
+  @override
+  String get backToHome => 'Back to home';
+  @override
+  String get noTransfersYet => 'No transfers yet';
   @override
   String needsAccess(String folder) =>
       'Allow file access so File Syncer can save incoming files to '
@@ -860,8 +952,6 @@ class _En extends Strings {
       'Android shows a persistent notification while File Syncer is '
       'listening.';
   @override
-  String get backgroundTitle => 'Background receiving';
-  @override
   String get receiveInBackground => 'Receive when closed';
   @override
   String get listeningText => 'Ready to receive';
@@ -895,20 +985,25 @@ class _En extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Connect both devices to the same Wi-Fi, check their codes '
-      'match and open File Syncer on the other device.';
+      'Open File Syncer on the other device. Check that both devices use '
+      'the same Wi-Fi and code. A VPN can hide devices.';
   @override
   String get searchAgain => 'Search again';
   @override
-  String get deviceHint => 'Only devices with your code appear here.';
+  String selectedCount(int count) => '$count selected';
+  @override
+  String get notFoundInLastSearch => 'Not found in last search';
+  @override
+  String get waitsForSelected =>
+      'File Syncer waits up to 10 minutes for a selected device to return.';
+  @override
+  String get searchForDevices => 'Search for devices';
+  @override
+  String sameNameId(String tail) => 'ID ending $tail';
   @override
   String toTarget(String target) => 'To $target';
   @override
-  String get chooseDevices => 'Choose devices';
-  @override
   String get selectAll => 'Select all';
-  @override
-  String get notFoundNow => 'not found';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',
@@ -918,23 +1013,11 @@ class _En extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) => 'To $count devices';
-  @override
-  String goingTo(String target) => 'Going to $target now';
-  @override
-  String get deviceSent => 'Sent';
+  String get deviceSent => 'Delivered';
   @override
   String get deviceLooking => 'Looking for it…';
   @override
-  String get deviceAsked => 'Waiting for an answer…';
-  @override
-  String get deviceNow => 'Now';
-  @override
-  String get deviceWaits => 'Waits its turn';
-  @override
-  String deviceWaitedFor(Duration left) => 'Waiting · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Busy · ${timeLeft(left)}';
+  String get deviceWaits => 'Up next';
   @override
   String get briefNotFound => 'Not found';
   @override
@@ -952,11 +1035,71 @@ class _En extends Strings {
   @override
   String get briefNotSent => 'Not sent';
   @override
-  String get briefLost => 'The connection was lost';
+  String get briefLost => 'Connection lost';
   @override
   String briefPart(int sent, int total) => '$sent of $total sent';
   @override
-  String sentToNames(String names) => 'Sent to $names.';
+  String get sendingFilesTitle => 'Sending files';
+  @override
+  String get sendingTextTitle => 'Sending text';
+  @override
+  String get waitingForApproval => 'Waiting for approval';
+  @override
+  String get filesSent => 'Files sent';
+  @override
+  String get textSentTitle => 'Text sent';
+  @override
+  String get partiallyDelivered => 'Partially delivered';
+  @override
+  String get transferIncomplete => 'Transfer incomplete';
+  @override
+  String get waitExpired => 'Wait expired';
+  @override
+  String get sendingStopped => 'Sending stopped';
+  @override
+  String get waitingForDevice => 'Waiting for a device';
+  @override
+  String get waitingForBusy => 'Waiting for a busy device';
+  @override
+  String get waitingTurn => 'Waiting its turn';
+  @override
+  String get deviceUnavailable => 'Device unavailable';
+  @override
+  String get deviceBusyState => 'Device busy';
+  @override
+  String get sendingNow => 'Sending';
+  @override
+  String get fileQueued => 'Queued';
+  @override
+  String get textKind => 'Text';
+  @override
+  String get hide => 'Hide';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Open File Syncer on $name. Sending resumes when it answers. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Sending resumes when $name finishes its current transfer. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp => 'The recipient can save or decline this batch.';
+  @override
+  String get stopsAllRemaining =>
+      'Stops this send for all remaining recipients.';
+  @override
+  String get completedStay => 'Completed files stay on each device.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total delivered';
+  @override
+  String filesFor(String name) => 'Files for $name';
+  @override
+  String get confirmedLabel => 'Confirmed files';
+  @override
+  String countOf(int a, int b) => '$a of $b';
+  @override
+  String get expiredHelp =>
+      'Open File Syncer on the device and start a new send.';
   @override
   String werentFound(List<String> targets) => targets.length == 1
       ? '${targets.single} wasn’t found.'
@@ -982,18 +1125,11 @@ class _En extends Strings {
   @override
   String get textPlaceholder => 'Type or paste text…';
   @override
-  String get textToSend => 'Text to send';
-  @override
   String get send => 'Send';
   @override
   String get receivedTextTitle => 'Received text';
   @override
   String get askTitle => 'Save incoming files?';
-  @override
-  String askDetail(String from) =>
-      '$from wants to send files to this ${windows ? 'PC' : 'Mac'}.';
-  @override
-  String total(String size) => '$size total';
   @override
   String get thisPhone => 'This ${apple ?? 'phone'}';
   @override
@@ -1042,13 +1178,13 @@ class _En extends Strings {
   @override
   String get done => 'Done';
   @override
-  String get transferStatus => 'Transfer status';
-  @override
   String version(String number) => 'Version $number';
   @override
   String get updates => 'Updates';
   @override
-  String get updateToLatest => 'Update to the latest';
+  String get updateToLatest => 'Check for updates';
+  @override
+  String get preferences => 'Preferences';
   @override
   String get checkingForUpdate => 'Checking…';
   @override
@@ -1089,11 +1225,6 @@ class _En extends Strings {
 class _Ru extends Strings {
   const _Ru({super.windows, super.apple});
 
-  static const _months = [
-    'янв', 'фев', 'мар', 'апр', 'мая', 'июн', //
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ];
-
   @override
   Lang get lang => Lang.ru;
   @override
@@ -1121,11 +1252,6 @@ class _Ru extends Strings {
   String files(int count) =>
       '$count ${_slavic(count, 'файл', 'файла', 'файлов')}';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'сегодня в ${_clock(at)}'
-      : '${at.day} ${_months[at.month - 1]} в ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from хочет отправить ${files(count)} (${size(bytes)})';
   @override
@@ -1138,19 +1264,9 @@ class _Ru extends Strings {
   @override
   String textSavedTitle(String from) => 'Текст от $from сохранён';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} от $from';
-  @override
-  String lastReceivedText(String from) => 'текст от $from';
-  @override
   String inFolder(String folder) => 'в папке $folder';
   @override
   String get ready => 'Можно отправлять и принимать.';
-  @override
-  String readyLast(String what, String when) =>
-      'Последнее получение: $what, $when.';
-  @override
-  String receiving(int index, int count) => 'Получение файла $index из $count…';
   @override
   String portBusy(int port) =>
       'Порт $port занят. Закройте другую копию File Syncer.';
@@ -1224,24 +1340,43 @@ class _Ru extends Strings {
   @override
   String waiting(String target) => 'Ждём ответа на $target…';
   @override
-  String sends(int count) =>
-      '$count ${_slavic(count, 'отправка', 'отправки', 'отправок')}';
-  @override
-  String waitingFor(List<String> targets) =>
-      'Ждём ${targets.join(', ')}. Откройте там File Syncer.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      'Ждём ${targets.join(', ')}. Включён VPN: возможно, он мешает.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? '${targets.single} занят. Ждём, пока освободится.'
-      : 'Заняты: ${targets.join(', ')}. Ждём, пока освободятся.';
-  @override
-  String sendFilesQuestion(int count) => 'Отправить ${files(count)}?';
-  @override
   String get stopSending => 'Остановить отправку';
   @override
-  String get stopReceiving => 'Остановить';
+  String get stopReceiving => 'Остановить получение';
+  @override
+  String get receivingFiles => 'Получение файлов';
+  @override
+  String get filesSaved => 'Файлы сохранены';
+  @override
+  String get receivingStopped => 'Получение остановлено';
+  @override
+  String get receivingInterrupted => 'Получение прервано';
+  @override
+  String get fromHeading => 'Отправитель';
+  @override
+  String get saveToHeading => 'Папка сохранения';
+  @override
+  String get savingNow => 'Сохранение';
+  @override
+  String get receivedKept => 'Полученные файлы остаются в папке сохранения.';
+  @override
+  String get textCopied => 'Текст скопирован';
+  @override
+  String get textSavedToFolder => 'Текст сохранён в папке получения';
+  @override
+  String textSavedTo(String folder) => 'Текст сохранён в $folder';
+  @override
+  String savedCount(int saved, int count) => 'Сохранено $saved из $count';
+  @override
+  String get stopAllWaiting => 'Отменить все ожидающие отправки';
+  @override
+  String sendsWaiting(int count) => 'Отправок в ожидании: $count';
+  @override
+  String deliveredTo(String names) => 'Доставлено — $names';
+  @override
+  String get showDetails => 'Показать подробности';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Не отправлять $name';
   @override
@@ -1256,8 +1391,27 @@ class _Ru extends Strings {
   String get fileNotReceived => 'Не получен';
   @override
   String get afterTransfer => 'Начнётся, когда закончится текущая передача.';
+
   @override
-  String savedOf(int saved, int count) => 'Сохранено: $saved из $count.';
+  String get reviewFiles => 'Проверьте файлы';
+  @override
+  String get recipientHeading => 'Получатель';
+  @override
+  String get recipientsHeading => 'Получатели';
+  @override
+  String get filesHeading => 'Файлы';
+  @override
+  String get perDevice => 'на устройство';
+  @override
+  String moreFiles(int count) => 'и ещё $count';
+  @override
+  String get composeTo => 'Кому';
+  @override
+  String get message => 'Сообщение';
+  @override
+  String get chooseFiles => 'Выберите файлы';
+  @override
+  String get preparingTitle => 'Подготовка файлов';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
@@ -1273,8 +1427,6 @@ class _Ru extends Strings {
 
   @override
   String get sendTo => 'Куда отправить';
-  @override
-  String get chooseDevice => 'Выберите устройство';
   @override
   String get searching => 'Поиск устройств в сети Wi-Fi…';
   @override
@@ -1332,12 +1484,19 @@ class _Ru extends Strings {
   @override
   String get menuShowFolder => 'Показать папку';
   @override
+  String get menuSettings => 'Настройки…';
+  @override
   String get menuQuit => 'Завершить';
   @override
-  String get keepsRunning =>
-      'После закрытия окна приложение продолжает работать';
+  String get versionLabel => 'Версия';
   @override
-  String get quit => 'Выйти';
+  String get receivingFolder => 'Папка для полученных файлов';
+  @override
+  String get quitNote =>
+      'Закрытие окна сворачивает File Syncer. '
+      'Чтобы прекратить приём, выйдите из приложения.';
+  @override
+  String get quitApp => 'Выйти из File Syncer';
   @override
   String get chooseFolderPrompt => 'Выбрать';
   @override
@@ -1349,6 +1508,12 @@ class _Ru extends Strings {
 
   @override
   String get settings => 'Настройки';
+  @override
+  String get activity => 'Передачи';
+  @override
+  String get backToHome => 'На главный экран';
+  @override
+  String get noTransfersYet => 'Передач пока нет';
   @override
   String needsAccess(String folder) =>
       'Разрешите доступ к файлам, чтобы File Syncer мог сохранять '
@@ -1382,8 +1547,6 @@ class _Ru extends Strings {
   String get phoneNoteBackground =>
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
       'уведомление.';
-  @override
-  String get backgroundTitle => 'Фоновый приём';
   @override
   String get receiveInBackground => 'Принимать, когда приложение закрыто';
   @override
@@ -1419,21 +1582,25 @@ class _Ru extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Подключите оба устройства к одной сети Wi-Fi, проверьте, что '
-      'их коды совпадают, и откройте File Syncer на другом '
-      'устройстве.';
+      'Откройте File Syncer на другом устройстве. Проверьте, что сеть '
+      'Wi-Fi и код совпадают. VPN может скрывать устройства.';
   @override
   String get searchAgain => 'Искать снова';
   @override
-  String get deviceHint => 'Здесь видны устройства с вашим кодом.';
+  String selectedCount(int count) => 'Выбрано: $count';
+  @override
+  String get notFoundInLastSearch => 'Не найдено при последнем поиске';
+  @override
+  String get waitsForSelected =>
+      'File Syncer ждёт выбранное устройство до 10 минут.';
+  @override
+  String get searchForDevices => 'Поиск устройств';
+  @override
+  String sameNameId(String tail) => 'ID оканчивается на $tail';
   @override
   String toTarget(String target) => 'На $target';
   @override
-  String get chooseDevices => 'Выберите устройства';
-  @override
   String get selectAll => 'Выбрать все';
-  @override
-  String get notFoundNow => 'не найдено';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',
@@ -1443,24 +1610,11 @@ class _Ru extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) =>
-      'На $count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
-  @override
-  String goingTo(String target) => 'Сейчас отправляется на $target';
-  @override
-  String get deviceSent => 'Отправлено';
+  String get deviceSent => 'Доставлено';
   @override
   String get deviceLooking => 'Ищем…';
   @override
-  String get deviceAsked => 'Ждём ответа…';
-  @override
-  String get deviceNow => 'Сейчас';
-  @override
-  String get deviceWaits => 'Ждёт очереди';
-  @override
-  String deviceWaitedFor(Duration left) => 'Ждём · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Занято · ${timeLeft(left)}';
+  String get deviceWaits => 'В очереди';
   @override
   String get briefNotFound => 'Не найдено';
   @override
@@ -1482,7 +1636,68 @@ class _Ru extends Strings {
   @override
   String briefPart(int sent, int total) => 'Отправлено $sent из $total';
   @override
-  String sentToNames(String names) => 'Отправлено на $names.';
+  String get sendingFilesTitle => 'Отправка файлов';
+  @override
+  String get sendingTextTitle => 'Отправка текста';
+  @override
+  String get waitingForApproval => 'Ожидание разрешения';
+  @override
+  String get filesSent => 'Файлы отправлены';
+  @override
+  String get textSentTitle => 'Текст отправлен';
+  @override
+  String get partiallyDelivered => 'Доставлено частично';
+  @override
+  String get transferIncomplete => 'Передача не завершена';
+  @override
+  String get waitExpired => 'Время ожидания истекло';
+  @override
+  String get sendingStopped => 'Отправка остановлена';
+  @override
+  String get waitingForDevice => 'Ожидание устройства';
+  @override
+  String get waitingForBusy => 'Устройство занято';
+  @override
+  String get waitingTurn => 'Ожидает очереди';
+  @override
+  String get deviceUnavailable => 'Устройство недоступно';
+  @override
+  String get deviceBusyState => 'Устройство занято';
+  @override
+  String get sendingNow => 'Отправка';
+  @override
+  String get fileQueued => 'В очереди';
+  @override
+  String get textKind => 'Текст';
+  @override
+  String get hide => 'Свернуть';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Откройте File Syncer на устройстве $name. Отправка продолжится, '
+      'когда оно ответит. ${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Отправка продолжится, когда $name завершит текущую передачу. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp =>
+      'Получатель может сохранить файлы или отклонить запрос.';
+  @override
+  String get stopsAllRemaining =>
+      'Будет остановлена эта отправка всем оставшимся получателям.';
+  @override
+  String get completedStay => 'Уже полученные файлы останутся на устройствах.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total доставлено';
+  @override
+  String filesFor(String name) => 'Файлы для $name';
+  @override
+  String get confirmedLabel => 'Подтверждённые файлы';
+  @override
+  String countOf(int a, int b) => '$a из $b';
+  @override
+  String get expiredHelp =>
+      'Откройте File Syncer на устройстве и отправьте заново.';
   @override
   String werentFound(List<String> targets) =>
       'Не удалось найти ${names(targets)}.';
@@ -1507,18 +1722,11 @@ class _Ru extends Strings {
   @override
   String get textPlaceholder => 'Введите или вставьте текст…';
   @override
-  String get textToSend => 'Текст для отправки';
-  @override
   String get send => 'Отправить';
   @override
   String get receivedTextTitle => 'Получен текст';
   @override
   String get askTitle => 'Сохранить файлы?';
-  @override
-  String askDetail(String from) =>
-      '$from хочет отправить файлы на этот ${windows ? 'компьютер' : 'Mac'}.';
-  @override
-  String total(String size) => 'Всего $size';
   @override
   String get thisPhone => 'Этот ${apple ?? 'телефон'}';
   @override
@@ -1567,13 +1775,13 @@ class _Ru extends Strings {
   @override
   String get done => 'Готово';
   @override
-  String get transferStatus => 'Статус передачи';
-  @override
   String version(String number) => 'Версия $number';
   @override
   String get updates => 'Обновления';
   @override
-  String get updateToLatest => 'Обновить до последней версии';
+  String get updateToLatest => 'Проверить обновления';
+  @override
+  String get preferences => 'Параметры';
   @override
   String get checkingForUpdate => 'Проверка…';
   @override
@@ -1614,11 +1822,6 @@ class _Ru extends Strings {
 class _Sr extends Strings {
   const _Sr({super.windows, super.apple});
 
-  static const _months = [
-    'jan', 'feb', 'mar', 'apr', 'maj', 'jun', //
-    'jul', 'avg', 'sep', 'okt', 'nov', 'dec',
-  ];
-
   @override
   Lang get lang => Lang.sr;
   @override
@@ -1646,11 +1849,6 @@ class _Sr extends Strings {
   String files(int count) =>
       '$count ${_slavic(count, 'fajl', 'fajla', 'fajlova')}';
   @override
-  String when(DateTime at, DateTime now) => _sameDay(at, now)
-      ? 'danas u ${_clock(at)}'
-      : '${at.day}. ${_months[at.month - 1]} u ${_clock(at)}';
-
-  @override
   String ask(String from, int count, int bytes) =>
       '$from želi da pošalje ${files(count)} (${size(bytes)})';
   @override
@@ -1663,19 +1861,9 @@ class _Sr extends Strings {
   @override
   String textSavedTitle(String from) => 'Tekst od $from je sačuvan';
   @override
-  String lastReceivedFiles(String from, int count) =>
-      '${files(count)} sa uređaja $from';
-  @override
-  String lastReceivedText(String from) => 'tekst sa uređaja $from';
-  @override
   String inFolder(String folder) => 'u fascikli $folder';
   @override
   String get ready => 'Spremno za slanje i prijem.';
-  @override
-  String readyLast(String what, String when) =>
-      'Poslednje primljeno: $what, $when.';
-  @override
-  String receiving(int index, int count) => 'Prijem fajla $index od $count…';
   @override
   String portBusy(int port) =>
       'Port $port je zauzet. Zatvorite drugu kopiju aplikacije File Syncer.';
@@ -1750,31 +1938,45 @@ class _Sr extends Strings {
   String looking(String target) => 'Tražim uređaj „$target“…';
   @override
   String waiting(String target) => 'Čeka se odgovor na uređaju „$target“…';
-  @override
-  String sends(int count) =>
-      '$count ${_slavic(count, 'slanje', 'slanja', 'slanja')}';
-  @override
-  String waitingFor(List<String> targets) =>
-      '${_srAwaited(targets)}. Otvorite File Syncer '
-      '${targets.length == 1 ? 'na njemu' : 'na njima'}.';
-  @override
-  String waitingVpn(List<String> targets) =>
-      '${_srAwaited(targets)}. VPN je uključen i možda smeta.';
-  @override
-  String waitingBusy(List<String> targets) => targets.length == 1
-      ? 'Uređaj „${targets.single}“ je zauzet. Čeka se da se oslobodi.'
-      : 'Uređaji su zauzeti: ${targets.join(', ')}. Čeka se da se oslobode.';
 
-  /// "Čeka se uređaj „iPad“" / "Čekaju se uređaji: iPad, Pixel 8".
-  static String _srAwaited(List<String> targets) => targets.length == 1
-      ? 'Čeka se uređaj „${targets.single}“'
-      : 'Čekaju se uređaji: ${targets.join(', ')}';
-  @override
-  String sendFilesQuestion(int count) => 'Poslati ${files(count)}?';
   @override
   String get stopSending => 'Zaustavi slanje';
   @override
-  String get stopReceiving => 'Zaustavi';
+  String get stopReceiving => 'Zaustavi prijem';
+  @override
+  String get receivingFiles => 'Prijem fajlova';
+  @override
+  String get filesSaved => 'Fajlovi su sačuvani';
+  @override
+  String get receivingStopped => 'Prijem je zaustavljen';
+  @override
+  String get receivingInterrupted => 'Prijem je prekinut';
+  @override
+  String get fromHeading => 'Šalje';
+  @override
+  String get saveToHeading => 'Sačuvaj u';
+  @override
+  String get savingNow => 'Čuvanje';
+  @override
+  String get receivedKept => 'Završeni fajlovi ostaju u prijemnoj fascikli.';
+  @override
+  String get textCopied => 'Tekst je kopiran';
+  @override
+  String get textSavedToFolder => 'Tekst je sačuvan u prijemnoj fascikli';
+  @override
+  String textSavedTo(String folder) => 'Tekst je sačuvan u $folder';
+  @override
+  String savedCount(int saved, int count) => 'Sačuvano $saved od $count';
+  @override
+  String get stopAllWaiting => 'Zaustavi sva slanja na čekanju';
+  @override
+  String sendsWaiting(int count) => 'Slanja na čekanju: $count';
+  @override
+  String deliveredTo(String names) => 'Isporučeno — $names';
+  @override
+  String get showDetails => 'Prikaži detalje';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Ne šalji $name';
   @override
@@ -1789,8 +1991,27 @@ class _Sr extends Strings {
   String get fileNotReceived => 'Nije primljen';
   @override
   String get afterTransfer => 'Počinje kad se završi prenos koji je u toku.';
+
   @override
-  String savedOf(int saved, int count) => 'Sačuvano: $saved od $count.';
+  String get reviewFiles => 'Pregled fajlova';
+  @override
+  String get recipientHeading => 'Primalac';
+  @override
+  String get recipientsHeading => 'Primaoci';
+  @override
+  String get filesHeading => 'Fajlovi';
+  @override
+  String get perDevice => 'po uređaju';
+  @override
+  String moreFiles(int count) => 'i još $count';
+  @override
+  String get composeTo => 'Za';
+  @override
+  String get message => 'Poruka';
+  @override
+  String get chooseFiles => 'Izaberite fajlove';
+  @override
+  String get preparingTitle => 'Priprema fajlova';
   @override
   String sendingOf(int index, int total) => 'Slanje: $index od $total…';
   @override
@@ -1806,8 +2027,6 @@ class _Sr extends Strings {
 
   @override
   String get sendTo => 'Pošalji na';
-  @override
-  String get chooseDevice => 'Izaberite uređaj';
   @override
   String get searching => 'Pretraga uređaja na Wi-Fi mreži…';
   @override
@@ -1865,12 +2084,19 @@ class _Sr extends Strings {
   @override
   String get menuShowFolder => 'Prikaži fasciklu';
   @override
+  String get menuSettings => 'Podešavanja…';
+  @override
   String get menuQuit => 'Izađi';
   @override
-  String get keepsRunning =>
-      'Kad zatvorite prozor, aplikacija nastavlja da radi';
+  String get versionLabel => 'Verzija';
   @override
-  String get quit => 'Izađi';
+  String get receivingFolder => 'Prijemna fascikla';
+  @override
+  String get quitNote =>
+      'Zatvaranjem prozora File Syncer se umanjuje. '
+      'Izađite iz aplikacije da zaustavite prijem.';
+  @override
+  String get quitApp => 'Zatvori File Syncer';
   @override
   String get chooseFolderPrompt => 'Izaberi';
   @override
@@ -1882,6 +2108,12 @@ class _Sr extends Strings {
 
   @override
   String get settings => 'Podešavanja';
+  @override
+  String get activity => 'Prenosi';
+  @override
+  String get backToHome => 'Na početni ekran';
+  @override
+  String get noTransfersYet => 'Još nema prenosa';
   @override
   String needsAccess(String folder) =>
       'Dozvolite pristup fajlovima da bi File Syncer mogao da sačuva '
@@ -1916,8 +2148,6 @@ class _Sr extends Strings {
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '
       'obaveštenje.';
   @override
-  String get backgroundTitle => 'Prijem u pozadini';
-  @override
   String get receiveInBackground => 'Primaj kada je aplikacija zatvorena';
   @override
   String get listeningText => 'Spreman za prijem';
@@ -1951,20 +2181,25 @@ class _Sr extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Povežite oba uređaja na istu Wi-Fi mrežu, proverite da li '
-      'imaju isti kod i otvorite File Syncer na drugom uređaju.';
+      'Otvorite File Syncer na drugom uređaju. Proverite da li oba uređaja '
+      'koriste istu Wi-Fi mrežu i kod. VPN može da sakrije uređaje.';
   @override
   String get searchAgain => 'Pretraži ponovo';
   @override
-  String get deviceHint => 'Ovde se vide samo uređaji sa vašim kodom.';
+  String selectedCount(int count) => 'Izabrano: $count';
+  @override
+  String get notFoundInLastSearch => 'Poslednja pretraga ga nije pronašla';
+  @override
+  String get waitsForSelected =>
+      'File Syncer čeka izabrani uređaj do 10 minuta.';
+  @override
+  String get searchForDevices => 'Potraži uređaje';
+  @override
+  String sameNameId(String tail) => 'ID se završava na $tail';
   @override
   String toTarget(String target) => 'Na $target';
   @override
-  String get chooseDevices => 'Izaberite uređaje';
-  @override
   String get selectAll => 'Izaberi sve';
-  @override
-  String get notFoundNow => 'nije pronađen';
   @override
   String names(List<String> names) => switch (names.length) {
     0 => '',
@@ -1974,24 +2209,11 @@ class _Sr extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) =>
-      'Na $count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
-  @override
-  String goingTo(String target) => 'Sada se šalje na $target';
-  @override
-  String get deviceSent => 'Poslato';
+  String get deviceSent => 'Isporučeno';
   @override
   String get deviceLooking => 'Tražim…';
   @override
-  String get deviceAsked => 'Čeka se odgovor…';
-  @override
-  String get deviceNow => 'Sada';
-  @override
-  String get deviceWaits => 'Čeka red';
-  @override
-  String deviceWaitedFor(Duration left) => 'Čekamo · ${timeLeft(left)}';
-  @override
-  String deviceBusy(Duration left) => 'Zauzet · ${timeLeft(left)}';
+  String get deviceWaits => 'Na redu';
   @override
   String get briefNotFound => 'Nije pronađen';
   @override
@@ -2013,7 +2235,67 @@ class _Sr extends Strings {
   @override
   String briefPart(int sent, int total) => 'Poslato $sent od $total';
   @override
-  String sentToNames(String names) => 'Poslato na $names.';
+  String get sendingFilesTitle => 'Slanje fajlova';
+  @override
+  String get sendingTextTitle => 'Slanje teksta';
+  @override
+  String get waitingForApproval => 'Čeka se odobrenje';
+  @override
+  String get filesSent => 'Fajlovi su poslati';
+  @override
+  String get textSentTitle => 'Tekst je poslat';
+  @override
+  String get partiallyDelivered => 'Delimično isporučeno';
+  @override
+  String get transferIncomplete => 'Prenos nije završen';
+  @override
+  String get waitExpired => 'Čekanje je isteklo';
+  @override
+  String get sendingStopped => 'Slanje je zaustavljeno';
+  @override
+  String get waitingForDevice => 'Čekanje uređaja';
+  @override
+  String get waitingForBusy => 'Uređaj je zauzet';
+  @override
+  String get waitingTurn => 'Čeka svoj red';
+  @override
+  String get deviceUnavailable => 'Uređaj nije dostupan';
+  @override
+  String get deviceBusyState => 'Uređaj je zauzet';
+  @override
+  String get sendingNow => 'Slanje';
+  @override
+  String get fileQueued => 'Na čekanju';
+  @override
+  String get textKind => 'Tekst';
+  @override
+  String get hide => 'Skloni';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Otvorite File Syncer na uređaju $name. Slanje se nastavlja kada '
+      'odgovori. ${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Slanje se nastavlja kada $name završi trenutni prenos. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp => 'Primalac može sačuvati fajlove ili odbiti zahtev.';
+  @override
+  String get stopsAllRemaining =>
+      'Zaustavlja ovo slanje svim preostalim primaocima.';
+  @override
+  String get completedStay => 'Završeni fajlovi ostaju na uređajima.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total isporučeno';
+  @override
+  String filesFor(String name) => 'Fajlovi za $name';
+  @override
+  String get confirmedLabel => 'Potvrđeni fajlovi';
+  @override
+  String countOf(int a, int b) => '$a od $b';
+  @override
+  String get expiredHelp =>
+      'Otvorite File Syncer na uređaju i pošaljite ponovo.';
   @override
   String werentFound(List<String> targets) => targets.length == 1
       ? 'Uređaj ${targets.single} nije pronađen.'
@@ -2039,18 +2321,11 @@ class _Sr extends Strings {
   @override
   String get textPlaceholder => 'Unesite ili nalepite tekst…';
   @override
-  String get textToSend => 'Tekst za slanje';
-  @override
   String get send => 'Pošalji';
   @override
   String get receivedTextTitle => 'Primljen tekst';
   @override
   String get askTitle => 'Sačuvati primljene fajlove?';
-  @override
-  String askDetail(String from) =>
-      '$from želi da pošalje fajlove na ovaj ${windows ? 'računar' : 'Mac'}.';
-  @override
-  String total(String size) => 'Ukupno $size';
   @override
   String get thisPhone => 'Ovaj ${apple ?? 'telefon'}';
   @override
@@ -2099,13 +2374,13 @@ class _Sr extends Strings {
   @override
   String get done => 'Gotovo';
   @override
-  String get transferStatus => 'Status prenosa';
-  @override
   String version(String number) => 'Verzija $number';
   @override
   String get updates => 'Ažuriranja';
   @override
-  String get updateToLatest => 'Ažuriraj na najnoviju verziju';
+  String get updateToLatest => 'Proveri ažuriranja';
+  @override
+  String get preferences => 'Opcije';
   @override
   String get checkingForUpdate => 'Provera…';
   @override
@@ -2143,3 +2418,8 @@ class _Sr extends Strings {
   String get updateFailed =>
       'Ažuriranje nije uspelo. File Syncer će ga sutra ponovo ponuditi.';
 }
+
+/// [text] with its first letter capital, to stand at the start of a
+/// sentence.
+String _sentence(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

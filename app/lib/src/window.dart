@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:screensync_protocol/protocol.dart';
+import 'package:flutter/services.dart';
 
-import 'computer.dart';
+import 'compose_page.dart';
 import 'controller.dart';
+import 'desk_home.dart';
+import 'desk_settings.dart';
 import 'design.dart';
-import 'parts.dart';
 import 'popups.dart';
 import 'send_controller.dart';
-import 'settings_parts.dart';
-import 'sheets.dart';
-import 'symbols.dart';
-import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 
-/// The app's one window on a computer: where to send and what, this
-/// device's name and code, where received files go and how they arrive,
-/// and, at its foot, how things stand.
-class DesktopWindow extends StatelessWidget {
+/// The app's one window on a computer: a home for sending (the devices
+/// with their ticks, the two actions and Activity) and, apart, the
+/// Settings page, opened from the bar, with ⌘, on a Mac or Ctrl+, on
+/// Windows, and from a Mac's app menu.
+class DesktopWindow extends StatefulWidget {
   const DesktopWindow({
     super.key,
     required this.app,
@@ -46,7 +44,57 @@ class DesktopWindow extends StatelessWidget {
   /// in its menu bar.
   final VoidCallback? onQuit;
 
-  String _short(String folder) => shortFolder(folder, home, windows: windows);
+  @override
+  State<DesktopWindow> createState() => _DesktopWindowState();
+}
+
+class _DesktopWindowState extends State<DesktopWindow> {
+  AppController get app => widget.app;
+  SendController get send => widget.send;
+
+  bool _settings = false;
+  var _section = DeskSection.device;
+  final _settingsButton = FocusNode(debugLabel: 'Settings button');
+
+  @override
+  void initState() {
+    super.initState();
+    app.shell.onOpenSettings = _openSettings;
+  }
+
+  @override
+  void dispose() {
+    // A window that took this one's place has set its own already.
+    if (app.shell.onOpenSettings == _openSettings) {
+      app.shell.onOpenSettings = null;
+    }
+    _settingsButton.dispose();
+    super.dispose();
+  }
+
+  /// Opens Settings at its first section. Before the code is chosen there
+  /// is nothing to open, and an open Settings stays on its section. While a
+  /// page or a box is in front of the window, the menu's Settings… does
+  /// nothing, as the keys do there: the page keeps the keyboard, and what
+  /// it holds (a send, an unsent text).
+  void _openSettings() {
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    if (!app.settings.codeChosen || _settings) return;
+    setState(() {
+      _settings = true;
+      _section = DeskSection.device;
+    });
+  }
+
+  void _closeSettings() {
+    // A name that is being typed is handed over first, as when the field
+    // loses its focus any other way.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _settings = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _settingsButton.requestFocus();
+    });
+  }
 
   /// The chosen files are listed in a popup; nothing is sent before the
   /// user says so there.
@@ -61,10 +109,10 @@ class DesktopWindow extends StatelessWidget {
     // What the box shows now: a text that comes back while it is open
     // was not seen in it, and must not be lost with the one sent from it.
     final draft = send.unsentText ?? '';
-    final text = await showSendText(
+    final text = await showComposer(
       context,
       s: app.strings,
-      target: app.strings.names([for (final device in targets) device.name]),
+      recipients: [for (final device in targets) device.name],
       initial: draft,
     );
     if (text != null) await send.sendText(text, draft: draft);
@@ -82,12 +130,13 @@ class DesktopWindow extends StatelessWidget {
       // The chosen device may be somewhere else by now.
       send.cameToFront();
       // And a day may have gone by since a newer version was looked for.
-      updater?.cameToFront();
+      widget.updater?.cameToFront();
     },
     child: PopupHost(
       app: app,
       send: send,
-      updater: updater,
+      updater: widget.updater,
+      home: widget.home,
       child: _window(context),
     ),
   );
@@ -97,277 +146,80 @@ class DesktopWindow extends StatelessWidget {
     return Scaffold(
       backgroundColor: p.paper,
       body: ListenableBuilder(
-        listenable: Listenable.merge([app, send, ?updater]),
+        listenable: Listenable.merge([app, send, ?widget.updater]),
         builder: (context, _) {
           final s = app.strings;
-          final settings = app.settings;
           // The first screens lay themselves out: the whole window is
           // theirs.
-          if (!settings.codeChosen) {
+          if (!app.settings.codeChosen) {
             return CodeSetup(app: app, onDone: _codeChosen);
           }
-          final canSend = send.target != null && !send.running;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Everything but the status scrolls, so a long status in a
-              // small window pushes nothing off the screen for good.
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(23, 22, 23, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SendToButton(send: send),
-                      const SizedBox(height: 9),
-                      // As high as the higher of the two, when the words
-                      // of one take a second line.
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: ActionTile(
-                                symbol: Symbol.file,
-                                label: s.sendFiles,
-                                onTap: canSend ? _sendFiles : null,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ActionTile(
-                                symbol: Symbol.text,
-                                label: s.sendTextButton,
-                                onTap: canSend
-                                    ? () => _sendText(context)
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 19),
-                      DeskGroup(
-                        title: s.thisComputer,
-                        children: [
-                          DeskRow(
-                            label: s.deviceName,
-                            child: NameField(
-                              name: settings.name,
-                              label: s.deviceName,
-                              onSubmit: app.setName,
-                            ),
-                          ),
-                          DeskRow(
-                            label: s.yourCode,
-                            child: _Code(
-                              code: settings.code,
-                              change: s.change,
-                              onChange: () => changeCode(context, app),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 19),
-                      DeskGroup(
-                        title: s.receivingGroup,
-                        children: [
-                          _Folder(
-                            title: s.saveTo,
-                            path: _short(settings.folder),
-                            change: s.change,
-                            onChange: app.chooseFolder,
-                            show: s.showInFinder,
-                            onShow: app.showFolder,
-                          ),
-                          DeskSelect<bool>(
-                            label: s.whenFilesArrive,
-                            value: settings.askFirst,
-                            options: {
-                              false: s.saveAutomatically,
-                              true: s.askMeFirst,
+          final canSend = send.targets.isNotEmpty && !send.running;
+          // Windows keeps its own title: its bar is for the Settings
+          // button, on home only.
+          final bar = !widget.windows || !_settings;
+          return CallbackShortcuts(
+            bindings: {
+              SingleActivator(
+                LogicalKeyboardKey.comma,
+                meta: !widget.windows,
+                control: widget.windows,
+              ): _openSettings,
+            },
+            // The window holds the keyboard from the start, so that the
+            // shortcut works before anything was clicked.
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (bar)
+                    DeskBar(
+                      s: s,
+                      windows: widget.windows,
+                      onSettings: _settings ? null : _openSettings,
+                      settingsFocus: _settingsButton,
+                    ),
+                  Expanded(
+                    child: _settings
+                        ? CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.escape):
+                                  _closeSettings,
                             },
-                            onChanged: app.setAskFirst,
-                          ),
-                          DeskSelect<bool>(
-                            label: s.afterSaved,
-                            value: settings.showOnReceive,
-                            options: {
-                              false: s.justNotify,
-                              true: s.showThemInFinder,
-                            },
-                            onChanged: app.setShowOnReceive,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 19),
-                      DeskGroup(
-                        title: s.general,
-                        children: [
-                          DeskSwitch(
-                            label: s.startAtLogin,
-                            value: settings.startAtLogin,
-                            onChanged: app.setStartAtLogin,
-                          ),
-                          DeskSelect<String>(
-                            label: s.language,
-                            value: languageChoice(app),
-                            options: languageChoices(s),
-                            onChanged: (key) => chooseLanguage(app, key),
-                          ),
-                          if (updater case final updater?) ...[
-                            DeskUpdateRow(updater: updater, s: s),
-                            DeskSwitch(
-                              label: s.autoUpdate,
-                              value: settings.autoUpdate,
-                              onChanged: app.setAutoUpdate,
-                            ),
-                          ],
-                          if (onQuit case final onQuit?)
-                            DeskRow(
-                              label: s.keepsRunning,
-                              sentence: true,
-                              child: AppButton(
-                                label: s.quit,
-                                kind: AppButtonKind.link,
-                                onPressed: onQuit,
+                            // A scope of its own: what is focused on the page
+                            // stays here, under the shortcut, and not with
+                            // the route above it.
+                            child: FocusScope(
+                              child: DeskSettings(
+                                app: app,
+                                home: widget.home,
+                                windows: widget.windows,
+                                section: _section,
+                                onSection: (section) =>
+                                    setState(() => _section = section),
+                                onBack: _closeSettings,
+                                updater: widget.updater,
+                                onQuit: widget.onQuit,
                               ),
                             ),
-                        ],
-                      ),
-                    ],
+                          )
+                        : DeskHome(
+                            app: app,
+                            send: send,
+                            home: widget.home,
+                            onSendFiles: canSend ? _sendFiles : null,
+                            onSendText: canSend
+                                ? () => _sendText(context)
+                                : null,
+                          ),
                   ),
-                ),
+                ],
               ),
-              statusView(app, send, warning: app.hint),
-            ],
+            ),
           );
         },
-      ),
-    );
-  }
-}
-
-/// The code in two halves, never broken in two, and the way to another one.
-class _Code extends StatelessWidget {
-  const _Code({
-    required this.code,
-    required this.change,
-    required this.onChange,
-  });
-
-  /// Six digits, unspaced.
-  final String code;
-  final String change;
-  final VoidCallback onChange;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        spacedCode(code),
-        softWrap: false,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          fontFamily: 'Menlo',
-          fontFamilyFallback: kFixedWidthFallback,
-          letterSpacing: 0.85,
-          height: 1.4,
-          color: Palette.of(context).ink,
-        ),
-      ),
-      const SizedBox(width: 12),
-      Flexible(
-        child: AppButton(
-          label: change,
-          kind: AppButtonKind.link,
-          onPressed: onChange,
-        ),
-      ),
-    ],
-  );
-}
-
-/// Where received files go: the folder's [path] under its [title], the way
-/// to another folder beside it, and the way to look into it underneath.
-class _Folder extends StatelessWidget {
-  const _Folder({
-    required this.title,
-    required this.path,
-    required this.change,
-    required this.onChange,
-    required this.show,
-    required this.onShow,
-  });
-
-  final String title;
-  final String path;
-  final String change;
-  final VoidCallback onChange;
-  final String show;
-  final VoidCallback onShow;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 25),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: p.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                AppButton(
-                  label: change,
-                  kind: AppButtonKind.link,
-                  onPressed: onChange,
-                ),
-              ],
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: SymbolIcon(Symbol.folder, size: 15, color: p.muted),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  path,
-                  // A path reads from the left in every language.
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
-                ),
-              ),
-            ],
-          ),
-          AppButton(
-            label: show,
-            kind: AppButtonKind.link,
-            compact: true,
-            symbol: Symbol.arrowRight,
-            symbolAfter: true,
-            onPressed: onShow,
-          ),
-        ],
       ),
     );
   }

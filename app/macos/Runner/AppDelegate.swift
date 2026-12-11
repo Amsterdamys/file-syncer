@@ -43,11 +43,16 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
     quitItem = quit
   }
 
-  /// Puts the menu bar menu into the app's language.
-  func setMenu(open: String, showFolder: String, quit: String) {
+  /// Puts the menu bar menu, and the app menu's Settings…, into the app's
+  /// language. The rest of the app menu stays in English.
+  func setMenu(open: String, showFolder: String, settings: String, quit: String) {
     openItem?.title = open
     showFolderItem?.title = showFolder
     quitItem?.title = quit
+    for item in NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+    where item.action == #selector(openSettings(_:)) {
+      item.title = settings
+    }
   }
 
   /// Quitting must take the Bonjour announcement along: `dns-sd` is a child
@@ -89,6 +94,12 @@ class AppDelegate: FlutterAppDelegate, UNUserNotificationCenterDelegate {
 
   @objc private func showFolderFromMenu() {
     (mainFlutterWindow as? MainFlutterWindow)?.shell?.showFolderFromMenu()
+  }
+
+  /// The app menu's Settings… (⌘,): the window, with its Settings page.
+  @IBAction func openSettings(_ sender: Any?) {
+    showMainWindow()
+    (mainFlutterWindow as? MainFlutterWindow)?.shell?.openSettings()
   }
 
   // MARK: Notifications

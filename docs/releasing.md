@@ -190,7 +190,7 @@ The owner keeps a copy of the three key files somewhere safe.
    their checksums are the ones in `SHA256SUMS.txt`, and that
    `releases/latest/download/update.json` is the file from `dist/`. Then
    open an installed app of the version before: it should offer the new
-   one (**Update to the latest** in its settings asks at once). From
+   one (**Check for updates** in its settings asks at once). From
    this moment every installed app does: one from 1.5.0 on within about
    two hours of running, an older one within a day. In the first
    minutes the answer can still be the version before: ask again
@@ -254,7 +254,7 @@ back what it read of that path before).
   test's**, or the test version never takes the release for newer.
 - These are builds with the real keys and the real address: unlike a
   try-out build they may stay on the devices. They are not published.
-- Until the release is out, **Update to the latest** finds nothing
+- Until the release is out, **Check for updates** finds nothing
   newer on them. (Before 1.3.0 was out it said "Can't check right
   now": GitHub had no `update.json` yet.)
 - **On the laptop the release check installs the release over the test

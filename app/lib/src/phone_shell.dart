@@ -190,6 +190,10 @@ class PhoneShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  /// Kept, never called: a phone has no app menu.
+  @override
+  void Function()? onOpenSettings;
+
   @override
   Future<String> deviceName() => phoneDeviceName();
 

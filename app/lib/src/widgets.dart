@@ -7,67 +7,10 @@ import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
-import 'send_controller.dart';
-import 'settings.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
-import 'text.dart';
-
-/// The one status of a device, for both directions.
-Status statusOf(AppController app, SendController send) => status(
-  s: app.strings,
-  now: app.now(),
-  problem: app.problem,
-  sending: send.sending,
-  receiving: app.receiving,
-  sendingProgress: send.progress,
-  receivingProgress: app.receivingProgress,
-  waiting: send.waiting?.line(app.strings),
-  waitingDetail: send.waiting?.detail(app.strings),
-  waitingSince: send.waiting?.since,
-  sent: send.lastSent,
-  sentOk: send.lastSentOk,
-  received: app.lastReceived,
-  hasTarget: send.target != null,
-);
-
-/// The status of the device as both kinds of device show it, with what a
-/// transfer under way adds: how far it is, and the Cancel that stops what
-/// the line is about: the send that runs, the files that arrive, or the
-/// sends that wait for their device.
-StatusView statusView(
-  AppController app,
-  SendController send, {
-  String? warning,
-}) {
-  final s = app.strings;
-  final state = statusOf(app, send);
-  return StatusView(
-    line: state.line,
-    tone: state.tone,
-    label: s.transferStatus,
-    warning: warning,
-    fraction: state.progress?.fraction,
-    detail: state.progress?.line(s) ?? state.detail,
-    also: state.also,
-    onCancel: switch (state.tone) {
-      Tone.sending when send.canCancel => send.cancel,
-      Tone.receiving when app.canCancelReceiving => app.cancelReceiving,
-      Tone.waiting => send.cancelWaiting,
-      _ => null,
-    },
-    cancelLabel: s.cancel,
-    // Whatever popup was put away opens again, whichever line stands
-    // here: a problem may hide the line of a send or of an arrival.
-    onTap: send.canShowCurrent || app.canShowArrival
-        ? () {
-            if (send.canShowCurrent) send.showCurrent();
-            if (app.canShowArrival) app.showArrival();
-          }
-        : null,
-  );
-}
+import 'transfer_parts.dart';
 
 /// How a field to type into looks: on a phone and on a computer.
 InputDecoration fieldDecoration(BuildContext context, {String? hint}) {
@@ -151,494 +94,6 @@ class _OnFrontState extends State<OnFront> with WidgetsBindingObserver {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Shows the device files are sent to, or "Choose a device". A tap starts
-/// a search and opens the list of devices found on the Wi-Fi. While a send
-/// runs the destination stays as it is.
-class SendToButton extends StatelessWidget {
-  const SendToButton({super.key, required this.send});
-
-  final SendController send;
-
-  void _open(BuildContext context) {
-    send.search();
-    showPanel<void>(context, builder: (_) => DeviceList(send: send));
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([send, send.app]),
-    builder: (context, _) {
-      final s = send.app.strings;
-      final names = [for (final device in send.targets) device.name];
-      return TargetPanel(
-        label: s.sendTo,
-        name: names.isEmpty ? s.chooseDevice : s.names(names),
-        names: names,
-        listed: s.listed,
-        chosen: names.isNotEmpty,
-        onTap: send.running ? null : () => _open(context),
-      );
-    },
-  );
-}
-
-/// The devices to send to: those found on the Wi-Fi right now, by name,
-/// and each chosen one that was not found, which says so. A tap ticks a
-/// device or unticks it, **Select all** ticks every one that is listed,
-/// and **Done** makes the ticked ones the chosen ones. Leaving the list
-/// any other way leaves the choice as it was. The devices show up as
-/// they answer, while the search goes on. A device that was ticked or
-/// unticked here stays listed while the list is open, also when a search
-/// no longer finds it: it then says so, as a chosen one does.
-class DeviceList extends StatefulWidget {
-  const DeviceList({super.key, required this.send});
-
-  final SendController send;
-
-  @override
-  State<DeviceList> createState() => _DeviceListState();
-}
-
-class _DeviceListState extends State<DeviceList> {
-  /// The ids that are ticked, once the user has ticked or unticked
-  /// something; before that the list shows the choice as it is, also
-  /// when a search changes it meanwhile (a device that is alone on the
-  /// Wi-Fi is chosen by itself before the first choice).
-  Set<String>? _ticked;
-
-  Set<String> get _shown =>
-      _ticked ?? {for (final device in widget.send.targets) device.id};
-
-  /// Each device a row was shown for since the list opened, by id.
-  final _seen = <String, SavedDevice>{};
-
-  /// The devices the user ticked or unticked here.
-  final _touched = <String>{};
-
-  /// The rows: [SendController.choices], then each device that was
-  /// touched here and is no longer among them, as not found. Without
-  /// that, a device ticked a moment before a search ended without it
-  /// would vanish with its tick.
-  List<DeviceChoice> get _rows {
-    final rows = widget.send.choices;
-    for (final row in rows) {
-      _seen[row.device.id] = row.device;
-    }
-    return [
-      ...rows,
-      for (final id in _touched)
-        if (!rows.any((row) => row.device.id == id))
-          if (_seen[id] case final device?)
-            DeviceChoice(device, found: false, chosen: false),
-    ];
-  }
-
-  void _toggle(String id) => setState(() {
-    final ticked = {..._shown};
-    if (!ticked.remove(id)) ticked.add(id);
-    _ticked = ticked;
-    _touched.add(id);
-  });
-
-  void _all() => setState(() {
-    final ids = {for (final row in _rows) row.device.id};
-    _ticked = ids;
-    _touched.addAll(ids);
-  });
-
-  void _done() {
-    final ticked = _shown;
-    final rows = _rows;
-    // Closed first: a second tap while the choice is saved must not
-    // close the screen underneath.
-    Navigator.of(context).pop();
-    widget.send.chooseDevices(
-      [
-        for (final row in rows)
-          if (ticked.contains(row.device.id)) row.device.id,
-      ],
-      gone: [
-        for (final row in rows)
-          if (!row.found) row.device,
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final send = widget.send;
-    return ListenableBuilder(
-      listenable: Listenable.merge([send, send.app]),
-      builder: (context, _) {
-        final s = send.app.strings;
-        final phone = Device.phoneOf(context);
-        final rows = _rows;
-        final ticked = _shown;
-        // Nothing answered: what to check, and a way to look again.
-        final nothing = send.devices.isEmpty && !send.searching;
-        return Panel(
-          title: s.chooseDevices,
-          symbol: Symbol.wifi,
-          description: !phone && rows.isNotEmpty ? s.deviceHint : null,
-          cancelLabel: s.cancel,
-          actions: [
-            if (rows.isNotEmpty)
-              AppButton(
-                label: s.done,
-                kind: AppButtonKind.primary,
-                onPressed: _done,
-              ),
-            if (nothing)
-              AppButton(
-                label: s.searchAgain,
-                kind: rows.isEmpty ? AppButtonKind.primary : AppButtonKind.base,
-                symbol: phone ? Symbol.search : null,
-                onPressed: send.search,
-              ),
-          ],
-          aside: rows.length > 1
-              ? AppButton(
-                  label: s.selectAll,
-                  kind: phone ? AppButtonKind.base : AppButtonKind.link,
-                  onPressed: _all,
-                )
-              : null,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            // A gap between the lines, none after the last.
-            spacing: phone ? 8 : 15,
-            children: [
-              for (final row in rows)
-                DeviceOption(
-                  name: row.device.name,
-                  chosen: ticked.contains(row.device.id),
-                  note: row.found ? null : s.notFoundNow,
-                  onTap: () => _toggle(row.device.id),
-                ),
-              if (send.searching)
-                _Searching(s.searching)
-              else if (nothing)
-                _NoDevices(title: s.noDevices, help: s.noDevicesHelp),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The frame around one line of the list of devices.
-BoxDecoration _optionFrame(BuildContext context) {
-  final p = Palette.of(context);
-  final phone = Device.phoneOf(context);
-  return BoxDecoration(
-    color: phone ? p.surface : p.paper,
-    borderRadius: BorderRadius.circular(phone ? 12 : 8),
-    border: Border.all(color: p.line),
-  );
-}
-
-/// One device in the list, with a box that is ticked when it is one of
-/// the [chosen], and a [note] after its name (that it was not found).
-class DeviceOption extends StatelessWidget {
-  const DeviceOption({
-    super.key,
-    required this.name,
-    required this.chosen,
-    required this.onTap,
-    this.note,
-  });
-
-  final String name;
-  final bool chosen;
-  final VoidCallback onTap;
-  final String? note;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final radius = BorderRadius.circular(phone ? 12 : 8);
-    final side = phone ? 24.0 : 17.0;
-    final box = Container(
-      width: side,
-      height: side,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: chosen ? p.accent : p.surface,
-        borderRadius: BorderRadius.circular(phone ? 7 : 5),
-        border: Border.all(color: chosen ? p.accent : p.muted, width: 1.5),
-      ),
-      child: chosen
-          ? SymbolIcon(Symbol.check, size: phone ? 16 : 12, color: p.onAccent)
-          : null,
-    );
-    // The app's own mark stands for "a device with File Syncer": whether
-    // it is a phone or a computer is not known.
-    final mark = phone
-        ? Container(
-            width: 45,
-            height: 45,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: p.soft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: BrandMark(size: 25, color: p.ink),
-          )
-        : BrandMark(size: 21, color: p.ink);
-    final note = this.note;
-    return Semantics(
-      button: true,
-      checked: chosen,
-      label: note == null ? name : '$name, $note',
-      child: Material(
-        color: phone ? p.surface : p.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: p.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ExcludeSemantics(
-            child: Padding(
-              padding: EdgeInsets.all(phone ? 10 : 13),
-              child: Row(
-                children: [
-                  box,
-                  SizedBox(width: phone ? 12 : 10),
-                  mark,
-                  SizedBox(width: phone ? 12 : 10),
-                  // The note stands at the end of the name's line, and
-                  // under the name when the two don't fit side by side
-                  // (a long name, large text).
-                  Expanded(
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      children: [
-                        Text(
-                          name,
-                          style: TextStyle(
-                            fontSize: phone ? 17 : 13,
-                            fontWeight: FontWeight.w700,
-                            height: 1.3,
-                            color: p.ink,
-                          ),
-                        ),
-                        if (note != null)
-                          Text(
-                            note,
-                            style: TextStyle(
-                              fontSize: phone ? 13 : 11.5,
-                              height: 1.3,
-                              color: p.muted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Searching extends StatelessWidget {
-  const _Searching(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final side = phone ? 18.0 : 16.0;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: phone
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 17)
-            : const EdgeInsets.all(13),
-        decoration: _optionFrame(context),
-        child: Row(
-          children: [
-            SizedBox.square(
-              dimension: side,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: p.accent,
-                backgroundColor: p.line,
-                // Stands still where the system asks for less motion.
-                value: MediaQuery.disableAnimationsOf(context) ? 0.25 : null,
-              ),
-            ),
-            SizedBox(width: phone ? 12 : 10),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(fontSize: phone ? 15 : 13, color: p.ink),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NoDevices extends StatelessWidget {
-  const _NoDevices({required this.title, required this.help});
-
-  final String title;
-  final String help;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final heading = Text(
-      title,
-      style: TextStyle(
-        fontSize: phone ? 18 : 13,
-        fontWeight: FontWeight.w700,
-        letterSpacing: phone ? -0.6 : 0,
-        color: p.ink,
-      ),
-    );
-    final words = Text(
-      help,
-      style: TextStyle(
-        fontSize: phone ? 14 : 13,
-        height: phone ? 1.42 : 1.55,
-        color: p.muted,
-      ),
-    );
-    if (!phone) {
-      return Container(
-        padding: const EdgeInsets.all(13),
-        decoration: _optionFrame(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [heading, const SizedBox(height: 6), words],
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          margin: const EdgeInsets.only(top: 4, bottom: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: p.soft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: SymbolIcon(Symbol.wifi, size: 29, color: p.ink),
-        ),
-        heading,
-        const SizedBox(height: 6),
-        words,
-      ],
-    );
-  }
-}
-
-/// Opens the "Send text" box in the language [s], for the device named
-/// [target], with [initial] already in it; the typed text on Send, `null`
-/// when the box was left.
-Future<String?> showSendText(
-  BuildContext context, {
-  required Strings s,
-  required String target,
-  String initial = '',
-}) => showPanel<String>(
-  context,
-  builder: (_) => _SendTextBox(initial: initial, s: s, target: target),
-);
-
-class _SendTextBox extends StatefulWidget {
-  const _SendTextBox({
-    required this.initial,
-    required this.s,
-    required this.target,
-  });
-
-  final String initial;
-  final Strings s;
-  final String target;
-
-  @override
-  State<_SendTextBox> createState() => _SendTextBoxState();
-}
-
-class _SendTextBoxState extends State<_SendTextBox> {
-  late final _text = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    // A phone held sideways with its keyboard up leaves a strip: a short
-    // field there, so the text being typed stays in sight.
-    final short = phone && isShort(context);
-    return Panel(
-      title: s.sendTextTitle,
-      kicker: s.toTarget(widget.target),
-      symbol: Symbol.text,
-      cancelLabel: s.cancel,
-      actions: [
-        AppButton(
-          label: phone ? s.sendTextButton : s.send,
-          kind: AppButtonKind.primary,
-          symbol: Symbol.arrowRight,
-          symbolAfter: !phone,
-          onPressed: _text.text.trim().isEmpty
-              ? null
-              : () => Navigator.of(context).pop(_text.text),
-        ),
-      ],
-      child: Semantics(
-        container: true,
-        label: s.textToSend,
-        child: TextField(
-          controller: _text,
-          autofocus: true,
-          minLines: short ? 1 : 5,
-          maxLines: short ? 2 : 8,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) => setState(() {}),
-          style: TextStyle(
-            fontSize: phone ? 16 : 13,
-            height: phone ? 1.4 : 1.5,
-            color: p.ink,
-          ),
-          decoration: fieldDecoration(context, hint: s.textPlaceholder),
-        ),
-      ),
-    );
-  }
-}
-
 /// Keeps a code being typed in two groups of three digits, "483 920", and
 /// lets nothing but six digits in.
 class CodeFormatter extends TextInputFormatter {
@@ -693,6 +148,16 @@ Future<String?> showCodeBox(
 Future<void> changeCode(BuildContext context, AppController app) async {
   final code = await showCodeBox(context, s: app.strings, change: true);
   if (code != null) await app.setCode(code);
+}
+
+/// Asks for another name for this device and gives it to [app].
+Future<void> changeName(BuildContext context, AppController app) async {
+  final name = await showNameBox(
+    context,
+    s: app.strings,
+    name: app.settings.name,
+  );
+  if (name != null) await app.setName(name);
 }
 
 class _CodeBox extends StatefulWidget {
@@ -785,17 +250,25 @@ class _CodeBoxState extends State<_CodeBox> {
   }
 }
 
-/// Opens the box this device's [name] is changed in, in the language [s];
-/// what was typed on Save, `null` when the box was left.
+/// Opens the page (on a phone) or the box (on a computer) this device's
+/// [name] is changed in, in the language [s]; what was typed on Save,
+/// `null` when it was left.
 Future<String?> showNameBox(
   BuildContext context, {
   required Strings s,
   required String name,
-}) => showPanel<String>(
-  context,
-  builder: (_) => _NameBox(s: s, name: name),
-);
+}) {
+  Widget build(BuildContext _) => _NameBox(s: s, name: name);
+  return Device.phoneOf(context)
+      ? showPage<String>(context, builder: build)
+      : showPanel<String>(context, builder: build);
+}
 
+/// Where the name is changed: one state (the text, Save, the field's rules)
+/// and two layouts. On a phone a page as the design's `android-name.png`:
+/// the way back (which leaves the name as it was), the title, the words
+/// about who sees it, the field, and Save. On a computer a box with the
+/// field, Cancel and Save.
 class _NameBox extends StatefulWidget {
   const _NameBox({required this.s, required this.name});
 
@@ -815,14 +288,84 @@ class _NameBoxState extends State<_NameBox> {
     super.dispose();
   }
 
+  bool get _blank => _text.text.trim().isEmpty;
+
   void _save() {
-    if (_text.text.trim().isNotEmpty) Navigator.of(context).pop(_text.text);
+    if (!_blank) Navigator.of(context).pop(_text.text);
   }
+
+  /// The field, the same on both: at most [kMaxNameLength] letters, each
+  /// word capital, Done saves.
+  Widget _field(TextStyle style, InputDecoration decoration) => TextField(
+    controller: _text,
+    autofocus: true,
+    maxLength: kMaxNameLength,
+    textInputAction: TextInputAction.done,
+    textCapitalization: TextCapitalization.words,
+    onChanged: (_) => setState(() {}),
+    onSubmitted: (_) => _save(),
+    style: style,
+    decoration: decoration,
+  );
 
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
     final p = Palette.of(context);
+    if (Device.phoneOf(context)) {
+      OutlineInputBorder border(Color color, [double width = 1]) =>
+          OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: color, width: width),
+          );
+      return AuxPage(
+        title: s.deviceName,
+        backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+        onBack: () => Navigator.of(context).maybePop(),
+        body: [
+          Semantics(
+            container: true,
+            label: s.nameHint,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      s.nameHint,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+                ),
+                _field(
+                  TextStyle(fontSize: 17, color: p.ink),
+                  fieldDecoration(context).copyWith(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    border: border(p.line),
+                    enabledBorder: border(p.line),
+                    focusedBorder: border(p.accent, 2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          TxButton(
+            label: s.save,
+            kind: AppButtonKind.primary,
+            onPressed: _blank ? null : _save,
+          ),
+        ],
+      );
+    }
     return Panel(
       title: s.deviceName,
       symbol: Symbol.edit,
@@ -831,7 +374,7 @@ class _NameBoxState extends State<_NameBox> {
         AppButton(
           label: s.save,
           kind: AppButtonKind.primary,
-          onPressed: _text.text.trim().isEmpty ? null : _save,
+          onPressed: _blank ? null : _save,
         ),
       ],
       child: Semantics(
@@ -842,16 +385,9 @@ class _NameBoxState extends State<_NameBox> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ExcludeSemantics(child: _FieldLabel(s.nameHint)),
-            TextField(
-              controller: _text,
-              autofocus: true,
-              maxLength: kMaxNameLength,
-              textInputAction: TextInputAction.done,
-              textCapitalization: TextCapitalization.words,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _save(),
-              style: TextStyle(fontSize: 16, color: p.ink),
-              decoration: fieldDecoration(context),
+            _field(
+              TextStyle(fontSize: 16, color: p.ink),
+              fieldDecoration(context),
             ),
           ],
         ),
@@ -1112,109 +648,6 @@ class _CodeSetupState extends State<CodeSetup> {
   }
 }
 
-/// This device's name in a row of a computer's settings, to be changed
-/// where it stands. It hands the text to [onSubmit] on Enter and when the
-/// field loses focus, but only when it differs from [name]. [label] says
-/// what the field is to a screen reader.
-class NameField extends StatefulWidget {
-  const NameField({
-    super.key,
-    required this.name,
-    required this.onSubmit,
-    this.label,
-  });
-
-  final String name;
-  final String? label;
-  final void Function(String name) onSubmit;
-
-  @override
-  State<NameField> createState() => _NameFieldState();
-}
-
-class _NameFieldState extends State<NameField> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.name,
-  );
-  late final FocusNode _focus = FocusNode()..addListener(_focusChanged);
-
-  void _focusChanged() {
-    if (!_focus.hasFocus) _submit();
-  }
-
-  /// What was handed over last, so Enter followed by the loss of focus
-  /// doesn't hand the same text over twice.
-  late String _handed = widget.name;
-
-  void _submit() {
-    if (_text.text == _handed) return;
-    _handed = _text.text;
-    widget.onSubmit(_text.text);
-  }
-
-  @override
-  void didUpdateWidget(NameField old) {
-    super.didUpdateWidget(old);
-    // The saved name may differ from what was typed (trimmed, cut short).
-    if (widget.name != old.name) {
-      _handed = widget.name;
-      if (widget.name != _text.text) _text.text = widget.name;
-    }
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    OutlineInputBorder border(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: color, width: width),
-        );
-    return Semantics(
-      container: true,
-      label: widget.label,
-      // As wide as the name, so the pencil stands right behind it.
-      child: IntrinsicWidth(
-        child: TextField(
-          controller: _text,
-          focusNode: _focus,
-          maxLength: kMaxNameLength,
-          textInputAction: TextInputAction.done,
-          textAlign: TextAlign.right,
-          onSubmitted: (_) => _submit(),
-          style: TextStyle(fontSize: 12.5, color: p.ink),
-          decoration: InputDecoration(
-            isDense: true,
-            counterText: '',
-            filled: true,
-            fillColor: Colors.transparent,
-            hoverColor: p.paper,
-            contentPadding: const EdgeInsets.fromLTRB(5, 6, 2, 6),
-            suffixIcon: Padding(
-              padding: const EdgeInsets.only(left: 4, right: 4),
-              child: SymbolIcon(Symbol.edit, size: 13, color: p.muted),
-            ),
-            suffixIconConstraints: const BoxConstraints(
-              minWidth: 21,
-              minHeight: 13,
-            ),
-            border: border(Colors.transparent),
-            enabledBorder: border(Colors.transparent),
-            focusedBorder: border(p.accent, 1.5),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// How Flutter names a language of the interface. Serbian is written in
 /// Latin letters here.
 Locale localeOf(Lang lang) => switch (lang) {
@@ -1270,8 +703,8 @@ class LocalizedApp extends StatelessWidget {
         locale: localeOf(app.strings.lang),
         supportedLocales: [for (final lang in Lang.values) localeOf(lang)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: appTheme(Brightness.light),
-        darkTheme: appTheme(Brightness.dark),
+        theme: appTheme(Brightness.light, desktop: phone == false),
+        darkTheme: appTheme(Brightness.dark, desktop: phone == false),
         // No page has a bar of its own to tell the system which colour its
         // clock and its buttons should have over the app's background.
         builder: (context, child) {

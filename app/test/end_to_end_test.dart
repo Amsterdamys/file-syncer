@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
 import 'package:screensync/src/finder.dart';
@@ -789,7 +790,7 @@ void main() {
       ]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.busy, ['Mac']);
-      expect(send.waiting!.line(en), 'Mac is busy. Waiting until it is free.');
+      expect(activityOf(app, send)!.title, 'Waiting for a busy device');
       expect(send.running, isFalse);
       expect(names(dest), isEmpty);
 

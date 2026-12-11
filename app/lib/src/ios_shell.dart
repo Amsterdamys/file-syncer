@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import 'design.dart';
 import 'in_app.dart';
 import 'l10n.dart';
-import 'parts.dart';
 import 'phone_shell.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
+import 'transfer_parts.dart';
 
 /// "iPad" on an iPad and "iPhone" on anything else that runs iOS, as the
 /// app's words name the device. `Phone.swift` answers.
@@ -62,6 +62,10 @@ class IosShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  /// Kept, never called: an iPhone or an iPad has no app menu.
+  @override
+  void Function()? onOpenSettings;
+
   @override
   Future<String> deviceName() async =>
       await phoneChannel.invokeMethod<String>('deviceName') ?? '';
@@ -76,28 +80,26 @@ class IosShell implements Shell {
   Future<List<PickedFile>> chooseFiles(Strings s) async {
     final context = navigator.currentContext;
     if (context == null || !context.mounted) return const [];
-    final from = await showPanel<String>(
+    final from = await showPage<String>(
       context,
-      builder: (context) => Panel(
-        title: s.sendFiles,
+      builder: (context) => StepScaffold(
         cancelLabel: s.cancel,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ActionTile(
-              symbol: Symbol.photo,
-              label: s.photosAndVideos,
-              onTap: () => Navigator.of(context).pop('photos'),
-            ),
-            const SizedBox(height: 10),
-            ActionTile(
-              symbol: Symbol.folder,
-              label: s.fromFiles,
-              onTap: () => Navigator.of(context).pop('files'),
-            ),
-          ],
-        ),
+        onCancel: () => Navigator.of(context).pop(),
+        title: s.chooseFiles,
+        body: [
+          const SizedBox(height: 25),
+          _SourceChoice(
+            symbol: Symbol.image,
+            label: s.photosAndVideos,
+            onTap: () => Navigator.of(context).pop('photos'),
+          ),
+          const SizedBox(height: 10),
+          _SourceChoice(
+            symbol: Symbol.folder,
+            label: s.fromFiles,
+            onTap: () => Navigator.of(context).pop('files'),
+          ),
+        ],
       ),
     );
     if (from == null) return const [];
@@ -166,22 +168,43 @@ class IosShell implements Shell {
     final state = navigator.currentState;
     if (s == null || state == null || _preparing != null) return;
     busy?.call(true);
-    final route = _preparing = panelRoute<void>(
+    final route = _preparing = pageRoute<void>(
       state.context,
-      dismissible: false,
       builder: (context) => PopScope(
         canPop: false,
-        child: Panel(
-          title: s.preparingFiles,
-          actions: [AppButton(label: s.cancel, onPressed: _cancelPick)],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Center(
-              child: CircularProgressIndicator(
-                color: Palette.of(context).accent,
+        child: StepScaffold(
+          cancelLabel: s.cancel,
+          onCancel: _cancelPick,
+          escapeCancels: false,
+          title: s.preparingTitle,
+          body: [
+            Padding(
+              padding: const EdgeInsets.only(top: 17),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Palette.of(context).accent,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      s.preparingFiles,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: Palette.of(context).muted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -264,4 +287,75 @@ class IosShell implements Shell {
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}
+}
+
+/// One place the files can come from, as a row on the source page: a tinted
+/// icon, what it is called, and an arrow.
+class _SourceChoice extends StatelessWidget {
+  const _SourceChoice({
+    required this.symbol,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Symbol symbol;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Semantics(
+      button: true,
+      enabled: true,
+      container: true,
+      child: Material(
+        color: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: p.line),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 68),
+            child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Row(
+                children: [
+                  Container(
+                    width: 39,
+                    height: 39,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.tint,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: SymbolIcon(symbol, size: 24, color: p.accent),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  SymbolIcon(Symbol.chevronRight, size: 19, color: p.ink),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

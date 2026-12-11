@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import 'compose_page.dart';
+import 'activity.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -7,6 +11,7 @@ import 'parts.dart';
 import 'phone_settings.dart';
 import 'phone_shell.dart';
 import 'popups.dart';
+import 'recipients.dart';
 import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
@@ -95,10 +100,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // was not seen in it, and must not be lost with the one sent from it.
     final draft = widget.send.unsentText ?? '';
     final s = widget.app.strings;
-    final text = await showSendText(
+    final text = await showComposer(
       context,
       s: s,
-      target: s.names([for (final device in targets) device.name]),
+      recipients: [for (final device in targets) device.name],
       initial: draft,
     );
     if (text != null) await widget.send.sendText(text, draft: draft);
@@ -154,40 +159,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _home(BuildContext context, Strings s) {
     final pad = pageGutter(context);
-    final short = isShort(context);
-    final top = short ? 12.0 : 22.0;
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: pad),
-            child: Masthead(
-              trailing: IconAction(
-                symbol: Symbol.settings,
-                label: s.settings,
-                onPressed: _openSettings,
-              ),
+          Masthead(
+            inset: pad,
+            trailing: MastheadButton(
+              symbol: Symbol.settings,
+              label: s.settings,
+              onPressed: _openSettings,
             ),
           ),
           Expanded(
-            // Scrolls: held sideways, the screen is shorter than its
-            // content. With room to spare the status stands at the bottom.
             child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(pad, top, pad, 16),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: (box.maxHeight - top - 16).clamp(
-                      0,
-                      double.infinity,
-                    ),
-                  ),
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([widget.app, widget.send]),
-                    builder: (context, _) => _content(context, s),
-                  ),
-                ),
+              builder: (context, box) => ListenableBuilder(
+                listenable: Listenable.merge([widget.app, widget.send]),
+                builder: (context, _) =>
+                    _body(context, s, pad: pad, height: box.maxHeight),
               ),
             ),
           ),
@@ -196,52 +185,105 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _content(BuildContext context, Strings s) {
+  /// A body shorter than this scrolls as a whole, and the rows do not
+  /// scroll inside their card.
+  static const double _scrollsBelow = 430;
+
+  /// The devices with their ticks, the two actions under them (beside
+  /// them on a phone held sideways), and how things stand at the foot.
+  Widget _body(
+    BuildContext context,
+    Strings s, {
+    required double pad,
+    required double height,
+  }) {
     final send = widget.send;
-    final canSend = send.target != null && !send.running;
-    final wide = MediaQuery.sizeOf(context).width >= 580;
-    final target = SendToButton(send: send);
-    final actions = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ActionTile(
-          symbol: Symbol.file,
-          label: s.sendFiles,
-          onTap: canSend ? _sendFiles : null,
-        ),
-        SizedBox(height: wide ? 8 : 10),
-        ActionTile(
-          symbol: Symbol.text,
-          label: s.sendTextButton,
-          onTap: canSend ? _sendText : null,
-        ),
-      ],
+    final canSend = send.targets.isNotEmpty && !send.running;
+    final size = MediaQuery.sizeOf(context);
+    final sideways = size.width >= 620 && size.shortestSide < 600;
+    // About what the heading, two rows and the actions need, at this
+    // text size; what is left is for the status. When even a little
+    // status does not fit, the page scrolls as a whole.
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
+    final narrow = size.width < 345;
+    final rows = send.recipients;
+    // With no rows the card is the empty one, as tall as a few rows; a
+    // search or a missing device adds a line under the card.
+    final extra =
+        (rows.isEmpty ? 260 * scale : 0) +
+        (send.searching || rows.any((row) => !row.found) ? 34 : 0);
+    final needed =
+        extra +
+        22 +
+        (80 + 2 * (narrow ? 58 : 64)) * scale +
+        14 +
+        (narrow ? 84 : 108) * scale;
+    final whole = sideways
+        ? height < _scrollsBelow
+        : height < math.max(_scrollsBelow, needed + 72);
+    final list = RecipientList(send: send, s: s);
+    final actions = SendActions(
+      s: s,
+      onFile: canSend ? _sendFiles : null,
+      onText: canSend ? _sendText : null,
     );
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (wide)
-          Row(
+    final Widget top = sideways
+        ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: target),
-              const SizedBox(width: 14),
-              Expanded(child: actions),
+              Expanded(flex: 125, child: list),
+              const SizedBox(width: 22),
+              Expanded(
+                flex: 100,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 56),
+                  child: actions,
+                ),
+              ),
             ],
           )
-        else
-          Column(
+        : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [target, const SizedBox(height: 14), actions],
-          ),
-        Padding(
-          padding: EdgeInsets.only(top: wide ? 10 : 14),
-          child: statusView(widget.app, send),
+            children: [
+              whole ? list : Flexible(child: list),
+              const SizedBox(height: 14),
+              actions,
+            ],
+          );
+    final status = StatusArea(app: widget.app, send: send);
+    if (whole) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(pad, 22, pad, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            top,
+            const SizedBox(height: 18),
+            Padding(padding: const EdgeInsets.only(top: 12), child: status),
+          ],
         ),
-      ],
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Align(alignment: Alignment.topCenter, child: top),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.min(height / 3, height - needed),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 12, bottom: 16),
+              child: status,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

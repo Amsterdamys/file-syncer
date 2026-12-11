@@ -11,10 +11,19 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     engine.run(withEntrypoint: nil)
     let flutterViewController = FlutterViewController(engine: engine, nibName: nil, bundle: nil)
     self.contentViewController = flutterViewController
+    // The title still names the window (the Window menu, Mission Control,
+    // VoiceOver), but the title bar shows none: it has the colour of the
+    // app's bar under it, which holds the app's mark and name, and the two
+    // read as one bar.
     self.title = "File Syncer"
-    // Resizable, but never smaller than its content needs.
-    self.contentMinSize = NSSize(width: 460, height: 720)
-    self.setContentSize(NSSize(width: 460, height: 760))
+    self.titleVisibility = .hidden
+    self.titlebarAppearsTransparent = true
+    self.titlebarSeparatorStyle = .none
+    self.backgroundColor = Tint.bar
+    // The design's window, and the smallest it lays out in: the content,
+    // under the title bar.
+    self.contentMinSize = NSSize(width: 420, height: 540)
+    self.setContentSize(NSSize(width: 810, height: 620))
     self.center()
     self.isReleasedWhenClosed = false
     // macOS must not bring the window back by itself after a login start.

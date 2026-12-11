@@ -1,22 +1,27 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/l10n.dart';
-import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
-import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/arrival_page.dart';
+import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
+import 'package:screensync/src/send_page.dart';
+import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
-import 'package:screensync/src/text.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/transfer_parts.dart';
 
 import 'fakes.dart';
 import 'tls_helpers.dart';
@@ -73,11 +78,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  ActionTile tile(WidgetTester tester, String label) =>
-      tester.widget<ActionTile>(find.widgetWithText(ActionTile, label));
+  SendActions actions(WidgetTester tester) =>
+      tester.widget<SendActions>(find.byType(SendActions));
 
-  StatusView status(WidgetTester tester) =>
-      tester.widget<StatusView>(find.byType(StatusView));
+  DeviceChoice row(String id, String name, {bool chosen = false}) =>
+      DeviceChoice(
+        SavedDevice(id: id, name: name),
+        found: true,
+        chosen: chosen,
+      );
+
+  ActivityView card(WidgetTester tester) =>
+      tester.widget<ActivityCard>(find.byType(ActivityCard)).view;
+
+  /// A send in front of its devices, as the controller would say it.
+  SendView going(List<DeviceView> rows) => SendView(
+    targets: [for (final r in rows) r.name],
+    files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+    phase: SendPhase.underWay,
+    devices: rows,
+    id: 'one',
+  );
+
+  DeviceView under(String name, {SendStage? step, Transfer? progress}) =>
+      DeviceView(
+        name: name,
+        stage: DeviceStage.underWay,
+        step: step ?? SendStage.sending,
+        progress: progress,
+      );
 
   setUp(() {
     app = FakeApp()
@@ -93,50 +122,152 @@ void main() {
     asked = 0;
   });
 
-  testWidgets('shows where things go, the two things to send and how it '
-      'stands, in that order, and fits the screen', (tester) async {
+  testWidgets('home lists the devices with ticks under Send to, then the two '
+      'actions, then the status, in that order', (tester) async {
+    app.current = app.current.copyWith(
+      targets: const [
+        SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+        SavedDevice(id: 'win', name: 'Windows laptop'),
+      ],
+    );
+    send.rows = [
+      row('mac1', 'MacBook Pro', chosen: true),
+      row('ipad', 'iPad'),
+      row('win', 'Windows laptop', chosen: true),
+    ];
     send.last = ('Sent 4 to MacBook Pro.', DateTime(2026, 11, 29, 14, 30));
     await pump(tester);
+    expect(find.byType(RecipientRow), findsNWidgets(3));
+    expect(find.text('2 selected'), findsOneWidget);
     final labels = [
       'File Syncer',
-      'SEND TO',
+      'Send to',
       'MacBook Pro',
+      'iPad',
+      'Windows laptop',
       'Send file',
       'Send text',
-      'TRANSFER STATUS',
       'Sent 4 to MacBook Pro.',
     ];
     var above = -1.0;
     for (final label in labels) {
       expect(find.text(label), findsOneWidget, reason: label);
       final top = tester.getTopLeft(find.text(label)).dy;
-      expect(top, greaterThan(above), reason: '$label is below the last');
+      expect(
+        top,
+        label == 'Send text' ? greaterThanOrEqualTo(above) : greaterThan(above),
+        reason: '$label is below the last',
+      );
       above = top;
     }
-    expect(status(tester).tone, Tone.done);
+    expect(card(tester).tone, ActivityTone.good);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('both actions are off with no device ticked', (tester) async {
+    app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
+    send.rows = [row('mac1', 'MacBook Pro'), row('ipad', 'iPad')];
+    await pump(tester);
+    expect(actions(tester).onFile, isNull);
+    expect(actions(tester).onText, isNull);
+  });
+
+  testWidgets('while a send runs the actions are off and the ticks still '
+      'work', (tester) async {
+    send.rows = [row('mac1', 'MacBook Pro', chosen: true), row('ipad', 'iPad')];
+    await pump(tester);
+    expect(actions(tester).onFile, isNotNull);
+    expect(actions(tester).onText, isNotNull);
+    send.set(running: true);
+    send.activeView = going([under('MacBook Pro')]);
+    await tester.pump();
+    expect(actions(tester).onFile, isNull);
+    expect(actions(tester).onText, isNull);
+    expect(find.text('Sending files'), findsOneWidget);
+    expect(card(tester).tone, ActivityTone.live);
+    await tester.tap(find.text('iPad'));
+    expect(send.calls, contains('toggle ipad'));
+  });
+
+  testWidgets('while sends only wait the actions are on', (tester) async {
+    send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
+    await pump(tester);
+    send.waits = const Waiting(
+      targets: ['MacBook Pro'],
+      count: 1,
+      left: Duration(minutes: 9),
+    );
+    send.set();
+    await tester.pump();
+    expect(actions(tester).onFile, isNotNull);
+    expect(actions(tester).onText, isNotNull);
+  });
+
+  testWidgets('on a 320 x 568 phone in Russian with long names nothing '
+      'overflows and the actions stay on screen', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    app.current = app.current.copyWith(language: 'ru');
+    final s = app.strings;
+    send.rows = [
+      for (var i = 0; i < 6; i++)
+        row('d$i', 'Устройство ${'W' * 17}$i', chosen: i == 0),
+    ];
+    send.set(
+      lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
+      lastSentOk: false,
+    );
+    await pump(tester, size: const Size(320, 568));
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(SendActions)).bottom,
+      lessThanOrEqualTo(568),
+    );
+    expect(tester.getRect(find.byType(SendActions)).top, greaterThan(0));
+    expect(find.text(s.sendFiles), findsOneWidget);
+  });
+
+  testWidgets('with many devices the rows scroll inside their card and the '
+      'actions and the status stay in view', (tester) async {
+    send.rows = [
+      for (var i = 0; i < 12; i++) row('d$i', 'Device $i', chosen: i == 0),
+    ];
+    await pump(tester);
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(find.byType(SendActions)).bottom, lessThan(844));
+    expect(
+      tester.getRect(find.byType(StatusArea)).bottom,
+      lessThanOrEqualTo(844),
+    );
+    expect(find.text('Device 11'), findsNothing);
+  });
+
+  testWidgets('a landscape phone puts the actions beside the list', (
+    tester,
+  ) async {
+    send.rows = [row('mac1', 'MacBook Pro', chosen: true), row('ipad', 'iPad')];
+    await pump(tester, size: const Size(800, 380));
+    expect(tester.takeException(), isNull);
+    final list = tester.getRect(find.byType(RecipientList));
+    final actionsBox = tester.getRect(find.byType(SendActions));
+    expect(actionsBox.left, greaterThan(list.right));
   });
 
   testWidgets('the status stands at the bottom of the screen while there '
       'is room', (tester) async {
     await pump(tester);
     expect(find.text('Ready to send and receive.'), findsOneWidget);
-    expect(status(tester).tone, Tone.ready);
-    final box = tester.getRect(find.byType(StatusView));
+    final box = tester.getRect(find.byType(StatusArea));
     expect(box.bottom, greaterThan(780));
     expect(box.bottom, lessThanOrEqualTo(844));
   });
 
-  testWidgets('held sideways, the destination and the two actions stand '
-      'side by side, nothing overflows and the status is in reach', (
+  testWidgets('held sideways with a status in reach, nothing overflows', (
     tester,
   ) async {
     send.last = ('Sent 4 to MacBook Pro.', DateTime(2026, 11, 29, 14, 30));
     await pump(tester, size: const Size(800, 360));
     expect(tester.takeException(), isNull);
-    final target = tester.getRect(find.byType(TargetPanel));
-    final first = tester.getRect(find.widgetWithText(ActionTile, 'Send file'));
-    expect(first.left, greaterThan(target.right));
     await tester.ensureVisible(find.text('Sent 4 to MacBook Pro.'));
     await tester.pumpAndSettle();
     expect(find.text('Sent 4 to MacBook Pro.').hitTestable(), findsOneWidget);
@@ -149,6 +280,7 @@ void main() {
         language: code,
         target: SavedDevice(id: 'mac1', name: 'W' * 30),
       );
+      send.rows = [row('mac1', 'W' * 30, chosen: true), row('x', 'V' * 30)];
       final s = app.strings;
       send.set(
         lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
@@ -159,8 +291,8 @@ void main() {
       for (final label in [s.sendFiles, s.sendTextButton]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text(s.sendTo.toUpperCase()), findsOneWidget);
-      expect(status(tester).tone, Tone.warn);
+      expect(find.text(s.sendTo), findsOneWidget);
+      expect(card(tester).tone, ActivityTone.bad);
       await pump(tester, size: const Size(320, 640));
       expect(tester.takeException(), isNull);
       await pump(
@@ -192,13 +324,7 @@ void main() {
         await tester.tap(find.text(s.sendTextButton));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, send text');
-        await tester.tap(find.byTooltip(s.cancel));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byType(TargetPanel));
-        await tester.tap(find.byType(TargetPanel));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: '$size, devices');
-        await tester.tap(find.byTooltip(s.cancel));
+        await tester.tap(find.text(s.cancel));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byTooltip(s.settings));
         await tester.tap(find.byTooltip(s.settings));
@@ -207,13 +333,52 @@ void main() {
         await tester.tap(find.text(s.deviceName));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, name');
-        await tester.tap(find.byTooltip(s.cancel));
+        // The name has a page of its own: the arrow leaves it.
+        await tester.tap(
+          find.byTooltip(
+            MaterialLocalizations.of(tester.element(find.byType(TextField)))
+                .backButtonTooltip,
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(s.deviceCode));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, code');
         await tester.pumpWidget(const SizedBox());
       }
+    });
+  }
+
+  for (final code in ['ru', 'sr']) {
+    testWidgets('the whole foot at text x2 in "$code" on a 320 x 568 phone: a '
+        'problem above a waiting card with long names, a VPN, 12 sends and '
+        'a failure; Stop can be reached', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: code);
+      final s = app.strings;
+      final names = ['A', 'B', 'C'].map((c) => c * 30).toList();
+      send.waits = Waiting(
+        targets: names,
+        count: 12,
+        left: const Duration(minutes: 10),
+        since: DateTime(2026, 12, 3, 10),
+        vpn: true,
+        have: ['D' * 30],
+      );
+      send.set(
+        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+        lastSentOk: false,
+      );
+      app.set(problem: s.computerNotFindable);
+      await pump(tester, size: const Size(320, 568));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(s.stopAllWaiting));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(s.stopAllWaiting).hitTestable(), findsOneWidget);
+      await tester.tap(find.text(s.stopAllWaiting));
+      expect(send.calls, contains('cancelWaiting'));
     });
   }
 
@@ -245,36 +410,28 @@ void main() {
     expect(send.calls, isNot(contains('search')));
   });
 
-  testWidgets('without a target: an invitation to choose one, the two '
-      'actions off, and the status says what to do first', (tester) async {
+  testWidgets('without a target the two actions are off, and the status '
+      'says what to do first', (tester) async {
     app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
     await pump(tester);
-    expect(find.text('Choose a device'), findsOneWidget);
-    for (final label in ['Send file', 'Send text']) {
-      expect(tile(tester, label).onTap, isNull, reason: label);
-    }
+    expect(actions(tester).onFile, isNull);
+    expect(actions(tester).onText, isNull);
     expect(find.text('Choose a device to start sending.'), findsOneWidget);
-    expect(status(tester).tone, Tone.hint);
-  });
-
-  testWidgets('…and off while a send runs, with its line shown', (
-    tester,
-  ) async {
-    await pump(tester);
-    for (final label in ['Send file', 'Send text']) {
-      expect(tile(tester, label).onTap, isNotNull, reason: label);
-    }
-    send.set(running: true, sending: 'Sending 2 of 5…');
-    await tester.pump();
-    for (final label in ['Send file', 'Send text']) {
-      expect(tile(tester, label).onTap, isNull, reason: label);
-    }
-    expect(find.text('Sending 2 of 5…'), findsOneWidget);
-    expect(status(tester).tone, Tone.sending);
+    expect(find.byType(ActivityCard), findsNothing);
+    final mark = find.descendant(
+      of: find.byType(StatusArea),
+      matching: find.byType(BrandMark),
+    );
+    expect(mark, findsOneWidget);
+    expect(tester.widget<BrandMark>(mark).size, 18);
+    // `.ms-idle svg`: green, as the design has it.
+    expect(tester.widget<BrandMark>(mark).color, Palette.mobileLight.good);
     expect(
-      tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
-      isNull,
-      reason: 'the destination stays as it is while a send runs',
+      tester
+          .widget<Text>(find.text('Choose a device to start sending.'))
+          .style!
+          .color,
+      Palette.mobileLight.muted,
     );
   });
 
@@ -300,9 +457,10 @@ void main() {
   testWidgets('a tap on the status opens the popup of the send it is '
       'about: one that travels, or the ones that wait', (tester) async {
     await pump(tester);
-    send.set(running: true, sending: 'Sending 1 of 3…');
+    send.set(running: true);
+    send.activeView = going([under('MacBook Pro')]);
     await tester.pump();
-    await tester.tap(find.text('Sending 1 of 3…'));
+    await tester.tap(find.text('Sending files'));
     expect(send.calls, contains('showCurrent'));
 
     send.calls.clear();
@@ -311,9 +469,10 @@ void main() {
       count: 1,
       left: Duration(minutes: 9),
     );
+    send.activeView = null;
     send.set(running: false);
     await tester.pump();
-    await tester.tap(find.textContaining('Waiting for MacBook Pro'));
+    await tester.tap(find.text('Waiting for a device'));
     expect(send.calls, ['showCurrent']);
   });
 
@@ -322,7 +481,7 @@ void main() {
     await pump(tester);
     app.set(receiving: 'Receiving file 1 of 2…');
     await tester.pump();
-    await tester.tap(find.text('Receiving file 1 of 2…'));
+    await tester.tap(find.text('Receiving files'));
     expect(app.calls, contains('showArrival'));
     expect(send.calls.where((call) => call == 'showCurrent'), isEmpty);
   });
@@ -340,47 +499,73 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPopup), findsOneWidget);
+    expect(find.byType(ArrivalPage), findsOneWidget);
     app.show(null);
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPopup), findsNothing);
+    expect(find.byType(ArrivalPage), findsNothing);
   });
 
-  testWidgets('a tap on the status opens what is put away, whatever the '
-      'line is about: with a problem shown, the popup of the files that '
-      'arrive', (tester) async {
+  testWidgets('a problem does not hide the arrival: its card still opens the '
+      'popup of the files that arrive', (tester) async {
     await pump(tester);
     app.set(
       problem: 'Port 8765 is in use.',
       receiving: 'Receiving file 1 of 2…',
     );
     await tester.pump();
-    await tester.tap(find.text('Port 8765 is in use.'));
+    await tester.tap(find.text('Receiving files'));
     expect(app.calls, contains('showArrival'));
   });
 
-  testWidgets('with a send under way and files arriving, both put away, a '
-      'tap on the status opens both', (tester) async {
+  testWidgets('with a send under way and files arriving, the card is the '
+      'send\'s: a tap opens its page and not the arrival\'s', (tester) async {
     await pump(tester);
     app.set(receiving: 'Receiving file 1 of 2…');
-    send.set(running: true, sending: 'Sending 1 of 3…');
+    send.set(running: true);
+    send.activeView = going([under('MacBook Pro')]);
     await tester.pump();
-    await tester.tap(find.text('Sending 1 of 3…'));
+    await tester.tap(find.text('Sending files'));
+    // The send is in front, so the card opens the send's page.
     expect(send.calls, contains('showCurrent'));
-    expect(app.calls, contains('showArrival'));
+    expect(app.calls, isNot(contains('showArrival')));
   });
 
-  testWidgets('a tap on a status that is about no send does nothing', (
+  testWidgets('a tap on a result opens its page again', (tester) async {
+    await pump(tester);
+    send.latestView = SendView(
+      targets: const ['MacBook Pro'],
+      files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+      phase: SendPhase.over,
+      ok: true,
+      ended: DateTime(2026, 11, 29, 14),
+      devices: const [DeviceView(name: 'MacBook Pro', stage: DeviceStage.sent)],
+    );
+    send.latestShowable = true;
+    send.set();
+    await tester.pump();
+    expect(find.text('Files sent'), findsOneWidget);
+    await tester.tap(find.text('Files sent'));
+    expect(send.calls, contains('showLatest'));
+  });
+
+  testWidgets('the card opens the details of a send that waits', (
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byType(StatusView));
-    expect(send.calls.where((call) => call == 'showCurrent'), isEmpty);
+    send.waits = const Waiting(
+      targets: ['MacBook Pro'],
+      count: 1,
+      left: Duration(minutes: 9),
+    );
+    send.set();
+    await tester.pump();
+    await tester.tap(find.text('Waiting for a device'));
+    expect(send.calls, contains('showCurrent'));
   });
 
   testWidgets('the popup of a send comes up over the screen', (tester) async {
     await pump(tester);
-    expect(find.byType(SendPopup), findsNothing);
+    expect(find.byType(SendPage), findsNothing);
     send.show(
       const SendView(
         targets: ['MacBook Pro'],
@@ -389,11 +574,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(SendPopup), findsOneWidget);
-    expect(find.text('Send 1 file?'), findsOneWidget);
+    expect(find.byType(SendPage), findsOneWidget);
+    expect(find.text('Review files'), findsOneWidget);
     send.show(null);
     await tester.pumpAndSettle();
-    expect(find.byType(SendPopup), findsNothing);
+    expect(find.byType(SendPage), findsNothing);
   });
 
   testWidgets('Send file with nothing picked sends nothing', (tester) async {
@@ -409,8 +594,9 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
+    expect(find.byType(ComposePage), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
-    expect(find.text('TO MACBOOK PRO'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
   });
 
   testWidgets('Send text names every chosen device', (tester) async {
@@ -423,7 +609,22 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
-    expect(find.text('TO MACBOOK PRO AND PC'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
+  });
+
+  testWidgets('Send text opens the composer and sends what it gives back, with '
+      'the draft it showed', (tester) async {
+    send.unsent = 'draft';
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Buy milk');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.pumpAndSettle();
+    expect(send.sentText, 'Buy milk');
+    expect(send.sentDraft, 'draft');
   });
 
   testWidgets('Send text sends the typed text', (tester) async {
@@ -454,14 +655,30 @@ void main() {
     expect(send.sentDraft, 'Buy milk');
   });
 
+  testWidgets('Escape leaves the composer, and the unsent text stays', (
+    tester,
+  ) async {
+    send.unsent = 'Buy milk';
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Buy milk and bread');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(ComposePage), findsNothing);
+    expect(send.calls, isEmpty);
+    expect(send.unsent, 'Buy milk');
+  });
+
   testWidgets('Send text, then out again: nothing is sent', (tester) async {
     await pump(tester);
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Buy milk');
-    await tester.tap(find.byTooltip('Cancel'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(send.calls, isEmpty);
+    expect(find.byType(ComposePage), findsNothing);
   });
 
   testWidgets('the gear opens the settings, and Back returns', (tester) async {
@@ -514,6 +731,53 @@ void main() {
     });
   }
 
+  testWidgets('the phone shows a problem above the card, and no '
+      'notifications hint', (tester) async {
+    send.waits = const Waiting(
+      targets: ['MacBook Pro'],
+      count: 1,
+      left: Duration(minutes: 9),
+    );
+    app.set(problem: 'Port 8765 is in use.', hint: 'Notifications are off.');
+    await pump(tester);
+    expect(find.text('Port 8765 is in use.'), findsOneWidget);
+    expect(find.text('Notifications are off.'), findsNothing);
+    expect(find.text('Waiting for a device'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('Port 8765 is in use.')).bottom,
+      lessThan(tester.getRect(find.text('Waiting for a device')).top),
+    );
+  });
+
+  testWidgets('the idle line asks for a device while none is ticked, and '
+      'says ready after', (tester) async {
+    app.current = const Settings(id: 'p1', name: 'Phone', folder: '/f');
+    await pump(tester);
+    expect(find.text('Choose a device to start sending.'), findsOneWidget);
+    app.current = app.current.copyWith(targets: const [mac]);
+    app.set();
+    await tester.pump();
+    expect(find.text('Ready to send and receive.'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<SymbolIcon>(
+            find.descendant(
+              of: find.byType(StatusArea),
+              matching: find.byType(SymbolIcon),
+            ),
+          )
+          .map((icon) => icon.symbol),
+      [Symbol.wifi],
+    );
+    expect(
+      find.descendant(
+        of: find.byType(StatusArea),
+        matching: find.byType(BrandMark),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('a problem with receiving is shown as a warning', (tester) async {
     await pump(tester);
     app.set(
@@ -521,12 +785,11 @@ void main() {
     );
     await tester.pump();
     expect(find.textContaining("can't find this phone"), findsOneWidget);
-    expect(status(tester).tone, Tone.warn);
     expect(
       tester
           .widgetList<SymbolIcon>(
             find.descendant(
-              of: find.byType(StatusView),
+              of: find.byType(ProblemNote),
               matching: find.byType(SymbolIcon),
             ),
           )
@@ -569,57 +832,52 @@ void main() {
       left: Duration(minutes: 3, seconds: 10),
     );
 
-    testWidgets('while a send runs it shows how far it is, and Cancel stops '
-        'the send', (tester) async {
+    testWidgets('while a send runs it shows how far it is, and Stop sending '
+        'stops the send', (tester) async {
       await pump(tester);
-      expect(find.text('Cancel'), findsNothing);
-      expect(status(tester).fraction, isNull);
+      expect(find.text('Stop sending'), findsNothing);
 
-      send.shownProgress = far;
-      send.set(running: true, sending: 'Sending 1 of 1…');
+      send.set(running: true);
+      send.activeView = going([under('MacBook Pro', progress: far)]);
       await tester.pump();
-      expect(status(tester).fraction, 0.42);
-      expect(
-        find.text('42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Cancel'));
+      expect(card(tester).fraction, 0.42);
+      expect(card(tester).barLabel, 'MacBook Pro');
+      await tester.tap(find.text('Stop sending'));
       expect(send.calls, contains('cancel'));
       expect(app.calls, isNot(contains('cancelReceiving')));
-      // Cancel is its own button: it does not open the popup as well.
+      // Stop is its own button: it does not open the page as well.
       expect(send.calls, isNot(contains('showCurrent')));
     });
 
     testWidgets('a send can be stopped before there is anything to '
         'measure', (tester) async {
       await pump(tester);
-      send.set(running: true, sending: 'Looking for MacBook Pro…');
+      send.set(running: true);
+      send.activeView = going([under('MacBook Pro', step: SendStage.looking)]);
       await tester.pump();
-      expect(status(tester).fraction, isNull);
-      expect(status(tester).detail, isNull);
-      await tester.tap(find.text('Cancel'));
+      expect(card(tester).fraction, isNull);
+      await tester.tap(find.text('Stop sending'));
       expect(send.calls, contains('cancel'));
     });
 
-    testWidgets('while files arrive it shows how far they are, and Cancel '
+    testWidgets('while files arrive it shows how far they are, and Stop '
         'stops them', (tester) async {
       await pump(tester);
       app.arriving = const Transfer(done: 1000000000, total: 4000000000);
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
-      expect(status(tester).fraction, 0.25);
-      expect(find.text('25% · 1.0 GB of 4.0 GB'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      expect(card(tester).fraction, 0.25);
+      await tester.tap(find.text('Stop receiving'));
       expect(app.calls, contains('cancelReceiving'));
       expect(send.calls, isNot(contains('cancel')));
     });
 
-    testWidgets('when it is over the bar and Cancel are gone', (tester) async {
+    testWidgets('when it is over the bar and Stop are gone', (tester) async {
       await pump(tester);
-      send.shownProgress = far;
-      send.set(running: true, sending: 'Sending 1 of 1…');
+      send.set(running: true);
+      send.activeView = going([under('MacBook Pro', progress: far)]);
       await tester.pump();
-      send.shownProgress = null;
+      send.activeView = null;
       send.set(
         running: false,
         lastSent: ('Cancelled. Nothing was sent.', DateTime(2026, 12, 2, 10)),
@@ -627,18 +885,17 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Cancelled. Nothing was sent.'), findsOneWidget);
-      expect(find.text('Cancel'), findsNothing);
-      expect(find.byType(TransferBar), findsNothing);
+      expect(find.text('Stop sending'), findsNothing);
+      expect(find.byType(Meter), findsNothing);
     });
 
-    testWidgets('in Russian: the numbers and the button', (tester) async {
+    testWidgets('in Russian: the button', (tester) async {
       app.current = app.current.copyWith(language: 'ru');
       await pump(tester);
       app.arriving = const Transfer(done: 1000000000, total: 4000000000);
-      app.set(receiving: app.strings.receiving(1, 2));
+      app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
-      expect(find.text('25% · 1,0 ГБ из 4,0 ГБ'), findsOneWidget);
-      expect(find.text('Отмена'), findsOneWidget);
+      expect(find.text('Остановить получение'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -650,17 +907,16 @@ void main() {
       ) async {
         app = FakeApp(apple: 'iPad')
           ..current = FakeApp().current.copyWith(name: 'iPad', target: mac);
-        send = FakeSend(app);
+        send = FakeSend(app)..rows = [row('mac1', 'MacBook Pro', chosen: true)];
         await pump(tester, size: size);
         final side = (size.width - 720) / 2 + 30;
-        expect(tester.getRect(find.byType(TargetPanel)).left, side);
+        expect(tester.getRect(find.byType(RecipientList)).left, side);
+        expect(tester.getRect(find.byType(RecipientList)).width, 660);
         expect(
-          tester.getRect(find.widgetWithText(ActionTile, 'Send text')).right,
+          tester.getRect(find.byType(SendActions)).right,
           size.width - side,
         );
-        expect(tester.getRect(find.byType(Masthead)).left, side);
-        expect(tester.getRect(find.byType(Masthead)).right, size.width - side);
-        expect(tester.getRect(find.byType(StatusView)).left, side);
+        expect(tester.getRect(find.byType(StatusArea)).left, side);
         expect(tester.takeException(), isNull);
       });
     }
@@ -672,19 +928,20 @@ void main() {
       count: 2,
       left: Duration(minutes: 9),
     );
-    const line = 'Waiting for MacBook Pro. Open File Syncer there.';
+    const line = 'Waiting for a device';
 
     testWidgets('the status says whom they wait for and for how long, and '
-        'Cancel gives them up', (tester) async {
+        'Stop all waiting sends gives them up', (tester) async {
       await pump(tester);
       send.waits = waiting;
       send.set();
       await tester.pump();
       expect(find.text(line), findsOneWidget);
-      expect(find.text('2 sends · about 9 min left'), findsOneWidget);
-      expect(status(tester).tone, Tone.waiting);
-      expect(find.byType(TransferBar), findsNothing);
-      await tester.tap(find.text('Cancel'));
+      expect(find.text('MacBook Pro · about 9 min left'), findsOneWidget);
+      expect(find.text('2 sends waiting'), findsOneWidget);
+      expect(card(tester).tone, ActivityTone.wait);
+      expect(find.byType(Meter), findsNothing);
+      await tester.tap(find.text('Stop all waiting sends'));
       expect(send.calls, contains('cancelWaiting'));
       expect(send.calls, isNot(contains('cancel')));
       expect(app.calls, isNot(contains('cancelReceiving')));
@@ -697,39 +954,40 @@ void main() {
       send.waits = waiting;
       send.set();
       await tester.pump();
-      for (final label in ['Send file', 'Send text']) {
-        expect(tile(tester, label).onTap, isNotNull, reason: label);
+      expect(actions(tester).onFile, isNotNull);
+      expect(actions(tester).onText, isNotNull);
+      for (final row in tester.widgetList<RecipientRow>(
+        find.byType(RecipientRow),
+      )) {
+        expect(row.onTap, isNotNull);
       }
-      expect(
-        tester.widget<TargetPanel>(find.byType(TargetPanel)).onTap,
-        isNotNull,
-      );
     });
 
     testWidgets('a send in front and files that arrive are said first, each '
         'with its own Cancel; then the waiting is back', (tester) async {
       await pump(tester);
       send.waits = waiting;
-      send.set(running: true, sending: 'Sending 1 of 1…');
+      send.set(running: true);
+      send.activeView = going([under('MacBook Pro')]);
       await tester.pump();
-      expect(find.text('Sending 1 of 1…'), findsOneWidget);
+      expect(find.text('Sending files'), findsOneWidget);
       expect(find.text(line), findsNothing);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.text('Stop sending'));
       expect(send.calls, contains('cancel'));
       expect(send.calls, isNot(contains('cancelWaiting')));
 
+      send.activeView = null;
       send.set(
         running: false,
         lastSent: ('Sent 1 to Pixel 8.', DateTime(2026, 12, 3, 10)),
       );
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
-      expect(find.text('Receiving file 1 of 2…'), findsOneWidget);
+      expect(find.text('Receiving files'), findsOneWidget);
       expect(find.text(line), findsNothing);
 
-      app.set(
-        lastReceived: ('3 files from Pixel 8', DateTime(2026, 12, 3, 11)),
-      );
+      // The files stopped coming: the last send's line is back.
+      app.set();
       await tester.pump();
       expect(find.text(line), findsOneWidget);
     });
@@ -750,26 +1008,22 @@ void main() {
           lastSentOk: false,
         );
         await pump(tester, size: const Size(320, 640));
-        expect(
-          find.text(s.waitingVpn(['MacBook Pro', 'Pixel 8'])),
-          findsOneWidget,
-          reason: code,
-        );
+        expect(find.text(s.vpnMayHide), findsOneWidget, reason: code);
         expect(find.text(s.notFound('iPad')), findsOneWidget, reason: code);
-        expect(status(tester).also, s.notFound('iPad'));
+        expect(card(tester).alert, s.notFound('iPad'));
         expect(tester.takeException(), isNull, reason: code);
       }
     });
 
-    testWidgets('a problem is said instead', (tester) async {
+    testWidgets('a problem stands above and hides nothing', (tester) async {
       await pump(tester);
       send.waits = waiting;
       send.set();
       app.set(problem: 'Port 8765 is in use.');
       await tester.pump();
       expect(find.text('Port 8765 is in use.'), findsOneWidget);
-      expect(find.text(line), findsNothing);
-      expect(find.text('Cancel'), findsNothing);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Stop all waiting sends'), findsOneWidget);
     });
 
     testWidgets('in Russian and Serbian on a narrow phone, with two devices '
@@ -783,16 +1037,9 @@ void main() {
           vpn: true,
         );
         await pump(tester, size: const Size(320, 640));
-        expect(
-          find.text(s.waitingVpn(['MacBook Pro', 'Pixel 8'])),
-          findsOneWidget,
-          reason: code,
-        );
-        expect(
-          find.text(s.waitingDetail(12, const Duration(minutes: 10))),
-          findsOneWidget,
-        );
-        expect(find.text(s.cancel), findsOneWidget);
+        expect(find.text(s.vpnMayHide), findsOneWidget, reason: code);
+        expect(find.text(s.sendsWaiting(12)), findsOneWidget);
+        expect(find.text(s.stopAllWaiting), findsOneWidget);
         expect(tester.takeException(), isNull, reason: code);
       }
     });

@@ -76,6 +76,29 @@ Future<T?> showPanel<T>(
 }) => Navigator.of(context)
     .push(panelRoute<T>(context, builder: builder, dismissible: dismissible));
 
+/// The route of a page that fills the screen: it comes in the way the
+/// system's pages do on a phone, and fades in over 150 ms in a computer's
+/// window.
+Route<T> pageRoute<T>(BuildContext context, {required WidgetBuilder builder}) {
+  if (Device.phoneOf(context)) {
+    return MaterialPageRoute<T>(builder: builder);
+  }
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 150),
+    reverseTransitionDuration: const Duration(milliseconds: 150),
+    pageBuilder: (context, _, _) => builder(context),
+    transitionsBuilder: (context, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}
+
+/// Shows the page made by [builder]; completes with what it was closed
+/// with, `null` when it was just left.
+Future<T?> showPage<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => Navigator.of(context).push(pageRoute<T>(context, builder: builder));
+
 /// What a pop-up holds: a heading, something in the middle, buttons.
 ///
 /// On a phone the [kicker] stands above the [title] in small capitals, the
@@ -237,8 +260,14 @@ class Panel extends StatelessWidget {
   Widget _box(BuildContext context) {
     final p = Palette.of(context);
     final under = description ?? kicker;
+    // The design measures the window's whole width: the heading is 4.8 % of
+    // it between 25 and 35 (`preferences.css:7`), the padding 4 % of it
+    // between 17 and 29 (`:50`).
+    final width = MediaQuery.sizeOf(context).width;
+    final headingSize = deskHeadingSize(context);
+    final padding = (width * 0.04).clamp(17.0, 29.0);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 354),
+      constraints: const BoxConstraints(maxWidth: 458),
       child: Material(
         color: p.surface,
         elevation: 14,
@@ -248,56 +277,76 @@ class Panel extends StatelessWidget {
           side: BorderSide(color: p.line),
         ),
         clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(19),
+        // What is above the buttons scrolls; the buttons stay in sight.
+        child: Padding(
+          padding: EdgeInsets.all(padding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  if (symbol case final symbol?) ...[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Color.alphaBlend(
-                          p.accent.withValues(alpha: 0.08),
-                          p.surface,
-                        ),
-                        borderRadius: BorderRadius.circular(9),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          if (symbol case final symbol?) ...[
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Color.alphaBlend(
+                                  p.accent.withValues(alpha: 0.08),
+                                  p.surface,
+                                ),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: SymbolIcon(
+                                symbol,
+                                size: 21,
+                                color: p.accent,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                textScaler: headingScaler(context),
+                                style: TextStyle(
+                                  fontSize: headingSize,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.045 * headingSize,
+                                  height: 1.13,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: SymbolIcon(symbol, size: 21, color: p.accent),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.7,
-                          height: 1.15,
-                          color: p.ink,
+                      // Right under the title, as the design draws it: the
+                      // line's own height is the gap.
+                      if (under != null)
+                        Text(
+                          under,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.55,
+                            color: p.muted,
+                          ),
                         ),
-                      ),
-                    ),
+                      const SizedBox(height: 15),
+                      child,
+                    ],
                   ),
-                ],
-              ),
-              // Right under the title, as the design draws it: the line's
-              // own height is the gap.
-              if (under != null)
-                Text(
-                  under,
-                  style: TextStyle(fontSize: 13, height: 1.55, color: p.muted),
                 ),
-              const SizedBox(height: 15),
-              child,
+              ),
               const SizedBox(height: 19),
               Row(
                 children: [
@@ -361,6 +410,16 @@ enum AppButtonKind {
 
   /// Looks like a link in a line of text.
   link,
+
+  /// Stops what is under way: danger words on a soft danger ground.
+  stop,
+
+  /// Stops what is under way, in a line of text: danger words only.
+  stopLink,
+
+  /// The design's `.dp-danger`: the plain surface, a reddish line, danger
+  /// words. For what ends the app, not what stops one transfer.
+  danger,
 }
 
 /// A button with words on it, in the design's look for a phone or for a
@@ -375,11 +434,21 @@ class AppButton extends StatelessWidget {
     this.symbol,
     this.symbolAfter = false,
     this.compact = false,
+    this.focusNode,
+    this.semanticLabel,
   });
+
+  /// What a screen reader says in place of [label], where the words alone
+  /// do not tell this button from another ("Change · Device name").
+  final String? semanticLabel;
 
   final String label;
   final VoidCallback? onPressed;
   final AppButtonKind kind;
+
+  /// Lets the screen put the focus here, as when a page is left for the
+  /// one it was opened from.
+  final FocusNode? focusNode;
   final Symbol? symbol;
 
   /// Puts the [symbol] after the words instead of before them.
@@ -394,14 +463,20 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
-    final link = kind == AppButtonKind.link;
+    final link = kind == AppButtonKind.link || kind == AppButtonKind.stopLink;
+    // The design's stop link in a card (`.tx-status-stop`, `.dh-activity-card
+    // .tx-status-stop`): 13 high words, 48 high on a phone and 32 on a
+    // computer, with 2 by 4 padding.
+    final stopLink = kind == AppButtonKind.stopLink;
     final tight = compact && !phone;
     final (Color back, Color front, bool framed) = switch (kind) {
-      AppButtonKind.primary =>
-        phone ? (p.ink, p.paper, false) : (p.accent, p.onAccent, false),
+      AppButtonKind.primary => (p.accent, p.onAccent, false),
       AppButtonKind.base => (p.surface, p.ink, true),
       AppButtonKind.quiet => (Colors.transparent, p.ink, false),
       AppButtonKind.link => (Colors.transparent, p.accent, false),
+      AppButtonKind.stop => (p.dangerSoft, p.danger, true),
+      AppButtonKind.stopLink => (Colors.transparent, p.danger, false),
+      AppButtonKind.danger => (p.surface, p.danger, true),
     };
     final radius = BorderRadius.circular(phone ? 12 : 8);
     final icon = symbol == null
@@ -416,6 +491,7 @@ class AppButton extends StatelessWidget {
       opacity: onPressed == null ? (phone ? 0.55 : 0.48) : 1,
       child: TextButton(
         onPressed: onPressed,
+        focusNode: focusNode,
         style: ButtonStyle(
           foregroundColor: WidgetStatePropertyAll(front),
           backgroundColor: WidgetStateProperty.resolveWith(
@@ -428,11 +504,15 @@ class AppButton extends StatelessWidget {
           ),
           overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
           minimumSize: WidgetStatePropertyAll(
-            tight ? Size.zero : Size(0, phone ? 48 : (link ? 26 : 32)),
+            tight
+                ? Size.zero
+                : Size(0, phone ? 48 : (link && !stopLink ? 26 : 32)),
           ),
           padding: WidgetStatePropertyAll(
             tight
                 ? const EdgeInsets.only(top: 3)
+                : stopLink
+                ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
                 : link
                 ? const EdgeInsets.symmetric(vertical: 4)
                 : phone
@@ -443,8 +523,25 @@ class AppButton extends StatelessWidget {
             RoundedRectangleBorder(borderRadius: radius),
           ),
           side: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.focused)
+            (states) =>
+                states.contains(WidgetState.focused) &&
+                    FocusManager.instance.highlightMode ==
+                        FocusHighlightMode.traditional
                 ? BorderSide(color: p.accent, width: 2)
+                : kind == AppButtonKind.danger
+                ? BorderSide(
+                    color: Color.alphaBlend(
+                      p.danger.withValues(alpha: 0.3),
+                      p.line,
+                    ),
+                  )
+                : kind == AppButtonKind.stop
+                ? BorderSide(
+                    color: Color.alphaBlend(
+                      p.danger.withValues(alpha: 0.45),
+                      p.surface,
+                    ),
+                  )
                 : framed
                 ? BorderSide(color: p.line)
                 : BorderSide.none,
@@ -454,7 +551,7 @@ class AppButton extends StatelessWidget {
           textStyle: WidgetStatePropertyAll(
             (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
                 .copyWith(
-                  fontSize: phone ? 15 : (link ? 11.5 : 12.5),
+                  fontSize: stopLink ? 13 : (phone ? 15 : (link ? 11.5 : 12.5)),
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0,
                   height: 1.22,
@@ -468,7 +565,15 @@ class AppButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null && !symbolAfter) ...[icon, gap],
-            Flexible(child: Text(label, textAlign: TextAlign.center)),
+            Flexible(
+              // The button's own words are what a screen reader gets, unless
+              // the screen gave it others.
+              child: Semantics(
+                label: semanticLabel,
+                excludeSemantics: semanticLabel != null,
+                child: Text(label, textAlign: TextAlign.center),
+              ),
+            ),
             if (icon != null && symbolAfter) ...[gap, icon],
           ],
         ),
@@ -486,6 +591,7 @@ class IconAction extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.round = false,
+    this.turning = false,
   });
 
   final Symbol symbol;
@@ -493,13 +599,19 @@ class IconAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool round;
 
+  /// The symbol turns once a second: something is under way. It stands
+  /// still where the system asks for less motion.
+  final bool turning;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return IconButton(
       tooltip: label,
       onPressed: onPressed,
-      icon: SymbolIcon(symbol, size: 21, color: p.ink),
+      icon: turning && !MediaQuery.disableAnimationsOf(context)
+          ? _Turning(child: SymbolIcon(symbol, size: 21, color: p.ink))
+          : SymbolIcon(symbol, size: 21, color: p.ink),
       style: IconButton.styleFrom(
         fixedSize: const Size(48, 48),
         minimumSize: const Size(48, 48),
@@ -516,4 +628,32 @@ class IconAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns [child] once a second for as long as it is there.
+class _Turning extends StatefulWidget {
+  const _Turning({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Turning> createState() => _TurningState();
+}
+
+class _TurningState extends State<_Turning>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turns = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _turns.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RotationTransition(turns: _turns, child: widget.child);
 }
