@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/tls_socket.dart';
 
 import 'filename.dart';
 import 'free_name.dart';
@@ -238,9 +239,16 @@ const _kMaxJoinBytes = 4 * 1024;
 /// (`POST /join/start`, `POST /join/finish`) are answered without the bearer
 /// too: the new device has no key yet. The bearer is compared in constant
 /// time. Everything arrives over TLS with the circle's certificate.
+///
+/// A connection has a time limit at every step, so that none stays open
+/// for nothing: its TLS handshake ends within a deadline, a body that the
+/// routes read ends within [idleTimeout], and so does an answer, which a
+/// body nobody reads holds back (Dart's server reads such a body to its end
+/// before it answers). At most so many connections are open at once.
 class Receiver {
   Receiver._(
     this._server,
+    this._listener,
     this._folder,
     this._token,
     this._tag,
@@ -256,6 +264,9 @@ class Receiver {
   );
 
   final HttpServer _server;
+
+  /// What [_server] listens on: an [HttpServer] does not close it.
+  final TlsListener _listener;
   final Directory Function() _folder;
   final String Function() _token;
 
@@ -306,19 +317,25 @@ class Receiver {
     void Function(String line) log = print,
     bool? windowsNames,
     Duration progressEvery = const Duration(milliseconds: 250),
+    Duration handshakeTimeout = kHandshakeTimeout,
+    int maxConnections = kMaxConnections,
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
     unawaited(_removeStaleParts(folder(), DateTime.now()));
     // anyIPv6 is dual-stack: it accepts IPv4 connections too.
     // Only TLS, with the circle's certificate: there is no plain mode.
-    final server = await HttpServer.bindSecure(
+    final listener = await TlsListener.bind(
       address ?? InternetAddress.anyIPv6,
       port,
       security,
+      handshakeTimeout: handshakeTimeout,
+      maxConnections: maxConnections,
     );
+    final server = HttpServer.listenOn(listener);
     final receiver = Receiver._(
       server,
+      listener,
       folder,
       token,
       tag,
@@ -338,19 +355,18 @@ class Receiver {
           // Last resort: no request may take the receiver down.
           log('500 $e: ${request.method} ${request.uri.path}');
           try {
-            await _reply(request, 500, 'error');
+            await receiver._reply(request, 500, 'error');
           } catch (_) {
             // The reply was already started or the phone is gone.
           }
         });
       },
       onError: (Object e) {
-        // The server already drops every failed TLS handshake by itself (a 1.x
-        // device in plain HTTP, another circle): those never come here. What
-        // comes is a socket error during a handshake, or a failure to accept
-        // at all (no file descriptors left). Without this handler the first
-        // would be an unhandled error; the server must go on. Only the type
-        // is logged, so that no line can quote a request.
+        // A failed or stalled TLS handshake (a 1.x device in plain HTTP,
+        // another circle, a stranger who says nothing) never comes here: the
+        // listener closes it and says nothing. What comes is a failure to
+        // accept at all (no file descriptors left); the server must go on.
+        // Only the type is logged, so that no line can quote a request.
         log(connectionFailedLine(e));
       },
       cancelOnError: false,
@@ -359,6 +375,9 @@ class Receiver {
   }
 
   int get port => _server.port;
+
+  /// How many connections are open now, handshakes included.
+  int get connections => _listener.connections;
 
   /// What happens, for the app to show. A broadcast stream.
   Stream<ReceiverEvent> get events => _events.stream;
@@ -425,6 +444,7 @@ class Receiver {
     if (_closed) return;
     _closed = true;
     _end(_open);
+    await _listener.close();
     await _server.close(force: true);
     await _events.close();
   }
@@ -606,32 +626,55 @@ class Receiver {
   }
 
   /// The body of [request] as JSON, for the routes that strangers can reach.
-  /// Null when it was refused: more than [limit] bytes or not JSON is a 400,
-  /// and a body that stalls for [idleTimeout] is a 408 (said through
-  /// [reject]).
+  /// Null when there is none to go on, said through [reject]: more than
+  /// [limit] bytes or not JSON is a 400. A body that has not ended
+  /// [idleTimeout] after this began is a 408, and the connection is closed
+  /// as soon as that is out; the read, which throws away what still comes,
+  /// ends with it. (Stopped any sooner, the read would leave bytes unread,
+  /// and closing would then reset the connection under the answer.) A
+  /// sender that broke off is not answered.
   Future<({Object? json})?> _readJson(
     HttpRequest request,
     int limit,
     Future<void> Function(int status, String reason) reject,
   ) async {
+    final bytes = BytesBuilder(copy: false);
+    var length = 0;
+    // True once the body has ended, false when the sender broke off.
+    final ended = Completer<bool?>();
+    request.listen(
+      (chunk) {
+        length += chunk.length;
+        if (length <= limit) bytes.add(chunk);
+      },
+      onError: (Object _) {
+        if (!ended.isCompleted) ended.complete(false);
+      },
+      onDone: () {
+        if (!ended.isCompleted) ended.complete(true);
+      },
+      cancelOnError: true,
+    );
+    final whole = await ended.future.timeout(
+      idleTimeout,
+      onTimeout: () => null,
+    );
+    if (whole == null) {
+      request.response.persistentConnection = false;
+      await reject(408, 'timeout');
+      return null;
+    }
+    if (!whole) return null;
+    if (length > limit) {
+      await reject(400, 'bad request');
+      return null;
+    }
     try {
-      final bytes = await request
-          .fold<List<int>>([], (all, chunk) {
-            if (all.length <= limit) all.addAll(chunk);
-            return all;
-          })
-          .timeout(idleTimeout);
-      if (bytes.length > limit) {
-        await reject(400, 'bad request');
-        return null;
-      }
-      return (json: jsonDecode(utf8.decode(bytes)));
+      return (json: jsonDecode(utf8.decode(bytes.takeBytes())));
     } on FormatException {
       await reject(400, 'bad request');
-    } on TimeoutException {
-      await reject(408, 'timeout');
+      return null;
     }
-    return null;
   }
 
   Future<void> _newOffer(
@@ -1045,18 +1088,20 @@ class Receiver {
   /// Every answer says who is answering.
   Future<void> _replyJson(HttpRequest request, Map<String, Object> body) async {
     request.response
+      ..deadline = idleTimeout
       ..statusCode = 200
       ..headers.contentType = ContentType.json
       ..write(jsonEncode({...body, kWhoKey: _me().toJson()}));
     await request.response.close();
   }
 
-  static Future<void> _reply(
-    HttpRequest request,
-    int status,
-    String body,
-  ) async {
+  /// An answer that is not out within [idleTimeout] closes its connection
+  /// (the response's deadline). Dart's server reads a body that nobody read
+  /// to its end before it answers, and a body that never ends, which only a
+  /// stranger sends, would hold the connection for good.
+  Future<void> _reply(HttpRequest request, int status, String body) async {
     request.response
+      ..deadline = idleTimeout
       ..statusCode = status
       ..write(body);
     await request.response.close();

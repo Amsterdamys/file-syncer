@@ -734,8 +734,36 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   remembers what it last handed over.
 - **Records and maps do not compare with `==`** the way a test wants;
   compare the fields.
-- **Dart's HTTP server reads away an unread request body itself.** A
-  rejected large upload still gets its answer; no draining code is needed.
+- **Dart's HTTP server reads away an unread request body itself, with no
+  time limit.** A rejected large upload still gets its answer, and no
+  draining code is needed; but the answer waits until the body has ended,
+  and a body that never ends (headers with `content-length: 100`, then
+  silence) held the connection for good, for 401, 404 and even
+  `GET /who`. The receiver gives every answer `HttpResponse.deadline`
+  (its `idleTimeout`): an answer not out by then destroys its connection.
+- **A connection closed with bytes still unread is reset, and the reset
+  can overtake the answer.** A 408 to a body that kept trickling in was
+  lost on the client when the receiver stopped reading first (cancelling
+  the request's stream). The read now runs on, throwing away what comes,
+  until the server closes the connection after the answer. A sender that
+  keeps sending may still miss the answer; one that has stopped hears it.
+- **A TLS handshake cannot be given up on Dart's own sockets.**
+  `SecureSocket.secureServer`, `.secure` and `.startConnect` take the
+  socket over for the handshake; from then on `destroy()` on it does
+  nothing and `ConnectionTask.cancel()` stops only the TCP connect. A peer
+  that never answers keeps the connection open for good: 300 silent
+  connections took a receiver from 18 file descriptors to 318, and a
+  client that gave up still held its socket. `protocol/lib/tls_socket.dart`
+  runs the handshake on a `RawSocket` it holds, so closing that ends it,
+  and hands the result over as a `SecureSocket` made the way Dart makes
+  its own (Dart makes one from a `RawSecureSocket` only for itself): the
+  receiver listens through `TlsListener` (a deadline on each handshake, a
+  cap on connections) and the app connects through `startTlsConnect`.
+  Same speed as Dart's own over loopback, about 150 MB a second each way.
+- **`HttpServer.listenOn` leaves its socket to you.** Closing the
+  `HttpServer` neither closes the socket it listens on nor stops listening
+  to it: close that socket too, and end its stream, or a connection handed
+  over afterwards lands in a closed server and stays.
 - **A malformed path or a doubled header throws inside the HTTP server**
   (`FormatException`, `HttpException`), outside the handler's own `try`.
   The receiver catches both and has a last safety net on `listen`, or one
@@ -771,8 +799,15 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   send under way (`SendController`).
 - **A test server that must get past the TLS handshake is a
   `SecureServerSocket`.** Against a plain `ServerSocket` that never answers
-  or never reads, a TLS client hangs in the handshake, and the test times
-  the handshake instead of what it is about (a stalled upload, a stop).
+  or never reads, a TLS client waits in the handshake up to its connect
+  limit, and the test times the handshake instead of what it is about (a
+  stalled upload, a stop).
+- **`PeerClient` waits for each piece of a file, so a test of the sockets'
+  own waiting must not go through it.** It flushes after every piece, and
+  that alone keeps a file out of memory, whatever the socket does: a
+  socket that kept everything handed to it passed a memory test made
+  through `PeerClient`. Hand the whole file over at once (`addStream` on a
+  request of `circleClient`) to see the socket's own waiting.
 - **`dart format` touches neighbouring files.** Format before committing,
   and expect whitespace changes in files you did not edit.
 - **A piped `flutter analyze | tail` hides a failure.** Use

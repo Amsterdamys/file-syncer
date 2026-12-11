@@ -1892,6 +1892,21 @@ window and a real Windows window with the fix.
 - A file name longer than about 230 bytes cannot be saved, because the
   temporary name adds a suffix.
 
+### Connections over TLS (2.0, not published)
+
+- **The TLS sockets are this project's own** (`protocol/lib/tls_socket.dart`,
+  adapted from Dart's, 2026-12-11). Seen only on the Mac: the three test
+  suites, and 512 MB each way over loopback at the speed of Dart's own.
+  Not seen on Android, an iPhone or iPad, Windows, or between two real
+  devices over Wi-Fi.
+- **A stranger on the same network can fill a device's 64 connections**
+  by connecting again and again; while it does, the user's own devices
+  are turned away too, and say "not found". Each place is held at most
+  10 s before TLS is up. One that finished TLS and then sends nothing is
+  held for the HTTP server's own idle time, 2 to 4 minutes. Ideas, not
+  built: a cap per address, a shorter idle time for a connection that
+  has not yet sent a request.
+
 ### Large files
 
 Progress, Cancel and keeping the Mac awake were built on 2026-12-02 (see

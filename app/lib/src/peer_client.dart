@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/tls_socket.dart';
 
 /// An HTTPS client that reaches only the devices of [identity]'s circle:
 /// a connection is kept only when the server's own certificate holds the
@@ -47,6 +48,11 @@ HttpClient checkedClient(
 /// the server's own (the leaf, whose key the connection runs on) is checked
 /// too, before the connection is handed to the client: no byte of a request
 /// goes out before both checks have passed.
+///
+/// [connectTimeout] counts the handshake as well as the connecting. Given
+/// up, by that time or by closing the client, a connection is closed at
+/// once, wherever it is ([startTlsConnect]): a device that takes the
+/// connection and never answers its TLS keeps nothing open here.
 HttpClient _tlsClient(
   bool Function(X509Certificate certificate) accepts,
   Duration? connectTimeout,
@@ -59,14 +65,14 @@ HttpClient _tlsClient(
     // checked here would be the proxy's.
     ..findProxy = ((_) => 'DIRECT')
     ..connectionFactory = (url, _, _) async {
-      final task = await SecureSocket.startConnect(
+      final task = await startTlsConnect(
         url.host,
         url.port,
         context: context,
         onBadCertificate: accepts,
       );
-      // Given up by the client (its time ran out, or it was closed) before
-      // TLS was up: the connection that comes up after all is closed.
+      // Given up by the client (its time ran out, or it was closed) just as
+      // TLS came up: the connection that comes up after all is closed.
       var givenUp = false;
       final checked = task.socket.then((socket) {
         final leaf = socket.peerCertificate;

@@ -714,6 +714,22 @@ What the design protects against, stated plainly:
   nothing. The price: a device that answers at two addresses (a Mac on
   Wi-Fi and on a cable) is tried at both, and wrong digits then count
   twice there.
+- **Builder's call (2026-12-11, after a second security reading, with
+  the limits the reading's brief set): a TLS handshake has 10 seconds,
+  and a device keeps at most 64 connections open.** Dart's own TLS
+  sockets cannot give a handshake up, so a stranger's silent connection
+  stayed open for good: 300 of them took a receiver from 18 file
+  descriptors to 318, and a Mac app started from Finder may have 256 in
+  all, after which it can neither take a connection nor save a file. Both
+  sides now make their TLS connections with this project's own sockets
+  (`protocol/lib/tls_socket.dart`, adapted from Dart's), chosen over two
+  ways that keep Dart's sockets, because only these close a stalled
+  handshake on both sides. A 65th connection is closed as it comes, and
+  every answer of the receiver has 10 seconds. The price: a stranger on
+  the same network can fill the 64 places by connecting again and again,
+  and while it does, the user's own devices are turned away as well
+  ("not found"). Without the cap the same stranger ran the receiver out
+  of descriptors, which stopped files being saved too.
 
 ## Public downloads
 

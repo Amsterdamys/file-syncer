@@ -19,7 +19,7 @@ version of itself: [Updates](#updates).
 
 | Part | What it is | Depends on |
 |---|---|---|
-| `protocol/` | Constants and small functions every device must agree on. Pure Dart. | `crypto` |
+| `protocol/` | Constants and small functions every device must agree on, and the TLS sockets both sides use (`tls_socket.dart`). Pure Dart. | `crypto` |
 | `receiver/` | The receiving side: HTTP server, saving, asking, time limits. Pure Dart, no Flutter. | `protocol` |
 | `app/` | The Flutter app: screens, sending, finding, settings, the native glue. | both |
 
@@ -597,16 +597,23 @@ Each device counts for itself; no numbers travel.
 
 | Who | Limit |
 |---|---|
-| Sender: connecting | 3 s |
+| Sender: connecting, the TLS handshake included | 3 s |
 | Sender: looking for the device | 5 s |
 | Sender: no bytes moving during an upload | 10 s |
 | Sender: waiting for the user's answer | 60 s, checking every 1 s |
 | Sender: a device that does not answer or is busy | 10 min for each send, a try 3 s after the last one ended |
+| Receiver: a connection's TLS handshake | 10 s |
+| Receiver: the body of `POST /offer` or of an adding route, from its start | 10 s |
+| Receiver: an answer, from when it is given | 10 s |
 | Receiver: an asked or declined request nobody checks on | 5 s |
 | Receiver: an accepted request with no traffic | 10 s |
 | Device list: one search | 3 s |
 
 A receiver holds one open request at a time. A second sender gets `busy`.
+It keeps at most 64 connections open, handshakes included, and closes
+one more as it comes. Whichever limit a connection runs into, it is
+closed: given up, a connection is closed on either side, wherever it is
+(`protocol/lib/tls_socket.dart`).
 
 ## Receiving
 
@@ -635,7 +642,10 @@ A receiver holds one open request at a time. A second sender gets `busy`.
   is arriving.
 - `Receiver.cancel()` stops the files that are arriving: see "Stopping a
   transfer".
-- It listens on IPv4 and IPv6 at once.
+- It listens on IPv4 and IPv6 at once, through `TlsListener`
+  (`protocol/lib/tls_socket.dart`), which hands the HTTP server only
+  connections whose TLS handshake has finished; the app's client
+  connects through `startTlsConnect` in the same file.
 
 ## Updates
 

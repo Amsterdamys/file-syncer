@@ -1,0 +1,571 @@
+// Parts of this file are adapted from the Dart SDK: `_TlsSocket` and
+// `_Writer` below follow `_Socket` and `_SocketStreamConsumer` in
+// `sdk/lib/_internal/vm/bin/socket_patch.dart`. For those parts:
+//
+// Copyright (c) 2013, the Dart project authors.  Please see the AUTHORS file
+// for details. All rights reserved. Use of this source code is governed by a
+// BSD-style license that can be found in the LICENSE file.
+//
+// The Dart SDK's AUTHORS and LICENSE files are at
+// https://github.com/dart-lang/sdk. Its LICENSE file reads:
+//
+// Copyright 2012, the Dart project authors.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//     * Redistributions of source code must retain the above copyright
+//       notice, this list of conditions and the following disclaimer.
+//     * Redistributions in binary form must reproduce the above
+//       copyright notice, this list of conditions and the following
+//       disclaimer in the documentation and/or other materials provided
+//       with the distribution.
+//     * Neither the name of Google LLC nor the names of its
+//       contributors may be used to endorse or promote products derived
+//       from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// The rest of the file is File Syncer's own, under its licence.
+
+/// TLS connections that can be given up at any moment, the handshake
+/// included, on both sides.
+///
+/// Dart's own TLS sockets cannot be. Once `SecureSocket.secureServer`,
+/// `SecureSocket.secure` or `SecureSocket.startConnect` has taken a
+/// connection for its handshake, nothing closes it until the handshake
+/// ends, and a peer that never answers makes it never end: a server keeps
+/// every such connection open for good, and a client keeps the one it gave
+/// up on. Here the handshake runs on a [RawSocket] that this code holds,
+/// so closing that socket ends it. The finished connection is then handed
+/// over as a [SecureSocket], which is what [HttpServer.listenOn] and
+/// [HttpClient.connectionFactory] take.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+/// How long a connection to a device may take to finish its TLS handshake.
+const kHandshakeTimeout = Duration(seconds: 10);
+
+/// How many connections a device keeps open at once, handshakes included.
+const kMaxConnections = 64;
+
+/// A listening TLS socket that gives every handshake [handshakeTimeout] and
+/// keeps at most [maxConnections] connections open at once, handshakes
+/// included: one more is closed as it comes. It hands over only
+/// connections whose handshake has finished, for [HttpServer.listenOn].
+/// Nothing about a connection it closes is told, so that no line can quote
+/// a stranger's.
+///
+/// An [HttpServer] does not close the socket it listens on: close this as
+/// well.
+class TlsListener extends Stream<Socket> implements ServerSocket {
+  TlsListener._(
+    this._listener,
+    this._context,
+    this.handshakeTimeout,
+    this.maxConnections,
+  ) {
+    _accepted.onCancel = _stop;
+    _listener.listen(
+      _take,
+      onError: (Object error, StackTrace stack) {
+        // Failing to accept at all (no file descriptors left): told to the
+        // server's listener, which may say of it what it wants.
+        if (!_closed) _accepted.addError(error, stack);
+      },
+      onDone: _stop,
+    );
+  }
+
+  /// Listens on [address] and [port] (any free one when 0); both IPv4 and
+  /// IPv6 on an IPv6 address that takes both, as [ServerSocket.bind].
+  static Future<TlsListener> bind(
+    Object address,
+    int port,
+    SecurityContext context, {
+    Duration handshakeTimeout = kHandshakeTimeout,
+    int maxConnections = kMaxConnections,
+  }) async => TlsListener._(
+    await RawServerSocket.bind(address, port),
+    context,
+    handshakeTimeout,
+    maxConnections,
+  );
+
+  final RawServerSocket _listener;
+  final SecurityContext _context;
+  final Duration handshakeTimeout;
+  final int maxConnections;
+  final _accepted = StreamController<Socket>();
+
+  /// The connections whose handshake runs, each with what gives it up.
+  final _handshakes = <RawSocket, void Function()>{};
+  int _open = 0;
+  bool _closed = false;
+
+  /// How many connections are open now, handshakes included.
+  int get connections => _open;
+
+  void _take(RawSocket raw) {
+    if (_closed || _open >= maxConnections) {
+      raw.close();
+      return;
+    }
+    _open++;
+    var counted = true;
+    void ended() {
+      if (!counted) return;
+      counted = false;
+      _open--;
+    }
+
+    late final Timer deadline;
+    void giveUp() {
+      _handshakes.remove(raw);
+      deadline.cancel();
+      raw.close();
+      ended();
+    }
+
+    deadline = Timer(handshakeTimeout, giveUp);
+    _handshakes[raw] = giveUp;
+    Future.sync(() => RawSecureSocket.secureServer(raw, _context)).then(
+      (secure) {
+        if (_handshakes.remove(raw) == null) {
+          // Given up meanwhile, by its deadline or by closing.
+          secure.close();
+          return;
+        }
+        deadline.cancel();
+        _accepted.add(_TlsSocket(secure, ended));
+      },
+      // Not TLS, another circle's client, a peer that left: nothing to
+      // tell, and the connection is closed.
+      onError: (Object _) => giveUp(),
+    );
+  }
+
+  /// Takes no connection any more and gives up the handshakes that run.
+  void _stop() {
+    if (_closed) return;
+    _closed = true;
+    for (final giveUp in _handshakes.values.toList()) {
+      giveUp();
+    }
+    _accepted.close();
+  }
+
+  @override
+  StreamSubscription<Socket> listen(
+    void Function(Socket event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _accepted.stream.listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  int get port => _listener.port;
+
+  @override
+  InternetAddress get address => _listener.address;
+
+  @override
+  Future<ServerSocket> close() async {
+    _stop();
+    await _listener.close();
+    return this;
+  }
+}
+
+/// What `SecureSocket.startConnect` does, as a task that can be given up at
+/// any moment, the handshake included: given up, its connection is closed
+/// and the task fails, both at once. `SecureSocket.startConnect` can only
+/// stop the connecting: with a server that takes the connection and never
+/// answers, its handshake, and the connection, stay open for good.
+Future<ConnectionTask<SecureSocket>> startTlsConnect(
+  String host,
+  int port, {
+  required SecurityContext context,
+  required bool Function(X509Certificate certificate) onBadCertificate,
+}) async {
+  final connecting = await RawSocket.startConnect(host, port);
+  final secured = Completer<SecureSocket>();
+  RawSocket? tcp;
+  connecting.socket.then(
+    (raw) {
+      if (secured.isCompleted) {
+        raw.close();
+        return;
+      }
+      tcp = raw;
+      Future.sync(
+        () => RawSecureSocket.secure(
+          raw,
+          context: context,
+          onBadCertificate: onBadCertificate,
+        ),
+      ).then(
+        (secure) {
+          if (secured.isCompleted) {
+            secure.close();
+          } else {
+            secured.complete(_TlsSocket(secure, null));
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          raw.close();
+          if (!secured.isCompleted) secured.completeError(error, stack);
+        },
+      );
+    },
+    onError: (Object error, StackTrace stack) {
+      if (!secured.isCompleted) secured.completeError(error, stack);
+    },
+  );
+  return ConnectionTask.fromSocket(secured.future, () {
+    connecting.cancel();
+    tcp?.close();
+    if (!secured.isCompleted) {
+      secured.completeError(
+        const SocketException('The connection was given up'),
+      );
+    }
+  });
+}
+
+/// A [SecureSocket] over a [RawSecureSocket] whose handshake has finished:
+/// what Dart's own `SecureSocket` is, made the way `_Socket` in
+/// `socket_patch.dart` makes it, since Dart makes one only for itself.
+/// [_ended] is told once, when the connection is over.
+class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
+  _TlsSocket(RawSecureSocket raw, this._ended) : _raw = raw {
+    _controller
+      ..onListen = _onSubscriptionStateChange
+      ..onCancel = _onSubscriptionStateChange
+      ..onPause = _onPauseStateChange
+      ..onResume = _onPauseStateChange;
+    _consumer = _Writer(this);
+    _sink = IOSink(_consumer);
+    // No read events until there is a listener, and no write events until
+    // the writer has something waiting.
+    raw.readEventsEnabled = false;
+    raw.writeEventsEnabled = false;
+  }
+
+  /// Null once destroyed.
+  RawSecureSocket? _raw;
+  void Function()? _ended;
+  final _controller = StreamController<Uint8List>(sync: true);
+  bool _controllerClosed = false;
+  late final _Writer _consumer;
+  late final IOSink _sink;
+  StreamSubscription<RawSocketEvent>? _subscription;
+
+  void _end() {
+    final ended = _ended;
+    _ended = null;
+    ended?.call();
+  }
+
+  @override
+  StreamSubscription<Uint8List> listen(
+    void Function(Uint8List event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _controller.stream.listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  Encoding get encoding => _sink.encoding;
+
+  @override
+  set encoding(Encoding value) => _sink.encoding = value;
+
+  @override
+  void write(Object? object) => _sink.write(object);
+
+  @override
+  void writeln([Object? object = '']) => _sink.writeln(object);
+
+  @override
+  void writeCharCode(int charCode) => _sink.writeCharCode(charCode);
+
+  @override
+  void writeAll(Iterable<dynamic> objects, [String separator = '']) =>
+      _sink.writeAll(objects, separator);
+
+  @override
+  void add(List<int> data) => _sink.add(data);
+
+  /// Errors cannot be sent over a socket.
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      throw UnsupportedError('Cannot send errors on sockets');
+
+  @override
+  Future<dynamic> addStream(Stream<List<int>> stream) =>
+      _sink.addStream(stream);
+
+  @override
+  Future<dynamic> flush() => _sink.flush();
+
+  @override
+  Future<dynamic> close() => _sink.close();
+
+  @override
+  Future<dynamic> get done => _sink.done;
+
+  @override
+  void destroy() {
+    final raw = _raw;
+    if (raw == null) return;
+    _consumer.stop();
+    _raw = null;
+    raw.close();
+    _controllerClosed = true;
+    _controller.close();
+    _end();
+  }
+
+  RawSecureSocket get _open => _raw ?? (throw const SocketException.closed());
+
+  @override
+  bool setOption(SocketOption option, bool enabled) =>
+      _open.setOption(option, enabled);
+
+  @override
+  Uint8List getRawOption(RawSocketOption option) => _open.getRawOption(option);
+
+  @override
+  void setRawOption(RawSocketOption option) => _open.setRawOption(option);
+
+  @override
+  int get port => _open.port;
+
+  @override
+  InternetAddress get address => _open.address;
+
+  @override
+  int get remotePort => _open.remotePort;
+
+  @override
+  InternetAddress get remoteAddress => _open.remoteAddress;
+
+  @override
+  X509Certificate? get peerCertificate => _raw?.peerCertificate;
+
+  @override
+  String? get selectedProtocol => _raw?.selectedProtocol;
+
+  /// Does nothing, as Dart's own.
+  @override
+  void renegotiate({
+    bool useSessionCache = true,
+    bool requestClientCertificate = false,
+    bool requireClientCertificate = false,
+  }) {}
+
+  // The stream and the writer share the error and done events of the raw
+  // socket, so either may be the first to need them.
+  void _ensureRawSocketSubscription() {
+    final raw = _raw;
+    if (_subscription == null && raw != null) {
+      _subscription = raw.listen(
+        _onData,
+        onError: _onError,
+        onDone: _onDone,
+        cancelOnError: true,
+      );
+    }
+  }
+
+  void _onSubscriptionStateChange() {
+    final raw = _raw;
+    if (_controller.hasListener) {
+      _ensureRawSocketSubscription();
+      raw?.readEventsEnabled = true;
+    } else {
+      _controllerClosed = true;
+      raw?.shutdown(SocketDirection.receive);
+    }
+  }
+
+  // A paused listener reads nothing: the other side then waits, and
+  // nothing piles up here.
+  void _onPauseStateChange() {
+    _raw?.readEventsEnabled = !_controller.isPaused;
+  }
+
+  void _onData(RawSocketEvent event) {
+    switch (event) {
+      case RawSocketEvent.read:
+        final raw = _raw;
+        if (raw == null) break;
+        final buffer = raw.read();
+        if (buffer != null) _controller.add(buffer);
+      case RawSocketEvent.write:
+        _consumer.write();
+      case RawSocketEvent.readClosed:
+        _controllerClosed = true;
+        _controller.close();
+      case RawSocketEvent.closed:
+        break;
+    }
+  }
+
+  void _onDone() {
+    if (!_controllerClosed) {
+      _controllerClosed = true;
+      _controller.close();
+    }
+    _consumer.done();
+    _end();
+  }
+
+  void _onError(Object error, StackTrace stackTrace) {
+    if (!_controllerClosed) {
+      _controllerClosed = true;
+      _controller.addError(error, stackTrace);
+      _controller.close();
+    }
+    _consumer.done(error, stackTrace);
+    _end();
+  }
+
+  int _write(List<int> data, int offset, int length) =>
+      _raw?.write(data, offset, length) ?? 0;
+
+  void _enableWriteEvent() => _raw?.writeEventsEnabled = true;
+
+  void _disableWriteEvent() => _raw?.writeEventsEnabled = false;
+
+  void _consumerDone() {
+    final raw = _raw;
+    if (raw == null) return;
+    raw.shutdown(SocketDirection.send);
+    _disableWriteEvent();
+  }
+}
+
+/// Writes what is added to a [_TlsSocket], one piece at a time: a piece the
+/// socket does not take whole pauses the stream it came from until the
+/// socket has room again, so that nothing piles up here. After
+/// `_SocketStreamConsumer` in `socket_patch.dart`.
+class _Writer implements StreamConsumer<List<int>> {
+  _Writer(this.socket);
+
+  final _TlsSocket socket;
+  StreamSubscription<List<int>>? subscription;
+  List<int>? buffer;
+  int offset = 0;
+  bool paused = false;
+  Completer<Socket>? streamCompleter;
+
+  @override
+  Future<Socket> addStream(Stream<List<int>> stream) {
+    socket._ensureRawSocketSubscription();
+    final completer = streamCompleter = Completer<Socket>();
+    if (socket._raw != null) {
+      subscription = stream.listen(
+        (data) {
+          assert(!paused);
+          assert(buffer == null);
+          buffer = data;
+          offset = 0;
+          try {
+            write();
+          } catch (error, stack) {
+            buffer = null;
+            offset = 0;
+            socket.destroy();
+            stop();
+            done(error, stack);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          socket.destroy();
+          done(error, stack);
+        },
+        // The stream says it is done only while it is not paused, and it is
+        // paused while a piece is still being written.
+        onDone: done,
+        cancelOnError: true,
+      );
+    } else {
+      done();
+    }
+    return completer.future;
+  }
+
+  @override
+  Future<Socket> close() {
+    socket._consumerDone();
+    return Future.value(socket);
+  }
+
+  void write() {
+    final sub = subscription;
+    final data = buffer;
+    if (sub == null || data == null) return;
+    if (offset < data.length) {
+      offset += socket._write(data, offset, data.length - offset);
+    }
+    if (offset < data.length) {
+      if (!paused) {
+        paused = true;
+        sub.pause();
+      }
+      socket._enableWriteEvent();
+    } else {
+      buffer = null;
+      if (paused) {
+        paused = false;
+        sub.resume();
+      }
+    }
+  }
+
+  void done([Object? error, StackTrace? stack]) {
+    final completer = streamCompleter;
+    if (completer == null) return;
+    streamCompleter = null;
+    if (error != null) {
+      completer.completeError(error, stack);
+    } else {
+      completer.complete(socket);
+    }
+  }
+
+  void stop() {
+    final sub = subscription;
+    if (sub == null) return;
+    sub.cancel();
+    subscription = null;
+    paused = false;
+    socket._disableWriteEvent();
+  }
+}

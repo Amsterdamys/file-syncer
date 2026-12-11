@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,6 +24,45 @@ Future<void> eventually(
       fail('condition not met within $timeout');
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
+/// How long after now the other side closes [socket], whatever it says
+/// before; null when it is still open after [wait].
+Future<Duration?> closedAfter(Stream<List<int>> socket, Duration wait) {
+  final watch = Stopwatch()..start();
+  final closed = Completer<Duration?>();
+  void ended() {
+    if (!closed.isCompleted) closed.complete(watch.elapsed);
+  }
+
+  socket.listen((_) {}, onError: (Object _) => ended(), onDone: ended);
+  return closed.future.timeout(wait, onTimeout: () => null);
+}
+
+/// The first flight of a real TLS client, as it goes over the wire: its
+/// ClientHello. A plain listener takes it, and the client is dropped.
+Future<List<int>> recordedClientHello() async {
+  final recorder = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  final first = Completer<List<int>>();
+  recorder.listen((socket) {
+    socket.listen((bytes) {
+      if (!first.isCompleted) first.complete(bytes);
+      socket.destroy();
+    }, onError: (Object _) {});
+  });
+  unawaited(
+    SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      recorder.port,
+      context: _clientContext(),
+      onBadCertificate: (_) => true,
+    ).then((client) => client.destroy(), onError: (Object _) {}),
+  );
+  try {
+    return await first.future.timeout(const Duration(seconds: 5));
+  } finally {
+    await recorder.close();
   }
 }
 

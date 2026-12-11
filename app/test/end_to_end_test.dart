@@ -1,9 +1,12 @@
 import 'package:screensync/src/l10n.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
@@ -111,6 +114,77 @@ void main() {
       expect(batches.single.names, taken.keys);
     },
   );
+
+  test('a big file goes through TLS whole, and memory stays flat: each side '
+      'waits for the other, and neither holds the file', () async {
+    const mb = 1024 * 1024;
+    const size = 128 * mb;
+    // Every megabyte differs from the others, so that a piece lost, sent
+    // twice or out of its place changes the hash.
+    final random = Random(7);
+    final block = Uint8List.fromList(
+      List.generate(mb, (_) => random.nextInt(256)),
+    );
+    final file = File('${src.path}/film.bin');
+    final out = file.openSync(mode: FileMode.write);
+    for (var i = 0; i < size ~/ mb; i++) {
+      block.buffer.asByteData().setUint32(0, i);
+      out.writeFromSync(block);
+    }
+    out.closeSync();
+    final client = clientOf('t0k');
+    addTearDown(client.close);
+    final reply = await client.offer(
+      base(),
+      count: 1,
+      bytes: size,
+      kind: OfferKind.files,
+      from: me,
+    );
+    expect(reply!.state, OfferState.accepted);
+    // The app's own client for the circle, which [PeerClient] is made of.
+    // PeerClient hands a file over piece by piece and waits for each, which
+    // would keep the file out of memory whatever the sockets did: here the
+    // whole file is handed over at once, and only the sockets' own waiting
+    // can keep it out.
+    final http = circleClient(testIdentity);
+    addTearDown(() => http.close(force: true));
+    final request = await http.openUrl(
+      'PUT',
+      Uri.parse('https://127.0.0.1:${receiver.port}/$kUploadSegment/film.bin'),
+    );
+    request.headers
+      ..set(HttpHeaders.authorizationHeader, 'Bearer t0k')
+      ..set(kOfferHeader, reply.id!);
+    request.contentLength = size;
+
+    final before = ProcessInfo.currentRss;
+    var peak = before;
+    final watch = Stopwatch()..start();
+    final sampling = Timer.periodic(const Duration(milliseconds: 10), (_) {
+      final now = ProcessInfo.currentRss;
+      if (now > peak) peak = now;
+    });
+    await request.addStream(file.openRead());
+    final response = await request.close();
+    final answer = await utf8.decodeStream(response);
+    sampling.cancel();
+    final took = watch.elapsed;
+
+    expect((response.statusCode, answer), (200, kSavedBody));
+    final arrived = File('${dest.path}/film.bin');
+    expect(arrived.lengthSync(), size);
+    expect(
+      await sha256.bind(arrived.openRead()).first,
+      await sha256.bind(file.openRead()).first,
+    );
+    expect(
+      peak - before,
+      lessThan(32 * mb),
+      reason:
+          'memory grew by ${(peak - before) ~/ mb} MB in ${took.inMilliseconds} ms',
+    );
+  });
 
   test('wrong token → no usable answer, nothing written', () async {
     final client = clientOf('wrong');

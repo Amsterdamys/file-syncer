@@ -1347,6 +1347,69 @@ void main() {
     });
   });
 
+  group('a device that takes the connection and never answers its TLS', () {
+    /// A listener that takes every connection and says nothing. [ended]
+    /// counts the connections that the other side has closed.
+    Future<({int port, int Function() taken, int Function() ended})>
+    mute() async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final held = <Socket>[];
+      final ended = <Socket>{};
+      server.listen((socket) {
+        held.add(socket);
+        socket.listen(
+          (_) {},
+          onError: (Object _) => ended.add(socket),
+          onDone: () => ended.add(socket),
+        );
+      });
+      addTearDown(() async {
+        for (final socket in held) {
+          socket.destroy();
+        }
+        await server.close();
+      });
+      return (
+        port: server.port,
+        taken: () => held.length,
+        ended: () => ended.length,
+      );
+    }
+
+    test('is given up within the limit, which counts the handshake, and the '
+        'connection is closed, not left open', () async {
+      final device = await mute();
+      final http = circleClient(
+        testIdentity,
+        connectTimeout: const Duration(milliseconds: 300),
+      );
+      addTearDown(() => http.close(force: true));
+      final watch = Stopwatch()..start();
+      await expectLater(
+        http.getUrl(Uri.parse('https://127.0.0.1:${device.port}/who')),
+        throwsA(isA<SocketException>()),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(device.taken(), 1);
+      await eventually(() => device.ended() == 1);
+    });
+
+    test('a client closed while it waits closes the connection too', () async {
+      final device = await mute();
+      final http = circleClient(
+        testIdentity,
+        connectTimeout: const Duration(seconds: 20),
+      );
+      final asking = http.getUrl(
+        Uri.parse('https://127.0.0.1:${device.port}/who'),
+      );
+      await eventually(() => device.taken() == 1);
+      http.close(force: true);
+      await expectLater(asking, throwsA(anything));
+      await eventually(() => device.ended() == 1);
+    });
+  });
+
   group('adding a device', () {
     const guest = Peer(id: 'a1b2c3d4e5f60011', name: 'Pixel 8');
     const hostPeer = Peer(id: 'c0ffee0000000001', name: 'MacBook Pro');
