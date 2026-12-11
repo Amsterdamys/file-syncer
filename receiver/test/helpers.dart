@@ -1,7 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
 import 'package:test/test.dart';
+
+/// The identity of the circle that every test receiver belongs to.
+final testIdentity = CircleIdentity.of(CircleKey(List.generate(32, (i) => i)));
+
+/// A client context that trusts no roots and speaks TLS 1.2 or later.
+SecurityContext _clientContext() =>
+    SecurityContext(withTrustedRoots: false)
+      ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_2;
 
 /// Polls [condition] every 20 ms until it holds; fails after [timeout].
 Future<void> eventually(
@@ -17,12 +26,25 @@ Future<void> eventually(
   }
 }
 
-/// Speaks the receiver's HTTP protocol the way the phone does.
+/// Speaks the receiver's HTTP protocol the way the phone does, over TLS.
+/// It accepts the certificate of [identity] only, or any when [acceptAny].
 class Wire {
-  Wire(this.port, {this.host = '127.0.0.1'});
+  Wire(
+    this.port, {
+    this.host = '127.0.0.1',
+    CircleIdentity? identity,
+    this.acceptAny = false,
+  }) : identity = identity ?? testIdentity;
 
   final int port;
   final String host;
+  final CircleIdentity identity;
+  final bool acceptAny;
+
+  HttpClient _client() =>
+      HttpClient(context: _clientContext())
+        ..badCertificateCallback = (cert, host, port) =>
+            acceptAny || holdsCircleKey(cert.der, identity);
 
   /// Sends one request; [rawPath] goes out as written, so `%2F` stays encoded.
   Future<(int, String)> send(
@@ -35,11 +57,11 @@ class Wire {
     String offerId = '',
     String? file,
   }) async {
-    final client = HttpClient();
+    final client = _client();
     try {
       final req = await client.openUrl(
         method,
-        Uri.parse('http://$host:$port$rawPath'),
+        Uri.parse('https://$host:$port$rawPath'),
       );
       if (token != null) {
         req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -114,7 +136,11 @@ class Wire {
   /// Sends [head] as-is over a raw socket and returns the response's status
   /// line; fails if nothing comes back within 2 s.
   Future<String> rawStatusLine(String head) async {
-    final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    final socket = await SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      port,
+      onBadCertificate: (_) => true,
+    );
     try {
       socket.write(head);
       await socket.flush();

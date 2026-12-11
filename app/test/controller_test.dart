@@ -480,9 +480,10 @@ void main() {
       int length,
       List<int> first,
     ) async {
-      final socket = await Socket.connect(
+      final socket = await SecureSocket.connect(
         InternetAddress.loopbackIPv4,
         phone.port,
+        onBadCertificate: (_) => true,
       );
       socket.write(
         'PUT /upload/$name HTTP/1.1\r\n'
@@ -611,9 +612,10 @@ void main() {
       List<int> first, {
       int? file,
     }) async {
-      final socket = await Socket.connect(
+      final socket = await SecureSocket.connect(
         InternetAddress.loopbackIPv4,
         phone.port,
+        onBadCertificate: (_) => true,
       );
       socket.write(
         'PUT /upload/$name HTTP/1.1\r\n'

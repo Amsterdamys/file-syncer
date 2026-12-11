@@ -31,6 +31,7 @@ void main() {
     me = const Peer(id: 'mac1', name: 'Mac');
     token = 't0k';
     receiver = await Receiver.start(
+      security: testIdentity.serverContext(),
       folder: () => dest,
       token: () => token,
       me: () => me,

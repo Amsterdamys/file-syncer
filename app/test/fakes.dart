@@ -287,11 +287,13 @@ class Phone {
     String offerId = '',
     int? file,
   }) async {
-    final client = HttpClient();
+    // TEMPORARY until Task 8: the receiver speaks TLS with a throwaway
+    // circle; this test phone takes any certificate.
+    final client = HttpClient()..badCertificateCallback = (_, _, _) => true;
     try {
       final req = await client.openUrl(
         method,
-        Uri.parse('http://127.0.0.1:$port$path'),
+        Uri.parse('https://127.0.0.1:$port$path'),
       );
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);

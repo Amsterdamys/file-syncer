@@ -19,6 +19,7 @@ void main() {
 
   Future<Receiver> start({Duration progressEvery = Duration.zero}) async {
     final r = await Receiver.start(
+      security: testIdentity.serverContext(),
       folder: () => dest,
       token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
@@ -67,9 +68,10 @@ void main() {
     List<int> first, {
     String? file,
   }) async {
-    final socket = await Socket.connect(
+    final socket = await SecureSocket.connect(
       InternetAddress.loopbackIPv4,
       receiver.port,
+      onBadCertificate: (_) => true,
     );
     socket.write(
       'PUT /upload/$name HTTP/1.1\r\n'

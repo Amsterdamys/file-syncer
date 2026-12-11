@@ -21,6 +21,7 @@ void main() {
     Duration pollTimeout = const Duration(seconds: 5),
   }) async {
     final r = await Receiver.start(
+      security: testIdentity.serverContext(),
       folder: () => dest,
       token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
@@ -61,9 +62,10 @@ void main() {
     int length,
     List<int> first,
   ) async {
-    final socket = await Socket.connect(
+    final socket = await SecureSocket.connect(
       InternetAddress.loopbackIPv4,
       receiver.port,
+      onBadCertificate: (_) => true,
     );
     socket.write(
       'PUT /upload/$name HTTP/1.1\r\n'
@@ -163,9 +165,10 @@ void main() {
         'once, so that the sender does not wait, and it is written down as '
         'stopped here, not as an error', () async {
       final id = (await wire.offer(1, 1000)).$2!['id'] as String;
-      final socket = await Socket.connect(
+      final socket = await SecureSocket.connect(
         InternetAddress.loopbackIPv4,
         receiver.port,
+        onBadCertificate: (_) => true,
       );
       addTearDown(socket.destroy);
       final closed = Completer<void>();
@@ -199,9 +202,10 @@ void main() {
       await eventually(() => inFolder().isNotEmpty);
       receiver.cancel();
 
-      final socket = await Socket.connect(
+      final socket = await SecureSocket.connect(
         InternetAddress.loopbackIPv4,
         receiver.port,
+        onBadCertificate: (_) => true,
       );
       addTearDown(socket.destroy);
       final closed = Completer<void>();
@@ -215,7 +219,12 @@ void main() {
       );
       // The first piece of a gigabyte; the rest would follow.
       socket.add(List.filled(100000, 2));
-      await socket.flush();
+      // Over TLS the receiver may close before the write is through.
+      try {
+        await socket.flush();
+      } on SocketException {
+        // Closed already: that is what the test waits for.
+      }
 
       await closed.future.timeout(const Duration(seconds: 2));
       expect(inFolder().where((n) => n.startsWith('film')), isEmpty);

@@ -623,6 +623,80 @@ void main() {
     }
   });
 
+  group('the requests of the join routes', () {
+    String b64(int n) => base64.encode(List.filled(n, 7));
+    Map<String, Object?> start({Object? from, Object? share}) => {
+      'from': from ?? guestPeer.toJson(),
+      'share': share ?? b64(65),
+    };
+    Map<String, Object?> finish({Object? session, Object? confirm}) => {
+      'session': session ?? 's1',
+      'confirm': confirm ?? b64(32),
+    };
+
+    test('a start request round-trips through JSON', () {
+      final request = JoinStartRequest(
+        from: guestPeer,
+        share: Uint8List.fromList(List.filled(65, 3)),
+      );
+      final back = JoinStartRequest.fromJson(
+        jsonDecode(jsonEncode(request.toJson())),
+      )!;
+      expect(back.from, guestPeer);
+      expect(back.share, List.filled(65, 3));
+    });
+
+    test('a finish request round-trips through JSON', () {
+      final request = JoinFinishRequest(
+        session: 'abc',
+        confirm: Uint8List.fromList(List.filled(32, 5)),
+      );
+      final back = JoinFinishRequest.fromJson(
+        jsonDecode(jsonEncode(request.toJson())),
+      )!;
+      expect(back.session, 'abc');
+      expect(back.confirm, List.filled(32, 5));
+    });
+
+    test('a malformed start request is null', () {
+      expect(JoinStartRequest.fromJson(start()), isNotNull);
+      for (final json in <Object?>[
+        null,
+        'x',
+        [],
+        start(from: 'p1'),
+        start(from: {'id': '', 'name': 'Pixel 8'}),
+        start(from: {'id': 'p1'}),
+        start(share: b64(64)),
+        start(share: b64(66)),
+        start(share: '!!!'),
+        start(share: 5),
+        start()..remove('from'),
+        start()..remove('share'),
+      ]) {
+        expect(JoinStartRequest.fromJson(json), isNull, reason: '$json');
+      }
+    });
+
+    test('a malformed finish request is null', () {
+      expect(JoinFinishRequest.fromJson(finish()), isNotNull);
+      for (final json in <Object?>[
+        null,
+        'x',
+        [],
+        finish(session: ''),
+        finish(session: 5),
+        finish(confirm: b64(31)),
+        finish(confirm: b64(33)),
+        finish(confirm: '!!!'),
+        finish()..remove('session'),
+        finish()..remove('confirm'),
+      ]) {
+        expect(JoinFinishRequest.fromJson(json), isNull, reason: '$json');
+      }
+    });
+  });
+
   test('the numbers and names of the design', () {
     expect(kJoinOpenFor, const Duration(minutes: 5));
     expect(kJoinTries, 3);

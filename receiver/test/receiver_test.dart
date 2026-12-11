@@ -25,6 +25,7 @@ void main() {
     int port = 0,
   }) async {
     final r = await Receiver.start(
+      security: testIdentity.serverContext(),
       folder: folder,
       windowsNames: windowsNames,
       token: () => 't0k',
@@ -459,9 +460,10 @@ void main() {
 
     test('connection dropped mid-file leaves nothing', () async {
       final id = (await wire.offer(1, 1000)).$2!['id'] as String;
-      final socket = await Socket.connect(
+      final socket = await SecureSocket.connect(
         InternetAddress.loopbackIPv4,
         receiver.port,
+        onBadCertificate: (_) => true,
       );
       socket.write(
         'PUT /upload/cut.jpg HTTP/1.1\r\n'

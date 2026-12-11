@@ -118,6 +118,55 @@ enum JoinHostState {
   cancelled,
 }
 
+/// What the guest sends to `POST /join/start`: itself, and its share.
+class JoinStartRequest {
+  JoinStartRequest({required this.from, required Uint8List share})
+    : share = _fixed(share);
+
+  final Peer from;
+  final Uint8List share;
+
+  Map<String, Object> toJson() => {
+    kFromKey: from.toJson(),
+    kShareKey: base64.encode(share),
+  };
+
+  /// The request in [json], or null when it is not a map with a [Peer]
+  /// that has an id, and a share of 65 bytes in base64.
+  static JoinStartRequest? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final from = Peer.fromJson(json[kFromKey]);
+    final share = _bytes(json[kShareKey], _shareBytes);
+    if (from == null || share == null) return null;
+    return JoinStartRequest(from: from, share: share);
+  }
+}
+
+/// What the guest sends to `POST /join/finish`: the session of its start,
+/// and its proof.
+class JoinFinishRequest {
+  JoinFinishRequest({required this.session, required Uint8List confirm})
+    : confirm = _fixed(confirm);
+
+  final String session;
+  final Uint8List confirm;
+
+  Map<String, Object> toJson() => {
+    kSessionKey: session,
+    kConfirmKey: base64.encode(confirm),
+  };
+
+  /// The request in [json], or null when it is not a map with a non-empty
+  /// session and a proof of 32 bytes in base64.
+  static JoinFinishRequest? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final session = json[kSessionKey];
+    final confirm = _bytes(json[kConfirmKey], _confirmBytes);
+    if (session is! String || session.isEmpty || confirm == null) return null;
+    return JoinFinishRequest(session: session, confirm: confirm);
+  }
+}
+
 /// The host's answer to a start: the session that the finish must name, and
 /// the host's share. It carries no proof: the guest proves first.
 class JoinStart {

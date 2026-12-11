@@ -26,6 +26,7 @@ void main() {
     events = [];
     logged = [];
     receiver = await Receiver.start(
+      security: testIdentity.serverContext(),
       folder: () => dest,
       token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
@@ -109,9 +110,10 @@ void main() {
 
   test('a transfer with no bytes for idleTimeout is dropped', () async {
     final id = (await wire.offer(2, 2000)).$2!['id'] as String;
-    final socket = await Socket.connect(
+    final socket = await SecureSocket.connect(
       InternetAddress.loopbackIPv4,
       receiver.port,
+      onBadCertificate: (_) => true,
     );
     addTearDown(socket.destroy);
     socket.write(
@@ -140,9 +142,10 @@ void main() {
   test('a transfer that stalled has its connection closed, and it is '
       'written down as stalled, not as an error of the disk', () async {
     final id = (await wire.offer(1, 1000)).$2!['id'] as String;
-    final socket = await Socket.connect(
+    final socket = await SecureSocket.connect(
       InternetAddress.loopbackIPv4,
       receiver.port,
+      onBadCertificate: (_) => true,
     );
     addTearDown(socket.destroy);
     final closed = Completer<void>();
@@ -166,9 +169,10 @@ void main() {
 
   test('a slow but moving transfer is not dropped', () async {
     final id = (await wire.offer(1, 1000)).$2!['id'] as String;
-    final socket = await Socket.connect(
+    final socket = await SecureSocket.connect(
       InternetAddress.loopbackIPv4,
       receiver.port,
+      onBadCertificate: (_) => true,
     );
     addTearDown(socket.destroy);
     final reply = StringBuffer();

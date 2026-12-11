@@ -466,6 +466,10 @@ class AppController extends ChangeNotifier {
     if (_closed || _suspended || _receiver != null) return;
     try {
       final receiver = await Receiver.start(
+        // TEMPORARY until Task 8: a context made from a fixed throwaway key,
+        // so that this compiles. Task 8 makes it from the circle's key.
+        security: CircleIdentity.of(CircleKey(List.generate(32, (i) => i)))
+            .serverContext(),
         folder: () => Directory(_settings.folder),
         token: () => token,
         tag: () => tag,

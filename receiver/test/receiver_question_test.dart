@@ -19,6 +19,7 @@ void main() {
   late String tag;
 
   Future<Receiver> start({String Function()? tag}) => Receiver.start(
+    security: testIdentity.serverContext(),
     folder: () => Directory('${tmp.path}/in'),
     token: () => 't0k',
     me: () => me,
@@ -59,7 +60,8 @@ void main() {
     expect(status, 200);
     expect(json, {
       'who': {'id': '0123456789abcdef', 'name': 'MacBook Pro'},
-      'code': 'a1b2c3d4e5f60718',
+      'v': '2',
+      'circle': 'a1b2c3d4e5f60718',
     });
   });
 
@@ -75,7 +77,8 @@ void main() {
     final (_, json) = await who();
     expect(json, {
       'who': {'id': '0123456789abcdef', 'name': 'Büro Mac'},
-      'code': 'ffffffffffffffff',
+      'v': '2',
+      'circle': 'ffffffffffffffff',
     });
   });
 

@@ -211,6 +211,9 @@ class _Stopped implements Exception {
   const _Stopped();
 }
 
+/// The most bytes a request to a join route may have.
+const _kMaxJoinBytes = 4 * 1024;
+
 /// A device's upload endpoint.
 ///
 /// A sender first posts a request (`POST /offer`) that says who it is and
@@ -225,13 +228,19 @@ class _Stopped implements Exception {
 /// The one exception is the question "who is there?" (`GET /who`), which
 /// a device asks to find the others where the network does not carry their
 /// announcements. It is answered without a token, with what the device
-/// announces anyway: who it is and the tag of its code.
+/// announces anyway: who it is, the version, the tag of its circle, and
+/// whether **Add a device** is open. The routes of adding
+/// (`POST /join/start`, `POST /join/finish`) are answered without the bearer
+/// too: the new device has no key yet. The bearer is compared in constant
+/// time. Everything arrives over TLS with the circle's certificate.
 class Receiver {
   Receiver._(
     this._server,
     this._folder,
     this._token,
     this._tag,
+    this._joining,
+    this._join,
     this._me,
     this._decide,
     this.idleTimeout,
@@ -248,6 +257,13 @@ class Receiver {
   /// What this device announces about its code, as it is now. Without it
   /// the question "who is there?" is not answered.
   final String Function()? _tag;
+
+  /// Whether **Add a device** is open here: said in the answer to "who is
+  /// there?".
+  final bool Function()? _joining;
+
+  /// The adding that is open, or null: what the join routes serve.
+  final JoinHost? Function()? _join;
   final Peer Function() _me;
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
@@ -274,7 +290,10 @@ class Receiver {
     required String Function() token,
     required Peer Function() me,
     required FutureOr<bool> Function(Offer offer) decide,
+    required SecurityContext security,
     String Function()? tag,
+    bool Function()? joining,
+    JoinHost? Function()? join,
     int port = kPort,
     InternetAddress? address,
     Duration idleTimeout = const Duration(seconds: 10),
@@ -287,15 +306,19 @@ class Receiver {
     // takes as long to open as the user takes to answer.
     unawaited(_removeStaleParts(folder(), DateTime.now()));
     // anyIPv6 is dual-stack: it accepts IPv4 connections too.
-    final server = await HttpServer.bind(
+    // Only TLS, with the circle's certificate: there is no plain mode.
+    final server = await HttpServer.bindSecure(
       address ?? InternetAddress.anyIPv6,
       port,
+      security,
     );
     final receiver = Receiver._(
       server,
       folder,
       token,
       tag,
+      joining,
+      join,
       me,
       decide,
       idleTimeout,
@@ -304,17 +327,25 @@ class Receiver {
       windowsNames ?? Platform.isWindows,
       progressEvery,
     );
-    server.listen((request) {
-      receiver._handle(request).catchError((Object e) async {
-        // Last resort: no request may take the receiver down.
-        log('500 $e: ${request.method} ${request.uri.path}');
-        try {
-          await _reply(request, 500, 'error');
-        } catch (_) {
-          // The reply was already started or the phone is gone.
-        }
-      });
-    });
+    server.listen(
+      (request) {
+        receiver._handle(request).catchError((Object e) async {
+          // Last resort: no request may take the receiver down.
+          log('500 $e: ${request.method} ${request.uri.path}');
+          try {
+            await _reply(request, 500, 'error');
+          } catch (_) {
+            // The reply was already started or the phone is gone.
+          }
+        });
+      },
+      onError: (Object _) {
+        // A client that does not speak TLS with this circle's certificate (a
+        // 1.x device in plain HTTP, another circle) fails its handshake. It is
+        // not a request: nothing about it is logged, and the server goes on.
+      },
+      cancelOnError: false,
+    );
     return receiver;
   }
 
@@ -470,7 +501,19 @@ class Receiver {
         segments.length == 1 &&
         segments[0] == kWhoSegment) {
       // Answered before the token is looked at: see the class comment.
-      return _replyJson(request, {kCodeKey: tag()});
+      return _replyJson(request, {
+        kVersionKey: kVersion,
+        kCircleKey: tag(),
+        if (_joining?.call() ?? false) kJoinKey: true,
+      });
+    }
+    if (method == 'POST' &&
+        segments.length == 2 &&
+        segments[0] == kJoinSegment &&
+        (segments[1] == kJoinStartSegment ||
+            segments[1] == kJoinFinishSegment)) {
+      // Also answered before the bearer: the new device has no key yet.
+      return _joinRoute(request, segments[1], reject);
     }
     final Future<void> Function() route;
     if (method == 'PUT' &&
@@ -504,10 +547,62 @@ class Receiver {
     final auth = request.headers[HttpHeaders.authorizationHeader];
     if (auth == null ||
         auth.length != 1 ||
-        auth.single != 'Bearer ${_token()}') {
+        !sameBytes(
+          utf8.encode(auth.single),
+          utf8.encode('Bearer ${_token()}'),
+        )) {
       return reject(401, 'unauthorized');
     }
     await route();
+  }
+
+  /// `POST /join/start` and `POST /join/finish`: the new device and the
+  /// open adding of this one. Nothing about a request is logged but its
+  /// status: the proofs and the digits stay out of every line.
+  Future<void> _joinRoute(
+    HttpRequest request,
+    String step,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final host = _join?.call();
+    if (host == null) return reject(404, 'not found');
+    final Object? json;
+    try {
+      final bytes = await request
+          .fold<List<int>>([], (all, chunk) {
+            if (all.length <= _kMaxJoinBytes) all.addAll(chunk);
+            return all;
+          })
+          .timeout(idleTimeout);
+      if (bytes.length > _kMaxJoinBytes) {
+        return await reject(400, 'bad request');
+      }
+      json = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      return reject(400, 'bad request');
+    } on TimeoutException {
+      return reject(408, 'timeout');
+    }
+    try {
+      if (step == kJoinStartSegment) {
+        final asked = JoinStartRequest.fromJson(json);
+        if (asked == null) return await reject(400, 'bad request');
+        await _replyJson(request, host.start(asked.from, asked.share).toJson());
+      } else {
+        final asked = JoinFinishRequest.fromJson(json);
+        if (asked == null) return await reject(400, 'bad request');
+        await _replyJson(
+          request,
+          host.finish(asked.session, asked.confirm).toJson(),
+        );
+      }
+    } on JoinClosed {
+      return reject(410, 'closed');
+    } on JoinBusy {
+      return reject(409, 'busy');
+    } on JoinNoMatch {
+      return reject(403, 'no match');
+    }
   }
 
   String _stateOf(String id) {
