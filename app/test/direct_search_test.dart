@@ -9,6 +9,7 @@ import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'fakes.dart';
 import 'tls_helpers.dart';
 
 const macId = '0123456789abcdef';
@@ -473,6 +474,91 @@ void main() {
         isNull,
       );
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    group('a stranger that finishes TLS and then keeps the asker waiting '
+        'leaves no connection open once the asking is given up', () {
+      /// Takes every connection, finishes its TLS in the circle's
+      /// certificate [late] after, and reads what comes; with [head], it
+      /// answers that and nothing more. [ended] counts the connections that
+      /// the asker has closed.
+      Future<({Uri base, int Function() taken, int Function() ended})>
+      stranger({String? head, Duration late = Duration.zero}) async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final held = <SecureSocket>[];
+        final ended = <SecureSocket>{};
+        server.listen((plain) async {
+          await Future<void>.delayed(late);
+          final SecureSocket socket;
+          try {
+            socket = await SecureSocket.secureServer(
+              plain,
+              testIdentity.serverContext(),
+            );
+          } on Object {
+            return;
+          }
+          held.add(socket);
+          socket.listen(
+            (_) {
+              if (head != null) socket.write(head);
+            },
+            onError: (Object _) => ended.add(socket),
+            onDone: () => ended.add(socket),
+          );
+        });
+        addTearDown(() async {
+          for (final socket in held) {
+            socket.destroy();
+          }
+          await server.close();
+        });
+        return (
+          base: Uri.parse('https://127.0.0.1:${server.port}'),
+          taken: () => held.length,
+          ended: () => ended.length,
+        );
+      }
+
+      const giveUp = Duration(milliseconds: 300);
+      for (final (what, head) in [
+        ('never answers', null),
+        (
+          'answers that it will say more, and never does',
+          'HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n'
+              'content-length: 100\r\n\r\n{',
+        ),
+      ]) {
+        test('who is there: it $what', () async {
+          final it = await stranger(head: head);
+          expect(
+            await askWho(client, it.base, tag: tag, timeout: giveUp),
+            isNull,
+          );
+          expect(it.taken(), 1);
+          await eventually(() => it.ended() == 1);
+        });
+
+        test('is a device adding: it $what', () async {
+          final any = anyCertificateClient();
+          addTearDown(() => any.close(force: true));
+          final it = await stranger(head: head);
+          expect(await askJoining(any, it.base, timeout: giveUp), isNull);
+          expect(it.taken(), 1);
+          await eventually(() => it.ended() == 1);
+        });
+      }
+
+      test('who is there: its TLS is finished only after the asking was '
+          'given up', () async {
+        final it = await stranger(late: giveUp * 2);
+        expect(
+          await askWho(client, it.base, tag: tag, timeout: giveUp),
+          isNull,
+        );
+        await eventually(() => it.taken() == 1);
+        await eventually(() => it.ended() == 1);
+      });
     });
   });
 

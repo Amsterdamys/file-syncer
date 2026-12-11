@@ -725,11 +725,52 @@ What the design protects against, stated plainly:
   (`protocol/lib/tls_socket.dart`, adapted from Dart's), chosen over two
   ways that keep Dart's sockets, because only these close a stalled
   handshake on both sides. A 65th connection is closed as it comes, and
-  every answer of the receiver has 10 seconds. The price: a stranger on
-  the same network can fill the 64 places by connecting again and again,
-  and while it does, the user's own devices are turned away as well
-  ("not found"). Without the cap the same stranger ran the receiver out
-  of descriptors, which stopped files being saved too.
+  every answer of the receiver has 10 seconds. A connection keeps its
+  place until its socket is really closed, so the 64 places bound the
+  sockets, not only the connections in use: Dart closes a TLS socket only
+  once the other side has read what is still to be sent, so a closed
+  connection gets 5 more seconds for that, and then its plain socket is
+  closed anyway (on both sides). The first build freed the place at the
+  close, and a stranger who asked "who is there?" and never read the
+  answers took a receiver from 11 descriptors to 331 in five waves of 64
+  while it counted 64 connections at most; now the same five waves leave
+  it at 75 at most (11 of its own and 64), and back at 11 after them. A
+  stranger's connection thus holds a socket for at most 10 s of handshake,
+  or 10 s for an answer it does not read and 5 s more. One that finished
+  TLS and asks nothing is closed after 20 to 40 s (Dart's server had 2 to
+  4 minutes); the app's clients let an unused connection go after 15 s,
+  before that. The price: a stranger on the same network can fill the 64
+  places by connecting again and again, and while it does, the user's own
+  devices are turned away as well ("not found"). Without the cap the same
+  stranger ran the receiver out of descriptors, which stopped files being
+  saved too. Not built, as a later hardening: a cap per address (it
+  stops only a script from one address, and IPv6 gives a stranger
+  addresses at will) and closing the oldest connection that has made no
+  request with the bearer when the places are full (it would raise the
+  rate an attacker needs about two-hundred-fold, but needs each request
+  tied to its socket on every request's way).
+- **Builder's call (2026-12-11, with the second reading's fixes): what
+  anyone may make a device refuse is counted, not written down line by
+  line.** A request without the bearer (401), one for no such place
+  (404, and a path that cannot be read), a connection turned away at the
+  cap, a handshake given up and an answer cut off at its deadline are
+  counted, and one line of counts is written a minute after the first of
+  them; a quiet minute writes nothing. Before, every 401 and 404 wrote the
+  stranger's path, and a stranger sending a thousand requests in one go
+  wrote a thousand lines, in a log the Mac never rotates. The line holds
+  only numbers, so the owner still sees that something is being turned
+  away, which "not found" alone does not tell.
+- **Builder's call (2026-12-11, with the second reading's fixes): a file
+  of the user's own device that is refused is read to its end first.**
+  When the bearer is right and the file is refused (more bytes or files
+  than were asked for, a name that cannot be saved, no length), the
+  receiver reads the rest of the body and throws it away, and answers
+  only then: the sender counts one failed file and sends the next. Answered
+  at once, the connection is closed under the body still coming, the
+  sender sees a broken connection and stops the whole send. The body may
+  take as long as an upload, with no more than 10 s between two pieces,
+  and the request stays open meanwhile. A request without the bearer is
+  never read past the 10 s of its answer.
 
 ## Public downloads
 

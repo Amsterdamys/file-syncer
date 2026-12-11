@@ -63,12 +63,28 @@ const kHandshakeTimeout = Duration(seconds: 10);
 /// How many connections a device keeps open at once, handshakes included.
 const kMaxConnections = 64;
 
+/// How long a connection that is being closed may take to hand over what
+/// it still has to send, before its socket is closed anyway.
+const kCloseLinger = Duration(seconds: 5);
+
+/// Why a [TlsListener] closed a connection without handing it over.
+enum TurnedAway {
+  /// It came while all the places were taken.
+  atTheCap,
+
+  /// Its handshake did not finish: not within the time, or it failed (not
+  /// TLS, a client that refused the certificate, a peer that left).
+  handshake,
+}
+
 /// A listening TLS socket that gives every handshake [handshakeTimeout] and
 /// keeps at most [maxConnections] connections open at once, handshakes
-/// included: one more is closed as it comes. It hands over only
-/// connections whose handshake has finished, for [HttpServer.listenOn].
-/// Nothing about a connection it closes is told, so that no line can quote
-/// a stranger's.
+/// included: one more is closed as it comes. A connection counts until its
+/// socket is really closed, which is at most [closeLinger] after it was
+/// destroyed, so that the cap bounds the sockets held, not only the
+/// connections in use. It hands over only connections whose handshake has
+/// finished, for [HttpServer.listenOn]. Nothing about a connection it
+/// closes is told, so that no line can quote a stranger's.
 ///
 /// An [HttpServer] does not close the socket it listens on: close this as
 /// well.
@@ -78,6 +94,8 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
     this._context,
     this.handshakeTimeout,
     this.maxConnections,
+    this.closeLinger,
+    this._turnedAway,
   ) {
     _accepted.onCancel = _stop;
     _listener.listen(
@@ -93,23 +111,31 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
 
   /// Listens on [address] and [port] (any free one when 0); both IPv4 and
   /// IPv6 on an IPv6 address that takes both, as [ServerSocket.bind].
+  /// [onTurnedAway] is told of each connection closed without being handed
+  /// over, only why, until the listener is closed.
   static Future<TlsListener> bind(
     Object address,
     int port,
     SecurityContext context, {
     Duration handshakeTimeout = kHandshakeTimeout,
     int maxConnections = kMaxConnections,
+    Duration closeLinger = kCloseLinger,
+    void Function(TurnedAway why)? onTurnedAway,
   }) async => TlsListener._(
     await RawServerSocket.bind(address, port),
     context,
     handshakeTimeout,
     maxConnections,
+    closeLinger,
+    onTurnedAway,
   );
 
   final RawServerSocket _listener;
   final SecurityContext _context;
   final Duration handshakeTimeout;
   final int maxConnections;
+  final Duration closeLinger;
+  final void Function(TurnedAway why)? _turnedAway;
   final _accepted = StreamController<Socket>();
 
   /// The connections whose handshake runs, each with what gives it up.
@@ -123,6 +149,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
   void _take(RawSocket raw) {
     if (_closed || _open >= maxConnections) {
       raw.close();
+      if (!_closed) _turnedAway?.call(TurnedAway.atTheCap);
       return;
     }
     _open++;
@@ -135,10 +162,12 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
 
     late final Timer deadline;
     void giveUp() {
-      _handshakes.remove(raw);
+      // Once: a handshake given up at its deadline fails afterwards too.
+      if (_handshakes.remove(raw) == null) return;
       deadline.cancel();
       raw.close();
       ended();
+      if (!_closed) _turnedAway?.call(TurnedAway.handshake);
     }
 
     deadline = Timer(handshakeTimeout, giveUp);
@@ -151,7 +180,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
           return;
         }
         deadline.cancel();
-        _accepted.add(_TlsSocket(secure, ended));
+        _accepted.add(_TlsSocket(secure, raw, ended, closeLinger));
       },
       // Not TLS, another circle's client, a peer that left: nothing to
       // tell, and the connection is closed.
@@ -206,6 +235,7 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
   int port, {
   required SecurityContext context,
   required bool Function(X509Certificate certificate) onBadCertificate,
+  Duration closeLinger = kCloseLinger,
 }) async {
   final connecting = await RawSocket.startConnect(host, port);
   final secured = Completer<SecureSocket>();
@@ -228,7 +258,7 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
           if (secured.isCompleted) {
             secure.close();
           } else {
-            secured.complete(_TlsSocket(secure, null));
+            secured.complete(_TlsSocket(secure, raw, null, closeLinger));
           }
         },
         onError: (Object error, StackTrace stack) {
@@ -255,9 +285,11 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
 /// A [SecureSocket] over a [RawSecureSocket] whose handshake has finished:
 /// what Dart's own `SecureSocket` is, made the way `_Socket` in
 /// `socket_patch.dart` makes it, since Dart makes one only for itself.
-/// [_ended] is told once, when the connection is over.
+/// [_tcp] is the plain socket under the TLS. [_ended] is told once, when
+/// the connection is over and its socket closed.
 class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
-  _TlsSocket(RawSecureSocket raw, this._ended) : _raw = raw {
+  _TlsSocket(RawSecureSocket raw, this._tcp, this._ended, this._linger)
+    : _raw = raw {
     _controller
       ..onListen = _onSubscriptionStateChange
       ..onCancel = _onSubscriptionStateChange
@@ -273,7 +305,16 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
 
   /// Null once destroyed.
   RawSecureSocket? _raw;
+  final RawSocket _tcp;
   void Function()? _ended;
+  final Duration _linger;
+
+  /// Runs while a destroyed connection hands over what it still has to
+  /// send; at its end the plain socket is closed.
+  Timer? _closing;
+
+  /// The connection is over: its socket is closed.
+  bool _over = false;
   final _controller = StreamController<Uint8List>(sync: true);
   bool _controllerClosed = false;
   late final _Writer _consumer;
@@ -281,9 +322,10 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
   StreamSubscription<RawSocketEvent>? _subscription;
 
   void _end() {
-    final ended = _ended;
-    _ended = null;
-    ended?.call();
+    if (_over) return;
+    _over = true;
+    _closing?.cancel();
+    _ended?.call();
   }
 
   @override
@@ -343,11 +385,27 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
   void destroy() {
     final raw = _raw;
     if (raw == null) return;
+    // Its end is what frees its place: heard even when nobody listened.
+    _ensureRawSocketSubscription();
     _consumer.stop();
     _raw = null;
-    raw.close();
+    // Dart's close of a TLS socket first hands over what is still waiting
+    // to be sent, an answer included, for as long as the other side takes
+    // to read it: a side that never reads would keep the socket for good.
+    // So after [_linger] the plain socket under it is closed anyway.
+    raw.close().then((_) {}, onError: (Object _) {});
+    if (!_over) _closing = Timer(_linger, _closeUnder);
     _controllerClosed = true;
     _controller.close();
+  }
+
+  /// Closes the plain socket under the TLS, which takes the descriptor
+  /// with it, and ends what still waits for the connection.
+  void _closeUnder() {
+    _tcp.close().then((_) {}, onError: (Object _) {});
+    // A write that was waiting ends as at a close: what it had is dropped,
+    // as [destroy] drops what was not yet handed over.
+    _consumer.done();
     _end();
   }
 

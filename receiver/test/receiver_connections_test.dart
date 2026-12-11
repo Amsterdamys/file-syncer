@@ -81,6 +81,9 @@ void main() {
   Future<void> start({
     int maxConnections = 64,
     Duration handshakeTimeout = handshake,
+    Duration closeLinger = const Duration(seconds: 5),
+    Duration connectionIdleTimeout = const Duration(seconds: 20),
+    Duration tallyEvery = const Duration(minutes: 1),
   }) async {
     receiver = await Receiver.start(
       security: testIdentity.serverContext(),
@@ -96,8 +99,51 @@ void main() {
       idleTimeout: idle,
       handshakeTimeout: handshakeTimeout,
       maxConnections: maxConnections,
+      closeLinger: closeLinger,
+      connectionIdleTimeout: connectionIdleTimeout,
+      tallyEvery: tallyEvery,
     );
     wire = Wire(receiver.port);
+  }
+
+  /// A stranger, who needs no key for this: it finishes TLS, asks "who is
+  /// there?" [times] times in one go, and never reads an answer. Null when
+  /// the receiver did not take the connection; then nothing is left open.
+  Future<RawSocket?> askerWhoNeverReads(int times) async {
+    final tcp = await RawSocket.connect(
+      InternetAddress.loopbackIPv4,
+      receiver.port,
+    );
+    final RawSecureSocket tls;
+    try {
+      tls = await RawSecureSocket.secure(
+        tcp,
+        context: SecurityContext(withTrustedRoots: false),
+        onBadCertificate: (_) => true,
+      ).timeout(const Duration(seconds: 2));
+    } on Object {
+      tcp.close();
+      return null;
+    }
+    tls.readEventsEnabled = false;
+    final asks = utf8.encode('GET /who HTTP/1.1\r\nhost: x\r\n\r\n' * times);
+    var at = 0;
+    void push() {
+      while (at < asks.length) {
+        final written = tls.write(asks, at);
+        if (written == 0) {
+          tls.writeEventsEnabled = true;
+          return;
+        }
+        at += written;
+      }
+    }
+
+    tls.listen((event) {
+      if (event == RawSocketEvent.write) push();
+    }, onError: (Object _) {});
+    push();
+    return tcp;
   }
 
   setUp(() async {
@@ -226,6 +272,214 @@ void main() {
     expect((await wire.send('GET', '/who', [], token: null)).$1, 200);
   });
 
+  test('a connection that finishes TLS and then asks nothing is closed '
+      'within twice the time a connection may stay idle', () async {
+    const quiet = Duration(milliseconds: 300);
+    await receiver.close();
+    await start(connectionIdleTimeout: quiet);
+    final socket = await SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      receiver.port,
+      context: SecurityContext(withTrustedRoots: false),
+      onBadCertificate: (_) => true,
+    );
+    unawaited(socket.done.then((_) {}, onError: (Object _) {}));
+    addTearDown(socket.destroy);
+    final after = await closedAfter(socket, const Duration(seconds: 3));
+    expect(after, isNotNull, reason: 'still open after 3 s');
+    expect(after!, lessThan(quiet * 2 + const Duration(milliseconds: 250)));
+    await eventually(() => receiver.connections == 0);
+  });
+
+  group('what is turned away is written down only as counts, in one line '
+      'at most once in a while', () {
+    const every = Duration(seconds: 2);
+    List<String> counts() =>
+        logs.where((line) => line.startsWith('turned away')).toList();
+
+    /// Sends [requests] in one go over one TLS connection and reads the
+    /// answers until [answers] of them have come.
+    Future<void> pipelined(String requests, int answers) async {
+      final socket = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+        context: SecurityContext(withTrustedRoots: false),
+        onBadCertificate: (_) => true,
+      );
+      unawaited(socket.done.then((_) {}, onError: (Object _) {}));
+      try {
+        final heard = StringBuffer();
+        final all = Completer<void>();
+        socket.listen((bytes) {
+          heard.write(latin1.decode(bytes));
+          final seen = 'HTTP/1.1 '.allMatches(heard.toString()).length;
+          if (seen >= answers && !all.isCompleted) all.complete();
+        }, onError: (Object _) {});
+        socket.write(requests);
+        await all.future.timeout(const Duration(seconds: 20));
+      } finally {
+        socket.destroy();
+      }
+    }
+
+    test('a burst of 1,000 refused requests: one line, with how many, and '
+        'nothing of what they said', () async {
+      await receiver.close();
+      await start(tallyEvery: every);
+      await Future.wait([
+        pipelined(
+          'GET /a-strangers-own-path HTTP/1.1\r\nhost: x\r\n\r\n' * 500,
+          500,
+        ),
+        pipelined(
+          'POST /offer HTTP/1.1\r\nhost: x\r\n'
+                  'authorization: Bearer not-the-key\r\n'
+                  'content-length: 0\r\n\r\n' *
+              500,
+          500,
+        ),
+      ]);
+      await eventually(
+        () => counts().isNotEmpty,
+        timeout: every + const Duration(seconds: 2),
+      );
+      final line = counts().single;
+      expect(line, contains('500 without the key (401)'));
+      expect(line, contains('500 for no such place (404)'));
+      final everything = logs.join('\n');
+      expect(everything, isNot(contains('a-strangers-own-path')));
+      expect(everything, isNot(contains('not-the-key')));
+      expect(everything, isNot(contains('/offer')));
+      // The time after it is quiet: nothing more is written.
+      await Future<void>.delayed(every + const Duration(milliseconds: 500));
+      expect(counts(), hasLength(1));
+    });
+
+    test('connections turned away at the cap, handshakes given up and '
+        'answers cut off at their deadline are counted in it', () async {
+      await receiver.close();
+      await start(
+        maxConnections: 2,
+        handshakeTimeout: const Duration(milliseconds: 300),
+        closeLinger: const Duration(milliseconds: 300),
+        tallyEvery: every,
+      );
+      // Two that never begin their TLS take both places, and three more
+      // come while they hold them.
+      final silent = [await plain(), await plain()];
+      addTearDown(() {
+        for (final socket in silent) {
+          socket.destroy();
+        }
+      });
+      await eventually(() => receiver.connections == 2);
+      for (var i = 0; i < 3; i++) {
+        final turned = await plain();
+        unawaited(closedAfter(turned, const Duration(seconds: 3)));
+        addTearDown(turned.destroy);
+      }
+      await eventually(() => receiver.connections == 0);
+      // One that asks and never reads: an answer is cut off.
+      final asker = await askerWhoNeverReads(10000);
+      addTearDown(() => asker?.close());
+      await eventually(
+        () => counts().isNotEmpty,
+        timeout: every + const Duration(seconds: 2),
+      );
+      final line = counts().single;
+      expect(line, contains('3 at the cap'));
+      expect(line, contains('2 handshakes given up'));
+      expect(line, contains('1 answers cut off'));
+    });
+
+    test('a quiet time writes nothing', () async {
+      await receiver.close();
+      await start(tallyEvery: const Duration(milliseconds: 300));
+      expect((await wire.send('GET', '/who', [], token: null)).$1, 200);
+      expect((await wire.offer(1, 5, token: key.bearer)).$1, 200);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(counts(), isEmpty);
+    });
+  });
+
+  group('the cap bounds the descriptors, not only the count', () {
+    test('waves of strangers who ask who is there and never read the '
+        'answers: the receiver holds no more sockets than the cap allows, '
+        'and none once they are gone', () async {
+      await receiver.close();
+      await start(
+        maxConnections: 8,
+        closeLinger: const Duration(milliseconds: 300),
+      );
+      final before = openDescriptors();
+      final strangers = <RawSocket>[];
+      addTearDown(() {
+        for (final tcp in strangers) {
+          tcp.close();
+        }
+      });
+      var most = 0;
+      for (var wave = 0; wave < 5; wave++) {
+        for (var i = 0; i < 8; i++) {
+          final tcp = await askerWhoNeverReads(10000);
+          if (tcp != null) strangers.add(tcp);
+        }
+        // What the receiver holds: all that is open here, but for the
+        // strangers' own ends.
+        for (var look = 0; look < 8; look++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          final receivers = openDescriptors() - before - strangers.length;
+          if (receivers > most) most = receivers;
+        }
+      }
+      expect(most, lessThanOrEqualTo(8 + 2));
+      expect(receiver.connections, lessThanOrEqualTo(8));
+      for (final tcp in strangers) {
+        tcp.close();
+      }
+      strangers.clear();
+      await eventually(
+        () => openDescriptors() <= before,
+        timeout: const Duration(seconds: 5),
+      );
+    });
+
+    test('a sender whose body stops hears its 408 before the close, and its '
+        'place is freed then, not at the linger', () async {
+      host = openHost();
+      final socket = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+        context: SecurityContext(withTrustedRoots: false),
+        onBadCertificate: (_) => true,
+      );
+      addTearDown(socket.destroy);
+      final heard = StringBuffer();
+      final ended = Completer<void>();
+      void end() {
+        if (!ended.isCompleted) ended.complete();
+      }
+
+      socket.listen(
+        (bytes) => heard.write(latin1.decode(bytes)),
+        onError: (Object _) => end(),
+        onDone: end,
+      );
+      socket.write(
+        'POST /join/start HTTP/1.1\r\nhost: x\r\n'
+        'content-length: 100\r\n\r\n{',
+      );
+      await ended.future.timeout(const Duration(seconds: 3));
+      expect(heard.toString(), startsWith('HTTP/1.1 408'));
+      // The linger is 5 s here: a place freed sooner was freed by the end
+      // of the connection itself.
+      await eventually(
+        () => receiver.connections == 0,
+        timeout: const Duration(seconds: 1),
+      );
+    });
+  });
+
   group('a body that does not come keeps no connection', () {
     test('to a route that reads it: 408, and then the connection is '
         'closed', () async {
@@ -267,6 +521,44 @@ void main() {
       }
       await eventually(() => receiver.connections == 0);
       expect((await wire.send('GET', '/who', [], token: null)).$1, 200);
+    });
+
+    test('an upload of the own device that is refused and then stops: the '
+        'connection is closed once it has been still for as long as an '
+        'upload may be, and the request is kept for the next file', () async {
+      final (_, offer) = await wire.offer(2, 2000, token: key.bearer);
+      final id = offer!['id'] as String;
+      final socket = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4,
+        receiver.port,
+        context: SecurityContext(withTrustedRoots: false),
+        onBadCertificate: (_) => true,
+      );
+      unawaited(socket.done.then((_) {}, onError: (Object _) {}));
+      addTearDown(socket.destroy);
+      final closing = closedAfter(socket, const Duration(seconds: 3));
+      // More than was offered: refused, once the body has come.
+      socket
+        ..write(
+          'PUT /upload/big.jpg HTTP/1.1\r\nhost: x\r\n'
+          'authorization: Bearer ${key.bearer}\r\n'
+          'x-offer: $id\r\ncontent-length: 5000\r\n\r\n',
+        )
+        ..add(List.filled(100, 7));
+      final after = await closing;
+      expect(after, isNotNull, reason: 'still open after 3 s');
+      expect(after!, greaterThan(idle - const Duration(milliseconds: 50)));
+      expect(after, lessThan(idle + const Duration(seconds: 1)));
+      expect(
+        await wire.send(
+          'PUT',
+          '/upload/whole.jpg',
+          [1, 2, 3],
+          token: key.bearer,
+          offerId: id,
+        ),
+        (200, 'saved'),
+      );
     });
   });
 

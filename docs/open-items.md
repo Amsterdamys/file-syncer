@@ -1901,11 +1901,30 @@ window and a real Windows window with the fix.
   devices over Wi-Fi.
 - **A stranger on the same network can fill a device's 64 connections**
   by connecting again and again; while it does, the user's own devices
-  are turned away too, and say "not found". Each place is held at most
-  10 s before TLS is up. One that finished TLS and then sends nothing is
-  held for the HTTP server's own idle time, 2 to 4 minutes. Ideas, not
-  built: a cap per address, a shorter idle time for a connection that
-  has not yet sent a request.
+  are turned away too, and say "not found". The log then shows a line
+  "turned away: N at the cap, …" a minute later. Each place, and the
+  socket behind it, is held at most 10 s before TLS is up; after it, up
+  to 10 s for an answer the stranger does not read and 5 s more before
+  the socket is closed, or 20 to 40 s for a connection that asks
+  nothing. The sockets are bounded by the places: on the Mac, five waves
+  of 64 strangers who asked "who is there?" and never read left a
+  receiver at 75 descriptors at most (11 of its own), where the first
+  build of the cap reached 331. A later hardening, not built (ruled on
+  2026-12-11): a cap per address (it stops only a script from one
+  address, and IPv6 gives a stranger addresses at will), and closing the
+  oldest connection that has made no request with the bearer when the
+  places are full (it would raise the rate an attacker needs about
+  two-hundred-fold, but needs each request tied to its socket on every
+  request's way).
+- **The linger of a closed connection (5 s) is seen only on the Mac,**
+  over loopback, in the tests and the measured waves. How Android, iOS
+  and Windows (whose sockets run over IOCP) close the plain socket under
+  a TLS one that is still handing over its last bytes is not seen. Nor
+  is it verified that the native TLS state of a socket closed this way
+  is freed: Dart frees it when its TLS socket closes, which here it may
+  never do, and otherwise, it seems, only when the object is collected.
+  The receiver's memory over the five waves on the Mac went up and down
+  (200 to 380 MB, in `dart run`), not steadily up.
 
 ### Large files
 

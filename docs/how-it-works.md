@@ -603,17 +603,31 @@ Each device counts for itself; no numbers travel.
 | Sender: waiting for the user's answer | 60 s, checking every 1 s |
 | Sender: a device that does not answer or is busy | 10 min for each send, a try 3 s after the last one ended |
 | Receiver: a connection's TLS handshake | 10 s |
+| Receiver: a connection that asks nothing | closed after 20 to 40 s |
 | Receiver: the body of `POST /offer` or of an adding route, from its start | 10 s |
+| Receiver: the body of a refused upload of the user's own device | as an upload: no more than 10 s between two pieces |
 | Receiver: an answer, from when it is given | 10 s |
 | Receiver: an asked or declined request nobody checks on | 5 s |
 | Receiver: an accepted request with no traffic | 10 s |
+| Either side: a closed connection whose last bytes the other side does not read | 5 s, then its socket is closed |
 | Device list: one search | 3 s |
+| Device list: asking one address who is there | 2 s, then its connection is closed |
 
 A receiver holds one open request at a time. A second sender gets `busy`.
 It keeps at most 64 connections open, handshakes included, and closes
-one more as it comes. Whichever limit a connection runs into, it is
-closed: given up, a connection is closed on either side, wherever it is
-(`protocol/lib/tls_socket.dart`).
+one more as it comes. A connection keeps its place until its socket is
+really closed: Dart closes a TLS socket only once the other side has read
+what is still to be sent, so a closed connection has 5 s for that, and
+then the plain socket under it is closed anyway. So the 64 places bound
+the sockets a receiver holds for connections. Whichever limit a
+connection runs into, it is closed: given up, a connection is closed on
+either side, wherever it is (`protocol/lib/tls_socket.dart`).
+
+What anyone may make a receiver refuse is counted, not written down line
+by line: one line of counts (turned away at the cap, handshakes given up,
+401, 404, answers cut off at their deadline) a minute after the first of
+them, and nothing in a quiet minute. The line holds no address, path,
+header or body.
 
 ## Receiving
 
@@ -621,6 +635,11 @@ closed: given up, a connection is closed on either side, wherever it is
   Leftover parts from an earlier run are removed at start, without holding
   up the start.
 - Nothing is replaced: a taken name becomes `name (2).ext`.
+- A file of the user's own device (the bearer is right) that is refused
+  (more bytes or files than were asked for, a name that cannot be saved,
+  no length) is read to its end and thrown away before the refusal is
+  answered, so that the sender hears it, counts one failed file and goes
+  on; the request stays open meanwhile.
 - The file's modified time is set from `x-taken-at`, so a photo keeps its
   date.
 - With **Ask me first** the app is asked through `Receiver.start(decide:)`;

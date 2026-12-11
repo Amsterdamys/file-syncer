@@ -29,6 +29,59 @@ const me = Peer(id: 'p1', name: 'Phone');
 PeerClient clientOf(String token) =>
     PeerClient(access: () => (identity: testIdentity, bearer: token));
 
+/// A plain TCP relay in front of the receiver at [port]: what a sender
+/// sends reaches the receiver at a steady pace, [piece] bytes every
+/// [every], as over a slow network; what the receiver answers goes back at
+/// once. TLS passes through it untouched.
+Future<ServerSocket> pacedRelay(
+  int port, {
+  int piece = 16 * 1024,
+  Duration every = const Duration(milliseconds: 10),
+}) async {
+  final relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  relay.listen((sender) async {
+    final Socket receiving;
+    try {
+      receiving = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    } on SocketException {
+      sender.destroy();
+      return;
+    }
+    unawaited(sender.done.then((_) {}, onError: (Object _) {}));
+    unawaited(receiving.done.then((_) {}, onError: (Object _) {}));
+    final incoming = BytesBuilder(copy: false);
+    var current = Uint8List(0);
+    var at = 0;
+    late final Timer pace;
+    void end() {
+      pace.cancel();
+      receiving.destroy();
+      sender.destroy();
+    }
+
+    pace = Timer.periodic(every, (_) {
+      if (at == current.length) {
+        current = incoming.takeBytes();
+        at = 0;
+      }
+      final n = min(piece, current.length - at);
+      if (n == 0) return;
+      receiving.add(Uint8List.sublistView(current, at, at + n));
+      at += n;
+    });
+    sender.listen(incoming.add, onError: (Object _) => end(), onDone: end);
+    receiving.listen(
+      sender.add,
+      onError: (Object _) => end(),
+      onDone: () {
+        pace.cancel();
+        sender.close().then((_) {}, onError: (Object _) {});
+      },
+    );
+  });
+  return relay;
+}
+
 void main() {
   late Directory tmp;
   late Directory src;
@@ -114,6 +167,83 @@ void main() {
       expect(batches.single.names, taken.keys);
     },
   );
+
+  test('a file that grew after it was offered is refused as one failed '
+      'file, though its body takes longer to come than an answer may '
+      'take, and the next file of the send arrives', () async {
+    // Answers here have 250 ms; the grown file's body comes through the
+    // relay at 1.6 MB/s, for more than half a second.
+    await receiver.close();
+    receiver = await Receiver.start(
+      security: testIdentity.serverContext(),
+      folder: () => dest,
+      token: () => 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
+      decide: (_) => true,
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      log: (_) {},
+      idleTimeout: const Duration(milliseconds: 250),
+    );
+    final relay = await pacedRelay(receiver.port);
+    addTearDown(relay.close);
+    final grows = File('${src.path}/grows.bin')
+      ..writeAsBytesSync(Uint8List(256 * 1024));
+    final next = File('${src.path}/next.bin')
+      ..writeAsBytesSync(List.filled(4096, 7));
+    final client = clientOf('t0k');
+    addTearDown(client.close);
+    final runner = SendRunner(
+      me: () => me,
+      strings: () => en,
+      find: (_) async => null,
+      offer:
+          (
+            base, {
+            required count,
+            required bytes,
+            required kind,
+            required from,
+            to,
+            files = const [],
+            timeout = const Duration(seconds: 5),
+          }) async {
+            final reply = await client.offer(
+              base,
+              count: count,
+              bytes: bytes,
+              kind: kind,
+              from: from,
+              to: to,
+              files: files,
+              timeout: timeout,
+            );
+            // Still being written when it was offered, as a recording.
+            grows.writeAsBytesSync(Uint8List(1024 * 1024));
+            return reply;
+          },
+      check: client.check,
+      done: client.done,
+      upload: client.upload,
+    );
+    final result = await runner.run(
+      [grows, next],
+      kind: OfferKind.files,
+      target: SavedDevice(
+        id: 'mac1',
+        name: 'Mac',
+        address: Uri.parse('http://127.0.0.1:${relay.port}'),
+      ),
+    );
+    expect(result.end, SendEnd.done);
+    expect(result.failed, 1);
+    expect(result.sent, 1);
+    expect(
+      File('${dest.path}/next.bin').readAsBytesSync(),
+      next.readAsBytesSync(),
+    );
+    expect(File('${dest.path}/grows.bin').existsSync(), isFalse);
+  });
 
   test('a big file goes through TLS whole, and memory stays flat: each side '
       'waits for the other, and neither holds the file', () async {

@@ -741,6 +741,32 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   silence) held the connection for good, for 401, 404 and even
   `GET /who`. The receiver gives every answer `HttpResponse.deadline`
   (its `idleTimeout`): an answer not out by then destroys its connection.
+  That deadline cuts the server's own reading-away too: a refused file of
+  the user's own device whose body took longer than 10 s was cut off, the
+  sender saw a broken connection and stopped the whole send. A refusal
+  that must reach a sender still sending reads the body itself, to its
+  end, and answers after (`_refuseUpload` in `receiver.dart`).
+- **Dart closes a TLS socket only once the other side has read what is
+  still to be sent.** `close()` and `destroy()` on a TLS socket both end
+  in `RawSecureSocket.close()`, which first hands over its buffer: a peer
+  that never reads keeps the socket, and its file descriptor, for good.
+  The cap counted such a connection as gone at the close, and a stranger
+  who asked "who is there?" and never read took a receiver from 11
+  descriptors to 331 while it counted at most 64 connections. The answer
+  cannot simply be dropped instead, because Dart's server closes a
+  connection right after its last answer, a 408 included, while that
+  answer may still be in the buffer. `_TlsSocket.destroy()` keeps the
+  graceful close and closes the plain socket under it 5 s later if it has
+  not ended by then; the place is freed only when the socket is closed.
+- **`HttpClientRequest.abort()` does nothing once the answer's head has
+  come.** A `Future.timeout` around a request leaves the request and its
+  connection open; `abort()` ends it while the answer has not begun, and
+  after that only cancelling the subscription to the answer's body
+  closes the connection. `askWho` in `direct_search.dart` does both at its
+  deadline, and aborts a request that is made only after it.
+- **Counting `/dev/fd` can throw while sockets close.** Listing it while
+  another descriptor is being closed fails with "Bad file descriptor";
+  list again (`openDescriptors` in the tests).
 - **A connection closed with bytes still unread is reset, and the reset
   can overtake the answer.** A 408 to a body that kept trickling in was
   lost on the client when the receiver stopped reading first (cancelling

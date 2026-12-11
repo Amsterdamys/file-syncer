@@ -190,6 +190,9 @@ class _Open {
   /// How many texts arrived; they count against the request like files.
   int texts = 0;
   int inFlight = 0;
+
+  /// How many refused uploads of this request are being read to their end.
+  int draining = 0;
   int bytes = 0;
 
   /// How many bytes of files have come in, the one arriving included.
@@ -219,6 +222,63 @@ String connectionFailedLine(Object error) =>
 
 /// The most bytes a request to a join route may have.
 const _kMaxJoinBytes = 4 * 1024;
+
+/// What was turned away, written down only as counts, in one line at most
+/// once every [every]: anyone on the network can make a device refuse as
+/// often as it likes, and a line for each would fill the log with what a
+/// stranger chose to say. The line comes [every] after the first thing
+/// counted, so that a burst writes one line and a quiet time none. Like
+/// [connectionFailedLine], it holds no address, path, header or body.
+class _Tally {
+  _Tally(this._log, this.every);
+
+  final void Function(String line) _log;
+  final Duration every;
+  Timer? _timer;
+  int _atTheCap = 0;
+  int _handshakes = 0;
+  int _unauthorized = 0;
+  int _notFound = 0;
+  int _cut = 0;
+
+  void turnedAway(TurnedAway why) => _count(() {
+    switch (why) {
+      case TurnedAway.atTheCap:
+        _atTheCap++;
+      case TurnedAway.handshake:
+        _handshakes++;
+    }
+  });
+
+  /// A request without the right bearer (401).
+  void unauthorized() => _count(() => _unauthorized++);
+
+  /// A request for no route there is, or for one that is closed (404).
+  void notFound() => _count(() => _notFound++);
+
+  /// An answer that was not out by its deadline: its connection was closed.
+  void cut() => _count(() => _cut++);
+
+  void _count(void Function() add) {
+    add();
+    _timer ??= Timer(every, write);
+  }
+
+  /// Writes the counts down, if there are any, and counts anew.
+  void write() {
+    _timer?.cancel();
+    _timer = null;
+    if (_atTheCap + _handshakes + _unauthorized + _notFound + _cut == 0) {
+      return;
+    }
+    _log(
+      'turned away: $_atTheCap at the cap, $_handshakes handshakes given up, '
+      '$_unauthorized without the key (401), '
+      '$_notFound for no such place (404), $_cut answers cut off',
+    );
+    _atTheCap = _handshakes = _unauthorized = _notFound = _cut = 0;
+  }
+}
 
 /// A device's upload endpoint.
 ///
@@ -261,6 +321,7 @@ class Receiver {
     this._log,
     this._windowsNames,
     this._progressEvery,
+    this._tally,
   );
 
   final HttpServer _server;
@@ -291,6 +352,9 @@ class Receiver {
 
   /// The shortest time between two [Arriving] events of one file.
   final Duration _progressEvery;
+
+  /// What was turned away, written down as counts.
+  final _Tally _tally;
   final _sinceProgress = Stopwatch();
   final _events = StreamController<ReceiverEvent>.broadcast();
   final _random = Random.secure();
@@ -319,10 +383,14 @@ class Receiver {
     Duration progressEvery = const Duration(milliseconds: 250),
     Duration handshakeTimeout = kHandshakeTimeout,
     int maxConnections = kMaxConnections,
+    Duration closeLinger = kCloseLinger,
+    Duration connectionIdleTimeout = const Duration(seconds: 20),
+    Duration tallyEvery = const Duration(minutes: 1),
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
     unawaited(_removeStaleParts(folder(), DateTime.now()));
+    final tally = _Tally(log, tallyEvery);
     // anyIPv6 is dual-stack: it accepts IPv4 connections too.
     // Only TLS, with the circle's certificate: there is no plain mode.
     final listener = await TlsListener.bind(
@@ -331,8 +399,15 @@ class Receiver {
       security,
       handshakeTimeout: handshakeTimeout,
       maxConnections: maxConnections,
+      closeLinger: closeLinger,
+      onTurnedAway: tally.turnedAway,
     );
-    final server = HttpServer.listenOn(listener);
+    // A connection that asks nothing is closed after between one and two
+    // [connectionIdleTimeout]s, not Dart's 2 to 4 minutes, so that it holds
+    // one of the few places only briefly. The app's own clients let an
+    // unused connection go after 15 s, before this closes it under them.
+    final server = HttpServer.listenOn(listener)
+      ..idleTimeout = connectionIdleTimeout;
     final receiver = Receiver._(
       server,
       listener,
@@ -348,6 +423,7 @@ class Receiver {
       log,
       windowsNames ?? Platform.isWindows,
       progressEvery,
+      tally,
     );
     server.listen(
       (request) {
@@ -446,6 +522,7 @@ class Receiver {
     _end(_open);
     await _listener.close();
     await _server.close(force: true);
+    _tally.write();
     await _events.close();
   }
 
@@ -487,7 +564,7 @@ class Receiver {
     open.silence = null;
     if (!identical(open, _open)) return;
     if (open.state == kStateAccepted) {
-      if (open.inFlight > 0) return;
+      if (open.inFlight > 0 || open.draining > 0) return;
       open.silence = Timer(idleTimeout, () => _end(open));
     } else {
       open.silence = Timer(pollTimeout, () => _end(open));
@@ -513,7 +590,16 @@ class Receiver {
     final where = '${request.method} ${request.uri.path}';
 
     Future<void> reject(int status, String reason) async {
-      _log('$status $reason: $where');
+      // What anyone may make this device answer, as often as it likes, is
+      // only counted: no line quotes a stranger's request.
+      switch (status) {
+        case 401:
+          _tally.unauthorized();
+        case 404:
+          _tally.notFound();
+        default:
+          _log('$status $reason: $where');
+      }
       await _reply(request, status, reason);
     }
 
@@ -521,7 +607,9 @@ class Receiver {
     try {
       segments = request.uri.pathSegments;
     } on FormatException {
-      return reject(400, 'bad path');
+      // A path that cannot even be read: no such place, and only counted.
+      _tally.notFound();
+      return _reply(request, 400, 'bad path');
     }
     final method = request.method;
     final tag = _tag;
@@ -792,9 +880,11 @@ class Receiver {
   ) async {
     final where = '${request.method} ${request.uri.path}';
     final asked = safeFileName(rawName);
-    if (asked == null) return reject(400, 'bad name');
+    if (asked == null) return _refuseUpload(request, 400, 'bad name', reject);
     final expected = request.contentLength;
-    if (expected < 0) return reject(411, 'length required');
+    if (expected < 0) {
+      return _refuseUpload(request, 411, 'length required', reject);
+    }
     final open = _open;
     if (open == null ||
         open.state != kStateAccepted ||
@@ -803,7 +893,7 @@ class Receiver {
     }
     if (open.names.length + open.texts + open.inFlight >= open.offer.count ||
         open.bytes + expected > open.offer.bytes) {
-      return reject(409, kNoOfferBody);
+      return _refuseUpload(request, 409, kNoOfferBody, reject);
     }
     if (open.offer.kind == OfferKind.text) {
       return _text(request, open, asked, expected, reject);
@@ -1023,6 +1113,44 @@ class Receiver {
   /// An upload up to this size is read before it is refused.
   static const _readAnyway = 64 * 1024;
 
+  /// Refuses an upload of the user's own device (the bearer was right) only
+  /// once its body has come to its end, read and dropped: the sender, still
+  /// sending, then hears the refusal and counts one failed file, and its
+  /// send goes on with the next. Answered at once, the connection would be
+  /// closed under the body still coming, and the sender would see a broken
+  /// connection and stop the whole send. The body may take as long as an
+  /// upload, with no more than [idleTimeout] between two pieces; the
+  /// request it was sent for is kept meanwhile. When it stops for longer,
+  /// or the sender goes, the connection is closed and nobody is told.
+  Future<void> _refuseUpload(
+    HttpRequest request,
+    int status,
+    String reason,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    request.response.persistentConnection = false;
+    final open = _open;
+    final keeps =
+        open != null &&
+        open.state == kStateAccepted &&
+        request.headers.value(kOfferHeader) == open.offer.id;
+    if (keeps) {
+      open.draining++;
+      _heard(open);
+    }
+    try {
+      await request.timeout(idleTimeout).drain<void>();
+    } on Object {
+      return;
+    } finally {
+      if (keeps) {
+        open.draining--;
+        _heard(open);
+      }
+    }
+    await reject(status, reason);
+  }
+
   /// Takes a text into memory and hands it to the app; nothing is written.
   Future<void> _text(
     HttpRequest request,
@@ -1086,24 +1214,32 @@ class Receiver {
       _replyJson(request, {kStateKey: state});
 
   /// Every answer says who is answering.
-  Future<void> _replyJson(HttpRequest request, Map<String, Object> body) async {
-    request.response
-      ..deadline = idleTimeout
-      ..statusCode = 200
-      ..headers.contentType = ContentType.json
-      ..write(jsonEncode({...body, kWhoKey: _me().toJson()}));
-    await request.response.close();
-  }
+  Future<void> _replyJson(HttpRequest request, Map<String, Object> body) =>
+      _answer(
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write(jsonEncode({...body, kWhoKey: _me().toJson()})),
+      );
 
-  /// An answer that is not out within [idleTimeout] closes its connection
-  /// (the response's deadline). Dart's server reads a body that nobody read
-  /// to its end before it answers, and a body that never ends, which only a
-  /// stranger sends, would hold the connection for good.
-  Future<void> _reply(HttpRequest request, int status, String body) async {
+  Future<void> _reply(HttpRequest request, int status, String body) => _answer(
     request.response
-      ..deadline = idleTimeout
       ..statusCode = status
-      ..write(body);
-    await request.response.close();
+      ..write(body),
+  );
+
+  /// Sends [response]. An answer that is not out within [idleTimeout]
+  /// closes its connection (the response's deadline), and is counted. Dart's
+  /// server reads a body that nobody read to its end before it answers, and
+  /// a body that never ends, or a side that never reads the answer, which
+  /// only a stranger does, would hold the connection for good.
+  Future<void> _answer(HttpResponse response) async {
+    response.deadline = idleTimeout;
+    final cut = Timer(idleTimeout, _tally.cut);
+    try {
+      await response.close();
+    } finally {
+      cut.cancel();
+    }
   }
 }

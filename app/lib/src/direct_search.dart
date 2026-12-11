@@ -123,38 +123,77 @@ Future<FoundDevice?> _who(
   Duration timeout,
   bool Function(Map<dynamic, dynamic> json) accepts,
 ) async {
+  // At [timeout] the asking is given up wherever it stands, and its
+  // connection is closed with it: a stranger that takes the question and
+  // never answers would otherwise keep one of this device's sockets, one
+  // more at every search.
+  final givenUp = Completer<void>();
+  final deadline = Timer(timeout, givenUp.complete);
+  HttpClientRequest? asking;
   try {
-    return await () async {
-      final request = await client.getUrl(base.replace(path: '/$kWhoSegment'));
-      request
-        ..followRedirects = false
-        ..persistentConnection = false;
-      final response = await request.close();
-      final text = await _text(response);
-      if (response.statusCode != 200 || text == null) return null;
-      final json = jsonDecode(text);
-      if (json is! Map || !accepts(json)) return null;
-      final peer = Peer.fromJson(json[kWhoKey]);
-      if (peer == null || !isDeviceId(peer.id)) return null;
-      return FoundDevice(peer: peer, address: base);
-    }().timeout(timeout);
+    return await Future.any([
+      () async {
+        final request = await client.getUrl(
+          base.replace(path: '/$kWhoSegment'),
+        );
+        if (givenUp.isCompleted) {
+          request.abort();
+          return null;
+        }
+        asking = request
+          ..followRedirects = false
+          ..persistentConnection = false;
+        final response = await request.close();
+        final text = await _text(response, givenUp.future);
+        if (response.statusCode != 200 || text == null) return null;
+        final json = jsonDecode(text);
+        if (json is! Map || !accepts(json)) return null;
+        final peer = Peer.fromJson(json[kWhoKey]);
+        if (peer == null || !isDeviceId(peer.id)) return null;
+        return FoundDevice(peer: peer, address: base);
+      }(),
+      givenUp.future.then((_) {
+        // Before the answer has begun; after, the reading ends it.
+        asking?.abort();
+        return null;
+      }),
+    ]);
   } on IOException {
     // No answer, a refused certificate, a handshake that failed.
     return null;
   } on TimeoutException {
+    // The client's own limit for connecting.
     return null;
   } on FormatException {
     return null;
+  } finally {
+    deadline.cancel();
   }
 }
 
 /// The answer's body as text; `null` when it is longer than any device's
-/// answer, which is then not read to its end, or isn't UTF-8.
-Future<String?> _text(HttpClientResponse response) async {
+/// answer, isn't UTF-8, or has not come whole when [stop] completes. An
+/// answer not read to its end has its connection closed.
+Future<String?> _text(HttpClientResponse response, Future<void> stop) async {
   final bytes = <int>[];
-  await for (final chunk in response) {
-    bytes.addAll(chunk);
-    if (bytes.length > 4096) return null;
+  final whole = Completer<bool>();
+  void end(bool complete) {
+    if (!whole.isCompleted) whole.complete(complete);
+  }
+
+  final reading = response.listen(
+    (chunk) {
+      bytes.addAll(chunk);
+      if (bytes.length > 4096) end(false);
+    },
+    onError: (Object _) => end(false),
+    onDone: () => end(true),
+    cancelOnError: true,
+  );
+  unawaited(stop.then((_) => end(false)));
+  if (!await whole.future) {
+    await reading.cancel();
+    return null;
   }
   try {
     return utf8.decode(bytes);

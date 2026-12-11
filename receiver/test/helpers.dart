@@ -27,6 +27,18 @@ Future<void> eventually(
   }
 }
 
+/// How many descriptors this process has open: sockets, files, all.
+int openDescriptors() {
+  for (var tries = 0; ; tries++) {
+    try {
+      return Directory('/dev/fd').listSync(followLinks: false).length;
+    } on FileSystemException {
+      // One was closed while the list was read: read it again.
+      if (tries == 100) rethrow;
+    }
+  }
+}
+
 /// How long after now the other side closes [socket], whatever it says
 /// before; null when it is still open after [wait].
 Future<Duration?> closedAfter(Stream<List<int>> socket, Duration wait) {
