@@ -1090,7 +1090,7 @@ pages of an arrival, the Mac's panels, the phone's Settings, the computer's
 Settings, the window, the icons and the send buttons). The design is the
 spec; where it and what the app did before disagreed, the design won, and
 the calls below say where, and why. **No device has seen the result yet**:
-`docs/open-items.md`, "The transfer design: nothing seen on a device".
+`docs/open-items.md`, "The transfer design: built, nothing seen on a device".
 
 ### What the owner decided
 
@@ -1192,9 +1192,13 @@ the calls below say where, and why. **No device has seen the result yet**:
   its Stop, come back when the send ends (`docs/open-items.md`).
 - **The phone's update row** carries the installed version as its label
   and "Check for updates" as its value, not the older "Update to the
-  latest" with the download sign. The design has no version line there;
-  kept because the owner tests builds by version, and Settings is where a
-  phone shows it.
+  latest" with the download sign. *Controller's call (Task 10 ruling,
+  item 4).* The design's Updates section (`settings.js:31`) has a "Check
+  for updates" row and a "Check automatically" switch, and no version
+  line. The phone keeps the installed version as the row's label, a
+  deliberate difference from the design. Reason: the owner tests builds
+  by their version number, and Settings is where a phone shows which
+  version is installed.
 - **Quit is no longer the last row.** On Windows it is a card in General
   and only there: a Mac has none.
 - **The computer's Send file and Send text wrap their words,** with no

@@ -467,11 +467,12 @@ People who want to send to each other use the same code.
 
 - **The window** is the Mac's, with **This PC** and **Show in Explorer**.
   The question about incoming files and a received text appear inside
-  the window: the question as a page, the text in a box. There are no Windows notifications and no tray icon.
+  the window: the question as a page, the text in a box. There are no
+  Windows notifications and no tray icon.
 - **In the background:** closing the window minimises it to the taskbar
-  and the app keeps running. **Quit** is a card in **General** of the Settings page.
-  Ctrl+, opens Settings.
-  Starting File Syncer a second time brings the running window back.
+  and the app keeps running. **Quit** is a card in **General** of the
+  Settings page. Ctrl+, opens Settings. Starting File Syncer a second
+  time brings the running window back.
 - **Received files** go to the folder shown in the window; at first that
   is `Downloads\File Syncer`. A name that Windows cannot store is
   changed: `a:b?.txt` is saved as `a_b_.txt`.

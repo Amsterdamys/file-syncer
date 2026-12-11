@@ -53,4 +53,4 @@ The app follows this handoff since 2026-12-12 (branch `transfer-design`, to go o
 - The Mac's question and text stay native panels, and the question lists files and folder.
 - The six-digit code screens are not redrawn; encryption replaces the code.
 
-No device has seen the built result yet: `docs/open-items.md`, "The transfer design: nothing seen on a device".
+No device has seen the built result yet: `docs/open-items.md`, "The transfer design: built, nothing seen on a device".

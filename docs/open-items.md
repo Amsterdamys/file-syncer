@@ -42,10 +42,16 @@ widget tests. The pictures to take in that pass:
 - The launcher icon (adaptive, round and square masks, themed icon) and
   the notification's small icon in the shade, light and dark.
 - Dark theme of every page; fonts and the focus ring on a keyboard.
+- The pixel look of every new page against the design's screens (home,
+  review, sending, arrival, question, text, Settings), on every device;
+  for the received-text page,
+  `designs/mobile/screens/android-received-text.png`.
 - The names on the new pages in the longest words: Russian and Serbian at
   text x2 on a real screen.
 
 **Not seen, in the iOS simulator or on the iPad**
+- The question page (Ask me first), and the pixel look of every new page
+  against the design's iPhone and iPad screens.
 - The iPhone's file sources and preparing page; the composer; Settings; the
   wide transfer page on an iPad (`ipad-transfer-wide`).
 - The home screen icon of the iPhone and iPad app: no transparency,
@@ -90,6 +96,16 @@ widget tests. The pictures to take in that pass:
   received text on a real Mac with the real font; hover and focus on the
   new select box; Dock icon and menu bar symbol (never pictured).
 - The computer's **Send file** and **Send text** at 420 x 540 in Russian.
+- The computer's home, the compact home and Settings, compared with
+  `designs/desktop/screens/mac-home.png`, `mac-compact.png` and
+  `mac-settings.png`.
+- The 150 ms fade between pages; the focus ring on `TxButton`, which only
+  the keyboard shows; how a screen reader reads the minus on a file row.
+- Escape on a real window, on the review page and on the sending page; a
+  screen reader reading the meter's label and value.
+- `Panel` keeps its buttons outside the scroll view, which changes the
+  name, update and code boxes too: nobody has seen this on a real
+  computer.
 
 **Not seen, on the Windows laptop (with the owner's go)**
 - The C++ of `app/windows/runner/main.cpp` has **not been compiled**: no
@@ -104,6 +120,14 @@ widget tests. The pictures to take in that pass:
   layout; Close still minimizes; a second start brings the window forward;
   **Quit File Syncer** ends the app.
 - Escape on Settings, and focus returning to the **Settings** button.
+- The same checks as on the Mac for the computer's pages: the 150 ms
+  fade, the `TxButton` focus ring, the minus on a file row and the
+  meter read by a screen reader, Escape on the review and sending pages,
+  and the name, update and code boxes with `Panel`'s buttons outside the
+  scroll view.
+- The pixel look of home, the compact home and Settings against
+  `designs/desktop/screens/windows-home.png` and the other Windows
+  screens.
 - The **Quit** card in General on real Windows; real fonts, hover and
   focus; the question as a page and a received text as a box in the
   window (the window coming forward); the taskbar and Explorer icons at 16
@@ -122,12 +146,12 @@ widget tests. The pictures to take in that pass:
   files with small resampling differences (same drawing, crisper small
   sizes). The committed icons stay until the owner has seen both side by
   side.
-- **Minor, from reviews:** the
-  words "Update File Syncer?" still end in a question mark (the design has
-  none); `Shell.swift` is 1149 lines in one file (a split needs project
-  file edits); a computer window under 490 high scrolls the whole page; at
-  text x2 the compact home scrolls and the Activity heading falls below the
-  fold; the first-start page took the new home heading's style, unchecked.
+- **Minor, from reviews:** the words "Update File Syncer?" still end in
+  a question mark (the design has none); `Shell.swift` is 1149 lines in
+  one file (a split needs project file edits); a computer window under
+  490 high scrolls the whole page; at text x2 the compact home scrolls
+  and the Activity heading falls below the fold; the first-start page
+  took the new home heading's style, unchecked.
 - **Encryption branch:** its new arrival paths must end every arrival through
   `_endArrival`, and its test fixes for "a text can be stopped too" and "a
   second send while one runs goes after it" must survive the merge.
