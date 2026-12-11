@@ -340,7 +340,9 @@ this page disagree, this page is newer.
     question names each file, and the popup with the bars opens after
     **Save**. The asking is what the owner's devices do every day and
     can be checked on real devices only. The Mac's own question window
-    (Swift) still says only how many and how big.
+    (Swift) still says only how many and how big. *(Changed on
+    2026-12-11: the Mac's question lists the files and the folder; see
+    "Approved transfer design, as built" below.)*
   - **The buttons of the question keep their words, Decline and Save.**
     The sketch shown to the owner said "Accept".
   - **One popup of each kind.** A new arrival takes the place of one
@@ -383,7 +385,8 @@ this page disagree, this page is newer.
     send).
   - **A ticked device that is off is waited for, as before** (not: only
     the devices that are there right now).
-  - **The dark card shows all the names, in smaller letters** (not
+  - **The dark card shows all the names, in smaller letters** *(the card
+    is gone since 2026-12-11: the devices are rows with ticks on home)* (not
     "Pixel 8 + 2", not "3 devices"). When they do not fit: as many as
     fit, then "+ N".
   - **One popup for the whole send, and Stop sending stops everything
@@ -396,7 +399,8 @@ this page disagree, this page is newer.
   - **The devices the last search found go first.** A device that
     sleeps and stood first would hold the others back while it is
     looked for.
-  - **Ticks apply with Done.** Leaving the list any other way keeps the
+  - **Ticks apply with Done.** *(Superseded on 2026-12-11: ticks apply at
+    once; there is no Done.)* Leaving the list any other way keeps the
     choice. The price: changing from one device to another is now three
     taps (untick, tick, Done) where it was one.
   - **Who unticks every device is left with none.** The app chooses a
@@ -492,7 +496,9 @@ this page disagree, this page is newer.
   - **The device list fills as devices answer,** with the searching row
     under it. The prototype shows only the spinner until the search ends.
   - **No status for a decline or a saved text on the receiving Mac.** The
-    prototype shows one; the status keeps to sends and arrivals.
+    prototype shows one; the status keeps to sends and arrivals. *(For a
+    saved or copied text this was reversed on 2026-12-11: home says it in
+    one line.)*
   - **The phone keeps the hint "notifications are off"** in its settings,
     which the prototype does not draw.
   - **A device is shown by the app's own mark, not by a picture of a phone
@@ -528,7 +534,9 @@ this page disagree, this page is newer.
   colour. A send counts as "done" only when everything arrived.
 - **Builder's call: with no device chosen the two actions are off** and the
   status says "Choose a device to start sending." While a send runs, the
-  actions and the destination are off.
+  actions and the destination are off. *(The last sentence is superseded
+  since 2026-12-11: only the two actions are off while a send is in front;
+  the ticks stay usable.)*
 - **Builder's call: the code a new device made for itself counts once its
   big-digits screen was left with Continue (Done on the Mac).** Before, it
   counted at the tap on "Create a new code". Leaving the app on that screen
@@ -1072,3 +1080,148 @@ compact window or beside them when space allows. On phones, show the file
 progress inside the receiving device’s row. **Hide** keeps the work running
 and Activity reopens it. The [feature checklist](../designs/FEATURES.md)
 links approved behavior to application owners and acceptance checks.
+
+## Approved transfer design, as built · 2026-12-12
+
+The [December 11 handoff](../designs/README.md) was built on the branch
+`transfer-design` in thirteen steps (the colours and icons, the devices on
+home, the computer's home and Settings, the pages of a send, Activity, the
+pages of an arrival, the Mac's panels, the phone's Settings, the computer's
+Settings, the window, the icons and the send buttons). The design is the
+spec; where it and what the app did before disagreed, the design won, and
+the calls below say where, and why. **No device has seen the result yet**:
+`docs/open-items.md`, "The transfer design: nothing seen on a device".
+
+### What the owner decided
+
+- **One release, 2.0.** On 2026-12-11 the owner chose to send to several
+  devices, this design and encryption out together as version 2.0.
+  There is no separate 1.6.0. (Older entries that say 1.6.0 mean this
+  release.) The plan's last step, new screens for the six-digit code, is
+  **not built**: encryption replaces the code, and its screens take this
+  design's look on the encryption branch. Where this branch still shows the
+  code, it is the old look on purpose.
+- **The Mac's question lists the files and the folder** they go to (the
+  first four by name, size and kind, then "and 2 more"), as the design
+  shows. This replaces the 2026-12-03 rule that it says only how many and
+  how big. The owner answered on 2026-12-11: keep it.
+- **The Serbian Quit button says "Izađi iz aplikacije File Syncer"**, to
+  match the tray's "Izađi".
+
+### What this supersedes
+
+- **Ticks apply with Done** and **While a send runs, the actions and the
+  destination are off** (2026-12-10): ticks apply at once and stay usable
+  while a send runs.
+- **No status for a saved text:** a text copied or saved is told in one
+  line (below).
+- **The Mac question says only count and size:** it lists the files.
+- **The dark "Send to" card** and the separate list with **Done**:
+  devices are rows on home, each with its own box.
+- **Popups for sending and receiving:** each is a full page (below).
+
+### Builder's calls
+
+1. **Ticks apply at once and stay usable while a send runs.** A running
+   send keeps the devices it was made with; the next send uses the new
+   ticks. Reason: the design has no Done, and a batch must not change
+   under the hand. **Send file** and **Send text** are off with no device
+   ticked and while a send is in front; they are on while sends only wait,
+   as waiting is not work in front of the user.
+2. **A step is a full page.** On a phone every step is a page; on a
+   computer it fills the window (on a Mac, under the native title bar).
+   This holds for review, sending, receiving, the text composer, the
+   incoming question (phone and Windows), a received text (phone), the
+   update offer (phone), the iPhone's file sources and its preparing page.
+   Boxes stay for the name (computer), the update offer (computer), a
+   received text (Windows) and the code boxes. The Mac keeps its native
+   question and text panels. Reason: the design's screens.
+3. **One route carries a send from review to its end,** so the list turns
+   into the send in place. The 0.6 s `Steady` guard against a tap that
+   lands as the page changes is unchanged. Reason: a second tap at the
+   moment Send turns into progress must not stop the send.
+4. **Sizes and times keep the app's own rules** (one decimal, GB from 1000
+   MB; "about N min left", "less than a minute left"), not the prototype's
+   "42 MB" and "~7s left". Reason: they are the words the owner knows.
+5. **"Not found" still says what to check:** a page or card about a device
+   that was not found carries the VPN or network advice, for one device or
+   several. Reason: it is the one thing that helps a user at that moment.
+6. **Problems stand above the Activity card** and are never hidden by a
+   transfer. On a computer the notifications hint stands there
+   too; a phone shows it in its settings only, as before.
+7. **A text copied or saved is told in one line** ("Text copied", "Text
+   saved to ..."), above the card on a phone and in its place on a
+   computer. It shows only while nothing runs, and only while it is the
+   newest result: a newer send or arrival hides it. This replaces the
+   2026-12-01 call "no status for a saved text". Reason: the user pressed
+   a button and should be told it worked.
+8. **The Mac's question panel lists the files and the destination.** See
+   the owner's answer above.
+9. **An approval wait shows no countdown.** The sender does not know when
+   the question appeared on the other device. Device waits show their time
+   left.
+10. **The wait hint names the device** ("Open File Syncer on iPad.") where
+    the design says "this device". Reason: with several devices it would
+    be ambiguous.
+11. **Two listed devices of one name each show "ID ending XXXX"** (the last
+    four characters of the id, upper-case), so they can be told apart.
+12. **On a wide transfer page the files pane always shows the selected
+    device's files.**
+13. **The computer's bar is a Flutter bar 44 high** with the mark and
+    "File Syncer", on home and Settings only. On a Mac the native title
+    text is hidden and the title bar takes the bar's colour, so both read
+    as one bar. Windows keeps its native title, and its bar holds only
+    **Settings**, on home only.
+14. **Android's notifications stay as they are.** The design's extra
+    **Open** button only repeats the tap on the notification, so it is not
+    added.
+15. **Existing words stay where the meaning is the same** ("Ready to send
+    and receive.", "Choose a device to start sending.", "Searching your
+    Wi-Fi...", "Type or paste text...").
+
+### What a user sees that changed on the way
+
+- **A problem shows above the card** (Task 7), as in call 6.
+- **"No transfers yet"** stands in the computer's Activity when nothing
+  has happened.
+- **A send in front hides the arrival card.** Activity shows one card, in
+  this order: a send on the wire, files arriving, sends that wait, then
+  the newest of the last send, the last line without a send, and the last
+  arrival. A send and an arrival at the same moment: the card is the
+  send's; its **Stop** stops only the send. The arrival's own page, and
+  its Stop, come back when the send ends (`docs/open-items.md`).
+- **The phone's update row** carries the installed version as its label
+  and "Check for updates" as its value, not the older "Update to the
+  latest" with the download sign. The design has no version line there;
+  kept because the owner tests builds by version, and Settings is where a
+  phone shows it.
+- **Quit is no longer the last row.** On Windows it is a card in General
+  and only there: a Mac has none.
+- **The computer's Send file and Send text wrap their words,** with no
+  line limit, so the Russian and Serbian words show whole at any size. The
+  cards grow taller instead. The design draws them so.
+
+### The computer's window (Task 12)
+
+- **No line under the Mac title bar.** The bar and the title bar read as
+  one.
+- **The minimum 420 x 540 is the content size,** not the window's: on a Mac
+  the title bar (about 28 high) comes on top, on Windows the frame.
+  Start is 810 x 620 of content.
+- **Command-comma with Settings already open keeps the section** the user
+  was in.
+- **Nothing opens before the code is chosen,** so the first-start page
+  cannot be left by the keyboard.
+- **While a page or box is in front, the menu's Settings... and the
+  shortcut do nothing.** Reason: the page may hold a send or an unsent
+  text, and it keeps the keyboard. (The Mac menu item is not greyed.)
+
+### Smaller calls
+
+- **The icons come from three masters** by one script,
+  `tool/make_icons.sh`. Running it again rewrites the committed icons with
+  small differences from resampling (same drawing, crisper small sizes).
+  The committed icons stay until the owner has seen both side by side.
+- **A hidden arrival cannot be reopened from home while a send is on the
+  wire.** This is the design's own order (call 7 above and the list in "What
+  a user sees"); nothing else was built to get around it.

@@ -53,18 +53,75 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
-| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a last row with **Quit**. |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
-| `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `widgets.dart` | Pieces both use: the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the list with its heading, count and refresh), `RecipientRow` (a row with its own box), `SendActions` (**Send file** and **Send text**). |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the top of a phone page. (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
+| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `activity.dart` | What the home shows about transfers: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |
 | `vpn.dart` | Notices a VPN by its network interface name. |
 | `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
+
+### The design as built: pages, home and the window
+
+- **`pageRoute` and `panelRoute`** (`sheets.dart`). `pageRoute` is a page
+  that fills the screen: it comes in as the system's pages do on a phone,
+  and fades in over 150 ms in a computer's window. `panelRoute` is a box:
+  a sheet from the bottom on a phone, a box in the middle on a computer.
+  Every step of a transfer uses `pageRoute` (review, sending, receiving,
+  the composer, the question and a received text on a phone, the update
+  offer on a phone, the iPhone's sources and preparing). `panelRoute`
+  stays for the name and the update offer on a computer, a received text
+  on Windows and the code boxes. `PopupHost` (`popups.dart`) opens and
+  removes the routes of a send, an arrival and an update as the
+  controllers say.
+- **Home's rows** (`recipients.dart`, `SendController.recipients`).
+  - A row is a device found now or a ticked device that is not around
+    ("Not found in last search", still tickable so it can be unticked).
+  - The order is kept in memory: a device found later goes to the end,
+    and a ticked device reinstalled under the same name and a new id
+    takes its old place and its tick (one row, not two).
+  - Two rows of one name each add "ID ending XXXX".
+  - A tick calls `toggle`, which saves at once. A running send keeps the
+    devices it was made with.
+  - **Send file** and **Send text** are off with no device ticked and
+    while `send.running`.
+  - On a computer the width of the window, not of the list, decides:
+    two columns from 680, roomier rows and cards from 955, compact
+    (rows 49 and actions 48 high) under 680, and the arrows of the action
+    cards go at 410 or less (never at the 420 minimum).
+  - The actions' room is measured from the words as drawn
+    (`desktopActionsHeight`), and the device list keeps its heading, two
+    whole rows and its footer in the smallest window; the page scrolls
+    instead.
+- **`activityOf`** (`activity.dart`) picks one card, in this order: the
+  send on the wire; files arriving; the sends that wait; then the newest
+  of the last send, the last line that has no send behind it and the last
+  arrival; nothing. A problem and the computer's notifications hint are
+  not part of it: they stand above. What was done with a text is a
+  receipt line (`receiptOf`), not a card. A hidden arrival page can be
+  reopened from the card only while no send is on the wire.
+- **The window** (`window.dart`). Content size 810 x 620 at start, 420 x
+  540 at the least; the native side adds the Mac's title bar or Windows'
+  frame. The Flutter bar (`DeskBar`, 44 high) is on home and Settings
+  only; on a Mac the title bar takes its colour and shows no title.
+  Settings from the keyboard or the Mac menu does nothing while a page or
+  box is in front, or before the code is chosen, and keeps the section
+  when Settings is already open.
+- **Channel `screensync/shell`, as the design's work changed it** (Mac):
+  - `openSettings`, from Swift to Dart, when the app menu's
+    **Settings...** or the key is used.
+  - `ask`, from Dart to Swift, now carries the files and the folder:
+    `title`, `meta`, `fromTitle`, `from`, `filesTitle`, `files` (up to
+    four, each with `name`, `size` and `kind`), `more`, `saveToTitle`,
+    `folder`, `save`, `decline`.
+- **Icons** are made from three masters in `designs/redesign/assets/` by
+  `tool/make_icons.sh`.
 
 ### Native code
 
@@ -554,6 +611,8 @@ for each device, so every published version receives it.
   afterwards.
 
 ### The popups
+
+*Since 2026-12-12 what this section calls a popup is a full page (see "The design as built" above); the controllers' side below is unchanged.*
 
 The popup of a send and the popup of an arrival are drawn from the two
 controllers and keep nothing themselves (`popups.dart`).

@@ -1,5 +1,84 @@
 # Pictures of the apps as they are
 
+**Out of date since 2026-12-12.** The pictures below show the app before
+the approved transfer design (`docs/decisions.md`, "Approved transfer
+design, as built"). They still show the old interface:
+
+- every phone picture, `phone-00` to `phone-38`: the dark "Send to" card
+  and its list with **Done**, the popups for sending and receiving, the
+  old status line, the single settings list, the update row "Update to
+  the latest";
+- every Mac picture, `mac-00` to `mac-34`: the window with its **Send
+  to** list and the settings on the same page, the boxes for sending and
+  receiving, the status at the foot of the window, the question panel that
+  says only the count and size;
+- the pictures of the first start and of the code (`phone-00` to
+  `phone-04`, `mac-00` to `mac-03`) stay right until encryption replaces
+  the code.
+
+The Windows window and the iPhone and iPad app are not pictured. New
+pictures are to be taken once, on the combined 2.0 build, after the
+encryption screens (`docs/open-items.md`, "The transfer design: built,
+nothing seen on a device"). Until then these stay as the record of 1.5.9.
+
+## Pictures to take
+
+Name each picture after its design screen, in `designs/mobile/screens/`
+and `designs/desktop/screens/` (the same names, with `.png`), and take it
+in the sample state the design shows. Sample names only ("MacBook Pro",
+"Pixel 8", "iPad", "Windows laptop"), the sample code `483 920`. Recipes:
+`docs/lessons.md`, "Take pictures for `designs/`". Pictures go into
+`mobile/` and `desktop/` here, and replace the old ones.
+
+**Phone, in the emulator `fs_redesign`**
+- `android-home`: three devices found, two ticked, Activity quiet.
+- `android-home-empty`: nothing found, nothing ticked.
+- `android-recipients`: the list with ticks and **Select all**.
+- `android-recipient-missing`: a ticked device that is not found.
+- `android-no-results`: the search ended with nothing found.
+- `android-searching`: the search still running, rows filling in.
+- `android-review`: three files, two devices, before **Send**.
+- `android-compose`: the text page with some text typed.
+- `android-sending`: three files to two devices, one under way.
+- `android-sending-one`: one device, a bar and the time left.
+- `android-waiting-device`: a device that is off, with its time left.
+- `android-waiting-approval`: a device that asks first, no countdown.
+- `android-hidden-wait`: the send hidden, the card on home.
+- `android-completed`: all sent.
+- `android-mixed-result`: one device missed some.
+- `android-incoming-offer`: the question of **Ask me first**, three files.
+- `android-receiving`: files arriving.
+- `android-received`: saved.
+- `android-received-text`: a text with **Copy**, **Save as file**, **Close**.
+- `android-settings`, `android-name`, `android-language`: Settings, its
+  name page and its language page.
+
+**iPhone and iPad, in the simulator**
+- `iphone-source`: the page that asks **Photos and videos** or **Files**.
+- `iphone-preparing`: files being made ready.
+- `ipad-transfer-wide`: a send on the iPad, two panes.
+
+**Mac, in a throwaway copy**
+- `mac-home`: devices ticked, Activity beside them.
+- `mac-compact`: the window at 420 x 540.
+- `mac-home-active`: a send under way on home.
+- `mac-home-waiting`: a waiting send on home.
+- `mac-review`, `mac-compose`, `mac-sending`, `mac-mixed-result`.
+- `mac-settings`, `mac-settings-receiving`, `mac-settings-general`:
+  the three sections.
+- `mac-name`: the name box.
+- `mac-incoming-offer`: the native question with files and folder.
+- `mac-received-text`: the native text panel.
+- `mac-update`: the update offer.
+
+**Windows, on the laptop**
+- `windows-home`, `windows-settings-general`, `windows-incoming-offer`,
+  `windows-received-text`, `windows-quit` (the Quit card in General).
+
+Take light first; take dark and Russian too where a state is likely to
+break (the longest words). Pictures only of the app's own window, never of
+the whole screen, the Dock or the menu bar.
+
 Taken on 11 December 2026 from the test version 1.5.9 (build 6), the one
 with sending to several devices, which is to be published as 1.6.0. The
 pictures before these (29 November 2026, the app before the redesign) are

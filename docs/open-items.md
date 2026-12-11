@@ -1,32 +1,143 @@
 # Open items
 
 What is not built, not verified, or known to be imperfect, as of
-2026-12-10. Remove an entry when it is done or checked; add one when you
+2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Approved desktop transfer design awaiting implementation · 2026-12-11
+## The transfer design: built, nothing seen on a device
 
-The [desktop prototype](../designs/desktop/index.html) moves preferences out of
-the send window and places recipient checkboxes directly on home. Its 420 × 540
-compact example is smaller than the native minimum. Flutter changes,
-native window resizing, Mac panel focus and Windows minimize/quit checks remain
-pending. The [guide](../designs/desktop/GUIDE.md) has the platform-specific checks.
+Built on 2026-12-11 and 2026-12-12 on the branch `transfer-design` (not
+pushed, not merged), from the approved [design handoff](../designs/README.md).
+What was built and the builder's calls: `docs/decisions.md`, "Approved
+transfer design, as built". It goes out with sending to several devices
+and encryption as **2.0**, one release, so one pass on the combined build
+(after the encryption screens) is to look at all of it: the Android
+emulator `fs_redesign`, the iOS simulator, a throwaway copy of the Mac app
+(the owner asked first: a copy silences the installed app) and the Windows
+laptop (with the owner's go). Until then everything below was seen only in
+widget tests. The pictures to take in that pass:
+[`designs/screenshots/README.md`](../designs/screenshots/README.md),
+"Pictures to take". The tests are 22, 129 and 1745 (2026-12-12).
 
-## Approved mobile transfer design awaiting implementation · 2026-12-11
+**Not seen, on the Android emulator or any phone**
+- Home with ticks: tick persistence across a force-stop, "Not found in last
+  search", light, dark, Russian; the list at 320 x 568 in Russian at text
+  x1.3 (the card is squeezed to about one row: the page fits, the card
+  scrolls).
+- Review, the composer, the send (three files to two played receivers, a
+  slow wire), Hide then reopen from Activity, stopping one device midway,
+  landscape and the two panes from 600.
+- Activity: the waiting card after Hide, reopening, "Files sent"; TalkBack's
+  order of label and value on the card (Android may speak the value first)
+  and the spoken change of state.
+- The question page ("Ask me first", three files), Save to the arrival
+  page, Hide, reopen, **Stop receiving**, "Receiving stopped"; a played
+  text, **Copy** ("Text copied"), **Save as file** ("Text saved to ...");
+  the notification answering once with the app in the background.
+- Settings: light and dark, renaming with the real keyboard, Russian on the
+  language page and back to English, **Receive when closed** off and on,
+  the Updates rows in a published build, the update page against a real
+  offer; picture comparison with the design's settings, name, language and
+  update screens. The weight 690 is built as 700.
+- The launcher icon (adaptive, round and square masks, themed icon) and
+  the notification's small icon in the shade, light and dark.
+- Dark theme of every page; fonts and the focus ring on a keyboard.
+- The names on the new pages in the longest words: Russian and Serbian at
+  text x2 on a real screen.
 
-The [approved mobile design](../designs/mobile/index.html) covers destination
-selection, batch review, per-recipient progress, waits, stopping and receipt
-on Android, iPhone and iPad. The browser uses sample devices and simulated
-transfers. Flutter integration and native checks are pending. The
-[handoff](../designs/mobile/GUIDE.md) includes checks for a receiver returning
-during a wait, a partially delivered batch, spoken progress and a locked phone.
+**Not seen, in the iOS simulator or on the iPad**
+- The iPhone's file sources and preparing page; the composer; Settings; the
+  wide transfer page on an iPad (`ipad-transfer-wide`).
+- The home screen icon of the iPhone and iPad app: no transparency,
+  corners, 60 and 76 pt.
+- Sending from the simulator (port 8765 belongs to the owner's Mac app).
+
+**Not seen, on a Mac (a throwaway copy, with the owner's go)**
+- The window's bounds: 810 wide and 620 plus the title bar (about 28)
+  high; shrunk by a script to 300 x 300 it stops at 420 x (540 + the title
+  bar). If macOS asks for permission for the script, it is not granted.
+- Pictures of the window, light and dark: no title text; the title bar in
+  the bar's colour (FFFFFF / 252630) with no line under it; the traffic
+  lights readable; on the transfer pages, which have no Flutter bar, how
+  the title bar stands over the page's paper (F7F7F5 / 191A21); switching
+  light and dark while the app runs; the title bar under macOS 26's look.
+- ⌘, and the app menu's **Settings...**: enabled, opens Settings, words in
+  the app's language without a restart; ⌘, with a text field focused (the
+  composer); with the composer open and text typed, both do nothing and the
+  text keeps the keyboard, once closed both open Settings; the same with
+  the send page in front.
+- The question panel: offered Itinerary.pdf, Coast.jpg and Harbour walk.mp4,
+  pictured light and dark and compared with the design (the real panel is
+  taller: it shows the folder); six files show four rows and "and 2 more";
+  the app's own icon in the bar; the front app is unchanged before and
+  after (`lsappinfo`), and typing in another app is not disturbed.
+- The text panel, light and dark.
+- Clicks no script may make: **Save** and **Decline** reach the controller;
+  **Copy**, **Save as file** and **Close** (the first two set the receipt,
+  Close clears it).
+- Hover and press looks, the Close link's underline, dragging the panel by
+  its bar, selecting part of a text and ⌘C after a click, scrolling a tall
+  question with the trackpad (overlay scroller; with "Show scroll bars:
+  Always"; maybe `sheet.autoresizingMask = [.width]`), VoiceOver's order,
+  changing Appearance with a panel open.
+- Two displays: one screen must decide the question panel's size and
+  place (`NSScreen.main` against the centring and clamping in Swift);
+  fix there with one screen's `visibleFrame`, centring explicitly.
+- Long Russian and Serbian words and a 30-character name in the real
+  panel, seen only in an off-screen render; Serbian pictured from the real
+  Dart strings.
+- Home, Settings (three sections), the name box, the update offer, a
+  received text on a real Mac with the real font; hover and focus on the
+  new select box; Dock icon and menu bar symbol (never pictured).
+- The computer's **Send file** and **Send text** at 420 x 540 in Russian.
+
+**Not seen, on the Windows laptop (with the owner's go)**
+- The C++ of `app/windows/runner/main.cpp` has **not been compiled**: no
+  Windows build exists on the build Mac. Compile and fix there.
+- It opens at 810 x 620 of content at 100 % and 150 % scaling. **Known
+  fault:** at 150 % on a 1920 x 1080 screen the window ends about 11 to
+  19 px under the taskbar. It should fit the work area (`GetMonitorInfo`,
+  `rcWork`); fix it where C++ compiles.
+- The content cannot shrink below 420 x 540 (drag a corner, also at 150 %);
+  maximize centres home at most 1300 wide; the Flutter bar stands under the
+  native title; **Ctrl+,** opens Settings, also with the Russian keyboard
+  layout; Close still minimizes; a second start brings the window forward;
+  **Quit File Syncer** ends the app.
+- Escape on Settings, and focus returning to the **Settings** button.
+- The **Quit** card in General on real Windows; real fonts, hover and
+  focus; the question as a page and a received text as a box in the
+  window (the window coming forward); the taskbar and Explorer icons at 16
+  to 48.
+
+**Known, to fix**
+- **A hidden arrival cannot be reopened from home while a send is on the
+  wire.** The card is the send's until it ends (the design's own order).
+  Until then the user cannot stop that arrival.
+- **Russian at text x2:** "Отправить" breaks inside the word on the
+  computer's send cards. The design wraps the same way.
+- **Not built:** the Android notification's **Open** button (the design
+  draws it; it repeats the tap, builder's call 14) and a countdown on an
+  approval wait (builder's call 9).
+- **Icons:** running `tool/make_icons.sh` again rewrites the committed icon
+  files with small resampling differences (same drawing, crisper small
+  sizes). The committed icons stay until the owner has seen both side by
+  side.
+- **Minor, from reviews:** the
+  words "Update File Syncer?" still end in a question mark (the design has
+  none); `Shell.swift` is 1149 lines in one file (a split needs project
+  file edits); a computer window under 490 high scrolls the whole page; at
+  text x2 the compact home scrolls and the Activity heading falls below the
+  fold; the first-start page took the new home heading's style, unchecked.
+- **Encryption branch:** its new arrival paths must end every arrival through
+  `_endArrival`, and its test fixes for "a text can be stopped too" and "a
+  second send while one runs goes after it" must survive the merge.
 
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
 merged), which also holds the two changes that wait for the same
 version: the link "Update to the latest" (below, "Known imperfections")
-and the made-up sample name in the tests. Meant to go out as 1.6.0. The
+and the made-up sample name in the tests. Meant to go out as 1.6.0; the owner decided on 2026-12-11 that it goes out as 2.0, with the transfer design and encryption. The
 version in `app/pubspec.yaml` is still 1.5.0+6, and `tool/whats_new.json`
 has no lines for 1.6.0 yet: the owner sees those before they are
 published. What it is: `docs/decisions.md`, "Sending and receiving"

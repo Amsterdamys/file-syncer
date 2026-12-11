@@ -322,52 +322,65 @@ People who want to send to each other use the same code.
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
   the Mac, behind the gear on the phone.
-- **Send to.** The list shows the devices found on the network right now,
-  each with a tick box. Tick one or several (**Select all** ticks every
-  one that is listed) and tap **Done**; leaving the list any other way
-  changes nothing. Your choice is remembered. A ticked device that is not
-  around right now stays in the list, marked "not found", so that you can
-  untick it. Before your first choice, when exactly one device is around,
-  that one is picked for you. A device whose app was installed again is
-  a new device to the others; when it is found under the same name as a
-  ticked device that is not, it takes that one's place and tick by
-  itself. (So give your devices different names.)
-- **Several devices.** (From version 1.6.0.) With several devices ticked,
+- **Send to.** Home lists the devices found on the network right now,
+  each with its own box. Tick one or several (**Select all** ticks every
+  one that is listed); the tick counts at once, there is nothing to
+  confirm. Your choice is remembered. A ticked device that is not around
+  right now stays in the list, marked "Not found in last search", so that
+  you can untick it. Before your first choice, when exactly one device is
+  around, that one is picked for you. Two devices with the same name each
+  show "ID ending" and four characters, to tell them apart. A device
+  whose app was installed again is a new device to the others; when it is
+  found under the same name as a ticked device that is not, it takes that
+  one's place and tick by itself. (So give your devices different names.)
+  **Send file** and **Send text** are off until a device is ticked, and
+  while a send is on its way; ticks can be changed meanwhile, and count
+  for the next send. What is already on its way keeps its devices.
+- **Several devices.** (New in 2.0.) With several devices ticked,
   **Send file** and **Send text** send to each of them, one device after
   another; the devices that are around go first. A device that is asleep
   is waited for (see below) while the others get theirs, and what one
   device does (declines, is busy, loses the connection) changes nothing
-  for the others. The popup of such a send has a row for each device
+  for the others. The page of such a send has a row for each device
   with how it stands ("Sent", "Looking for it…", "Waiting for an
   answer…", "Now" with a bar, "Waits its turn", "Waiting · about 9 min
-  left", "Not found"), and under them the files
-  for the device that is being sent to. **Stop sending**, and **Cancel**
-  on the status line, stop everything of that send that is not over;
-  what a device already has stays there. At the end one line says who
-  got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t found." The
-  receiving devices need nothing new: any version receives it.
-- **Send file.** Nothing is sent when you pick files. A popup lists them
-  with their sizes: the cross beside a file takes it out, **Cancel**
-  drops the list, **Send** sends it. The same popup then shows the send:
-  a bar under each file that is on its way, with its percentage, how
-  much of it is through and the time left ("55% · 2.1 MB of 3.8 MB ·
-  about 1 min left"), a check when a file has arrived. Up to
-  three files travel at the same time. **Close** only puts the popup
-  away, the send goes on; a tap on the status line brings it back.
-  **Stop sending** stops the send. When every file has arrived the popup
-  closes by itself; when something did not go it stays and says what.
+  left", "Not found"), and under them the files for the device that is
+  being sent to. **Stop sending** stops everything of that send that is
+  not over; what a device already has stays there. At the end one line
+  says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
+  found." The receiving devices need nothing new: any version receives it.
+- **Send file.** Nothing is sent when you pick files. A page, "Review
+  files", lists them with their sizes and the devices they go to: the
+  minus beside a file takes it out, **Cancel** drops the list, **Send**
+  sends it. The same page then shows the send: each device with a bar
+  for its files, the percentage, how much is through and the time left
+  ("55% · 2.1 MB of 3.8 MB · about 1 min left"), a check when a file has
+  arrived. Up to three files travel at the same time. **Hide** only puts
+  the page away, the send goes on; **Activity** on home brings it back.
+  **Stop sending** stops the send. On a computer the page fills the
+  window. Escape closes the review.
+- **Send text.** A page with a field, ready for typing as soon as it
+  opens; **Cancel** (or Escape) keeps what you typed.
 - **Receiving.** Files are saved under their own names; a file that is
   already there is never replaced, the new one becomes `name (2).ext`.
-  When the first file starts to arrive, a popup opens on the receiving
-  device with the same list and a bar under each file, **Stop** and
-  **Close** (the app must be on the screen to see it: a Mac's window
-  may be closed, a phone may be in a pocket, and the files arrive all
-  the same). All saved: it closes by itself. Stopped, or a file lost:
-  it stays and says how many were saved.
-- **Big files.** While files travel, the status line of both devices
+  When the first file starts to arrive, a page opens on the receiving
+  device with who sends, the files and a bar under each, **Stop
+  receiving** and **Hide** (the app must be on the screen to see it: a
+  Mac's window may be closed, a phone may be in a pocket, and the files
+  arrive all the same). When all is saved, **Close** and where the files
+  are. Stopped, or a file lost: it stays and says how many were saved.
+  While a send of your own is on the wire, the Activity card is the
+  send's, and an arrival you hid cannot be opened from home until that
+  send ends.
+- **Activity.** Home says what runs: a send, an arrival, what waits, or
+  how the last one ended; tap the card to open its page, **Stop** on it
+  stops that one. Under it, or in its column on a computer, stands a
+  problem of the device (in red, never hidden by a transfer). A computer
+  with nothing yet says "No transfers yet".
+- **Big files.** While files travel, Activity on both devices
   shows a bar for all of them together, how much is through ("4.2 GB of
   10.0 GB"), the speed and the time left.
-  **Cancel** stops the transfer on either device: the file that was not
+  **Stop** stops the transfer on either device: the file that was not
   finished is removed from the receiving device, files that arrived whole
   stay. A transfer that broke off starts that file again from the
   beginning. The Mac and the phone stay awake while files travel; closing
@@ -378,14 +391,14 @@ People who want to send to each other use the same code.
   and what waited goes by itself. Meanwhile you can send more: to the
   same device (it goes after what already waits for it, and all of it
   then waits 10 minutes from that moment) or to another one (it goes at
-  once). **Cancel** beside the waiting line gives up everything that
+  once). The card's **Stop all waiting sends** gives up everything that
   waits. If something else fails in the meantime, its line stands in red
   under the waiting. While anything waits, the sending device is kept
   awake as during a transfer: a Mac does not sleep by itself, a phone or
   tablet keeps its screen on while File Syncer is on it. The waiting ends
   when you quit File Syncer on the device that sends. A transfer that
-  broke off in the middle is not sent again by itself. The popup of a send
-  that waits says so too; put away with **Close**, it opens again by
+  broke off in the middle is not sent again by itself. The page of a send
+  that waits says so too; put away with **Hide**, it opens again by
   itself the moment the device answers.
 - **A computer on a cable.** The devices need not all be on Wi-Fi: one
   can be on the router by cable. Some routers keep a device on a cable
@@ -398,16 +411,20 @@ People who want to send to each other use the same code.
   way: see the Windows steps under [Install](#install).
 - **A device that still has version 1.0.0** has neither the list nor the
   waiting: it sends what you pick at once, one file at a time, shows no
-  popup, and says "X wasn't found" after about ten seconds. It sends to
+  page, and says "X wasn't found" after about ten seconds. It sends to
   and receives from a newer device as before; between the two, files go
   one at a time. Update it to get the rest.
 - **Ask me first.** With this on, a device asks before it saves files,
-  and names each file with its size (a Mac's question says only how
-  many and how big). After **Save** the popup with the bars opens. A
-  text is never asked about, because it is only shown.
-- **A received text** is not saved and not copied by itself. The window
-  offers **Copy**, **Save as file** (into the receiving folder) and
-  **Close**. Texts can be up to 1 MB.
+  and names each file with its size and the folder it goes to (on a
+  phone and on Windows the question is a page, on a Mac a panel that
+  lists the first four files and "and 2 more"). After **Save** the page
+  with the bars opens. A text is never asked about, because it is only
+  shown.
+- **A received text** is not saved and not copied by itself. It shows
+  who sent it, with **Copy**, **Save as file** (into the receiving
+  folder) and **Close**. Copy or Save as file leaves one quiet line on
+  home, "Text copied" or "Text saved to …", until something newer
+  happens. Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Send text** box the
   next time you open it. While a text waits for its device the box is
   empty, for the next one. A text sent to several devices is back in the
@@ -419,13 +436,18 @@ People who want to send to each other use the same code.
 
 ## Mac
 
-- **The window:** where to send, **Send file**, **Send text**, then three
-  groups. **This Mac**: its name and your code. **Receiving**: the folder
-  for received files, **Save automatically** or **Ask me first**, and what
-  happens after files are saved: **Just notify me** or **Show in Finder**.
-  **General**: **Start at login**, the language, the app's version with
-  **Check for updates**, and **Check for updates automatically**. The
-  line at the bottom says how things stand.
+- **The window:** home is for sending: the devices with a box each,
+  **Send file**, **Send text** and **Activity** (beside them in a wide
+  window, under them in a narrow one). **Settings** (the button in the
+  bar, or ⌘, ) has its own page with three sections. **This Mac**: its
+  name. **Receiving**: the folder for received files, **Save
+  automatically** or **Ask me first**, and what happens after files are
+  saved: **Just notify me** or **Show in Finder**. **General**: **Start
+  at login**, the language, the app's version with **Check for updates**,
+  and **Check for updates automatically**. The window opens at 810 × 620
+  and can be made as small as 420 × 540; the title bar has the colour of
+  the app's bar. ⌘, does nothing while a page or box (a send, the text
+  box) is open, so that it keeps the keyboard.
 - **In the background:** closing the window keeps the app running behind
   its menu bar icon. Open it again from the menu bar icon, Spotlight or
   `/Applications`. **Start at login** is a switch in the window.
@@ -445,9 +467,10 @@ People who want to send to each other use the same code.
 
 - **The window** is the Mac's, with **This PC** and **Show in Explorer**.
   The question about incoming files and a received text appear inside
-  the window. There are no Windows notifications and no tray icon.
+  the window: the question as a page, the text in a box. There are no Windows notifications and no tray icon.
 - **In the background:** closing the window minimises it to the taskbar
-  and the app keeps running. **Quit** is the last row of the window.
+  and the app keeps running. **Quit** is a card in **General** of the Settings page.
+  Ctrl+, opens Settings.
   Starting File Syncer a second time brings the running window back.
 - **Received files** go to the folder shown in the window; at first that
   is `Downloads\File Syncer`. A name that Windows cannot store is
@@ -475,10 +498,12 @@ People who want to send to each other use the same code.
   Android's folder chooser: pick any folder of the phone's own storage or
   of its memory card (Android itself does not let an app take the top of
   the storage or `Download` as a whole; a folder inside them is fine).
-- **Settings** (the gear): this device's name, your code, **Save
-  automatically** or **Ask me first**, **Save files to**, **Receive when
-  closed**, the language, and **Updates**: the app's version (tap it to
-  update to the latest) and **Check for updates automatically**.
+- **Settings** (the gear): sections of rows. This device's name (its own
+  page), your code, **Save automatically** or **Ask me first**, **Save
+  files to**, **Receive when closed**, the language (its own page; a tap
+  applies it and returns), and **Updates**: the app's version with
+  **Check for updates** (tap it to look for a newer one) and **Check for
+  updates automatically**. On a tablet the pages are no wider than 720.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,
@@ -528,6 +553,11 @@ receives.
 - **No notifications**: off the screen the app does not run.
 
 ## What the status line means
+
+The lines below are what **Activity** on home says (the card, and the
+line above it for a problem); a phone shows them at the foot of home, a
+computer in its Activity column. Where a line says "popup", it is a page
+since version 2.0.
 
 `X` stands for the name of the device you send to. The lines are given here
 in English. The sign beside the line says what kind of news it is: a check
