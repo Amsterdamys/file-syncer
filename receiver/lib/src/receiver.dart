@@ -240,6 +240,8 @@ class _Tally {
   int _unauthorized = 0;
   int _notFound = 0;
   int _cut = 0;
+  int _joinRefused = 0;
+  bool _closed = false;
 
   void turnedAway(TurnedAway why) => _count(() {
     switch (why) {
@@ -259,7 +261,14 @@ class _Tally {
   /// An answer that was not out by its deadline: its connection was closed.
   void cut() => _count(() => _cut++);
 
+  /// A request to add a device that was refused, which anyone may send
+  /// while adding is open.
+  void joinRefused() => _count(() => _joinRefused++);
+
   void _count(void Function() add) {
+    // What ends after the receiver's close, such as an answer still on its
+    // way then, is not counted: nothing is written after the close.
+    if (_closed) return;
     add();
     _timer ??= Timer(every, write);
   }
@@ -268,15 +277,29 @@ class _Tally {
   void write() {
     _timer?.cancel();
     _timer = null;
-    if (_atTheCap + _handshakes + _unauthorized + _notFound + _cut == 0) {
+    if (_atTheCap +
+            _handshakes +
+            _unauthorized +
+            _notFound +
+            _cut +
+            _joinRefused ==
+        0) {
       return;
     }
     _log(
       'turned away: $_atTheCap at the cap, $_handshakes handshakes given up, '
       '$_unauthorized without the key (401), '
-      '$_notFound for no such place (404), $_cut answers cut off',
+      '$_notFound for no such place (404), $_cut answers cut off, '
+      '$_joinRefused refused while adding a device',
     );
     _atTheCap = _handshakes = _unauthorized = _notFound = _cut = 0;
+    _joinRefused = 0;
+  }
+
+  /// Writes what was counted, and counts nothing more.
+  void close() {
+    write();
+    _closed = true;
   }
 }
 
@@ -522,7 +545,7 @@ class Receiver {
     _end(_open);
     await _listener.close();
     await _server.close(force: true);
-    _tally.write();
+    _tally.close();
     await _events.close();
   }
 
@@ -630,7 +653,16 @@ class Receiver {
         (segments[1] == kJoinStartSegment ||
             segments[1] == kJoinFinishSegment)) {
       // Also answered before the bearer: the new device has no key yet.
-      return _joinRoute(request, segments[1], reject);
+      // So what it refuses, anyone may make it refuse, and it is only
+      // counted.
+      return _joinRoute(request, segments[1], (status, reason) async {
+        if (status == 404) {
+          _tally.notFound();
+        } else {
+          _tally.joinRefused();
+        }
+        await _reply(request, status, reason);
+      });
     }
     final Future<void> Function() route;
     if (method == 'PUT' &&
@@ -674,8 +706,8 @@ class Receiver {
   }
 
   /// `POST /join/start` and `POST /join/finish`: the new device and the
-  /// open adding of this one. Nothing about a request is logged but its
-  /// status: the proofs and the digits stay out of every line.
+  /// open adding of this one. What is refused here is only counted: the
+  /// proofs and the digits stay out of every line.
   Future<void> _joinRoute(
     HttpRequest request,
     String step,

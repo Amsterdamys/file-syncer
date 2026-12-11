@@ -45,8 +45,12 @@ Uint8List pattern(int length) {
   return bytes;
 }
 
-/// A peer that finishes TLS and then never reads a byte.
-Future<RawSecureSocket> nonReader(int port) async {
+/// A peer that finishes TLS, sends [sends] as fast as it is taken, and
+/// never reads a byte.
+Future<RawSecureSocket> nonReader(
+  int port, {
+  List<int> sends = const [],
+}) async {
   final tcp = await RawSocket.connect(InternetAddress.loopbackIPv4, port);
   final tls = await RawSecureSocket.secure(
     tcp,
@@ -54,7 +58,22 @@ Future<RawSecureSocket> nonReader(int port) async {
     onBadCertificate: (_) => true,
   );
   tls.readEventsEnabled = false;
-  tls.listen((_) {}, onError: (Object _) {});
+  var at = 0;
+  void push() {
+    while (at < sends.length) {
+      final written = tls.write(sends, at);
+      if (written == 0) {
+        tls.writeEventsEnabled = true;
+        return;
+      }
+      at += written;
+    }
+  }
+
+  tls.listen((event) {
+    if (event == RawSocketEvent.write) push();
+  }, onError: (Object _) {});
+  push();
   return tls;
 }
 
@@ -210,6 +229,8 @@ void main() {
         () => listener.connections == 0,
         timeout: const Duration(seconds: 1),
       );
+      // Its TLS socket reached its own end too, by itself.
+      expect(tlsEnded(socket), isTrue);
       client.destroy();
     });
 
@@ -264,6 +285,150 @@ void main() {
       );
       await finished.future;
       expect(errors, isEmpty);
+    });
+  });
+
+  group('the TLS socket under a connection reaches its own end, which frees '
+      'its TLS, whatever it still holds', () {
+    const linger = Duration(milliseconds: 600);
+
+    /// Runs [body] guarded, so that an error the close may leave unhandled
+    /// fails the test.
+    Future<void> guarded(Future<void> Function() body) async {
+      final errors = <Object>[];
+      final finished = Completer<void>();
+      runZonedGuarded(
+        () => body().then(finished.complete, onError: finished.completeError),
+        (error, stack) {
+          errors.add(error);
+          if (!finished.isCompleted) finished.completeError(error, stack);
+        },
+      );
+      await finished.future;
+      // Time for an error of the close to come out, if one would.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(errors, isEmpty);
+    }
+
+    /// Reads the first piece of what [socket] gets, and then no more, as
+    /// an HTTP server does while it answers a request: what follows stays
+    /// unread.
+    void readOnePiece(Stream<Uint8List> socket) {
+      late final StreamSubscription<Uint8List> reading;
+      reading = socket.listen((_) => reading.pause(), onError: (Object _) {});
+    }
+
+    test('closed on a peer that never reads, with what that peer sent '
+        'unread: within 1 s of the linger\'s end, on a connection this '
+        'device took', () async {
+      await listener.close();
+      listener = await TlsListener.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        identity.serverContext(),
+        closeLinger: linger,
+      );
+      held = [];
+      listener.listen((socket) {
+        held.add(socket);
+        readOnePiece(socket);
+      });
+      await guarded(() async {
+        // What it sends in one go, as requests one after the other.
+        final peer = await nonReader(listener.port, sends: pattern(1 << 20));
+        addTearDown(peer.close);
+        await eventually(() => held.length == 1);
+        final socket = held.single;
+        socket.add(pattern(8 << 20));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        socket.destroy();
+        await Future<void>.delayed(linger ~/ 2);
+        expect(tlsEnded(socket), isFalse, reason: 'ended before the linger');
+        await eventually(
+          () => tlsEnded(socket),
+          timeout: linger + const Duration(seconds: 1),
+        );
+      });
+    });
+
+    test('closed on a peer that never reads, with what that peer sent '
+        'unread: within 1 s of the linger\'s end, on a connection this '
+        'device opened', () async {
+      final mute = await SecureServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        identity.serverContext(),
+      );
+      final taken = <SecureSocket>[];
+      addTearDown(() async {
+        for (final socket in taken) {
+          socket.destroy();
+        }
+        await mute.close();
+      });
+      // Sends a lot in one go, and then never reads. The close of the other
+      // end, with what this one sent unread, resets this one.
+      mute.listen((socket) {
+        taken.add(socket);
+        socket.listen((_) {}, onError: (Object _) {}).pause();
+        socket.done.ignore();
+        socket.add(pattern(1 << 20));
+      });
+      await guarded(() async {
+        final task = await startTlsConnect(
+          '127.0.0.1',
+          mute.port,
+          context: clientContext(),
+          onBadCertificate: (_) => true,
+          closeLinger: linger,
+        );
+        final socket = await task.socket;
+        readOnePiece(socket);
+        await eventually(() => taken.length == 1);
+        socket.add(pattern(8 << 20));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        socket.destroy();
+        await Future<void>.delayed(linger ~/ 2);
+        expect(tlsEnded(socket), isFalse, reason: 'ended before the linger');
+        await eventually(
+          () => tlsEnded(socket),
+          timeout: linger + const Duration(seconds: 1),
+        );
+      });
+    });
+
+    test('a handshake given up at its deadline, the handshake of a stranger '
+        'who sent the start of one: within 1 s of the deadline', () async {
+      await listener.close();
+      const deadline = Duration(milliseconds: 600);
+      listener = await TlsListener.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        identity.serverContext(),
+        handshakeTimeout: deadline,
+      );
+      listener.listen((_) => fail('no handshake finishes'));
+      await guarded(() async {
+        final tls = openTlsSockets;
+        final stranger = await RawSocket.connect(
+          InternetAddress.loopbackIPv4,
+          listener.port,
+        );
+        addTearDown(stranger.close);
+        stranger.listen((_) {}, onError: (Object _) {});
+        // A record of a first handshake message, cut short.
+        stranger.write([0x16, 0x03, 0x01, 0x02, 0x00, 0x01, 0x00]);
+        await eventually(() => listener.connections == 1);
+        expect(openTlsSockets, tls + 1);
+        await eventually(
+          () => listener.connections == 0,
+          timeout: deadline + const Duration(seconds: 1),
+        );
+        await eventually(
+          () => openTlsSockets <= tls,
+          timeout: const Duration(seconds: 1),
+        );
+      });
     });
   });
 

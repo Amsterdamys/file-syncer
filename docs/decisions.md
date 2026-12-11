@@ -745,37 +745,59 @@ What the design protects against, stated plainly:
   place until its socket is really closed, so the 64 places bound the
   sockets, not only the connections in use: Dart closes a TLS socket only
   once the other side has read what is still to be sent, so a closed
-  connection gets 5 more seconds for that, and then its plain socket is
-  closed anyway (on both sides). The first build freed the place at the
-  close, and a stranger who asked "who is there?" and never read the
-  answers took a receiver from 11 descriptors to 331 in five waves of 64
-  while it counted 64 connections at most; now the same five waves leave
-  it at 75 at most (11 of its own and 64), and back at 11 after them. A
-  stranger's connection thus holds a socket for at most 10 s of handshake,
-  or 10 s for an answer it does not read and 5 s more. One that finished
-  TLS and asks nothing is closed after 20 to 40 s (Dart's server had 2 to
-  4 minutes); the app's clients let an unused connection go after 15 s,
-  before that. The price: a stranger on the same network can fill the 64
-  places by connecting again and again, and while it does, the user's own
-  devices are turned away as well ("not found"). Without the cap the same
-  stranger ran the receiver out of descriptors, which stopped files being
-  saved too. Not built, as a later hardening: a cap per address (it
-  stops only a script from one address, and IPv6 gives a stranger
-  addresses at will) and closing the oldest connection that has made no
-  request with the bearer when the places are full (it would raise the
-  rate an attacker needs about two-hundred-fold, but needs each request
-  tied to its socket on every request's way).
+  connection gets 5 more seconds for that, and then it is ended anyway,
+  its TLS socket and the plain socket under it (on both sides). The
+  first build freed the place at the close, and a stranger who asked "who
+  is there?" and never read the answers took a receiver from 11
+  descriptors to 331 in five waves of 64 while it counted 64 connections
+  at most; now the same five waves leave it at 75 at most (11 of its own
+  and 64), and back at 11 after them. Each stage of a connection has its
+  time: at most 10 s of handshake, 10 s for an answer the other side does
+  not read and 5 s more, and 20 to 40 s for one that finished TLS and asks
+  nothing (Dart's server had 2 to 4 minutes); the app's clients let an
+  unused connection go after 15 s, before that. These times bound a stage,
+  not how long a place is held: a stranger who sends a request within
+  every 20 s, or reads its answers slowly, keeps its place for good. What
+  the cap bounds is how many places, and so how many sockets, there are.
+  The price: a stranger on the same network can fill the 64 places by
+  connecting again and again, and while it does, the user's own devices
+  are turned away as well ("not found"). Without the cap the same stranger
+  ran the receiver out of descriptors, which stopped files being saved
+  too. Not built, as a later hardening: a cap per address (it stops only a
+  script from one address, and IPv6 gives a stranger addresses at will)
+  and closing the oldest connection that has made no request with the
+  bearer when the places are full (it would raise the rate an attacker
+  needs about two-hundred-fold, but needs each request tied to its socket
+  on every request's way).
 - **Builder's call (2026-12-11, with the second reading's fixes): what
   anyone may make a device refuse is counted, not written down line by
-  line.** A request without the bearer (401), one for no such place
-  (404, and a path that cannot be read), a connection turned away at the
-  cap, a handshake given up and an answer cut off at its deadline are
-  counted, and one line of counts is written a minute after the first of
-  them; a quiet minute writes nothing. Before, every 401 and 404 wrote the
-  stranger's path, and a stranger sending a thousand requests in one go
-  wrote a thousand lines, in a log the Mac never rotates. The line holds
-  only numbers, so the owner still sees that something is being turned
-  away, which "not found" alone does not tell.
+  line.** A request without the bearer (401), one for no such place (404,
+  and a path that cannot be read), a connection turned away at the cap, a
+  handshake given up, an answer cut off at its deadline and, while **Add a
+  device** is open, a refused request to add a device (400, 403, 408, 409,
+  410; anyone may send one then) are counted, and one line of counts is
+  written a minute after the first of them; a quiet minute writes nothing,
+  and nothing is written after the receiver is closed. Before, every 401
+  and 404 wrote the stranger's path, and a stranger sending a thousand
+  requests in one go wrote a thousand lines, in a log the Mac never
+  rotates. The line holds only numbers, so the owner still sees that
+  something is being turned away, which "not found" alone does not tell.
+- **Builder's call (2026-12-11, with the second reading's fixes, round
+  2): a connection closed on a stranger who stops reading ends its TLS
+  socket through an error raised on the plain socket under it.** Dart
+  frees what its TLS keeps for a socket, outside Dart's memory, only at
+  that socket's own end, and a TLS socket closed with what the stranger
+  sent still unread in it never reached that end, so every such close
+  kept about 100 KB for good (`docs/lessons.md`). Dart's TLS ends a
+  socket whatever it holds on one input only, an error from the plain
+  socket under it. So both sides hand it a plain socket of this
+  project's own, which passes everything through (`_Plain` in
+  `protocol/lib/tls_socket.dart`), and raise that error at the end of a
+  closed connection's 5 s and when a handshake is given up. Weighed and
+  not taken: keeping the read side open and throwing away what comes,
+  so that the buffers are empty at the close. Dart looks at the buffers
+  as they were at its last pass over them, and against a stranger who
+  keeps sending, whether they were empty then is a race.
 - **Builder's call (2026-12-11, with the second reading's fixes): a file
   of the user's own device that is refused is read to its end first.**
   When the bearer is right and the file is refused (more bytes or files

@@ -609,7 +609,7 @@ Each device counts for itself; no numbers travel.
 | Receiver: an answer, from when it is given | 10 s |
 | Receiver: an asked or declined request nobody checks on | 5 s |
 | Receiver: an accepted request with no traffic | 10 s |
-| Either side: a closed connection whose last bytes the other side does not read | 5 s, then its socket is closed |
+| Either side: a closed connection whose last bytes the other side does not read | 5 s, then it is ended, its TLS and its socket |
 | Device list: one search | 3 s |
 | Device list: asking one address who is there | 2 s, then its connection is closed |
 
@@ -618,16 +618,24 @@ It keeps at most 64 connections open, handshakes included, and closes
 one more as it comes. A connection keeps its place until its socket is
 really closed: Dart closes a TLS socket only once the other side has read
 what is still to be sent, so a closed connection has 5 s for that, and
-then the plain socket under it is closed anyway. So the 64 places bound
-the sockets a receiver holds for connections. Whichever limit a
-connection runs into, it is closed: given up, a connection is closed on
-either side, wherever it is (`protocol/lib/tls_socket.dart`).
+then it is ended anyway: its TLS socket, through an error raised on the
+plain socket under it (Dart frees what its TLS keeps for a socket only
+at that socket's own end, which a socket with unread input in it never
+reaches otherwise: `docs/lessons.md`), and the plain socket itself. So
+the 64 places bound the sockets a receiver holds for connections, and
+the TLS state with them. They bound how many, not for how long: each
+time above bounds one stage of a connection, and a stranger who asks
+again within every 20 s, or reads its answers slowly, keeps its place.
+Whichever limit a connection runs into, it is closed: given up, a
+connection is closed on either side, wherever it is
+(`protocol/lib/tls_socket.dart`).
 
 What anyone may make a receiver refuse is counted, not written down line
 by line: one line of counts (turned away at the cap, handshakes given up,
-401, 404, answers cut off at their deadline) a minute after the first of
-them, and nothing in a quiet minute. The line holds no address, path,
-header or body.
+401, 404, answers cut off at their deadline, requests to add a device
+refused while **Add a device** is open) a minute after the first of them,
+nothing in a quiet minute, and nothing after the receiver is closed. The
+line holds no address, path, header or body.
 
 ## Receiving
 
@@ -664,7 +672,10 @@ header or body.
 - It listens on IPv4 and IPv6 at once, through `TlsListener`
   (`protocol/lib/tls_socket.dart`), which hands the HTTP server only
   connections whose TLS handshake has finished; the app's client
-  connects through `startTlsConnect` in the same file.
+  connects through `startTlsConnect` in the same file. On both sides
+  Dart's TLS runs over a plain socket of that file's own (`_Plain`),
+  which passes everything through and can end the TLS socket over it
+  whatever that still holds.
 
 ## Updates
 

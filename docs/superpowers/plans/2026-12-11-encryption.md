@@ -534,7 +534,14 @@ test('a point not on the curve and the point at infinity are refused', () {
   - adding each one: right digits, a wrong try;
   - a send of a large file both ways, its speed against 1.6.0;
   - a text;
-  - **Start over** on one device and adding again.
+  - **Start over** on one device and adding again;
+  - on Android, an iPhone or iPad and Windows (its sockets run over
+    IOCP), over Wi-Fi from another computer: a few thousand connections
+    that ask "who is there?" again and again and never read, closed by
+    the device at their deadline. Its memory (Android: `dumpsys meminfo`,
+    Windows: the private bytes, iPad: Xcode's memory gauge) stays flat,
+    and its connections and sockets come back down. Seen so far only on
+    the Mac (`docs/open-items.md`, "Connections over TLS").
 
   Write what was seen, and what was not, into `docs/open-items.md`.
 - [ ] **Step 4:** Draft the lines of what is new for 2.0.0 in `tool/whats_new.json` (three languages). They must say that every device needs 2.0.0 and is added again once. Show them to the owner before anything is published.

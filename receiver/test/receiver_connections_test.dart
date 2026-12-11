@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/tls_socket.dart' show openTlsSockets;
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
 
@@ -79,6 +80,7 @@ void main() {
   late Wire wire;
 
   Future<void> start({
+    Duration idleTimeout = idle,
     int maxConnections = 64,
     Duration handshakeTimeout = handshake,
     Duration closeLinger = const Duration(seconds: 5),
@@ -96,7 +98,7 @@ void main() {
       port: 0,
       address: InternetAddress.loopbackIPv4,
       log: logs.add,
-      idleTimeout: idle,
+      idleTimeout: idleTimeout,
       handshakeTimeout: handshakeTimeout,
       maxConnections: maxConnections,
       closeLinger: closeLinger,
@@ -392,6 +394,61 @@ void main() {
       expect(line, contains('1 answers cut off'));
     });
 
+    test('refused requests to add a device, while adding is open: counted in '
+        'it, and none written down one by one', () async {
+      await receiver.close();
+      host = openHost();
+      await start(tallyEvery: every);
+      await Future.wait([
+        // Not a start: a 400 each.
+        pipelined(
+          'POST /join/start HTTP/1.1\r\nhost: x\r\n'
+                  'content-length: 2\r\n\r\n{}' *
+              200,
+          200,
+        ),
+        // Not JSON: a 400 each.
+        pipelined(
+          'POST /join/finish HTTP/1.1\r\nhost: x\r\n'
+                  'content-length: 8\r\n\r\nnot json' *
+              200,
+          200,
+        ),
+      ]);
+      expect(
+        logs.where((line) => !line.startsWith('turned away')).length,
+        0,
+        reason: 'lines written one by one',
+      );
+      await eventually(
+        () => counts().isNotEmpty,
+        timeout: every + const Duration(seconds: 2),
+      );
+      expect(counts().single, contains('400 refused while adding a device'));
+      expect(logs.where((line) => !line.startsWith('turned away')), isEmpty);
+    });
+
+    test('after the close nothing more is written, not even for an answer '
+        'that was on its way then and is cut off after it', () async {
+      await receiver.close();
+      await start(
+        idleTimeout: const Duration(seconds: 3),
+        closeLinger: const Duration(seconds: 6),
+        tallyEvery: const Duration(milliseconds: 200),
+      );
+      // One that asks and never reads: the answers back up within a fraction
+      // of a second here, and then one waits. Its deadline comes after the
+      // close, while the close still lingers.
+      final asker = await askerWhoNeverReads(10000);
+      addTearDown(() => asker?.close());
+      await eventually(() => receiver.connections == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await receiver.close();
+      final atTheClose = logs.length;
+      await Future<void>.delayed(const Duration(milliseconds: 3500));
+      expect(logs.skip(atTheClose), isEmpty);
+    });
+
     test('a quiet time writes nothing', () async {
       await receiver.close();
       await start(tallyEvery: const Duration(milliseconds: 300));
@@ -405,12 +462,13 @@ void main() {
   group('the cap bounds the descriptors, not only the count', () {
     test('waves of strangers who ask who is there and never read the '
         'answers: the receiver holds no more sockets than the cap allows, '
-        'and none once they are gone', () async {
+        'and none once they are gone, nor any TLS', () async {
       await receiver.close();
       await start(
         maxConnections: 8,
         closeLinger: const Duration(milliseconds: 300),
       );
+      final tls = openTlsSockets;
       final before = openDescriptors();
       final strangers = <RawSocket>[];
       addTearDown(() {
@@ -434,6 +492,12 @@ void main() {
       }
       expect(most, lessThanOrEqualTo(8 + 2));
       expect(receiver.connections, lessThanOrEqualTo(8));
+      // Each TLS socket it closed reached its own end, which frees its TLS,
+      // though the strangers still hold their ends.
+      await eventually(
+        () => openTlsSockets <= tls,
+        timeout: const Duration(seconds: 2),
+      );
       for (final tcp in strangers) {
         tcp.close();
       }
@@ -494,8 +558,12 @@ void main() {
       );
       expect(after, isNotNull, reason: 'still open after 3 s');
       expect(after!, lessThan(idle + const Duration(seconds: 1)));
-      expect(logs, contains('408 timeout: POST /join/start'));
       await eventually(() => receiver.connections == 0);
+      // Its 408 is counted, as every refusal while adding is, and written
+      // down at the close at the latest; no line of its own.
+      await receiver.close();
+      expect(logs, hasLength(1));
+      expect(logs.single, contains('1 refused while adding a device'));
     });
 
     test('to a route that answers without reading it: the connection is '

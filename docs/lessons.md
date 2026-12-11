@@ -764,8 +764,32 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   cannot simply be dropped instead, because Dart's server closes a
   connection right after its last answer, a 408 included, while that
   answer may still be in the buffer. `_TlsSocket.destroy()` keeps the
-  graceful close and closes the plain socket under it 5 s later if it has
-  not ended by then; the place is freed only when the socket is closed.
+  graceful close and ends the connection 5 s later if it has not ended
+  by then (the next lesson says how); the place is freed only when the
+  socket is closed.
+- **A TLS socket closed while what the other side sent still waits in it
+  unread never ends, and keeps its TLS state, outside Dart's memory, for
+  good.** Dart frees that state (the native filter, with the socket about
+  100 KB) only at the socket's own end, `_close()` in
+  `io/secure_socket.dart`. `close()` shuts the read side, so requests the
+  other side sent in one go stay in the buffers; closing the plain socket
+  under it then ends it only if those buffers were empty at Dart's last
+  pass over them (`_doneHandler`). The filter keeps handles to the
+  socket's callbacks, so the object is not even collected: 3,840 such
+  closes took a receiver's footprint from 103 MB to 489 MB, and a minute
+  later it was still 489 MB. The one input that ends a TLS socket whatever
+  it holds is an error from the plain socket under it (`_reportError`). So
+  this code hands Dart's TLS a plain socket of its own, which passes
+  everything through (`_Plain` in `protocol/lib/tls_socket.dart`), and
+  raises an error on it when it must end the connection: at the end of the
+  5 s above, and when a handshake is given up. Dart's TLS accepts any
+  `RawSocket`: it looks into its own kind only for a subscription handed
+  over with the socket, and for the owner that its own `SecureSocket`
+  sets. Measure such things with the physical footprint
+  (`footprint -p <pid>`, or `vmmap -summary <pid>`), of a program
+  compiled with `dart compile kernel` and run with `dart`: under
+  `dart run` the compiler in the same process swells the memory, and
+  macOS leaves compressed pages out of the RSS. Seen on the Mac only.
 - **`HttpClientRequest.abort()` does nothing once the answer's head has
   come.** A `Future.timeout` around a request leaves the request and its
   connection open; `abort()` ends it while the answer has not begun, and

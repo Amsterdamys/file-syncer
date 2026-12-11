@@ -1902,11 +1902,15 @@ window and a real Windows window with the fix.
 - **A stranger on the same network can fill a device's 64 connections**
   by connecting again and again; while it does, the user's own devices
   are turned away too, and say "not found". The log then shows a line
-  "turned away: N at the cap, …" a minute later. Each place, and the
-  socket behind it, is held at most 10 s before TLS is up; after it, up
-  to 10 s for an answer the stranger does not read and 5 s more before
-  the socket is closed, or 20 to 40 s for a connection that asks
-  nothing. The sockets are bounded by the places: on the Mac, five waves
+  "turned away: N at the cap, …" a minute later. Each stage of a
+  connection has its time: at most 10 s before TLS is up; after it, 10 s
+  for an answer the stranger does not read and 5 s more before the
+  socket is closed, or 20 to 40 s for a connection that asks nothing.
+  These times do not bound how long a stranger keeps a place: one that
+  sends a request within every 20 s, or reads its answers slowly, keeps
+  it for good, and 64 such connections keep the user's own devices out
+  for as long as they run. What is bounded is how many places, and so
+  how many sockets, a receiver holds: on the Mac, five waves
   of 64 strangers who asked "who is there?" and never read left a
   receiver at 75 descriptors at most (11 of its own), where the first
   build of the cap reached 331. A later hardening, not built (ruled on
@@ -1916,6 +1920,13 @@ window and a real Windows window with the fix.
   places are full (it would raise the rate an attacker needs about
   two-hundred-fold, but needs each request tied to its socket on every
   request's way).
+- **A connection closed on a stranger keeps its unsent answers in the
+  kernel** for as long as the stranger holds its end of the connection
+  without reading (the closed socket waits in FIN_WAIT_1): about 9 MB
+  for 64 connections was measured on the Mac. It is bounded by the cap,
+  so it stays as it is. A later hardening, not built: an abortive close
+  (SO_LINGER 0) at the end of the 5 s would release it at once, but the
+  option's values differ by platform.
 - **A Stop while a connection is still being made waits for it.** A
   send stopped while its device has taken the connection but not
   finished the TLS handshake ends at the connect limit (3 s), with
@@ -1925,12 +1936,29 @@ window and a real Windows window with the fix.
 - **The linger of a closed connection (5 s) is seen only on the Mac,**
   over loopback, in the tests and the measured waves. How Android, iOS
   and Windows (whose sockets run over IOCP) close the plain socket under
-  a TLS one that is still handing over its last bytes is not seen. Nor
-  is it verified that the native TLS state of a socket closed this way
-  is freed: Dart frees it when its TLS socket closes, which here it may
-  never do, and otherwise, it seems, only when the object is collected.
-  The receiver's memory over the five waves on the Mac went up and down
-  (200 to 380 MB, in `dart run`), not steadily up.
+  a TLS one that is still handing over its last bytes is not seen.
+- **What a connection closed on a stranger who stops reading kept is
+  freed since 2026-12-11, seen on the Mac only.** Until then Dart never
+  ended the TLS socket of such a connection, and kept its TLS state for
+  good (`docs/lessons.md`). Measured on the Mac, with the receiver's
+  answers given 1 s and its linger 1 s, over 3,840 such closes in 60
+  waves of 64: its physical footprint went from 103 MB to 489 MB, and to
+  515 MB in a second run, and stayed there; 301 MB of it was native
+  memory, in 119,133 allocations. Now the same waves keep it between 111
+  and 151 MB, and in three runs it ended 10 to 36 MB above its start,
+  where strangers who read every answer leave 9 MB. The native memory
+  left is the same as theirs (29 MB); the rest is Dart's own heap, which
+  Dart keeps. Not seen on Android, an iPhone or iPad, or Windows (Task 11
+  of the plan).
+
+### Adding a device (2.0, not published)
+
+- **Typed digits that have expired are forgotten at the next typing,
+  not at their expiry.** A new device that is never typed into again
+  keeps the digits typed in the five minutes before its last typing,
+  and how often each was tried, for as long as the app runs: in memory
+  only, never on disk. Forgetting them exactly when they expire would
+  need a timer.
 
 ### Large files
 
