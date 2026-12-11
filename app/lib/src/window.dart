@@ -13,7 +13,8 @@ import 'widgets.dart';
 
 /// The app's one window on a computer: a home for sending (the devices
 /// with their ticks, the two actions and Activity) and, apart, the
-/// Settings page, opened from the bar.
+/// Settings page, opened from the bar, with ⌘, on a Mac or Ctrl+, on
+/// Windows, and from a Mac's app menu.
 class DesktopWindow extends StatefulWidget {
   const DesktopWindow({
     super.key,
@@ -56,15 +57,30 @@ class _DesktopWindowState extends State<DesktopWindow> {
   final _settingsButton = FocusNode(debugLabel: 'Settings button');
 
   @override
+  void initState() {
+    super.initState();
+    app.shell.onOpenSettings = _openSettings;
+  }
+
+  @override
   void dispose() {
+    // A window that took this one's place has set its own already.
+    if (app.shell.onOpenSettings == _openSettings) {
+      app.shell.onOpenSettings = null;
+    }
     _settingsButton.dispose();
     super.dispose();
   }
 
-  void _openSettings() => setState(() {
-    _settings = true;
-    _section = DeskSection.device;
-  });
+  /// Opens Settings at its first section. Before the code is chosen there
+  /// is nothing to open, and an open Settings stays on its section.
+  void _openSettings() {
+    if (!app.settings.codeChosen || _settings) return;
+    setState(() {
+      _settings = true;
+      _section = DeskSection.device;
+    });
+  }
 
   void _closeSettings() {
     // A name that is being typed is handed over first, as when the field
@@ -138,49 +154,66 @@ class _DesktopWindowState extends State<DesktopWindow> {
           // Windows keeps its own title: its bar is for the Settings
           // button, on home only.
           final bar = !widget.windows || !_settings;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (bar)
-                DeskBar(
-                  s: s,
-                  windows: widget.windows,
-                  onSettings: _settings ? null : _openSettings,
-                  settingsFocus: _settingsButton,
-                ),
-              Expanded(
-                child: _settings
-                    ? CallbackShortcuts(
-                        bindings: {
-                          const SingleActivator(LogicalKeyboardKey.escape):
-                              _closeSettings,
-                        },
-                        // A scope of its own: what is focused on the page stays
-                        // here, under the shortcut, and not with the route
-                        // above it.
-                        child: FocusScope(
-                          child: DeskSettings(
+          return CallbackShortcuts(
+            bindings: {
+              SingleActivator(
+                LogicalKeyboardKey.comma,
+                meta: !widget.windows,
+                control: widget.windows,
+              ): _openSettings,
+            },
+            // The window holds the keyboard from the start, so that the
+            // shortcut works before anything was clicked.
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (bar)
+                    DeskBar(
+                      s: s,
+                      windows: widget.windows,
+                      onSettings: _settings ? null : _openSettings,
+                      settingsFocus: _settingsButton,
+                    ),
+                  Expanded(
+                    child: _settings
+                        ? CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(LogicalKeyboardKey.escape):
+                                  _closeSettings,
+                            },
+                            // A scope of its own: what is focused on the page
+                            // stays here, under the shortcut, and not with
+                            // the route above it.
+                            child: FocusScope(
+                              child: DeskSettings(
+                                app: app,
+                                home: widget.home,
+                                windows: widget.windows,
+                                section: _section,
+                                onSection: (section) =>
+                                    setState(() => _section = section),
+                                onBack: _closeSettings,
+                                updater: widget.updater,
+                                onQuit: widget.onQuit,
+                              ),
+                            ),
+                          )
+                        : DeskHome(
                             app: app,
+                            send: send,
                             home: widget.home,
-                            windows: widget.windows,
-                            section: _section,
-                            onSection: (section) =>
-                                setState(() => _section = section),
-                            onBack: _closeSettings,
-                            updater: widget.updater,
-                            onQuit: widget.onQuit,
+                            onSendFiles: canSend ? _sendFiles : null,
+                            onSendText: canSend
+                                ? () => _sendText(context)
+                                : null,
                           ),
-                        ),
-                      )
-                    : DeskHome(
-                        app: app,
-                        send: send,
-                        home: widget.home,
-                        onSendFiles: canSend ? _sendFiles : null,
-                        onSendText: canSend ? () => _sendText(context) : null,
-                      ),
+                  ),
+                ],
               ),
-            ],
+            ),
           );
         },
       ),

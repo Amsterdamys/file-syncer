@@ -473,6 +473,14 @@ void main() {
           expect(tester.takeException(), isNull, reason: 'question $code');
           expect(find.text(s.decline).hitTestable(), findsOneWidget);
           expect(find.text(s.save).hitTestable(), findsOneWidget);
+          // All of each, not only its middle, is in the window.
+          for (final label in [s.decline, s.save]) {
+            expect(
+              tester.getRect(find.widgetWithText(TextButton, label)).bottom,
+              lessThanOrEqualTo(size.height),
+              reason: label,
+            );
+          }
           for (final name in [longSender, longFile]) {
             expect(
               tester.getSize(find.text(name).first).width,

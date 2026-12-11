@@ -53,7 +53,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
-| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape. `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a last row with **Quit**. |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a last row with **Quit**. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
@@ -72,9 +72,14 @@ Mac, `app/macos/Runner/`:
 
 - `AppDelegate.swift`: starts the Flutter engine itself (so the app works
   when started hidden), owns the menu bar icon, handles a click on a
-  notification, removes announcers left by an earlier run.
-- `MainFlutterWindow.swift`: the window. Opens at 460 × 760, no smaller than
-  460 × 720, resizable. Closing it hides it; the app keeps running.
+  notification, removes announcers left by an earlier run. The app menu's
+  **Settings…** (⌘,) shows the window and tells Dart `openSettings` on the
+  channel; `setMenu` puts it, with the menu bar icon's lines, into the
+  app's language (the rest of the app menu is English).
+- `MainFlutterWindow.swift`: the window. Its content opens at 810 × 620
+  and can shrink to 420 × 540; resizable. The title bar shows no title
+  and has the colour of the app's bar under it. Closing it hides it; the
+  app keeps running.
 - `Shell.swift`: answers the channel `screensync/shell`: folder and file
   choosers, the "ask" panel, the received-text panel, copying, notifications,
   showing files in Finder. The two panels are borderless floating cards,
@@ -184,8 +189,9 @@ changed in five places):
 - `main.cpp`: one copy only (a mutex named for the session). A second
   start restores and raises the first copy's window and ends; started with
   `--quit` it asks the first copy to quit instead; with `--minimized`
-  (start at login) the window comes up minimised. The window is created at
-  460 x 760 and may not get smaller than 460 x 720.
+  (start at login) the window comes up minimised. Its content is created
+  at 810 x 620 and may not get smaller than 420 x 540, at the screen's
+  scaling (`win32_window.cpp` adds the frame and the title bar).
 - `flutter_window.cpp`: the close button, Alt+F4 and the taskbar's "Close
   window" only minimise, until the app itself asked to quit. Answers the
   channel `screensync/window`: `show` (restore, bring forward, flash the

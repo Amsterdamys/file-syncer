@@ -62,6 +62,10 @@ class IosShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  /// Kept, never called: an iPhone or an iPad has no app menu.
+  @override
+  void Function()? onOpenSettings;
+
   @override
   Future<String> deviceName() async =>
       await phoneChannel.invokeMethod<String>('deviceName') ?? '';

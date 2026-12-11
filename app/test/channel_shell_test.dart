@@ -351,6 +351,48 @@ void main() {
     expect(shown, 1);
   });
 
+  test('openSettings from the menu reaches the handler', () async {
+    var opened = 0;
+    var shown = 0;
+    shell.onOpenSettings = () => opened++;
+    shell.onShowFolder = () => shown++;
+    await messenger.handlePlatformMessage(
+      'screensync/shell',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('openSettings'),
+      ),
+      (_) {},
+    );
+    expect(opened, 1);
+    expect(shown, 0, reason: 'only the item that was chosen');
+    // Without a handler, the menu's Settings… does nothing.
+    shell.onOpenSettings = null;
+    await messenger.handlePlatformMessage(
+      'screensync/shell',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('openSettings'),
+      ),
+      (_) {},
+    );
+    expect(opened, 1);
+  });
+
+  test('the menu gets the Settings item\'s words', () async {
+    for (final (s, words) in [
+      (en, 'Settings…'),
+      (ru, 'Настройки…'),
+      (sr, 'Podešavanja…'),
+    ]) {
+      await shell.setMenu(s);
+      expect(calls.last.method, 'setMenu');
+      expect(
+        (calls.last.arguments as Map)['settings'],
+        words,
+        reason: '${s.lang}',
+      );
+    }
+  });
+
   test('chooseFiles turns paths into picked files that are not '
       'temporary', () async {
     answer = ['/Users/me/a.pdf', '/Users/me/b c.png'];
@@ -426,12 +468,14 @@ void main() {
     expect((calls.last.arguments as Map)['prompt'], 'Выбрать');
   });
 
-  test('setMenu sends the menu\'s three lines', () async {
+  test('setMenu sends the words of the menu bar\'s three lines and of the '
+      'app menu\'s Settings…', () async {
     await shell.setMenu(ru);
     expect(calls.single.method, 'setMenu');
     expect(calls.single.arguments, {
       'open': 'Открыть File Syncer',
       'showFolder': 'Показать папку',
+      'settings': 'Настройки…',
       'quit': 'Завершить',
     });
   });

@@ -852,6 +852,7 @@ Map<String, String> phrases(Strings s) => {
   'startAtLogin': s.startAtLogin,
   'menuOpen': s.menuOpen,
   'menuShowFolder': s.menuShowFolder,
+  'menuSettings': s.menuSettings,
   'menuQuit': s.menuQuit,
   'chooseFolderPrompt': s.chooseFolderPrompt,
   'chooseFolderMessage': s.chooseFolderMessage,

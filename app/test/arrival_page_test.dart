@@ -454,6 +454,12 @@ void main() {
                 findsOneWidget,
                 reason: '$reason: $label',
               );
+              // All of it, not only its middle, is in the window.
+              expect(
+                tester.getRect(find.widgetWithText(TextButton, label)).bottom,
+                lessThanOrEqualTo(size.height),
+                reason: '$reason: $label',
+              );
             }
             for (final text in [longSender, longName]) {
               final found = find.text(text);

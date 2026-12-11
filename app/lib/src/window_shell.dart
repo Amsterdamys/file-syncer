@@ -131,6 +131,11 @@ class WindowShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  /// Kept, never called: Windows has no app menu. Its window takes
+  /// Ctrl+, itself.
+  @override
+  void Function()? onOpenSettings;
+
   @override
   Future<String> deviceName() async {
     final name = _environment('COMPUTERNAME')?.trim() ?? '';

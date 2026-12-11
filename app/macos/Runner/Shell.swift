@@ -24,6 +24,12 @@ final class Shell: NSObject {
     channel.invokeMethod("showFolder", arguments: nil)
   }
 
+  /// The app menu's "Settings…" (⌘,): the Dart side opens its Settings
+  /// page.
+  func openSettings() {
+    channel.invokeMethod("openSettings", arguments: nil)
+  }
+
   /// Opens `folder` in Finder with the `names` that still exist selected;
   /// with none of them left, just opens the folder.
   static func reveal(folder: String, names: [String]) {
@@ -59,6 +65,7 @@ final class Shell: NSObject {
       (NSApp.delegate as? AppDelegate)?.setMenu(
         open: args["open"] as? String ?? "Open File Syncer",
         showFolder: args["showFolder"] as? String ?? "Show folder",
+        settings: args["settings"] as? String ?? "Settings…",
         quit: args["quit"] as? String ?? "Quit")
       result(nil)
     case "showInFinder":
@@ -310,10 +317,11 @@ private struct IncomingFile {
 /// and `Palette.desktopDark` in `app/lib/src/design.dart`): a pop-up has the
 /// colours of the window. Used while drawing, they follow the appearance of
 /// the view that draws, and so the system's light or dark setting.
-private enum Tint {
+enum Tint {
   /// The page: the ground of the question, and the box of a received text.
   static let paper = pair(0xF7F7F5, 0x191A21)
-  /// The bar at the top.
+  /// The bar at the top; also the window's title bar (`MainFlutterWindow`),
+  /// over the app's own bar.
   static let bar = pair(0xFFFFFF, 0x252630)
   /// What lies on the page: the list, the name, the buttons and the foot;
   /// the ground of a received text.

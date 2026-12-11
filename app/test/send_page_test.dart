@@ -435,14 +435,25 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text(longName), findsOneWidget);
           expect(find.text(longFile), findsOneWidget);
-          expect(
-            find.widgetWithText(TextButton, s.cancel).hitTestable(),
-            findsOneWidget,
-          );
-          expect(
-            find.widgetWithText(TextButton, s.send).hitTestable(),
-            findsOneWidget,
-          );
+          for (final label in [s.cancel, s.send]) {
+            final button = find.widgetWithText(TextButton, label);
+            expect(button.hitTestable(), findsOneWidget, reason: label);
+            expect(
+              tester.getRect(button).bottom,
+              lessThanOrEqualTo(size.height),
+              reason: label,
+            );
+          }
+          // Each may end in "…", but shows enough of itself to be read.
+          for (final name in [longName, longFile]) {
+            await tester.ensureVisible(find.text(name));
+            await tester.pumpAndSettle();
+            expect(
+              tester.getSize(find.text(name)).width,
+              greaterThan(40),
+              reason: name,
+            );
+          }
         });
       }
     }
@@ -1128,12 +1139,33 @@ void main() {
                 isNull,
                 reason: '$code ${view.phase}',
               );
-              final foot = view.phase == SendPhase.over ? s.close : s.hide;
-              expect(
-                find.widgetWithText(TextButton, foot).hitTestable(),
-                findsOneWidget,
-                reason: '$code ${view.phase}',
-              );
+              final foot = view.phase == SendPhase.over
+                  ? [s.close]
+                  : [s.stopSending, s.hide];
+              for (final label in foot) {
+                final button = find.widgetWithText(TextButton, label);
+                expect(
+                  button.hitTestable(),
+                  findsOneWidget,
+                  reason: '$code ${view.phase} $label',
+                );
+                expect(
+                  tester.getRect(button).bottom,
+                  lessThanOrEqualTo(size.height),
+                  reason: '$code ${view.phase} $label',
+                );
+              }
+              // Each device's name may end in "…", but shows enough of
+              // itself to be read.
+              for (final name in names) {
+                await tester.ensureVisible(find.text(name).first);
+                await tester.pumpAndSettle();
+                expect(
+                  tester.getSize(find.text(name).first).width,
+                  greaterThan(40),
+                  reason: '$code ${view.phase} $name',
+                );
+              }
             }
           },
         );

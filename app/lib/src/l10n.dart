@@ -350,6 +350,9 @@ abstract class Strings {
   String get startAtLogin;
   String get menuOpen;
   String get menuShowFolder;
+
+  /// The Mac's app menu item that opens Settings (⌘,).
+  String get menuSettings;
   String get menuQuit;
 
   /// The name of the folder files are received into, on a computer's
@@ -885,6 +888,8 @@ class _En extends Strings {
   String get menuOpen => 'Open File Syncer';
   @override
   String get menuShowFolder => 'Show folder';
+  @override
+  String get menuSettings => 'Settings…';
   @override
   String get menuQuit => 'Quit';
   @override
@@ -1478,6 +1483,8 @@ class _Ru extends Strings {
   String get menuOpen => 'Открыть File Syncer';
   @override
   String get menuShowFolder => 'Показать папку';
+  @override
+  String get menuSettings => 'Настройки…';
   @override
   String get menuQuit => 'Завершить';
   @override
@@ -2076,6 +2083,8 @@ class _Sr extends Strings {
   String get menuOpen => 'Otvori File Syncer';
   @override
   String get menuShowFolder => 'Prikaži fasciklu';
+  @override
+  String get menuSettings => 'Podešavanja…';
   @override
   String get menuQuit => 'Izađi';
   @override

@@ -46,6 +46,13 @@ class FakeShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  @override
+  void Function()? onOpenSettings;
+
+  /// The user chooses Settings… in the app menu, or presses ⌘, where the
+  /// menu takes it first.
+  void openSettings() => onOpenSettings?.call();
+
   bool get askOpen => _ask != null && !_ask!.isCompleted;
 
   /// The user clicks Save (`true`) or Decline (`false`).

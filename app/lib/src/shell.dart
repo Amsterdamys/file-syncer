@@ -116,6 +116,11 @@ abstract class Shell {
 
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
+
+  /// Called when the app menu's "Settings…" is chosen, as ⌘, chooses it
+  /// too: only a Mac has that menu. The window that shows Settings sets it,
+  /// and reads it back so as to clear only its own.
+  abstract void Function()? onOpenSettings;
 }
 
 /// [Shell] on a Mac, through the method channel that `Shell.swift` answers.
@@ -123,7 +128,12 @@ class ChannelShell implements Shell {
   ChannelShell({String? home})
     : home = home ?? Platform.environment['HOME'] ?? '' {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'showFolder') onShowFolder?.call();
+      switch (call.method) {
+        case 'showFolder':
+          onShowFolder?.call();
+        case 'openSettings':
+          onOpenSettings?.call();
+      }
     });
   }
 
@@ -139,6 +149,9 @@ class ChannelShell implements Shell {
 
   @override
   void Function()? onShowFolder;
+
+  @override
+  void Function()? onOpenSettings;
 
   @override
   Future<String> deviceName() async {
@@ -166,10 +179,13 @@ class ChannelShell implements Shell {
   @override
   Future<void> setBackground(bool on, Strings s) async {}
 
+  /// The menu bar icon's three lines, and the app menu's Settings…; the
+  /// rest of the app menu stays in English.
   @override
   Future<void> setMenu(Strings s) => _channel.invokeMethod<void>('setMenu', {
     'open': s.menuOpen,
     'showFolder': s.menuShowFolder,
+    'settings': s.menuSettings,
     'quit': s.menuQuit,
   });
 

@@ -270,11 +270,23 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           expect(find.text(longName), findsOneWidget);
+          // It may end in "…", but shows enough of itself to be read.
+          expect(tester.getSize(find.text(longName)).width, greaterThan(40));
           expect(find.text(s.cancel).hitTestable(), findsOneWidget);
           expect(
             find.widgetWithText(AppButton, s.sendTextButton).hitTestable(),
             findsOneWidget,
           );
+          for (final button in [
+            find.text(s.cancel),
+            find.widgetWithText(AppButton, s.sendTextButton),
+          ]) {
+            expect(
+              tester.getRect(button).bottom,
+              lessThanOrEqualTo(size.height),
+              reason: '$button',
+            );
+          }
           await tester.ensureVisible(find.byType(TextField));
           await tester.pumpAndSettle();
           expect(find.byType(TextField).hitTestable(), findsOneWidget);
