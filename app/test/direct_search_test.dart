@@ -590,6 +590,33 @@ void main() {
       );
     });
 
+    test('a stranger that answers with this circle\'s tag, in another '
+        'circle\'s certificate, is not found', () async {
+      // The tag is public (it is announced, and /who answers anyone): only
+      // the certificate keeps this stranger out.
+      final stranger = await Receiver.start(
+        security: otherIdentity.serverContext(),
+        folder: () => Directory.systemTemp,
+        token: () => 't0k',
+        me: () => const Peer(id: macId, name: 'MacBook Pro'),
+        tag: () => tag,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(stranger.close);
+      final direct = DirectSearch(
+        tag: () => tag,
+        identity: () => testIdentity,
+        where: () async => [InternetAddress.loopbackIPv4],
+        port: stranger.port,
+        sendAfter: Duration.zero,
+      );
+      expect(await direct.all().toList(), isEmpty);
+      expect(await direct.forSend().toList(), isEmpty);
+    });
+
     test('joining() asks every address with a client that takes any '
         'certificate, and finds who is adding', () async {
       final adding = await Receiver.start(
