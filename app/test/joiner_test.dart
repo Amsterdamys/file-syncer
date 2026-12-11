@@ -54,46 +54,6 @@ class _CountingClient extends PeerClient {
   }
 }
 
-/// The new device's client, holding each start of a handshake back until
-/// two of them wait, or a short while: two typings that run at once then
-/// come to their proofs at the same moment. [proofs] counts the proofs it
-/// sent.
-class _TogetherClient extends PeerClient {
-  _TogetherClient({required super.access});
-
-  var proofs = 0;
-  final _waiting = <Completer<void>>[];
-  Timer? _alone;
-
-  @override
-  Future<JoinStart> joinStart(Uri base, Peer from, Uint8List share) async {
-    final mine = Completer<void>();
-    _waiting.add(mine);
-    if (_waiting.length == 2) {
-      _letGo();
-    } else {
-      _alone ??= Timer(const Duration(milliseconds: 300), _letGo);
-    }
-    await mine.future;
-    return super.joinStart(base, from, share);
-  }
-
-  void _letGo() {
-    _alone?.cancel();
-    _alone = null;
-    for (final waiting in _waiting) {
-      waiting.complete();
-    }
-    _waiting.clear();
-  }
-
-  @override
-  Future<JoinFinish> joinFinish(Uri base, String session, Uint8List confirm) {
-    proofs++;
-    return super.joinFinish(base, session, confirm);
-  }
-}
-
 /// Six digits that are none of [taken].
 String otherThan(Iterable<String> taken) {
   for (var n = 418205; ; n++) {
@@ -158,14 +118,18 @@ void main() {
 
   /// The joiner of the new device [app], wired as the app wires it: it
   /// finds the devices in [announced] (in their order) and what [direct]
-  /// asks.
+  /// asks; or, given [joining], what that stream brings, for as long as it
+  /// is open.
   Joiner joinerOf(
     AppController app, {
     List<FoundDevice> announced = const [],
     List<FoundDevice> Function()? announcing,
+    Stream<FoundDevice> Function()? joining,
     DirectSearch? direct,
     PeerClient? client,
     Duration busyFor = kJoinStepTimeout,
+    Duration lookFor = const Duration(seconds: 5),
+    Duration giveUpAfter = kJoinGiveUpAfter,
     Future<void> Function()? afterAdded,
     void Function()? searching,
     DateTime Function()? now,
@@ -177,7 +141,8 @@ void main() {
       announced: ({required tag, oldTag}) => const Stream.empty(),
       announcedJoining: () {
         searching?.call();
-        return Stream.fromIterable(announcing?.call() ?? announced);
+        return joining?.call() ??
+            Stream.fromIterable(announcing?.call() ?? announced);
       },
       direct:
           direct ??
@@ -193,8 +158,10 @@ void main() {
       app: app,
       search: search,
       client: peers,
+      lookFor: lookFor,
       busyEvery: const Duration(milliseconds: 20),
       busyFor: busyFor,
+      giveUpAfter: giveUpAfter,
       afterAdded: afterAdded,
       now: now ?? DateTime.now,
     );
@@ -373,68 +340,6 @@ void main() {
       expect([for (final host in hosts) host.adding!.failures], [1, 1, 1, 0]);
       expect(counting.asked, hasLength(3));
       expect(await joiner.join(typed), JoinResult.newDigits);
-    });
-
-    test('two typings of the same digits at once prove them in three '
-        'handshakes at most, together', () async {
-      final hosts = [
-        for (var i = 1; i <= 6; i++)
-          await adding('c0ffee000000000$i', 'Mac $i'),
-      ];
-      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
-      final together = _TogetherClient(access: () => phone.access);
-      // Each typing finds three devices of its own, so that neither waits
-      // for the other's.
-      var searches = 0;
-      final joiner = joinerOf(
-        phone,
-        announcing: () => [
-          for (final host in hosts.skip(3 * searches++).take(3)) found(host),
-        ],
-        client: together,
-      );
-      final typed = otherThan([for (final host in hosts) host.adding!.digits]);
-
-      await Future.wait([joiner.join(typed), joiner.join(typed)]);
-
-      expect(together.proofs, lessThanOrEqualTo(3));
-      expect(
-        [for (final host in hosts) host.adding!.failures]
-            .reduce((a, b) => a + b),
-        together.proofs,
-      );
-      expect(await joiner.join(typed), JoinResult.newDigits);
-    });
-
-    test('a typing whose digits the other typing spent while it waited '
-        'sends no proof, and says to ask for new digits', () async {
-      final hosts = [
-        for (var i = 1; i <= 4; i++)
-          await adding('c0ffee000000000$i', 'Mac $i'),
-      ];
-      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
-      final together = _TogetherClient(access: () => phone.access);
-      var searches = 0;
-      final joiner = joinerOf(
-        phone,
-        announcing: () => [found(hosts[searches++])],
-        client: together,
-      );
-      final typed = otherThan([for (final host in hosts) host.adding!.digits]);
-      expect(await joiner.join(typed), JoinResult.noMatch);
-      expect(await joiner.join(typed), JoinResult.noMatch);
-
-      // One proof is left, and both typings come to it at the same moment.
-      final results = await Future.wait([
-        joiner.join(typed),
-        joiner.join(typed),
-      ]);
-
-      expect(together.proofs, 3);
-      expect(
-        results,
-        unorderedEquals([JoinResult.noMatch, JoinResult.newDigits]),
-      );
     });
 
     test('typed digits are kept no longer than they count: not once five '
@@ -754,5 +659,158 @@ void main() {
       Phone(port, identity: otherIdentity, token: otherKey.bearer).offer(1, 10),
       throwsA(isA<IOException>()),
     );
+  });
+
+  group('one join at a time, which Cancel stops and a deadline ends', () {
+    test('a second typing while one runs is refused at once and asks '
+        'nobody; the first goes on and adds the device', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final held = _HeldClient(access: () => phone.access);
+      final joiner = joinerOf(phone, announced: [found(mac)], client: held);
+      final first = joiner.join(mac.adding!.digits);
+      await held.holding.future;
+
+      for (final typed in [mac.adding!.digits, otherThan([mac.adding!.digits])]) {
+        expect(await joiner.join(typed), JoinResult.failed);
+      }
+      expect(mac.adding!.failures, 0);
+
+      held.release.complete();
+      expect(await first, JoinResult.added);
+      expect(phone.circle, testKey);
+    });
+
+    test('Cancel while it looks: cancelled at once; a device found after it '
+        'is not asked, and the next typing runs', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final counting = _CountingClient(access: () => phone.access);
+      final later = StreamController<FoundDevice>.broadcast();
+      addTearDown(later.close);
+      final joiner = joinerOf(
+        phone,
+        joining: () => later.stream,
+        client: counting,
+        lookFor: const Duration(minutes: 1),
+      );
+      final joining = joiner.join(mac.adding!.digits);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      joiner.cancel();
+      expect(
+        await joining.timeout(const Duration(seconds: 2)),
+        JoinResult.cancelled,
+      );
+      later.add(found(mac));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(counting.asked, isEmpty);
+      expect(phone.hasKey, isFalse);
+
+      final again = joiner.join(mac.adding!.digits);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      later.add(found(mac));
+      expect(await again, JoinResult.added);
+    });
+
+    test('Cancel while the proof is on its way: cancelled at once, and the '
+        'key the device then hands over is not taken', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final held = _HeldClient(access: () => phone.access);
+      final joiner = joinerOf(phone, announced: [found(mac)], client: held);
+      final joining = joiner.join(mac.adding!.digits);
+      await held.holding.future;
+
+      joiner.cancel();
+      expect(
+        await joining.timeout(const Duration(seconds: 2)),
+        JoinResult.cancelled,
+      );
+      // The proof goes after all, and the Mac hands its key over: this
+      // device does not take it.
+      held.release.complete();
+      await eventually(() => mac.adding!.state == JoinHostState.added);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(phone.hasKey, isFalse);
+    });
+
+    test('a join that comes to its key after This is my first device was '
+        'chosen does not take it', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final held = _HeldClient(access: () => phone.access);
+      final joiner = joinerOf(phone, announced: [found(mac)], client: held);
+      final joining = joiner.join(mac.adding!.digits);
+      await held.holding.future;
+
+      await phone.startFirstDevice();
+      final own = phone.circle;
+      expect(own, isNot(testKey));
+      held.release.complete();
+
+      expect(await joining, JoinResult.cancelled);
+      expect(phone.circle, own);
+    });
+
+    test('it gives up after a while: nobodyAdding when nobody was found, '
+        'failed when a device kept it waiting', () async {
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final never = StreamController<FoundDevice>.broadcast();
+      addTearDown(never.close);
+      final watch = Stopwatch()..start();
+      expect(
+        await joinerOf(
+          phone,
+          joining: () => never.stream,
+          lookFor: const Duration(minutes: 1),
+          giveUpAfter: const Duration(milliseconds: 300),
+        ).join('418205'),
+        JoinResult.nobodyAdding,
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+
+      // A stranger started a handshake with the Mac and never finishes it:
+      // the Mac is busy for longer than the join waits.
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      const stranger = Peer(id: 'bad0000000000001', name: 'Stranger');
+      final strangers = PeerClient(access: () => null);
+      addTearDown(strangers.close);
+      await strangers.joinStart(
+        found(mac).address,
+        stranger,
+        JoinGuest(digits: '000000', me: stranger, host: mac.settings.me).share,
+      );
+      watch.reset();
+      expect(
+        await joinerOf(
+          phone,
+          announced: [found(mac)],
+          giveUpAfter: const Duration(milliseconds: 300),
+        ).join(mac.adding!.digits),
+        JoinResult.failed,
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(phone.hasKey, isFalse);
+    });
+
+    test('a key that cannot be saved comes out of join as the error of the '
+        'save, and the next typing runs', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final joiner = joinerOf(phone, announced: [found(mac)]);
+      // Nothing can be written beside the settings file now.
+      final home = '${tmp.path}/a1b2c3d4e5f60011';
+      await Process.run('chmod', ['555', home]);
+      addTearDown(() => Process.run('chmod', ['755', home]));
+
+      await expectLater(
+        joiner.join(mac.adding!.digits),
+        throwsA(isA<FileSystemException>()),
+      );
+      await Process.run('chmod', ['755', home]);
+      // The Mac has closed: the next typing asks it, and hears so.
+      expect(await joiner.join(mac.adding!.digits), JoinResult.nobodyAdding);
+    });
   });
 }
