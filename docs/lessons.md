@@ -785,11 +785,46 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   5 s above, and when a handshake is given up. Dart's TLS accepts any
   `RawSocket`: it looks into its own kind only for a subscription handed
   over with the socket, and for the owner that its own `SecureSocket`
-  sets. Measure such things with the physical footprint
+  sets. The tests learn of a TLS socket's end (`openTlsSockets`,
+  `tlsEnded`) from the close of that plain socket, which Dart's TLS makes
+  only in `_close()`, the place where it frees its state, and on which
+  the future of `RawSecureSocket.close()` waits; the error or the end on
+  the TLS socket's stream comes before `_close()` and proves nothing.
+  Measure such things with the physical footprint
   (`footprint -p <pid>`, or `vmmap -summary <pid>`), of a program
   compiled with `dart compile kernel` and run with `dart`: under
   `dart run` the compiler in the same process swells the memory, and
   macOS leaves compressed pages out of the RSS. Seen on the Mac only.
+  All of this is dart:io's inside, not its promise, read and checked on
+  Dart 3.13.5 (Flutter 3.47.6), and `app/pubspec.yaml` takes any later
+  Dart 3. After a Flutter or Dart upgrade, run
+  `protocol/test/tls_socket_test.dart` again (its groups on a TLS
+  socket's own end, and on the reset of the next lesson), and the
+  footprint waves: a receiver compiled as above, 60 waves of 64 strangers
+  who ask "who is there?" 10,000 times and never read, closed at the
+  answer's deadline (1 s, a linger of 1 s); its footprint must rise and
+  return with no growth over the 3,840 closes.
+- **A socket closed on a peer that holds its end open without reading
+  keeps what it had to send, in the system, with no end.** The closed
+  socket waits in FIN_WAIT_1 with its send buffer (about 147 KB each on
+  this Mac) for as long as the peer's window stays shut, and
+  `net.inet.tcp.max_persist_timeout` is 0 on this Mac: no limit. The
+  process sees none of it: its descriptor is gone, and its count of
+  connections is back at 0. Eight waves of 64 left 512 such sockets with
+  75 MB. Look with `netstat -an -p tcp`, state FIN_WAIT_1 and its
+  Send-Q, on the port. The way out is an abortive close: `SO_LINGER` on
+  with 0 s, set just before the close, which sends a reset and frees it
+  at once; it throws away what was not sent yet as well, so it is for a
+  connection given up only (`resetOnClose` in
+  `protocol/lib/tls_socket.dart`). Through `RawSocket.setRawOption`, at
+  `RawSocketOption.levelSocket`: on macOS and iOS option 0x80 with the 8
+  bytes of `struct linger {int l_onoff; int l_linger;}` set to {1, 0};
+  on Linux and Android option 13 with the same 8 bytes; on Windows
+  option 0x80 with the 4 bytes of `{u_short l_onoff; u_short l_linger;}`
+  set to {1, 0}, not seen working until the laptop check (Task 11 of the
+  encryption plan). All of them are little-endian. A peer in the same
+  process sees the reset as an error, and dart:io closes a socket on any
+  error: a test that counts the process's descriptors sees both ends go.
 - **`HttpClientRequest.abort()` does nothing once the answer's head has
   come.** A `Future.timeout` around a request leaves the request and its
   connection open; `abort()` ends it while the answer has not begun, and

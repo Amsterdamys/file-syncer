@@ -77,6 +77,102 @@ Future<RawSecureSocket> nonReader(
   return tls;
 }
 
+/// A peer that finishes TLS, sends [sends] as fast as it is taken, and
+/// keeps its end open without reading until [read]. [ended] then tells how
+/// its connection ended.
+class Keeper {
+  Keeper._(this.tls);
+
+  final RawSecureSocket tls;
+
+  /// The error the connection ended with, or null for a plain end.
+  final ended = Completer<Object?>();
+
+  /// Reads from now on, all that comes. A connection already reset has
+  /// told so by itself.
+  void read() {
+    if (ended.isCompleted) return;
+    tls.readEventsEnabled = true;
+    try {
+      tls.read();
+    } on SocketException {
+      // Ended meanwhile: its stream tells how.
+    }
+  }
+}
+
+Future<Keeper> keeper(int port, {List<int> sends = const []}) async {
+  final tcp = await RawSocket.connect(InternetAddress.loopbackIPv4, port);
+  final tls = await RawSecureSocket.secure(
+    tcp,
+    context: clientContext(),
+    onBadCertificate: (_) => true,
+  );
+  tls.readEventsEnabled = false;
+  final keeper = Keeper._(tls);
+  void end(Object? error) {
+    if (!keeper.ended.isCompleted) keeper.ended.complete(error);
+  }
+
+  var at = 0;
+  void push() {
+    while (at < sends.length) {
+      final written = tls.write(sends, at);
+      if (written == 0) {
+        tls.writeEventsEnabled = true;
+        return;
+      }
+      at += written;
+    }
+  }
+
+  tls.listen(
+    (event) {
+      switch (event) {
+        case RawSocketEvent.write:
+          push();
+        case RawSocketEvent.read:
+          tls.read();
+        case RawSocketEvent.readClosed:
+          end(null);
+        case RawSocketEvent.closed:
+      }
+    },
+    onError: end,
+    onDone: () => end(null),
+  );
+  push();
+  return keeper;
+}
+
+/// How a connection ended, as [Keeper.ended] tells it, or 'nothing'.
+String howItEnded(Object? end) => switch (end) {
+  null => 'a plain end',
+  final String nothing => nothing,
+  SocketException(osError: OSError(errorCode: 54 || 104 || 10054)) => 'reset',
+  SocketException(:final osError) => 'socket error ${osError?.errorCode}',
+  _ => 'error ${end.runtimeType}',
+};
+
+/// How many sockets of this computer wait in FIN_WAIT_1, holding what they
+/// could not send, on a connection with the [local] or the [remote] port.
+/// Looked at on macOS only; null elsewhere. Counts only: no address is
+/// printed.
+Future<int?> finWait1({int? local, int? remote}) async {
+  if (!Platform.isMacOS) return null;
+  final netstat = await Process.run('netstat', ['-an', '-p', 'tcp']);
+  var count = 0;
+  for (final line in (netstat.stdout as String).split('\n')) {
+    final field = line.trim().split(RegExp(r'\s+'));
+    if (field.length < 6 || field[5] != 'FIN_WAIT_1') continue;
+    if ((local != null && field[3].endsWith('.$local')) ||
+        (remote != null && field[4].endsWith('.$remote'))) {
+      count++;
+    }
+  }
+  return count;
+}
+
 void main() {
   final identity = CircleIdentity.of(CircleKey(List.generate(32, (i) => i)));
   late TlsListener listener;
@@ -138,15 +234,8 @@ void main() {
     tls.listen((_) {}, onError: (Object _) {});
     await eventually(() => held.length == 1);
     expect(listener.connections, 1);
-    final soLinger = Platform.isLinux || Platform.isAndroid ? 13 : 0x80;
-    // linger {on: 1, seconds: 0}: closing sends a reset, not a goodbye.
-    tcp.setRawOption(
-      RawSocketOption(
-        RawSocketOption.levelSocket,
-        soLinger,
-        Uint8List(8)..[0] = 1,
-      ),
-    );
+    // Closing sends a reset, not a goodbye.
+    tcp.setRawOption(resetOnClose!);
     tcp.close();
     await eventually(() => listener.connections == 0);
   });
@@ -186,7 +275,10 @@ void main() {
             watch.elapsed,
             greaterThan(linger - const Duration(milliseconds: 50)),
           );
-          await eventually(() => openDescriptors() == open - 1);
+          // The reset may already have closed the peer's own end, in this
+          // same process; closed here, it is out of the count either way.
+          await peer.close();
+          await eventually(() => openDescriptors() == open - 2);
           // Time for an error of the forced close to come out, if one would.
           await Future<void>.delayed(const Duration(milliseconds: 200));
           finished.complete();
@@ -229,8 +321,12 @@ void main() {
         () => listener.connections == 0,
         timeout: const Duration(seconds: 1),
       );
-      // Its TLS socket reached its own end too, by itself.
-      expect(tlsEnded(socket), isTrue);
+      // Its TLS socket reached its own end too, by itself: it is told when
+      // the plain socket under it is closed, a moment after the place.
+      await eventually(
+        () => tlsEnded(socket),
+        timeout: const Duration(seconds: 1),
+      );
       client.destroy();
     });
 
@@ -274,7 +370,12 @@ void main() {
           socket.destroy();
           await Future<void>.delayed(linger ~/ 2);
           expect(openDescriptors(), open, reason: 'closed before the linger');
-          await eventually(() => openDescriptors() == open - 1);
+          // The reset at the linger's end may close the device's own end as
+          // well, in this same process; closed here, after the linger, it
+          // is out of the count either way.
+          await Future<void>.delayed(linger);
+          taken.single.destroy();
+          await eventually(() => openDescriptors() == open - 2);
           await Future<void>.delayed(const Duration(milliseconds: 200));
           finished.complete();
         },
@@ -429,6 +530,86 @@ void main() {
           timeout: const Duration(seconds: 1),
         );
       });
+    });
+  });
+
+  group('a connection closed at the end of its linger, on a peer that keeps '
+      'its end open and reads nothing, is reset: this computer keeps nothing '
+      'of what it could not send', () {
+    const linger = Duration(milliseconds: 600);
+
+    test('a connection this device took', () async {
+      await listener.close();
+      listener = await listen(closeLinger: linger);
+      final peer = await keeper(listener.port, sends: pattern(1 << 20));
+      addTearDown(() => peer.tls.close().ignore());
+      await eventually(() => held.length == 1);
+      held.single.add(pattern(8 << 20));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      held.single.destroy();
+      await Future<void>.delayed(linger + const Duration(milliseconds: 400));
+      final waiting = await finWait1(local: listener.port);
+      peer.read();
+      final end = await peer.ended.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => 'nothing',
+      );
+      expect(
+        {'FIN_WAIT_1': waiting, 'the peer sees': howItEnded(end)},
+        {'FIN_WAIT_1': Platform.isMacOS ? 0 : null, 'the peer sees': 'reset'},
+      );
+    });
+
+    test('a connection this device opened', () async {
+      final mute = await SecureServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        identity.serverContext(),
+      );
+      final taken = <SecureSocket>[];
+      final ended = Completer<Object?>();
+      void end(Object? error) {
+        if (!ended.isCompleted) ended.complete(error);
+      }
+
+      StreamSubscription<Uint8List>? reading;
+      addTearDown(() async {
+        for (final socket in taken) {
+          socket.destroy();
+        }
+        await mute.close();
+      });
+      // Keeps its end open and reads nothing until told.
+      mute.listen((socket) {
+        taken.add(socket);
+        socket.done.ignore();
+        reading = socket.listen((_) {}, onError: end, onDone: () => end(null))
+          ..pause();
+      });
+      final task = await startTlsConnect(
+        '127.0.0.1',
+        mute.port,
+        context: clientContext(),
+        onBadCertificate: (_) => true,
+        closeLinger: linger,
+      );
+      final socket = await task.socket;
+      socket.listen((_) {}, onError: (Object _) {});
+      await eventually(() => taken.length == 1);
+      socket.add(pattern(8 << 20));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      socket.destroy();
+      await Future<void>.delayed(linger + const Duration(milliseconds: 400));
+      final waiting = await finWait1(remote: mute.port);
+      reading!.resume();
+      final seen = await ended.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => 'nothing',
+      );
+      expect(
+        {'FIN_WAIT_1': waiting, 'the peer sees': howItEnded(seen)},
+        {'FIN_WAIT_1': Platform.isMacOS ? 0 : null, 'the peer sees': 'reset'},
+      );
     });
   });
 

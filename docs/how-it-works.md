@@ -609,7 +609,7 @@ Each device counts for itself; no numbers travel.
 | Receiver: an answer, from when it is given | 10 s |
 | Receiver: an asked or declined request nobody checks on | 5 s |
 | Receiver: an accepted request with no traffic | 10 s |
-| Either side: a closed connection whose last bytes the other side does not read | 5 s, then it is ended, its TLS and its socket |
+| Either side: a closed connection whose last bytes the other side does not read | 5 s, then it is ended, its TLS and its socket, and reset |
 | Device list: one search | 3 s |
 | Device list: asking one address who is there | 2 s, then its connection is closed |
 
@@ -621,12 +621,18 @@ what is still to be sent, so a closed connection has 5 s for that, and
 then it is ended anyway: its TLS socket, through an error raised on the
 plain socket under it (Dart frees what its TLS keeps for a socket only
 at that socket's own end, which a socket with unread input in it never
-reaches otherwise: `docs/lessons.md`), and the plain socket itself. So
-the 64 places bound the sockets a receiver holds for connections, and
-the TLS state with them. They bound how many, not for how long: each
-time above bounds one stage of a connection, and a stranger who asks
-again within every 20 s, or reads its answers slowly, keeps its place.
-Whichever limit a connection runs into, it is closed: given up, a
+reaches otherwise: `docs/lessons.md`), and the plain socket itself,
+closed with a reset (`SO_LINGER` on, 0 s: `resetOnClose`). A plain close
+there would leave what was still to be sent in the system, for as long
+as a stranger keeps its end open without reading, in a closed socket
+that no place counts; the reset makes the system throw it away. A
+connection that ends by itself, a 408 that the other side reads
+included, still closes gracefully. So the 64 places bound the sockets a
+receiver holds for connections, the TLS state with them and, with the
+reset, what the system keeps for them. They bound how many, not for how
+long: each time above bounds one stage of a connection, and a stranger
+who asks again within every 20 s, or reads its answers slowly, keeps its
+place. Whichever limit a connection runs into, it is closed: given up, a
 connection is closed on either side, wherever it is
 (`protocol/lib/tls_socket.dart`).
 
@@ -674,8 +680,12 @@ line holds no address, path, header or body.
   connections whose TLS handshake has finished; the app's client
   connects through `startTlsConnect` in the same file. On both sides
   Dart's TLS runs over a plain socket of that file's own (`_Plain`),
-  which passes everything through and can end the TLS socket over it
-  whatever that still holds.
+  which passes everything through, can end the TLS socket over it
+  whatever that still holds, and resets the connection when it ends one
+  at the end of its 5 s. Dart's TLS closes that plain socket only in its
+  `_close()`, at the TLS socket's own end, where it frees its TLS state;
+  the counts that the tests read (`openTlsSockets`, `tlsEnded`) are
+  taken there.
 
 ## Updates
 

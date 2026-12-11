@@ -63,6 +63,12 @@ import 'package:meta/meta.dart' show visibleForTesting;
 /// own end, those still in their handshake included. Dart frees what its
 /// TLS keeps for a socket, outside Dart's memory, only at that end. For
 /// tests, and to look into a leak.
+///
+/// The end is told by Dart's TLS itself: its `_close()`, which frees that
+/// state, is the one place where it closes the plain socket under it, and
+/// where the future of `RawSecureSocket.close()` comes from. An error or an
+/// end on the TLS socket's stream comes before `_close()` and does not
+/// prove it ran.
 @visibleForTesting
 int get openTlsSockets => _openTls;
 int _openTls = 0;
@@ -70,7 +76,42 @@ int _openTls = 0;
 /// Whether the TLS socket under [socket], one made here, has reached its
 /// own end. For tests.
 @visibleForTesting
-bool tlsEnded(Socket socket) => (socket as _TlsSocket)._tlsOver;
+bool tlsEnded(Socket socket) => (socket as _TlsSocket)._plain.closedByTls;
+
+/// The socket option that makes closing a socket reset its connection:
+/// `SO_LINGER` on, for 0 seconds. The system then throws away what it still
+/// had to send, and keeps nothing for the connection, where a plain close
+/// keeps it for as long as the other side holds its end without reading.
+/// Null on a system whose values are not known here.
+///
+/// `struct linger` is two `int`s on macOS, iOS, Linux and Android, and two
+/// `u_short`s on Windows; every one of them is little-endian, so the first
+/// byte set to 1 is "on" and the rest, 0, is the time. The Windows values
+/// are not yet seen working (`docs/open-items.md`).
+RawSocketOption? get resetOnClose {
+  if (Platform.isLinux || Platform.isAndroid) {
+    return RawSocketOption(
+      RawSocketOption.levelSocket,
+      13,
+      Uint8List(8)..[0] = 1,
+    );
+  }
+  if (Platform.isMacOS || Platform.isIOS) {
+    return RawSocketOption(
+      RawSocketOption.levelSocket,
+      0x80,
+      Uint8List(8)..[0] = 1,
+    );
+  }
+  if (Platform.isWindows) {
+    return RawSocketOption(
+      RawSocketOption.levelSocket,
+      0x80,
+      Uint8List(4)..[0] = 1,
+    );
+  }
+  return null;
+}
 
 /// Counts a TLS socket from the start of its handshake. What it returns is
 /// called at the socket's own end, and counts it off once.
@@ -187,7 +228,7 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
       _open--;
     }
 
-    final plain = _Plain(raw);
+    final plain = _Plain(raw, _countTls());
     late final Timer deadline;
     void giveUp() {
       // Once, whichever comes first: the deadline, the listener's close or
@@ -201,23 +242,19 @@ class TlsListener extends Stream<Socket> implements ServerSocket {
 
     deadline = Timer(handshakeTimeout, giveUp);
     _handshakes[raw] = giveUp;
-    final tlsEnd = _countTls();
     Future.sync(() => RawSecureSocket.secureServer(plain, _context)).then(
       (secure) {
         if (_handshakes.remove(raw) == null) {
           // Given up meanwhile, by its deadline or by closing.
-          secure.close().whenComplete(tlsEnd).ignore();
+          secure.close().ignore();
           return;
         }
         deadline.cancel();
-        _accepted.add(_TlsSocket(secure, plain, ended, closeLinger, tlsEnd));
+        _accepted.add(_TlsSocket(secure, plain, ended, closeLinger));
       },
       // Not TLS, another circle's client, a peer that left: nothing to
       // tell, and the connection is closed.
-      onError: (Object _) {
-        tlsEnd();
-        giveUp();
-      },
+      onError: (Object _) => giveUp(),
     );
   }
 
@@ -279,8 +316,7 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
         raw.close();
         return;
       }
-      final under = plain = _Plain(raw);
-      final tlsEnd = _countTls();
+      final under = plain = _Plain(raw, _countTls());
       Future.sync(
         () => RawSecureSocket.secure(
           under,
@@ -290,15 +326,12 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
       ).then(
         (secure) {
           if (secured.isCompleted) {
-            secure.close().whenComplete(tlsEnd).ignore();
+            secure.close().ignore();
           } else {
-            secured.complete(
-              _TlsSocket(secure, under, null, closeLinger, tlsEnd),
-            );
+            secured.complete(_TlsSocket(secure, under, null, closeLinger));
           }
         },
         onError: (Object error, StackTrace stack) {
-          tlsEnd();
           under.end();
           if (!secured.isCompleted) secured.completeError(error, stack);
         },
@@ -332,10 +365,25 @@ Future<ConnectionTask<SecureSocket>> startTlsConnect(
 /// Dart's TLS takes any [RawSocket]: it looks into its own kind only for a
 /// subscription handed over with the socket, and for the owner that Dart's
 /// own `SecureSocket` sets, neither of which is used here.
+///
+/// Dart's TLS closes this socket only in its `_close()`, at its own end:
+/// [close] tells [_tlsEnd] when that close is done. This code closes the
+/// socket under it through [_tcp], never through [close]. A TLS socket
+/// that Dart failed to make never listened here: [end] tells [_tlsEnd]
+/// then, since no `_close()` will come.
 class _Plain extends Stream<RawSocketEvent> implements RawSocket {
-  _Plain(this._tcp);
+  _Plain(this._tcp, this._tlsEnd);
 
   final RawSocket _tcp;
+  final void Function() _tlsEnd;
+
+  /// Dart's TLS has closed this socket: the TLS socket over it has reached
+  /// its own end.
+  bool closedByTls = false;
+
+  /// Dart's TLS listens from the start of the TLS socket it makes over this
+  /// one: with no listener, there is no TLS socket.
+  bool _listened = false;
   StreamSubscription<RawSocketEvent>? _events;
   late final StreamController<RawSocketEvent> _controller =
       StreamController<RawSocketEvent>(
@@ -352,7 +400,21 @@ class _Plain extends Stream<RawSocketEvent> implements RawSocket {
 
   /// Ends the TLS socket over this one, whatever it still holds, which
   /// frees its TLS, and then closes this one. A handshake that runs fails.
-  void end() {
+  ///
+  /// With [reset], the close resets the connection ([resetOnClose]), so that
+  /// this computer keeps nothing of what it could not send: a plain close
+  /// keeps it for as long as the other side holds its end without reading.
+  /// If the option cannot be set, the socket is closed all the same.
+  void end({bool reset = false}) {
+    final option = reset ? resetOnClose : null;
+    if (option != null) {
+      // Before anything closes the socket: a closing one takes no option.
+      try {
+        _tcp.setRawOption(option);
+      } on Object {
+        // Closed plainly, then.
+      }
+    }
     // Dart's TLS listens from its start to its end: after its end, nothing
     // listens and there is nothing to end.
     if (_controller.hasListener && !_controller.isClosed) {
@@ -361,6 +423,7 @@ class _Plain extends Stream<RawSocketEvent> implements RawSocket {
         StackTrace.current,
       );
     }
+    if (!_listened) _tlsEnd();
     _tcp.close().then((_) {}, onError: (Object _) {});
   }
 
@@ -370,12 +433,15 @@ class _Plain extends Stream<RawSocketEvent> implements RawSocket {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => _controller.stream.listen(
-    onData,
-    onError: onError,
-    onDone: onDone,
-    cancelOnError: cancelOnError,
-  );
+  }) {
+    _listened = true;
+    return _controller.stream.listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
 
   @override
   bool get readEventsEnabled => _tcp.readEventsEnabled;
@@ -423,7 +489,13 @@ class _Plain extends Stream<RawSocketEvent> implements RawSocket {
   InternetAddress get remoteAddress => _tcp.remoteAddress;
 
   @override
-  Future<RawSocket> close() => _tcp.close().then((_) => this);
+  Future<RawSocket> close() => _tcp
+      .close()
+      .whenComplete(() {
+        closedByTls = true;
+        _tlsEnd();
+      })
+      .then((_) => this);
 
   @override
   void shutdown(SocketDirection direction) => _tcp.shutdown(direction);
@@ -445,13 +517,8 @@ class _Plain extends Stream<RawSocketEvent> implements RawSocket {
 /// [_plain] is the plain socket under the TLS. [_ended] is told once, when
 /// the connection is over and its socket closed.
 class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
-  _TlsSocket(
-    RawSecureSocket raw,
-    this._plain,
-    this._ended,
-    this._linger,
-    this._tlsEnd,
-  ) : _raw = raw {
+  _TlsSocket(RawSecureSocket raw, this._plain, this._ended, this._linger)
+    : _raw = raw {
     _controller
       ..onListen = _onSubscriptionStateChange
       ..onCancel = _onSubscriptionStateChange
@@ -463,17 +530,6 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
     // the writer has something waiting.
     raw.readEventsEnabled = false;
     raw.writeEventsEnabled = false;
-  }
-
-  /// Told once, when the TLS socket under this one reaches its own end.
-  final void Function() _tlsEnd;
-
-  /// The TLS socket under this one has reached its own end.
-  bool _tlsOver = false;
-
-  void _tlsEnded() {
-    _tlsOver = true;
-    _tlsEnd();
   }
 
   /// Null once destroyed.
@@ -573,14 +629,16 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
   }
 
   /// Ends what still waits for the connection, then the TLS socket and the
-  /// plain socket under it, which takes the descriptor with it.
+  /// plain socket under it, which takes the descriptor with it. The other
+  /// side did not take what was left within the linger: the connection is
+  /// reset, so that this computer keeps none of it.
   void _closeUnder() {
     // A write that was waiting ends as at a close: what it had is dropped,
     // as [destroy] drops what was not yet handed over. It ends first, so
     // that the error which ends the TLS finds nothing waiting to fail.
     _consumer.done();
     _end();
-    _plain.end();
+    _plain.end(reset: true);
   }
 
   RawSecureSocket get _open => _raw ?? (throw const SocketException.closed());
@@ -669,10 +727,7 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
     }
   }
 
-  // The raw socket's stream ends, with an error or without, only at its
-  // own end, where Dart frees its TLS.
   void _onDone() {
-    _tlsEnded();
     if (!_controllerClosed) {
       _controllerClosed = true;
       _controller.close();
@@ -682,7 +737,6 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
   }
 
   void _onError(Object error, StackTrace stackTrace) {
-    _tlsEnded();
     if (!_controllerClosed) {
       _controllerClosed = true;
       _controller.addError(error, stackTrace);

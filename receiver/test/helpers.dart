@@ -27,6 +27,24 @@ Future<void> eventually(
   }
 }
 
+/// How many sockets of this computer wait in FIN_WAIT_1, holding what they
+/// could not send, on a connection with the [local] port. Looked at on
+/// macOS only; null elsewhere. Counts only: no address is printed.
+Future<int?> finWait1({required int local}) async {
+  if (!Platform.isMacOS) return null;
+  final netstat = await Process.run('netstat', ['-an', '-p', 'tcp']);
+  var count = 0;
+  for (final line in (netstat.stdout as String).split('\n')) {
+    final field = line.trim().split(RegExp(r'\s+'));
+    if (field.length >= 6 &&
+        field[5] == 'FIN_WAIT_1' &&
+        field[3].endsWith('.$local')) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /// How many descriptors this process has open: sockets, files, all.
 int openDescriptors() {
   for (var tries = 0; ; tries++) {

@@ -542,6 +542,13 @@ test('a point not on the curve and the point at infinity are refused', () {
     Windows: the private bytes, iPad: Xcode's memory gauge) stays flat,
     and its connections and sockets come back down. Seen so far only on
     the Mac (`docs/open-items.md`, "Connections over TLS").
+  - the same strangers keeping every end open: the device resets each
+    connection it ends at the end of the 5 s, so that its closed sockets
+    do not pile up in the system with their unsent answers. The stranger's
+    next read fails with a reset; where the device lets one look
+    (Android: `ss -tan` over `adb shell`, Windows: `netstat -an -p tcp`),
+    no socket of its port waits in FIN_WAIT_1. Above all on Windows, whose
+    `SO_LINGER` values (`docs/lessons.md`) are seen working nowhere yet.
 
   Write what was seen, and what was not, into `docs/open-items.md`.
 - [ ] **Step 4:** Draft the lines of what is new for 2.0.0 in `tool/whats_new.json` (three languages). They must say that every device needs 2.0.0 and is added again once. Show them to the owner before anything is published.

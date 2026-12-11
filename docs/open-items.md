@@ -1920,13 +1920,25 @@ window and a real Windows window with the fix.
   places are full (it would raise the rate an attacker needs about
   two-hundred-fold, but needs each request tied to its socket on every
   request's way).
-- **A connection closed on a stranger keeps its unsent answers in the
-  kernel** for as long as the stranger holds its end of the connection
-  without reading (the closed socket waits in FIN_WAIT_1): about 9 MB
-  for 64 connections was measured on the Mac. It is bounded by the cap,
-  so it stays as it is. A later hardening, not built: an abortive close
-  (SO_LINGER 0) at the end of the 5 s would release it at once, but the
-  option's values differ by platform.
+- **A connection ended on a stranger who keeps it open is reset since
+  2026-12-11, seen on the Mac only.** Until then the closed socket of a
+  connection ended at the end of its 5 s kept its unsent answers in the
+  kernel for as long as the stranger held its end without reading: it
+  waits in FIN_WAIT_1, and this Mac sets such a wait no limit. The cap
+  did not bound that, as was first thought: it counts the receiver's
+  open sockets, and these were closed. Measured on the Mac, with the
+  answers given 1 s and the linger 1 s, against a stranger who opened 8
+  waves of 64 connections, never read and kept every end: 512 closed
+  sockets in FIN_WAIT_1 holding 75.2 MB, 147 KB each, while the receiver
+  itself was back at 0 connections after each wave; at the shipped times
+  that is about 0.6 MB a second, for as long as the stranger likes. Now
+  the end of the 5 s resets the connection (`SO_LINGER` on, 0 s, just
+  before the close), and the kernel throws away what it could not send:
+  the same waves left 0 sockets in FIN_WAIT_1, at every second of the
+  run. A connection that ends by itself, a 408 that the other device
+  reads included, still closes gracefully. Not seen on Android, an
+  iPhone or iPad, or Windows, whose values of the option are the least
+  sure (`docs/lessons.md`; Task 11 of the plan).
 - **A Stop while a connection is still being made waits for it.** A
   send stopped while its device has taken the connection but not
   finished the TLS handshake ends at the connect limit (3 s), with
@@ -1944,12 +1956,15 @@ window and a real Windows window with the fix.
   answers given 1 s and its linger 1 s, over 3,840 such closes in 60
   waves of 64: its physical footprint went from 103 MB to 489 MB, and to
   515 MB in a second run, and stayed there; 301 MB of it was native
-  memory, in 119,133 allocations. Now the same waves keep it between 111
-  and 151 MB, and in three runs it ended 10 to 36 MB above its start,
-  where strangers who read every answer leave 9 MB. The native memory
-  left is the same as theirs (29 MB); the rest is Dart's own heap, which
-  Dart keeps. Not seen on Android, an iPhone or iPad, or Windows (Task 11
-  of the plan).
+  memory, in 119,133 allocations. Now, through the same waves, it rises
+  briefly and returns, with no growth over thousands of closes: its
+  peaks, each for a moment, were 144 to 151 MB in the builder's four
+  runs (the last with the reset above) and about 212 to 220 MB in the
+  second reader's. In those four runs it ended 10 to 36 MB above its
+  start, where strangers who read every answer leave 9 MB. The native
+  memory left is the same as theirs (29 MB); the rest is Dart's own
+  heap, which Dart keeps. Not seen on Android, an iPhone or iPad, or
+  Windows (Task 11 of the plan).
 
 ### Adding a device (2.0, not published)
 

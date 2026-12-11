@@ -746,7 +746,9 @@ What the design protects against, stated plainly:
   sockets, not only the connections in use: Dart closes a TLS socket only
   once the other side has read what is still to be sent, so a closed
   connection gets 5 more seconds for that, and then it is ended anyway,
-  its TLS socket and the plain socket under it (on both sides). The
+  its TLS socket and the plain socket under it (on both sides), the
+  latter with a reset, so that the system too lets go of what it kept
+  for the connection (the decision on the reset, below). The
   first build freed the place at the close, and a stranger who asked "who
   is there?" and never read the answers took a receiver from 11
   descriptors to 331 in five waves of 64 while it counted 64 connections
@@ -798,6 +800,23 @@ What the design protects against, stated plainly:
   so that the buffers are empty at the close. Dart looks at the buffers
   as they were at its last pass over them, and against a stranger who
   keeps sending, whether they were empty then is a race.
+- **Builder's call (2026-12-11, with the second reading's fixes, round
+  3): a connection ended at the end of its 5 s is reset.** Closed
+  plainly, its socket kept what it still had to send in the system, in
+  FIN_WAIT_1, for as long as the stranger held its end open without
+  reading, and the 64 places did not count it, as the socket was closed:
+  on the Mac, a stranger who opened 8 waves of 64 and kept every end left
+  512 such sockets holding 75 MB while the receiver counted none, and
+  could go on at about 0.6 MB a second. An earlier ruling had left it
+  "bounded by the cap"; the measurement disproved that. Now, on both
+  sides, the plain socket gets `SO_LINGER` on, 0 s, just before that
+  close (`resetOnClose` in `protocol/lib/tls_socket.dart`), and the close
+  resets the connection: the system throws away what it could not send.
+  Only there: a connection that ends by itself, a 408 that the other side
+  reads included, closes gracefully, since a reset would throw away its
+  last bytes too. If the option cannot be set, the socket is closed
+  plainly, and nothing is written down. Its values differ by system
+  (`docs/lessons.md`); those of Windows are not seen working yet.
 - **Builder's call (2026-12-11, with the second reading's fixes): a file
   of the user's own device that is refused is read to its end first.**
   When the bearer is right and the file is refused (more bytes or files

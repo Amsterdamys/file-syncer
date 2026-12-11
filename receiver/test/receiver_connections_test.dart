@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
-import 'package:screensync_protocol/tls_socket.dart' show openTlsSockets;
+import 'package:screensync_protocol/tls_socket.dart'
+    show openTlsSockets, resetOnClose;
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
 
@@ -54,15 +54,8 @@ class RawPeer {
   /// Ends it at once with a reset, the way it ends for the receiver when
   /// the other device is gone from the network.
   void reset() {
-    final soLinger = Platform.isLinux || Platform.isAndroid ? 13 : 0x80;
-    // linger {on: 1, seconds: 0}: closing sends a reset, not a goodbye.
-    _tcp.setRawOption(
-      RawSocketOption(
-        RawSocketOption.levelSocket,
-        soLinger,
-        Uint8List(8)..[0] = 1,
-      ),
-    );
+    // Closing sends a reset, not a goodbye.
+    _tcp.setRawOption(resetOnClose!);
     _tcp.close();
   }
 
@@ -462,7 +455,8 @@ void main() {
   group('the cap bounds the descriptors, not only the count', () {
     test('waves of strangers who ask who is there and never read the '
         'answers: the receiver holds no more sockets than the cap allows, '
-        'and none once they are gone, nor any TLS', () async {
+        'and none once they are gone, nor any TLS, nor what the strangers '
+        'never took', () async {
       await receiver.close();
       await start(
         maxConnections: 8,
@@ -497,6 +491,14 @@ void main() {
       await eventually(
         () => openTlsSockets <= tls,
         timeout: const Duration(seconds: 2),
+      );
+      // Nor does this computer keep the answers they never took: a closed
+      // connection that still holds some waits in FIN_WAIT_1 for as long as
+      // its stranger holds the other end.
+      expect(
+        await finWait1(local: receiver.port),
+        Platform.isMacOS ? 0 : null,
+        reason: 'closed connections that still hold answers',
       );
       for (final tcp in strangers) {
         tcp.close();
