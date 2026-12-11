@@ -24,7 +24,7 @@ const me = Peer(id: 'p1', name: 'Phone');
 
 /// A client of the test circle that sends [token].
 PeerClient clientOf(String token) =>
-    PeerClient(token: () => token, identity: () => testIdentity);
+    PeerClient(access: () => (identity: testIdentity, bearer: token));
 
 void main() {
   late Directory tmp;
@@ -432,6 +432,32 @@ void main() {
         expect(names(dest), ['a.txt']);
       });
 
+      test('Start over on the sending device in the middle: the film stops '
+          'at once, and the half file is gone from the receiver', () async {
+        final send = await sender();
+        await app.startFirstDevice();
+        final batches = <BatchFinished>[];
+        receiver.events
+            .where((e) => e is BatchFinished)
+            .listen((e) => batches.add(e as BatchFinished));
+        var started = false;
+        send.addListener(() {
+          if (!started && (send.progress?.done ?? 0) > 8 * mb) {
+            started = true;
+            unawaited(app.startOver());
+          }
+        });
+
+        await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
+
+        expect(started, isTrue);
+        expect(send.lastSent!.$1, 'Cancelled. Sent 1 of 2.');
+        await eventually(() => batches.isNotEmpty);
+        expect(batches.single.names, ['a.txt']);
+        await eventually(() => names(dest).length == 1);
+        expect(names(dest), ['a.txt']);
+      });
+
       test(
         'Cancel on the receiving device in the middle: the half file is '
         'gone there, and the sending device says where it was stopped',
@@ -646,10 +672,7 @@ void main() {
           sendAfter: Duration.zero,
         ),
       );
-      final client = PeerClient(
-        token: () => app.token,
-        identity: () => app.identity,
-      );
+      final client = PeerClient(access: () => app.access);
       final send = SendController(
         app: app,
         browse: search.all,

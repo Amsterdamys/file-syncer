@@ -17,7 +17,7 @@ import 'tls_helpers.dart';
 /// The new device's client, holding back its proof until [release]
 /// completes: [holding] completes once a handshake waits for it.
 class _HeldClient extends PeerClient {
-  _HeldClient({required super.token, required super.identity});
+  _HeldClient({required super.access});
 
   final holding = Completer<void>();
   final release = Completer<void>();
@@ -37,11 +37,7 @@ class _HeldClient extends PeerClient {
 /// The new device's client, remembering where it started a handshake and
 /// how often it heard that the device was busy.
 class _CountingClient extends PeerClient {
-  _CountingClient({
-    required super.token,
-    required super.identity,
-    super.joinTimeout,
-  });
+  _CountingClient({required super.access, super.joinTimeout});
 
   final asked = <Uri>[];
   var busy = 0;
@@ -145,9 +141,7 @@ void main() {
             where: () async => [],
           ),
     );
-    final peers =
-        client ??
-        PeerClient(token: () => app.token, identity: () => app.identity);
+    final peers = client ?? PeerClient(access: () => app.access);
     addTearDown(peers.close);
     return Joiner(
       app: app,
@@ -269,14 +263,8 @@ void main() {
     final digits = mac.adding!.digits;
     final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
     final ipad = await device('a1b2c3d4e5f60012', 'iPad');
-    final held = _HeldClient(
-      token: () => phone.token,
-      identity: () => phone.identity,
-    );
-    final counting = _CountingClient(
-      token: () => ipad.token,
-      identity: () => ipad.identity,
-    );
+    final held = _HeldClient(access: () => phone.access);
+    final counting = _CountingClient(access: () => ipad.access);
 
     final first = joinerOf(
       phone,
@@ -320,7 +308,7 @@ void main() {
     // A stranger started a handshake with the Mac and never finishes it.
     final mac = await adding('c0ffee0000000001', 'MacBook Pro');
     const stranger = Peer(id: 'bad0000000000001', name: 'Stranger');
-    final strangers = PeerClient(token: () => '', identity: () => null);
+    final strangers = PeerClient(access: () => null);
     addTearDown(strangers.close);
     await strangers.joinStart(
       found(mac).address,
@@ -331,10 +319,7 @@ void main() {
       for (var i = 2; i <= 4; i++) await adding('c0ffee000000000$i', 'Mac $i'),
     ];
     final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
-    final counting = _CountingClient(
-      token: () => phone.token,
-      identity: () => phone.identity,
-    );
+    final counting = _CountingClient(access: () => phone.access);
 
     expect(
       await joinerOf(
@@ -402,8 +387,7 @@ void main() {
       phone,
       announced: [at(gonePort), for (final server in servers) at(server.port)],
       client: _CountingClient(
-        token: () => phone.token,
-        identity: () => phone.identity,
+        access: () => phone.access,
         joinTimeout: const Duration(milliseconds: 300),
       ),
     );
@@ -450,10 +434,7 @@ void main() {
       'asked', () async {
     final mac = await adding('c0ffee0000000001', 'MacBook Pro');
     final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
-    final counting = _CountingClient(
-      token: () => phone.token,
-      identity: () => phone.identity,
-    );
+    final counting = _CountingClient(access: () => phone.access);
 
     for (final typed in ['', '41820', '4182055', 'abcdef']) {
       expect(

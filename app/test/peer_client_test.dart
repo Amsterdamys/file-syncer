@@ -116,7 +116,7 @@ void main() {
         ..add(replyBody);
       await req.response.close();
     });
-    client = PeerClient(token: () => 't0k', identity: () => testIdentity);
+    client = PeerClient(access: () => (identity: testIdentity, bearer: 't0k'));
   });
 
   tearDown(() async {
@@ -755,8 +755,7 @@ void main() {
       'a silent server → networkError after the per-file deadline',
       () async {
         final quick = PeerClient(
-          token: () => 't0k',
-          identity: () => testIdentity,
+          access: () => (identity: testIdentity, bearer: 't0k'),
           stallTimeout: const Duration(milliseconds: 300),
         );
         addTearDown(quick.close);
@@ -829,8 +828,7 @@ void main() {
         await deaf.close();
       });
       final quick = PeerClient(
-        token: () => 't0k',
-        identity: () => testIdentity,
+        access: () => (identity: testIdentity, bearer: 't0k'),
         stallTimeout: const Duration(milliseconds: 300),
       );
       addTearDown(quick.close);
@@ -1143,7 +1141,7 @@ void main() {
     });
 
     test('with no key, nothing is answered', () async {
-      final keyless = PeerClient(token: () => 't0k', identity: () => null);
+      final keyless = PeerClient(access: () => null);
       addTearDown(keyless.close);
       final ours = await yesServer(testIdentity.serverContext());
       expect(await ask(keyless, ours.base), isNull);
@@ -1207,9 +1205,124 @@ void main() {
       expect(ours.requests(), 0);
     });
 
+    /// A device that kept the old key (a lost phone, say), with the test
+    /// circle's certificate: it takes each connection, holds its TLS
+    /// handshake back for [stall], and then says yes to whatever it is
+    /// asked. [heard] says which bearer each request that reached it
+    /// carried: 'old', 'new', 'other' or 'none'; never the bearer itself.
+    Future<({Uri base, List<String> heard})> oldDevice(Duration stall) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final heard = <String>[];
+      final held = <Socket>[];
+      server.listen((tcp) async {
+        held.add(tcp);
+        await Future<void>.delayed(stall);
+        final SecureSocket tls;
+        try {
+          tls = await SecureSocket.secureServer(
+            tcp,
+            testIdentity.serverContext(),
+          );
+        } on Exception {
+          return;
+        }
+        held.add(tls);
+        final head = <int>[];
+        var answered = false;
+        tls.listen((chunk) {
+          if (answered) return;
+          head.addAll(chunk);
+          final text = latin1.decode(head);
+          final end = text.indexOf('\r\n\r\n');
+          if (end < 0) return;
+          answered = true;
+          final lines = text.substring(0, end).split('\r\n');
+          final auth = lines
+              .where((l) => l.toLowerCase().startsWith('authorization:'))
+              .map((l) => l.substring('authorization:'.length).trim())
+              .firstOrNull;
+          heard.add(switch (auth) {
+            null => 'none',
+            'Bearer old-bearer' => 'old',
+            'Bearer new-bearer' => 'new',
+            _ => 'other',
+          });
+          final body = lines.first.startsWith('PUT')
+              ? 'saved'
+              : jsonEncode({'id': 'abc123', 'state': 'accepted', 'who': mac});
+          tls.write(
+            'HTTP/1.1 200 OK\r\ncontent-length: ${utf8.encode(body).length}'
+            '\r\nconnection: close\r\n\r\n$body',
+          );
+          unawaited(tls.flush().then((_) => tls.close(), onError: (_) {}));
+        }, onError: (Object _) {});
+      });
+      addTearDown(() async {
+        for (final socket in held) {
+          socket.destroy();
+        }
+        await server.close();
+      });
+      return (
+        base: Uri.parse('https://127.0.0.1:${server.port}'),
+        heard: heard,
+      );
+    }
+
+    test('the key changes while a request to a device of the old key is '
+        'being connected: that device never hears the new bearer, nor any '
+        'request at all', () async {
+      final old = await oldDevice(const Duration(milliseconds: 800));
+      // What the controller gives: both change together, with the key.
+      var identity = testIdentity;
+      var bearer = 'old-bearer';
+      final sender = PeerClient(
+        access: () => (identity: identity, bearer: bearer),
+      );
+      addTearDown(sender.close);
+
+      final asked = ask(sender, old.base);
+      // Start over, while the connection to the old device is being made.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      identity = otherIdentity;
+      bearer = 'new-bearer';
+
+      final reply = await asked;
+      expect(old.heard, isNot(contains('new')));
+      expect(old.heard, isEmpty);
+      expect(reply, isNull);
+    });
+
+    test(
+      '…and an upload that is being connected then sends nothing either',
+      () async {
+        final old = await oldDevice(const Duration(milliseconds: 800));
+        var identity = testIdentity;
+        var bearer = 'old-bearer';
+        final sender = PeerClient(
+          access: () => (identity: identity, bearer: bearer),
+        );
+        addTearDown(sender.close);
+
+        final uploading = sender.upload(
+          old.base,
+          makeFile('a.txt', utf8.encode('hello')),
+          'abc123',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        identity = otherIdentity;
+        bearer = 'new-bearer';
+
+        final outcome = await uploading;
+        expect(old.heard, isNot(contains('new')));
+        expect(old.heard, isEmpty);
+        expect(outcome, UploadOutcome.networkError);
+      },
+    );
+
     test('a new key, a new connection', () async {
       var key = testIdentity;
-      final sender = PeerClient(token: () => 't0k', identity: () => key);
+      final sender = PeerClient(access: () => (identity: key, bearer: 't0k'));
       addTearDown(sender.close);
       final before = await yesServer(testIdentity.serverContext());
       expect(await ask(sender, before.base), isNotNull);
@@ -1260,7 +1373,7 @@ void main() {
         address: InternetAddress.loopbackIPv4,
         log: (_) {},
       );
-      keyless = PeerClient(token: () => 't0k', identity: () => null);
+      keyless = PeerClient(access: () => null);
     });
 
     tearDown(() async {
@@ -1419,8 +1532,7 @@ void main() {
         await mute.close();
       });
       final quick = PeerClient(
-        token: () => 't0k',
-        identity: () => null,
+        access: () => null,
         joinTimeout: const Duration(milliseconds: 300),
       );
       addTearDown(quick.close);

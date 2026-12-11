@@ -173,6 +173,11 @@ class OfferReply {
   final int atOnce;
 }
 
+/// How this device reaches the devices of its circle, both made from one
+/// key: a device is reached only when its certificate holds [identity]'s
+/// key, and a request to it carries [bearer].
+typedef CircleAccess = ({CircleIdentity identity, String bearer});
+
 /// Talks to the receiver on another device: asks before sending, then
 /// sends the files, each in a request of its own. Everything goes over TLS,
 /// and only to a device of this device's circle.
@@ -181,21 +186,20 @@ class OfferReply {
 /// ([joinStart], [joinFinish]), which take any certificate.
 class PeerClient {
   PeerClient({
-    required this.token,
-    required this.identity,
+    required this.access,
     this.connectTimeout = const Duration(seconds: 3),
     this.stallTimeout = const Duration(seconds: 10),
     this.joinTimeout = kJoinStepTimeout,
   });
 
-  /// What every request carries; asked for each time, because it changes
-  /// when this device's code does.
-  final String Function() token;
-
-  /// This device's circle, asked for at each request: a device is reached
-  /// only when its certificate holds this circle's key, and none while it
-  /// gives `null` (no key yet).
-  final CircleIdentity? Function() identity;
+  /// This device's circle as it is now; `null` while it has no key, and
+  /// then no device is reached. Asked for once at the start of each
+  /// request, which keeps what it got to its end: the connection is
+  /// checked against that identity and the request carries that bearer.
+  /// A key that changes meanwhile never lends its bearer to a connection
+  /// checked against the key before it; and a request whose key changed
+  /// while it was connected is dropped before it sends a byte.
+  final CircleAccess? Function() access;
 
   /// How long a device gets to take the connection, TLS included.
   final Duration connectTimeout;
@@ -213,20 +217,24 @@ class PeerClient {
   CircleIdentity? _clientIdentity;
   bool _closed = false;
 
-  /// The client for the circle of the moment. Each circle has a client of
-  /// its own: when [identity] gives another one than at the last request,
-  /// the client of that one is closed with every connection it holds, so
-  /// that a connection checked against another key never carries a request
-  /// again. Nobody has to tell this client that the key changed.
-  HttpClient _current() {
+  /// The client for the circle of [identity]. Each circle has a client of
+  /// its own: when a request comes with another identity than the last
+  /// one, the client of that one is closed with every connection it holds,
+  /// so that a connection checked against another key never carries a
+  /// request again. Nobody has to tell this client that the key changed.
+  HttpClient _clientFor(CircleIdentity identity) {
     if (_closed) throw StateError('The client is closed');
-    final now = identity();
     final client = _client;
-    if (client != null && identical(now, _clientIdentity)) return client;
+    if (client != null && identical(identity, _clientIdentity)) return client;
     client?.close(force: true);
-    _clientIdentity = now;
-    return _client = circleClient(now, connectTimeout: connectTimeout);
+    _clientIdentity = identity;
+    return _client = circleClient(identity, connectTimeout: connectTimeout);
   }
+
+  /// Whether this device's key is still the one of [circle], which a
+  /// request took at its start.
+  bool _still(CircleAccess circle) =>
+      identical(access()?.identity, circle.identity);
 
   /// As much of a file as may still sit in this device's own send buffers
   /// once its last piece was handed over.
@@ -368,12 +376,18 @@ class PeerClient {
     List<int> body = const [],
   }) async {
     int? status;
+    final circle = access();
+    if (circle == null) return (null, null);
     try {
       return await () async {
-        final request = await _current().openUrl(method, url);
+        final request = await _clientFor(circle.identity).openUrl(method, url);
+        if (!_still(circle)) {
+          request.abort();
+          return (null, null);
+        }
         request.headers.set(
           HttpHeaders.authorizationHeader,
-          'Bearer ${token()}',
+          'Bearer ${circle.bearer}',
         );
         request.contentLength = body.length;
         request.add(body);
@@ -475,7 +489,10 @@ class PeerClient {
     CancelSignal? cancel,
   ) async {
     final modified = await file.lastModified();
-    final request = await _current()
+    // Taken here, right before the connection, and kept to the end.
+    final circle = access();
+    if (circle == null) return UploadOutcome.networkError;
+    final request = await _clientFor(circle.identity)
         .openUrl('PUT', _at(base, [kUploadSegment, fileName(file)]))
         .timeout(stallTimeout);
     // A stop ends the request wherever it stands, also in the middle of a
@@ -500,8 +517,15 @@ class PeerClient {
         request.abort();
         return UploadOutcome.cancelled;
       }
+      if (!_still(circle)) {
+        // This device's key changed while the connection was being made:
+        // the device at the other end may be one that only the old key
+        // reaches, a lost one. Nothing goes to it.
+        request.abort();
+        return UploadOutcome.networkError;
+      }
       request.headers
-        ..set(HttpHeaders.authorizationHeader, 'Bearer ${token()}')
+        ..set(HttpHeaders.authorizationHeader, 'Bearer ${circle.bearer}')
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
       if (index != null) request.headers.set(kFileHeader, '$index');

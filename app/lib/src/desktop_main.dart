@@ -192,10 +192,7 @@ Future<void> _windowsMain() async {
   AppController controller, {
   void Function(bool on)? keepAwake,
 }) {
-  final client = PeerClient(
-    token: () => controller.token,
-    identity: () => controller.identity,
-  );
+  final client = PeerClient(access: () => controller.access);
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(

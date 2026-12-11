@@ -644,6 +644,50 @@ void main() {
       expect(awake, [true, false]);
     });
 
+    test('a new key stops the send that is under way, as Cancel does: it '
+        'may be going to the very device that was lost', () async {
+      final send = await build();
+      await app.startFirstDevice();
+      await send.search();
+      for (final (how, change) in [
+        ('Start over', app.startOver),
+        ('added to other devices', () => app.takeKey(CircleKey.random())),
+      ]) {
+        peer.hold = Completer<void>();
+        peer.signal = null;
+        final sending = send.sendFiles([
+          sized('a.bin', mb),
+          sized('b.bin', mb),
+        ]);
+        await eventually(() => peer.signal != null);
+        expect(peer.signal!.cancelled, isFalse, reason: how);
+
+        await change();
+
+        expect(peer.signal!.cancelled, isTrue, reason: how);
+        peer.hold!.complete();
+        await sending;
+        expect(send.running, isFalse, reason: how);
+        expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.', reason: how);
+        expect(peer.uploads, isEmpty, reason: how);
+      }
+    });
+
+    test('a key that stays as it was stops nothing', () async {
+      final send = await build();
+      await app.startFirstDevice();
+      await send.search();
+      peer.hold = Completer<void>();
+      final sending = send.sendFiles([sized('a.bin', mb)]);
+      await eventually(() => peer.signal != null);
+      // The app says something changed: another name, not another key.
+      await app.setName('Office phone');
+      expect(peer.signal!.cancelled, isFalse);
+      peer.hold!.complete();
+      await sending;
+      expect(send.lastSentOk, isTrue);
+    });
+
     test('Cancel with nothing under way does nothing, and does not stop '
         'the next send', () async {
       final send = await build();

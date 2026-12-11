@@ -759,6 +759,16 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **A `connectionFactory` needs `findProxy` set to `DIRECT`.** `HttpClient`
   hands a proxy from the environment (`https_proxy`) to the factory, and
   then runs its own tunnel through the socket the factory made.
+- **What a request is checked against and what it carries are read
+  together, once.** A send read the circle's identity to make its
+  connection, and the bearer only after `await openUrl`: when the key
+  changed in between (Start over while a device held its handshake back),
+  the new key's bearer went to a device checked against the old key, which
+  a lost phone could have used against every device added since.
+  `PeerClient` takes both from one callback (`access`) at the start of each
+  request and keeps them to its end; a request whose key changed while it
+  was connected is dropped before it sends a byte; and a new key stops the
+  send under way (`SendController`).
 - **A test server that must get past the TLS handshake is a
   `SecureServerSocket`.** Against a plain `ServerSocket` that never answers
   or never reads, a TLS client hangs in the handshake, and the test times

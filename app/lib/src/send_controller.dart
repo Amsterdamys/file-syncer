@@ -412,7 +412,9 @@ class SendController extends ChangeNotifier {
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
     this.closeAfter = const Duration(seconds: 2),
-  });
+  }) {
+    app.addListener(_keyChanged);
+  }
 
   /// Holds the settings, the chosen device among them.
   final AppController app;
@@ -474,6 +476,9 @@ class SendController extends ChangeNotifier {
   /// The send that is being tried right now, and the way to stop the try.
   _Send? _trying;
   CancelSignal? _cancel;
+
+  /// The key this device had when the try under way began.
+  String? _triedWith;
 
   /// The try under way was stopped to let another send go first, not by
   /// the user: its send stays in the queue.
@@ -588,6 +593,15 @@ class SendController extends ChangeNotifier {
   void cancel() {
     final front = _front;
     if (front != null) _stop(front.group);
+  }
+
+  /// This device's key changed (Start over, or it was added to other
+  /// devices) while a try was under way: the try stops, as with Cancel.
+  /// It was made under the old key and may be going to a device that only
+  /// the old key reaches, the very one that was lost. What waits is tried
+  /// again under the new key.
+  void _keyChanged() {
+    if (_trying != null && app.settings.key != _triedWith) _cancel?.cancel();
   }
 
   /// Ends every send of [group] that is not over.
@@ -1056,6 +1070,7 @@ class SendController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    app.removeListener(_keyChanged);
     _cancel?.cancel();
     for (final timer in _resting.values) {
       timer.cancel();
@@ -1442,6 +1457,7 @@ class SendController extends ChangeNotifier {
     final id = send.target.id;
     final cancel = _cancel = CancelSignal();
     _trying = send;
+    _triedWith = app.settings.key;
     final pace = Pace();
     var reached = false;
     // Where this try stands, as the runner last said.

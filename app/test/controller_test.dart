@@ -1831,10 +1831,7 @@ void main() {
       );
       await other.start();
       addTearDown(other.close);
-      final client = PeerClient(
-        token: () => other.token,
-        identity: () => other.identity,
-      );
+      final client = PeerClient(access: () => other.access);
       addTearDown(client.close);
       final base = Uri.parse('https://127.0.0.1:$port');
       final note = File('${home.path}/note.txt')..writeAsStringSync('hello');
@@ -1880,7 +1877,7 @@ void main() {
     const newDevice = Peer(id: 'a1b2c3d4e5f60011', name: 'Pixel 8');
     late PeerClient guest;
 
-    setUp(() => guest = PeerClient(token: () => '', identity: () => null));
+    setUp(() => guest = PeerClient(access: () => null));
     tearDown(() => guest.close());
 
     Uri baseOf(AppController c) =>

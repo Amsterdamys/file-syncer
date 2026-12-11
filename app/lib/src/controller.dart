@@ -8,6 +8,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 import 'announcer.dart';
 import 'l10n.dart';
 import 'login_item.dart';
+import 'peer_client.dart' show CircleAccess;
 import 'settings.dart';
 import 'shell.dart';
 import 'text.dart' as text;
@@ -355,6 +356,15 @@ class AppController extends ChangeNotifier {
   /// ones it gets: only the devices with its key know it. Empty without a
   /// key.
   String get token => _current?.bearer ?? '';
+
+  /// How this device reaches the devices of its circle: the [identity]
+  /// their certificates must hold and the [token] its requests carry, both
+  /// of one key, the key of the moment; `null` without a key.
+  CircleAccess? get access {
+    final circle = _current;
+    if (circle == null) return null;
+    return (identity: circle.identity, bearer: circle.bearer);
+  }
 
   /// What the devices of this device's circle announce; `null` without a
   /// key.
