@@ -6,6 +6,8 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+export 'circle.dart';
+
 /// TCP port the receiver listens on.
 const int kPort = 8765;
 
