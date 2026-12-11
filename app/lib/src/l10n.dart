@@ -2096,7 +2096,7 @@ class _Sr extends Strings {
       'Zatvaranjem prozora File Syncer se umanjuje. '
       'Izađite iz aplikacije da zaustavite prijem.';
   @override
-  String get quitApp => 'Zatvori File Syncer';
+  String get quitApp => 'Izađi iz aplikacije File Syncer';
   @override
   String get chooseFolderPrompt => 'Izaberi';
   @override
