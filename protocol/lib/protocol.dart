@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+export 'certificate.dart';
 export 'circle.dart';
 
 /// TCP port the receiver listens on.
