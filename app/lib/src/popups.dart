@@ -8,6 +8,7 @@ import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'send_controller.dart';
+import 'send_page.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
@@ -353,8 +354,8 @@ class DeviceRow extends StatelessWidget {
 
 /// The devices of a send to several, one [DeviceRow] each, with a line
 /// between them.
-class _DeviceRows extends StatelessWidget {
-  const _DeviceRows({required this.devices, required this.s});
+class DeviceRows extends StatelessWidget {
+  const DeviceRows({super.key, required this.devices, required this.s});
 
   final List<DeviceView> devices;
   final Strings s;
@@ -382,8 +383,13 @@ class _DeviceRows extends StatelessWidget {
 
 /// What a popup says above its files: the [line], in the colour of a
 /// problem when it is one, and what stands under it.
-class _Line extends StatelessWidget {
-  const _Line({required this.line, this.detail, this.problem = false});
+class PopupLine extends StatelessWidget {
+  const PopupLine({
+    super.key,
+    required this.line,
+    this.detail,
+    this.problem = false,
+  });
 
   final String line;
   final String? detail;
@@ -424,129 +430,6 @@ class _Line extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The popup of a send, drawn from [SendController.shown]: the list of
-/// the chosen files with Cancel and Send; then the send they became, with
-/// how each file stands, and Close and Stop sending.
-///
-/// A send to several devices is one popup: under its line a row for each
-/// device with how it stands, and under those the files, for the device
-/// that is being sent to, which is named above them.
-///
-/// Leaving it (the cross, Cancel, Android's back button) is
-/// [SendController.closeShown]; the popup itself goes when the controller
-/// has nothing more to show.
-class SendPopup extends StatelessWidget {
-  const SendPopup({super.key, required this.app, required this.send});
-
-  final AppController app;
-  final SendController send;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app, send]),
-    builder: (context, _) {
-      final view = send.shown;
-      // Gone a moment before the popup is taken away.
-      if (view == null) return const SizedBox.shrink();
-      final s = app.strings;
-      final phone = Device.phoneOf(context);
-      final p = Palette.of(context);
-      final choosing = view.phase == SendPhase.choosing;
-      final over = view.phase == SendPhase.over;
-      final count = view.files.length;
-      // What was sent to several devices: each one has its row.
-      final several = view.devices.isNotEmpty;
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) send.closeShown();
-        },
-        child: Steady(
-          mark: choosing,
-          builder: (context, late) => Panel(
-            title: choosing
-                ? s.sendFilesQuestion(count)
-                : s.filesOf(count, view.bytes),
-            kicker: several
-                ? s.toDevices(view.targets.length)
-                : s.toTarget(s.names(view.targets)),
-            symbol: Symbol.file,
-            cancelLabel: choosing ? s.cancel : null,
-            actions: choosing
-                ? [
-                    AppButton(
-                      label: s.send,
-                      kind: AppButtonKind.primary,
-                      symbol: Symbol.arrowRight,
-                      symbolAfter: !phone,
-                      onPressed: send.sendPrepared,
-                    ),
-                  ]
-                : [
-                    AppButton(
-                      label: s.close,
-                      kind: AppButtonKind.primary,
-                      onPressed: late(send.closeShown),
-                    ),
-                    if (!over)
-                      AppButton(
-                        label: s.stopSending,
-                        onPressed: late(send.stopShown),
-                      ),
-                  ],
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (choosing)
-                  Text(
-                    s.total(s.size(view.bytes)),
-                    style: TextStyle(
-                      fontSize: phone ? 14 : 13,
-                      height: 1.4,
-                      color: p.muted,
-                    ),
-                  )
-                else
-                  _Line(
-                    line: view.line?.call(s) ?? '',
-                    detail: view.detail?.call(s),
-                    problem: over && !view.ok,
-                  ),
-                SizedBox(height: phone ? 12 : 10),
-                if (several) ...[
-                  _DeviceRows(devices: view.devices, s: s),
-                  // The files stand apart from the devices: under the
-                  // name of the one that is being sent to, or else
-                  // under a gap.
-                  if (view.current case final current?)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        top: phone ? 14 : 12,
-                        bottom: phone ? 8 : 6,
-                      ),
-                      child: Kicker(s.goingTo(current), size: phone ? 11 : 10),
-                    )
-                  else
-                    SizedBox(height: phone ? 18 : 15),
-                ],
-                FileRows(
-                  files: view.files,
-                  s: s,
-                  onLeaveOut: choosing ? send.leaveOut : null,
-                  // Of a send to several, which file missed which device
-                  // is said in the devices' rows, not file by file.
-                  over: over && !several,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }
 
 /// The popup of an arrival, drawn from [AppController.arrival]: who sends,
@@ -599,7 +482,7 @@ class ArrivalPopup extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _Line(
+                PopupLine(
                   line: over
                       ? s.savedOf(arrival.saved, arrival.count)
                       : app.receiving ?? '',
@@ -704,20 +587,31 @@ class _PopupHostState extends State<PopupHost> {
       navigator,
       _sending,
       wanted: widget.send.shown != null,
-      builder: (_) => SendPopup(app: widget.app, send: widget.send),
+      open: () => pageRoute<void>(
+        context,
+        builder: (_) => SendPage(app: widget.app, send: widget.send),
+      ),
     );
     _arriving = _put(
       navigator,
       _arriving,
       wanted: widget.app.arrival != null,
-      builder: (_) => ArrivalPopup(app: widget.app),
+      open: () => panelRoute<void>(
+        context,
+        dismissible: false,
+        builder: (_) => ArrivalPopup(app: widget.app),
+      ),
     );
     final updater = widget.updater;
     _updating = _put(
       navigator,
       _updating,
       wanted: updater?.shown != null,
-      builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
+      open: () => panelRoute<void>(
+        context,
+        dismissible: false,
+        builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
+      ),
     );
   }
 
@@ -727,14 +621,10 @@ class _PopupHostState extends State<PopupHost> {
     NavigatorState navigator,
     Route<void>? route, {
     required bool wanted,
-    required WidgetBuilder builder,
+    required Route<void> Function() open,
   }) {
     if (wanted && route == null) {
-      final opened = panelRoute<void>(
-        context,
-        dismissible: false,
-        builder: builder,
-      );
+      final opened = open();
       navigator.push(opened);
       return opened;
     }

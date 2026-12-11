@@ -37,7 +37,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
-| `popups.dart` | The popup of a send (`SendPopup`: the list with Cancel and Send, then each file on its way) and of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), `Steady` (buttons that have just appeared wait a moment before they act), and `PopupHost`, which puts the popups on the screen and takes them away as the controllers say: those two, and the one of an update. |
+| `popups.dart` | The popup of an arrival (`ArrivalPopup`), their rows (`FileRow`, `FileRows`), `Steady` (buttons that have just appeared wait a moment before they act), and `PopupHost`, which puts the send's page (`SendPage`), the arrival's popup and the update's popup on the screen and takes them away as the controllers say. |
+| `send_page.dart`, `compose_page.dart`, `transfer_parts.dart` | The page of a send, a full page: the review ("Review files": recipients, files with a minus each, Cancel and Send), then, on the same route, the send itself. The page where a text is written (`showComposer`). Their shared parts: `TransferScaffold` (the frame, sized by the design's `transfers.css`), `StepScaffold` (a link, a title, a body and a foot: the composer and the iPhone's source and preparing pages), `SectionHead`, `FileTile`, `NameChip`, `TxButton`. `pageRoute` and `showPage` are in `sheets.dart`. |
 | `version.dart` | The app's version and its number as the app knows them (a test holds them equal to `pubspec.yaml`), and `isPublishedBuild`: whether the app carries the key of the published apps. Only such an app looks for updates. |
 | `update_info.dart` | The small signed file that names the newest version (`UpdateInfo`, `UpdateFile`, the strict `parse`), its signature (`signedBy`, `sign`), the public half of the signing key (`kUpdateKey`) and the addresses on GitHub. Plain Dart: `app/tool/update_file.dart`, which writes and signs the file for a release, uses the same code. |
 | `update_source.dart` (`UpdateSource`) | The one part of the app that talks to the internet: `latest` (the newest version, believed only with a fitting signature) and `download` (a file that is kept only with the signed size and SHA-256). Whatever goes wrong comes out as `null`. |
@@ -533,7 +534,7 @@ controllers and keep nothing themselves (`popups.dart`).
   are a plain list: which file missed which device is not kept apart,
   the device's row says "2 of 3 sent" with the reason. The phase is
   under way while one of its sends is in front, waiting while all that
-  are left wait, over when all are. `SendPopup` draws the devices as
+  are left wait, over when all are. `SendPage` draws the devices as
   `DeviceRow`s above the files.
 - The popup comes back by itself in one case: a send that waited for a
   device that did not answer, or was busy, has reached it (`waited` on

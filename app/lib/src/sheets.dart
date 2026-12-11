@@ -76,6 +76,29 @@ Future<T?> showPanel<T>(
 }) => Navigator.of(context)
     .push(panelRoute<T>(context, builder: builder, dismissible: dismissible));
 
+/// The route of a page that fills the screen: it comes in the way the
+/// system's pages do on a phone, and fades in over 150 ms in a computer's
+/// window.
+Route<T> pageRoute<T>(BuildContext context, {required WidgetBuilder builder}) {
+  if (Device.phoneOf(context)) {
+    return MaterialPageRoute<T>(builder: builder);
+  }
+  return PageRouteBuilder<T>(
+    transitionDuration: const Duration(milliseconds: 150),
+    reverseTransitionDuration: const Duration(milliseconds: 150),
+    pageBuilder: (context, _, _) => builder(context),
+    transitionsBuilder: (context, animation, _, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}
+
+/// Shows the page made by [builder]; completes with what it was closed
+/// with, `null` when it was just left.
+Future<T?> showPage<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => Navigator.of(context).push(pageRoute<T>(context, builder: builder));
+
 /// What a pop-up holds: a heading, something in the middle, buttons.
 ///
 /// On a phone the [kicker] stands above the [title] in small capitals, the

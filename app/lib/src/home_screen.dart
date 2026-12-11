@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'compose_page.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -98,10 +99,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // was not seen in it, and must not be lost with the one sent from it.
     final draft = widget.send.unsentText ?? '';
     final s = widget.app.strings;
-    final text = await showSendText(
+    final text = await showComposer(
       context,
       s: s,
-      target: s.names([for (final device in targets) device.name]),
+      recipients: [for (final device in targets) device.name],
       initial: draft,
     );
     if (text != null) await widget.send.sendText(text, draft: draft);

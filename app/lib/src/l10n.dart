@@ -250,7 +250,6 @@ abstract class Strings {
       count > 1 ? '${sends(count)} · ${timeLeft(left)}' : timeLeft(left);
 
   /// The heading of the list of files before they are sent.
-  String sendFilesQuestion(int count);
 
   /// Ends the send a popup shows; the others in the queue stay.
   String get stopSending;
@@ -288,6 +287,26 @@ abstract class Strings {
 
   /// What a send or an arrival comes to: "3 files · 48.0 MB".
   String filesOf(int count, int bytes) => '${files(count)} · ${size(bytes)}';
+
+  /// The page that lists the files before they are sent.
+  String get reviewFiles;
+  String get recipientHeading;
+  String get recipientsHeading;
+  String get filesHeading;
+  String get perDevice;
+
+  /// What a batch comes to, under the review's title: "3 files · 50.2 MB",
+  /// with "per device" when it goes to several devices.
+  String batchMeta(int count, int bytes, {required bool perDevice}) => perDevice
+      ? '${filesOf(count, bytes)} ${this.perDevice}'
+      : filesOf(count, bytes);
+
+  /// The page where a text is written, and the pages that ask where the
+  /// files come from on an iPhone or iPad.
+  String get composeTo;
+  String get message;
+  String get chooseFiles;
+  String get preparingTitle;
 
   /// How an arrival ended: how many of its files are in the folder.
   String savedOf(int saved, int count);
@@ -495,7 +514,6 @@ abstract class Strings {
   String toDeviceOf(String line, String target, int index, int count);
   String fromDevice(String from);
   String get textPlaceholder;
-  String get textToSend;
   String get send;
 
   /// The headings of the pop-ups for a text and for a question.
@@ -719,8 +737,6 @@ class _En extends Strings {
       ? '${targets.single} is busy. Waiting until it is free.'
       : '${targets.join(', ')} are busy. Waiting until they are free.';
   @override
-  String sendFilesQuestion(int count) => 'Send ${files(count)}?';
-  @override
   String get stopSending => 'Stop sending';
   @override
   String get stopReceiving => 'Stop';
@@ -738,6 +754,25 @@ class _En extends Strings {
   String get fileNotReceived => 'Not received';
   @override
   String get afterTransfer => 'Starts when the transfer under way is over.';
+
+  @override
+  String get reviewFiles => 'Review files';
+  @override
+  String get recipientHeading => 'Recipient';
+  @override
+  String get recipientsHeading => 'Recipients';
+  @override
+  String get filesHeading => 'Files';
+  @override
+  String get perDevice => 'per device';
+  @override
+  String get composeTo => 'To';
+  @override
+  String get message => 'Message';
+  @override
+  String get chooseFiles => 'Choose files';
+  @override
+  String get preparingTitle => 'Preparing files';
   @override
   String savedOf(int saved, int count) => 'Saved $saved of $count.';
   @override
@@ -994,8 +1029,6 @@ class _En extends Strings {
   @override
   String get textPlaceholder => 'Type or paste text…';
   @override
-  String get textToSend => 'Text to send';
-  @override
   String get send => 'Send';
   @override
   String get receivedTextTitle => 'Received text';
@@ -1249,8 +1282,6 @@ class _Ru extends Strings {
       ? '${targets.single} занят. Ждём, пока освободится.'
       : 'Заняты: ${targets.join(', ')}. Ждём, пока освободятся.';
   @override
-  String sendFilesQuestion(int count) => 'Отправить ${files(count)}?';
-  @override
   String get stopSending => 'Остановить отправку';
   @override
   String get stopReceiving => 'Остановить';
@@ -1268,6 +1299,25 @@ class _Ru extends Strings {
   String get fileNotReceived => 'Не получен';
   @override
   String get afterTransfer => 'Начнётся, когда закончится текущая передача.';
+
+  @override
+  String get reviewFiles => 'Проверьте файлы';
+  @override
+  String get recipientHeading => 'Получатель';
+  @override
+  String get recipientsHeading => 'Получатели';
+  @override
+  String get filesHeading => 'Файлы';
+  @override
+  String get perDevice => 'на устройство';
+  @override
+  String get composeTo => 'Кому';
+  @override
+  String get message => 'Сообщение';
+  @override
+  String get chooseFiles => 'Выберите файлы';
+  @override
+  String get preparingTitle => 'Подготовка файлов';
   @override
   String savedOf(int saved, int count) => 'Сохранено: $saved из $count.';
   @override
@@ -1526,8 +1576,6 @@ class _Ru extends Strings {
   String fromDevice(String from) => 'От $from';
   @override
   String get textPlaceholder => 'Введите или вставьте текст…';
-  @override
-  String get textToSend => 'Текст для отправки';
   @override
   String get send => 'Отправить';
   @override
@@ -1790,8 +1838,6 @@ class _Sr extends Strings {
       ? 'Čeka se uređaj „${targets.single}“'
       : 'Čekaju se uređaji: ${targets.join(', ')}';
   @override
-  String sendFilesQuestion(int count) => 'Poslati ${files(count)}?';
-  @override
   String get stopSending => 'Zaustavi slanje';
   @override
   String get stopReceiving => 'Zaustavi';
@@ -1809,6 +1855,25 @@ class _Sr extends Strings {
   String get fileNotReceived => 'Nije primljen';
   @override
   String get afterTransfer => 'Počinje kad se završi prenos koji je u toku.';
+
+  @override
+  String get reviewFiles => 'Pregled fajlova';
+  @override
+  String get recipientHeading => 'Primalac';
+  @override
+  String get recipientsHeading => 'Primaoci';
+  @override
+  String get filesHeading => 'Fajlovi';
+  @override
+  String get perDevice => 'po uređaju';
+  @override
+  String get composeTo => 'Za';
+  @override
+  String get message => 'Poruka';
+  @override
+  String get chooseFiles => 'Izaberite fajlove';
+  @override
+  String get preparingTitle => 'Priprema fajlova';
   @override
   String savedOf(int saved, int count) => 'Sačuvano: $saved od $count.';
   @override
@@ -2067,8 +2132,6 @@ class _Sr extends Strings {
   String fromDevice(String from) => 'Sa uređaja $from';
   @override
   String get textPlaceholder => 'Unesite ili nalepite tekst…';
-  @override
-  String get textToSend => 'Tekst za slanje';
   @override
   String get send => 'Pošalji';
   @override

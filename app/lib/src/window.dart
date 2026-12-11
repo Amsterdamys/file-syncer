@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'compose_page.dart';
 import 'controller.dart';
 import 'desk_home.dart';
 import 'desk_settings.dart';
@@ -88,10 +89,10 @@ class _DesktopWindowState extends State<DesktopWindow> {
     // What the box shows now: a text that comes back while it is open
     // was not seen in it, and must not be lost with the one sent from it.
     final draft = send.unsentText ?? '';
-    final text = await showSendText(
+    final text = await showComposer(
       context,
       s: app.strings,
-      target: app.strings.names([for (final device in targets) device.name]),
+      recipients: [for (final device in targets) device.name],
       initial: draft,
     );
     if (text != null) await send.sendText(text, draft: draft);

@@ -6,12 +6,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
 import 'package:screensync/src/parts.dart';
-import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
+import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -19,6 +20,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/text.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
@@ -817,7 +819,7 @@ void main() {
     testWidgets('the popup of a send comes up in the window', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      expect(find.byType(SendPopup), findsNothing);
+      expect(find.byType(SendPage), findsNothing);
       send.show(
         const SendView(
           targets: ['Pixel 8'],
@@ -826,12 +828,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(SendPopup), findsOneWidget);
-      expect(find.text('Send 1 file?'), findsOneWidget);
-      expect(find.text('To Pixel 8'), findsWidgets);
+      expect(find.byType(SendPage), findsOneWidget);
+      expect(find.text('Review files'), findsOneWidget);
+      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
       send.show(null);
       await tester.pumpAndSettle();
-      expect(find.byType(SendPopup), findsNothing);
+      expect(find.byType(SendPage), findsNothing);
     });
 
     testWidgets('a tap on the status opens the popup of the send it is '
@@ -860,7 +862,8 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Send text'));
       await tester.pumpAndSettle();
-      expect(find.text('To Pixel 8'), findsOneWidget);
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
     });
 
@@ -874,7 +877,23 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Send text'));
       await tester.pumpAndSettle();
-      expect(find.text('To Pixel 8 and PC'), findsOneWidget);
+      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
+      expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
+    });
+
+    testWidgets('Send text opens the composer and sends what it gives back, '
+        'with the draft it showed', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.unsent = 'draft';
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Buy milk');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+      await tester.pumpAndSettle();
+      expect(send.sentText, 'Buy milk');
+      expect(send.sentDraft, 'draft');
     });
 
     testWidgets('Send text sends the typed text', (tester) async {
@@ -884,7 +903,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
-      await tester.tap(find.text('Send'));
+      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
       await tester.pumpAndSettle();
       expect(send.calls, ['sendText']);
       expect(send.sentText, 'Buy milk');
@@ -902,7 +921,7 @@ void main() {
       send.unsent = 'came back meanwhile';
       await tester.enterText(find.byType(TextField).last, 'Buy milk and bread');
       await tester.pump();
-      await tester.tap(find.text('Send'));
+      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
       await tester.pumpAndSettle();
       expect(send.sentText, 'Buy milk and bread');
       expect(send.sentDraft, 'Buy milk');

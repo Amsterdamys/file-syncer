@@ -705,15 +705,51 @@ void main() {
   });
 
   group('a popup for a send or an arrival', () {
-    test('asks before it sends: "Send 3 files?"', () {
-      expect(en.sendFilesQuestion(1), 'Send 1 file?');
-      expect(en.sendFilesQuestion(3), 'Send 3 files?');
-      expect(ru.sendFilesQuestion(1), 'Отправить 1 файл?');
-      expect(ru.sendFilesQuestion(3), 'Отправить 3 файла?');
-      expect(ru.sendFilesQuestion(5), 'Отправить 5 файлов?');
-      expect(sr.sendFilesQuestion(1), 'Poslati 1 fajl?');
-      expect(sr.sendFilesQuestion(3), 'Poslati 3 fajla?');
-      expect(sr.sendFilesQuestion(5), 'Poslati 5 fajlova?');
+    test(
+      'a review of the files to send: its headings and what it comes to',
+      () {
+        expect(en.reviewFiles, 'Review files');
+        expect(ru.reviewFiles, 'Проверьте файлы');
+        expect(sr.reviewFiles, 'Pregled fajlova');
+        expect(en.recipientHeading, 'Recipient');
+        expect(en.recipientsHeading, 'Recipients');
+        expect(en.filesHeading, 'Files');
+        expect(ru.recipientHeading, 'Получатель');
+        expect(ru.recipientsHeading, 'Получатели');
+        expect(ru.filesHeading, 'Файлы');
+        expect(sr.recipientHeading, 'Primalac');
+        expect(sr.recipientsHeading, 'Primaoci');
+        expect(sr.filesHeading, 'Fajlovi');
+        expect(en.perDevice, 'per device');
+        expect(
+          en.batchMeta(3, 50200000, perDevice: true),
+          '3 files · 50.2 MB per device',
+        );
+        expect(en.batchMeta(1, 2400000, perDevice: false), '1 file · 2.4 MB');
+        expect(
+          ru.batchMeta(3, 50200000, perDevice: true),
+          '3 файла · 50,2 МБ на устройство',
+        );
+        expect(
+          sr.batchMeta(5, 5000000, perDevice: true),
+          '5 fajlova · 5,0 MB po uređaju',
+        );
+      },
+    );
+
+    test('the composer and the iPhone and iPad pages', () {
+      expect(en.composeTo, 'To');
+      expect(ru.composeTo, 'Кому');
+      expect(sr.composeTo, 'Za');
+      expect(en.message, 'Message');
+      expect(ru.message, 'Сообщение');
+      expect(sr.message, 'Poruka');
+      expect(en.chooseFiles, 'Choose files');
+      expect(ru.chooseFiles, 'Выберите файлы');
+      expect(sr.chooseFiles, 'Izaberite fajlove');
+      expect(en.preparingTitle, 'Preparing files');
+      expect(ru.preparingTitle, 'Подготовка файлов');
+      expect(sr.preparingTitle, 'Priprema fajlova');
     });
 
     test('its buttons', () {
@@ -909,7 +945,6 @@ Map<String, String> phrases(Strings s) => {
   'waitingBusy': s.waitingBusy(['X']),
   'waitingBusyMany': s.waitingBusy(['X', 'Y']),
   'sendingOf': s.sendingOf(2, 5),
-  'sendFilesQuestion': s.sendFilesQuestion(3),
   'stopSending': s.stopSending,
   'stopReceiving': s.stopReceiving,
   'leaveOut': s.leaveOut('X'),
@@ -966,7 +1001,16 @@ Map<String, String> phrases(Strings s) => {
   'toDeviceOf': s.toDeviceOf('L', 'X', 2, 3),
   'fromDevice': s.fromDevice('X'),
   'textPlaceholder': s.textPlaceholder,
-  'textToSend': s.textToSend,
+  'reviewFiles': s.reviewFiles,
+  'recipientHeading': s.recipientHeading,
+  'recipientsHeading': s.recipientsHeading,
+  'filesHeading': s.filesHeading,
+  'perDevice': s.perDevice,
+  'batchMeta': s.batchMeta(3, 50200000, perDevice: true),
+  'composeTo': s.composeTo,
+  'message': s.message,
+  'chooseFiles': s.chooseFiles,
+  'preparingTitle': s.preparingTitle,
   'send': s.send,
   'receivedTextTitle': s.receivedTextTitle,
   'askTitle': s.askTitle,

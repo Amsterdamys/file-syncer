@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
@@ -11,6 +12,7 @@ import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
+import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -18,6 +20,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/text.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/transfer_parts.dart';
 
 import 'fakes.dart';
 
@@ -302,7 +305,7 @@ void main() {
         await tester.tap(find.text(s.sendTextButton));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, send text');
-        await tester.tap(find.byTooltip(s.cancel));
+        await tester.tap(find.text(s.cancel));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byTooltip(s.settings));
         await tester.tap(find.byTooltip(s.settings));
@@ -456,7 +459,7 @@ void main() {
 
   testWidgets('the popup of a send comes up over the screen', (tester) async {
     await pump(tester);
-    expect(find.byType(SendPopup), findsNothing);
+    expect(find.byType(SendPage), findsNothing);
     send.show(
       const SendView(
         targets: ['MacBook Pro'],
@@ -465,11 +468,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(SendPopup), findsOneWidget);
-    expect(find.text('Send 1 file?'), findsOneWidget);
+    expect(find.byType(SendPage), findsOneWidget);
+    expect(find.text('Review files'), findsOneWidget);
     send.show(null);
     await tester.pumpAndSettle();
-    expect(find.byType(SendPopup), findsNothing);
+    expect(find.byType(SendPage), findsNothing);
   });
 
   testWidgets('Send file with nothing picked sends nothing', (tester) async {
@@ -485,8 +488,9 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
+    expect(find.byType(ComposePage), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
-    expect(find.text('TO MACBOOK PRO'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
   });
 
   testWidgets('Send text names every chosen device', (tester) async {
@@ -499,7 +503,22 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
-    expect(find.text('TO MACBOOK PRO AND PC'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
+    expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
+  });
+
+  testWidgets('Send text opens the composer and sends what it gives back, with '
+      'the draft it showed', (tester) async {
+    send.unsent = 'draft';
+    await pump(tester);
+    await tester.tap(find.text('Send text'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Buy milk');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.pumpAndSettle();
+    expect(send.sentText, 'Buy milk');
+    expect(send.sentDraft, 'draft');
   });
 
   testWidgets('Send text sends the typed text', (tester) async {
@@ -535,9 +554,10 @@ void main() {
     await tester.tap(find.text('Send text'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Buy milk');
-    await tester.tap(find.byTooltip('Cancel'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(send.calls, isEmpty);
+    expect(find.byType(ComposePage), findsNothing);
   });
 
   testWidgets('the gear opens the settings, and Back returns', (tester) async {

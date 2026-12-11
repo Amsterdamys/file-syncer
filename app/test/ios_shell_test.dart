@@ -9,6 +9,7 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
+import 'package:screensync/src/transfer_parts.dart';
 
 const _folder = '/var/mobile/Containers/Data/Application/NOW/Documents';
 
@@ -106,19 +107,31 @@ void main() {
   );
 
   group('choosing files to send', () {
-    testWidgets('first asks where from: photos and videos, or files', (
-      tester,
-    ) async {
+    testWidgets('Send file on an iPhone asks for the source on its own '
+        'page', (tester) async {
       await pump(tester);
       unawaited(shell.chooseFiles(en));
       await tester.pumpAndSettle();
-      expect(find.text('Send file'), findsOneWidget);
+      expect(find.text('Choose files'), findsOneWidget);
       expect(find.text('Photos and videos'), findsOneWidget);
       expect(find.text('Files'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
       // Nothing was asked of iOS yet.
       expect(calls, isEmpty);
-      // A sheet at the bottom, as every pop-up on the phone.
-      expect(tester.getRect(find.byType(Panel)).bottom, 844);
+      // A page, not a sheet: it fills the screen.
+      expect(find.byType(Panel), findsNothing);
+      expect(tester.getSize(find.byType(StepScaffold)), const Size(390, 844));
+    });
+
+    testWidgets('Cancel on the source page chooses nothing', (tester) async {
+      await pump(tester);
+      final chosen = shell.chooseFiles(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await chosen, isEmpty);
+      expect(calls, isEmpty);
+      expect(find.text('home'), findsOneWidget);
     });
 
     testWidgets('photos: the system\'s photo picker; what comes back are '
@@ -149,12 +162,12 @@ void main() {
       expect(calls.single.arguments, {'from': 'files'});
     });
 
-    testWidgets('the sheet left without a choice → no files, and iOS is not '
+    testWidgets('the source page left with Back → no files, and iOS is not '
         'asked', (tester) async {
       await pump(tester);
       final chosen = shell.chooseFiles(en);
       await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(195, 60));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(await chosen, isEmpty);
       expect(calls, isEmpty);
@@ -187,7 +200,7 @@ void main() {
       await pump(tester);
       unawaited(shell.chooseFiles(ru));
       await tester.pumpAndSettle();
-      expect(find.text('Отправить файл'), findsOneWidget);
+      expect(find.text('Выберите файлы'), findsOneWidget);
       expect(find.text('Фото и видео'), findsOneWidget);
       expect(find.text('Файлы'), findsOneWidget);
     });
@@ -213,30 +226,35 @@ void main() {
       answer = (call) => copied.future;
     }
 
-    testWidgets('a sheet says so, and goes when the copies are there', (
-      tester,
-    ) async {
-      holdTheAnswer();
-      await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
-      await tester.pumpAndSettle();
-      expect(find.text('Getting the files ready…'), findsNothing);
+    testWidgets(
+      'preparing has its page, and it goes when the copies are there',
+      (tester) async {
+        holdTheAnswer();
+        await pump(tester);
+        final chosen = shell.chooseFiles(en);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Photos and videos'));
+        await tester.pumpAndSettle();
+        expect(find.text('Getting the files ready…'), findsNothing);
 
-      await sayPreparing();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Getting the files ready…'), findsOneWidget);
+        await sayPreparing();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Getting the files ready…'), findsOneWidget);
+        expect(find.text('Preparing files'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(Panel), findsNothing);
+        expect(tester.getSize(find.byType(StepScaffold)), const Size(390, 844));
 
-      copied.complete({
-        'paths': ['/tmp/picked/1/film.mov'],
-        'failed': 0,
-      });
-      await tester.pumpAndSettle();
-      expect(find.text('Getting the files ready…'), findsNothing);
-      expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
-    });
+        copied.complete({
+          'paths': ['/tmp/picked/1/film.mov'],
+          'failed': 0,
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Getting the files ready…'), findsNothing);
+        expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
+      },
+    );
 
     testWidgets('it can\'t be closed: not by Back, not by a tap beside it', (
       tester,

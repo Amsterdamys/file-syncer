@@ -6,6 +6,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
@@ -161,78 +162,6 @@ void main() {
 
   for (final phone in [true, false]) {
     final where = phone ? 'a phone' : 'a computer';
-
-    group('on $where, the list before sending', () {
-      testWidgets('names the device, the files with their sizes and what '
-          'they come to; nothing else is on it', (tester) async {
-        await pump(tester, phone: phone);
-        expect(find.byType(SendPopup), findsNothing);
-
-        send.show(list());
-        await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsOneWidget);
-        expect(find.text('Send 3 files?'), findsOneWidget);
-        expect(find.text(phone ? 'TO IPAD' : 'To iPad'), findsOneWidget);
-        expect(find.text('47.9 MB total'), findsOneWidget);
-        for (final (name, size) in [
-          ('photo-1.jpg', '4.1 MB'),
-          ('photo-2.jpg', '3.8 MB'),
-          ('holiday.mp4', '40.0 MB'),
-        ]) {
-          expect(inRow(name, find.text(size)), findsOneWidget, reason: name);
-          expect(
-            inRow(name, find.byType(TransferBar)),
-            findsNothing,
-            reason: name,
-          );
-        }
-        expect(find.text('Send'), findsOneWidget);
-        expect(find.text('Stop sending'), findsNothing);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('Send sends the list', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(list());
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Send'));
-        await tester.pump();
-        expect(send.calls, ['sendPrepared']);
-      });
-
-      testWidgets('Cancel gives it up', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(list());
-        await tester.pumpAndSettle();
-        // A cross on a phone, a button on a computer.
-        await tester.tap(
-          phone ? find.byTooltip('Cancel') : find.text('Cancel'),
-        );
-        await tester.pump();
-        expect(send.calls, ['closeShown']);
-      });
-
-      testWidgets('the cross beside a file leaves that file out', (
-        tester,
-      ) async {
-        await pump(tester, phone: phone);
-        send.show(list());
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Don’t send photo-2.jpg'));
-        await tester.pump();
-        expect(send.calls, ['leaveOut 1']);
-      });
-
-      testWidgets('a tap beside it does not close it', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(list());
-        await tester.pumpAndSettle();
-        await tester.tapAt(const Offset(5, 5));
-        await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsOneWidget);
-        expect(send.calls, isEmpty);
-      });
-    });
 
     group('on $where, a send', () {
       testWidgets('says its line, and how each file stands', (tester) async {
@@ -399,32 +328,13 @@ void main() {
     });
 
     group('on $where, a send to several devices', () {
-      testWidgets('the list before sending names every device', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(
-          const SendView(
-            targets: ['Pixel 8', 'Windows laptop', 'iPad'],
-            phase: SendPhase.choosing,
-            files: [FileView(name: 'a.pdf', bytes: 1200000)],
-          ),
-        );
-        await tester.pumpAndSettle();
-        const to = 'To Pixel 8, Windows laptop and iPad';
-        expect(find.text(phone ? to.toUpperCase() : to), findsOneWidget);
-        expect(find.byType(DeviceRow), findsNothing);
-        expect(find.text('Send'), findsOneWidget);
-      });
-
       testWidgets('says to how many, has a row for each device with how '
           'it stands, and under them the files of the one that is being '
           'sent to', (tester) async {
         await pump(tester, phone: phone);
         send.show(several());
         await tester.pumpAndSettle();
-        expect(
-          find.text(phone ? 'TO 3 DEVICES' : 'To 3 devices'),
-          findsOneWidget,
-        );
+        expect(find.text('To 3 devices'), findsOneWidget);
         expect(find.text('3 files · 47.9 MB'), findsOneWidget);
         expect(find.text('Sending 2 of 3…'), findsOneWidget);
         expect(find.byType(DeviceRow), findsNWidgets(3));
@@ -562,16 +472,16 @@ void main() {
         await pump(tester, phone: phone);
         send.show(going());
         await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsOneWidget);
+        expect(find.byType(SendPage), findsOneWidget);
 
         send.show(null);
         await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsNothing);
+        expect(find.byType(SendPage), findsNothing);
         expect(find.text('home'), findsOneWidget);
 
         send.show(list());
         await tester.pumpAndSettle();
-        expect(find.text('Send 3 files?'), findsOneWidget);
+        expect(find.text('Review files'), findsOneWidget);
       });
 
       testWidgets('is one and the same while what it shows changes', (
@@ -580,24 +490,17 @@ void main() {
         await pump(tester, phone: phone);
         send.show(list());
         await tester.pumpAndSettle();
-        final first = tester.element(find.byType(SendPopup));
-        // Where it rests: on a phone on the bottom edge, on a computer
-        // around the middle.
-        double rest() => phone
-            ? tester.getBottomLeft(find.byType(Panel)).dy
-            : tester.getCenter(find.byType(Panel)).dy;
-        final before = rest();
+        final first = tester.element(find.byType(SendPage));
         send.show(going());
         // At once: it is not taken away and put up again from below.
         await tester.pump();
-        expect(tester.element(find.byType(SendPopup)), same(first));
-        expect(rest(), closeTo(before, 2));
+        expect(tester.element(find.byType(SendPage)), same(first));
         await tester.pumpAndSettle();
         send.show(going(line: 'Sending 3 of 3…'));
         await tester.pumpAndSettle();
-        expect(tester.element(find.byType(SendPopup)), same(first));
+        expect(tester.element(find.byType(SendPage)), same(first));
         expect(find.text('Sending 3 of 3…'), findsOneWidget);
-        expect(find.text('Send 3 files?'), findsNothing);
+        expect(find.text('Review files'), findsNothing);
       });
 
       testWidgets('a second tap where Send was, right after the first, '
@@ -621,38 +524,6 @@ void main() {
         await tester.pump(kPopupSettle);
         await tester.tap(find.text('Stop sending'));
         expect(send.calls, ['sendPrepared', 'stopShown']);
-      });
-
-      testWidgets('two hundred files: the list scrolls, the buttons stay '
-          'in reach', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(
-          list([
-            for (var i = 0; i < 200; i++)
-              FileView(name: 'photo-$i.jpg', bytes: 1000 + i),
-          ]),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.text('Send 200 files?'), findsOneWidget);
-        final view = tester.view.physicalSize;
-        final button = tester.getRect(find.text('Send'));
-        expect(button.bottom, lessThanOrEqualTo(view.height));
-        expect(button.top, greaterThan(0));
-        // The last file is reached by scrolling the list, not the page.
-        expect(find.text('photo-199.jpg'), findsNothing);
-        await tester.scrollUntilVisible(
-          find.text('photo-199.jpg'),
-          400,
-          scrollable: find
-              .descendant(
-                of: find.byType(FileRows),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
-        expect(find.text('photo-199.jpg'), findsOneWidget);
-        expect(tester.getRect(find.text('Send')), button);
       });
     });
   }
@@ -845,7 +716,7 @@ void main() {
         app.show(null);
         await tester.pumpAndSettle();
         expect(find.byType(ArrivalPopup), findsNothing);
-        expect(find.byType(SendPopup), findsOneWidget);
+        expect(find.byType(SendPage), findsOneWidget);
 
         // And the other way round: the send's popup goes, the arrival's
         // stays.
@@ -853,7 +724,7 @@ void main() {
         await tester.pumpAndSettle();
         send.show(null);
         await tester.pumpAndSettle();
-        expect(find.byType(SendPopup), findsNothing);
+        expect(find.byType(SendPage), findsNothing);
         expect(find.byType(ArrivalPopup), findsOneWidget);
       });
     });
@@ -923,7 +794,7 @@ void main() {
     await tester.pump();
     expect(send.calls, ['closeShown']);
     // The controller did not take it away: it is still there.
-    expect(find.byType(SendPopup), findsOneWidget);
+    expect(find.byType(SendPage), findsOneWidget);
 
     send.calls.clear();
     send.show(going());
@@ -932,7 +803,7 @@ void main() {
     await tester.pump();
     // Close, not Stop sending: the send goes on.
     expect(send.calls, ['closeShown']);
-    expect(find.byType(SendPopup), findsOneWidget);
+    expect(find.byType(SendPage), findsOneWidget);
   });
 
   testWidgets('the popup of an arrival that opens over the list: a tap '
@@ -1159,7 +1030,7 @@ void main() {
         send.show(view);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: code);
-        expect(find.byType(SendPopup), findsOneWidget);
+        expect(find.byType(SendPage), findsOneWidget);
       }
       send.show(null);
       await tester.pumpAndSettle();
