@@ -535,6 +535,9 @@ class SendController extends ChangeNotifier {
   /// over it, and what has a device that answered while something else
   /// was shown.
   _Group? _shown;
+
+  /// The last group that ended.
+  _Group? _latest;
   final _wanting = <_Group>[];
 
   /// Closes the popup of a send that went well.
@@ -770,10 +773,47 @@ class SendController extends ChangeNotifier {
       );
     }
     final group = _shown;
-    if (group == null) return null;
-    return group.sends.length == 1
-        ? _viewOfOne(group.sends.single)
-        : _viewOfSeveral(group);
+    return group == null ? null : _viewOf(group);
+  }
+
+  SendView _viewOf(_Group group) => group.sends.length == 1
+      ? _viewOfOne(group.sends.single)
+      : _viewOfSeveral(group);
+
+  /// The send in front as its page would show it, whether that page is
+  /// shown or put away; `null` when no send is in front. Sends that only
+  /// wait are [waiting].
+  SendView? get active {
+    final front = _front;
+    return front == null ? null : _viewOf(front.group);
+  }
+
+  /// The last send that ended, files or a text, as its page shows it,
+  /// until the next one ends.
+  SendView? get latest {
+    final group = _latest;
+    return group == null ? null : _viewOf(group);
+  }
+
+  /// Whether [showLatest] would open anything: the last send is files,
+  /// its page is not shown, and no list of chosen files is.
+  bool get canShowLatest {
+    final group = _latest;
+    return group != null &&
+        group.kind == OfferKind.files &&
+        _draft == null &&
+        group != _shown;
+  }
+
+  /// Opens the page of the last send that ended. It stays until it is
+  /// closed: nothing closes it by itself.
+  void showLatest() {
+    final group = _latest;
+    if (!canShowLatest || group == null) return;
+    _closing?.cancel();
+    _shown = group;
+    _wanting.remove(group);
+    _changed();
   }
 
   SendView _viewOfOne(_Send send) {
@@ -1094,6 +1134,7 @@ class SendController extends ChangeNotifier {
     _draft = null;
     if (draft != null) _deleteCopies(draft.files);
     _shown = null;
+    _latest = null;
     _wanting.clear();
     _letSleep();
     _wakeUp();
@@ -1636,7 +1677,9 @@ class SendController extends ChangeNotifier {
     final group = send.group;
     final over = group.ended;
     if (over) {
-      group.endedAt = now();
+      final at = now();
+      group.endedAt = at;
+      _latest = group;
       _wanting.remove(group);
       if (_shown == group && group.ok) {
         // Everything went: nothing to deal with, so it goes by itself.
@@ -1648,7 +1691,7 @@ class SendController extends ChangeNotifier {
           _changed();
         });
       }
-      _lastSent = (group.message, now());
+      _lastSent = (group.message, at);
       _lastSentOk = group.ok;
     }
     if (_queue.isEmpty) _letSleep();

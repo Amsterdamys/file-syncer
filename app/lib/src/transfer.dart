@@ -55,11 +55,6 @@ class Transfer {
   /// The part that is through, from 0 to 1.
   double get fraction => total <= 0 ? 0 : (done / total).clamp(0, 1).toDouble();
 
-  /// All of it in one line: "42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about
-  /// 4 min left".
-  String line(Strings s) =>
-      s.transfer(done: done, total: total, speed: speed, left: left);
-
   /// The same without the percent, for under a meter that shows how far
   /// it is: "4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left".
   String meter(Strings s) =>

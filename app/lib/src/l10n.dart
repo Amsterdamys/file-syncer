@@ -152,21 +152,6 @@ abstract class Strings {
     return '${done >= total ? 100 : done * 100 ~/ total}%';
   }
 
-  /// Everything about a transfer under way in one line: "42% · 4.2 GB of
-  /// 10.0 GB · 31.0 MB/s · about 4 min left". The speed and the time are
-  /// left out until they are known.
-  String transfer({
-    required int done,
-    required int total,
-    int? speed,
-    Duration? left,
-  }) => [
-    percent(done, total),
-    progressOf(done, total),
-    if (speed != null) this.speed(speed),
-    if (left != null) timeLeft(left),
-  ].join(' · ');
-
   /// The line under a meter, which already shows how far it is: "21.2 MB
   /// of 50.2 MB · 4.2 MB/s · about 1 min left".
   String meter({
@@ -269,6 +254,17 @@ abstract class Strings {
 
   /// Ends the arrival a popup shows.
   String get stopReceiving;
+
+  /// Activity, while sends wait: the link that gives all of them up, how
+  /// many wait, who already has what they carry, and what a screen reader
+  /// is told a card opens.
+  String get stopAllWaiting;
+  String sendsWaiting(int count);
+  String deliveredTo(String names);
+  String get showDetails;
+
+  /// A device that did not get what was sent, and why, in one line.
+  String failedDevice(String name, String why);
 
   /// What the cross beside a file in the list says: it is not sent.
   String leaveOut(String name);
@@ -596,7 +592,6 @@ abstract class Strings {
   String get done;
 
   /// The small heading above the status.
-  String get transferStatus;
 
   // Updates: the rows of the settings, and the pop-up.
 
@@ -787,6 +782,16 @@ class _En extends Strings {
   String get stopSending => 'Stop sending';
   @override
   String get stopReceiving => 'Stop';
+  @override
+  String get stopAllWaiting => 'Stop all waiting sends';
+  @override
+  String sendsWaiting(int count) => '$count sends waiting';
+  @override
+  String deliveredTo(String names) => 'Delivered — $names';
+  @override
+  String get showDetails => 'Show details';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Don’t send $name';
   @override
@@ -1184,8 +1189,6 @@ class _En extends Strings {
   @override
   String get done => 'Done';
   @override
-  String get transferStatus => 'Transfer status';
-  @override
   String version(String number) => 'Version $number';
   @override
   String get updates => 'Updates';
@@ -1382,6 +1385,16 @@ class _Ru extends Strings {
   String get stopSending => 'Остановить отправку';
   @override
   String get stopReceiving => 'Остановить';
+  @override
+  String get stopAllWaiting => 'Отменить все ожидающие отправки';
+  @override
+  String sendsWaiting(int count) => 'Отправок в ожидании: $count';
+  @override
+  String deliveredTo(String names) => 'Доставлено — $names';
+  @override
+  String get showDetails => 'Показать подробности';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Не отправлять $name';
   @override
@@ -1782,8 +1795,6 @@ class _Ru extends Strings {
   @override
   String get done => 'Готово';
   @override
-  String get transferStatus => 'Статус передачи';
-  @override
   String version(String number) => 'Версия $number';
   @override
   String get updates => 'Обновления';
@@ -1988,6 +1999,16 @@ class _Sr extends Strings {
   String get stopSending => 'Zaustavi slanje';
   @override
   String get stopReceiving => 'Zaustavi';
+  @override
+  String get stopAllWaiting => 'Zaustavi sva slanja na čekanju';
+  @override
+  String sendsWaiting(int count) => 'Slanja na čekanju: $count';
+  @override
+  String deliveredTo(String names) => 'Isporučeno — $names';
+  @override
+  String get showDetails => 'Prikaži detalje';
+  @override
+  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Ne šalji $name';
   @override
@@ -2386,8 +2407,6 @@ class _Sr extends Strings {
   String get continueButton => 'Nastavi';
   @override
   String get done => 'Gotovo';
-  @override
-  String get transferStatus => 'Status prenosa';
   @override
   String version(String number) => 'Verzija $number';
   @override

@@ -606,21 +606,11 @@ void main() {
       expect(sr.timeLeft(h1), 'još oko 1 h 20 min');
     });
 
-    test('all of it in one line; what is not known yet is left out', () {
-      expect(
-        en.transfer(
-          done: 4200000000,
-          total: 10 * gb,
-          speed: 31000000,
-          left: const Duration(minutes: 3, seconds: 10),
-        ),
-        '42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left',
-      );
-      expect(ru.transfer(done: 0, total: 10 * gb), '0% · 0,0 МБ из 10,0 ГБ');
-      // Not "100%" before it is through, and nothing odd for an empty file.
-      expect(en.transfer(done: gb - 1, total: gb), startsWith('99% · '));
-      expect(en.transfer(done: 0, total: 0), startsWith('0% · '));
-      expect(en.transfer(done: 5, total: 3), startsWith('100% · '));
+    test('the percent is never a hundred before all of it is through', () {
+      expect(en.percent(4200000000, 10 * gb), '42%');
+      expect(en.percent(gb - 1, gb), '99%');
+      expect(en.percent(0, 0), '0%');
+      expect(en.percent(5, 3), '100%');
     });
   });
 
@@ -1092,7 +1082,11 @@ Map<String, String> phrases(Strings s) => {
   'codeCreatedTextDesktop': s.codeCreatedTextDesktop,
   'continueButton': s.continueButton,
   'done': s.done,
-  'transferStatus': s.transferStatus,
+  'stopAllWaiting': s.stopAllWaiting,
+  'sendsWaiting': s.sendsWaiting(12),
+  'deliveredTo': s.deliveredTo('X and Y'),
+  'showDetails': s.showDetails,
+  'failedDevice': s.failedDevice('X', s.briefLost),
   'keepsRunning': s.keepsRunning,
   'cancelled': s.cancelled(2, 5),
   'cancelledNothing': s.cancelled(0, 5),

@@ -1,0 +1,654 @@
+import 'package:flutter/material.dart';
+
+import 'package:screensync_protocol/protocol.dart';
+
+import 'controller.dart';
+import 'design.dart';
+import 'l10n.dart';
+import 'send_controller.dart';
+import 'send_runner.dart';
+import 'send_page.dart';
+import 'sheets.dart';
+import 'symbols.dart';
+import 'transfer.dart';
+import 'transfer_parts.dart';
+
+/// What kind of news an Activity card is, which decides its sign and
+/// colour: something under way, something that waits, a result that went
+/// well, a result that did not.
+enum ActivityTone { live, wait, good, bad }
+
+/// The files a result is about, for the list that stands under the card
+/// on a wide computer window.
+class ActivityFiles {
+  const ActivityFiles({
+    required this.count,
+    required this.bytes,
+    required this.files,
+  });
+
+  final int count;
+  final int bytes;
+  final List<FileView> files;
+}
+
+/// What the Activity card says, with what a tap or a stop does.
+class ActivityView {
+  const ActivityView({
+    required this.title,
+    this.subtitle = '',
+    required this.tone,
+    required this.symbol,
+    this.fraction,
+    this.barLabel,
+    this.notes = const [],
+    this.alert,
+    this.stopLabel,
+    this.onStop,
+    this.onOpen,
+    this.files,
+  });
+
+  final String title;
+  final String subtitle;
+  final ActivityTone tone;
+  final Symbol symbol;
+
+  /// How far the files are, when they travel; the bar is named
+  /// [barLabel].
+  final double? fraction;
+  final String? barLabel;
+
+  /// Lines under the bar, in the muted colour.
+  final List<String> notes;
+
+  /// What went wrong while the card says something else: in red, under
+  /// the notes.
+  final String? alert;
+
+  /// The link that stops what the card is about, and what it does.
+  final String? stopLabel;
+  final VoidCallback? onStop;
+
+  /// What opens the page of what the card is about; the whole top of the
+  /// card is a button when it is set.
+  final VoidCallback? onOpen;
+
+  /// The files of a result, for a wide window.
+  final ActivityFiles? files;
+}
+
+/// What Activity says about transfers: the first that applies of the send
+/// that runs, the files that arrive, the sends that wait, and then the
+/// newest of the last send, the last line that has no send behind it, and
+/// the last arrival; `null` when there is nothing yet.
+///
+/// A problem of the device (`app.problem`) is not part of it: it stands
+/// above the card and never hides a transfer.
+ActivityView? activityOf(AppController app, SendController send) {
+  final s = app.strings;
+  String names(Iterable<DeviceView> rows) =>
+      s.names([for (final row in rows) row.name]);
+  String delivered(SendView view) {
+    final sent = view.devices.where((row) => row.stage == DeviceStage.sent);
+    return sent.isEmpty ? '' : ' · ${s.deliveredTo(names(sent))}';
+  }
+
+  final active = send.active;
+  if (active != null) {
+    final rows = active.devices;
+    final row =
+        rows.where((row) => row.stage == DeviceStage.underWay).firstOrNull ??
+        rows.firstOrNull;
+    final asking = row?.step == SendStage.asking;
+    final progress = active.kind == OfferKind.files ? row?.progress : null;
+    return ActivityView(
+      title: sendHeading(active, s),
+      subtitle: row == null
+          ? ''
+          : '${s.toTarget(row.name)}${delivered(active)}',
+      tone: asking ? ActivityTone.wait : ActivityTone.live,
+      symbol: asking ? Symbol.clock : Symbol.send,
+      fraction: progress?.fraction,
+      barLabel: row?.name,
+      stopLabel: s.stopSending,
+      onStop: send.cancel,
+      onOpen: send.canShowCurrent ? send.showCurrent : null,
+    );
+  }
+
+  final receiving = app.receiving;
+  if (receiving != null) {
+    return ActivityView(
+      title: receiving,
+      tone: ActivityTone.live,
+      symbol: Symbol.download,
+      fraction: app.receivingProgress?.fraction,
+      barLabel: receiving,
+      stopLabel: app.canCancelReceiving ? s.stopReceiving : null,
+      onStop: app.canCancelReceiving ? app.cancelReceiving : null,
+      onOpen: app.canShowArrival ? app.showArrival : null,
+    );
+  }
+
+  final waiting = send.waiting;
+  if (waiting != null) {
+    final sent = send.lastSent;
+    final failed =
+        sent != null &&
+        !send.lastSentOk &&
+        (waiting.since == null || !sent.$2.isBefore(waiting.since!));
+    final everyBusy = waiting.targets.every(waiting.busy.contains);
+    return ActivityView(
+      title: everyBusy ? s.waitingForBusy : s.waitingForDevice,
+      subtitle: [
+        s.names(waiting.targets),
+        s.timeLeft(waiting.left),
+        if (waiting.have.isNotEmpty) s.deliveredTo(s.names(waiting.have)),
+      ].join(' · '),
+      tone: ActivityTone.wait,
+      symbol: Symbol.clock,
+      notes: [
+        if (waiting.count > 1) s.sendsWaiting(waiting.count),
+        if (waiting.vpn) s.vpnMayHide,
+      ],
+      alert: failed ? sent.$1 : null,
+      stopLabel: s.stopAllWaiting,
+      onStop: send.cancelWaiting,
+      onOpen: send.canShowCurrent ? send.showCurrent : null,
+    );
+  }
+
+  // The newest result; on a tie the one listed first.
+  final never = DateTime.fromMillisecondsSinceEpoch(0);
+  final latest = send.latest;
+  final line = send.lastSent;
+  final received = app.lastReceived;
+  final latestAt = latest == null ? null : (latest.ended ?? never);
+  // A line with a send behind it is that send's, and is said by it.
+  final lineAt = line != null && (latestAt == null || line.$2.isAfter(latestAt))
+      ? line.$2
+      : null;
+  final receivedAt = received?.$2;
+  DateTime? newest;
+  for (final at in [latestAt, lineAt, receivedAt]) {
+    if (at != null && (newest == null || at.isAfter(newest))) newest = at;
+  }
+  if (newest == null) return null;
+
+  if (latestAt == newest && latest != null) {
+    final ok = latest.ok;
+    final failedRows = latest.devices.where(
+      (row) => row.stage == DeviceStage.failed,
+    );
+    final advice = notFoundAdvice(latest, s);
+    return ActivityView(
+      title: sendHeading(latest, s),
+      subtitle: ok
+          ? s.toTarget(s.names(latest.targets))
+          : '${[for (final row in failedRows) s.failedDevice(row.name, row.line(s))].join(' · ')}'
+                '${delivered(latest)}',
+      tone: ok ? ActivityTone.good : ActivityTone.bad,
+      symbol: ok ? Symbol.check : Symbol.alert,
+      notes: [?advice],
+      onOpen: send.canShowLatest ? send.showLatest : null,
+      files: ok && latest.kind == OfferKind.files
+          ? ActivityFiles(
+              count: latest.files.length,
+              bytes: latest.bytes,
+              files: latest.files,
+            )
+          : null,
+    );
+  }
+  if (lineAt == newest && line != null) {
+    final ok = send.lastSentOk;
+    return ActivityView(
+      title: line.$1,
+      tone: ok ? ActivityTone.good : ActivityTone.bad,
+      symbol: ok ? Symbol.check : Symbol.alert,
+    );
+  }
+  return ActivityView(
+    title: s.readyLast(received!.$1, s.when(received.$2, app.now())),
+    tone: ActivityTone.good,
+    symbol: Symbol.download,
+  );
+}
+
+/// A problem or a hint, in the colour of one: [danger] for what is wrong,
+/// else for what the user should do.
+class ProblemNote extends StatelessWidget {
+  const ProblemNote(this.text, {super.key, required this.danger});
+
+  final String text;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final color = danger ? p.danger : p.warning;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: danger ? p.dangerSoft : p.warningSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: SymbolIcon(Symbol.alert, size: 16, color: color),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(fontSize: 13, height: 1.4, color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The Activity card, as the design's `.tx-summary`: a sign, the title and
+/// under it who and how, then perhaps a bar, notes, what went wrong and the
+/// link that stops it. On a computer it also holds the list of the files
+/// ([showFiles]); in a compact window [compact] closes it up.
+class ActivityCard extends StatelessWidget {
+  const ActivityCard({
+    super.key,
+    required this.view,
+    required this.s,
+    this.compact = false,
+    this.showFiles = false,
+  });
+
+  final ActivityView view;
+  final Strings s;
+  final bool compact;
+  final bool showFiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
+    final (Color back, Color front) = switch (view.tone) {
+      ActivityTone.live => (p.tint, p.accent),
+      ActivityTone.wait => (phone ? p.soft : p.warningSoft, p.warning),
+      ActivityTone.good => (phone ? p.soft : p.goodSoft, p.good),
+      ActivityTone.bad => (phone ? p.soft : p.dangerSoft, p.danger),
+    };
+    final open = view.onOpen;
+    final title = Text(
+      view.title,
+      style: TextStyle(
+        fontSize: 15,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.3,
+        color: p.ink,
+      ),
+    );
+    Widget head = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: phone ? (open == null ? 0 : 48) : 40,
+      ),
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: back,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: SymbolIcon(view.symbol, size: 17, color: front),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                open == null
+                    ? Semantics(liveRegion: true, child: title)
+                    : title,
+                if (view.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    view.subtitle,
+                    style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (open != null) ...[
+            const SizedBox(width: 10),
+            SymbolIcon(Symbol.chevronRight, size: 16, color: p.muted),
+          ],
+        ],
+      ),
+    );
+    if (open != null) {
+      // One button; a new heading is announced once, as a live region.
+      head = Semantics(
+        button: true,
+        liveRegion: true,
+        label: view.subtitle.isEmpty
+            ? view.title
+            : '${view.title}, ${view.subtitle}',
+        hint: s.showDetails,
+        excludeSemantics: true,
+        onTap: open,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: open,
+          child: head,
+        ),
+      );
+    }
+    final gap = SizedBox(height: compact && !phone ? 2 : 6);
+    final stop = view.stopLabel;
+    final summary = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: phone ? 14 : 15,
+        vertical: compact && !phone ? 8 : 12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          head,
+          if (view.fraction != null) ...[
+            gap,
+            Meter(
+              fraction: view.fraction!,
+              line: '',
+              label: view.barLabel ?? view.title,
+            ),
+          ],
+          for (final note in view.notes) ...[
+            gap,
+            Text(
+              note,
+              style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
+            ),
+          ],
+          if (view.alert case final alert?) ...[
+            gap,
+            Text(
+              alert,
+              style: TextStyle(fontSize: 12, height: 1.4, color: p.danger),
+            ),
+          ],
+          if (stop != null) ...[
+            gap,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: stop,
+                kind: AppButtonKind.stopLink,
+                onPressed: view.onStop,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    final files = showFiles && !phone ? view.files : null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            summary,
+            if (files != null) _Manifest(files: files, s: s),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The files of a result inside the card of a computer's window, as the
+/// design's `.dh-manifest`.
+class _Manifest extends StatelessWidget {
+  const _Manifest({required this.files, required this.s});
+
+  final ActivityFiles files;
+  final Strings s;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 12, 15, 5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                s.batchMeta(files.count, files.bytes, perDevice: false),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: p.muted,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            for (final file in files.files)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      FileTile(file.name, size: 28),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          file.name,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.35,
+                            fontWeight: FontWeight.w500,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        s.size(file.bytes),
+                        style: TextStyle(fontSize: 12, color: p.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The foot of a phone's home: a problem, and under it the Activity card;
+/// with no card, one line that says whether to choose a device or that all
+/// is ready.
+class StatusArea extends StatelessWidget {
+  const StatusArea({super.key, required this.app, required this.send});
+
+  final AppController app;
+  final SendController send;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final s = app.strings;
+    final view = activityOf(app, send);
+    final problem = app.problem;
+    final idle = send.targets.isEmpty;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (problem != null) ...[
+          ProblemNote(problem, danger: true),
+          const SizedBox(height: 8),
+        ],
+        if (view != null)
+          ActivityCard(view: view, s: s)
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: p.line)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: idle
+                          ? BrandMark(size: 18, color: p.muted)
+                          : SymbolIcon(Symbol.wifi, size: 18, color: p.good),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        idle ? s.chooseDeviceFirst : s.ready,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: p.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A computer's Activity column, or its foot in a compact window: the
+/// heading, the problem and the notifications hint, and the card, or a quiet
+/// "No transfers yet". With [wide] the files of the last result are listed
+/// in the card; in a compact window their number stands beside the heading.
+class ActivityPane extends StatelessWidget {
+  const ActivityPane({
+    super.key,
+    required this.app,
+    required this.send,
+    required this.wide,
+  });
+
+  final AppController app;
+  final SendController send;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final s = app.strings;
+    final view = activityOf(app, send);
+    final problem = app.problem;
+    final hint = app.hint;
+    final heading = Text(
+      s.activity,
+      style: TextStyle(
+        fontSize: wide ? 30 : 17,
+        fontWeight: FontWeight.w700,
+        letterSpacing: wide ? -0.6 : -0.4,
+        height: wide ? 1.15 : 1.2,
+        color: p.ink,
+      ),
+    );
+    final brief = view?.files;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: heading),
+            if (!wide && brief != null) ...[
+              const SizedBox(width: 12),
+              Text(
+                s.files(brief.count),
+                style: TextStyle(fontSize: 12, color: p.muted),
+              ),
+            ],
+          ],
+        ),
+        SizedBox(height: wide ? 14 : 6),
+        if (problem != null) ...[
+          ProblemNote(problem, danger: true),
+          const SizedBox(height: 8),
+        ],
+        if (hint != null) ...[
+          ProblemNote(hint, danger: false),
+          const SizedBox(height: 8),
+        ],
+        if (view != null)
+          ActivityCard(view: view, s: s, compact: !wide, showFiles: wide)
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.surface,
+              border: Border.all(color: p.line),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: SymbolIcon(
+                      Symbol.activity,
+                      size: 22,
+                      color: p.muted,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      s.noTransfersYet,
+                      style: TextStyle(fontSize: 13, color: p.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

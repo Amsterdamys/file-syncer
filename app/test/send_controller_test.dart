@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/peer_client.dart';
@@ -12,9 +13,7 @@ import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
-import 'package:screensync/src/text.dart';
 import 'package:screensync/src/transfer.dart';
-import 'package:screensync/src/widgets.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
@@ -743,8 +742,8 @@ void main() {
       expect(shown.speed, 2 * mb);
       expect(shown.left, const Duration(seconds: 3));
       expect(
-        shown.line(en),
-        '40% · 4.0 MB of 10.0 MB · 2.0 MB/s · less than a minute left',
+        shown.meter(en),
+        '4.0 MB of 10.0 MB · 2.0 MB/s · less than a minute left',
       );
       peer.hold!.complete();
       await sending;
@@ -1410,21 +1409,22 @@ void main() {
         final send = await withMacAway();
         final first = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
-        expect(statusOf(app, send).also, isNull);
+        expect(activityOf(app, send)!.alert, isNull);
 
         await send.choose(device('pc1', 'PC', pc));
         peer.outcomes.add(UploadOutcome.networkError);
         clock = clock.add(const Duration(seconds: 30));
         await send.sendFiles([named('b.pdf'), named('c.pdf')]);
-        final state = statusOf(app, send);
-        expect(state.line, 'Waiting for Mac. Open File Syncer there.');
-        expect(state.tone, Tone.waiting);
-        expect(state.also, 'Sent 0 of 2. The connection was lost.');
+        final state = activityOf(app, send)!;
+        expect(state.title, 'Waiting for a device');
+        expect(state.subtitle, startsWith('Mac · '));
+        expect(state.tone, ActivityTone.wait);
+        expect(state.alert, 'Sent 0 of 2. The connection was lost.');
 
         peer.away.clear();
         await first;
-        expect(statusOf(app, send).line, 'Sent 1 to Mac.');
-        expect(statusOf(app, send).also, isNull);
+        expect(activityOf(app, send)!.title, 'Files sent');
+        expect(activityOf(app, send)!.alert, isNull);
       });
 
       test('a text that is too long', () async {
@@ -1432,9 +1432,10 @@ void main() {
         final first = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
         await send.sendText('a' * (kMaxTextBytes + 1));
-        final state = statusOf(app, send);
-        expect(state.line, 'Waiting for Mac. Open File Syncer there.');
-        expect(state.also, startsWith('Text is too long'));
+        final state = activityOf(app, send)!;
+        expect(state.title, 'Waiting for a device');
+        expect(state.subtitle, startsWith('Mac · '));
+        expect(state.alert, startsWith('Text is too long'));
         send.cancelWaiting();
         await first;
       });
@@ -1452,10 +1453,10 @@ void main() {
 
         clock = clock.add(const Duration(minutes: 5));
         await first;
-        final state = statusOf(app, send);
-        expect(state.line, 'Waiting for PC. Open File Syncer there.');
-        expect(state.detail, 'about 5 min left');
-        expect(state.also, startsWith('Mac wasn’t found.'));
+        final state = activityOf(app, send)!;
+        expect(state.title, 'Waiting for a device');
+        expect(state.subtitle, 'PC · about 5 min left');
+        expect(state.alert, startsWith('Mac wasn’t found.'));
         send.cancelWaiting();
         await second;
       });
@@ -1470,7 +1471,7 @@ void main() {
         peer.away.add('mac1');
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
-        expect(statusOf(app, send).also, isNull);
+        expect(activityOf(app, send)!.alert, isNull);
         send.cancelWaiting();
         await sending;
       });
@@ -1482,7 +1483,7 @@ void main() {
         await send.choose(device('pc1', 'PC', pc));
         await send.sendFiles([named('b.pdf')]);
         expect(send.lastSent!.$1, 'Sent 1 to PC.');
-        expect(statusOf(app, send).also, isNull);
+        expect(activityOf(app, send)!.alert, isNull);
         send.cancelWaiting();
         await first;
       });
@@ -2017,6 +2018,100 @@ void main() {
           expect(send.shown!.ended, endedAt);
         },
       );
+
+      test('the last send stays after it ended and opens again', () async {
+        final send = await ready();
+        expect(send.latest, isNull);
+        expect(send.canShowLatest, isFalse);
+        await send.prepare([named('a.pdf')]);
+        await send.sendPrepared();
+        await eventually(() => send.shown == null);
+        final latest = send.latest!;
+        expect(latest.phase, SendPhase.over);
+        expect(latest.ok, isTrue);
+        expect(latest.targets, ['Mac']);
+        expect(send.canShowLatest, isTrue);
+
+        send.showLatest();
+        expect(send.shown!.id, latest.id);
+        expect(send.canShowLatest, isFalse);
+        // It stays until Close: no closing by itself.
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(send.shown, isNotNull);
+
+        send.closeShown();
+        expect(send.shown, isNull);
+        expect(send.canShowLatest, isTrue);
+      });
+
+      test('the last send is not offered while a review is open', () async {
+        final send = await ready();
+        await send.prepare([named('a.pdf')]);
+        await send.sendPrepared();
+        await eventually(() => send.shown == null);
+        await send.prepare([named('b.pdf')]);
+        expect(send.canShowLatest, isFalse);
+        send.showLatest();
+        expect(send.shown!.phase, SendPhase.choosing);
+        send.closeShown();
+        expect(send.canShowLatest, isTrue);
+      });
+
+      test('the next send that ends takes its place', () async {
+        final send = await ready();
+        await send.prepare([named('a.pdf')]);
+        await send.sendPrepared();
+        await eventually(() => send.shown == null);
+        final first = send.latest!.id;
+        await send.prepare([named('b.pdf')]);
+        await send.sendPrepared();
+        await eventually(() => send.shown == null);
+        expect(send.latest!.id, isNot(first));
+      });
+
+      test('a text is the latest too, but has no page', () async {
+        final send = await ready();
+        peer.hold = Completer<void>();
+        final sending = send.sendText('Buy milk');
+        await eventually(() => peer.signal != null);
+        expect(send.active!.kind, OfferKind.text);
+        expect(send.active!.ended, isNull);
+        clock = clock.add(const Duration(seconds: 3));
+        final endedAt = clock;
+        peer.hold!.complete();
+        await sending;
+        expect(send.latest!.kind, OfferKind.text);
+        expect(send.latest!.ended, endedAt);
+        expect(send.latest!.ok, isTrue);
+        expect(send.canShowLatest, isFalse);
+        send.showLatest();
+        expect(send.shown, isNull);
+      });
+
+      test('the end of a send and its line carry the same moment', () async {
+        final send = await ready();
+        await send.sendText('Buy milk');
+        expect(send.latest!.ended, send.lastSent!.$2);
+      });
+
+      test('active is the send in front, its page shown or not', () async {
+        final send = await ready(closeAfter: const Duration(seconds: 5));
+        expect(send.active, isNull);
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.signal != null);
+        expect(send.active, isNotNull);
+        expect(send.active!.phase, SendPhase.underWay);
+        expect(send.active!.id, send.shown!.id);
+        send.closeShown();
+        expect(send.shown, isNull);
+        expect(send.active, isNotNull);
+        expect(send.active!.devices.single.stage, DeviceStage.underWay);
+        peer.hold!.complete();
+        await sending;
+        expect(send.active, isNull);
+      });
     });
 
     group('a device that does not answer', () {

@@ -7,66 +7,9 @@ import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
-import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
-import 'text.dart';
-
-/// The one status of a device, for both directions.
-Status statusOf(AppController app, SendController send) => status(
-  s: app.strings,
-  now: app.now(),
-  problem: app.problem,
-  sending: send.sending,
-  receiving: app.receiving,
-  sendingProgress: send.progress,
-  receivingProgress: app.receivingProgress,
-  waiting: send.waiting?.line(app.strings),
-  waitingDetail: send.waiting?.detail(app.strings),
-  waitingSince: send.waiting?.since,
-  sent: send.lastSent,
-  sentOk: send.lastSentOk,
-  received: app.lastReceived,
-  hasTarget: send.target != null,
-);
-
-/// The status of the device as both kinds of device show it, with what a
-/// transfer under way adds: how far it is, and the Cancel that stops what
-/// the line is about: the send that runs, the files that arrive, or the
-/// sends that wait for their device.
-StatusView statusView(
-  AppController app,
-  SendController send, {
-  String? warning,
-}) {
-  final s = app.strings;
-  final state = statusOf(app, send);
-  return StatusView(
-    line: state.line,
-    tone: state.tone,
-    label: s.transferStatus,
-    warning: warning,
-    fraction: state.progress?.fraction,
-    detail: state.progress?.line(s) ?? state.detail,
-    also: state.also,
-    onCancel: switch (state.tone) {
-      Tone.sending when send.canCancel => send.cancel,
-      Tone.receiving when app.canCancelReceiving => app.cancelReceiving,
-      Tone.waiting => send.cancelWaiting,
-      _ => null,
-    },
-    cancelLabel: s.cancel,
-    // Whatever popup was put away opens again, whichever line stands
-    // here: a problem may hide the line of a send or of an arrival.
-    onTap: send.canShowCurrent || app.canShowArrival
-        ? () {
-            if (send.canShowCurrent) send.showCurrent();
-            if (app.canShowArrival) app.showArrival();
-          }
-        : null,
-  );
-}
 
 /// How a field to type into looks: on a phone and on a computer.
 InputDecoration fieldDecoration(BuildContext context, {String? hint}) {

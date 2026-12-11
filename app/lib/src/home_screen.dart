@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'compose_page.dart';
+import 'activity.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -197,7 +198,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required double height,
   }) {
     final send = widget.send;
-    final p = Palette.of(context);
     final canSend = send.targets.isNotEmpty && !send.running;
     final size = MediaQuery.sizeOf(context);
     final sideways = size.width >= 620 && size.shortestSide < 600;
@@ -251,13 +251,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               actions,
             ],
           );
-    Widget foot(Widget child) => DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: p.line)),
-      ),
-      child: child,
-    );
-    final status = statusView(widget.app, send);
+    final status = StatusArea(app: widget.app, send: send);
     if (whole) {
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(pad, 22, pad, 16),
@@ -266,9 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             top,
             const SizedBox(height: 18),
-            foot(
-              Padding(padding: const EdgeInsets.only(top: 12), child: status),
-            ),
+            Padding(padding: const EdgeInsets.only(top: 12), child: status),
           ],
         ),
       );
@@ -285,11 +277,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             constraints: BoxConstraints(
               maxHeight: math.min(height / 3, height - needed),
             ),
-            child: foot(
-              SingleChildScrollView(
-                padding: const EdgeInsets.only(top: 12, bottom: 16),
-                child: status,
-              ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 12, bottom: 16),
+              child: status,
             ),
           ),
         ],

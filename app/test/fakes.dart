@@ -679,6 +679,25 @@ class FakeSend extends SendController {
   @override
   bool get canShowCurrent => view == null && (running || waits != null);
 
+  /// The send in front and the last one that ended, when a test says so.
+  SendView? activeView;
+  SendView? latestView;
+
+  /// Whether the last send's page can be opened again.
+  bool latestShowable = false;
+
+  @override
+  SendView? get active => activeView;
+
+  @override
+  SendView? get latest => latestView;
+
+  @override
+  bool get canShowLatest => latestShowable;
+
+  @override
+  void showLatest() => calls.add('showLatest');
+
   /// Shows [view] in the popup, or takes the popup away, and tells the
   /// screen.
   void show(SendView? view) {

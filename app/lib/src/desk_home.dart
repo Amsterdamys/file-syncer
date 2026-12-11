@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'activity.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -9,7 +10,6 @@ import 'recipients.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
-import 'widgets.dart';
 
 /// The bar at the top of a computer's window, 44 high with a line under
 /// it. On a Mac it holds the app's mark and name, and **Settings** at the
@@ -130,24 +130,7 @@ class DeskHome extends StatelessWidget {
         ),
       ],
     );
-    Widget activity() => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          s.activity,
-          style: TextStyle(
-            fontSize: compact ? 17 : 30,
-            fontWeight: FontWeight.w700,
-            letterSpacing: compact ? -0.4 : -0.6,
-            height: compact ? 1.2 : 1.15,
-            color: p.ink,
-          ),
-        ),
-        SizedBox(height: compact ? 6 : 14),
-        statusView(app, send, warning: app.hint),
-      ],
-    );
+    Widget activity() => ActivityPane(app: app, send: send, wide: !compact);
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

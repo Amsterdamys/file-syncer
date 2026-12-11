@@ -53,7 +53,6 @@ void main() {
     expect(en.searching, 'Searching your Wi-Fi…');
     expect(en.noDevices, 'No devices found');
     expect(en.searchAgain, 'Search again');
-    expect(en.transferStatus, 'Transfer status');
     expect(en.deviceName, 'Device name');
     expect(en.deviceCode, 'Device code');
     expect(en.receiveInBackground, 'Receive when closed');
@@ -91,7 +90,6 @@ void main() {
     expect(ru.toTarget('MacBook Pro'), 'На MacBook Pro');
     expect(ru.total(ru.size(2400000)), 'Всего 2,4 МБ');
     expect(ru.askTitle, 'Сохранить файлы?');
-    expect(ru.transferStatus, 'Статус передачи');
     expect(ru.receiveInBackground, 'Принимать, когда приложение закрыто');
     expect(ru.codeSetupTitle, 'Соедините устройства');
   });
@@ -116,7 +114,6 @@ void main() {
     expect(sr.sendFiles, 'Pošalji fajl');
     expect(sr.total(sr.size(2400000)), 'Ukupno 2,4 MB');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');
-    expect(sr.transferStatus, 'Status prenosa');
     expect(sr.codeSetupTitle, 'Povežite svoje uređaje');
   });
 
