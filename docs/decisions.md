@@ -683,13 +683,22 @@ What the design protects against, stated plainly:
   itself). Told to the owner and not objected to: TLS between the
   devices, a hard cut to 2.0.0, a lost device means a new key. **The
   design:** `docs/superpowers/specs/2026-12-11-encryption-design.md`,
-  written and approved by the owner on 2026-12-11 ("approved"),
-  nothing built yet; building starts after 1.6.0. **Measured on the
-  build Mac (2026-12-10, outside the app):** TLS in `dart:io` 145 MB a
-  second with both ends on the Mac (plain HTTP 2510); sealing in Dart
-  with the `cryptography` package 13 to 24 MB a second, below the
-  owner's Wi-Fi (42 MB a second), hence TLS. Not measured: a phone,
-  Windows.
+  written and approved by the owner on 2026-12-11 ("approved"); building
+  started the same day on the branch `encryption`, at the owner's word
+  ("approved, implement it"), while 1.6.0 was still being tested.
+  **Measured on the build Mac (2026-12-10, outside the app):** TLS in
+  `dart:io` 145 MB a second with both ends on the Mac (plain HTTP 2510);
+  sealing in Dart with the `cryptography` package 13 to 24 MB a second,
+  below the owner's Wi-Fi (42 MB a second), hence TLS. **Measured on the
+  HONOR (2026-12-11, the plan's gate):** a throwaway release-build app
+  with the same `dart:io` server and client, 1 GB a run, two runs each
+  way, over the owner's Wi-Fi with the Mac on Wi-Fi. Within the phone
+  (both ends in the app) TLS 67 MB a second (plain 1168). Mac → phone
+  TLS 44, plain 37: no loss, the Wi-Fi varies more than that. Phone →
+  Mac TLS 45, plain 49, the same in both runs: about a tenth slower,
+  just within the plan's limit, so building went on. When a phone sends,
+  TLS is now close to being the slower part. Not measured: Windows, the
+  Xiaomi, the iPad.
 
 ## Public downloads
 
