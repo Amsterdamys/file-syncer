@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mobile design guide · File Syncer</title><link rel="icon" href="assets/app-icon.svg"><link rel="stylesheet" href="reviewer.css"></head>
+<body class="guide"><nav class="top" aria-label="Design handoff"><a class="brand" href="index.html"><img src="assets/app-icon.svg" alt="">File Syncer</a><a href="../index.html">Handoff</a><a href="index.html">Interactive preview</a><a href="atlas.html">Screen atlas</a></nav>
+<main><h1>File Syncer mobile design review</h1>
+<p>The owner approved these designs on 11 December 2026. Use the <a href="../FEATURES.md">feature checklist</a> when implementing and <a href="../review/index.html#android-home">mark an exported screen</a> to attach a note to a control. Native implementation and device checks are tracked separately.</p>
+<p>Open the <a href="index.html">interactive mobile design</a>. Choose Android, iPhone or iPad and try a transfer with the sample devices. The preview runs in a browser and simulates discovery, file picking, transfers and replies. The approved mobile design puts recipient checkboxes directly on home. The current native app still applies edits with <strong>Done</strong> in a separate device list. The two sending actions are <strong>Send file</strong> and <strong>Send text</strong>.</p>
+<h2>Try the design</h2>
+<ul>
+<li>Start on Android home. Tap device names under <strong>Send to</strong> until two are checked. Choose <strong>Send file</strong>, pick several files and verify that both names appear in review. Cancel, open <strong>Send text</strong> and check the recipients above the message. <a href="index.html#android/home">Android home</a> · <a href="index.html#android/compose">Text composer</a></li>
+<li>Uncheck the last recipient and verify that both send actions turn off. In the longer list, scroll the devices and check that you can still reach both actions. In the missing-device example, the checked device stays listed beside the search warning. <a href="index.html#android/home-empty">Empty selection</a> · <a href="index.html#android/recipients">Long recipient list</a> · <a href="index.html#android/recipient-missing">Missing selected device</a></li>
+<li>Open an in-progress transfer on iPad. Find which device is receiving files, which file is moving and which device is up next. Tap <strong>Hide</strong>, change a checkbox for your next send, then reopen the active transfer. Its original recipients are still listed. Try <strong>Stop sending</strong>. <a href="index.html#ipad/sending">iPad transfer</a></li>
+<li>Compare waiting for a receiver to come back with waiting for someone to tap <strong>Save</strong>. Then inspect a result where two recipients finished and a third failed after receiving one file. <a href="index.html#android/waiting-device">Device wait</a> · <a href="index.html#android/waiting-approval">Approval wait</a> · <a href="index.html#android/mixed-result">Partial result</a></li>
+<li>On iPhone, open an incoming request and inspect the sender, file list and save location. Tap <strong>Save</strong> to follow receiving progress. The preview controls outside the phone let you choose platform, language, theme, screen and size. <a href="index.html#iphone/incoming-offer">iPhone incoming request</a></li>
+</ul>
+<h2>What the captures show</h2>
+<p>The reference set was taken on 11 December 2026. The mobile home and transfer captures come from the Android 15 emulator running test build 1.5.9 (6) against sample receivers. The iPhone and iPad layouts in this design are adaptations of the shared mobile flow. <a href="../screenshots/README.md">Capture inventory and method</a></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>In the current mobile app</th>
+<th>Approved change</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>With three recipients, their names shrink inside the same illustrated block used for one recipient. The small chevron is the main clue that tapping it changes the selection. <a href="../screenshots/mobile/phone-07-home.png">One recipient</a> · <a href="../screenshots/mobile/phone-13-home-several.png">Three recipients</a></td>
+<td>Show every discovered recipient by name under <strong>Send to</strong>, with a checkbox on each row and a selected count. Tapping anywhere on the row toggles that device. Keep <strong>Send file</strong> and <strong>Send text</strong> within reach when the list scrolls.</td>
+</tr>
+<tr>
+<td>In review, the file count and total size dominate. Destination names appear in a small line above them. <a href="../screenshots/mobile/phone-16-files-to-several.png">File review</a></td>
+<td>Put the recipient identities and the editable list of files in the same review. The final send action commits that exact selection.</td>
+</tr>
+<tr>
+<td>During a transfer, device names appear in one list and the active device’s files in a second list below. A person has to connect the two by reading a small caption between them. <a href="../screenshots/mobile/phone-17-sending-to-several.png">Sending to three devices</a></td>
+<td>Give each recipient a named row and a written status. Associate the current files and their bars directly with the recipient getting them. A completed recipient can collapse to one line.</td>
+</tr>
+<tr>
+<td>The approval, retry and partial-result screens reuse similar visual structures. Closing the offline detail leaves an active wait at the foot of home. <a href="../screenshots/mobile/phone-18-waiting-for-answer.png">Waiting for an answer</a> · <a href="../screenshots/mobile/phone-19-several-over.png">Partial result</a> · <a href="../screenshots/mobile/phone-22-waiting-status.png">Wait on home</a></td>
+<td>Name what is being waited for, where it is happening and what happens next. Give hiding details and stopping work separate verbs. Show what succeeded alongside any failure.</td>
+</tr>
+</tbody></table></div>
+<h2>Sending and receiving</h2>
+<ol>
+<li><strong>Choose the recipients on home.</strong> Each tap immediately updates the selection for the next send. Unchecking the last device leaves the list visible and disables both sending actions. Keep existing rows in order as discovery refreshes. Append newly discovered devices unchecked. If a checked device disappears from discovery, retain its check and show <strong>Not found in last search</strong>. When it returns, update the same row by device ID. The native implementation should remember the checked IDs across launches. The browser walkthrough keeps sample choices within the current session. <a href="../../docs/decisions.md">Selection decisions</a> · <a href="../../app/lib/src/send_controller.dart">Device choices and send state</a></li>
+<li><strong>Review the files.</strong> Android opens its file picker. iPhone and iPad offer <strong>Photos and videos</strong> and <strong>Files</strong>. Preparation can be cancelled on iOS. Report how many items iOS could not provide and let the user review the remaining files. Show recipients, count, total bytes and each filename and size. Remove a file only during review. Give up the unsent draft on Cancel. Tapping <strong>Send</strong> starts the batch for the recipients shown in review. Later changes to the home checkboxes affect future sends only, including when this batch is waiting for a device. <a href="../../app/lib/src/home_screen.dart">Phone entry points</a> · <a href="../../app/lib/src/ios_shell.dart">iOS shell</a></li>
+<li><strong>Follow one recipient at a time.</strong> The sender tries devices seen in the last search first. Up to three files can travel concurrently to the current receiver, subject to its capabilities. A later recipient can receive its files while an earlier one awaits discovery. On a phone, expand a recipient to see its files immediately below its name, before the next recipient. A wide iPad places that same detail beside the selected recipient list. The active recipient opens first. Waits and final device summaries start collapsed. Within an active recipient, distinguish queued, in progress, confirmed and failed files. On completion keep the count and reason available for each recipient. A failed recipient’s final per-file delivery record is unavailable in the current multi-device model. <a href="../../app/lib/src/send_controller.dart">Send view</a> · <a href="../../app/lib/src/send_runner.dart">Transfer runner</a></li>
+<li><strong>Send a text.</strong> The composer shows the checked recipients. Tapping its <strong>Send</strong> button submits the message to those devices. A partial or failed text send can return the text to the draft. Sending that draft again targets the current selection, so a recipient that already received it can receive it twice. The installed flow reports a text send through status. Received text offers <strong>Copy</strong>, <strong>Save as file</strong> and <strong>Close</strong>. <a href="../../README.md">Product behavior</a></li>
+<li><strong>Receive a batch.</strong> In <strong>Ask me first</strong>, show sender, filenames when supplied, sizes and save location before <strong>Decline</strong> or <strong>Save</strong>. With automatic saving, or after approval, open receiving progress when the first file starts arriving. <strong>Stop receiving</strong> ends this receiver’s request. Previously saved files stay in the folder. The sender can continue to its other recipients. Ordinary name collisions produce a numbered copy. <a href="../screenshots/mobile/phone-29-ask.png">Incoming request</a> · <a href="../screenshots/mobile/phone-26-receiving.png">Incoming progress</a> · <a href="../../app/lib/src/controller.dart">Arrival controller</a></li>
+</ol>
+<h2>Setup and settings</h2>
+<p>On the first device, create a code. On the others, enter the same code and join the same Wi-Fi. Settings lets the owner revisit the code, name this device, change the language and decide whether incoming files require approval. Android also has background receiving, folder selection and in-app update settings. The iOS folder row opens Files. <a href="index.html#android/setup">First launch</a> · <a href="index.html#iphone/settings">iPhone settings</a> · <a href="../../app/lib/src/phone_settings.dart">Phone settings implementation</a></p>
+<h2>Waiting, stopping and closing</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Current situation</th>
+<th>Meaning and action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Another recipient or batch is transferring</td>
+<td>The next one starts automatically when it gets a turn. Use a queued indicator without a countdown or a fabricated percentage.</td>
+</tr>
+<tr>
+<td>Looking for a recipient</td>
+<td>Show its name. Allow the sender to stop immediately. A lookup is distinct from a file upload.</td>
+</tr>
+<tr>
+<td>Waiting for approval</td>
+<td>The recipient is showing a question. The sender waits up to 60 seconds for the answer. Decline and expiry each end that recipient’s attempt.</td>
+</tr>
+<tr>
+<td>Waiting for a device or for a busy receiver</td>
+<td>Retry about every three seconds. Allow up to ten minutes per device from the most recent send queued for it. Show the earliest deadline if several devices wait. A send that could not run before expiry gets a final try. Already-confirmed recipients stay complete. A broken mid-transfer upload receives a result and requires a new user-initiated send.</td>
+</tr>
+<tr>
+<td>Hide live details</td>
+<td>Ongoing work and retries continue. The proposed home activity entry reopens the batch. Existing file popups can reopen once when an unavailable recipient returns. Full success closes automatically after about two seconds. Partial, failed and stopped results remain available to acknowledge.</td>
+</tr>
+<tr>
+<td>Stop an outgoing batch</td>
+<td>One tap ends everything unfinished in <strong>this batch</strong>, including later recipients. Retain all completed deliveries and report confirmed counts. If a receiver saved a file just before the connection broke, its acknowledgment may never reach the sender. Only the receiver can report that local save with certainty.</td>
+</tr>
+<tr>
+<td>Stop everything waiting</td>
+<td>This is the separate home queue action. State its full scope, including the number of waiting sends when available. It clears all queued waits and leaves an in-flight transfer running. Keep the batch-specific stop inside the batch.</td>
+</tr>
+</tbody></table></div>
+<p>The queue exists in memory. Keep the controls usable while only retries are waiting. Preserve the 600 ms protection on newly appeared actions at the Send-to-progress transition, so a second tap cannot accidentally stop a send. <a href="../../docs/decisions.md">Queue and popup decisions</a> · <a href="../../app/lib/src/send_controller.dart">Queue and stop operations</a> · <a href="../../app/lib/src/popups.dart">Popup host</a></p>
+<h2>Implementation and acceptance</h2>
+<ul>
+<li>Check the entire recipient row with touch, keyboard and a screen reader. Each row should expose the device name, checkbox state and any discovery warning as one control. Toggle the last check off, then let another device appear. The send actions should stay disabled until the user selects a recipient. When a selected device disappears and returns, verify that its check, focus and row position are preserved. <a href="index.html#android/home">Mobile home</a> · <a href="../../app/lib/src/send_controller.dart">Device discovery</a></li>
+<li>Keep the units explicit. The reference example contains three files totaling 50.2 MB, sent to three recipients. The file list represents 50.2 MB of selected content; each destination has its own 50.2 MB transfer. Completed recipients and completed files are separate counts. A discovery result supplies the device identity and name; use the neutral device mark unless reliable type metadata becomes available. <a href="../screenshots/mobile/phone-17-sending-to-several.png">Multi-device capture</a> · <a href="../../docs/decisions.md">Device appearance decisions</a></li>
+<li>Drive the UI from selection, send and arrival controllers. A recipient’s progress bar measures bytes for that recipient. Its file bars measure each file. Derive percentages from measured bytes. Show speed and remaining time when the estimator has enough samples. Announce “sent” when the receiver acknowledges the file and “saved” on local save. A sender and receiver can report different intermediate percentages. <a href="../../app/lib/src/transfer.dart">Progress estimator</a> · <a href="../../app/lib/src/send_runner.dart">Upload acknowledgment</a></li>
+<li>Preserve simultaneous incoming and outgoing activity. The current shared status prioritizes actionable problems, active sending, active receiving, offline waits and the most recent result, in that order. Keep the view and stop action bound to the exact direction and scope the user opened. A new destination selection must never relabel work already in progress. <a href="../../app/lib/src/text.dart">Status composition</a> · <a href="../../app/lib/src/widgets.dart">Actions for each status</a></li>
+<li>Android can receive in the background when enabled, subject to system or manufacturer restrictions. Unlocked text notifications can preview and copy a text; lock-screen versions conceal its words. iOS receives while File Syncer is visible. On iPhone and iPad use the app’s folder under <strong>On My iPhone/iPad → File Syncer</strong>. <a href="../../README.md">Platform behavior</a> · <a href="../../docs/open-items.md">Known device limitations</a></li>
+<li>Translate production strings in English, Russian and Serbian Latin in the shared table. Allow device names, filenames and long results to wrap. Use a visible status word alongside colors and icons. Screen-reader labels should identify the recipient, file and unit. Announce major state changes once. Keep focus on the edited choice when a list refreshes and return it to the opener after dismissal. <a href="../../app/lib/src/l10n.dart">App strings</a></li>
+<li>Check a 320-wide phone, landscape with the keyboard open, tablet, dark mode and large type. Exercise an offline device returning, an approval timeout, a stop after one file was acknowledged, a partial result with other recipients complete and an incoming transfer while sending. Native picker behavior, screen-reader focus, locking/backgrounding, queue timing and real transfers require separate Android emulator, iOS simulator and device checks. <a href="../../docs/lessons.md">Device test recipes</a></li>
+</ul>
+<h2>Editing and exporting</h2>
+<p>Open the <a href="atlas.html">screen atlas</a> for the interactive route and full-size PNG of each screen. The <a href="overview.png">overview</a> shows the home checkboxes, active transfer and offline wait side by side.</p>
+<p>The prototype runs offline. <a href="send.js">Recipient and picker views</a>, <a href="transfers.js">transfer states</a> and <a href="settings.js">settings and setup</a> each own their corresponding CSS. <a href="preview.js">Preview navigation</a> holds the sample devices, files and platform-specific screen list. Update the shared <a href="mobile.css">theme and device frames</a> for changes to color or type.</p>
+<p>To regenerate the PNGs, overview, atlas and HTML guide on a Mac with Google Chrome and Node installed, run these commands from the repository root. The temporary npm dependencies are only needed for the export.</p>
+<pre><code class="language-sh">npm install --prefix /tmp/file-syncer-design-tools --no-save playwright marked
+NODE_PATH=/tmp/file-syncer-design-tools/node_modules node designs/mobile/export.cjs
+</code></pre>
+</main></body></html>
