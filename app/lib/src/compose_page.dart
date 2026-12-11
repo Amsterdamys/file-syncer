@@ -69,6 +69,7 @@ class _ComposePageState extends State<ComposePage> {
       borderSide: BorderSide(color: color, width: width),
     );
     return StepScaffold(
+      takesFocus: false,
       cancelLabel: s.cancel,
       onCancel: () => Navigator.of(context).pop(),
       title: s.sendTextTitle,

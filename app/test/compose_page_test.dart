@@ -104,6 +104,20 @@ void main() {
     });
   }
 
+  for (final phone in [true, false]) {
+    testWidgets('on ${phone ? 'a phone' : 'a computer'} the field has the '
+        'focus as soon as the page opens, and Escape still cancels', (
+      tester,
+    ) async {
+      await open(tester, phone: phone);
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(field.widget.focusNode.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
+    });
+  }
+
   testWidgets('Escape leaves it like Cancel, and gives back nothing', (
     tester,
   ) async {
@@ -213,7 +227,10 @@ void main() {
     // The whole page scrolls here: the field is in view after typing, and
     // the link and the button are reached by scrolling.
     expect(find.byType(TextField).hitTestable(), findsOneWidget);
-    expect(tester.getRect(find.byType(TextField)).top, lessThan(160));
+    expect(
+      tester.getRect(find.byType(TextField)).top + 40,
+      lessThanOrEqualTo(160),
+    );
     expect(tester.getRect(find.byType(TextField)).bottom, greaterThan(0));
     await tester.ensureVisible(find.text('Отмена'));
     await tester.pumpAndSettle();

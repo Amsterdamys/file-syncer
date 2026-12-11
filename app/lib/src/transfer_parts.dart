@@ -456,7 +456,13 @@ class StepScaffold extends StatelessWidget {
     required this.body,
     this.foot,
     this.escapeCancels = true,
+    this.takesFocus = true,
   });
+
+  /// Whether the page takes the focus itself when it opens. A page with a
+  /// field that takes it must say no: Escape reaches the shortcut from the
+  /// field all the same.
+  final bool takesFocus;
 
   /// Whether Escape does what the link at the top does.
   final bool escapeCancels;
@@ -591,7 +597,7 @@ class StepScaffold extends StatelessWidget {
     if (!escapeCancels) return scaffold;
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onCancel},
-      child: Focus(autofocus: true, skipTraversal: true, child: scaffold),
+      child: Focus(autofocus: takesFocus, skipTraversal: true, child: scaffold),
     );
   }
 }
