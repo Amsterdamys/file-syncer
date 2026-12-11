@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">File Syncer</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2=".88" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#332c97"/><stop offset=".46" stop-color="#6843ce"/><stop offset=".79" stop-color="#a242be"/><stop offset="1" stop-color="#d34c99"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2=".95" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ddd5ff" stop-opacity=".41"/><stop offset="1" stop-color="#ebbdff" stop-opacity=".06"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="12" y="12" width="232" height="232" rx="53"/></clipPath>
+    <mask id="under"><path fill="white" d="M0 0h256v256H0z"/><rect x="39" y="102" width="71" height="102" rx="17" fill="black"/></mask>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="12" y="12" width="232" height="232" rx="53" fill="url(#body)"/>
+    <g fill="none" stroke="#fff" stroke-opacity=".085" stroke-width="1.6">
+      <path d="M-10 78h67c56 0 62-64 115-64h94M-10 87h67c62 0 67-64 117-64h92M147 252v-10c0-34 16-57 48-64l69-15M157 252v-10c0-29 14-49 41-56l66-15"/>
+    </g>
+    <g mask="url(#under)" stroke="#fffaf9" stroke-width="8" stroke-linejoin="round">
+      <rect x="74" y="66" width="134" height="93" rx="11" fill="url(#glass)"/>
+      <path d="M142 160v17m-23 1h47" fill="none" stroke-linecap="round"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m134 97 16 16-16 16" stroke="#fff" stroke-width="9"/>
+      <path d="m154 97 16 16-16 16" stroke="#f2cfff" stroke-width="9"/>
+    </g>
+    <path fill="#fffaf9" fill-rule="evenodd" d="M60 110h29a13 13 0 0 1 13 13v60a13 13 0 0 1-13 13H60a13 13 0 0 1-13-13v-60a13 13 0 0 1 13-13zm8 73a3 3 0 0 0 0 6h13a3 3 0 0 0 0-6z"/>
+    <rect x="13" y="13" width="230" height="230" rx="52" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+  </g>
+</svg>

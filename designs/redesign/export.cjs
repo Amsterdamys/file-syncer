@@ -75,14 +75,14 @@ async function writeHandoff(items) {
     'assets/app-icon.svg', 'assets/app-icon-1024.png', 'assets/status-symbol.svg', 'assets/route.webp',
     ...items.map(([file]) => 'screens/' + file + '.png')
   ];
-  const members = ['designs/README.md', ...files.map(file => 'designs/redesign/' + file)];
+  const members = ['designs/legacy.md', ...files.map(file => 'designs/redesign/' + file)];
   // Build from this export's list in a fresh archive so retired screens drop out.
   // Publish only after zip checks the finished file.
   const staging = await fs.mkdtemp(path.join(designs, '.handoff-'));
-  const archive = path.join(staging, 'file-syncer-design-handoff.zip');
+  const archive = path.join(staging, 'legacy-handoff.zip');
   try {
     execFileSync('zip', ['-q', '-X', '-T', archive, ...members], {cwd:path.dirname(designs)});
-    await fs.rename(archive, path.join(designs, path.basename(archive)));
+    await fs.rename(archive, path.join(root, path.basename(archive)));
   } finally {
     await fs.rm(archive, {force:true});
     await fs.rmdir(staging);

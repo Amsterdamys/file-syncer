@@ -34,7 +34,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/lessons.md` | What went wrong before and how it was solved: macOS, Android, Flutter, the network, the shell. Also the recipes for checking a build on real devices. |
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
-| [Design handoff](designs/README.md) | The approved Android and Mac design, editable preview, exported screens and instructions for the next agent. |
+| [Design handoff](designs/README.md) | The approved [mobile](designs/mobile/GUIDE.md) and [desktop](designs/desktop/GUIDE.md) designs, [implementation checklist](designs/FEATURES.md) and [markable screens](designs/review/index.html). |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
 ## Layout
@@ -62,8 +62,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
   check the Swift part by running the app).
-- `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
-  maps **Send file**, **Send text** and receiving flows to the app and its native checks.
+- `designs/mobile/` and `designs/desktop/`: approved editable interfaces. Start at
+  [the handoff](designs/README.md) for screen references and native checks.
+  `designs/redesign/` is the earlier Android and Mac study.
   `designs/screenshots/` holds pictures of the apps as they are (taken
   2026-12-11): `mobile/` the phone, `desktop/` the Mac, with a page that
   says what each shows and how it was taken.

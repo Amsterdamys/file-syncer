@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desktop design guide · File Syncer</title><link rel="stylesheet" href="atlas.css"></head>
+<body class="guide"><nav class="top" aria-label="Design handoff"><a class="brand" href="index.html">File Syncer</a>
+<a href="../index.html">Handoff</a><a href="index.html">Interactive preview</a><a href="atlas.html">Screen atlas</a></nav><main><h1>File Syncer desktop design</h1>
+<p>The owner approved these designs on 11 December 2026. Use the <a href="../FEATURES.md">feature checklist</a> when implementing and <a href="../review/index.html#mac-home">mark an exported screen</a> to attach a note to a control. Native implementation and device checks are tracked separately.</p>
+<p>Open the <a href="index.html">interactive desktop design</a> on macOS or Windows. Start with <strong>Send to</strong>, check one or more devices, then choose <strong>Send file</strong> or <strong>Send text</strong>. <strong>Activity</strong> shows the current transfer or its latest result. A single <strong>Settings</strong> button in the title bar opens preferences. The browser uses sample devices, files and transfer events. Reloading a sample starts it again.</p>
+<h2>What changed from the captured app</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Observed in the December 11 captures</th>
+<th>Approved desktop design</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The names of three recipients share a line inside an illustrated banner. The checkboxes are in a separate chooser. <a href="../screenshots/desktop/mac-12-window-several.png">Multi-device home</a> · <a href="../screenshots/desktop/mac-11-choose-several.png">Device chooser</a></td>
+<td>Put discovered devices directly under <strong>Send to</strong>. Make the whole row selectable. A checked box and the selected count show exactly where the next send will go.</td>
+</tr>
+<tr>
+<td>The device code, receive directory, startup, language and update settings occupy most of the main window. An offline wait at its foot covers the last setting. <a href="../screenshots/desktop/mac-21-waiting-status.png">Waiting on home</a> · <a href="../screenshots/desktop/mac-28-window-russian.png">Russian home</a></td>
+<td>Move setup and preferences into Settings. Give transfer activity its own space on home. Keep the folder visible at the decision where it matters, such as saving incoming files.</td>
+</tr>
+<tr>
+<td>Three device rows precede a separate list of the files currently transferring. On a partial result, some receivers have confirmed delivery while another reports an error. <a href="../screenshots/desktop/mac-16-sending-to-several.png">Active batch</a> · <a href="../screenshots/desktop/mac-18-several-over.png">Partial result</a></td>
+<td>Associate file progress with a specific receiver. Each recipient has its own status. Show confirmed counts when exact filenames for a failed peer are unavailable.</td>
+</tr>
+</tbody></table></div>
+<p>The source folder contains 35 Mac captures, including the native incoming panels. Windows shares the Flutter desktop layout and has its own window behaviors. The approved Windows layouts use its implemented window behaviors. <a href="../screenshots/README.md">Capture inventory and method</a> · <a href="../../app/lib/src/window_shell.dart">Windows shell</a></p>
+<h2>Window layout</h2>
+<ul>
+<li><strong>Compact, 420 × 540 in the reviewer.</strong> Place recipients and both sending actions first. Stack Activity underneath. Let lists and long content scroll. Pin the action footer in transfer details so <strong>Hide</strong>, <strong>Stop</strong>, and <strong>Close</strong> stay reachable.</li>
+<li><strong>Standard, 810 × 620.</strong> At a content width of 680 px, move Activity alongside the recipient list. Keep the recipients and actions together as the window grows. Settings uses its own navigation for device, receiving and general preferences.</li>
+<li><strong>Wide and maximized.</strong> The workspace stays centered with a maximum content width. Longer filenames and localized labels can wrap into the available space. Transfer detail uses the extra width to put the selected recipient’s files beside the device list.</li>
+<li>In the preview, use the <strong>Window</strong> selector, the green Mac control, or the Windows maximize button. Double-clicking the title bar also toggles maximize. With a mouse, drag the lower-right corner of a regular window to try intermediate widths.</li>
+</ul>
+<p>The native Mac and Windows apps currently start at 460 × 760 and request a minimum of 460 × 720. Supporting the shorter compact design requires changing those limits and testing the resulting usable client area on each platform. <a href="../../app/macos/Runner/MainFlutterWindow.swift">Mac window</a> · <a href="../../app/windows/runner/main.cpp">Windows window</a></p>
+<h2>Try the flows</h2>
+<ol>
+<li>On home, click names to change the checkboxes. Try deselecting the last device. Both send actions disable. A search can add devices unchecked. Keep a chosen device visible with <strong>Not found in last search</strong> when it stops responding. Production should remember the chosen IDs between launches. <a href="index.html#mac/home">Mac home</a> · <a href="index.html#windows/recipient-missing">Unavailable recipient</a></li>
+<li>Choose <strong>Send file</strong>, select sample files and check both the names and recipients in review. Removing or cancelling a draft leaves the files on disk. Confirm to start. For text, the final button in the composer sends the message. <a href="index.html#mac/review">File review</a> · <a href="index.html#windows/compose">Text composer</a></li>
+<li>During a send, choose <strong>Hide</strong>, change a checkbox, and reopen the transfer from Activity. The original batch keeps its recipients. <strong>Stop sending</strong> ends unfinished work in that batch, including later recipients. Completed deliveries stay on their devices. The separate <strong>Stop all waiting sends</strong> action clears queued waits. <a href="index.html#mac/sending">Active transfer</a> · <a href="index.html#windows/home-waiting">Waiting on home</a></li>
+<li>Open a device wait and simulate its return. Compare this with a receiver waiting for someone to approve the files. The offline/busy wait can last about ten minutes per device. An approval waits up to about a minute. Preserve partial results when one device fails. <a href="index.html#windows/waiting-device">Device wait</a> · <a href="index.html#mac/waiting-approval">Approval wait</a> · <a href="index.html#mac/mixed-result">Partial result</a></li>
+<li>Open Settings, change a receiving preference, then return home. A sample pairing code and receive folder live in Settings. The per-transfer save prompt also shows its destination folder. <a href="index.html#mac/settings-receiving">Receiving settings</a> · <a href="index.html#windows/incoming-offer">Windows incoming request</a></li>
+</ol>
+<h2>Platform behaviors to preserve</h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Incoming question or text</td>
+<td>A small independent panel can appear above another app without taking keyboard focus. Text offers Copy, Save as file and Close.</td>
+<td>Show the question or text in the app window. An incoming prompt can bring the window forward.</td>
+</tr>
+<tr>
+<td>After saving</td>
+<td>Respect the setting to notify or reveal the files in Finder.</td>
+<td>Reveal in Explorer by default. Respect a saved choice to keep the result in the window.</td>
+</tr>
+<tr>
+<td>Closing and quitting</td>
+<td>Closing hides the main window. The menu bar remains the way back.</td>
+<td>Closing minimizes the window. Preserve an explicit Quit action. A second launch brings the existing window forward.</td>
+</tr>
+</tbody></table></div>
+<p>The title-bar chrome, folder dialogs, clipboard, system update actions, and sample transfers in the reviewer are simulations. The centered Mac receiver panel illustrates its layout. Native activation, file writes and clipboard access must be verified in the app. <a href="../../docs/decisions.md">Desktop decisions</a> · <a href="../screenshots/desktop/mac-25-received-text.png">Mac receiving panels</a> · <a href="../../docs/open-items.md">Known issues and test coverage</a></p>
+<h2>Implementation and verification</h2>
+<ul>
+<li>Split the shared desktop window into Send and Settings. Keep the discovery, transfer, receiving and update controllers alive across navigation. Preserve their foreground hooks. Save the chosen recipient IDs immediately after a checkbox changes. A review or running batch owns its snapshot. The home Activity example uses one most recent result and creates no persistent history. <a href="../../app/lib/src/window.dart">Desktop window</a> · <a href="../../app/lib/src/send_controller.dart">Sending</a> · <a href="../../app/lib/src/popups.dart">Popup host</a></li>
+<li>Display transfer rate and remaining time from measured progress. Give every status a text label, every checkbox a device name, and each progress bar its file or device name. Use the existing English, Russian and Serbian strings infrastructure. Check Tab, Space, Escape, dialogs, and focus restoration as the window is resized. <a href="../../app/lib/src/l10n.dart">Shared strings</a> · <a href="../../app/lib/src/transfer.dart">Progress model</a></li>
+<li>On each native desktop, resize idle, sending, waiting, receiving and Settings views through the compact breakpoint. Test long names, dark mode and increased text scale. Verify native pickers, Finder/Explorer, partial deliveries, and stop/hide/reopen. On Mac test the independent panels with another app focused. On Windows verify Close, reopen, and explicit Quit. <a href="../../docs/lessons.md">Native check recipes</a></li>
+</ul>
+<h2>Editing and export</h2>
+<p>The <a href="atlas.html">screen atlas</a> links to each sample and its PNG. Edit the <a href="home.js">main workspace</a>, <a href="preferences.js">preferences</a>, <a href="desktop.js">desktop shell</a> and their adjacent stylesheets. The desktop and <a href="../mobile/GUIDE.md">mobile design</a> share the picker, text composer, transfer states, symbols and reviewer navigation under <code>designs/mobile/</code>. Keep both directories together when moving the design. The preview itself opens offline.</p>
+<p>To regenerate the desktop atlas, overview, guide and images on a Mac with Node and Chrome, run from the project root:</p>
+<pre><code class="language-sh">npm install --prefix /tmp/file-syncer-design-tools --no-save playwright marked
+NODE_PATH=/tmp/file-syncer-design-tools/node_modules node designs/desktop/export.cjs
+</code></pre>
+</main></body></html>

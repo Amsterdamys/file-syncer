@@ -1,0 +1,27 @@
+.aux{padding:0 23px 28px;max-width:670px;margin:auto;color:var(--ink)}
+.aux :is(h1,h2,p,blockquote){margin:0}
+.aux-nav{min-height:58px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:14px;font-weight:650}
+.aux-nav>button{height:44px;width:44px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;margin-left:-10px}
+.aux h1{padding:24px 0 15px;font-size:clamp(28px,7.8cqw,36px);line-height:1.07;letter-spacing:-.05em;font-weight:690}
+.aux>p,.aux-section>p{color:var(--muted);font-size:14px;line-height:1.5;margin:9px 0 14px}
+.aux-section{margin:14px 0 21px}.aux-section h2{font-size:15px;letter-spacing:-.02em;font-weight:650;margin:0 0 7px}
+.aux-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.aux-row{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;min-height:51px;padding:12px 14px;font-size:15px}
+.aux-row:last-child{border-bottom:0}.aux-row b{display:block;font-size:15px;overflow-wrap:anywhere;color:var(--ink);font-weight:650}
+.aux-row:has(b)>span{color:var(--muted);font-size:12px}.aux-row>svg{color:var(--accent)}
+.aux-radio{width:18px;height:18px;border-radius:50%;border:1px solid var(--muted);display:grid;place-items:center}
+.aux-row[aria-checked=true] .aux-radio{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.aux-switch{width:38px;height:22px;background:var(--muted);border-radius:20px;padding:3px;display:flex}.aux-switch i{width:16px;height:16px;background:#fff;border-radius:50%}
+.aux-row[aria-checked=true] .aux-switch{justify-content:flex-end;background:var(--accent)}
+.aux-btn{width:100%;min-height:48px;margin-top:9px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:11px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:620}
+.aux .aux-btn.primary{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.aux .aux-btn.quiet{background:transparent;color:var(--accent);border-color:transparent}.aux .aux-btn:disabled{opacity:.42}
+.aux-label{display:block;color:var(--muted);font-size:13px;font-weight:550}.aux input{width:100%;display:block;margin:6px 0 16px;padding:13px 14px;font-size:17px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:9px}
+.aux-code,.aux .aux-code-input{font-variant-numeric:tabular-nums;letter-spacing:.12em;font-size:32px;font-weight:650}
+.aux-code{padding:25px 18px;color:var(--accent);background:var(--tint);border-radius:12px;text-align:center}
+.aux-emblem{display:grid;place-items:center;width:60px;height:60px;border-radius:15px;background:var(--tint);color:var(--accent)}
+.aux-callout,.aux-byline{display:flex;align-items:center;gap:10px;padding:13px 0;overflow-wrap:anywhere}
+.aux blockquote{margin:8px 0 14px;background:var(--surface);border:1px solid var(--line);border-inline-start:3px solid var(--accent);border-radius:9px;padding:17px;font-size:18px;line-height:1.5;user-select:text}
+.aux-notice{display:flex;gap:11px;align-items:flex-start;padding:15px;margin:10px 0;background:var(--surface);border:1px solid var(--line);border-radius:15px}.aux-notice>svg{color:var(--accent)}
+.aux-notice small,.aux-notice strong{display:block}.aux-notice small{color:var(--muted);margin-bottom:4px}.aux-notice p{font-size:14px;margin-top:4px}
+.aux-inline{display:flex;gap:8px;flex-wrap:wrap}.aux-inline .aux-btn{width:auto;margin:2px 0 0;padding:6px}.aux-pad{padding:14px}

@@ -4,6 +4,23 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-10. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Approved desktop transfer design awaiting implementation · 2026-12-11
+
+The [desktop prototype](../designs/desktop/index.html) moves preferences out of
+the send window and places recipient checkboxes directly on home. Its 420 × 540
+compact example is smaller than the native minimum. Flutter changes,
+native window resizing, Mac panel focus and Windows minimize/quit checks remain
+pending. The [guide](../designs/desktop/GUIDE.md) has the platform-specific checks.
+
+## Approved mobile transfer design awaiting implementation · 2026-12-11
+
+The [approved mobile design](../designs/mobile/index.html) covers destination
+selection, batch review, per-recipient progress, waits, stopping and receipt
+on Android, iPhone and iPad. The browser uses sample devices and simulated
+transfers. Flutter integration and native checks are pending. The
+[handoff](../designs/mobile/GUIDE.md) includes checks for a receiver returning
+during a wait, a partially delivered batch, spoken progress and a locked phone.
+
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
