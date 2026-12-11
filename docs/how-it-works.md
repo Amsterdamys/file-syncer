@@ -78,10 +78,15 @@ Mac, `app/macos/Runner/`:
 - `Shell.swift`: answers the channel `screensync/shell`: folder and file
   choosers, the "ask" panel, the received-text panel, copying, notifications,
   showing files in Finder. The two panels are borderless floating cards,
-  425 pt wide and wider when their buttons need it, in the design's colours
-  for light and dark; their buttons answer only a click, never the
-  keyboard. `ask` gets its words in parts: `title`, `detail`, `count`,
-  `size`, `save`, `decline`.
+  480 pt wide and wider when their buttons need it, in the desktop palette
+  of `design.dart` for light and dark; the question is as high as what it
+  lists, up to the screen's height, and scrolls between its bar and its
+  buttons beyond that. Their buttons answer only a click, never the
+  keyboard. `ask` gets its words in parts: `title`, `meta`, `fromTitle`,
+  `from`, `filesTitle`, `files` (the first four the sender listed, each
+  `name`, `size` and `kind`: `image`, `video` or `other`), `more` ("and 2
+  more", or empty), `saveToTitle`, `folder` (inside the home folder
+  shortened to `~/…`), `save`, `decline`.
 
 The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
 Apple developer account is needed.

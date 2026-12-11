@@ -34,7 +34,6 @@ void main() {
     expect(en.toTarget('MacBook Pro'), 'To MacBook Pro');
     expect(en.fromDevice('MacBook Pro'), 'From MacBook Pro');
     expect(en.askTitle, 'Save incoming files?');
-    expect(en.askDetail('Pixel 8'), 'Pixel 8 wants to send files to this Mac.');
     expect(en.receivedTextTitle, 'Received text');
     expect(en.searching, 'Searching your Wi-Fi…');
     expect(en.noDevices, 'No devices found');

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
+import 'computer.dart';
 import 'l10n.dart';
+import 'transfer_parts.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
@@ -118,13 +120,22 @@ abstract class Shell {
 
 /// [Shell] on a Mac, through the method channel that `Shell.swift` answers.
 class ChannelShell implements Shell {
-  ChannelShell() {
+  ChannelShell({String? home})
+    : home = home ?? Platform.environment['HOME'] ?? '' {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'showFolder') onShowFolder?.call();
     });
   }
 
   static const _channel = MethodChannel('screensync/shell');
+
+  /// The user's own folder, which a folder inside it is shown by
+  /// ("~/Documents/File Syncer"); by default the one the system names.
+  /// Empty when it is not known: folders are then shown whole.
+  final String home;
+
+  /// How many files the question lists by name; the others it counts.
+  static const _listed = 4;
 
   @override
   void Function()? onShowFolder;
@@ -177,17 +188,38 @@ class ChannelShell implements Shell {
   Future<void> showInFinder(String folder, List<String> names) => _channel
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
+  /// The panel says who sends, the files the sender listed (the first
+  /// four by name, size and kind, the rest as "and 2 more"; none when it
+  /// listed none) and the folder they go to.
   @override
-  Future<bool> ask(Incoming request, Strings s) async =>
-      await _channel.invokeMethod<bool>('ask', {
-        'title': s.askTitle,
-        'detail': s.askDetail(request.from),
-        'count': s.files(request.count),
-        'size': s.size(request.bytes),
-        'save': s.save,
-        'decline': s.decline,
-      }) ??
-      false;
+  Future<bool> ask(Incoming request, Strings s) async {
+    final files = request.files;
+    return await _channel.invokeMethod<bool>('ask', {
+          'title': s.askTitle,
+          'meta': s.batchMeta(request.count, request.bytes, perDevice: false),
+          'fromTitle': s.fromHeading,
+          'from': request.from,
+          'filesTitle': s.filesHeading,
+          'files': [
+            for (final file in files.take(_listed))
+              {
+                'name': file.name,
+                'size': s.size(file.bytes),
+                'kind': fileKind(file.name).name,
+              },
+          ],
+          'more': files.length > _listed
+              ? s.moreFiles(files.length - _listed)
+              : '',
+          'saveToTitle': s.saveToHeading,
+          'folder': home.isEmpty
+              ? request.folder
+              : shortFolder(request.folder, home, windows: false),
+          'save': s.save,
+          'decline': s.decline,
+        }) ??
+        false;
+  }
 
   @override
   Future<TextAction> showText({

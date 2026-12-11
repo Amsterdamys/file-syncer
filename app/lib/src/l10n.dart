@@ -301,6 +301,10 @@ abstract class Strings {
       ? '${filesOf(count, bytes)} ${this.perDevice}'
       : filesOf(count, bytes);
 
+  /// Under the files a question lists by name, how many more come with
+  /// them: "and 2 more".
+  String moreFiles(int count);
+
   /// The page where a text is written, and the pages that ask where the
   /// files come from on an iPhone or iPad.
   String get composeTo;
@@ -548,7 +552,6 @@ abstract class Strings {
   /// The headings of the pop-ups for a text and for a question.
   String get receivedTextTitle;
   String get askTitle;
-  String askDetail(String from);
 
   // The headings of the settings.
   String get thisPhone;
@@ -793,6 +796,8 @@ class _En extends Strings {
   String get filesHeading => 'Files';
   @override
   String get perDevice => 'per device';
+  @override
+  String moreFiles(int count) => 'and $count more';
   @override
   String get composeTo => 'To';
   @override
@@ -1109,9 +1114,6 @@ class _En extends Strings {
   @override
   String get askTitle => 'Save incoming files?';
   @override
-  String askDetail(String from) =>
-      '$from wants to send files to this ${windows ? 'PC' : 'Mac'}.';
-  @override
   String get thisPhone => 'This ${apple ?? 'phone'}';
   @override
   String get thisComputer => windows ? 'This PC' : 'This Mac';
@@ -1381,6 +1383,8 @@ class _Ru extends Strings {
   String get filesHeading => 'Файлы';
   @override
   String get perDevice => 'на устройство';
+  @override
+  String moreFiles(int count) => 'и ещё $count';
   @override
   String get composeTo => 'Кому';
   @override
@@ -1700,9 +1704,6 @@ class _Ru extends Strings {
   @override
   String get askTitle => 'Сохранить файлы?';
   @override
-  String askDetail(String from) =>
-      '$from хочет отправить файлы на этот ${windows ? 'компьютер' : 'Mac'}.';
-  @override
   String get thisPhone => 'Этот ${apple ?? 'телефон'}';
   @override
   String get thisComputer => windows ? 'Этот компьютер' : 'Этот Mac';
@@ -1975,6 +1976,8 @@ class _Sr extends Strings {
   String get filesHeading => 'Fajlovi';
   @override
   String get perDevice => 'po uređaju';
+  @override
+  String moreFiles(int count) => 'i još $count';
   @override
   String get composeTo => 'Za';
   @override
@@ -2292,9 +2295,6 @@ class _Sr extends Strings {
   String get receivedTextTitle => 'Primljen tekst';
   @override
   String get askTitle => 'Sačuvati primljene fajlove?';
-  @override
-  String askDetail(String from) =>
-      '$from želi da pošalje fajlove na ovaj ${windows ? 'računar' : 'Mac'}.';
   @override
   String get thisPhone => 'Ovaj ${apple ?? 'telefon'}';
   @override

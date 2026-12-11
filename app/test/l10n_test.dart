@@ -134,6 +134,16 @@ void main() {
     });
   });
 
+  test('the files a question does not list by name are counted under the '
+      'list', () {
+    expect(en.moreFiles(2), 'and 2 more');
+    expect(en.moreFiles(1), 'and 1 more');
+    expect(ru.moreFiles(2), 'и ещё 2');
+    expect(ru.moreFiles(21), 'и ещё 21');
+    expect(sr.moreFiles(2), 'i još 2');
+    expect(stringsOf(Lang.ru, windows: true).moreFiles(5), 'и ещё 5');
+  });
+
   group('sending to several devices', () {
     test('several names in a sentence, in each language', () {
       expect(en.names(['A']), 'A');
@@ -396,7 +406,6 @@ void main() {
       );
       expect(s.changeCodeHelpDesktop, endsWith('no longer see this PC.'));
       expect(s.codeCreatedTextDesktop, endsWith('under This PC.'));
-      expect(s.askDetail('Pixel 8'), 'Pixel 8 wants to send files to this PC.');
       expect(s.keepsRunning, 'Closing the window keeps the app running');
       expect(s.quit, 'Quit');
     });
@@ -954,6 +963,7 @@ Map<String, String> phrases(Strings s) => {
   'filesHeading': s.filesHeading,
   'perDevice': s.perDevice,
   'batchMeta': s.batchMeta(3, 50200000, perDevice: true),
+  'moreFiles': s.moreFiles(2),
   'composeTo': s.composeTo,
   'message': s.message,
   'chooseFiles': s.chooseFiles,
@@ -961,7 +971,6 @@ Map<String, String> phrases(Strings s) => {
   'send': s.send,
   'receivedTextTitle': s.receivedTextTitle,
   'askTitle': s.askTitle,
-  'askDetail': s.askDetail('X'),
   'thisPhone': s.thisPhone,
   'photosAndVideos': s.photosAndVideos,
   'fromFiles': s.fromFiles,
