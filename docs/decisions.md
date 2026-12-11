@@ -699,6 +699,21 @@ What the design protects against, stated plainly:
   just within the plan's limit, so building went on. When a phone sends,
   TLS is now close to being the slower part. Not measured: Windows, the
   Xiaomi, the iPad.
+- **Builder's call (2026-12-11, after a second security reading): one set
+  of digits is proved in three handshakes at most, over all its
+  typings.** The design's "three at most" for a stranger posing as an
+  adding device held for one typing only: each typing of the same digits
+  gave three more guesses, and a stranger answering under the id of the
+  user's adding device, found first, hid that device (the new device took
+  one device per id). The new device now takes a device as its id at its
+  address, counts per set of digits the handshakes in which it sent its
+  proof, for as long as digits work (five minutes), and refuses a fourth
+  at once: ask the adding device for new digits, that is, close **Add a
+  device** there and open it again (`JoinResult.newDigits`; its words
+  come with the screens). A typing in which no proof went out costs
+  nothing. The price: a device that answers at two addresses (a Mac on
+  Wi-Fi and on a cable) is tried at both, and wrong digits then count
+  twice there.
 
 ## Public downloads
 

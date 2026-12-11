@@ -126,13 +126,18 @@ void main() {
     PeerClient? client,
     Duration busyFor = kJoinStepTimeout,
     Future<void> Function()? afterAdded,
+    void Function()? searching,
+    DateTime Function()? now,
   }) {
     final search = Search(
       tag: () => app.tag,
       oldTag: () => app.oldTag,
       identity: () => app.identity,
       announced: ({required tag, oldTag}) => const Stream.empty(),
-      announcedJoining: () => Stream.fromIterable(announced),
+      announcedJoining: () {
+        searching?.call();
+        return Stream.fromIterable(announced);
+      },
       direct:
           direct ??
           DirectSearch(
@@ -150,6 +155,7 @@ void main() {
       busyEvery: const Duration(milliseconds: 20),
       busyFor: busyFor,
       afterAdded: afterAdded,
+      now: now ?? DateTime.now,
     );
   }
 
@@ -230,6 +236,157 @@ void main() {
 
     expect([for (final host in hosts) host.adding!.failures], [1, 1, 1, 0]);
     expect(hosts.last.adding!.state, JoinHostState.open);
+  });
+
+  test('a stranger that says it is the adding device does not hide it: the '
+      'same id at another address is tried too, and the device is '
+      'added', () async {
+    final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+    // A stranger with Add a device open in a circle of its own, announced
+    // under the Mac's id and name, and found first.
+    final stranger = await adding(
+      'dddddddddddddddd',
+      'Stranger',
+      key: otherKey,
+    );
+    final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+    final shadow = FoundDevice(
+      peer: mac.settings.me,
+      address: found(stranger).address,
+    );
+
+    expect(
+      await joinerOf(
+        phone,
+        announced: [shadow, found(mac)],
+      ).join(mac.adding!.digits),
+      JoinResult.added,
+    );
+
+    expect(phone.circle, testKey);
+    expect(mac.adding!.state, JoinHostState.added);
+    expect(stranger.adding!.failures, 1);
+  });
+
+  group('one set of digits allows three proofs', () {
+    test('digits proved in three handshakes are not tried a fourth time: '
+        'newDigits at once, and nothing is looked for or asked', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final counting = _CountingClient(access: () => phone.access);
+      var searches = 0;
+      final joiner = joinerOf(
+        phone,
+        announced: [found(mac)],
+        client: counting,
+        searching: () => searches++,
+      );
+      final typed = otherThan([mac.adding!.digits]);
+
+      for (var i = 0; i < 3; i++) {
+        expect(await joiner.join(typed), JoinResult.noMatch);
+      }
+      expect((counting.asked.length, searches), (3, 3));
+
+      expect(await joiner.join(spacedCode(typed)), JoinResult.newDigits);
+      expect((counting.asked.length, searches), (3, 3));
+    });
+
+    test('other digits are not held back: the adding device opened again '
+        'adds this one', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final joiner = joinerOf(phone, announced: [found(mac)]);
+      final typed = otherThan([mac.adding!.digits]);
+      for (var i = 0; i < 3; i++) {
+        await joiner.join(typed);
+      }
+      expect(await joiner.join(typed), JoinResult.newDigits);
+
+      // New digits: Add a device closed by the three tries, and opened again.
+      do {
+        await mac.openAdding();
+      } while (mac.adding!.digits == typed);
+      expect(await joiner.join(mac.adding!.digits), JoinResult.added);
+      expect(phone.circle, testKey);
+    });
+
+    test('the third proof ends a typing, whatever devices are left: the '
+        'proofs of one set of digits add up over the typings', () async {
+      final hosts = [
+        for (var i = 1; i <= 4; i++)
+          await adding('c0ffee000000000$i', 'Mac $i'),
+      ];
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final counting = _CountingClient(access: () => phone.access);
+      final announced = [found(hosts[0])];
+      final joiner = joinerOf(phone, announced: announced, client: counting);
+      final typed = otherThan([for (final host in hosts) host.adding!.digits]);
+
+      expect(await joiner.join(typed), JoinResult.noMatch);
+      announced
+        ..clear()
+        ..addAll([for (final host in hosts.skip(1)) found(host)]);
+      expect(await joiner.join(typed), JoinResult.noMatch);
+
+      expect([for (final host in hosts) host.adding!.failures], [1, 1, 1, 0]);
+      expect(counting.asked, hasLength(3));
+      expect(await joiner.join(typed), JoinResult.newDigits);
+    });
+
+    test('a typing that proved nothing spends nothing: nobody found, a '
+        'device that had closed, or one that could not be reached', () async {
+      final closed = await device(
+        'c0ffee0000000001',
+        'MacBook Pro',
+        key: testKey,
+      );
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final gone = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final away = FoundDevice(
+        peer: const Peer(id: 'c0ffee0000000003', name: 'Mac mini'),
+        address: Uri.parse('https://127.0.0.1:${gone.port}'),
+      );
+      await gone.close();
+
+      for (final (announced, result) in [
+        (<FoundDevice>[], JoinResult.nobodyAdding),
+        ([found(closed)], JoinResult.nobodyAdding),
+        ([away], JoinResult.failed),
+      ]) {
+        final joiner = joinerOf(phone, announced: announced);
+        for (var i = 0; i < 4; i++) {
+          expect(await joiner.join('418205'), result, reason: '$i');
+        }
+      }
+    });
+
+    test('the proofs count for as long as digits work: after that the '
+        'same digits are tried again', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final counting = _CountingClient(access: () => phone.access);
+      var clock = DateTime(2026, 12, 11, 12);
+      final joiner = joinerOf(
+        phone,
+        announced: [found(mac)],
+        client: counting,
+        now: () => clock,
+      );
+      final typed = otherThan([mac.adding!.digits]);
+      for (var i = 0; i < 3; i++) {
+        await joiner.join(typed);
+      }
+
+      clock = clock.add(kJoinOpenFor - const Duration(seconds: 1));
+      expect(await joiner.join(typed), JoinResult.newDigits);
+      expect(counting.asked, hasLength(3));
+
+      clock = clock.add(const Duration(seconds: 1));
+      // Asked again; the Mac closed at its third wrong try.
+      expect(await joiner.join(typed), JoinResult.nobodyAdding);
+      expect(counting.asked, hasLength(4));
+    });
   });
 
   test('two devices of the same circle both adding: it joins once', () async {

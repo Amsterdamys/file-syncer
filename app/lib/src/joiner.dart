@@ -23,6 +23,12 @@ enum JoinResult {
   /// The devices that were found could not be reached, or did not answer
   /// as a device that adds does.
   failed,
+
+  /// These digits were proved in [kJoinTries] handshakes already and are
+  /// not tried again: nothing was asked. The adding device has to be asked
+  /// for new digits, by closing **Add a device** there and opening it
+  /// again.
+  newDigits,
 }
 
 /// How one adding device answered: [busy] when it was busy for longer than
@@ -35,10 +41,19 @@ enum _Outcome { added, noMatch, closed, busy, failed }
 /// the handshake with each until one hands its key over.
 ///
 /// For one typing of the digits it runs a handshake with [kJoinHostsToTry]
-/// devices at most, each with a handshake of its own: a stranger posing as
-/// a device that adds gets a guess at the digits from each. A device that
-/// is busy with another new device is asked again every second, for up to
-/// [kJoinStepTimeout]; that runs no handshake, and is not one of the three.
+/// devices at most, each with a handshake of its own. A device is its id
+/// at its address: a stranger that answers under the id of the user's
+/// adding device is one more device to try, and does not hide that one.
+/// A device that is busy with another new device is asked again every
+/// second, for up to [kJoinStepTimeout]; that runs no handshake, and is not
+/// one of the three.
+///
+/// A stranger posing as a device that adds gets a guess at the digits from
+/// every proof it is sent. So one set of digits is proved in [kJoinTries]
+/// handshakes at most, over all its typings, for as long as digits work
+/// ([kJoinOpenFor]); then it is refused at once ([JoinResult.newDigits]).
+/// A typing in which no proof went out spends nothing.
+///
 /// Nothing it sends or gets is logged: not the digits, a share, a proof, a
 /// session or the key.
 class Joiner {
@@ -50,6 +65,7 @@ class Joiner {
     this._busyEvery = const Duration(seconds: 1),
     this._busyFor = kJoinStepTimeout,
     this._afterAdded,
+    this._now = DateTime.now,
   });
 
   final AppController _app;
@@ -69,19 +85,37 @@ class Joiner {
   /// devices, so that they are there at once.
   final Future<void> Function()? _afterAdded;
 
+  final DateTime Function() _now;
+
+  /// When each set of digits typed lately was proved in a handshake: kept
+  /// only while it counts, for [kJoinOpenFor].
+  final _proved = <String, List<DateTime>>{};
+
+  /// How many more handshakes [digits] may be proved in now.
+  int _proofsLeft(String digits) {
+    final now = _now();
+    final proved = _proved[digits];
+    if (proved == null) return kJoinTries;
+    proved.removeWhere((at) => now.difference(at) >= kJoinOpenFor);
+    if (proved.isEmpty) _proved.remove(digits);
+    return kJoinTries - proved.length;
+  }
+
   /// Adds this device with [digits], as the user typed them. On success
   /// this device keeps the key it was handed ([AppController.takeKey]) and
   /// stops at once: another device that is adding is left as it was.
   ///
   /// What the network does never comes out of here: a device that cannot
   /// be reached, or does not answer as it should, is one that did not
-  /// work. Anything but six digits is [JoinResult.noMatch] at once.
+  /// work. Anything but six digits is [JoinResult.noMatch] at once, and
+  /// digits that were proved too often are [JoinResult.newDigits] at once.
   Future<JoinResult> join(String digits) async {
     final typed = cleanCode(digits);
     if (typed == null) return JoinResult.noMatch;
+    if (_proofsLeft(typed) <= 0) return JoinResult.newDigits;
     final me = _app.settings.me;
     final waiting = <FoundDevice>[];
-    final seen = <String>{};
+    final seen = <(String, Uri)>{};
     var looking = true;
     Completer<void>? wake;
 
@@ -93,8 +127,12 @@ class Joiner {
 
     final found = _search.joining().listen(
       (device) {
-        // Each device once, whatever way it was found; never this one.
-        if (device.peer.id == me.id || !seen.add(device.peer.id)) return;
+        // Each device once, whatever way it was found; never this one. The
+        // same id at another address is another device.
+        if (device.peer.id == me.id ||
+            !seen.add((device.peer.id, device.address))) {
+          return;
+        }
         waiting.add(device);
         poke();
       },
@@ -112,7 +150,7 @@ class Joiner {
     CircleKey? key;
     try {
       var tried = 0;
-      while (key == null && tried < kJoinHostsToTry) {
+      while (key == null && tried < kJoinHostsToTry && _proofsLeft(typed) > 0) {
         if (waiting.isEmpty) {
           if (!looking) break;
           await (wake = Completer<void>()).future;
@@ -167,15 +205,15 @@ class Joiner {
         }
         return (refused!, false, null);
       }
-      final (key, failed) = await _step(
-        () async => guest.open(
-          await _client.joinFinish(
-            host.address,
-            started.session,
-            guest.confirmFor(started),
-          ),
-        ),
-      );
+      final (key, failed) = await _step(() async {
+        final confirm = guest.confirmFor(started);
+        // From here on the host can check a guess at the digits against
+        // the proof: it counts, however the handshake ends.
+        (_proved[digits] ??= []).add(_now());
+        return guest.open(
+          await _client.joinFinish(host.address, started.session, confirm),
+        );
+      });
       return (failed ?? _Outcome.added, true, key);
     }
   }
