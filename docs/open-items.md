@@ -55,6 +55,19 @@ what the two showed is the owner's to say. The built file for the
 phones lies outside the repository; if it is gone, build it again the
 same way. The release must then be 1.6.0 with a build number above 6.
 
+**A second test build on 2026-12-11,** at the owner's word ("yes,
+install it on both phones and the Mac"), with the fix for a device
+listed twice and the six fixes of the review (below), still numbered
+1.5.9 (build 6). **The HONOR:** `adb install -r` over the first test
+build; the file on the phone is the new one (its SHA-256 compared with
+the built file), and the app ran again by itself. **The Mac:** the
+running app quit, the new one replaced it in `/Applications`, runs and
+listens on its port, its log without an error. Whether macOS asked again
+about the Documents folder is the owner's to say. **The Xiaomi** was not
+reachable over wireless debugging; it gets the same file when the owner
+switches that on. **The laptop** was off; its build waits. Nothing was
+sent with this build on a real device yet.
+
 **Seen in the Android emulator** (Android 15; a release build of the
 branch numbered 1.5.9, installed new, with the sample code; the other
 devices were two copies of the `receiver` package on the Mac, announced
