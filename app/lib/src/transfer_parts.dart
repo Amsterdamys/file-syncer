@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'computer.dart';
+import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
+import 'phone_shell.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -24,6 +27,21 @@ import 'transfer.dart';
 double _screenWidth(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   return Device.phoneOf(context) ? width : math.min(width, 1100);
+}
+
+/// [path], the folder files are saved to, as this device's user knows it:
+/// on an iPhone or iPad as the Files app shows it, on another phone as
+/// its file manager does, on a computer shortened by its [home] folder.
+String folderShown(
+  BuildContext context,
+  AppController app,
+  String path, {
+  String home = '',
+}) {
+  if (Device.phoneOf(context)) {
+    return app.apple != null ? app.strings.filesFolder : phoneFolderShown(path);
+  }
+  return home.isEmpty ? path : shortFolder(path, home, windows: app.windows);
 }
 
 /// The page that lists, sends or receives: a title with what it comes
@@ -111,6 +129,25 @@ class TransferScaffold extends StatelessWidget {
                     constraints: const BoxConstraints(minWidth: 130),
                     child: IntrinsicWidth(child: action),
                   ),
+              ],
+            )
+          else if (actions.length == 3)
+            // The first takes the width; the other two share the next row.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                actions[0],
+                const SizedBox(height: 9),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: actions[1]),
+                      const SizedBox(width: 9),
+                      Expanded(child: actions[2]),
+                    ],
+                  ),
+                ),
               ],
             )
           else
@@ -999,8 +1036,11 @@ class _FileStatus extends StatelessWidget {
     required this.mark,
     required this.s,
     required this.inline,
+    this.received = false,
   });
 
+  /// Whether the file comes in, and its words are those of receiving.
+  final bool received;
   final FileView file;
   final _Mark mark;
   final Strings s;
@@ -1012,11 +1052,11 @@ class _FileStatus extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width <= 350;
     final going = mark == _Mark.going;
     final (String label, Color color) = switch (mark) {
-      _Mark.sent => (s.fileSent, p.good),
+      _Mark.sent => (received ? s.fileSaved : s.fileSent, p.good),
       _Mark.going => (s.percent(file.through, file.bytes), p.accent),
       _Mark.queued => (s.fileQueued, p.muted),
-      _Mark.notSent => (s.fileNotSent, p.muted),
-      _Mark.failed => (s.fileFailed, p.danger),
+      _Mark.notSent => (received ? s.fileNotReceived : s.fileNotSent, p.muted),
+      _Mark.failed => (received ? s.fileNotReceived : s.fileFailed, p.danger),
     };
     final state = Text(
       label,
@@ -1112,6 +1152,59 @@ class _FileStatus extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The files of an arrival, each with where it stands: saved, under way
+/// with its own meter, queued, or, once the arrival [over], not received.
+/// With [inline] the smaller list that stands inside the sender's row.
+class ArrivalFileList extends StatelessWidget {
+  const ArrivalFileList({
+    super.key,
+    required this.files,
+    required this.over,
+    required this.s,
+    this.inline = false,
+  });
+
+  final List<FileView> files;
+  final bool over;
+  final Strings s;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    _Mark markOf(FileView file) => switch (file.stage) {
+      FileStage.done => _Mark.sent,
+      FileStage.going => _Mark.going,
+      FileStage.failed => _Mark.failed,
+      FileStage.waiting => over ? _Mark.notSent : _Mark.queued,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(inline ? 9 : 15),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(inline ? 8 : 14),
+        child: Column(
+          children: [
+            for (final (i, file) in files.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+              _FileStatus(
+                file: file,
+                mark: markOf(file),
+                s: s,
+                inline: inline,
+                received: true,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

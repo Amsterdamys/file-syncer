@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -73,7 +74,7 @@ void main() {
   const live = Transfer(done: 25, total: 100);
 
   test('nothing yet: no card', () {
-    expect(activityOf(app, send), isNull);
+    expect(activityOf(app, send, folderName: (path) => path), isNull);
   });
 
   test('a send under way: heading, to whom, who has it, a bar named after '
@@ -87,7 +88,7 @@ void main() {
         progress: live,
       ),
     ]);
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Sending files');
     expect(a.subtitle, 'To iPad · Delivered — MacBook Pro');
     expect(a.tone, ActivityTone.live);
@@ -103,7 +104,7 @@ void main() {
     send.activeView = view([
       row('iPad', DeviceStage.underWay, step: SendStage.asking),
     ]);
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Waiting for approval');
     expect(a.tone, ActivityTone.wait);
     expect(a.symbol, Symbol.clock);
@@ -121,23 +122,173 @@ void main() {
         progress: live,
       ),
     ]);
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Sending files');
     a.onStop!();
     expect(send.calls, contains('cancel'));
     expect(app.calls, isNot(contains('cancelReceiving')));
   });
 
-  test('receiving: the line, a download sign, Stop', () {
-    app.set(receiving: 'Receiving 2 files from Pixel 8');
-    final a = activityOf(app, send)!;
-    expect(a.title, 'Receiving 2 files from Pixel 8');
+  test('receiving: from whom, a bar, Stop receiving', () {
+    app
+      ..arriving = const Transfer(done: 25, total: 100)
+      ..set(receiving: 'Receiving 2 files from Pixel 8');
+    final a = activityOf(app, send, folderName: (path) => path)!;
+    expect(a.title, 'Receiving files');
+    expect(a.subtitle, 'From Pixel 8');
+    expect(a.barLabel, 'Pixel 8');
+    expect(a.fraction, 0.25);
     expect(a.symbol, Symbol.download);
     expect(a.tone, ActivityTone.live);
+    expect(a.stopLabel, 'Stop receiving');
     a.onStop!();
     expect(app.calls, contains('cancelReceiving'));
     a.onOpen!();
     expect(app.calls, contains('showArrival'));
+  });
+
+  test('a send and an arrival together: the card is the send\'s and its '
+      'Stop stops only the send; when the send ends, the card is the '
+      'arrival\'s and opens its page', () {
+    app.set(receiving: 'Receiving 2 files from Pixel 8');
+    send.activeView = view([
+      row(
+        'iPad',
+        DeviceStage.underWay,
+        step: SendStage.sending,
+        progress: live,
+      ),
+    ]);
+    var a = activityOf(app, send, folderName: (path) => path)!;
+    expect(a.title, 'Sending files');
+    a.onStop!();
+    expect(send.calls, contains('cancel'));
+    expect(app.calls, isNot(contains('cancelReceiving')));
+
+    send.activeView = null;
+    a = activityOf(app, send, folderName: (path) => path)!;
+    expect(a.title, 'Receiving files');
+    expect(a.subtitle, 'From Pixel 8');
+    expect(a.stopLabel, 'Stop receiving');
+    a.onStop!();
+    expect(app.calls, contains('cancelReceiving'));
+    a.onOpen!();
+    expect(app.calls, contains('showArrival'));
+  });
+
+  Arrival ended({
+    bool ok = true,
+    bool stopped = false,
+    int saved = 3,
+    DateTime? at,
+  }) => Arrival(
+    from: 'Pixel 8',
+    count: 3,
+    bytes: 3000,
+    over: true,
+    ok: ok,
+    stopped: stopped,
+    saved: saved,
+    ended: at ?? DateTime(2026, 11, 29, 14),
+    files: files,
+  );
+
+  test('the last arrival: Files saved, from whom, opens its page', () {
+    app.lastEnded = ended();
+    final a = activityOf(app, send, folderName: (path) => path)!;
+    expect(a.title, 'Files saved');
+    expect(a.subtitle, 'From Pixel 8');
+    expect(a.tone, ActivityTone.good);
+    // The design's summary draws a plain tick for any result that went well.
+    expect(a.symbol, Symbol.check);
+    expect(a.files!.count, 3);
+    expect(a.files!.files, files);
+    a.onOpen!();
+    expect(app.calls, contains('showLastArrival'));
+  });
+
+  test('an arrival that did not all come says how many, in the colour of '
+      'a problem, by how it ended', () {
+    for (final (arrival, title) in [
+      (ended(ok: false, saved: 1), 'Receiving interrupted'),
+      (ended(ok: false, stopped: true, saved: 1), 'Receiving stopped'),
+    ]) {
+      app.lastEnded = arrival;
+      final a = activityOf(app, send, folderName: (path) => path)!;
+      expect(a.title, title);
+      expect(a.subtitle, 'From Pixel 8 · 1 of 3 saved');
+      expect(a.tone, ActivityTone.bad);
+      expect(a.symbol, Symbol.alert);
+    }
+  });
+
+  test('a text receipt says Text copied, where it was saved, or Received '
+      'text, and opens nothing', () {
+    final at = DateTime(2026, 11, 29, 14);
+    for (final (receipt, title, symbol) in [
+      (
+        TextReceipt(from: 'Pixel 8', at: at, copied: true),
+        'Text copied',
+        Symbol.checkCircle,
+      ),
+      (
+        TextReceipt(from: 'Pixel 8', at: at, folder: '/a/Downloads'),
+        'Text saved to Downloads',
+        Symbol.checkCircle,
+      ),
+      (TextReceipt(from: 'Pixel 8', at: at), 'Received text', Symbol.text),
+    ]) {
+      app.receipt = receipt;
+      final a = activityOf(
+        app,
+        send,
+        folderName: (path) => path.split('/').last,
+      )!;
+      expect(a.title, title);
+      expect(a.subtitle, 'From Pixel 8');
+      expect(a.tone, ActivityTone.good);
+      expect(a.symbol, symbol);
+      expect(a.onOpen, isNull);
+      expect(a.files, isNull);
+    }
+  });
+
+  test('the newest of the last send, the last arrival and the last text '
+      'is shown', () {
+    send.latestView = view(
+      [row('iPad', DeviceStage.sent)],
+      phase: SendPhase.over,
+      ok: true,
+      ended: DateTime(2026, 11, 29, 13),
+    );
+    app.lastEnded = ended(at: DateTime(2026, 11, 29, 14));
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Files saved',
+    );
+    app.receipt = TextReceipt(
+      from: 'Pixel 8',
+      at: DateTime(2026, 11, 29, 15),
+      copied: true,
+    );
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Text copied',
+    );
+    app.receipt = TextReceipt(
+      from: 'Pixel 8',
+      at: DateTime(2026, 11, 29, 12),
+      copied: true,
+    );
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Files saved',
+    );
+    app.lastEnded = ended(at: DateTime(2026, 11, 29, 12, 30));
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Files sent',
+    );
   });
 
   Waiting waits({
@@ -160,7 +311,7 @@ void main() {
   test('waiting: the soonest end, who has it, how many sends, Stop all '
       'waiting sends', () {
     send.waits = waits();
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Waiting for a device');
     expect(
       a.subtitle,
@@ -176,7 +327,7 @@ void main() {
 
   test('every device busy: said so', () {
     send.waits = waits(busy: ['Windows laptop'], have: [], count: 1);
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Waiting for a busy device');
     expect(a.notes, isEmpty);
     expect(a.subtitle, 'Windows laptop · about 10 min left');
@@ -190,7 +341,10 @@ void main() {
       have: [],
       count: 1,
     );
-    expect(activityOf(app, send)!.title, 'Waiting for a device');
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Waiting for a device',
+    );
   });
 
   test('a result that was not found says what to check', () {
@@ -212,14 +366,16 @@ void main() {
       phase: SendPhase.over,
       ended: DateTime(2026, 11, 29, 14),
     );
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.notes, [en.notFound('iPad')]);
     expect(a.subtitle, 'iPad — ${en.briefNotFound}');
   });
 
   test('a VPN while waiting is said', () {
     send.waits = waits(vpn: true, count: 1);
-    expect(activityOf(app, send)!.notes, [en.vpnMayHide]);
+    expect(activityOf(app, send, folderName: (path) => path)!.notes, [
+      en.vpnMayHide,
+    ]);
   });
 
   test('a send that failed while others wait is said in red', () {
@@ -231,7 +387,7 @@ void main() {
       lastSentOk: false,
     );
     expect(
-      activityOf(app, send)!.alert,
+      activityOf(app, send, folderName: (path) => path)!.alert,
       'Sent 0 of 2. The connection was lost.',
     );
     // One that failed before the waiting began was on the screen then.
@@ -239,7 +395,7 @@ void main() {
       lastSent: ('Old', since.subtract(const Duration(minutes: 1))),
       lastSentOk: false,
     );
-    expect(activityOf(app, send)!.alert, isNull);
+    expect(activityOf(app, send, folderName: (path) => path)!.alert, isNull);
   });
 
   test('the last result: all went, and partly', () {
@@ -251,7 +407,7 @@ void main() {
       ended: ended,
     );
     send.latestShowable = true;
-    var a = activityOf(app, send)!;
+    var a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Files sent');
     expect(a.subtitle, 'To MacBook Pro and iPad');
     expect(a.tone, ActivityTone.good);
@@ -274,7 +430,7 @@ void main() {
       phase: SendPhase.over,
       ended: ended,
     );
-    a = activityOf(app, send)!;
+    a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, 'Partially delivered');
     expect(
       a.subtitle,
@@ -293,7 +449,7 @@ void main() {
       ok: true,
       ended: DateTime(2026, 11, 29, 14),
     );
-    expect(activityOf(app, send)!.onOpen, isNull);
+    expect(activityOf(app, send, folderName: (path) => path)!.onOpen, isNull);
   });
 
   test('a newer line without a send replaces an older result', () {
@@ -307,7 +463,7 @@ void main() {
       lastSent: (en.textTooLong, DateTime(2026, 11, 29, 14, 30)),
       lastSentOk: false,
     );
-    final a = activityOf(app, send)!;
+    final a = activityOf(app, send, folderName: (path) => path)!;
     expect(a.title, en.textTooLong);
     expect(a.tone, ActivityTone.bad);
     expect(a.symbol, Symbol.alert);
@@ -322,23 +478,10 @@ void main() {
       ended: at,
     );
     send.set(lastSent: ('Sent 1 to iPad.', at));
-    expect(activityOf(app, send)!.title, 'Files sent');
-  });
-
-  test('what arrived last is said as today, when it is the newest', () {
-    send.latestView = view(
-      [row('iPad', DeviceStage.sent)],
-      phase: SendPhase.over,
-      ok: true,
-      ended: DateTime(2026, 11, 29, 13),
+    expect(
+      activityOf(app, send, folderName: (path) => path)!.title,
+      'Files sent',
     );
-    app.set(
-      lastReceived: ('3 files from Pixel 8', DateTime(2026, 11, 29, 14, 5)),
-    );
-    final a = activityOf(app, send)!;
-    expect(a.title, 'Last received: 3 files from Pixel 8, today at 14:05.');
-    expect(a.tone, ActivityTone.good);
-    expect(a.symbol, Symbol.download);
   });
 
   Widget host(Widget child, {bool phone = true}) => Device(

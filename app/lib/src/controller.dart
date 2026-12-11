@@ -26,6 +26,8 @@ class Arrival {
     this.over = false,
     this.saved = 0,
     this.ok = false,
+    this.stopped = false,
+    this.ended,
   });
 
   /// The name of the device that sends.
@@ -39,6 +41,28 @@ class Arrival {
   final bool over;
   final int saved;
   final bool ok;
+
+  /// Whether it was ended by this device's own Stop, and when it ended.
+  final bool stopped;
+  final DateTime? ended;
+}
+
+/// What was done with the last text that arrived, for Activity.
+class TextReceipt {
+  const TextReceipt({
+    required this.from,
+    required this.at,
+    this.copied = false,
+    this.folder,
+  });
+
+  final String from;
+  final DateTime at;
+
+  /// It was copied; or [folder] is where it was saved as a file; or
+  /// neither: it was only closed.
+  final bool copied;
+  final String? folder;
 }
 
 /// One file of an arrival, while the arrival is shown.
@@ -76,6 +100,8 @@ class _Coming {
   bool over = false;
   int saved = 0;
   bool ok = false;
+  bool stopped = false;
+  DateTime? ended;
 
   /// Whether its popup is open.
   bool shown = true;
@@ -202,6 +228,10 @@ class AppController extends ChangeNotifier {
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
   (String Function(Strings s), DateTime)? _last;
 
+  Arrival? _lastArrival;
+  bool _lastOpen = false;
+  TextReceipt? _textReceipt;
+
   Settings get settings => _settings;
 
   /// The texts of the language the interface is shown in: the one chosen
@@ -250,23 +280,33 @@ class AppController extends ChangeNotifier {
   /// closed, or over with every file saved.
   Arrival? get arrival {
     final coming = _coming;
-    if (coming == null || !coming.shown) return null;
-    return Arrival(
-      from: coming.offer.from.name,
-      count: coming.offer.count,
-      bytes: coming.offer.bytes,
-      files: [for (final row in coming.rows.values) row.view],
-      over: coming.over,
-      saved: coming.saved,
-      ok: coming.ok,
-    );
+    if (coming == null || !coming.shown) return _lastOpen ? _lastArrival : null;
+    return _viewOf(coming);
   }
+
+  Arrival _viewOf(_Coming coming) => Arrival(
+    from: coming.offer.from.name,
+    count: coming.offer.count,
+    bytes: coming.offer.bytes,
+    files: [for (final row in coming.rows.values) row.view],
+    over: coming.over,
+    saved: coming.saved,
+    ok: coming.ok,
+    stopped: coming.stopped,
+    ended: coming.ended,
+  );
 
   /// Closes the popup of the arrival. The files go on arriving without
   /// it; one that is over is gone for good.
   void closeArrival() {
     final coming = _coming;
-    if (coming == null || !coming.shown) return;
+    if (coming == null || !coming.shown) {
+      if (_lastOpen) {
+        _lastOpen = false;
+        _changed();
+      }
+      return;
+    }
     coming.shown = false;
     if (coming.over) _dropArrival();
     _changed();
@@ -281,8 +321,37 @@ class AppController extends ChangeNotifier {
     final coming = _coming;
     if (coming == null || coming.shown) return;
     coming.shown = true;
+    _lastOpen = false;
     _changed();
   }
+
+  // What the receiving pages and Activity know besides the arrival that
+  // is shown: the files that come in now, the last arrival that ended and
+  // what was done with the last text.
+
+  /// The arrival whose files come in now, its page shown or not.
+  Arrival? get incoming {
+    final coming = _coming;
+    return coming == null || coming.over ? null : _viewOf(coming);
+  }
+
+  /// The last arrival that ended; kept until the next one ends.
+  Arrival? get lastArrival => _lastArrival;
+
+  /// Whether [showLastArrival] would open anything.
+  bool get canShowLastArrival => lastArrival != null && arrival == null;
+
+  /// Opens the page of [lastArrival] again, until [closeArrival]; a new
+  /// arrival takes its place.
+  void showLastArrival() {
+    if (!canShowLastArrival) return;
+    _lastOpen = true;
+    _changed();
+  }
+
+  /// What was done with the last text that was shown, once its page or
+  /// box was answered; `null` before any.
+  TextReceipt? get textReceipt => _textReceipt;
 
   /// The arrival is over with [saved] files in the folder. A file that
   /// was still on its way did not come. A popup that was put away is
@@ -299,10 +368,12 @@ class AppController extends ChangeNotifier {
     }
     coming
       ..over = true
+      ..ended = now()
       ..saved = saved
       ..ok =
           saved == coming.offer.count &&
           coming.rows.values.every((r) => r.stage == FileStage.done);
+    _lastArrival = _viewOf(coming);
     if (!coming.shown) {
       // Closed while it arrived: its end is the status line's.
       _dropArrival();
@@ -331,13 +402,20 @@ class AppController extends ChangeNotifier {
     final offer = _offered;
     if (offer == null || offer.id != id) return null;
     _dropArrival();
+    _lastOpen = false;
     return _coming = _Coming(offer);
   }
 
   /// Stops the files that are arriving. The file that is on its way in is
   /// dropped; the files that arrived whole stay and are said as after any
   /// arrival. Nothing when none is arriving.
-  void cancelReceiving() => _receiver?.cancel();
+  void cancelReceiving() {
+    final coming = _coming;
+    if (coming != null && !coming.over && _receiving != null) {
+      coming.stopped = true;
+    }
+    _receiver?.cancel();
+  }
 
   /// What arrived last ("3 files from Xiaomi 11T Pro") and when.
   (String, DateTime)? get lastReceived => switch (_last) {
@@ -662,6 +740,7 @@ class AppController extends ChangeNotifier {
         case TextAction.copy:
           try {
             await shell.copyText(received.text);
+            _receipt(received, copied: true);
             return;
           } catch (e) {
             log('copy text: $e');
@@ -669,9 +748,20 @@ class AppController extends ChangeNotifier {
         case TextAction.save:
           return _saveText(received);
         case TextAction.close:
+          _receipt(received);
           return;
       }
     }
+  }
+
+  void _receipt(TextReceived received, {bool copied = false, String? folder}) {
+    _textReceipt = TextReceipt(
+      from: received.from.name,
+      at: now(),
+      copied: copied,
+      folder: folder,
+    );
+    _changed();
   }
 
   /// Writes a received text into the folder, under the name it was sent
@@ -700,6 +790,7 @@ class AppController extends ChangeNotifier {
       _folderBad = false;
       _changed();
     }
+    _receipt(received, folder: folder.path);
     if (_settings.showOnReceive) {
       unawaited(shell.showInFinder(folder.path, [name]));
     }

@@ -116,6 +116,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
       app: app,
       send: send,
       updater: widget.updater,
+      home: widget.home,
       child: _window(context),
     ),
   );

@@ -437,6 +437,39 @@ class FakeApp extends AppController {
   @override
   void showArrival() => calls.add('showArrival');
 
+  /// The arrival whose files come in now, when a test says so; with a
+  /// receiving line and none set, a sample one.
+  Arrival? incomingNow;
+
+  @override
+  Arrival? get incoming => receivingLine == null
+      ? null
+      : (incomingNow ??
+            const Arrival(
+              from: 'Pixel 8',
+              count: 2,
+              bytes: 3000000,
+              files: [],
+            ));
+
+  /// The last arrival that ended, when a test says so.
+  Arrival? lastEnded;
+
+  @override
+  Arrival? get lastArrival => lastEnded;
+
+  @override
+  bool get canShowLastArrival => lastEnded != null && coming == null;
+
+  @override
+  void showLastArrival() => calls.add('showLastArrival');
+
+  /// What was done with the last text, when a test says so.
+  TextReceipt? receipt;
+
+  @override
+  TextReceipt? get textReceipt => receipt;
+
   /// Shows [arrival] in the popup, or takes the popup away, and tells the
   /// screen.
   void show(Arrival? arrival) {

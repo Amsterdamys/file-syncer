@@ -237,9 +237,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(window.calls, ['show']);
     expect(find.text('Save incoming files?'), findsOneWidget);
-    expect(find.text('From Pixel 8'), findsOneWidget);
+    expect(find.text('Pixel 8'), findsOneWidget);
     expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
-    expect(tester.getRect(find.byType(Panel)).bottom, lessThan(600));
+    // A page that fills the window, with its buttons at the foot.
+    expect(find.text('Decline').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await answer, isTrue);

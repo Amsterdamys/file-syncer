@@ -555,8 +555,8 @@ void main() {
       final saved = shell.ask(_three, en);
       await tester.pumpAndSettle();
       expect(find.text('Save incoming files?'), findsOneWidget);
-      expect(find.text('FROM MACBOOK PRO'), findsOneWidget);
-      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('MacBook Pro'), findsOneWidget);
+      expect(find.text('3 files · 4.2 MB'), findsOneWidget);
       expect(find.text('Files app › File Syncer'), findsOneWidget);
       expect(find.textContaining('Containers'), findsNothing);
       await tester.tap(find.text('Save'));
@@ -601,7 +601,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Buy milk'), findsOneWidget);
-        expect(find.text('FROM PIXEL 8'), findsOneWidget);
+        expect(find.text('From Pixel 8'), findsOneWidget);
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
         expect(await clicked, action);

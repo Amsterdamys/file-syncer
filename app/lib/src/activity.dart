@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
+import 'arrival_page.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -85,7 +86,11 @@ class ActivityView {
 ///
 /// A problem of the device (`app.problem`) is not part of it: it stands
 /// above the card and never hides a transfer.
-ActivityView? activityOf(AppController app, SendController send) {
+ActivityView? activityOf(
+  AppController app,
+  SendController send, {
+  required String Function(String path) folderName,
+}) {
   final s = app.strings;
   String names(Iterable<DeviceView> rows) =>
       s.names([for (final row in rows) row.name]);
@@ -121,14 +126,15 @@ ActivityView? activityOf(AppController app, SendController send) {
     );
   }
 
-  final receiving = app.receiving;
-  if (receiving != null) {
+  final incoming = app.incoming;
+  if (incoming != null) {
     return ActivityView(
-      title: receiving,
+      title: s.receivingFiles,
+      subtitle: s.fromDevice(incoming.from),
       tone: ActivityTone.live,
       symbol: Symbol.download,
       fraction: app.receivingProgress?.fraction,
-      barLabel: receiving,
+      barLabel: incoming.from,
       stopLabel: app.canCancelReceiving ? s.stopReceiving : null,
       onStop: app.canCancelReceiving ? app.cancelReceiving : null,
       onOpen: app.canShowArrival ? app.showArrival : null,
@@ -167,15 +173,17 @@ ActivityView? activityOf(AppController app, SendController send) {
   final never = DateTime.fromMillisecondsSinceEpoch(0);
   final latest = send.latest;
   final line = send.lastSent;
-  final received = app.lastReceived;
+  final arrived = app.lastArrival;
+  final receipt = app.textReceipt;
   final latestAt = latest == null ? null : (latest.ended ?? never);
   // A line with a send behind it is that send's, and is said by it.
   final lineAt = line != null && (latestAt == null || line.$2.isAfter(latestAt))
       ? line.$2
       : null;
-  final receivedAt = received?.$2;
+  final arrivedAt = arrived == null ? null : (arrived.ended ?? never);
+  final receiptAt = receipt?.at;
   DateTime? newest;
-  for (final at in [latestAt, lineAt, receivedAt]) {
+  for (final at in [latestAt, lineAt, arrivedAt, receiptAt]) {
     if (at != null && (newest == null || at.isAfter(newest))) newest = at;
   }
   if (newest == null) return null;
@@ -213,10 +221,34 @@ ActivityView? activityOf(AppController app, SendController send) {
       symbol: ok ? Symbol.check : Symbol.alert,
     );
   }
+  if (arrivedAt == newest && arrived != null) {
+    final ok = arrived.ok;
+    return ActivityView(
+      title: arrivalHeading(arrived, s),
+      subtitle:
+          '${s.fromDevice(arrived.from)}'
+          '${ok ? '' : ' · ${s.savedCount(arrived.saved, arrived.count)}'}',
+      tone: ok ? ActivityTone.good : ActivityTone.bad,
+      symbol: ok ? Symbol.check : Symbol.alert,
+      onOpen: app.canShowLastArrival ? app.showLastArrival : null,
+      files: ActivityFiles(
+        count: arrived.count,
+        bytes: arrived.bytes,
+        files: arrived.files,
+      ),
+    );
+  }
+  final folder = receipt!.folder;
+  final saved = folder != null;
   return ActivityView(
-    title: s.readyLast(received!.$1, s.when(received.$2, app.now())),
+    title: saved
+        ? s.textSavedTo(folderName(folder))
+        : receipt.copied
+        ? s.textCopied
+        : s.receivedTextTitle,
+    subtitle: s.fromDevice(receipt.from),
     tone: ActivityTone.good,
-    symbol: Symbol.download,
+    symbol: saved || receipt.copied ? Symbol.checkCircle : Symbol.text,
   );
 }
 
@@ -541,7 +573,11 @@ class StatusArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = app.strings;
-    final view = activityOf(app, send);
+    final view = activityOf(
+      app,
+      send,
+      folderName: (path) => folderShown(context, app, path),
+    );
     final problem = app.problem;
     final idle = send.targets.isEmpty;
     return Column(
@@ -601,17 +637,25 @@ class ActivityPane extends StatelessWidget {
     required this.app,
     required this.send,
     required this.wide,
+    required this.home,
   });
 
   final AppController app;
   final SendController send;
   final bool wide;
 
+  /// The user's home folder, to write the receiving folder short.
+  final String home;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = app.strings;
-    final view = activityOf(app, send);
+    final view = activityOf(
+      app,
+      send,
+      folderName: (path) => folderShown(context, app, path, home: home),
+    );
     final problem = app.problem;
     final hint = app.hint;
     final heading = Text(

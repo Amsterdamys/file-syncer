@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'arrival_page.dart';
 import 'controller.dart';
-import 'design.dart';
-import 'l10n.dart';
-import 'parts.dart';
 import 'send_controller.dart';
 import 'send_page.dart';
 import 'sheets.dart';
-import 'symbols.dart';
-import 'transfer.dart';
+import 'transfer_parts.dart';
 import 'update_parts.dart';
 import 'updater.dart';
 
@@ -74,298 +71,10 @@ class _SteadyState extends State<Steady> {
   Widget build(BuildContext context) => widget.builder(context, _late);
 }
 
-/// One file of a send or of an arrival: its name, and where it stands.
-///
-/// Not started, it shows its size; going, a bar and how much of it is
-/// through, with the time left once that can be told; through, a tick;
-/// lost, that it was, in the colour of a problem. [arriving] chooses the words of the receiving side, and [over]
-/// says that the transfer has ended: a file that never went then says so.
-class FileRow extends StatelessWidget {
-  const FileRow({
-    super.key,
-    required this.file,
-    required this.s,
-    this.arriving = false,
-    this.over = false,
-  });
-
-  final FileView file;
-  final Strings s;
-  final bool arriving;
-  final bool over;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final small = TextStyle(
-      fontSize: phone ? 13 : 12,
-      height: 1.3,
-      color: p.muted,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    final progress = file.progress;
-    final going = file.stage == FileStage.going;
-    final Widget? end = switch (file.stage) {
-      // A sign alone is not read out: it says in a word what it means.
-      FileStage.done => Semantics(
-        container: true,
-        label: arriving ? s.fileSaved : s.fileSent,
-        child: SymbolIcon(Symbol.check, size: phone ? 19 : 16, color: p.good),
-      ),
-      FileStage.failed => Text(
-        arriving ? s.fileNotReceived : s.fileFailed,
-        textAlign: TextAlign.end,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: small.copyWith(color: p.danger),
-      ),
-      FileStage.going => null,
-      FileStage.waiting => Text(
-        over
-            ? (arriving ? s.fileNotReceived : s.fileNotSent)
-            : s.size(file.bytes),
-        textAlign: TextAlign.end,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: small,
-      ),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          LayoutBuilder(
-            builder: (context, box) => Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    file.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: phone ? 15 : 13,
-                      height: 1.3,
-                      color: p.ink,
-                    ),
-                  ),
-                ),
-                // With large text or a long word the end of the row
-                // takes two lines, and leaves the name its share.
-                if (end != null) ...[
-                  const SizedBox(width: 10),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
-                    child: end,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (going) ...[
-            const SizedBox(height: 6),
-            TransferBar(
-              fraction: file.bytes > 0 ? file.through / file.bytes : 0,
-              color: p.accent,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              s.fileProgress(
-                done: file.through,
-                total: file.bytes,
-                left: progress?.left,
-              ),
-              style: small,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The files of a send or of an arrival, one [FileRow] each, with a line
-/// between them. A long list scrolls by itself, inside the height it is
-/// given here, so that what stands under it stays in reach.
-class FileRows extends StatelessWidget {
-  const FileRows({
-    super.key,
-    required this.files,
-    required this.s,
-    this.arriving = false,
-    this.over = false,
-  });
-
-  final List<FileView> files;
-  final Strings s;
-
-  final bool arriving;
-  final bool over;
-
-  /// Up to this many rows are laid out at once; more are built as they
-  /// are scrolled to.
-  static const _few = 6;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final room = phone ? MediaQuery.sizeOf(context).height * 0.36 : 230.0;
-    final list = ListView.separated(
-      shrinkWrap: files.length <= _few,
-      padding: EdgeInsets.zero,
-      itemCount: files.length,
-      separatorBuilder: (_, _) =>
-          Divider(height: 1, thickness: 1, color: p.line),
-      itemBuilder: (_, i) =>
-          FileRow(file: files[i], s: s, arriving: arriving, over: over),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.symmetric(horizontal: BorderSide(color: p.line)),
-      ),
-      child: files.length <= _few
-          ? ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: room),
-              child: list,
-            )
-          : SizedBox(
-              height: room,
-              child: Scrollbar(child: list),
-            ),
-    );
-  }
-}
-
-/// What a popup says above its files: the [line], in the colour of a
-/// problem when it is one, and what stands under it.
-class PopupLine extends StatelessWidget {
-  const PopupLine({
-    super.key,
-    required this.line,
-    this.detail,
-    this.problem = false,
-  });
-
-  final String line;
-  final String? detail;
-  final bool problem;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            line,
-            style: TextStyle(
-              fontSize: phone ? 15 : 13,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-              color: problem ? p.danger : p.ink,
-            ),
-          ),
-        ),
-        if (detail case final detail?)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              detail,
-              style: TextStyle(
-                fontSize: phone ? 13 : 12,
-                height: 1.4,
-                color: p.muted,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// The popup of an arrival, drawn from [AppController.arrival]: who sends,
-/// how many files and how big, and how each file stands, with Close and
-/// Stop; once it is over, how many were saved.
-///
-/// Leaving it (Close, Android's back button) is
-/// [AppController.closeArrival]: the files go on arriving without it. The
-/// popup itself goes when the controller has none to show.
-class ArrivalPopup extends StatelessWidget {
-  const ArrivalPopup({super.key, required this.app});
-
-  final AppController app;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
-    builder: (context, _) {
-      final arrival = app.arrival;
-      // Gone a moment before the popup is taken away.
-      if (arrival == null) return const SizedBox.shrink();
-      final s = app.strings;
-      final phone = Device.phoneOf(context);
-      final over = arrival.over;
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) app.closeArrival();
-        },
-        // It opens by itself, over whatever was being tapped.
-        child: Steady(
-          mark: true,
-          builder: (context, late) => Panel(
-            title: s.filesOf(arrival.count, arrival.bytes),
-            kicker: s.fromDevice(arrival.from),
-            symbol: Symbol.download,
-            actions: [
-              AppButton(
-                label: s.close,
-                kind: AppButtonKind.primary,
-                onPressed: late(app.closeArrival),
-              ),
-              if (!over && app.canCancelReceiving)
-                AppButton(
-                  label: s.stopReceiving,
-                  onPressed: late(app.cancelReceiving),
-                ),
-            ],
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PopupLine(
-                  line: over
-                      ? s.savedOf(arrival.saved, arrival.count)
-                      : app.receiving ?? '',
-                  problem: over && !arrival.ok,
-                ),
-                SizedBox(height: phone ? 12 : 10),
-                FileRows(
-                  files: arrival.files,
-                  s: s,
-                  arriving: true,
-                  over: over,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
 /// Puts the popups on the screen, over whatever [child] (the app's home)
 /// and the pages above it show, and takes them away again: the popup of a
 /// send for as long as [SendController.shown] has something to show, the
-/// popup of an arrival for as long as [AppController.arrival] has, and
+/// page of an arrival for as long as [AppController.arrival] has, and
 /// the popup of an update for as long as [Updater.shown] has. The one
 /// that came last lies on top.
 ///
@@ -377,6 +86,7 @@ class PopupHost extends StatefulWidget {
     required this.app,
     required this.send,
     this.updater,
+    this.home = '',
     required this.child,
   });
 
@@ -386,6 +96,9 @@ class PopupHost extends StatefulWidget {
   /// Looks for newer versions; `null` on a device that has no updates
   /// from inside the app (an iPhone, an iPad).
   final Updater? updater;
+
+  /// The user's home folder on a computer, to write folders short.
+  final String home;
   final Widget child;
 
   @override
@@ -454,10 +167,13 @@ class _PopupHostState extends State<PopupHost> {
       navigator,
       _arriving,
       wanted: widget.app.arrival != null,
-      open: () => panelRoute<void>(
+      open: () => pageRoute<void>(
         context,
-        dismissible: false,
-        builder: (_) => ArrivalPopup(app: widget.app),
+        builder: (context) => ArrivalPage(
+          app: widget.app,
+          folderName: (path) =>
+              folderShown(context, widget.app, path, home: widget.home),
+        ),
       ),
     );
     final updater = widget.updater;

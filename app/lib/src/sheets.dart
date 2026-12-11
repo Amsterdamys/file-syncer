@@ -271,56 +271,75 @@ class Panel extends StatelessWidget {
           side: BorderSide(color: p.line),
         ),
         clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
+        // What is above the buttons scrolls; the buttons stay in sight.
+        child: Padding(
           padding: const EdgeInsets.all(19),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  if (symbol case final symbol?) ...[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Color.alphaBlend(
-                          p.accent.withValues(alpha: 0.08),
-                          p.surface,
-                        ),
-                        borderRadius: BorderRadius.circular(9),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          if (symbol case final symbol?) ...[
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Color.alphaBlend(
+                                  p.accent.withValues(alpha: 0.08),
+                                  p.surface,
+                                ),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: SymbolIcon(
+                                symbol,
+                                size: 21,
+                                color: p.accent,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                title,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.7,
+                                  height: 1.15,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: SymbolIcon(symbol, size: 21, color: p.accent),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.7,
-                          height: 1.15,
-                          color: p.ink,
+                      // Right under the title, as the design draws it: the
+                      // line's own height is the gap.
+                      if (under != null)
+                        Text(
+                          under,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.55,
+                            color: p.muted,
+                          ),
                         ),
-                      ),
-                    ),
+                      const SizedBox(height: 15),
+                      child,
+                    ],
                   ),
-                ],
-              ),
-              // Right under the title, as the design draws it: the line's
-              // own height is the gap.
-              if (under != null)
-                Text(
-                  under,
-                  style: TextStyle(fontSize: 13, height: 1.55, color: p.muted),
                 ),
-              const SizedBox(height: 15),
-              child,
+              ),
               const SizedBox(height: 19),
               Row(
                 children: [

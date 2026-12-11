@@ -11,6 +11,7 @@ import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
 import 'package:screensync/src/recipients.dart';
+import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -1220,7 +1221,7 @@ void main() {
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
       expect(card(tester).fraction, 0.25);
-      await tester.tap(find.text('Stop'));
+      await tester.tap(find.text('Stop receiving'));
       expect(app.calls, contains('cancelReceiving'));
       expect(send.calls, isNot(contains('cancel')));
     });
@@ -1259,17 +1260,23 @@ void main() {
       await pump(tester);
       app.set(receiving: 'Receiving file 2 of 5…');
       await tester.pump();
-      expect(find.text('Receiving file 2 of 5…'), findsOneWidget);
+      expect(find.text('Receiving files'), findsOneWidget);
       expect(card(tester).tone, ActivityTone.live);
 
-      app.set(
-        lastReceived: ('3 files from Pixel 8', DateTime(2026, 11, 29, 14, 9)),
-      );
+      app
+        ..lastEnded = Arrival(
+          from: 'Pixel 8',
+          count: 3,
+          bytes: 3000,
+          files: const [],
+          over: true,
+          ok: true,
+          saved: 3,
+          ended: DateTime(2026, 11, 29, 14, 9),
+        )
+        ..set();
       await tester.pump();
-      expect(
-        find.text('Last received: 3 files from Pixel 8, today at 14:09.'),
-        findsOneWidget,
-      );
+      expect(find.text('Files saved'), findsOneWidget);
       expect(card(tester).tone, ActivityTone.good);
 
       send.set(running: true);

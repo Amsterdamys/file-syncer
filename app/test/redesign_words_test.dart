@@ -46,7 +46,6 @@ void main() {
     expect(en.send, 'Send');
     expect(en.toTarget('MacBook Pro'), 'To MacBook Pro');
     expect(en.fromDevice('MacBook Pro'), 'From MacBook Pro');
-    expect(en.total(en.size(2400000)), '2.4 MB total');
     expect(en.askTitle, 'Save incoming files?');
     expect(en.askDetail('Pixel 8'), 'Pixel 8 wants to send files to this Mac.');
     expect(en.receivedTextTitle, 'Received text');
@@ -88,7 +87,6 @@ void main() {
     expect(ru.sendFiles, 'Отправить файл');
     expect(ru.sendTextButton, 'Отправить текст');
     expect(ru.toTarget('MacBook Pro'), 'На MacBook Pro');
-    expect(ru.total(ru.size(2400000)), 'Всего 2,4 МБ');
     expect(ru.askTitle, 'Сохранить файлы?');
     expect(ru.receiveInBackground, 'Принимать, когда приложение закрыто');
     expect(ru.codeSetupTitle, 'Соедините устройства');
@@ -112,7 +110,6 @@ void main() {
     expect(sr.chooseDeviceFirst, 'Izaberite uređaj za slanje.');
     expect(sr.sendTo, 'Pošalji na');
     expect(sr.sendFiles, 'Pošalji fajl');
-    expect(sr.total(sr.size(2400000)), 'Ukupno 2,4 MB');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');
     expect(sr.codeSetupTitle, 'Povežite svoje uređaje');
   });

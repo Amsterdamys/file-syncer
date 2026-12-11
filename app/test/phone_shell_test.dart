@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/shell.dart';
 
 const three = Incoming(
@@ -401,13 +402,12 @@ void main() {
       final answer = shell.ask(three, en);
       await tester.pumpAndSettle();
       expect(find.text('Save incoming files?'), findsOneWidget);
-      expect(find.text('FROM MAC'), findsOneWidget);
-      expect(find.text('3 files'), findsOneWidget);
-      expect(find.text('4.2 MB total'), findsOneWidget);
+      expect(find.text('Mac'), findsOneWidget);
+      expect(find.text('3 files · 4.2 MB'), findsOneWidget);
       expect(find.text('Download/File Syncer'), findsOneWidget);
       expect(find.text('Decline'), findsOneWidget);
-      // A sheet at the bottom, as every pop-up on the phone.
-      expect(tester.getRect(find.byType(Panel)).bottom, 600);
+      // A page of its own, with its buttons at the foot.
+      expect(find.byType(TransferScaffold), findsOneWidget);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -428,7 +428,7 @@ void main() {
       final clicked = shell.showText(from: 'Mac', text: 'zdravo', s: sr);
       await tester.pumpAndSettle();
       expect(find.text('Primljen tekst'), findsOneWidget);
-      expect(find.text('SA UREĐAJA MAC'), findsOneWidget);
+      expect(find.text('Sa uređaja Mac'), findsOneWidget);
       expect(find.text('Sačuvaj kao fajl'), findsOneWidget);
       expect(find.text('Zatvori'), findsOneWidget);
       await tester.tap(find.text('Kopiraj'));
@@ -467,7 +467,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Decline'), findsOneWidget);
       // Nor by pulling it down, nor with Back.
-      await tester.drag(find.text('1 file'), const Offset(0, 500));
+      await tester.drag(
+        find.text('Save incoming files?'),
+        const Offset(0, 500),
+      );
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -491,7 +494,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Received text'), findsOneWidget);
-        expect(find.text('FROM MAC'), findsOneWidget);
+        expect(find.text('From Mac'), findsOneWidget);
         expect(find.text('Buy milk\nand eggs'), findsOneWidget);
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
@@ -509,12 +512,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // The text scrolls in its own box, so the buttons stay in reach.
-      final panel = tester.getRect(find.byType(Panel));
-      expect(panel.top, greaterThanOrEqualTo(0));
-      expect(panel.bottom, 600);
-      await tester.ensureVisible(find.text('Закрыть'));
-      await tester.pumpAndSettle();
+      // The page scrolls, so the buttons at its foot stay in reach.
+      expect(find.text('Закрыть').hitTestable(), findsOneWidget);
       expect(find.text('Копировать').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Закрыть'));
       await tester.pumpAndSettle();

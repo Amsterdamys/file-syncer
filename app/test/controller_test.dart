@@ -1007,6 +1007,112 @@ void main() {
       expect(c.canShowArrival, isFalse);
     });
 
+    test(
+      'an arrival stopped here says so, one that was not does not',
+      () async {
+        final (c, phone) = await started();
+        final id =
+            (await phone.offer(
+                  2,
+                  3000,
+                  files: {'a.bin': 1000, 'b.bin': 2000},
+                ))['id']
+                as String;
+        await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+        await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+        await eventually(() => c.arrival?.files[1].through == 500);
+        expect(c.arrival!.stopped, isFalse);
+        expect(c.arrival!.ended, isNull);
+        c.cancelReceiving();
+        await eventually(() => c.arrival?.over ?? false);
+        expect(c.arrival!.stopped, isTrue);
+        expect(c.arrival!.ended, clock);
+        c.closeArrival();
+        expect(c.lastArrival!.stopped, isTrue);
+
+        // The sender giving up is not stopping here.
+        final other =
+            (await phone.offer(2, 2, files: {'c.bin': 1, 'd.bin': 1}))['id']
+                as String;
+        await phone.put('c.bin', [1], other, file: 0);
+        await phone.done(other);
+        await eventually(() => c.arrival?.over ?? false);
+        expect(c.arrival!.stopped, isFalse);
+      },
+    );
+
+    test(
+      'the last arrival stays after its page closed and opens again',
+      () async {
+        final (c, phone) = await started();
+        expect(c.lastArrival, isNull);
+        expect(c.canShowLastArrival, isFalse);
+        final id =
+            (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+                as String;
+        await phone.put('a.bin', [1], id, file: 0);
+        await phone.put('b.bin', [2], id, file: 1);
+        await phone.done(id);
+        await eventually(() => c.arrival?.over ?? false);
+        c.closeArrival();
+        expect(c.arrival, isNull);
+        final last = c.lastArrival!;
+        expect(
+          (last.saved, last.count, last.ok, last.over),
+          (2, 2, true, true),
+        );
+        expect(last.ended, clock);
+        expect(last.from, 'Phone');
+        expect(c.canShowLastArrival, isTrue);
+
+        var told = 0;
+        c.addListener(() => told++);
+        c.showLastArrival();
+        expect(told, 1);
+        expect(c.arrival!.over, isTrue);
+        expect(c.arrival!.saved, 2);
+        expect(c.canShowLastArrival, isFalse);
+        c.closeArrival();
+        expect(c.arrival, isNull);
+        expect(c.lastArrival!.saved, 2, reason: 'kept until the next ends');
+        expect(c.canShowLastArrival, isTrue);
+
+        // Opened again, a new arrival takes its place, and ends it.
+        c.showLastArrival();
+        final next =
+            (await phone.offer(1, 2000, files: {'c.bin': 2000}))['id']
+                as String;
+        await half(phone, 'c.bin', next, 2000, [1], file: 0);
+        await eventually(() => c.arrival?.count == 1);
+        expect(c.arrival!.over, isFalse);
+        expect(c.lastArrival!.count, 2, reason: 'not replaced before it ends');
+        c.cancelReceiving();
+        await eventually(() => c.arrival?.over ?? false);
+        expect(c.lastArrival!.count, 1);
+        c.closeArrival();
+        expect(c.arrival, isNull);
+      },
+    );
+
+    test('incoming is there while files come in, page shown or not', () async {
+      final (c, phone) = await started();
+      expect(c.incoming, isNull);
+      final id = (await phone.offer(1, 2000))['id'] as String;
+      await half(phone, 'a.bin', id, 2000, List.filled(500, 2));
+      await eventually(() => c.arrival != null);
+      expect(c.incoming!.from, 'Phone');
+      expect(c.incoming!.over, isFalse);
+      c.closeArrival();
+      expect(c.arrival, isNull);
+      expect(c.incoming, isNotNull);
+      expect(c.canShowArrival, isTrue);
+      c.showArrival();
+      expect(c.incoming, isNotNull);
+      c.cancelReceiving();
+      await eventually(() => c.arrival?.over ?? false);
+      expect(c.incoming, isNull, reason: 'what is over is not coming in');
+    });
+
     test('the screen is told when it opens, changes and closes', () async {
       final (c, phone) = await started();
       var told = 0;
@@ -1208,6 +1314,56 @@ void main() {
       expect(inFolder(), isEmpty);
       expect(shell.copied, isEmpty);
       expect(shell.notifications, isEmpty);
+    });
+
+    test('a copied text leaves a receipt, a failed copy does not', () async {
+      final (c, _) = await withText('first');
+      expect(c.textReceipt, isNull);
+      shell.copyError = StateError('the clipboard said no');
+      shell.clickText(TextAction.copy);
+      await eventually(() => shell.shownTexts.length == 2);
+      expect(c.textReceipt, isNull);
+      shell.clickText(TextAction.copy);
+      await eventually(() => c.textReceipt != null);
+      final receipt = c.textReceipt!;
+      expect(
+        (receipt.from, receipt.copied, receipt.folder),
+        ('Phone', true, null),
+      );
+      expect(receipt.at, clock);
+    });
+
+    test('a saved text leaves a receipt with its folder', () async {
+      final (c, _) = await withText('hello');
+      shell.clickText(TextAction.save);
+      await eventually(() => c.textReceipt != null);
+      final receipt = c.textReceipt!;
+      expect(
+        (receipt.from, receipt.copied, receipt.folder),
+        ('Phone', false, folder.path),
+      );
+    });
+
+    test('a text that could not be saved leaves no receipt', () async {
+      File('${tmp.path}/blocker').writeAsStringSync('x');
+      final (c, _) = await withText(
+        'hello',
+        saved: Settings(folder: '${tmp.path}/blocker/sub'),
+      );
+      shell.clickText(TextAction.save);
+      await eventually(() => c.problem != null);
+      expect(c.textReceipt, isNull);
+    });
+
+    test('a closed text leaves a receipt with only its sender', () async {
+      final (c, _) = await withText('hello');
+      shell.clickText(TextAction.close);
+      await eventually(() => c.textReceipt != null);
+      final receipt = c.textReceipt!;
+      expect(
+        (receipt.from, receipt.copied, receipt.folder),
+        ('Phone', false, null),
+      );
     });
 
     test('a second text waits until the first one\'s window is '

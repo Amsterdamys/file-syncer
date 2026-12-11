@@ -237,6 +237,26 @@ abstract class Strings {
   /// Ends the arrival a popup shows.
   String get stopReceiving;
 
+  /// The receiving pages: what an arrival is called while and after it
+  /// comes in, the headings over its sender and its folder.
+  String get receivingFiles;
+  String get filesSaved;
+  String get receivingStopped;
+  String get receivingInterrupted;
+  String get fromHeading;
+  String get saveToHeading;
+  String get savingNow;
+
+  /// Under the buttons of an arrival that ended before all was saved.
+  String get receivedKept;
+
+  /// What Activity says of the last text: copied, or saved into [folder].
+  String get textCopied;
+  String textSavedTo(String folder);
+
+  /// How many of an arrival's files are in the folder.
+  String savedCount(int saved, int count);
+
   /// Activity, while sends wait: the link that gives all of them up, how
   /// many wait, who already has what they carry, and what a screen reader
   /// is told a card opens.
@@ -299,8 +319,6 @@ abstract class Strings {
   String get chooseFiles;
   String get preparingTitle;
 
-  /// How an arrival ended: how many of its files are in the folder.
-  String savedOf(int saved, int count);
   String sendingOf(int index, int total);
   String get sendingText;
   String get textTooLong;
@@ -543,9 +561,6 @@ abstract class Strings {
   String get askTitle;
   String askDetail(String from);
 
-  /// "2.4 MB total"; [size] is already written out.
-  String total(String size);
-
   // The headings of the settings.
   String get thisPhone;
 
@@ -748,7 +763,29 @@ class _En extends Strings {
   @override
   String get stopSending => 'Stop sending';
   @override
-  String get stopReceiving => 'Stop';
+  String get stopReceiving => 'Stop receiving';
+  @override
+  String get receivingFiles => 'Receiving files';
+  @override
+  String get filesSaved => 'Files saved';
+  @override
+  String get receivingStopped => 'Receiving stopped';
+  @override
+  String get receivingInterrupted => 'Receiving interrupted';
+  @override
+  String get fromHeading => 'From';
+  @override
+  String get saveToHeading => 'Save to';
+  @override
+  String get savingNow => 'Saving';
+  @override
+  String get receivedKept => 'Completed files stay in your receiving folder.';
+  @override
+  String get textCopied => 'Text copied';
+  @override
+  String textSavedTo(String folder) => 'Text saved to $folder';
+  @override
+  String savedCount(int saved, int count) => '$saved of $count saved';
   @override
   String get stopAllWaiting => 'Stop all waiting sends';
   @override
@@ -792,8 +829,6 @@ class _En extends Strings {
   String get chooseFiles => 'Choose files';
   @override
   String get preparingTitle => 'Preparing files';
-  @override
-  String savedOf(int saved, int count) => 'Saved $saved of $count.';
   @override
   String sendingOf(int index, int total) => 'Sending $index of $total…';
   @override
@@ -1105,8 +1140,6 @@ class _En extends Strings {
   String askDetail(String from) =>
       '$from wants to send files to this ${windows ? 'PC' : 'Mac'}.';
   @override
-  String total(String size) => '$size total';
-  @override
   String get thisPhone => 'This ${apple ?? 'phone'}';
   @override
   String get thisComputer => windows ? 'This PC' : 'This Mac';
@@ -1336,7 +1369,29 @@ class _Ru extends Strings {
   @override
   String get stopSending => 'Остановить отправку';
   @override
-  String get stopReceiving => 'Остановить';
+  String get stopReceiving => 'Остановить получение';
+  @override
+  String get receivingFiles => 'Получение файлов';
+  @override
+  String get filesSaved => 'Файлы сохранены';
+  @override
+  String get receivingStopped => 'Получение остановлено';
+  @override
+  String get receivingInterrupted => 'Получение прервано';
+  @override
+  String get fromHeading => 'Отправитель';
+  @override
+  String get saveToHeading => 'Папка сохранения';
+  @override
+  String get savingNow => 'Сохранение';
+  @override
+  String get receivedKept => 'Полученные файлы остаются в папке сохранения.';
+  @override
+  String get textCopied => 'Текст скопирован';
+  @override
+  String textSavedTo(String folder) => 'Текст сохранён в $folder';
+  @override
+  String savedCount(int saved, int count) => 'Сохранено $saved из $count';
   @override
   String get stopAllWaiting => 'Отменить все ожидающие отправки';
   @override
@@ -1380,8 +1435,6 @@ class _Ru extends Strings {
   String get chooseFiles => 'Выберите файлы';
   @override
   String get preparingTitle => 'Подготовка файлов';
-  @override
-  String savedOf(int saved, int count) => 'Сохранено: $saved из $count.';
   @override
   String sendingOf(int index, int total) => 'Отправка: $index из $total…';
   @override
@@ -1696,8 +1749,6 @@ class _Ru extends Strings {
   String askDetail(String from) =>
       '$from хочет отправить файлы на этот ${windows ? 'компьютер' : 'Mac'}.';
   @override
-  String total(String size) => 'Всего $size';
-  @override
   String get thisPhone => 'Этот ${apple ?? 'телефон'}';
   @override
   String get thisComputer => windows ? 'Этот компьютер' : 'Этот Mac';
@@ -1930,7 +1981,29 @@ class _Sr extends Strings {
   @override
   String get stopSending => 'Zaustavi slanje';
   @override
-  String get stopReceiving => 'Zaustavi';
+  String get stopReceiving => 'Zaustavi prijem';
+  @override
+  String get receivingFiles => 'Prijem fajlova';
+  @override
+  String get filesSaved => 'Fajlovi su sačuvani';
+  @override
+  String get receivingStopped => 'Prijem je zaustavljen';
+  @override
+  String get receivingInterrupted => 'Prijem je prekinut';
+  @override
+  String get fromHeading => 'Šalje';
+  @override
+  String get saveToHeading => 'Sačuvaj u';
+  @override
+  String get savingNow => 'Čuvanje';
+  @override
+  String get receivedKept => 'Završeni fajlovi ostaju u prijemnoj fascikli.';
+  @override
+  String get textCopied => 'Tekst je kopiran';
+  @override
+  String textSavedTo(String folder) => 'Tekst je sačuvan u $folder';
+  @override
+  String savedCount(int saved, int count) => 'Sačuvano $saved od $count';
   @override
   String get stopAllWaiting => 'Zaustavi sva slanja na čekanju';
   @override
@@ -1974,8 +2047,6 @@ class _Sr extends Strings {
   String get chooseFiles => 'Izaberite fajlove';
   @override
   String get preparingTitle => 'Priprema fajlova';
-  @override
-  String savedOf(int saved, int count) => 'Sačuvano: $saved od $count.';
   @override
   String sendingOf(int index, int total) => 'Slanje: $index od $total…';
   @override
@@ -2288,8 +2359,6 @@ class _Sr extends Strings {
   @override
   String askDetail(String from) =>
       '$from želi da pošalje fajlove na ovaj ${windows ? 'računar' : 'Mac'}.';
-  @override
-  String total(String size) => 'Ukupno $size';
   @override
   String get thisPhone => 'Ovaj ${apple ?? 'telefon'}';
   @override

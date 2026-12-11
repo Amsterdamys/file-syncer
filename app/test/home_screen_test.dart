@@ -10,7 +10,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_settings.dart';
-import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
@@ -468,7 +468,7 @@ void main() {
     await pump(tester);
     app.set(receiving: 'Receiving file 1 of 2…');
     await tester.pump();
-    await tester.tap(find.text('Receiving file 1 of 2…'));
+    await tester.tap(find.text('Receiving files'));
     expect(app.calls, contains('showArrival'));
     expect(send.calls.where((call) => call == 'showCurrent'), isEmpty);
   });
@@ -486,10 +486,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPopup), findsOneWidget);
+    expect(find.byType(ArrivalPage), findsOneWidget);
     app.show(null);
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPopup), findsNothing);
+    expect(find.byType(ArrivalPage), findsNothing);
   });
 
   testWidgets('a problem does not hide the arrival: its card still opens the '
@@ -500,7 +500,7 @@ void main() {
       receiving: 'Receiving file 1 of 2…',
     );
     await tester.pump();
-    await tester.tap(find.text('Receiving file 1 of 2…'));
+    await tester.tap(find.text('Receiving files'));
     expect(app.calls, contains('showArrival'));
   });
 
@@ -854,7 +854,7 @@ void main() {
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
       expect(card(tester).fraction, 0.25);
-      await tester.tap(find.text('Stop'));
+      await tester.tap(find.text('Stop receiving'));
       expect(app.calls, contains('cancelReceiving'));
       expect(send.calls, isNot(contains('cancel')));
     });
@@ -882,7 +882,7 @@ void main() {
       app.arriving = const Transfer(done: 1000000000, total: 4000000000);
       app.set(receiving: app.strings.receiving(1, 2));
       await tester.pump();
-      expect(find.text('Остановить'), findsOneWidget);
+      expect(find.text('Остановить получение'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -970,7 +970,7 @@ void main() {
       );
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
-      expect(find.text('Receiving file 1 of 2…'), findsOneWidget);
+      expect(find.text('Receiving files'), findsOneWidget);
       expect(find.text(line), findsNothing);
 
       app.set(

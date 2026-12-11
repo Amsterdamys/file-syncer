@@ -680,9 +680,9 @@ void main() {
       expect(en.stopSending, 'Stop sending');
       expect(ru.stopSending, 'Остановить отправку');
       expect(sr.stopSending, 'Zaustavi slanje');
-      expect(en.stopReceiving, 'Stop');
-      expect(ru.stopReceiving, 'Остановить');
-      expect(sr.stopReceiving, 'Zaustavi');
+      expect(en.stopReceiving, 'Stop receiving');
+      expect(ru.stopReceiving, 'Остановить получение');
+      expect(sr.stopReceiving, 'Zaustavi prijem');
       expect(en.leaveOut('photo.jpg'), 'Don’t send photo.jpg');
       expect(ru.leaveOut('photo.jpg'), 'Не отправлять photo.jpg');
       expect(sr.leaveOut('photo.jpg'), 'Ne šalji photo.jpg');
@@ -758,11 +758,27 @@ void main() {
       expect(sr.afterTransfer, 'Počinje kad se završi prenos koji je u toku.');
     });
 
-    test('how an arrival ended', () {
-      expect(en.savedOf(3, 3), 'Saved 3 of 3.');
-      expect(en.savedOf(1, 3), 'Saved 1 of 3.');
-      expect(ru.savedOf(1, 3), 'Сохранено: 1 из 3.');
-      expect(sr.savedOf(1, 3), 'Sačuvano: 1 od 3.');
+    test('what an arrival and a text say of themselves', () {
+      expect(en.receivingFiles, 'Receiving files');
+      expect(en.filesSaved, 'Files saved');
+      expect(en.receivingStopped, 'Receiving stopped');
+      expect(en.receivingInterrupted, 'Receiving interrupted');
+      expect(en.fromHeading, 'From');
+      expect(en.saveToHeading, 'Save to');
+      expect(en.savingNow, 'Saving');
+      expect(en.receivedKept, 'Completed files stay in your receiving folder.');
+      expect(en.textCopied, 'Text copied');
+      expect(en.textSavedTo('Downloads'), 'Text saved to Downloads');
+      expect(en.savedCount(3, 3), '3 of 3 saved');
+      expect(en.savedCount(1, 3), '1 of 3 saved');
+      expect(ru.receivingFiles, 'Получение файлов');
+      expect(ru.filesSaved, 'Файлы сохранены');
+      expect(ru.textSavedTo('Загрузки'), 'Текст сохранён в Загрузки');
+      expect(ru.savedCount(1, 3), 'Сохранено 1 из 3');
+      expect(sr.receivingFiles, 'Prijem fajlova');
+      expect(sr.filesSaved, 'Fajlovi su sačuvani');
+      expect(sr.textSavedTo('Preuzimanja'), 'Tekst je sačuvan u Preuzimanja');
+      expect(sr.savedCount(1, 3), 'Sačuvano 1 od 3');
     });
   });
 
@@ -871,7 +887,17 @@ Map<String, String> phrases(Strings s) => {
   'fileFailed': s.fileFailed,
   'fileNotReceived': s.fileNotReceived,
   'afterTransfer': s.afterTransfer,
-  'savedOf': s.savedOf(1, 3),
+  'receivingFiles': s.receivingFiles,
+  'filesSaved': s.filesSaved,
+  'receivingStopped': s.receivingStopped,
+  'receivingInterrupted': s.receivingInterrupted,
+  'fromHeading': s.fromHeading,
+  'saveToHeading': s.saveToHeading,
+  'savingNow': s.savingNow,
+  'receivedKept': s.receivedKept,
+  'textCopied': s.textCopied,
+  'textSavedTo': s.textSavedTo('X'),
+  'savedCount': s.savedCount(1, 3),
   'yourCode': s.yourCode,
   'codeNote': s.codeNote,
   'enterCode': s.enterCode,
@@ -959,7 +985,6 @@ Map<String, String> phrases(Strings s) => {
   'receivedTextTitle': s.receivedTextTitle,
   'askTitle': s.askTitle,
   'askDetail': s.askDetail('X'),
-  'total': s.total('S'),
   'thisPhone': s.thisPhone,
   'photosAndVideos': s.photosAndVideos,
   'fromFiles': s.fromFiles,

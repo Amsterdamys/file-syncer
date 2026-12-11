@@ -868,7 +868,7 @@ void main() {
       expect(waiting.since, clock);
       expect(waiting.busy, isEmpty);
       expect(waiting.vpn, isFalse);
-      final card = activityOf(app, send)!;
+      final card = activityOf(app, send, folderName: (path) => path)!;
       expect(card.title, 'Waiting for a device');
       expect(card.subtitle, 'Mac · about 10 min left');
       expect(send.lastSent, isNull);
@@ -967,7 +967,9 @@ void main() {
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.vpn, isTrue);
-      expect(activityOf(app, send)!.notes, [en.vpnMayHide]);
+      expect(activityOf(app, send, folderName: (path) => path)!.notes, [
+        en.vpnMayHide,
+      ]);
       clock = clock.add(wait);
       await sending;
       expect(send.lastSent!.$1, startsWith('Mac wasn’t found. A VPN is on'));
@@ -980,7 +982,10 @@ void main() {
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.busy, ['Mac']);
-      expect(activityOf(app, send)!.title, 'Waiting for a busy device');
+      expect(
+        activityOf(app, send, folderName: (path) => path)!.title,
+        'Waiting for a busy device',
+      );
       peer.busy.clear();
       await sending;
       expect(send.lastSent!.$1, 'Sent 1 to Mac.');
@@ -1009,7 +1014,9 @@ void main() {
       await eventually(() => send.waiting!.count == 3);
       expect(send.waiting!.targets, ['Mac']);
       expect(send.waiting!.left, wait);
-      expect(activityOf(app, send)!.notes, ['3 sends waiting']);
+      expect(activityOf(app, send, folderName: (path) => path)!.notes, [
+        '3 sends waiting',
+      ]);
       expect(send.running, isFalse);
 
       final lines = linesOf(send);
@@ -1068,7 +1075,7 @@ void main() {
       await eventually(() => send.waiting?.count == 2);
       expect(send.waiting!.targets, ['Mac', 'PC']);
       expect(
-        activityOf(app, send)!.subtitle,
+        activityOf(app, send, folderName: (path) => path)!.subtitle,
         startsWith('Mac and PC · about '),
       );
       peer.away.clear();
@@ -1333,7 +1340,10 @@ void main() {
       await eventually(() => held == 1);
       clock = clock.add(wait + const Duration(minutes: 1));
       expect(send.waiting!.left, Duration.zero);
-      expect(activityOf(app, send)!.subtitle, 'Mac · less than a minute left');
+      expect(
+        activityOf(app, send, folderName: (path) => path)!.subtitle,
+        'Mac · less than a minute left',
+      );
 
       finding.remove('mac1');
       search.complete(null);
@@ -1356,9 +1366,12 @@ void main() {
       expect(send.waiting!.busy, ['Mac']);
       // One answers busy and one does not answer: what the user can do
       // something about comes first.
-      expect(activityOf(app, send)!.title, 'Waiting for a device');
       expect(
-        activityOf(app, send)!.subtitle,
+        activityOf(app, send, folderName: (path) => path)!.title,
+        'Waiting for a device',
+      );
+      expect(
+        activityOf(app, send, folderName: (path) => path)!.subtitle,
         startsWith('Mac and PC · about '),
       );
 
@@ -1415,13 +1428,16 @@ void main() {
         final send = await withMacAway();
         final first = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
-        expect(activityOf(app, send)!.alert, isNull);
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.alert,
+          isNull,
+        );
 
         await send.choose(device('pc1', 'PC', pc));
         peer.outcomes.add(UploadOutcome.networkError);
         clock = clock.add(const Duration(seconds: 30));
         await send.sendFiles([named('b.pdf'), named('c.pdf')]);
-        final state = activityOf(app, send)!;
+        final state = activityOf(app, send, folderName: (path) => path)!;
         expect(state.title, 'Waiting for a device');
         expect(state.subtitle, startsWith('Mac · '));
         expect(state.tone, ActivityTone.wait);
@@ -1429,8 +1445,14 @@ void main() {
 
         peer.away.clear();
         await first;
-        expect(activityOf(app, send)!.title, 'Files sent');
-        expect(activityOf(app, send)!.alert, isNull);
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.title,
+          'Files sent',
+        );
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.alert,
+          isNull,
+        );
       });
 
       test('a text that is too long', () async {
@@ -1438,7 +1460,7 @@ void main() {
         final first = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
         await send.sendText('a' * (kMaxTextBytes + 1));
-        final state = activityOf(app, send)!;
+        final state = activityOf(app, send, folderName: (path) => path)!;
         expect(state.title, 'Waiting for a device');
         expect(state.subtitle, startsWith('Mac · '));
         expect(state.alert, startsWith('Text is too long'));
@@ -1459,7 +1481,7 @@ void main() {
 
         clock = clock.add(const Duration(minutes: 5));
         await first;
-        final state = activityOf(app, send)!;
+        final state = activityOf(app, send, folderName: (path) => path)!;
         expect(state.title, 'Waiting for a device');
         expect(state.subtitle, 'PC · about 5 min left');
         expect(state.alert, startsWith('Mac wasn’t found.'));
@@ -1477,7 +1499,10 @@ void main() {
         peer.away.add('mac1');
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => send.waiting != null);
-        expect(activityOf(app, send)!.alert, isNull);
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.alert,
+          isNull,
+        );
         send.cancelWaiting();
         await sending;
       });
@@ -1489,7 +1514,10 @@ void main() {
         await send.choose(device('pc1', 'PC', pc));
         await send.sendFiles([named('b.pdf')]);
         expect(send.lastSent!.$1, 'Sent 1 to PC.');
-        expect(activityOf(app, send)!.alert, isNull);
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.alert,
+          isNull,
+        );
         send.cancelWaiting();
         await first;
       });
@@ -1507,8 +1535,11 @@ void main() {
       expect(send.active!.kind, OfferKind.text);
       // The waiting files send could be opened, but it is not this card's.
       expect(send.canShowCurrent, isTrue);
-      expect(activityOf(app, send)!.title, 'Sending text');
-      expect(activityOf(app, send)!.onOpen, isNull);
+      expect(
+        activityOf(app, send, folderName: (path) => path)!.title,
+        'Sending text',
+      );
+      expect(activityOf(app, send, folderName: (path) => path)!.onOpen, isNull);
       peer.hold!.complete();
       await text;
 
@@ -1518,7 +1549,7 @@ void main() {
       await eventually(() => peer.signal != null);
       expect(send.active!.kind, OfferKind.files);
       send.closeShown();
-      final open = activityOf(app, send)!.onOpen;
+      final open = activityOf(app, send, folderName: (path) => path)!.onOpen;
       expect(open, isNotNull);
       open!();
       expect(send.shown!.id, send.active!.id);
@@ -2767,7 +2798,7 @@ void main() {
         expect(waiting.targets, ['Mac']);
         expect(waiting.have, ['PC', 'Tablet']);
         expect(
-          activityOf(app, send)!.subtitle,
+          activityOf(app, send, folderName: (path) => path)!.subtitle,
           'Mac · about 10 min left · Delivered — PC and Tablet',
         );
         expect(send.lastSent, isNull);
@@ -2837,7 +2868,7 @@ void main() {
         expect(waiting.count, 1);
         expect(waiting.have, ['PC']);
         expect(
-          activityOf(app, send)!.subtitle,
+          activityOf(app, send, folderName: (path) => path)!.subtitle,
           'Mac and Tablet · about 10 min left · Delivered — PC',
         );
         send.cancelWaiting();
@@ -2941,10 +2972,13 @@ void main() {
         expect(waiting.targets, ['Tablet', 'Mac']);
         expect(waiting.have, ['PC']);
         expect(
-          activityOf(app, send)!.subtitle,
+          activityOf(app, send, folderName: (path) => path)!.subtitle,
           startsWith('Tablet and Mac · about '),
         );
-        expect(activityOf(app, send)!.subtitle, endsWith('Delivered — PC'));
+        expect(
+          activityOf(app, send, folderName: (path) => path)!.subtitle,
+          endsWith('Delivered — PC'),
+        );
         send.cancelWaiting();
         await Future.wait([first, second]);
       });
