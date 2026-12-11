@@ -591,9 +591,6 @@ abstract class Strings {
 
   /// The section of settings about language and the like.
   String get preferences;
-
-  /// Under the switch for the automatic check.
-  String get updateEvery;
   String get checkingForUpdate;
   String get upToDate;
   String get cantCheckUpdate;
@@ -1171,8 +1168,6 @@ class _En extends Strings {
   String get updateToLatest => 'Check for updates';
   @override
   String get preferences => 'Preferences';
-  @override
-  String get updateEvery => 'The app checks for a new version every two hours.';
   @override
   String get checkingForUpdate => 'Checking…';
   @override
@@ -1763,8 +1758,6 @@ class _Ru extends Strings {
   String get updateToLatest => 'Проверить обновления';
   @override
   String get preferences => 'Параметры';
-  @override
-  String get updateEvery => 'Приложение проверяет обновления каждые два часа.';
   @override
   String get checkingForUpdate => 'Проверка…';
   @override
@@ -2357,8 +2350,6 @@ class _Sr extends Strings {
   String get updateToLatest => 'Proveri ažuriranja';
   @override
   String get preferences => 'Opcije';
-  @override
-  String get updateEvery => 'Aplikacija traži novu verziju na svaka dva sata.';
   @override
   String get checkingForUpdate => 'Provera…';
   @override

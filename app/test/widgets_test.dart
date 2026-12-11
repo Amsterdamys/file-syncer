@@ -328,9 +328,8 @@ void main() {
         expect(await result, 'My phone');
       });
 
-      testWidgets('the name box on a computer keeps the old name on Cancel', (
-        tester,
-      ) async {
+      testWidgets('leaving it (the arrow on a phone, Cancel on a computer) '
+          'keeps the old name', (tester) async {
         await open(tester);
         await tester.enterText(find.byType(TextField), 'My phone');
         await tester.pump();

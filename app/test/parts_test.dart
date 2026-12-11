@@ -102,9 +102,9 @@ void main() {
       expect(find.byType(BrandMark), findsNothing);
       final arrow = tester.getRect(find.byTooltip('Back'));
       expect(arrow.size, const Size(44, 44));
-      // The arrow's box starts 10 before the page's own edge, as the
-      // design's `.aux-nav>button` does.
-      expect(arrow.left, -10);
+      // The whole of its box stands inside the bar, so a tap anywhere in it
+      // goes back.
+      expect(arrow.left, 0);
       expect(
         tester.getSize(find.byType(Masthead)).height,
         greaterThanOrEqualTo(58),
@@ -151,16 +151,46 @@ void main() {
       expect(tester.getTopLeft(find.text('Settings')).dx, 23);
     });
 
-    testWidgets('at 320 the title is 28 and on a tablet the page is 670 wide '
-        'with 23 on each side', (tester) async {
+    testWidgets('at 320 the title is 28 and on a tablet the page is 720 wide '
+        '(kPageWidth) with 23 on each side', (tester) async {
       await pumpPage(tester, const Size(320, 568));
       expect(tester.widget<Text>(find.text('Settings')).style!.fontSize, 28);
       await pumpPage(tester, const Size(1024, 1366));
       expect(tester.widget<Text>(find.text('Settings')).style!.fontSize, 36);
       expect(
         tester.getTopLeft(find.text('Settings')).dx,
-        (1024 - 670) / 2 + 23,
+        (1024 - kPageWidth) / 2 + 23,
       );
+    });
+
+    testWidgets('the arrow answers across all of its 44 square, near its left '
+        'edge too', (tester) async {
+      var back = 0;
+      size(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        whole(
+          AuxPage(
+            title: 'Settings',
+            backLabel: 'Back',
+            onBack: () => back++,
+            body: const [],
+          ),
+        ),
+      );
+      final arrow = tester.getRect(find.byTooltip('Back'));
+      expect(arrow.left, 13);
+      expect(arrow.width, 44);
+      var taps = 0;
+      for (final x in [
+        arrow.left + 1,
+        arrow.left + 5,
+        arrow.left + 9,
+        arrow.left + 22,
+        arrow.right - 1,
+      ]) {
+        await tester.tapAt(Offset(x, arrow.center.dy));
+        expect(back, ++taps, reason: 'a tap at x = $x');
+      }
     });
 
     testWidgets('a long body scrolls, the way back stays', (tester) async {

@@ -116,23 +116,19 @@ class Masthead extends StatelessWidget {
     );
   }
 
-  /// `.aux-nav`: 58 high at least, a 44 square arrow that starts 10 before
-  /// the edge, 12 of space, the name in 14, bold.
-  Widget _back(BuildContext context, Palette p) => Container(
-    constraints: const BoxConstraints(minHeight: 58),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: p.line)),
-    ),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 34,
-          height: 44,
-          child: OverflowBox(
-            minWidth: 44,
-            maxWidth: 44,
-            alignment: AlignmentDirectional.centerEnd,
-            child: IconButton(
+  /// `.aux-nav`: 58 high at least, a 44 square arrow, 12 of space, the name
+  /// in 14, bold, and a line under them. The arrow's whole box stands inside
+  /// the bar, so all of it answers a tap; the design's arrow starts 10 before
+  /// the line, so the line starts 10 in from the bar's edge.
+  Widget _back(BuildContext context, Palette p) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 57),
+        child: Row(
+          children: [
+            IconButton(
               tooltip: backLabel ?? '',
               onPressed: onBack,
               icon: SymbolIcon(Symbol.arrowLeft, size: 20, color: p.ink),
@@ -146,29 +142,33 @@ class Masthead extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            'File Syncer',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: p.ink,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'File Syncer',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: p.ink,
+                ),
+                textScaler: headingScaler(context),
+              ),
             ),
-            textScaler: headingScaler(context),
-          ),
+          ],
         ),
-      ],
-    ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 10),
+        child: Divider(height: 1, thickness: 1, color: p.line),
+      ),
+    ],
   );
 }
 
 /// A page of the phone's inner screens (settings, the name, the language,
 /// an update, a received text), as the design's `.aux`: the way back and
 /// the app's name on top, then the page's big [title] and the [body], which
-/// scrolls. On a tablet it is 670 wide, in the middle.
+/// scrolls. On a tablet it is [kPageWidth] wide, in the middle.
 class AuxPage extends StatelessWidget {
   const AuxPage({
     super.key,
@@ -192,12 +192,14 @@ class AuxPage extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 670),
+            constraints: const BoxConstraints(maxWidth: kPageWidth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 23),
+                  // The arrow's box starts 10 before the cards, the line
+                  // under the bar at their edge.
+                  padding: const EdgeInsets.fromLTRB(13, 0, 23, 0),
                   child: Masthead(backLabel: backLabel, onBack: onBack),
                 ),
                 Expanded(

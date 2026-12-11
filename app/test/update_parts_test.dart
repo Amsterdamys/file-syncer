@@ -9,9 +9,9 @@ import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/updater.dart';
-import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
@@ -251,15 +251,60 @@ void main() {
         }
       });
 
-      testWidgets('the arrow of the page is Not now', (tester) async {
-        if (!phone) return;
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pump();
-        expect(updater.calls, ['dismiss']);
-      });
+      // The page's arrow is only on a phone.
+      if (phone) {
+        testWidgets('the arrow of the page is Not now', (tester) async {
+          await pump(tester, phone: phone);
+          updater.show(view(UpdateStage.offered));
+          await tester.pumpAndSettle();
+          await tester.pump(kPopupSettle);
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pump();
+          expect(updater.calls, ['dismiss']);
+        });
+
+        testWidgets('a tap on the arrow just after the offer opened does '
+            'nothing, as one on Not now does', (tester) async {
+          await pump(tester, phone: phone);
+          updater.show(view(UpdateStage.offered));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pump();
+          expect(updater.calls, isEmpty);
+          await tester.pump(kPopupSettle);
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pump();
+          expect(updater.calls, ['dismiss']);
+        });
+
+        testWidgets('the sentence is the design\'s `.aux>p`, and the gaps are '
+            'the design\'s', (tester) async {
+          await pump(tester, phone: phone);
+          updater.show(view(UpdateStage.offered, news: news));
+          await tester.pumpAndSettle();
+          final sentence = find.text(
+            'Version 1.3.0 is available. You have 1.2.0.',
+          );
+          final style = tester.widget<Text>(sentence).style!;
+          expect(style.fontSize, 14);
+          expect(style.height, 1.5);
+          expect(style.color, Palette.mobileLight.muted);
+          final title = tester.getRect(find.text('Update File Syncer?'));
+          expect(tester.getRect(sentence).top - title.bottom, 24);
+          final heading = tester.getRect(find.text('What is new'));
+          expect(heading.top - tester.getRect(sentence).bottom, 14);
+          final box = tester.getRect(
+            find.descendant(
+              of: find.byType(AuxPage),
+              matching: find.byType(SettingsGroup),
+            ),
+          );
+          final update = tester.getRect(
+            find.widgetWithText(TxButton, 'Update'),
+          );
+          expect(update.top - box.bottom, 21);
+        });
+      }
 
       for (final lang in Lang.values) {
         testWidgets('at ${phone ? '320 × 568' : '420 × 540'} in "${lang.code}" '

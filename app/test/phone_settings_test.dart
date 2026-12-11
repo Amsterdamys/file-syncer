@@ -103,7 +103,6 @@ void main() {
       'Updates',
       'Version 1.2.0',
       en.autoUpdate,
-      en.updateEvery,
     ];
     await inOrder(tester, order);
     expect(tester.takeException(), isNull);
@@ -290,8 +289,8 @@ void main() {
     );
   });
 
-  testWidgets('the language page applies a choice at once and stays, in that '
-      'language; Back returns', (tester) async {
+  testWidgets('a tap on a language applies it at once and returns to Settings, '
+      'now in that language', (tester) async {
     await pump(tester);
     await show(tester, find.text('Language'));
     await tester.tap(find.text('System default'));
@@ -299,34 +298,39 @@ void main() {
     await tester.tap(find.text('Русский'));
     await tester.pumpAndSettle();
     expect(app.calls, ['setLanguage ru']);
-    // Still the page, its title now Russian, the choice marked.
-    expect(find.byType(PhoneSettings), findsNothing);
-    expect(find.text('Язык'), findsOneWidget);
-    expect(choice(tester, 'Русский').selected, isTrue);
-    expect(choice(tester, 'Как в системе').selected, isFalse);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    // The language page is gone and Settings stands, in Russian, with the
+    // choice named in its row.
+    expect(find.byType(PhoneSettings), findsOneWidget);
+    expect(find.widgetWithText(ChoiceRow, 'Как в системе'), findsNothing);
     expect(find.text('Настройки'), findsOneWidget);
     expect(find.text('Сначала спрашивать'), findsOneWidget);
-    await show(tester, find.text('Русский'));
+    await show(tester, find.text('Язык'));
     expect(find.text('Русский'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Back from the language page changes nothing', (tester) async {
+    await pump(tester);
+    await show(tester, find.text('Language'));
+    await tester.tap(find.text('System default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(app.calls, isEmpty);
+    expect(find.byType(PhoneSettings), findsOneWidget);
+  });
+
   group('the Updates section', () {
     testWidgets('names the version, looks for a newer one on a tap, has the '
-        'switch and the note about the two hours', (tester) async {
+        'switch, and no note under it', (tester) async {
       await pump(tester);
       final row = find.widgetWithText(SettingRow, 'Version 1.2.0');
       await show(tester, row);
       expect(tester.widget<SettingRow>(row).value, 'Check for updates');
       await tester.tap(row);
       expect(updater.calls, ['checkNow']);
-      await show(tester, find.text(en.updateEvery));
-      expect(
-        en.updateEvery,
-        'The app checks for a new version every two hours.',
-      );
+      // The design has no note under the switch.
+      expect(find.textContaining('every two hours'), findsNothing);
       expect(switchRow(tester, en.autoUpdate).value, isTrue);
       await tester.tap(find.text(en.autoUpdate));
       await tester.pump();
@@ -334,13 +338,13 @@ void main() {
     });
   });
 
-  testWidgets('on a wide screen the page is at most 670 wide, in the middle', (
+  testWidgets('on a wide screen the page is at most 720 wide, in the middle', (
     tester,
   ) async {
     await pump(tester, size: const Size(1024, 1366));
     final group = tester.getRect(find.byType(SettingsGroup).first);
-    expect(group.left, (1024 - 670) / 2 + 23);
-    expect(group.right, 1024 - (1024 - 670) / 2 - 23);
+    expect(group.left, (1024 - kPageWidth) / 2 + 23);
+    expect(group.right, 1024 - (1024 - kPageWidth) / 2 - 23);
     expect(tester.takeException(), isNull);
   });
 
@@ -499,13 +503,14 @@ void main() {
       expect(app.calls, ['showFolder']);
     });
 
-    testWidgets('on an iPad\'s wide screen the page is 670 wide, in the '
+    testWidgets('on an iPad\'s wide screen the page is 720 wide, in the '
         'middle, under the way back', (tester) async {
       await pump(tester, size: const Size(1024, 1366), withUpdater: false);
       final group = tester.getRect(find.byType(SettingsGroup).first);
-      expect(group.left, 200);
-      expect(group.right, 1024 - 200);
-      expect(tester.getRect(find.byType(Masthead)).left, 200);
+      expect(group.left, 175);
+      expect(group.right, 1024 - 175);
+      // The arrow's box stands 10 before the cards, as the design's does.
+      expect(tester.getRect(find.byTooltip('Back')).left, 165);
       expect(tester.takeException(), isNull);
     });
 

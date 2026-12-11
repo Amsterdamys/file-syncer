@@ -132,7 +132,7 @@ class PhoneSettings extends StatelessWidget {
 }
 
 /// Opens the page of the languages to choose from. A tap on one sets it at
-/// once, and the page stays, now in that language; Back returns.
+/// once and returns to Settings, now in that language; Back returns too.
 Future<void> showLanguagePage(BuildContext context, AppController app) =>
     showPage<void>(context, builder: (_) => _LanguagePage(app: app));
 
@@ -160,7 +160,11 @@ class _LanguagePage extends StatelessWidget {
                 ChoiceRow(
                   label: words,
                   selected: key == chosen,
-                  onTap: () => chooseLanguage(app, key),
+                  onTap: () {
+                    // At once, and back to Settings, in that language.
+                    chooseLanguage(app, key);
+                    Navigator.of(context).pop();
+                  },
                 ),
             ],
           ),

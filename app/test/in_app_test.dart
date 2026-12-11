@@ -491,6 +491,22 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'text $code');
+          // The byline is not cut away, and a phone's arrow can be hit.
+          if (phone) {
+            expect(
+              tester.getSize(find.text(s.fromDevice(longSender))).width,
+              greaterThan(40),
+            );
+            expect(
+              find
+                  .byTooltip(
+                    MaterialLocalizations.of(tester.element(find.text(s.close)))
+                        .backButtonTooltip,
+                  )
+                  .hitTestable(),
+              findsOneWidget,
+            );
+          }
           for (final label in [s.copy, s.saveAsFile, s.close]) {
             // A phone's page scrolls as a whole.
             if (phone) await tester.ensureVisible(find.text(label));

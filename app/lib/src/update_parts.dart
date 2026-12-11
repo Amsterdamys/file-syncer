@@ -52,6 +52,8 @@ class UpdatePopup extends StatelessWidget {
         height: 1.45,
         color: p.ink,
       );
+      // The design's `.aux>p`: the sentence under a phone's heading.
+      final lead = TextStyle(fontSize: 14, height: 1.5, color: p.muted);
       final small = TextStyle(
         fontSize: phone ? 13 : 12,
         height: 1.4,
@@ -73,7 +75,10 @@ class UpdatePopup extends StatelessWidget {
             // What it says; the phone sets the news apart in a section.
             final what = switch (stage) {
               UpdateStage.offered => [
-                Text(s.updateText(view.version, updater.version), style: words),
+                Text(
+                  s.updateText(view.version, updater.version),
+                  style: phone ? lead : words,
+                ),
                 if (news.isNotEmpty && !phone) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -113,13 +118,15 @@ class UpdatePopup extends StatelessWidget {
               return AuxPage(
                 title: title,
                 backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-                onBack: updater.dismiss,
+                onBack: late(updater.dismiss),
                 body: [
                   Semantics(
                     liveRegion: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // 15 under the heading and 9 more: 24 to the words.
+                        const SizedBox(height: 9),
                         if (stage != UpdateStage.offered)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 14),
@@ -129,7 +136,7 @@ class UpdatePopup extends StatelessWidget {
                         // `.aux-section`: what is new, in a box.
                         if (stage == UpdateStage.offered &&
                             news.isNotEmpty) ...[
-                          SectionTitle(s.updateNews),
+                          SectionTitle(s.updateNews, first: true),
                           SettingsGroup(
                             children: [
                               Padding(
@@ -159,7 +166,12 @@ class UpdatePopup extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  // 21 under the box of news, 14 under a sentence.
+                  SizedBox(
+                    height: stage == UpdateStage.offered && news.isNotEmpty
+                        ? 21
+                        : 14,
+                  ),
                   ...switch (stage) {
                     UpdateStage.offered => [
                       TxButton(
@@ -352,7 +364,6 @@ class PhoneUpdateRows extends StatelessWidget {
             ),
           ],
         ),
-        Note(s.updateEvery),
       ],
     );
   }

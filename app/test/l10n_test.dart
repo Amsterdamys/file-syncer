@@ -293,23 +293,11 @@ void main() {
       expect(en.version('1.2.0'), 'Version 1.2.0');
       expect(en.updates, 'Updates');
       expect(en.updateToLatest, 'Check for updates');
-      expect(
-        en.updateEvery,
-        'The app checks for a new version every two hours.',
-      );
       expect(en.preferences, 'Preferences');
       expect(ru.preferences, 'Параметры');
       expect(sr.preferences, 'Opcije');
       expect(ru.updateToLatest, 'Проверить обновления');
       expect(sr.updateToLatest, 'Proveri ažuriranja');
-      expect(
-        ru.updateEvery,
-        'Приложение проверяет обновления каждые два часа.',
-      );
-      expect(
-        sr.updateEvery,
-        'Aplikacija traži novu verziju na svaka dva sata.',
-      );
       expect(en.checkingForUpdate, 'Checking…');
       expect(en.upToDate, 'You have the latest version');
       expect(en.cantCheckUpdate, 'Can’t check right now');
@@ -1028,7 +1016,6 @@ Map<String, String> phrases(Strings s) => {
   'version': s.version('1.2.0'),
   'updates': s.updates,
   'updateToLatest': s.updateToLatest,
-  'updateEvery': s.updateEvery,
   'preferences': s.preferences,
   'checkingForUpdate': s.checkingForUpdate,
   'upToDate': s.upToDate,

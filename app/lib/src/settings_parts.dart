@@ -16,7 +16,7 @@ class SectionTitle extends StatelessWidget {
 
   final String text;
 
-  /// The first heading of a page has no gap above it.
+  /// The first heading of a page stands 14 under the page's title; the others 21 under what is above.
   final bool first;
 
   @override
