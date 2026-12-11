@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 
 export 'certificate.dart';
 export 'circle.dart';
+export 'join.dart';
 
 /// TCP port the receiver listens on.
 const int kPort = 8765;
