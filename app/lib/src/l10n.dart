@@ -167,6 +167,19 @@ abstract class Strings {
     if (left != null) timeLeft(left),
   ].join(' · ');
 
+  /// The line under a meter, which already shows how far it is: "21.2 MB
+  /// of 50.2 MB · 4.2 MB/s · about 1 min left".
+  String meter({
+    required int done,
+    required int total,
+    int? speed,
+    Duration? left,
+  }) => [
+    progressOf(done, total),
+    if (speed != null) this.speed(speed),
+    if (left != null) timeLeft(left),
+  ].join(' · ');
+
   /// "today 14:09", or "26 Nov 09:05" for another day.
   String when(DateTime at, DateTime now);
 
@@ -460,11 +473,6 @@ abstract class Strings {
   /// Several names in a sentence: "A", "A and B", "A, B and C".
   String names(List<String> names);
 
-  /// Above a send to several devices, and above its files while one of
-  /// the devices gets them.
-  String toDevices(int count);
-  String goingTo(String target);
-
   /// How a device of such a send stands, beside its name. The one in
   /// front is first looked for, then perhaps asked about there (its user
   /// decides), then it is "now", with how far it is.
@@ -486,6 +494,44 @@ abstract class Strings {
   String get briefLost;
   String briefPart(int sent, int total);
 
+  /// The headings of the sending page, by what the send does.
+  String get sendingFilesTitle;
+  String get sendingTextTitle;
+  String get waitingForApproval;
+  String get filesSent;
+  String get textSentTitle;
+  String get partiallyDelivered;
+  String get transferIncomplete;
+  String get waitExpired;
+  String get sendingStopped;
+  String get waitingForDevice;
+  String get waitingForBusy;
+  String get waitingTurn;
+
+  /// How a device and its files stand on the sending page.
+  String get deviceUnavailable;
+  String get deviceBusyState;
+  String get sendingNow;
+  String get fileQueued;
+  String get textKind;
+  String get hide;
+
+  /// What to do about a device that is waited for: "Open File Syncer on
+  /// iPad. Sending resumes when it answers. About 10 min left."
+  String waitHelp(String name, Duration left);
+  String busyHelp(String name, Duration left);
+  String get askHelp;
+
+  /// The note under the buttons of a send to several devices, and of a
+  /// send that was stopped.
+  String get stopsAllRemaining;
+  String get completedStay;
+
+  /// "1/3 delivered", "Files for iPad", "Confirmed files: 1 of 3".
+  String deliveredCount(int done, int total);
+  String filesFor(String name);
+  String confirmedOf(int sent, int total);
+
   /// How a send to several devices went, in sentences that go one after
   /// another: who has it, who was not found, for whom it was stopped.
   String sentToNames(String names);
@@ -504,9 +550,9 @@ abstract class Strings {
   String deviceLine(String target, String line) => '$target: $line';
 
   /// How a device that got only some of the files stands, with [why]:
-  /// "2 of 3 sent. The connection was lost."
+  /// "Connection lost · 2 of 3 sent".
   String partThen(int sent, int total, String why) =>
-      '${briefPart(sent, total)}. $why.';
+      '$why · ${briefPart(sent, total)}';
 
   /// The status line of such a send: when its [line] names the device
   /// already, and when it does not.
@@ -965,11 +1011,7 @@ class _En extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) => 'To $count devices';
-  @override
-  String goingTo(String target) => 'Going to $target now';
-  @override
-  String get deviceSent => 'Sent';
+  String get deviceSent => 'Delivered';
   @override
   String get deviceLooking => 'Looking for it…';
   @override
@@ -977,7 +1019,7 @@ class _En extends Strings {
   @override
   String get deviceNow => 'Now';
   @override
-  String get deviceWaits => 'Waits its turn';
+  String get deviceWaits => 'Up next';
   @override
   String deviceWaitedFor(Duration left) => 'Waiting · ${timeLeft(left)}';
   @override
@@ -999,9 +1041,66 @@ class _En extends Strings {
   @override
   String get briefNotSent => 'Not sent';
   @override
-  String get briefLost => 'The connection was lost';
+  String get briefLost => 'Connection lost';
   @override
   String briefPart(int sent, int total) => '$sent of $total sent';
+  @override
+  String get sendingFilesTitle => 'Sending files';
+  @override
+  String get sendingTextTitle => 'Sending text';
+  @override
+  String get waitingForApproval => 'Waiting for approval';
+  @override
+  String get filesSent => 'Files sent';
+  @override
+  String get textSentTitle => 'Text sent';
+  @override
+  String get partiallyDelivered => 'Partially delivered';
+  @override
+  String get transferIncomplete => 'Transfer incomplete';
+  @override
+  String get waitExpired => 'Wait expired';
+  @override
+  String get sendingStopped => 'Sending stopped';
+  @override
+  String get waitingForDevice => 'Waiting for a device';
+  @override
+  String get waitingForBusy => 'Waiting for a busy device';
+  @override
+  String get waitingTurn => 'Waiting its turn';
+  @override
+  String get deviceUnavailable => 'Device unavailable';
+  @override
+  String get deviceBusyState => 'Device busy';
+  @override
+  String get sendingNow => 'Sending';
+  @override
+  String get fileQueued => 'Queued';
+  @override
+  String get textKind => 'Text';
+  @override
+  String get hide => 'Hide';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Open File Syncer on $name. Sending resumes when it answers. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Sending resumes when $name finishes its current transfer. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp => 'The recipient can save or decline this batch.';
+  @override
+  String get stopsAllRemaining =>
+      'Stops this send for all remaining recipients.';
+  @override
+  String get completedStay => 'Completed files stay on each device.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total delivered';
+  @override
+  String filesFor(String name) => 'Files for $name';
+  @override
+  String confirmedOf(int sent, int total) => 'Confirmed files: $sent of $total';
   @override
   String sentToNames(String names) => 'Sent to $names.';
   @override
@@ -1513,11 +1612,6 @@ class _Ru extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) =>
-      'На $count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
-  @override
-  String goingTo(String target) => 'Сейчас отправляется на $target';
-  @override
   String get deviceSent => 'Отправлено';
   @override
   String get deviceLooking => 'Ищем…';
@@ -1551,6 +1645,65 @@ class _Ru extends Strings {
   String get briefLost => 'Связь прервалась';
   @override
   String briefPart(int sent, int total) => 'Отправлено $sent из $total';
+  @override
+  String get sendingFilesTitle => 'Отправка файлов';
+  @override
+  String get sendingTextTitle => 'Отправка текста';
+  @override
+  String get waitingForApproval => 'Ожидание разрешения';
+  @override
+  String get filesSent => 'Файлы отправлены';
+  @override
+  String get textSentTitle => 'Текст отправлен';
+  @override
+  String get partiallyDelivered => 'Доставлено частично';
+  @override
+  String get transferIncomplete => 'Передача не завершена';
+  @override
+  String get waitExpired => 'Время ожидания истекло';
+  @override
+  String get sendingStopped => 'Отправка остановлена';
+  @override
+  String get waitingForDevice => 'Ожидание устройства';
+  @override
+  String get waitingForBusy => 'Устройство занято';
+  @override
+  String get waitingTurn => 'Ожидает очереди';
+  @override
+  String get deviceUnavailable => 'Устройство недоступно';
+  @override
+  String get deviceBusyState => 'Устройство занято';
+  @override
+  String get sendingNow => 'Отправка';
+  @override
+  String get fileQueued => 'В очереди';
+  @override
+  String get textKind => 'Текст';
+  @override
+  String get hide => 'Свернуть';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Откройте File Syncer на устройстве $name. Отправка продолжится, '
+      'когда оно ответит. ${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Отправка продолжится, когда $name завершит текущую передачу. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp =>
+      'Получатель может сохранить файлы или отклонить запрос.';
+  @override
+  String get stopsAllRemaining =>
+      'Будет остановлена эта отправка всем оставшимся получателям.';
+  @override
+  String get completedStay => 'Уже полученные файлы останутся на устройствах.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total доставлено';
+  @override
+  String filesFor(String name) => 'Файлы для $name';
+  @override
+  String confirmedOf(int sent, int total) =>
+      'Подтверждённые файлы: $sent из $total';
   @override
   String sentToNames(String names) => 'Отправлено на $names.';
   @override
@@ -2068,11 +2221,6 @@ class _Sr extends Strings {
           '${names.last}',
   };
   @override
-  String toDevices(int count) =>
-      'Na $count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
-  @override
-  String goingTo(String target) => 'Sada se šalje na $target';
-  @override
   String get deviceSent => 'Poslato';
   @override
   String get deviceLooking => 'Tražim…';
@@ -2106,6 +2254,64 @@ class _Sr extends Strings {
   String get briefLost => 'Veza je prekinuta';
   @override
   String briefPart(int sent, int total) => 'Poslato $sent od $total';
+  @override
+  String get sendingFilesTitle => 'Slanje fajlova';
+  @override
+  String get sendingTextTitle => 'Slanje teksta';
+  @override
+  String get waitingForApproval => 'Čeka se odobrenje';
+  @override
+  String get filesSent => 'Fajlovi su poslati';
+  @override
+  String get textSentTitle => 'Tekst je poslat';
+  @override
+  String get partiallyDelivered => 'Delimično isporučeno';
+  @override
+  String get transferIncomplete => 'Prenos nije završen';
+  @override
+  String get waitExpired => 'Čekanje je isteklo';
+  @override
+  String get sendingStopped => 'Slanje je zaustavljeno';
+  @override
+  String get waitingForDevice => 'Čekanje uređaja';
+  @override
+  String get waitingForBusy => 'Uređaj je zauzet';
+  @override
+  String get waitingTurn => 'Čeka svoj red';
+  @override
+  String get deviceUnavailable => 'Uređaj nije dostupan';
+  @override
+  String get deviceBusyState => 'Uređaj je zauzet';
+  @override
+  String get sendingNow => 'Slanje';
+  @override
+  String get fileQueued => 'Na čekanju';
+  @override
+  String get textKind => 'Tekst';
+  @override
+  String get hide => 'Skloni';
+  @override
+  String waitHelp(String name, Duration left) =>
+      'Otvorite File Syncer na uređaju $name. Slanje se nastavlja kada '
+      'odgovori. ${_sentence(timeLeft(left))}.';
+  @override
+  String busyHelp(String name, Duration left) =>
+      'Slanje se nastavlja kada $name završi trenutni prenos. '
+      '${_sentence(timeLeft(left))}.';
+  @override
+  String get askHelp => 'Primalac može sačuvati fajlove ili odbiti zahtev.';
+  @override
+  String get stopsAllRemaining =>
+      'Zaustavlja ovo slanje svim preostalim primaocima.';
+  @override
+  String get completedStay => 'Završeni fajlovi ostaju na uređajima.';
+  @override
+  String deliveredCount(int done, int total) => '$done/$total isporučeno';
+  @override
+  String filesFor(String name) => 'Fajlovi za $name';
+  @override
+  String confirmedOf(int sent, int total) =>
+      'Potvrđeni fajlovi: $sent od $total';
   @override
   String sentToNames(String names) => 'Poslato na $names.';
   @override
@@ -2235,3 +2441,8 @@ class _Sr extends Strings {
   String get updateFailed =>
       'Ažuriranje nije uspelo. File Syncer će ga sutra ponovo ponuditi.';
 }
+
+/// [text] with its first letter capital, to stand at the start of a
+/// sentence.
+String _sentence(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

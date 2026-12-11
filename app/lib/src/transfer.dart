@@ -59,6 +59,11 @@ class Transfer {
   /// 4 min left".
   String line(Strings s) =>
       s.transfer(done: done, total: total, speed: speed, left: left);
+
+  /// The same without the percent, for under a meter that shows how far
+  /// it is: "4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left".
+  String meter(Strings s) =>
+      s.meter(done: done, total: total, speed: speed, left: left);
 }
 
 /// Works out how fast a transfer goes from how far it was at which moment.

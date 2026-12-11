@@ -127,4 +127,23 @@ void main() {
       );
     });
   });
+
+  group('the meter line', () {
+    test('the meter line has no percent', () {
+      const transfer = Transfer(
+        done: 21200000,
+        total: 50200000,
+        speed: 4200000,
+        left: Duration(minutes: 1),
+      );
+      expect(
+        transfer.meter(en),
+        '21.2 MB of 50.2 MB · 4.2 MB/s · about 1 min left',
+      );
+      expect(
+        const Transfer(done: 0, total: 10 * mb).meter(en),
+        '0.0 MB of 10.0 MB',
+      );
+    });
+  });
 }

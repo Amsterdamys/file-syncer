@@ -1932,6 +1932,100 @@ void main() {
       });
     });
 
+    group('what the page of a send shows', () {
+      test('a send to one device has one row', () async {
+        final send = await ready();
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.signal != null);
+        final row = send.shown!.devices.single;
+        expect(row.name, 'Mac');
+        expect(row.stage, DeviceStage.underWay);
+        expect(row.step, SendStage.sending);
+        expect(row.away, isFalse);
+        expect(row.result, isNull);
+        peer.hold!.complete();
+        await sending;
+      });
+
+      test('a row that is asked about there says so', () async {
+        final send = await ready();
+        peer.asking.add('mac1');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(
+          () => send.shown?.devices.single.step == SendStage.asking,
+        );
+        expect(send.shown!.devices.single.stage, DeviceStage.underWay);
+        send.stopShown();
+        await sending;
+      });
+
+      test('a device that does not answer waits with its time left', () async {
+        final send = await ready(waitFor: wait);
+        peer.away.add('mac1');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        var row = send.shown!.devices.single;
+        expect(row.stage, DeviceStage.waiting);
+        expect(row.away, isTrue);
+        expect(row.busy, isFalse);
+        expect(row.left, wait);
+        clock = clock.add(const Duration(minutes: 4));
+        row = send.shown!.devices.single;
+        expect(row.left, const Duration(minutes: 6));
+        send.stopShown();
+        await sending;
+      });
+
+      test('a busy device waits as busy', () async {
+        final send = await ready(waitFor: wait);
+        peer.busy.add('mac1');
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => send.shown?.phase == SendPhase.waiting);
+        final row = send.shown!.devices.single;
+        expect(row.away, isTrue);
+        expect(row.busy, isTrue);
+        send.stopShown();
+        await sending;
+      });
+
+      test('a finished row carries how it went', () async {
+        final send = await ready();
+        peer.outcomes.addAll([UploadOutcome.saved, UploadOutcome.networkError]);
+        await send.prepare([named('a.pdf'), named('b.pdf'), named('c.pdf')]);
+        await send.sendPrepared();
+        final row = send.shown!.devices.single;
+        expect(row.stage, DeviceStage.failed);
+        expect(row.result!.end, SendEnd.connectionLost);
+        expect(row.result!.sent, 1);
+        expect(row.result!.total, 3);
+        expect(row.line(en), 'Connection lost · 1 of 3 sent');
+      });
+
+      test(
+        'the view tells files from a text and knows when it ended',
+        () async {
+          final send = await ready(closeAfter: const Duration(seconds: 5));
+          peer.hold = Completer<void>();
+          await send.prepare([named('a.pdf')]);
+          final sending = send.sendPrepared();
+          await eventually(() => peer.signal != null);
+          expect(send.shown!.kind, OfferKind.files);
+          expect(send.shown!.ended, isNull);
+          clock = clock.add(const Duration(seconds: 7));
+          final endedAt = clock;
+          peer.hold!.complete();
+          await sending;
+          expect(send.shown!.phase, SendPhase.over);
+          expect(send.shown!.ended, endedAt);
+        },
+      );
+    });
+
     group('a device that does not answer', () {
       Future<SendController> withMacAway() async {
         final send = await ready(waitFor: wait);
@@ -2736,11 +2830,7 @@ void main() {
         await send.prepare([named('a.pdf')]);
         final sending = send.sendPrepared();
         await eventually(() => held == 1);
-        expect(lines(send), [
-          'Looking for it…',
-          'Waits its turn',
-          'Waits its turn',
-        ]);
+        expect(lines(send), ['Looking for it…', 'Up next', 'Up next']);
         finding['mac1']!.complete(onWifi.first.address);
         await eventually(() => lines(send).first == 'Waiting for an answer…');
         expect(stages(send).first, DeviceStage.underWay);
@@ -2874,8 +2964,7 @@ void main() {
           DeviceStage.waiting,
           DeviceStage.waiting,
         ]);
-        expect(lines(send), ['Now', 'Waits its turn', 'Waits its turn']);
-        expect(shown.current, 'Mac');
+        expect(lines(send), ['Now', 'Up next', 'Up next']);
         expect(shown.line!(en), 'Sending 1 of 1…');
         expect(shown.files.single.name, 'a.pdf');
         expect(shown.files.single.stage, FileStage.going);
@@ -2890,8 +2979,7 @@ void main() {
           DeviceStage.sent,
           DeviceStage.sent,
         ]);
-        expect(lines(send), ['Sent', 'Sent', 'Sent']);
-        expect(shown.current, isNull);
+        expect(lines(send), ['Delivered', 'Delivered', 'Delivered']);
         expect(shown.line!(en), 'Sent 1 to Mac, PC and Tablet.');
         // Everything went: it closes by itself.
         await eventually(() => send.shown == null);
@@ -2913,7 +3001,6 @@ void main() {
           DeviceStage.waiting,
         ]);
         expect(lines(send).last, 'Waiting · about 10 min left');
-        expect(shown.current, isNull);
         expect(shown.files.single.stage, FileStage.waiting);
 
         send.stopShown();
@@ -2922,7 +3009,7 @@ void main() {
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isFalse);
         expect(stages(send).last, DeviceStage.failed);
-        expect(lines(send), ['Sent', 'Sent', 'Stopped']);
+        expect(lines(send), ['Delivered', 'Delivered', 'Stopped']);
         expect(shown.line!(en), 'Sent 1 to Mac and PC. Stopped for Tablet.');
         expect(send.lastSent!.$1, 'Sent 1 to Mac and PC. Stopped for Tablet.');
         expect(peer.sentTo, [('mac1', 'a.pdf'), ('pc2', 'a.pdf')]);
@@ -2959,7 +3046,7 @@ void main() {
           DeviceStage.failed,
           DeviceStage.failed,
         ]);
-        expect(lines(send), ['Sent', 'Busy', 'Not found']);
+        expect(lines(send), ['Delivered', 'Busy', 'Not found']);
       });
 
       test('a device that got only some of the files says so in its row '
@@ -2978,9 +3065,9 @@ void main() {
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isFalse);
         expect(lines(send), [
-          'Sent',
-          '1 of 2 sent. The connection was lost.',
-          'Sent',
+          'Delivered',
+          'Connection lost · 1 of 2 sent',
+          'Delivered',
         ]);
         expect(
           shown.line!(en),
@@ -3005,7 +3092,7 @@ void main() {
         expect(shown.line!(en), en.waitingFor(['Tablet']));
         expect(shown.detail, isNull);
         expect(lines(send), [
-          'Sent',
+          'Delivered',
           'Busy · about 10 min left',
           'Waiting · about 10 min left',
         ]);
@@ -3042,8 +3129,7 @@ void main() {
         final shown = send.shown!;
         expect(shown.targets, ['PC']);
         expect(shown.target, 'PC');
-        expect(shown.devices, isEmpty);
-        expect(shown.current, isNull);
+        expect(shown.devices.single.name, 'PC');
         peer.hold!.complete();
         await sending;
       });

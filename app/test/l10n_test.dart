@@ -168,14 +168,30 @@ void main() {
       expect(en.names(const []), '');
     });
 
-    test('above such a send: how many devices, in the right form', () {
-      expect(en.toDevices(3), 'To 3 devices');
-      expect(ru.toDevices(2), 'На 2 устройства');
-      expect(ru.toDevices(5), 'На 5 устройств');
-      expect(ru.toDevices(21), 'На 21 устройство');
-      expect(sr.toDevices(3), 'Na 3 uređaja');
-      expect(sr.toDevices(5), 'Na 5 uređaja');
-      expect(en.goingTo('Pixel 8'), 'Going to Pixel 8 now');
+    test('the sending page words, with the time left capitalised', () {
+      const left = Duration(minutes: 10);
+      expect(
+        en.waitHelp('iPad', left),
+        'Open File Syncer on iPad. Sending resumes when it answers. About 10 min left.',
+      );
+      expect(
+        en.busyHelp('iPad', left),
+        'Sending resumes when iPad finishes its current transfer. About 10 min left.',
+      );
+      expect(en.deliveredCount(1, 3), '1/3 delivered');
+      expect(en.confirmedOf(1, 3), 'Confirmed files: 1 of 3');
+      expect(ru.filesFor('iPad'), 'Файлы для iPad');
+      expect(sr.confirmedOf(1, 3), 'Potvrđeni fajlovi: 1 od 3');
+      expect(
+        en.meter(
+          done: 21200000,
+          total: 50200000,
+          speed: 4200000,
+          left: const Duration(minutes: 1),
+        ),
+        '21.2 MB of 50.2 MB · 4.2 MB/s · about 1 min left',
+      );
+      expect(en.meter(done: 0, total: 50200000), '0.0 MB of 50.2 MB');
     });
 
     test('how it went: who has it, who was not found, for whom it was '
@@ -224,14 +240,17 @@ void main() {
       expect(ru.briefPart(2, 3), 'Отправлено 2 из 3');
       expect(sr.briefPart(2, 3), 'Poslato 2 od 3');
       // A device that got only some of the files, with why.
-      expect(
-        en.partThen(2, 3, en.briefLost),
-        '2 of 3 sent. The connection was lost.',
-      );
+      expect(en.partThen(2, 3, en.briefLost), 'Connection lost · 2 of 3 sent');
       expect(
         ru.partThen(2, 3, ru.briefLost),
-        'Отправлено 2 из 3. Связь прервалась.',
+        'Связь прервалась · Отправлено 2 из 3',
       );
+      expect(
+        sr.partThen(2, 3, sr.briefLost),
+        'Veza je prekinuta · Poslato 2 od 3',
+      );
+      expect(en.deviceSent, 'Delivered');
+      expect(en.deviceWaits, 'Up next');
     });
 
     test('a sentence that does not name its device gets the name in '
@@ -972,8 +991,38 @@ Map<String, String> phrases(Strings s) => {
   'toTarget': s.toTarget('X'),
   'selectAll': s.selectAll,
   'names': s.names(['X', 'Y', 'Z']),
-  'toDevices': s.toDevices(3),
-  'goingTo': s.goingTo('X'),
+  'sendingFilesTitle': s.sendingFilesTitle,
+  'sendingTextTitle': s.sendingTextTitle,
+  'waitingForApproval': s.waitingForApproval,
+  'filesSent': s.filesSent,
+  'textSentTitle': s.textSentTitle,
+  'partiallyDelivered': s.partiallyDelivered,
+  'transferIncomplete': s.transferIncomplete,
+  'waitExpired': s.waitExpired,
+  'sendingStopped': s.sendingStopped,
+  'waitingForDevice': s.waitingForDevice,
+  'waitingForBusy': s.waitingForBusy,
+  'waitingTurn': s.waitingTurn,
+  'deviceUnavailable': s.deviceUnavailable,
+  'deviceBusyState': s.deviceBusyState,
+  'sendingNow': s.sendingNow,
+  'fileQueued': s.fileQueued,
+  'textKind': s.textKind,
+  'hide': s.hide,
+  'waitHelp': s.waitHelp('X', const Duration(minutes: 9)),
+  'busyHelp': s.busyHelp('X', const Duration(minutes: 9)),
+  'askHelp': s.askHelp,
+  'stopsAllRemaining': s.stopsAllRemaining,
+  'completedStay': s.completedStay,
+  'deliveredCount': s.deliveredCount(2, 3),
+  'filesFor': s.filesFor('X'),
+  'confirmedOf': s.confirmedOf(1, 3),
+  'meter': s.meter(
+    done: 1000000,
+    total: 3000000,
+    speed: 500000,
+    left: const Duration(minutes: 4),
+  ),
   'deviceSent': s.deviceSent,
   'deviceLooking': s.deviceLooking,
   'deviceAsked': s.deviceAsked,

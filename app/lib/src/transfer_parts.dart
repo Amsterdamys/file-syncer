@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'design.dart';
+import 'l10n.dart';
 import 'parts.dart';
+import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'transfer.dart';
 
 // The pieces of the pages that take over the whole screen: the review of
 // the files, the writing of a text, and the iPhone's questions about
@@ -240,13 +243,16 @@ class SectionHead extends StatelessWidget {
           ),
           if (trailing case final trailing?) ...[
             const SizedBox(width: 10),
-            Text(
-              trailing,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
-                fontWeight: FontWeight.w500,
-                color: p.muted,
+            Flexible(
+              child: Text(
+                trailing,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
+                  color: p.muted,
+                ),
               ),
             ),
           ],
@@ -286,14 +292,15 @@ FileKind fileKind(String name) {
 /// The small square before a file's name: green with a picture for an
 /// image, the accent with a film for a video, grey with a page for the
 /// rest. Without a [size] it is 33 wide and 38 high, as the review draws
-/// it.
+/// it; [small] is the 28 by 32 of the files inside a device's row.
 class FileTile extends StatelessWidget {
-  const FileTile(this.name, {super.key, this.size});
+  const FileTile(this.name, {super.key, this.size, this.small = false});
 
   final String name;
 
   /// Both sides, when the tile must be a square.
   final double? size;
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -304,15 +311,15 @@ class FileTile extends StatelessWidget {
       FileKind.other => (p.soft, p.muted, Symbol.file),
     };
     return Container(
-      width: size ?? 33,
-      height: size ?? 38,
+      width: size ?? (small ? 28 : 33),
+      height: size ?? (small ? 32 : 38),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: back,
         borderRadius: BorderRadius.circular(8),
       ),
       child: ExcludeSemantics(
-        child: SymbolIcon(symbol, size: 21, color: front),
+        child: SymbolIcon(symbol, size: small ? 17 : 21, color: front),
       ),
     );
   }
@@ -598,6 +605,481 @@ class StepScaffold extends StatelessWidget {
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onCancel},
       child: Focus(autofocus: takesFocus, skipTraversal: true, child: scaffold),
+    );
+  }
+}
+
+/// What a device's row of the sending page is like.
+enum RowTone { quiet, live, wait, good, bad }
+
+/// A bar that shows how far something is, with a line under it, as the
+/// design's `.tx-track`: [thickness] high. The bar is named [label] for a
+/// screen reader, which hears how far it is as its value.
+class Meter extends StatelessWidget {
+  const Meter({
+    super.key,
+    required this.fraction,
+    required this.line,
+    required this.label,
+    this.thickness = 5,
+  });
+
+  final double fraction;
+
+  /// What stands under the bar; nothing when it is empty.
+  final String line;
+  final String label;
+  final double thickness;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final part = fraction.clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          label: label,
+          value: '${(part * 100).floor()}%',
+          child: ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(thickness),
+              child: Container(
+                height: thickness,
+                color: Color.lerp(p.surface, p.line, 0.82),
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: part,
+                  heightFactor: 1,
+                  child: ColoredBox(color: p.accent),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (line.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              line,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: p.muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One device on a transfer page, as the design's `.tx-device`: its
+/// mark, [name] and, under it, [under]; how it stands ([label], coloured
+/// by [tone]); then perhaps a [meter], a [hint] and its [files]. With an
+/// [onTap] the row is a button that opens its files, and [open] says
+/// whether they are; without [open] there is no chevron.
+///
+/// A row that sends has a tinted ground and a bar of the accent at its
+/// left edge, a row that waits a bar of the warning colour.
+class StatusRow extends StatelessWidget {
+  const StatusRow({
+    super.key,
+    required this.name,
+    required this.label,
+    required this.tone,
+    this.under,
+    this.hint,
+    this.meter,
+    this.files,
+    this.open,
+    this.onTap,
+  });
+
+  final String name;
+  final String label;
+  final RowTone tone;
+  final String? under;
+  final String? hint;
+  final Widget? meter;
+  final Widget? files;
+  final bool? open;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final narrow = MediaQuery.sizeOf(context).width <= 350;
+    final live = tone == RowTone.live;
+    final selectable = onTap != null;
+    final gap = SizedBox(width: narrow ? 7 : 10);
+    final color = switch (tone) {
+      RowTone.quiet => p.muted,
+      RowTone.live => p.accent,
+      RowTone.wait => p.warning,
+      RowTone.good => p.good,
+      RowTone.bad => p.danger,
+    };
+    final state = Text(
+      label,
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontSize: live ? 14 : 12,
+        height: 1.35,
+        fontWeight: live ? FontWeight.w700 : FontWeight.w600,
+        color: color,
+        fontFeatures: live ? const [FontFeature.tabularFigures()] : null,
+      ),
+    );
+    final line = LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Container(
+            width: 35,
+            height: 35,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: live ? p.tint : p.soft,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: BrandMark(size: 20, color: live ? p.accent : p.muted),
+          ),
+          gap,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.27,
+                    color: p.ink,
+                  ),
+                ),
+                if (under case final under?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      under,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.3,
+                        color: p.muted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          gap,
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+            child: tone == RowTone.good
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SymbolIcon(Symbol.check, size: 14, color: color),
+                      const SizedBox(width: 3),
+                      Flexible(child: state),
+                    ],
+                  )
+                : state,
+          ),
+          if (open case final open?) ...[
+            gap,
+            SymbolIcon(
+              open ? Symbol.chevronUp : Symbol.chevronDown,
+              size: 14,
+              color: p.muted,
+            ),
+          ],
+        ],
+      ),
+    );
+    final head = selectable
+        ? Semantics(
+            button: true,
+            expanded: open,
+            child: InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 53),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: line,
+                ),
+              ),
+            ),
+          )
+        : line;
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        13,
+        selectable ? 0 : 12,
+        13,
+        selectable ? 0 : 12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          head,
+          if (meter case final meter?)
+            Padding(
+              padding: EdgeInsets.only(
+                top: selectable ? 0 : 10,
+                bottom: selectable ? 12 : 0,
+              ),
+              child: meter,
+            ),
+          if (hint case final hint?)
+            Padding(
+              padding: EdgeInsets.only(
+                top: selectable ? 0 : 9,
+                bottom: selectable ? 12 : 1,
+              ),
+              child: Text(
+                hint,
+                style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+              ),
+            ),
+          if (files case final files?)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 12),
+              child: files,
+            ),
+        ],
+      ),
+    );
+    final bar = live
+        ? p.accent
+        : tone == RowTone.wait
+        ? p.warning
+        : null;
+    return Stack(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: live
+                ? Color.alphaBlend(p.tint.withValues(alpha: 0.4), p.surface)
+                : null,
+          ),
+          child: content,
+        ),
+        if (bar != null)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 3,
+            child: ColoredBox(color: bar),
+          ),
+      ],
+    );
+  }
+}
+
+/// How one file stands in a device's list.
+enum _Mark { sent, going, queued, notSent, failed }
+
+/// The files of row [row] of [view], each with where it stands for that
+/// device: all sent, all queued, those under way with their own meter, or,
+/// for a device that failed among several, only how many are confirmed
+/// (the sender knows no more). With [inline] the smaller list that stands
+/// inside the row.
+class FileStatusList extends StatelessWidget {
+  const FileStatusList({
+    super.key,
+    required this.view,
+    required this.row,
+    required this.s,
+    this.inline = false,
+  });
+
+  final SendView view;
+  final int row;
+  final Strings s;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final device = view.devices[row];
+    final files = view.files;
+    if (device.stage == DeviceStage.failed && view.devices.length > 1) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border.all(color: p.line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          s.confirmedOf(
+            device.result?.sent ?? 0,
+            device.result?.total ?? files.length,
+          ),
+          style: TextStyle(fontSize: 14, height: 1.4, color: p.ink),
+        ),
+      );
+    }
+    _Mark markOf(FileView file) => switch (device.stage) {
+      DeviceStage.sent => _Mark.sent,
+      DeviceStage.waiting => _Mark.queued,
+      DeviceStage.failed =>
+        file.stage == FileStage.done ? _Mark.sent : _Mark.notSent,
+      DeviceStage.underWay => switch (file.stage) {
+        FileStage.done => _Mark.sent,
+        FileStage.going => _Mark.going,
+        FileStage.failed => _Mark.failed,
+        FileStage.waiting => _Mark.queued,
+      },
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border.all(color: p.line),
+        borderRadius: BorderRadius.circular(inline ? 9 : 15),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(inline ? 8 : 14),
+        child: Column(
+          children: [
+            for (final (i, file) in files.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+              _FileStatus(file: file, mark: markOf(file), s: s, inline: inline),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FileStatus extends StatelessWidget {
+  const _FileStatus({
+    required this.file,
+    required this.mark,
+    required this.s,
+    required this.inline,
+  });
+
+  final FileView file;
+  final _Mark mark;
+  final Strings s;
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final narrow = MediaQuery.sizeOf(context).width <= 350;
+    final going = mark == _Mark.going;
+    final (String label, Color color) = switch (mark) {
+      _Mark.sent => (s.fileSent, p.good),
+      _Mark.going => (s.percent(file.through, file.bytes), p.accent),
+      _Mark.queued => (s.fileQueued, p.muted),
+      _Mark.notSent => (s.fileNotSent, p.muted),
+      _Mark.failed => (s.fileFailed, p.danger),
+    };
+    final state = Text(
+      label,
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontSize: going ? 14 : 12,
+        height: 1.35,
+        fontWeight: going ? FontWeight.w700 : FontWeight.w600,
+        color: color,
+        fontFeatures: going ? const [FontFeature.tabularFigures()] : null,
+      ),
+    );
+    final horizontal = inline ? 9.0 : (narrow ? 9.0 : 12.0);
+    final vertical = inline ? 6.0 : (narrow ? 7.0 : 9.0);
+    final progress = file.progress;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontal,
+            vertical: vertical,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: inline ? 48 : 61),
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  FileTile(file.name, small: inline),
+                  SizedBox(width: narrow ? 7 : 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          file.name,
+                          style: TextStyle(
+                            fontSize: inline ? 14 : 15,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: inline ? -0.25 : -0.27,
+                            color: p.ink,
+                          ),
+                        ),
+                        if (!going)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              s.size(file.bytes),
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.3,
+                                color: p.muted,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: narrow ? 7 : 10),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+                    child: mark == _Mark.sent
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SymbolIcon(Symbol.check, size: 13, color: color),
+                              const SizedBox(width: 3),
+                              Flexible(child: state),
+                            ],
+                          )
+                        : state,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (going)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              inline ? 47 : (narrow ? 48 : 55),
+              0,
+              inline ? 11 : 13,
+              inline ? 10 : 12,
+            ),
+            child: Meter(
+              fraction: progress?.fraction ?? 0,
+              line:
+                  progress?.meter(s) ?? s.progressOf(file.through, file.bytes),
+              label: file.name,
+              thickness: 4,
+            ),
+          ),
+      ],
     );
   }
 }

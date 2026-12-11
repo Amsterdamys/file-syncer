@@ -1,28 +1,183 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'popups.dart';
 import 'send_controller.dart';
+import 'send_runner.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
 import 'transfer_parts.dart';
 
+export 'transfer_parts.dart' show RowTone;
+
+/// The heading of the page of [view], by what the send does: the first
+/// rule that fits.
+String sendHeading(SendView view, Strings s) {
+  if (view.phase == SendPhase.choosing) return s.reviewFiles;
+  final text = view.kind == OfferKind.text;
+  final rows = view.devices;
+  bool under(DeviceView row) => row.stage == DeviceStage.underWay;
+  if (rows.any((row) => under(row) && row.step != SendStage.asking)) {
+    return text ? s.sendingTextTitle : s.sendingFilesTitle;
+  }
+  if (rows.any(under)) return s.waitingForApproval;
+  final waits = [
+    for (final row in rows)
+      if (row.stage == DeviceStage.waiting) row,
+  ];
+  if (waits.isNotEmpty) {
+    // The owner's rule: what the user can do something about comes first.
+    if (waits.any((row) => row.away && !row.busy)) return s.waitingForDevice;
+    if (waits.any((row) => row.busy)) return s.waitingForBusy;
+    return s.waitingTurn;
+  }
+  final sent = rows.where((row) => row.stage == DeviceStage.sent).length;
+  if (rows.isEmpty ? view.ok : sent == rows.length) {
+    return text ? s.textSentTitle : s.filesSent;
+  }
+  final results = [for (final row in rows) ?row.result];
+  if (results.any((result) => result.end == SendEnd.cancelled)) {
+    return s.sendingStopped;
+  }
+  if (sent == 0 && results.every((result) => result.sent == 0)) {
+    return results.any(
+          (result) =>
+              result.end == SendEnd.notFound || result.end == SendEnd.busy,
+        )
+        ? s.waitExpired
+        : s.transferIncomplete;
+  }
+  return s.partiallyDelivered;
+}
+
+/// How [row] stands, in a few words, and in what tone.
+({String label, RowTone tone}) rowState(DeviceView row, Strings s) {
+  switch (row.stage) {
+    case DeviceStage.underWay:
+      return switch (row.step) {
+        SendStage.looking => (label: s.deviceLooking, tone: RowTone.quiet),
+        SendStage.asking => (label: s.waitingForApproval, tone: RowTone.wait),
+        _ => (
+          label: switch (row.progress) {
+            final progress? => s.percent(progress.done, progress.total),
+            null => s.percent(0, 0),
+          },
+          tone: RowTone.live,
+        ),
+      };
+    case DeviceStage.waiting:
+      if (row.busy) return (label: s.deviceBusyState, tone: RowTone.wait);
+      if (row.away) return (label: s.deviceUnavailable, tone: RowTone.wait);
+      return (label: s.deviceWaits, tone: RowTone.quiet);
+    case DeviceStage.sent:
+      return (label: s.deviceSent, tone: RowTone.good);
+    case DeviceStage.failed:
+      return (label: row.line(s), tone: RowTone.bad);
+  }
+}
+
+/// What to check about the devices of [view] that were not found, or
+/// `null` when there are none.
+String? notFoundAdvice(SendView view, Strings s) {
+  final missing = [
+    for (final row in view.devices)
+      if (row.result?.end == SendEnd.notFound) row,
+  ];
+  if (missing.isEmpty) return null;
+  return notFoundSentences(s, [
+    for (final row in missing) row.name,
+  ], vpn: missing.any((row) => row.result?.vpn ?? false)).join(' ');
+}
+
 /// The page of a send, drawn from [SendController.shown]: the review of
 /// the chosen files with Cancel and Send; then, on the same page, the send
-/// they became, with how each file stands, and Close and Stop sending.
+/// they became: each device with how it stands, its progress and its
+/// files, and Stop sending and Hide, or Close once it is over.
 ///
 /// Leaving it (Cancel, Escape, Android's back button) is
 /// [SendController.closeShown]; the page itself goes when the controller
-/// has nothing more to show.
-class SendPage extends StatelessWidget {
+/// has nothing more to show. Hiding a send does not stop it.
+class SendPage extends StatefulWidget {
   const SendPage({super.key, required this.app, required this.send});
 
   final AppController app;
   final SendController send;
+
+  @override
+  State<SendPage> createState() => _SendPageState();
+}
+
+class _SendPageState extends State<SendPage> {
+  AppController get app => widget.app;
+  SendController get send => widget.send;
+
+  /// Which device's files are shown, and whether its row is open.
+  int _selected = 0;
+  bool _open = false;
+
+  /// What the page last looked at, to tell when something starts.
+  String? _of;
+  int _lastSending = -1;
+  int _lastAsking = -1;
+
+  static bool _sends(DeviceView row) =>
+      row.stage == DeviceStage.underWay &&
+      row.step != SendStage.looking &&
+      row.step != SendStage.asking;
+
+  /// Chooses what is selected and open as [view] changes: at first the
+  /// device that is under way, else the first that waits or failed, else
+  /// the first; a device that starts to send is selected and opened; when
+  /// none sends any more, or one is asked, the details close.
+  void _follow(SendView view) {
+    final rows = view.devices;
+    final sending = rows.indexWhere(_sends);
+    final asking = rows.indexWhere(
+      (row) =>
+          row.stage == DeviceStage.underWay && row.step == SendStage.asking,
+    );
+    final key = '${view.kind}${view.targets.join('\u0000')}';
+    if (key != _of) {
+      _of = key;
+      var first = rows.indexWhere((row) => row.stage == DeviceStage.underWay);
+      if (first < 0) {
+        first = rows.indexWhere(
+          (row) =>
+              row.stage == DeviceStage.failed ||
+              row.stage == DeviceStage.waiting,
+        );
+      }
+      _selected = first < 0 ? 0 : first;
+      _open = sending >= 0;
+    } else if (sending >= 0 && sending != _lastSending) {
+      _selected = sending;
+      _open = true;
+    } else if (sending < 0 && _lastSending >= 0) {
+      _open = false;
+    } else if (asking >= 0 && asking != _lastAsking) {
+      _selected = asking;
+      _open = false;
+    }
+    _lastSending = sending;
+    _lastAsking = asking;
+    if (_selected >= rows.length) _selected = 0;
+  }
+
+  void _tap(int row) {
+    setState(() {
+      if (row == _selected) {
+        _open = !_open;
+      } else {
+        _selected = row;
+        _open = true;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -31,25 +186,30 @@ class SendPage extends StatelessWidget {
       final view = send.shown;
       // Gone a moment before the page is taken away.
       if (view == null) return const SizedBox.shrink();
-      final choosing = view.phase == SendPhase.choosing;
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) send.closeShown();
-        },
-        child: CallbackShortcuts(
-          bindings: {
-            if (choosing)
-              const SingleActivator(LogicalKeyboardKey.escape): send.closeShown,
-          },
-          child: Focus(
-            autofocus: true,
-            skipTraversal: true,
-            child: choosing ? _review(context, view) : _sending(context, view),
-          ),
-        ),
+      if (view.phase == SendPhase.choosing) {
+        return _framed(send.closeShown, _review(context, view));
+      }
+      _follow(view);
+      // Back and Escape do what Hide, or Close, does: not while the page
+      // settles.
+      return Steady(
+        mark: false,
+        builder: (context, late) =>
+            _framed(late(send.closeShown), _sending(context, view, late)),
       );
     },
+  );
+
+  /// [page] with what leaves it: Back, and Escape on a computer.
+  Widget _framed(VoidCallback leave, Widget page) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) leave();
+    },
+    child: CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): leave},
+      child: Focus(autofocus: true, skipTraversal: true, child: page),
+    ),
   );
 
   Widget _review(BuildContext context, SendView view) {
@@ -118,49 +278,144 @@ class SendPage extends StatelessWidget {
     );
   }
 
-  /// What the page holds from Send on: the line, the devices and the
-  /// files, as the popup held them.
-  Widget _sending(BuildContext context, SendView view) {
+  /// What the page holds from Send on: each device with how it stands,
+  /// and the files.
+  Widget _sending(
+    BuildContext context,
+    SendView view,
+    VoidCallback Function(VoidCallback act) late,
+  ) {
     final s = app.strings;
+    final p = Palette.of(context);
     final over = view.phase == SendPhase.over;
-    // What was sent to several devices: each one has its row.
-    final several = view.devices.isNotEmpty;
-    return Steady(
-      mark: false,
-      builder: (context, late) => TransferScaffold(
-        title: s.filesOf(view.files.length, view.bytes),
-        meta: several
-            ? s.toDevices(view.targets.length)
-            : s.toTarget(s.names(view.targets)),
-        body: [
-          PopupLine(
-            line: view.line?.call(s) ?? '',
-            detail: view.detail?.call(s),
-            problem: over && !view.ok,
+    final rows = view.devices;
+    final several = rows.length > 1;
+    final text = view.kind == OfferKind.text;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final heading = sendHeading(view, s);
+    final delivered = rows.where((r) => r.stage == DeviceStage.sent).length;
+    final advice = notFoundAdvice(view, s);
+    final selected = _selected < rows.length ? _selected : 0;
+
+    Widget row(int i) {
+      final device = rows[i];
+      final state = rowState(device, s);
+      final sends = device.stage == DeviceStage.underWay && _sends(device);
+      final open = i == selected && _open;
+      final String? hint = switch (device.stage) {
+        DeviceStage.waiting when device.busy => s.busyHelp(
+          device.name,
+          device.left ?? Duration.zero,
+        ),
+        DeviceStage.waiting when device.away => s.waitHelp(
+          device.name,
+          device.left ?? Duration.zero,
+        ),
+        DeviceStage.underWay when device.step == SendStage.asking => s.askHelp,
+        _ => null,
+      };
+      return StatusRow(
+        name: device.name,
+        label: state.label,
+        tone: state.tone,
+        under: sends ? s.sendingNow : null,
+        hint: hint,
+        meter: sends
+            ? Meter(
+                fraction: device.progress?.fraction ?? 0,
+                line: device.progress?.meter(s) ?? '',
+                label: device.name,
+              )
+            : null,
+        open: text ? null : open,
+        onTap: text ? null : () => _tap(i),
+        files: !text && !wide && open
+            ? FileStatusList(view: view, row: i, s: s, inline: true)
+            : null,
+      );
+    }
+
+    final devices = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHead(
+          several ? s.recipientsHeading : s.recipientHeading,
+          trailing: several ? s.deliveredCount(delivered, rows.length) : null,
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: p.surface,
+            border: Border.all(color: p.line),
+            borderRadius: BorderRadius.circular(15),
           ),
-          if (several) ...[
-            DeviceRows(devices: view.devices, s: s),
-            if (view.current case final current?)
-              Kicker(s.goingTo(current), size: 11),
-          ],
-          FileRows(
-            files: view.files,
-            s: s,
-            // Of a send to several, which file missed which device is said
-            // in the devices' rows, not file by file.
-            over: over && !several,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+                  row(i),
+                ],
+              ],
+            ),
           ),
-        ],
-        actions: [
+        ),
+        if (advice != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 9),
+            child: Text(
+              advice,
+              style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+            ),
+          ),
+      ],
+    );
+    // From 600 wide the files of the selected device stand beside the
+    // devices, and always are shown.
+    final files = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHead(
+          several ? s.filesFor(rows[selected].name) : s.filesHeading,
+          trailing: s.files(view.files.length),
+        ),
+        if (rows.isNotEmpty) FileStatusList(view: view, row: selected, s: s),
+      ],
+    );
+    return TransferScaffold(
+      title: heading,
+      meta: text
+          ? s.textKind
+          : s.batchMeta(view.files.length, view.bytes, perDevice: several),
+      note: over
+          ? (heading == s.sendingStopped ? s.completedStay : null)
+          : (several ? s.stopsAllRemaining : null),
+      body: [
+        if (wide && !text && rows.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 95, child: devices),
+              const SizedBox(width: 19),
+              Expanded(flex: 105, child: files),
+            ],
+          )
+        else
+          devices,
+      ],
+      actions: [
+        if (over)
+          TxButton(label: s.close, onPressed: late(send.closeShown))
+        else ...[
           TxButton(
-            label: s.close,
-            kind: AppButtonKind.primary,
-            onPressed: late(send.closeShown),
+            label: s.stopSending,
+            kind: AppButtonKind.stop,
+            symbol: Symbol.stop,
+            onPressed: late(send.stopShown),
           ),
-          if (!over)
-            TxButton(label: s.stopSending, onPressed: late(send.stopShown)),
+          TxButton(label: s.hide, onPressed: late(send.closeShown)),
         ],
-      ),
+      ],
     );
   }
 }
