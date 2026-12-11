@@ -1932,12 +1932,22 @@ void main() {
                 matching: find.text(label),
               );
               expect(words, findsOneWidget, reason: label);
+              // Guards against a line limit coming back; the real check
+              // that the room is enough is the sweep below.
               final shown = tester.renderObject<RenderParagraph>(words);
-              expect(shown.didExceedMaxLines, isFalse, reason: label);
-              final cut = shown.getBoxesForSelection(
+              expect(
+                shown.didExceedMaxLines,
+                isFalse,
+                reason: '$label has no line limit that cuts it',
+              );
+              final shownBoxes = shown.getBoxesForSelection(
                 TextSelection(baseOffset: 0, extentOffset: label.length),
               );
-              expect(cut, isNotEmpty, reason: label);
+              expect(
+                shownBoxes,
+                isNotEmpty,
+                reason: '$label has boxes for all its letters',
+              );
               await _reachable(tester, words, size, label);
             }
             for (final key in ['action-file', 'action-text']) {
@@ -2328,10 +2338,176 @@ void main() {
     }
   }
 
+  // The room the compact home reserves for Send file and Send text is the
+  // height they are drawn at, at every width from 420 to 679.
+  final widths = [for (var w = 420; w < 680; w += 3) w, 455, 471, 679]..sort();
+  for (final windows in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('the send buttons\' room is as high as they are drawn in '
+            '"$code" at text ×$scale on ${windows ? 'Windows' : 'a Mac'}, at '
+            'every width from 420 to 679', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final pcApp = FakeApp(windows: windows);
+          pcApp.current = pcApp.current.copyWith(language: code);
+          final pcSend = FakeSend(pcApp);
+          pcSend.rows = const [DeviceChoice(phone, found: true, chosen: true)];
+          final s = pcApp.strings;
+          sized(tester, smallest);
+          await tester.pumpWidget(
+            LocalizedApp(
+              app: pcApp,
+              phone: false,
+              home: DesktopWindow(
+                app: pcApp,
+                send: pcSend,
+                home: '/Users/me',
+                windows: windows,
+                updater: FakeUpdater(),
+              ),
+            ),
+          );
+          final short = <String>[];
+          for (final w in widths) {
+            tester.view.physicalSize = Size(w.toDouble(), 540);
+            await tester.pump();
+            final side = (w * 0.04).clamp(14.0, 22.0);
+            final reserved = desktopActionsHeight(
+              tester.element(find.byType(DeskHome)),
+              s,
+              w - 2 * side,
+            );
+            final drawn = tester.getSize(find.byType(SendActions)).height;
+            if (drawn > reserved + 0.01) {
+              short.add('$w: reserved $reserved, drawn $drawn');
+            }
+          }
+          expect(short, isEmpty);
+        });
+      }
+    }
+  }
+
+  // The same page with eight devices and a full Activity column: nothing
+  // overflows at any of those widths, and two device rows stand whole in
+  // the list, which can be ticked after the page is scrolled to it.
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('eight devices and a full Activity column in "$code" at '
+          'text ×$scale: no overflow from 420 to 679 wide, and at 420 × 540 '
+          'two rows stand whole in the list and can be ticked', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final pcApp = FakeApp();
+        pcApp.current = pcApp.current.copyWith(language: code, name: 'W' * 30);
+        final pcSend = FakeSend(pcApp);
+        final s = pcApp.strings;
+        final names = [for (var i = 0; i < 8; i++) '${'W' * 28} $i'];
+        pcSend.rows = [
+          for (final (i, name) in names.indexed)
+            DeviceChoice(
+              SavedDevice(id: 'd$i', name: name),
+              found: i < 7,
+              chosen: i < 2,
+            ),
+        ];
+        pcSend.waits = Waiting(
+          targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+          count: 12,
+          left: const Duration(minutes: 10),
+          since: DateTime(2026, 12, 3, 10),
+          vpn: true,
+          have: ['D' * 30],
+        );
+        pcSend.set(
+          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+          lastSentOk: false,
+        );
+        pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+        sized(tester, smallest);
+        await tester.pumpWidget(
+          LocalizedApp(
+            app: pcApp,
+            phone: false,
+            home: DesktopWindow(
+              app: pcApp,
+              send: pcSend,
+              home: '/Users/me',
+              updater: FakeUpdater(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final overflowed = <String>[];
+        for (final w in widths) {
+          tester.view.physicalSize = Size(w.toDouble(), 540);
+          await tester.pump();
+          final e = tester.takeException();
+          if (e != null) {
+            overflowed.add('$w: ${e.toString().split('\n').first}');
+          }
+        }
+        expect(overflowed, isEmpty);
+
+        // At 420 × 540.
+        tester.view.physicalSize = smallest;
+        await tester.pumpAndSettle();
+        final page = find
+            .descendant(
+              of: find.byType(DeskHome),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        tester.state<ScrollableState>(page).position.jumpTo(0);
+        await tester.pump();
+        final rows = find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        );
+        final viewport = tester.getRect(rows);
+        for (final name in names.take(2)) {
+          final row = find.ancestor(
+            of: find.text(name),
+            matching: find.byType(RecipientRow),
+          );
+          expect(row, findsOneWidget, reason: name);
+          final box = tester.getRect(row);
+          expect(
+            box.top,
+            greaterThanOrEqualTo(viewport.top - 0.5),
+            reason: '$name starts inside the list',
+          );
+          expect(
+            box.bottom,
+            lessThanOrEqualTo(viewport.bottom + 0.5),
+            reason: '$name ends inside the list',
+          );
+        }
+        // Ticked after the list is scrolled to the row.
+        final third = find.text(names[2]);
+        bool inList() =>
+            third.evaluate().isNotEmpty &&
+            tester.getRect(third).bottom <= tester.getRect(rows).bottom &&
+            tester.getRect(third).top >= tester.getRect(rows).top;
+        for (var i = 0; i < 20 && !inList(); i++) {
+          await tester.drag(rows, const Offset(0, -40));
+          await tester.pump();
+        }
+        expect(inList(), isTrue, reason: 'the list scrolls to the third row');
+        expect(third.hitTestable(), findsOneWidget);
+        await tester.tap(third);
+        await tester.pump();
+        expect(pcSend.calls, contains('toggle d2'));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   // Review Focus 3 on Windows: home with eight devices at the smallest
   // window, with the system's text twice as large. Its sections are in the
-  // matrix above. Send file and Send text may end in "…" there, as on a
-  // Mac: their words have two lines.
+  // matrix above. Send file and Send text show their words whole there, as
+  // on a Mac.
   for (final code in ['en', 'ru', 'sr']) {
     testWidgets('on Windows home with eight devices holds at 420 × 540 in '
         '"$code" at text ×2: Settings, Select all, Send file and Send text '

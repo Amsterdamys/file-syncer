@@ -1,8 +1,11 @@
 #!/bin/sh
 # Draws every icon file of the app from the approved drawings, so that
 # they can be made again and checked:
-#   designs/mobile/assets/app-icon.svg       the app icon
-#   designs/redesign/assets/status-symbol.svg  the Mac's menu bar symbol
+#   designs/redesign/assets/app-icon.svg        the app icon
+#   designs/redesign/assets/app-icon-ios.svg    the iPhone and iPad icon
+#   designs/redesign/assets/status-symbol.svg   the Mac's menu bar symbol
+# These three are the masters. designs/mobile/assets/app-icon.svg is a copy
+# of the first and must stay identical to it (the script stops if not).
 # It writes the Mac icon set, the Mac menu bar symbol, the Android launcher
 # pictures (Android 7 and older) and the Windows icon file, then runs
 # tool/make_ios_icon.sh for the iPhone and iPad. Run it from anywhere; it
@@ -15,10 +18,17 @@
 # drawings by eye when a drawing changes.
 set -eu
 cd "$(dirname "$0")/.."
-icon=designs/mobile/assets/app-icon.svg
+icon=designs/redesign/assets/app-icon.svg
 symbol=designs/redesign/assets/status-symbol.svg
+if ! cmp -s "$icon" designs/mobile/assets/app-icon.svg; then
+  echo "designs/mobile/assets/app-icon.svg differs from $icon" >&2
+  exit 1
+fi
 work=$(mktemp -d)
+# The folder goes also when the script is stopped (dash does not run the
+# EXIT trap for a signal).
 trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
 
 # The icon at $1 pixels square, drawn at $2 pixels and centred on a
 # transparent canvas, into $3.
@@ -34,6 +44,8 @@ framed() {
 mac=app/macos/Runner/Assets.xcassets
 for n in 16 32 64 128 256 512 1024; do
   inner=$(awk "BEGIN { printf \"%d\", $n * 910 / 1024 + 0.5 }")
+  # An even margin on both sides keeps the drawing on a whole pixel.
+  if [ $(( (n - inner) % 2 )) -ne 0 ]; then inner=$((inner - 1)); fi
   framed "$n" "$inner" "$mac/AppIcon.appiconset/app_icon_$n.png"
 done
 

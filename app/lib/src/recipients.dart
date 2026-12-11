@@ -297,9 +297,12 @@ class RecipientList extends StatelessWidget {
     }
     final compact = _windowWidth(context) < _compact;
     final footer = Container(
-      constraints: BoxConstraints(minHeight: compact ? 32 : 0),
+      constraints: BoxConstraints(minHeight: compact ? _deskFooterMinimum : 0),
       alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _deskFooterPadX,
+        vertical: _deskFooterPadY,
+      ),
       decoration: BoxDecoration(
         color: p.soft,
         border: rows.isEmpty && searching
@@ -313,7 +316,7 @@ class RecipientList extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 searching ? s.searching : s.selectedCount(ticked),
-                style: TextStyle(fontSize: 12, color: p.muted),
+                style: _footerStyle(p.muted),
               ),
             ),
           ),
@@ -420,6 +423,201 @@ class _Spinner extends StatelessWidget {
   );
 }
 
+/// The computer's device row, drawn and measured from the same numbers.
+double _deskRowPadX(double window) => window >= _roomy ? 18 : 14;
+const double _deskRowPadY = 6;
+const double _deskRowIcon = 34;
+const double _deskRowGap = 12;
+const double _deskRowTick = 19;
+const double _deskRowFont = 15;
+const double _deskNoteIcon = 14;
+const double _deskNoteGap = 4;
+
+double _deskRowMinimum(double window) =>
+    window < _compact ? 49 : (window >= _roomy ? 62 : 57);
+
+TextStyle _rowNameStyle(Palette p, double fontSize) => TextStyle(
+  fontSize: fontSize,
+  fontWeight: FontWeight.w600,
+  height: 1.25,
+  color: p.ink,
+);
+
+TextStyle _rowNoteStyle(Color color) =>
+    TextStyle(fontSize: 12, height: 1.3, color: color);
+
+/// [style] as a text under a card draws it: with what the theme gives.
+TextStyle _inherited(BuildContext context, TextStyle style) =>
+    (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(style);
+
+/// The height of [text] in [style], wrapped at [width], at the user's text
+/// size and language.
+double _measured(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double width, {
+  int? maxLines,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: _inherited(context, style)),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+    maxLines: maxLines,
+  )..layout(maxWidth: math.max(1, width));
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
+/// How high one computer row is, with the line under it, in a card
+/// [rowWidth] wide.
+double desktopRowHeight(
+  BuildContext context,
+  Strings s,
+  DeviceChoice choice,
+  bool sameName,
+  double rowWidth,
+) {
+  final window = _windowWidth(context);
+  final p = Palette.of(context);
+  final room =
+      rowWidth -
+      2 * _deskRowPadX(window) -
+      _deskRowIcon -
+      2 * _deskRowGap -
+      _deskRowTick;
+  var height = _measured(
+    context,
+    choice.device.name,
+    _rowNameStyle(p, _deskRowFont),
+    room,
+    maxLines: 2,
+  );
+  final note = _rowNoteStyle(p.muted);
+  if (!choice.found) {
+    height +=
+        2 +
+        _measured(
+          context,
+          s.notFoundInLastSearch,
+          note,
+          room - _deskNoteIcon - _deskNoteGap,
+        );
+  }
+  if (sameName) {
+    height +=
+        2 +
+        _measured(context, s.sameNameId(_tail(choice.device.id)), note, room);
+  }
+  return math.max(_deskRowMinimum(window), height + 2 * _deskRowPadY) + 1;
+}
+
+/// What the computer's device list needs at least: the heading, the card's
+/// footer and two whole rows (fewer when there are fewer devices). The
+/// compact home reserves this much, so that the page scrolls rather than
+/// the rows shrinking to nothing.
+double desktopListMinimum(
+  BuildContext context,
+  Strings s,
+  List<DeviceChoice> rows,
+  double rowWidth,
+) {
+  final window = _windowWidth(context);
+  final compact = window < _compact;
+  final heading = math.max(
+    48.0,
+    _measured(
+      context,
+      s.sendTo,
+      const TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.6,
+        height: 1.15,
+      ),
+      rowWidth - 48,
+    ),
+  );
+  final names = <String, int>{};
+  for (final row in rows) {
+    names[row.device.name] = (names[row.device.name] ?? 0) + 1;
+  }
+  var body = 0.0;
+  for (final row in rows.take(2)) {
+    body += desktopRowHeight(
+      context,
+      s,
+      row,
+      names[row.device.name]! > 1,
+      rowWidth,
+    );
+  }
+  // The footer: its words, which share the line with the link when there
+  // is one, and the card's border.
+  final ticked = rows.where((row) => row.chosen).length;
+  final inside = rowWidth - 2 * _deskFooterPadX;
+  var link = 0.0;
+  var linkWidth = 0.0;
+  if (rows.length >= 2 && ticked < rows.length) {
+    linkWidth = math.min(
+      inside,
+      _measuredWidth(context, s.selectAll, _linkStyle(context), inside),
+    );
+    link = math.max(
+      _deskLinkMinimum,
+      _measured(context, s.selectAll, _linkStyle(context), linkWidth) +
+          2 * _deskLinkPadY,
+    );
+  }
+  final words = _measured(
+    context,
+    s.selectedCount(ticked),
+    _footerStyle(Palette.of(context).muted),
+    inside - linkWidth,
+  );
+  final footer = math.max(
+    _deskFooterMinimum,
+    math.max(words, link) + 2 * _deskFooterPadY,
+  );
+  return heading + (compact ? 10 : 12) + body + footer + 2;
+}
+
+const double _deskFooterMinimum = 32;
+const double _deskFooterPadX = 14;
+const double _deskFooterPadY = 6;
+const double _deskLinkMinimum = 26;
+const double _deskLinkPadY = 4;
+
+TextStyle _footerStyle(Color color) => TextStyle(fontSize: 12, color: color);
+
+/// The text style of the compact link in the footer, as `AppButton` sets it.
+TextStyle _linkStyle(BuildContext context) =>
+    (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+      height: 1.22,
+    );
+
+double _measuredWidth(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double width,
+) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  )..layout(maxWidth: math.max(1, width));
+  final measured = painter.width;
+  painter.dispose();
+  return measured;
+}
+
 /// One device in the list: its name, what is wrong with it (it was not
 /// found in the last search), what tells it from another device of the
 /// same name, and a box that is ticked when it is chosen. It is one
@@ -514,7 +712,7 @@ class _RecipientRowState extends State<RecipientRow> {
               Flexible(
                 child: Text(
                   s.notFoundInLastSearch,
-                  style: TextStyle(fontSize: 12, height: 1.3, color: p.warning),
+                  style: _rowNoteStyle(p.warning),
                 ),
               ),
             ],
@@ -523,24 +721,14 @@ class _RecipientRowState extends State<RecipientRow> {
       if (widget.sameName)
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(
-            s.sameNameId(tail),
-            style: TextStyle(fontSize: 12, height: 1.3, color: p.muted),
-          ),
+          child: Text(s.sameNameId(tail), style: _rowNoteStyle(p.muted)),
         ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double minHeight;
-        if (!desktop) {
-          minHeight = _phoneRowHeight(screen);
-        } else if (_windowWidth(context) < _compact) {
-          minHeight = 49;
-        } else if (_windowWidth(context) >= _roomy) {
-          minHeight = 62;
-        } else {
-          minHeight = 57;
-        }
+        final double minHeight = desktop
+            ? _deskRowMinimum(_windowWidth(context))
+            : _phoneRowHeight(screen);
         return MergeSemantics(
           child: Semantics(
             button: true,
@@ -554,9 +742,9 @@ class _RecipientRowState extends State<RecipientRow> {
                   constraints: BoxConstraints(minHeight: minHeight),
                   padding: EdgeInsets.symmetric(
                     horizontal: desktop
-                        ? (_windowWidth(context) >= _roomy ? 18 : 14)
+                        ? _deskRowPadX(_windowWidth(context))
                         : 4,
-                    vertical: desktop ? 6 : 8,
+                    vertical: desktop ? _deskRowPadY : 8,
                   ),
                   foregroundDecoration: ring
                       ? BoxDecoration(
@@ -579,7 +767,7 @@ class _RecipientRowState extends State<RecipientRow> {
                           color: desktop && chosen ? p.accent : p.muted,
                         ),
                       ),
-                      SizedBox(width: desktop ? 12 : 13),
+                      SizedBox(width: desktop ? _deskRowGap : 13),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -589,20 +777,13 @@ class _RecipientRowState extends State<RecipientRow> {
                               choice.device.name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: fontSize,
-                                fontWeight: desktop
-                                    ? FontWeight.w600
-                                    : FontWeight.w600,
-                                height: 1.25,
-                                color: p.ink,
-                              ),
+                              style: _rowNameStyle(p, fontSize),
                             ),
                             ...notes,
                           ],
                         ),
                       ),
-                      SizedBox(width: desktop ? 12 : 13),
+                      SizedBox(width: desktop ? _deskRowGap : 13),
                       tick,
                     ],
                   ),
@@ -640,12 +821,8 @@ class SendActions extends StatelessWidget {
         final double height;
         if (!desktop) {
           height = screen.width < _narrow ? 84 : 108;
-        } else if (_windowWidth(context) < _compact) {
-          height = 48;
-        } else if (_windowWidth(context) >= _roomy) {
-          height = 65;
         } else {
-          height = 58;
+          height = _deskCardMinimum(_windowWidth(context));
         }
         Widget card(
           String key,
@@ -665,7 +842,7 @@ class SendActions extends StatelessWidget {
           Expanded(
             child: card('action-file', Symbol.file, s.sendFiles, onFile),
           ),
-          SizedBox(width: desktop ? 9 : 10),
+          SizedBox(width: desktop ? _deskCardsGap : 10),
           Expanded(
             child: card('action-text', Symbol.text, s.sendTextButton, onText),
           ),
@@ -682,34 +859,57 @@ class SendActions extends StatelessWidget {
   }
 }
 
-TextStyle _actionStyle(Palette p, bool desktop) => TextStyle(
-  fontSize: desktop ? 15 : 17,
-  fontWeight: FontWeight.w600,
-  height: 1.2,
-  color: p.ink,
-);
+/// The computer's action card, drawn and measured from the same numbers.
+const double _deskCardPadX = 12;
+const double _deskCardPadY = 6;
+const double _deskCardIcon = 34;
+const double _deskCardIconGap = 10;
+const double _deskCardArrow = 16;
+const double _deskCardArrowGap = 8;
+const double _deskCardsGap = 9;
+
+/// The card's minimum height at a window width.
+double _deskCardMinimum(double window) =>
+    window < _compact ? 48 : (window >= _roomy ? 65 : 58);
+
+/// The words of an action card as drawn: what the card inherits from the
+/// theme (its text style, letter spacing and font) with the card's own.
+TextStyle _actionStyle(BuildContext context, Palette p, bool desktop) =>
+    (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(
+      TextStyle(
+        fontSize: desktop ? 15 : 17,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+        color: p.ink,
+      ),
+    );
 
 /// How high the computer's two action cards are when the row they stand in
 /// is [rowWidth] wide: as high as the words of the taller one need, at
 /// least the card's own height. The compact home reserves this much.
 double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
   final window = _windowWidth(context);
-  final minimum = window < _compact ? 48.0 : (window >= _roomy ? 65.0 : 58.0);
   final showArrow = window > _noArrows;
-  // The card's padding, the icon with its gap and the arrow with its gap.
-  final room = (rowWidth - 9) / 2 - 24 - (34 + 10) - (showArrow ? 8 + 16 : 0);
-  final style = _actionStyle(Palette.of(context), true);
+  final room =
+      (rowWidth - _deskCardsGap) / 2 -
+      2 * _deskCardPadX -
+      _deskCardIcon -
+      _deskCardIconGap -
+      (showArrow ? _deskCardArrowGap + _deskCardArrow : 0);
+  final style = _actionStyle(context, Palette.of(context), true);
   var tallest = 0.0;
   for (final label in [s.sendFiles, s.sendTextButton]) {
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
     )..layout(maxWidth: math.max(1, room));
     tallest = math.max(tallest, painter.height);
     painter.dispose();
   }
-  return math.max(minimum, tallest + 14);
+  // The card's own padding, top and bottom, and its border.
+  return math.max(_deskCardMinimum(window), tallest + 2 * _deskCardPadY + 2);
 }
 
 class _ActionCard extends StatelessWidget {
@@ -736,8 +936,8 @@ class _ActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final icon = Container(
-      width: desktop ? 34 : 38,
-      height: desktop ? 34 : 36,
+      width: desktop ? _deskCardIcon : 38,
+      height: desktop ? _deskCardIcon : 36,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: p.tint,
@@ -745,14 +945,18 @@ class _ActionCard extends StatelessWidget {
       ),
       child: SymbolIcon(symbol, size: desktop ? 20 : 24, color: p.accent),
     );
-    final arrow = SymbolIcon(Symbol.arrowRight, size: 16, color: p.muted);
+    final arrow = SymbolIcon(
+      Symbol.arrowRight,
+      size: _deskCardArrow,
+      color: p.muted,
+    );
     final text = Text(
       label,
       // The computer's words wrap with no limit, as the design has them;
       // the card grows to hold them. A phone's card keeps two lines.
       maxLines: desktop ? null : 2,
       overflow: desktop ? TextOverflow.clip : TextOverflow.ellipsis,
-      style: _actionStyle(p, desktop),
+      style: _actionStyle(context, p, desktop),
     );
     return Opacity(
       opacity: onTap == null ? 0.48 : 1,
@@ -773,17 +977,20 @@ class _ActionCard extends StatelessWidget {
               child: Container(
                 constraints: BoxConstraints(minHeight: height),
                 padding: EdgeInsets.symmetric(
-                  horizontal: desktop ? 12 : 12,
-                  vertical: desktop ? 6 : 12,
+                  horizontal: _deskCardPadX,
+                  vertical: desktop ? _deskCardPadY : 12,
                 ),
                 child: desktop
                     ? Row(
                         children: [
                           icon,
-                          const SizedBox(width: 10),
+                          const SizedBox(width: _deskCardIconGap),
                           Expanded(child: text),
                           // A narrow card has no room for the arrow.
-                          if (showArrow) ...[const SizedBox(width: 8), arrow],
+                          if (showArrow) ...[
+                            const SizedBox(width: _deskCardArrowGap),
+                            arrow,
+                          ],
                         ],
                       )
                     : Column(

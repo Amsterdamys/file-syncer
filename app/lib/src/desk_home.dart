@@ -135,94 +135,101 @@ class DeskHome extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _widest),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            if (compact) {
-              // Fills the window's height, 385 at least. The devices
-              // take what the status leaves and scroll inside their card;
-              // the status stands at the foot.
-              final side = (width * 0.04).clamp(14.0, 22.0);
-              // About what the heading, two rows, the footer of their
-              // card and the actions need at this text size, and what a
-              // short status needs: when the window has less, the page
-              // scrolls, as it does under 385.
-              final scale = MediaQuery.textScalerOf(context)
-                  .scale(1)
-                  .clamp(1.0, 3.0);
-              // Large text can take a second line in the heading and in the
-              // words of an action.
-              final sendNeeds =
-                  (scale > 1.2 ? 160 : 124) * scale +
-                  19 +
-                  desktopActionsHeight(context, s, width - 2 * side);
-              final height = math.max(
-                math.max(box.maxHeight, 385.0),
-                28 + 15 + sendNeeds + 90 * scale,
-              );
-              return SingleChildScrollView(
-                child: SizedBox(
-                  height: height,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(side, 16, side, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 128),
-                              child: sending,
+        // The devices' room is measured from the list, so a change of it
+        // lays the page out again.
+        child: ListenableBuilder(
+          listenable: send,
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, box) {
+              if (compact) {
+                // Fills the window's height, 385 at least. The devices
+                // take what the status leaves and scroll inside their card;
+                // the status stands at the foot.
+                final side = (width * 0.04).clamp(14.0, 22.0);
+                // What the devices and the actions need, and what a short
+                // status needs: when the window has less, the page scrolls,
+                // as it does under 385.
+                final scale = MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 3.0);
+                // The heading, two whole rows and the footer of the devices'
+                // card, as measured at this text size, then the actions.
+                final rowWidth = width - 2 * side;
+                final sendNeeds =
+                    desktopListMinimum(context, s, send.recipients, rowWidth) +
+                    9 +
+                    desktopActionsHeight(context, s, rowWidth);
+                final height = math.max(
+                  math.max(box.maxHeight, 385.0),
+                  28 + 15 + sendNeeds + 90 * scale,
+                );
+                return SingleChildScrollView(
+                  child: SizedBox(
+                    height: height,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(side, 16, side, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 128,
+                                ),
+                                child: sending,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 15),
-                        ConstrainedBox(
-                          // A long status scrolls in its own room, so that the
-                          // heading, two rows and the actions keep theirs.
-                          constraints: BoxConstraints(
-                            maxHeight: math.max(
-                              0,
-                              height - 28 - 15 - sendNeeds,
+                          const SizedBox(height: 15),
+                          ConstrainedBox(
+                            // A long status scrolls in its own room, so that the
+                            // heading, two rows and the actions keep theirs.
+                            constraints: BoxConstraints(
+                              maxHeight: math.max(
+                                0,
+                                height - 28 - 15 - sendNeeds,
+                              ),
                             ),
+                            child: SingleChildScrollView(child: activity()),
                           ),
-                          child: SingleChildScrollView(child: activity()),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
+                );
+              }
+              final side = (width * 0.04).clamp(16.0, 42.0);
+              return Padding(
+                padding: EdgeInsets.fromLTRB(side, 24, side, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 116,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 30),
+                        child: sending,
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 28),
+                      color: p.line,
+                    ),
+                    Expanded(
+                      flex: 100,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 30),
+                        child: activity(),
+                      ),
+                    ),
+                  ],
                 ),
               );
-            }
-            final side = (width * 0.04).clamp(16.0, 42.0);
-            return Padding(
-              padding: EdgeInsets.fromLTRB(side, 24, side, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 116,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 30),
-                      child: sending,
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                    color: p.line,
-                  ),
-                  Expanded(
-                    flex: 100,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 30),
-                      child: activity(),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );
