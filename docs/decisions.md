@@ -673,6 +673,22 @@ What the design protects against, stated plainly:
   does not talk to one without. Before any of it is built it needs a
   design the owner has agreed to, and it changes what travels between
   devices (rule 5).
+- **Owner's rules for encryption (2026-12-10):** one circle per person
+  with one long shared key, a device in exactly one circle ("No, I
+  don't want to send to friends. So my idea is okay, we have a shared
+  key and we have circles."); a new device is added from a device that
+  is already in, with six digits that work only while **Add a device**
+  is open; on the day the encrypted version arrives every device is
+  added again by hand, once (chosen over carrying today's code over by
+  itself). Told to the owner and not objected to: TLS between the
+  devices, a hard cut to 2.0.0, a lost device means a new key. **The
+  design:** `docs/superpowers/specs/2026-12-11-encryption-design.md`,
+  written 2026-12-11, not approved yet, nothing built. **Measured on the
+  build Mac (2026-12-10, outside the app):** TLS in `dart:io` 145 MB a
+  second with both ends on the Mac (plain HTTP 2510); sealing in Dart
+  with the `cryptography` package 13 to 24 MB a second, below the
+  owner's Wi-Fi (42 MB a second), hence TLS. Not measured: a phone,
+  Windows.
 
 ## Public downloads
 
