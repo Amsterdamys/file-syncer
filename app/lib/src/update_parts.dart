@@ -8,6 +8,7 @@ import 'popups.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'transfer_parts.dart';
 import 'update_info.dart';
 import 'updater.dart';
 
@@ -20,12 +21,13 @@ String? updateNoteText(Strings s, UpdateNote note) => switch (note) {
   UpdateNote.cantCheck => s.cantCheckUpdate,
 };
 
-/// The pop-up of an update, drawn from [Updater.shown]: the question with
+/// The offer of an update, drawn from [Updater.shown]: the question with
 /// yes and no; then how far the file is, with Cancel; then what comes
-/// next, or that it did not work, with Close.
+/// next, or that it did not work, with Close. On a phone it is a page
+/// (the design's `android-update.png`); on a computer a box.
 ///
-/// Leaving it (its buttons, Android's back button) is [Updater.dismiss];
-/// the pop-up itself goes when the updater has nothing more to show.
+/// Leaving it (its buttons, the page's arrow, Android's back button) is
+/// [Updater.dismiss]; it goes when the updater has nothing more to show.
 class UpdatePopup extends StatelessWidget {
   const UpdatePopup({super.key, required this.app, required this.updater});
 
@@ -56,6 +58,9 @@ class UpdatePopup extends StatelessWidget {
         color: p.muted,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
+      final title = stage == UpdateStage.offered
+          ? s.updateTitle
+          : s.updatingTitle;
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -64,82 +69,164 @@ class UpdatePopup extends StatelessWidget {
         // It opens by itself, and its buttons change under the finger.
         child: Steady(
           mark: stage,
-          builder: (context, late) => Panel(
-            title: stage == UpdateStage.offered
-                ? s.updateTitle
-                : s.updatingTitle,
-            kicker: s.version(view.version),
-            symbol: Symbol.download,
-            actions: switch (stage) {
+          builder: (context, late) {
+            // What it says; the phone sets the news apart in a section.
+            final what = switch (stage) {
               UpdateStage.offered => [
-                AppButton(
-                  label: updater.canInstall ? s.updateNow : s.download,
-                  kind: AppButtonKind.primary,
-                  symbol: Symbol.download,
-                  onPressed: late(updater.accept),
+                Text(s.updateText(view.version, updater.version), style: words),
+                if (news.isNotEmpty && !phone) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    s.updateNews,
+                    style: words.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  for (final line in news) _NewsLine(line, style: words),
+                ],
+                if (!updater.canInstall && !phone) ...[
+                  SizedBox(height: news.isEmpty ? 4 : 10),
+                  Text(s.updateOpensPage, style: small),
+                ],
+              ],
+              UpdateStage.downloading => [
+                TransferBar(
+                  fraction: view.bytes > 0 ? view.received / view.bytes : 0,
+                  color: p.accent,
                 ),
-                AppButton(label: s.notNow, onPressed: late(updater.dismiss)),
-              ],
-              UpdateStage.downloading || UpdateStage.waiting => [
-                AppButton(label: s.cancel, onPressed: late(updater.dismiss)),
-              ],
-              UpdateStage.installing || UpdateStage.failed => [
-                AppButton(
-                  label: s.close,
-                  kind: AppButtonKind.primary,
-                  onPressed: late(updater.dismiss),
+                const SizedBox(height: 6),
+                Text(
+                  s.fileProgress(done: view.received, total: view.bytes),
+                  style: small,
                 ),
               ],
-            },
-            child: Semantics(
-              liveRegion: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: switch (stage) {
-                  UpdateStage.offered => [
-                    Text(
-                      s.updateText(view.version, updater.version),
-                      style: words,
+              UpdateStage.waiting => [Text(s.updateWaiting, style: words)],
+              UpdateStage.installing => [
+                Text(s.updateInstalling, style: words),
+              ],
+              UpdateStage.failed => [
+                Text(s.updateFailed, style: words.copyWith(color: p.danger)),
+              ],
+            };
+            final yes = stage == UpdateStage.offered
+                ? (updater.canInstall ? s.updateNow : s.download)
+                : null;
+            if (phone) {
+              return AuxPage(
+                title: title,
+                backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+                onBack: updater.dismiss,
+                body: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (stage != UpdateStage.offered)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Text(s.version(view.version), style: small),
+                          ),
+                        ...what,
+                        // `.aux-section`: what is new, in a box.
+                        if (stage == UpdateStage.offered &&
+                            news.isNotEmpty) ...[
+                          SectionTitle(s.updateNews),
+                          SettingsGroup(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  10,
+                                  14,
+                                  14,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (final line in news)
+                                      _NewsLine(line, style: words),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (stage == UpdateStage.offered && !updater.canInstall)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(s.updateOpensPage, style: small),
+                          ),
+                      ],
                     ),
-                    if (news.isNotEmpty) ...[
-                      SizedBox(height: phone ? 14 : 12),
-                      Text(
-                        s.updateNews,
-                        style: words.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 14),
+                  ...switch (stage) {
+                    UpdateStage.offered => [
+                      TxButton(
+                        label: yes!,
+                        kind: AppButtonKind.primary,
+                        symbol: Symbol.download,
+                        onPressed: late(updater.accept),
                       ),
-                      for (final line in news) _NewsLine(line, style: words),
+                      const SizedBox(height: 9),
+                      TxButton(
+                        label: s.notNow,
+                        kind: AppButtonKind.quiet,
+                        onPressed: late(updater.dismiss),
+                      ),
                     ],
-                    if (!updater.canInstall) ...[
-                      SizedBox(height: news.isEmpty ? 4 : 10),
-                      Text(s.updateOpensPage, style: small),
+                    UpdateStage.downloading || UpdateStage.waiting => [
+                      TxButton(
+                        label: s.cancel,
+                        onPressed: late(updater.dismiss),
+                      ),
                     ],
-                  ],
-                  UpdateStage.downloading => [
-                    TransferBar(
-                      fraction: view.bytes > 0 ? view.received / view.bytes : 0,
-                      color: p.accent,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      s.fileProgress(done: view.received, total: view.bytes),
-                      style: small,
-                    ),
-                  ],
-                  UpdateStage.waiting => [Text(s.updateWaiting, style: words)],
-                  UpdateStage.installing => [
-                    Text(s.updateInstalling, style: words),
-                  ],
-                  UpdateStage.failed => [
-                    Text(
-                      s.updateFailed,
-                      style: words.copyWith(color: p.danger),
-                    ),
-                  ],
-                },
+                    UpdateStage.installing || UpdateStage.failed => [
+                      TxButton(
+                        label: s.close,
+                        kind: AppButtonKind.primary,
+                        onPressed: late(updater.dismiss),
+                      ),
+                    ],
+                  },
+                ],
+              );
+            }
+            return Panel(
+              title: title,
+              kicker: s.version(view.version),
+              symbol: Symbol.download,
+              actions: switch (stage) {
+                UpdateStage.offered => [
+                  AppButton(
+                    label: yes!,
+                    kind: AppButtonKind.primary,
+                    symbol: Symbol.download,
+                    onPressed: late(updater.accept),
+                  ),
+                  AppButton(label: s.notNow, onPressed: late(updater.dismiss)),
+                ],
+                UpdateStage.downloading || UpdateStage.waiting => [
+                  AppButton(label: s.cancel, onPressed: late(updater.dismiss)),
+                ],
+                UpdateStage.installing || UpdateStage.failed => [
+                  AppButton(
+                    label: s.close,
+                    kind: AppButtonKind.primary,
+                    onPressed: late(updater.dismiss),
+                  ),
+                ],
+              },
+              child: Semantics(
+                liveRegion: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: what,
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       );
     },
@@ -231,9 +318,9 @@ class DeskUpdateRow extends StatelessWidget {
   }
 }
 
-/// The part of the phone's settings about updates: the app's version in a
-/// row whose tap looks for a newer one now and takes it, and the switch
-/// for the check the app makes by itself.
+/// The Updates section of the phone's settings: the app's version in a
+/// row whose tap looks for a newer one now and takes it, the switch for the
+/// check the app makes by itself, and how often it does.
 class PhoneUpdateRows extends StatelessWidget {
   const PhoneUpdateRows({super.key, required this.app, required this.updater});
 
@@ -253,19 +340,19 @@ class PhoneUpdateRows extends StatelessWidget {
             SettingRow(
               label: s.version(updater.version),
               value: updateNoteText(s, updater.note) ?? s.updateToLatest,
-              symbol: Symbol.download,
+              symbol: Symbol.chevronRight,
               onTap: updater.note == UpdateNote.checking
                   ? null
                   : updater.checkNow,
             ),
+            SwitchRow(
+              label: s.autoUpdate,
+              value: app.settings.autoUpdate,
+              onChanged: app.setAutoUpdate,
+            ),
           ],
         ),
-        const SizedBox(height: 10),
-        SwitchRow(
-          label: s.autoUpdate,
-          value: app.settings.autoUpdate,
-          onChanged: app.setAutoUpdate,
-        ),
+        Note(s.updateEvery),
       ],
     );
   }

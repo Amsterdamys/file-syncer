@@ -181,11 +181,17 @@ class _PopupHostState extends State<PopupHost> {
       navigator,
       _updating,
       wanted: updater?.shown != null,
-      open: () => panelRoute<void>(
-        context,
-        dismissible: false,
-        builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
-      ),
+      // A page on a phone, a box on a computer.
+      open: () => Device.phoneOf(context)
+          ? pageRoute<void>(
+              context,
+              builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
+            )
+          : panelRoute<void>(
+              context,
+              dismissible: false,
+              builder: (_) => UpdatePopup(app: widget.app, updater: updater!),
+            ),
     );
   }
 

@@ -21,15 +21,17 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: first ? 0 : 22, bottom: 8),
+    // `.aux-section h2`: 15, bold, 7 under it; sections stand 21 apart, and
+    // the first 14 under the page's heading.
+    padding: EdgeInsets.only(top: first ? 14 : 21, bottom: 7),
     child: Semantics(
       header: true,
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 17,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.55,
+          letterSpacing: -0.3,
           height: 1.3,
           color: Palette.of(context).ink,
         ),
@@ -38,7 +40,8 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
-/// A small explanation under a setting.
+/// A small explanation under a group of settings, as the design's
+/// `.aux-section>p`.
 class Note extends StatelessWidget {
   const Note(this.text, {super.key, this.color});
 
@@ -47,11 +50,11 @@ class Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(1, 8, 1, 0),
+    padding: const EdgeInsets.fromLTRB(1, 9, 1, 0),
     child: Text(
       text,
       style: TextStyle(
-        fontSize: 12,
+        fontSize: 14,
         height: 1.5,
         color: color ?? Palette.of(context).muted,
       ),
@@ -117,7 +120,7 @@ class SettingRow extends StatelessWidget {
         onTap: onTap,
         child: ExcludeSemantics(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 51),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
@@ -135,7 +138,7 @@ class SettingRow extends StatelessWidget {
                         Text(
                           value,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             fontWeight: FontWeight.w600,
                             letterSpacing: code ? 1.44 : -0.3,
                             fontFeatures: code
@@ -148,7 +151,7 @@ class SettingRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  SymbolIcon(symbol, size: 17, color: p.ink),
+                  SymbolIcon(symbol, size: 16, color: p.accent),
                 ],
               ),
             ),
@@ -183,32 +186,13 @@ class ChoiceRow extends StatelessWidget {
         onTap: onTap,
         child: ExcludeSemantics(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+            constraints: const BoxConstraints(minHeight: 51),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              // `.aux-row` with an `.aux-radio` at its end: 18 round, a
+              // thin ring, or the accent with a check on it.
               child: Row(
                 children: [
-                  Container(
-                    width: 19,
-                    height: 19,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected ? p.accent : p.muted,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: selected
-                        ? DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: p.accent,
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       label,
@@ -218,6 +202,20 @@ class ChoiceRow extends StatelessWidget {
                         color: p.ink,
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 18,
+                    height: 18,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? p.accent : null,
+                      border: Border.all(color: selected ? p.accent : p.muted),
+                    ),
+                    child: selected
+                        ? SymbolIcon(Symbol.check, size: 13, color: p.onAccent)
+                        : null,
                   ),
                 ],
               ),
@@ -262,7 +260,8 @@ class _Toggle extends StatelessWidget {
   }
 }
 
-/// A setting that is on or off, in a frame of its own.
+/// A setting that is on or off: a row of a [SettingsGroup], its switch at
+/// the end, as the design's `.aux-row` with an `.aux-switch`.
 class SwitchRow extends StatelessWidget {
   const SwitchRow({
     super.key,
@@ -281,39 +280,28 @@ class SwitchRow extends StatelessWidget {
     return Semantics(
       toggled: value,
       label: label,
-      child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: p.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: ExcludeSemantics(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.42,
-                          color: p.ink,
-                        ),
+      child: InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 51),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.42,
+                        color: p.ink,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    _Toggle(on: value, size: const Size(39, 24), knob: 18),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  _Toggle(on: value, size: const Size(38, 22), knob: 16),
+                ],
               ),
             ),
           ),

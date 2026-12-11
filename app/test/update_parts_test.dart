@@ -11,6 +11,7 @@ import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/updater.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
@@ -97,6 +98,8 @@ void main() {
 
   for (final phone in [true, false]) {
     final where = phone ? 'a phone' : 'a computer';
+    // The page of a phone has the design's buttons, a computer's box its own.
+    final Type button = phone ? TxButton : AppButton;
 
     group('on $where, the pop-up of an update', () {
       testWidgets('asks: which version there is, which one this is, and '
@@ -112,8 +115,8 @@ void main() {
           find.text('Version 1.3.0 is available. You have 1.2.0.'),
           findsOneWidget,
         );
-        expect(find.widgetWithText(AppButton, 'Update'), findsOneWidget);
-        expect(find.widgetWithText(AppButton, 'Not now'), findsOneWidget);
+        expect(find.widgetWithText(button, 'Update'), findsOneWidget);
+        expect(find.widgetWithText(button, 'Not now'), findsOneWidget);
         expect(find.text(en.updateOpensPage), findsNothing);
         expect(inPopup(find.byType(TransferBar)), findsNothing);
         // The version says nothing of what is new: no heading for it.
@@ -146,8 +149,8 @@ void main() {
         expect(first.dy, greaterThan(heading.dy));
         expect(second.dy, greaterThan(first.dy));
         // The question is still asked.
-        expect(find.widgetWithText(AppButton, 'Update'), findsOneWidget);
-        expect(find.widgetWithText(AppButton, 'Not now'), findsOneWidget);
+        expect(find.widgetWithText(button, 'Update'), findsOneWidget);
+        expect(find.widgetWithText(button, 'Not now'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -207,7 +210,7 @@ void main() {
           for (final line in lines[lang.code]!) {
             expect(inPopup(find.text(line)), findsOneWidget, reason: line);
           }
-          final no = find.widgetWithText(AppButton, app.strings.notNow);
+          final no = find.widgetWithText(button, app.strings.notNow);
           await tester.ensureVisible(no);
           await tester.pumpAndSettle();
           await tester.tap(no);
@@ -219,6 +222,76 @@ void main() {
           await tester.pumpAndSettle();
         }
       });
+
+      testWidgets('the update offer is a page on a phone and a box on a '
+          'computer', (tester) async {
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        expect(
+          inPopup(find.byType(Panel)),
+          phone ? findsNothing : findsOneWidget,
+        );
+        expect(find.byType(AuxPage), phone ? findsOneWidget : findsNothing);
+        if (phone) {
+          // As the design's `android-update.png`: the way back and the
+          // app's name, the title, the two buttons one under the other.
+          expect(find.text('File Syncer'), findsOneWidget);
+          expect(find.byTooltip('Back'), findsOneWidget);
+          final yes = tester.getRect(find.widgetWithText(TxButton, 'Update'));
+          final no = tester.getRect(find.widgetWithText(TxButton, 'Not now'));
+          expect(no.top, greaterThan(yes.bottom));
+          expect(yes.left, no.left);
+          expect(
+            tester
+                .widget<TxButton>(find.widgetWithText(TxButton, 'Not now'))
+                .kind,
+            AppButtonKind.quiet,
+          );
+        }
+      });
+
+      testWidgets('the arrow of the page is Not now', (tester) async {
+        if (!phone) return;
+        await pump(tester, phone: phone);
+        updater.show(view(UpdateStage.offered));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pump();
+        expect(updater.calls, ['dismiss']);
+      });
+
+      for (final lang in Lang.values) {
+        testWidgets('at ${phone ? '320 × 568' : '420 × 540'} in "${lang.code}" '
+            'with the text twice as large: every stage fits and its buttons '
+            'can be hit', (tester) async {
+          app.current = app.current.copyWith(language: lang.code);
+          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await pump(
+            tester,
+            phone: phone,
+            screen: phone ? const Size(320, 568) : const Size(420, 540),
+          );
+          for (final stage in UpdateStage.values) {
+            updater.show(view(stage, received: 5000000, news: most()));
+            await tester.pumpAndSettle();
+            await tester.pump(kPopupSettle);
+            expect(tester.takeException(), isNull, reason: '$lang $stage');
+            final buttons = find.descendant(
+              of: find.byType(UpdatePopup),
+              matching: find.byType(button),
+            );
+            expect(buttons, findsWidgets, reason: '$stage');
+            for (final e in buttons.evaluate()) {
+              final one = find.byWidget(e.widget);
+              await tester.ensureVisible(one);
+              await tester.pump();
+              expect(one.hitTestable(), findsOneWidget, reason: '$lang $stage');
+            }
+          }
+        });
+      }
 
       testWidgets('Update is yes, Not now is no', (tester) async {
         await pump(tester, phone: phone);
@@ -262,9 +335,9 @@ void main() {
         updater.show(view(UpdateStage.offered));
         await tester.pumpAndSettle();
         await tester.pump(kPopupSettle);
-        expect(find.widgetWithText(AppButton, 'Update'), findsNothing);
+        expect(find.widgetWithText(button, 'Update'), findsNothing);
         expect(find.text(en.updateOpensPage), findsOneWidget);
-        await tester.tap(find.widgetWithText(AppButton, 'Download'));
+        await tester.tap(find.widgetWithText(button, 'Download'));
         await tester.pump();
         expect(updater.calls, ['accept']);
       });
@@ -296,9 +369,9 @@ void main() {
           closeTo(0.4, 0.001),
         );
         expect(find.text('40% · 4.5 MB of 11.3 MB'), findsOneWidget);
-        expect(find.widgetWithText(AppButton, 'Update'), findsNothing);
+        expect(find.widgetWithText(button, 'Update'), findsNothing);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.tap(find.widgetWithText(button, 'Cancel'));
         await tester.pump();
         expect(updater.calls, ['dismiss']);
       });
@@ -313,7 +386,7 @@ void main() {
           findsOneWidget,
         );
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.tap(find.widgetWithText(button, 'Cancel'));
         await tester.pump();
         expect(updater.calls, ['dismiss']);
       });
@@ -324,10 +397,10 @@ void main() {
         updater.show(view(UpdateStage.installing, received: 11256778));
         await tester.pumpAndSettle();
         expect(find.text(app.strings.updateInstalling), findsOneWidget);
-        expect(find.widgetWithText(AppButton, 'Cancel'), findsNothing);
-        expect(inPopup(find.byType(AppButton)), findsOneWidget);
+        expect(find.widgetWithText(button, 'Cancel'), findsNothing);
+        expect(inPopup(find.byType(button)), findsOneWidget);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(AppButton, 'Close'));
+        await tester.tap(find.widgetWithText(button, 'Close'));
         await tester.pump();
         expect(updater.calls, ['dismiss']);
       });
@@ -340,8 +413,8 @@ void main() {
         final words = tester.widget<Text>(find.text(en.updateFailed));
         final context = tester.element(find.byType(UpdatePopup));
         expect(words.style!.color, Palette.of(context).danger);
-        expect(inPopup(find.byType(AppButton)), findsOneWidget);
-        expect(find.widgetWithText(AppButton, 'Close'), findsOneWidget);
+        expect(inPopup(find.byType(button)), findsOneWidget);
+        expect(find.widgetWithText(button, 'Close'), findsOneWidget);
       });
 
       testWidgets('the buttons that take the place of others wait a '
@@ -352,11 +425,11 @@ void main() {
         await tester.pump(kPopupSettle);
         updater.show(view(UpdateStage.downloading));
         await tester.pump();
-        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.tap(find.widgetWithText(button, 'Cancel'));
         await tester.pump();
         expect(updater.calls, isEmpty);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+        await tester.tap(find.widgetWithText(button, 'Cancel'));
         await tester.pump();
         expect(updater.calls, ['dismiss']);
       });
@@ -487,10 +560,7 @@ void main() {
         'to the latest and the switch for the daily check', (tester) async {
       await pumpWindow(tester);
       expect(find.text('Version 1.2.0'), findsOneWidget);
-      await click(
-        tester,
-        find.widgetWithText(AppButton, 'Update to the latest'),
-      );
+      await click(tester, find.widgetWithText(AppButton, 'Check for updates'));
       expect(updater.calls, ['checkNow']);
       final daily = find.widgetWithText(
         DeskSwitch,
@@ -511,7 +581,7 @@ void main() {
       updater.say(UpdateNote.checking);
       await tester.pump();
       expect(find.text('Checking…'), findsOneWidget);
-      final button = find.widgetWithText(AppButton, 'Update to the latest');
+      final button = find.widgetWithText(AppButton, 'Check for updates');
       expect(tester.widget<AppButton>(button).onPressed, isNull);
     });
 
@@ -525,10 +595,7 @@ void main() {
       await tester.pump();
       expect(find.text('You have the latest version'), findsNothing);
       expect(find.text('Can’t check right now'), findsOneWidget);
-      await click(
-        tester,
-        find.widgetWithText(AppButton, 'Update to the latest'),
-      );
+      await click(tester, find.widgetWithText(AppButton, 'Check for updates'));
       expect(updater.calls, ['checkNow']);
       updater.say(UpdateNote.none);
       await tester.pump();
@@ -634,7 +701,7 @@ void main() {
       await pumpSettings(tester);
       expect(find.text('Updates'), findsOneWidget);
       final row = find.widgetWithText(SettingRow, 'Version 1.2.0');
-      expect(tester.widget<SettingRow>(row).value, 'Update to the latest');
+      expect(tester.widget<SettingRow>(row).value, 'Check for updates');
       await tap(tester, row);
       expect(updater.calls, ['checkNow']);
     });

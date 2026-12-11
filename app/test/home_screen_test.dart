@@ -331,7 +331,13 @@ void main() {
         await tester.tap(find.text(s.deviceName));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, name');
-        await tester.tap(find.byTooltip(s.cancel));
+        // The name has a page of its own: the arrow leaves it.
+        await tester.tap(
+          find.byTooltip(
+            MaterialLocalizations.of(tester.element(find.byType(TextField)))
+                .backButtonTooltip,
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(s.deviceCode));
         await tester.pumpAndSettle();

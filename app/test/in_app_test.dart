@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
@@ -229,7 +230,12 @@ void main() {
     var clicked = inApp.showText(from: 'Pixel 8', text: 'Meet at 10:30', s: en);
     await tester.pumpAndSettle();
     expect(find.byType(Panel), findsNothing);
-    expect(find.byType(TransferScaffold), findsOneWidget);
+    // The design's `.aux` page: the arrow and the app's name, then the
+    // heading.
+    expect(find.byType(AuxPage), findsOneWidget);
+    expect(find.byType(TransferScaffold), findsNothing);
+    expect(find.text('File Syncer'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Received text'), findsOneWidget);
     expect(find.text('From Pixel 8'), findsOneWidget);
     expect(find.text('Meet at 10:30'), findsOneWidget);
@@ -241,7 +247,7 @@ void main() {
     clicked = inApp.showText(from: 'Pixel 8', text: 'Meet at 10:30', s: en);
     await tester.pumpAndSettle();
     expect(find.byType(Panel), findsOneWidget);
-    expect(find.byType(TransferScaffold), findsNothing);
+    expect(find.byType(AuxPage), findsNothing);
     expect(find.text('Text from Pixel 8'), findsOneWidget);
     expect(find.text('Meet at 10:30'), findsOneWidget);
     final box = tester.getRect(find.byType(Panel));
@@ -366,6 +372,17 @@ void main() {
       await clicked;
     });
   }
+
+  testWidgets('the arrow of the received text\'s page means Close', (
+    tester,
+  ) async {
+    await pump(tester, phone: true);
+    final clicked = inApp.showText(from: 'Pixel 8', text: 'x', s: en);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(await clicked, TextAction.close);
+  });
 
   testWidgets('a long text at 320 x 568 and text x2: Copy can be scrolled '
       'to and tapped', (tester) async {

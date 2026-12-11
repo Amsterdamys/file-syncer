@@ -25,6 +25,100 @@ Widget on({required bool phone, required Widget child, double? width}) =>
 
 void main() {
   group('on the phone', () {
+    // The design's `settings.css`: `.aux-section h2`, `.aux-box`,
+    // `.aux-row`, `.aux-radio`, `.aux-switch`, `.aux-section>p`.
+    testWidgets('the look is the design\'s: sizes, symbols, colours', (
+      tester,
+    ) async {
+      final p = Palette.mobileLight;
+      await tester.pumpWidget(
+        on(
+          phone: true,
+          child: Column(
+            children: [
+              const SectionTitle('Receiving'),
+              SettingsGroup(
+                children: [
+                  SettingRow(
+                    label: 'Device name',
+                    value: 'Pixel 8',
+                    symbol: Symbol.edit,
+                    onTap: () {},
+                  ),
+                  ChoiceRow(
+                    label: 'Ask me first',
+                    selected: true,
+                    onTap: () {},
+                  ),
+                  ChoiceRow(label: 'Save', selected: false, onTap: () {}),
+                  SwitchRow(label: 'Switch', value: true, onChanged: (_) {}),
+                ],
+              ),
+              const Note('A note'),
+            ],
+          ),
+        ),
+      );
+      final title = tester.widget<Text>(find.text('Receiving')).style!;
+      expect(title.fontSize, 15);
+      expect(title.fontWeight, FontWeight.w600);
+      expect(tester.widget<Text>(find.text('Device name')).style!.fontSize, 12);
+      expect(
+        tester.widget<Text>(find.text('Device name')).style!.color,
+        p.muted,
+      );
+      final value = tester.widget<Text>(find.text('Pixel 8')).style!;
+      expect(value.fontSize, 15);
+      expect(value.fontWeight, FontWeight.w600);
+      expect(
+        tester.widget<Text>(find.text('Ask me first')).style!.fontSize,
+        15,
+      );
+      expect(tester.widget<Text>(find.text('A note')).style!.fontSize, 14);
+      // The sign at the row's end: 16, in the accent.
+      final sign = tester.widget<SymbolIcon>(
+        find.descendant(
+          of: find.byType(SettingRow),
+          matching: find.byType(SymbolIcon),
+        ),
+      );
+      expect(sign.size, 16);
+      expect(sign.color, p.accent);
+      // The chosen radio is an accent disc of 18 with a check on it.
+      final radio = find.descendant(
+        of: find.widgetWithText(ChoiceRow, 'Ask me first'),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.constraints?.maxWidth == 18,
+        ),
+      );
+      expect(radio, findsOneWidget);
+      expect(tester.getSize(radio), const Size(18, 18));
+      final check = tester.widget<SymbolIcon>(
+        find.descendant(
+          of: find.widgetWithText(ChoiceRow, 'Ask me first'),
+          matching: find.byType(SymbolIcon),
+        ),
+      );
+      expect(check.symbol, Symbol.check);
+      expect(check.size, 13);
+      expect(check.color, p.onAccent);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ChoiceRow, 'Save'),
+          matching: find.byType(SymbolIcon),
+        ),
+        findsNothing,
+      );
+      // The switch: 38 × 22.
+      final toggle = find.descendant(
+        of: find.byType(SwitchRow),
+        matching: find.byWidgetPredicate(
+          (w) => w is AnimatedContainer && w.constraints?.maxWidth == 38,
+        ),
+      );
+      expect(tester.getSize(toggle), const Size(38, 22));
+    });
+
     testWidgets('a row shows what it is and what it holds, and opens', (
       tester,
     ) async {
@@ -56,7 +150,7 @@ void main() {
       expect(find.text('Pixel 8'), findsOneWidget);
       expect(find.text('483 920'), findsOneWidget);
       final first = find.byType(SettingRow).first;
-      expect(tester.getSize(first).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(first).height, greaterThanOrEqualTo(51));
       expect(
         tester.getSemantics(first),
         matchesSemantics(
@@ -99,7 +193,7 @@ void main() {
         ),
       );
       final rows = find.byType(ChoiceRow);
-      expect(tester.getSize(rows.first).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(rows.first).height, greaterThanOrEqualTo(51));
       expect(
         tester.getSemantics(rows.first),
         matchesSemantics(
@@ -136,10 +230,14 @@ void main() {
       await tester.pumpWidget(
         on(
           phone: true,
-          child: SwitchRow(
-            label: 'Receive when closed',
-            value: true,
-            onChanged: values.add,
+          child: SettingsGroup(
+            children: [
+              SwitchRow(
+                label: 'Receive when closed',
+                value: true,
+                onChanged: values.add,
+              ),
+            ],
           ),
         ),
       );
@@ -156,7 +254,7 @@ void main() {
       );
       expect(
         tester.getSize(find.byType(SwitchRow)).height,
-        greaterThanOrEqualTo(48),
+        greaterThanOrEqualTo(51),
       );
       await tester.tap(find.text('Receive when closed'));
       expect(values, [false]);
@@ -190,10 +288,14 @@ void main() {
                   ),
                 ],
               ),
-              SwitchRow(
-                label: 'Принимать, когда приложение закрыто',
-                value: false,
-                onChanged: (_) {},
+              SettingsGroup(
+                children: [
+                  SwitchRow(
+                    label: 'Принимать, когда приложение закрыто',
+                    value: false,
+                    onChanged: (_) {},
+                  ),
+                ],
               ),
               const Note(
                 'Телефон принимает файлы, только пока File Syncer открыт.',

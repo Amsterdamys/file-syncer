@@ -10,6 +10,7 @@ import 'parts.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'transfer_parts.dart';
 
 /// How a field to type into looks: on a phone and on a computer.
 InputDecoration fieldDecoration(BuildContext context, {String? hint}) {
@@ -239,17 +240,116 @@ class _CodeBoxState extends State<_CodeBox> {
   }
 }
 
-/// Opens the box this device's [name] is changed in, in the language [s];
-/// what was typed on Save, `null` when the box was left.
+/// Opens the page (on a phone) or the box (on a computer) this device's
+/// [name] is changed in, in the language [s]; what was typed on Save,
+/// `null` when it was left.
 Future<String?> showNameBox(
   BuildContext context, {
   required Strings s,
   required String name,
-}) => showPanel<String>(
-  context,
-  builder: (_) => _NameBox(s: s, name: name),
-);
+}) => Device.phoneOf(context)
+    ? showPage<String>(
+        context,
+        builder: (_) => _NamePage(s: s, name: name),
+      )
+    : showPanel<String>(
+        context,
+        builder: (_) => _NameBox(s: s, name: name),
+      );
 
+/// The phone's page for the name, as the design's `android-name.png`: the
+/// way back (which leaves it as it was), the title, the words about who sees
+/// the name, the field, and Save.
+class _NamePage extends StatefulWidget {
+  const _NamePage({required this.s, required this.name});
+
+  final Strings s;
+  final String name;
+
+  @override
+  State<_NamePage> createState() => _NamePageState();
+}
+
+class _NamePageState extends State<_NamePage> {
+  late final _text = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_text.text.trim().isNotEmpty) Navigator.of(context).pop(_text.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final p = Palette.of(context);
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(9),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return AuxPage(
+      title: s.deviceName,
+      backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+      onBack: () => Navigator.of(context).maybePop(),
+      body: [
+        Semantics(
+          container: true,
+          label: s.nameHint,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    s.nameHint,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: p.muted,
+                    ),
+                  ),
+                ),
+              ),
+              TextField(
+                controller: _text,
+                autofocus: true,
+                maxLength: kMaxNameLength,
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _save(),
+                style: TextStyle(fontSize: 17, color: p.ink),
+                decoration: fieldDecoration(context).copyWith(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  border: border(p.line),
+                  enabledBorder: border(p.line),
+                  focusedBorder: border(p.accent, 2),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        TxButton(
+          label: s.save,
+          kind: AppButtonKind.primary,
+          onPressed: _text.text.trim().isEmpty ? null : _save,
+        ),
+      ],
+    );
+  }
+}
+
+/// The computer's box for the name: the field, Cancel and Save.
 class _NameBox extends StatefulWidget {
   const _NameBox({required this.s, required this.name});
 

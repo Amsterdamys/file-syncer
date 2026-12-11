@@ -62,85 +62,177 @@ class TransferBar extends StatelessWidget {
 }
 
 /// The top of a phone's page: the app's mark and name with something at
-/// the end ([trailing]), or, with a [title], the way back and that title.
+/// the end ([trailing]); or, with [onBack], the form of the pages inside
+/// it, as the design's `.aux-nav`: the way back and the app's name, with a
+/// line under them.
 class Masthead extends StatelessWidget {
   const Masthead({
     super.key,
-    this.title,
     this.trailing,
     this.backLabel,
     this.onBack,
     this.inset = 0,
   });
 
-  final String? title;
   final Widget? trailing;
   final String? backLabel;
   final VoidCallback? onBack;
 
   /// How far its content stands from each side; its line under it runs
-  /// the full width.
+  /// the full width. Only the home form has it.
   final double inset;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final short = isShort(context);
-    // Only the home form is restyled; the one with a title (settings) is
-    // built in its own task.
-    final home = title == null;
+    if (onBack != null) return _back(context, p);
     final name = TextStyle(
       fontSize: 22,
       fontWeight: FontWeight.w700,
-      letterSpacing: home ? -0.5 : -1.2,
+      letterSpacing: -0.5,
       height: 1.12,
       color: p.ink,
     );
     return Container(
-      constraints: BoxConstraints(minHeight: home ? 62 : (short ? 48 : 72)),
-      padding: EdgeInsets.fromLTRB(
-        inset,
-        home ? 0 : (short ? 3 : 15),
-        inset,
-        home ? 0 : (short ? 5 : 17),
-      ),
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: EdgeInsets.symmetric(horizontal: inset),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: p.line)),
       ),
       child: Row(
         children: [
-          if (title case final title?) ...[
-            if (onBack != null) ...[
-              IconAction(
-                symbol: Symbol.arrowLeft,
-                label: backLabel ?? '',
-                onPressed: onBack,
-              ),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: name,
-                  textScaler: headingScaler(context),
-                ),
-              ),
+          BrandMark(size: 30, color: p.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'File Syncer',
+              style: name,
+              textScaler: headingScaler(context),
             ),
-          ] else ...[
-            BrandMark(size: 30, color: p.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'File Syncer',
-                style: name,
-                textScaler: headingScaler(context),
-              ),
-            ),
-          ],
+          ),
           ?trailing,
         ],
+      ),
+    );
+  }
+
+  /// `.aux-nav`: 58 high at least, a 44 square arrow that starts 10 before
+  /// the edge, 12 of space, the name in 14, bold.
+  Widget _back(BuildContext context, Palette p) => Container(
+    constraints: const BoxConstraints(minHeight: 58),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: p.line)),
+    ),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 34,
+          height: 44,
+          child: OverflowBox(
+            minWidth: 44,
+            maxWidth: 44,
+            alignment: AlignmentDirectional.centerEnd,
+            child: IconButton(
+              tooltip: backLabel ?? '',
+              onPressed: onBack,
+              icon: SymbolIcon(Symbol.arrowLeft, size: 20, color: p.ink),
+              style: IconButton.styleFrom(
+                fixedSize: const Size(44, 44),
+                minimumSize: const Size(44, 44),
+                padding: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'File Syncer',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: p.ink,
+            ),
+            textScaler: headingScaler(context),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A page of the phone's inner screens (settings, the name, the language,
+/// an update, a received text), as the design's `.aux`: the way back and
+/// the app's name on top, then the page's big [title] and the [body], which
+/// scrolls. On a tablet it is 670 wide, in the middle.
+class AuxPage extends StatelessWidget {
+  const AuxPage({
+    super.key,
+    required this.title,
+    required this.backLabel,
+    required this.onBack,
+    required this.body,
+  });
+
+  final String title;
+  final String backLabel;
+  final VoidCallback onBack;
+  final List<Widget> body;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    return Scaffold(
+      backgroundColor: p.paper,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 670),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 23),
+                  child: Masthead(backLabel: backLabel, onBack: onBack),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(23, 0, 23, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24, bottom: 15),
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              textScaler: headingScaler(context),
+                              style: TextStyle(
+                                fontSize: (width * 0.078).clamp(28.0, 36.0),
+                                fontWeight: FontWeight.w700,
+                                letterSpacing:
+                                    -0.05 * (width * 0.078).clamp(28.0, 36.0),
+                                height: 1.07,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ...body,
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -401,7 +401,6 @@ abstract class Strings {
 
   /// [phoneNote] for a phone that receives in the background.
   String get phoneNoteBackground;
-  String get backgroundTitle;
   String get receiveInBackground;
 
   /// The permanent notification of a phone that receives in the background.
@@ -589,6 +588,12 @@ abstract class Strings {
 
   /// The button that looks for a newer version now and takes it.
   String get updateToLatest;
+
+  /// The section of settings about language and the like.
+  String get preferences;
+
+  /// Under the switch for the automatic check.
+  String get updateEvery;
   String get checkingForUpdate;
   String get upToDate;
   String get cantCheckUpdate;
@@ -933,8 +938,6 @@ class _En extends Strings {
       'Android shows a persistent notification while File Syncer is '
       'listening.';
   @override
-  String get backgroundTitle => 'Background receiving';
-  @override
   String get receiveInBackground => 'Receive when closed';
   @override
   String get listeningText => 'Ready to receive';
@@ -1165,7 +1168,11 @@ class _En extends Strings {
   @override
   String get updates => 'Updates';
   @override
-  String get updateToLatest => 'Update to the latest';
+  String get updateToLatest => 'Check for updates';
+  @override
+  String get preferences => 'Preferences';
+  @override
+  String get updateEvery => 'The app checks for a new version every two hours.';
   @override
   String get checkingForUpdate => 'Checking…';
   @override
@@ -1522,8 +1529,6 @@ class _Ru extends Strings {
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
       'уведомление.';
   @override
-  String get backgroundTitle => 'Фоновый приём';
-  @override
   String get receiveInBackground => 'Принимать, когда приложение закрыто';
   @override
   String get listeningText => 'Готов принимать файлы';
@@ -1755,7 +1760,11 @@ class _Ru extends Strings {
   @override
   String get updates => 'Обновления';
   @override
-  String get updateToLatest => 'Обновить до последней версии';
+  String get updateToLatest => 'Проверить обновления';
+  @override
+  String get preferences => 'Параметры';
+  @override
+  String get updateEvery => 'Приложение проверяет обновления каждые два часа.';
   @override
   String get checkingForUpdate => 'Проверка…';
   @override
@@ -2115,8 +2124,6 @@ class _Sr extends Strings {
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '
       'obaveštenje.';
   @override
-  String get backgroundTitle => 'Prijem u pozadini';
-  @override
   String get receiveInBackground => 'Primaj kada je aplikacija zatvorena';
   @override
   String get listeningText => 'Spreman za prijem';
@@ -2347,7 +2354,11 @@ class _Sr extends Strings {
   @override
   String get updates => 'Ažuriranja';
   @override
-  String get updateToLatest => 'Ažuriraj na najnoviju verziju';
+  String get updateToLatest => 'Proveri ažuriranja';
+  @override
+  String get preferences => 'Opcije';
+  @override
+  String get updateEvery => 'Aplikacija traži novu verziju na svaka dva sata.';
   @override
   String get checkingForUpdate => 'Provera…';
   @override

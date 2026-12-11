@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -271,51 +273,126 @@ void main() {
     });
   });
 
-  group('the name box', () {
-    late Future<String?> result;
+  for (final phone in [true, false]) {
+    // A page on a phone, a box on a computer; the same signature and result.
+    group('the name box on ${phone ? 'a phone' : 'a computer'}', () {
+      late Future<String?> result;
 
-    Future<void> open(WidgetTester tester) async {
-      await pump(
-        tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () =>
-                result = showNameBox(context, s: en, name: 'Pixel 8'),
-            child: const Text('open'),
+      Future<void> open(WidgetTester tester) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  result = showNameBox(context, s: en, name: 'Pixel 8'),
+              child: const Text('open'),
+            ),
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+          phone: phone,
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+      }
+
+      /// The button that saves: a page's own button on a phone, the box's
+      /// on a computer.
+      Finder save() =>
+          find.widgetWithText(phone ? TxButton : AppButton, 'Save');
+
+      bool? saveOn(WidgetTester tester) => phone
+          ? tester.widget<TxButton>(save()).onPressed != null
+          : tester.widget<AppButton>(save()).onPressed != null;
+
+      Future<void> leave(WidgetTester tester) async {
+        await tester.tap(phone ? find.byTooltip('Back') : find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('is a ${phone ? 'page' : 'Panel'}', (tester) async {
+        await open(tester);
+        expect(find.byType(Panel), phone ? findsNothing : findsOneWidget);
+        expect(find.byType(AuxPage), phone ? findsOneWidget : findsNothing);
+      });
+
+      testWidgets('opens with the name, and Save returns what was typed', (
+        tester,
+      ) async {
+        await open(tester);
+        expect(find.text('Device name'), findsOneWidget);
+        expect(find.text('Shown on your other devices'), findsOneWidget);
+        expect(find.text('Pixel 8'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'My phone');
+        await tester.pump();
+        await tester.tap(save());
+        await tester.pumpAndSettle();
+        expect(await result, 'My phone');
+      });
+
+      testWidgets('the name box on a computer keeps the old name on Cancel', (
+        tester,
+      ) async {
+        await open(tester);
+        await tester.enterText(find.byType(TextField), 'My phone');
+        await tester.pump();
+        await leave(tester);
+        expect(await result, isNull);
+        expect(find.byType(TextField), findsNothing);
+      });
+
+      testWidgets('a blank name cannot be saved, and no name is longer than '
+          'thirty letters', (tester) async {
+        await open(tester);
+        await tester.enterText(find.byType(TextField), '   ');
+        await tester.pump();
+        expect(saveOn(tester), isFalse);
+        await tester.enterText(find.byType(TextField), 'W' * 40);
+        await tester.pump();
+        expect(find.text('W' * 30), findsOneWidget);
+        await leave(tester);
+        expect(await result, isNull);
+      });
+    });
+  }
+
+  // Review focus 3: the computer's name box in the smallest window, with a
+  // name of thirty letters.
+  for (final lang in Lang.values) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the name box in a 420 × 540 window in "${lang.code}", '
+          'text ×$scale: nothing runs over and its buttons can be hit', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final s = stringsOf(lang);
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showNameBox(context, s: s, name: 'W' * 30),
+              child: const Text('open'),
+            ),
+          ),
+          phone: false,
+        );
+        tester.view.physicalSize = const Size(420, 540);
+        await tester.pump();
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final one in [
+          find.byType(TextField),
+          find.widgetWithText(AppButton, s.save),
+          find.text(s.cancel),
+        ]) {
+          await tester.ensureVisible(one);
+          await tester.pump();
+          expect(one.hitTestable(), findsOneWidget, reason: '$one');
+        }
+        expect(tester.getSize(find.byType(TextField)).width, greaterThan(60));
+      });
     }
-
-    testWidgets('opens with the name, and Save returns what was typed', (
-      tester,
-    ) async {
-      await open(tester);
-      expect(find.text('Device name'), findsOneWidget);
-      expect(find.text('Shown on your other devices'), findsOneWidget);
-      expect(find.text('Pixel 8'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'My phone');
-      await tester.pump();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(await result, 'My phone');
-    });
-
-    testWidgets('a blank name cannot be saved, and no name is longer than '
-        'thirty letters', (tester) async {
-      await open(tester);
-      await tester.enterText(find.byType(TextField), '   ');
-      await tester.pump();
-      expect(button(tester, 'Save').onPressed, isNull);
-      await tester.enterText(find.byType(TextField), 'W' * 40);
-      await tester.pump();
-      expect(find.text('W' * 30), findsOneWidget);
-      await cancel(tester, phone: true);
-      expect(await result, isNull);
-    });
-  });
+  }
 
   for (final phone in [true, false]) {
     group('CodeSetup (phone: $phone)', () {

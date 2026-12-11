@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
@@ -118,39 +119,31 @@ class InApp {
       // Only its buttons close it; Back counts as Close.
       route = pageRoute<TextAction>(
         state.context,
-        builder: (context) => TransferScaffold(
+        builder: (context) => AuxPage(
           title: s.receivedTextTitle,
+          backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+          // The way back is Close.
+          onBack: () => Navigator.of(context).pop(TextAction.close),
           // The whole page scrolls: the byline, the quote and the buttons,
           // as the design's `.aux` page does.
           body: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Byline(s.fromDevice(from)),
-                _Quote(text),
-                for (final (label, symbol, kind, action) in [
-                  (s.copy, Symbol.copy, AppButtonKind.primary, TextAction.copy),
-                  (
-                    s.saveAsFile,
-                    Symbol.file,
-                    AppButtonKind.base,
-                    TextAction.save,
-                  ),
-                  (s.close, null, AppButtonKind.quiet, TextAction.close),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(top: 9),
-                    child: TxButton(
-                      label: label,
-                      kind: kind,
-                      symbol: symbol,
-                      onPressed: () => Navigator.of(context).pop(action),
-                    ),
-                  ),
-              ],
-            ),
+            _Byline(s.fromDevice(from)),
+            _Quote(text),
+            for (final (label, symbol, kind, action) in [
+              (s.copy, Symbol.copy, AppButtonKind.primary, TextAction.copy),
+              (s.saveAsFile, Symbol.file, AppButtonKind.base, TextAction.save),
+              (s.close, null, AppButtonKind.quiet, TextAction.close),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: TxButton(
+                  label: label,
+                  kind: kind,
+                  symbol: symbol,
+                  onPressed: () => Navigator.of(context).pop(action),
+                ),
+              ),
           ],
-          actions: const [],
         ),
       );
     } else {
