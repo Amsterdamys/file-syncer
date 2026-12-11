@@ -740,6 +740,29 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   (`FormatException`, `HttpException`), outside the handler's own `try`.
   The receiver catches both and has a last safety net on `listen`, or one
   bad request ends the receiver.
+- **An aborted request over TLS does not end a wait for the network.**
+  `HttpClientRequest.abort()` ends a pending `flush()` at once on a plain
+  connection, but not on a TLS one that the other side stopped reading:
+  Cancel then came through only after the whole stall limit (10 s).
+  `PeerClient.upload` waits for "the network took the piece" or "the send
+  was stopped", whichever comes first. A stop while the answer is awaited
+  ends at once over TLS as well.
+- **Which certificate `badCertificateCallback` is handed is not
+  promised.** Dart gives it one certificate of the chain the server sent.
+  On the Mac (Flutter 3.47) it was the server's own each time, also for a
+  chain whose first certificate named the circle's as its issuer, but a
+  stranger who puts the circle's certificate (which every device shows)
+  behind its own would pass a check of another one. So `circleClient` in
+  `peer_client.dart` opens the TLS socket in `HttpClient.connectionFactory`
+  and checks `peerCertificate`, always the server's own, before the
+  socket goes to the client and any byte of a request goes out.
+- **A `connectionFactory` needs `findProxy` set to `DIRECT`.** `HttpClient`
+  hands a proxy from the environment (`https_proxy`) to the factory, and
+  then runs its own tunnel through the socket the factory made.
+- **A test server that must get past the TLS handshake is a
+  `SecureServerSocket`.** Against a plain `ServerSocket` that never answers
+  or never reads, a TLS client hangs in the handshake, and the test times
+  the handshake instead of what it is about (a stalled upload, a stop).
 - **`dart format` touches neighbouring files.** Format before committing,
   and expect whitespace changes in files you did not edit.
 - **A piped `flutter analyze | tail` hides a failure.** Use

@@ -189,7 +189,10 @@ SendController _sender(
   AppController controller, {
   void Function(bool on)? keepAwake,
 }) {
-  final client = PeerClient(token: () => controller.token);
+  final client = PeerClient(
+    token: () => controller.token,
+    identity: () => controller.identity,
+  );
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(tag: () => controller.tag);

@@ -18,7 +18,7 @@ packages:
     source: hosted
     version: "2.13.1"
   basic_utils:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: basic_utils
       sha256: "2064b21d3c41ed7654bc82cc476fd65542e04d60059b74d5eed490a4da08fc6c"

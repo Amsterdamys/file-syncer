@@ -1,8 +1,3 @@
-@Skip(
-  'TEMPORARY: PeerClient still speaks plain HTTP; Task 6 gives it TLS and puts these tests back',
-)
-library;
-
 import 'package:screensync/src/l10n.dart';
 
 import 'dart:async';
@@ -21,12 +16,17 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'fakes.dart';
+import 'tls_helpers.dart';
 
 /// The app's client against the real receiver, both on this machine.
 const me = Peer(id: 'p1', name: 'Phone');
 
-/// A circle for the receivers of these tests.
-final _testIdentity = CircleIdentity.of(CircleKey(List.generate(32, (i) => i)));
+/// A client of the test circle that sends [token].
+PeerClient clientOf(String token) =>
+    PeerClient(token: () => token, identity: () => testIdentity);
+
+const _plainSearch =
+    'TEMPORARY: DirectSearch still asks over plain HTTP for the code\'s tag; Task 7 gives it TLS and the circle, and puts these tests back';
 
 void main() {
   late Directory tmp;
@@ -41,7 +41,7 @@ void main() {
     dest = Directory('${tmp.path}/dest');
     answer = (_) => true;
     receiver = await Receiver.start(
-      security: _testIdentity.serverContext(),
+      security: testIdentity.serverContext(),
       folder: () => dest,
       token: () => 't0k',
       me: () => const Peer(id: 'mac1', name: 'Mac'),
@@ -63,7 +63,7 @@ void main() {
     'request, two files, done: byte-identical, same names and dates',
     () async {
       final random = Random(42);
-      final client = PeerClient(token: () => 't0k');
+      final client = clientOf('t0k');
       addTearDown(client.close);
       final batches = <BatchFinished>[];
       receiver.events
@@ -115,7 +115,7 @@ void main() {
   );
 
   test('wrong token → no usable answer, nothing written', () async {
-    final client = PeerClient(token: () => 'wrong');
+    final client = clientOf('wrong');
     addTearDown(client.close);
     expect(
       await client.offer(
@@ -134,7 +134,7 @@ void main() {
     'declined → the phone is told, and an upload anyway is refused',
     () async {
       answer = (_) => false;
-      final client = PeerClient(token: () => 't0k');
+      final client = clientOf('t0k');
       addTearDown(client.close);
       final reply = await client.offer(
         base(),
@@ -156,7 +156,7 @@ void main() {
   test('asking → the phone sees asking, then the user\'s yes', () async {
     final user = Completer<bool>();
     answer = (_) => user.future;
-    final client = PeerClient(token: () => 't0k');
+    final client = clientOf('t0k');
     addTearDown(client.close);
     final reply = await client.offer(
       base(),
@@ -174,7 +174,7 @@ void main() {
 
   test('unusable folder → unavailable', () async {
     File('${tmp.path}/dest').writeAsStringSync('a file where the folder goes');
-    final client = PeerClient(token: () => 't0k');
+    final client = clientOf('t0k');
     addTearDown(client.close);
     expect(
       (await client.offer(
@@ -217,7 +217,7 @@ void main() {
       await app.setTarget(
         SavedDevice(id: target, name: 'Mac', address: at ?? base()),
       );
-      final client = PeerClient(token: () => 't0k');
+      final client = clientOf('t0k');
       final send = SendController(
         app: app,
         browse: () => const Stream.empty(),
@@ -522,7 +522,7 @@ void main() {
       expect(names(dest), isEmpty);
 
       receiver = await Receiver.start(
-        security: _testIdentity.serverContext(),
+        security: testIdentity.serverContext(),
         folder: () => dest,
         token: () => 't0k',
         me: () => const Peer(id: 'mac1', name: 'Mac'),
@@ -544,7 +544,7 @@ void main() {
       final user = Completer<bool>();
       var asked = 0;
       answer = (_) => asked++ == 0 ? user.future : true;
-      final other = PeerClient(token: () => 't0k');
+      final other = clientOf('t0k');
       addTearDown(other.close);
       final theirs = await other.offer(
         base(),
@@ -627,7 +627,10 @@ void main() {
           sendAfter: Duration.zero,
         ),
       );
-      final client = PeerClient(token: () => app.token);
+      final client = PeerClient(
+        token: () => app.token,
+        identity: () => app.identity,
+      );
       final send = SendController(
         app: app,
         browse: search.all,
@@ -697,5 +700,5 @@ void main() {
       expect(send.devices, isEmpty);
       expect(send.target, isNull);
     });
-  });
+  }, skip: _plainSearch);
 }

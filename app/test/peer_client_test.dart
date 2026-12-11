@@ -1,10 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:basic_utils/basic_utils.dart' show CryptoUtils, X509Utils;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_receiver/screensync_receiver.dart';
+
+import 'fakes.dart' show eventually;
+import 'tls_helpers.dart';
 
 /// What the stub server saw of the last request.
 class Seen {
@@ -31,7 +37,11 @@ void main() {
     seen = Seen();
     replyStatus = 200;
     replyBody = utf8.encode('saved');
-    stub = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    stub = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      testIdentity.serverContext(),
+    );
     stub.listen((req) async {
       seen
         ..requests += 1
@@ -49,7 +59,7 @@ void main() {
         ..add(replyBody);
       await req.response.close();
     });
-    client = PeerClient(token: () => 't0k');
+    client = PeerClient(token: () => 't0k', identity: () => testIdentity);
   });
 
   tearDown(() async {
@@ -100,6 +110,43 @@ void main() {
     });
     return Uri.parse('http://127.0.0.1:${mute.port}');
   }
+
+  /// A server on [port] (any when 0) that shows [context]'s certificate,
+  /// says yes to every request to send, and counts the requests that reach
+  /// it: a request it never sees carried no `Authorization` to it.
+  Future<({HttpServer server, Uri base, int Function() requests})> yesServer(
+    SecurityContext context, {
+    int port = 0,
+  }) async {
+    final server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      port,
+      context,
+    );
+    addTearDown(() => server.close(force: true));
+    var requests = 0;
+    server.listen((req) async {
+      requests++;
+      await req.drain<void>();
+      req.response.write(
+        jsonEncode({'id': 'abc123', 'state': 'accepted', 'who': mac}),
+      );
+      await req.response.close();
+    });
+    return (
+      server: server,
+      base: Uri.parse('http://127.0.0.1:${server.port}'),
+      requests: () => requests,
+    );
+  }
+
+  /// A TLS listener with the test circle's certificate: what it does with
+  /// a connection once TLS is up is the test's.
+  Future<SecureServerSocket> tlsListener() => SecureServerSocket.bind(
+    InternetAddress.loopbackIPv4,
+    0,
+    testIdentity.serverContext(),
+  );
 
   group('offer', () {
     test(
@@ -353,7 +400,11 @@ void main() {
     Future<(Uri, List<Map<String, dynamic>>)> serve(
       List<(int, Object)> answers,
     ) async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        testIdentity.serverContext(),
+      );
       addTearDown(() => server.close(force: true));
       final asked = <Map<String, dynamic>>[];
       server.listen((req) async {
@@ -618,7 +669,7 @@ void main() {
     });
 
     test('connection dropped mid-body → networkError', () async {
-      final dropper = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final dropper = await tlsListener();
       addTearDown(dropper.close);
       dropper.listen((socket) {
         socket.listen((_) => socket.destroy(), onError: (_) {});
@@ -648,6 +699,7 @@ void main() {
       () async {
         final quick = PeerClient(
           token: () => 't0k',
+          identity: () => testIdentity,
           stallTimeout: const Duration(milliseconds: 300),
         );
         addTearDown(quick.close);
@@ -709,7 +761,7 @@ void main() {
         'size-based limit', () async {
       // Accepts the connection and never reads: the network stops taking
       // data once the buffers are full.
-      final deaf = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final deaf = await tlsListener();
       final held = <Socket>[];
       final listening = deaf.listen(held.add);
       addTearDown(() async {
@@ -721,6 +773,7 @@ void main() {
       });
       final quick = PeerClient(
         token: () => 't0k',
+        identity: () => testIdentity,
         stallTimeout: const Duration(milliseconds: 300),
       );
       addTearDown(quick.close);
@@ -744,7 +797,11 @@ void main() {
     test('a large file to a working receiver arrives whole', () async {
       var received = 0;
       var last = <int>[];
-      final sink = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final sink = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        testIdentity.serverContext(),
+      );
       addTearDown(() => sink.close(force: true));
       sink.listen((req) async {
         await for (final chunk in req) {
@@ -786,7 +843,11 @@ void main() {
     /// A receiver that takes everything and counts it.
     Future<(Uri, int Function())> taker() async {
       var received = 0;
-      final sink = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final sink = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        testIdentity.serverContext(),
+      );
       addTearDown(() => sink.close(force: true));
       sink.listen((req) async {
         try {
@@ -841,7 +902,7 @@ void main() {
 
     test('stopped while the network takes nothing → cancelled at once, not '
         'after the wait for a stalled network', () async {
-      final deaf = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final deaf = await tlsListener();
       final held = <Socket>[];
       final listening = deaf.listen(held.add);
       addTearDown(() async {
@@ -882,14 +943,20 @@ void main() {
 
     test('stopped while the upload is being set up → cancelled, and the '
         'connection made for it is closed, not left open', () async {
-      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = await tlsListener();
       final closed = Completer<void>();
+      void ended() {
+        if (!closed.isCompleted) closed.complete();
+      }
+
       final listening = server.listen((socket) {
         socket.listen(
           (_) {},
-          onError: (Object _) {},
+          // A TLS connection that ends without its closing words is an
+          // error here, and an end as much as a plain close.
+          onError: (Object _) => ended(),
           onDone: () {
-            if (!closed.isCompleted) closed.complete();
+            ended();
             socket.destroy();
           },
         );
@@ -941,6 +1008,345 @@ void main() {
         await pumpEventQueue();
       },
     );
+  });
+
+  group('over TLS, only to a device of the circle', () {
+    Future<OfferReply?> ask(PeerClient by, Uri base) =>
+        by.offer(base, count: 1, bytes: 1, kind: OfferKind.files, from: me);
+
+    test('a send goes over TLS to a receiver of the same circle', () async {
+      final receiver = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => 't0k',
+        me: () => const Peer(id: 'mac1', name: 'Mac'),
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      final base = Uri.parse('https://127.0.0.1:${receiver.port}');
+      final reply = await client.offer(
+        base,
+        count: 1,
+        bytes: 5,
+        kind: OfferKind.files,
+        from: me,
+      );
+      expect(reply!.state, OfferState.accepted);
+      final file = makeFile('a.txt', utf8.encode('hello'));
+      expect(await client.upload(base, file, reply.id!), UploadOutcome.saved);
+      await client.done(base, reply.id!);
+      expect(File('${tmp.path}/in/a.txt').readAsStringSync(), 'hello');
+    });
+
+    test(
+      'a receiver of another circle is not reached: the offer answers null',
+      () async {
+        final other = await yesServer(otherIdentity.serverContext());
+        expect(await ask(client, other.base), isNull);
+        expect(await client.check(other.base, 'abc123'), isNull);
+        expect(
+          await client.upload(other.base, makeFile('a.txt', [1]), 'abc123'),
+          UploadOutcome.networkError,
+        );
+        await client.done(other.base, 'abc123');
+        expect(other.requests(), 0);
+      },
+    );
+
+    test('an http address from the settings is reached over https', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      for (final scheme in ['http', 'https']) {
+        final saved = Uri.parse('$scheme://127.0.0.1:${stub.port}');
+        expect((await ask(client, saved))!.state, OfferState.accepted);
+      }
+      expect(seen.requests, 2);
+      expect(seen.segments, ['offer']);
+    });
+
+    test('with no key, nothing is answered', () async {
+      final keyless = PeerClient(token: () => 't0k', identity: () => null);
+      addTearDown(keyless.close);
+      final ours = await yesServer(testIdentity.serverContext());
+      expect(await ask(keyless, ours.base), isNull);
+      expect(await keyless.check(ours.base, 'abc123'), isNull);
+      expect(
+        await keyless.upload(ours.base, makeFile('a.txt', [1]), 'abc123'),
+        UploadOutcome.networkError,
+      );
+      expect(ours.requests(), 0);
+    });
+
+    test('the stranger\'s certificate names the circle\'s as its issuer, '
+        'and holds another key', () {
+      final leaf = strangerLeaf(testIdentity).certificatePem;
+      final circle = X509Utils.x509CertificateFromPem(
+        testIdentity.certificatePem,
+      ).tbsCertificate!;
+      final stranger = X509Utils.x509CertificateFromPem(leaf).tbsCertificate!;
+      expect(stranger.issuer, circle.subject);
+      expect(stranger.subject, isNot(circle.subject));
+      expect(
+        holdsCircleKey(CryptoUtils.getBytesFromPEMString(leaf), testIdentity),
+        isFalse,
+      );
+    });
+
+    test('a chain with the circle\'s certificate behind another key is '
+        'refused', () async {
+      final stranger = await yesServer(strangerContext(testIdentity));
+      expect(await ask(client, stranger.base), isNull);
+      expect(
+        await client.upload(stranger.base, makeFile('a.txt', [1]), 'abc123'),
+        UploadOutcome.networkError,
+      );
+      // The client that every request to the circle goes through.
+      final http = circleClient(testIdentity);
+      addTearDown(() => http.close(force: true));
+      await expectLater(
+        http.getUrl(stranger.base.replace(scheme: 'https', path: '/who')),
+        throwsA(isA<HandshakeException>()),
+      );
+      expect(stranger.requests(), 0);
+    });
+
+    test('a new key, a new connection', () async {
+      var key = testIdentity;
+      final sender = PeerClient(token: () => 't0k', identity: () => key);
+      addTearDown(sender.close);
+      final before = await yesServer(testIdentity.serverContext());
+      expect(await ask(sender, before.base), isNotNull);
+
+      // The other device starts over with a new key and comes back on the
+      // same port, and this device gets that key too.
+      final port = before.server.port;
+      await before.server.close(force: true);
+      final after = await yesServer(otherIdentity.serverContext(), port: port);
+      key = otherIdentity;
+      expect((await ask(sender, after.base))!.state, OfferState.accepted);
+      expect(after.requests(), 1);
+      // Its connection stays open for the next request.
+      await eventually(() => after.server.connectionsInfo().idle == 1);
+
+      // Back to the old key: that open connection was checked against the
+      // other one, so it is closed and not used again.
+      key = testIdentity;
+      expect(await ask(sender, after.base), isNull);
+      expect(after.requests(), 1);
+      await eventually(() => after.server.connectionsInfo().total == 0);
+    });
+  });
+
+  group('adding a device', () {
+    const guest = Peer(id: 'a1b2c3d4e5f60011', name: 'Pixel 8');
+    const hostPeer = Peer(id: 'c0ffee0000000001', name: 'MacBook Pro');
+    const digits = '418205';
+    // The key of the test circle: the adding device shows its certificate.
+    final key = CircleKey(List.generate(32, (i) => i));
+    final share = Uint8List(65);
+    late JoinHost? host;
+    late Receiver adding;
+    late PeerClient keyless;
+
+    setUp(() async {
+      host = null;
+      adding = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => key.bearer,
+        tag: () => key.tag,
+        me: () => hostPeer,
+        decide: (_) => true,
+        joining: () => host != null,
+        join: () => host,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      keyless = PeerClient(token: () => 't0k', identity: () => null);
+    });
+
+    tearDown(() async {
+      keyless.close();
+      await adding.close();
+    });
+
+    Uri hostBase() => Uri.parse('http://127.0.0.1:${adding.port}');
+    JoinGuest guestWith(String digits) =>
+        JoinGuest(digits: digits, me: guest, host: hostPeer);
+
+    test('joinStart and joinFinish reach the host without a key, and map '
+        '403/404/409/410', () async {
+      // 404: nothing is being added there.
+      await expectLater(
+        keyless.joinStart(hostBase(), guest, guestWith(digits).share),
+        throwsA(isA<JoinClosed>()),
+      );
+      await expectLater(
+        keyless.joinFinish(hostBase(), 'abc123', Uint8List(32)),
+        throwsA(isA<JoinClosed>()),
+      );
+
+      // 403: other digits.
+      host = JoinHost(digits: digits, me: hostPeer, key: key);
+      final wrong = guestWith('999999');
+      final tried = await keyless.joinStart(hostBase(), guest, wrong.share);
+      await expectLater(
+        keyless.joinFinish(hostBase(), tried.session, wrong.confirmFor(tried)),
+        throwsA(isA<JoinNoMatch>()),
+      );
+
+      // 409: a handshake is running.
+      final right = guestWith(digits);
+      final start = await keyless.joinStart(hostBase(), guest, right.share);
+      await expectLater(
+        keyless.joinStart(hostBase(), guest, guestWith(digits).share),
+        throwsA(isA<JoinBusy>()),
+      );
+
+      // The right digits: the key comes over.
+      final finish = await keyless.joinFinish(
+        hostBase(),
+        start.session,
+        right.confirmFor(start),
+      );
+      expect(right.open(finish), key);
+      expect(host!.state, JoinHostState.added);
+
+      // 410: closed, now that the key was handed over.
+      await expectLater(
+        keyless.joinStart(hostBase(), guest, guestWith(digits).share),
+        throwsA(isA<JoinClosed>()),
+      );
+    });
+
+    test('no bearer goes along, and each body is the request of its '
+        'step', () async {
+      reply(JoinStart(session: 's1', share: share).toJson(), who: false);
+      final start = await client.joinStart(stubBase(), guest, share);
+      expect(start.session, 's1');
+      expect(seen.method, 'POST');
+      expect(seen.segments, ['join', 'start']);
+      expect(seen.headers.containsKey('authorization'), isFalse);
+      expect(
+        jsonDecode(utf8.decode(seen.body)),
+        JoinStartRequest(from: guest, share: share).toJson(),
+      );
+
+      final confirm = Uint8List(32);
+      reply(
+        JoinFinish(
+          confirm: confirm,
+          nonce: Uint8List(12),
+          sealed: Uint8List(48),
+        ).toJson(),
+        who: false,
+      );
+      await client.joinFinish(stubBase(), 's1', confirm);
+      expect(seen.segments, ['join', 'finish']);
+      expect(seen.headers.containsKey('authorization'), isFalse);
+      expect(
+        jsonDecode(utf8.decode(seen.body)),
+        JoinFinishRequest(session: 's1', confirm: confirm).toJson(),
+      );
+    });
+
+    test('any other answer is an HttpException that names only its '
+        'status', () async {
+      for (final status in [400, 408, 500, 503, 201, 303]) {
+        reply('${'s' * 32} what the host said', status: status);
+        await expectLater(
+          client.joinStart(stubBase(), guest, share),
+          throwsA(
+            isA<HttpException>()
+                .having((e) => e.message, 'message', 'status $status')
+                .having((e) => e.uri, 'uri', isNull),
+          ),
+          reason: '$status',
+        );
+      }
+    });
+
+    test('a 200 that is not an answer, or is longer than 4 kB, is a '
+        'FormatException that quotes none of it', () async {
+      const session = '00112233445566778899aabbccddeeff';
+      final whole = jsonEncode(JoinStart(session: session, share: share));
+      for (final body in [
+        'not json',
+        '[]',
+        '{"session":"$session","share":"AAAA"}',
+        // Cut short where the session ends, which the error would show.
+        '{"share":"${base64.encode(share)}","session":"$session',
+        '{"pad":"${'x' * 5000}",${whole.substring(1)}',
+      ]) {
+        replyStatus = 200;
+        replyBody = utf8.encode(body);
+        await expectLater(
+          client.joinStart(stubBase(), guest, share),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => '$e',
+              'text',
+              allOf(isNot(contains(session)), isNot(contains('not json'))),
+            ),
+          ),
+          reason: body.length > 100 ? 'the long one' : body,
+        );
+      }
+      replyStatus = 200;
+      replyBody = [0xff, 0xfe, 0x00, 0x80];
+      await expectLater(
+        client.joinFinish(stubBase(), session, Uint8List(32)),
+        throwsA(isA<FormatException>()),
+      );
+      reply({kConfirmKey: base64.encode(Uint8List(32))}, who: false);
+      await expectLater(
+        client.joinFinish(stubBase(), session, Uint8List(32)),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('a host that does not answer within the time of a step is a '
+        'TimeoutException', () async {
+      expect(keyless.joinTimeout, kJoinStepTimeout);
+      final mute = await tlsListener();
+      final held = <Socket>[];
+      mute.listen((socket) {
+        held.add(socket);
+        socket.listen((_) {}, onError: (Object _) {});
+      });
+      addTearDown(() async {
+        for (final socket in held) {
+          socket.destroy();
+        }
+        await mute.close();
+      });
+      final quick = PeerClient(
+        token: () => 't0k',
+        identity: () => null,
+        joinTimeout: const Duration(milliseconds: 300),
+      );
+      addTearDown(quick.close);
+      final watch = Stopwatch()..start();
+      await expectLater(
+        quick.joinStart(
+          Uri.parse('http://127.0.0.1:${mute.port}'),
+          guest,
+          share,
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('nothing listening is a SocketException', () async {
+      await expectLater(
+        keyless.joinStart(await closedBase(), guest, share),
+        throwsA(isA<SocketException>()),
+      );
+    });
   });
 
   group('a signal to stop', () {

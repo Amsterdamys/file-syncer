@@ -1,8 +1,75 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+
+/// An HTTPS client that reaches only the devices of [identity]'s circle:
+/// a connection is kept only when the server's own certificate holds the
+/// circle's key ([holdsCircleKey]). With no [identity] (no key yet), no
+/// device is reached. It is the one client for talking to the devices of a
+/// circle, so that this check exists in one place.
+///
+/// The client checks against the [identity] it was made with, for as long
+/// as it lives: a client for another key is another client.
+HttpClient circleClient(CircleIdentity? identity, {Duration? connectTimeout}) =>
+    _tlsClient(
+      (certificate) =>
+          identity != null && holdsCircleKey(certificate.der, identity),
+      connectTimeout,
+    );
+
+/// An HTTPS client that takes any certificate: for a device that is being
+/// added, which has no key yet to check one with. Nothing secret of a
+/// circle may go through it.
+HttpClient anyCertificateClient({Duration? connectTimeout}) =>
+    _tlsClient((_) => true, connectTimeout);
+
+/// An HTTPS client whose every connection is TLS 1.2 or later, kept only
+/// when the server's own certificate passes [accepts]. No roots are
+/// trusted, so that no certificate counts on any other ground.
+///
+/// The certificate is checked twice. The system's check hands one over
+/// during the handshake, which may be another certificate of the chain the
+/// server sent (Dart does not promise the server's own). Once TLS is up,
+/// the server's own (the leaf, whose key the connection runs on) is checked
+/// too, before the connection is handed to the client: no byte of a request
+/// goes out before both checks have passed.
+HttpClient _tlsClient(
+  bool Function(X509Certificate certificate) accepts,
+  Duration? connectTimeout,
+) {
+  final context = SecurityContext(withTrustedRoots: false)
+    ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_2;
+  return HttpClient(context: context)
+    ..connectionTimeout = connectTimeout
+    // Always straight to the device: through a proxy, the TLS that is
+    // checked here would be the proxy's.
+    ..findProxy = ((_) => 'DIRECT')
+    ..connectionFactory = (url, _, _) async {
+      final task = await SecureSocket.startConnect(
+        url.host,
+        url.port,
+        context: context,
+        onBadCertificate: accepts,
+      );
+      // Given up by the client (its time ran out, or it was closed) before
+      // TLS was up: the connection that comes up after all is closed.
+      var givenUp = false;
+      final checked = task.socket.then((socket) {
+        final leaf = socket.peerCertificate;
+        if (!givenUp && leaf != null && accepts(leaf)) return socket;
+        socket.destroy();
+        if (givenUp) throw const SocketException('The connection was given up');
+        throw const HandshakeException('The server\'s certificate is refused');
+      });
+      return ConnectionTask.fromSocket(checked, () {
+        givenUp = true;
+        task.cancel();
+      });
+    };
+}
 
 /// The name [file] is sent under: the last part of its path. Both `/` and
 /// `\` end a folder's name, whatever device this runs on, so a Windows path
@@ -96,22 +163,59 @@ class OfferReply {
 }
 
 /// Talks to the receiver on another device: asks before sending, then
-/// sends the files, each in a request of its own.
+/// sends the files, each in a request of its own. Everything goes over TLS,
+/// and only to a device of this device's circle.
+///
+/// It also carries the new device's two steps of being added
+/// ([joinStart], [joinFinish]), which take any certificate.
 class PeerClient {
   PeerClient({
     required this.token,
-    Duration connectTimeout = const Duration(seconds: 3),
+    required this.identity,
+    this.connectTimeout = const Duration(seconds: 3),
     this.stallTimeout = const Duration(seconds: 10),
-  }) : _client = HttpClient()..connectionTimeout = connectTimeout;
+    this.joinTimeout = kJoinStepTimeout,
+  });
 
   /// What every request carries; asked for each time, because it changes
   /// when this device's code does.
   final String Function() token;
-  final HttpClient _client;
+
+  /// This device's circle, asked for at each request: a device is reached
+  /// only when its certificate holds this circle's key, and none while it
+  /// gives `null` (no key yet).
+  final CircleIdentity? Function() identity;
+
+  /// How long a device gets to take the connection, TLS included.
+  final Duration connectTimeout;
 
   /// How long the network may refuse to take the next piece of a file
   /// before the transfer counts as stuck.
   final Duration stallTimeout;
+
+  /// How long each step of being added may take, from the connection to
+  /// the last byte of the answer.
+  final Duration joinTimeout;
+
+  /// The client of [_clientIdentity], the circle of the last request.
+  HttpClient? _client;
+  CircleIdentity? _clientIdentity;
+  bool _closed = false;
+
+  /// The client for the circle of the moment. Each circle has a client of
+  /// its own: when [identity] gives another one than at the last request,
+  /// the client of that one is closed with every connection it holds, so
+  /// that a connection checked against another key never carries a request
+  /// again. Nobody has to tell this client that the key changed.
+  HttpClient _current() {
+    if (_closed) throw StateError('The client is closed');
+    final now = identity();
+    final client = _client;
+    if (client != null && identical(now, _clientIdentity)) return client;
+    client?.close(force: true);
+    _clientIdentity = now;
+    return _client = circleClient(now, connectTimeout: connectTimeout);
+  }
 
   /// As much of a file as may still sit in this device's own send buffers
   /// once its last piece was handed over.
@@ -167,7 +271,7 @@ class PeerClient {
     List<OfferFile> files = const [],
     Duration timeout = const Duration(seconds: 5),
   }) async {
-    final url = base.replace(pathSegments: [kOfferSegment]);
+    final url = _at(base, [kOfferSegment]);
     List<int> body({required bool listed}) => utf8.encode(
       jsonEncode({
         kCountKey: count,
@@ -223,11 +327,7 @@ class PeerClient {
     String id, {
     Duration timeout = const Duration(seconds: 5),
   }) async {
-    final json = await _call(
-      'GET',
-      base.replace(pathSegments: [kOfferSegment, id]),
-      timeout,
-    );
+    final json = await _call('GET', _at(base, [kOfferSegment, id]), timeout);
     return _states[json?[kStateKey]];
   }
 
@@ -235,7 +335,7 @@ class PeerClient {
   /// throws and gives up after 3 s.
   Future<void> done(Uri base, String id) => _call(
     'POST',
-    base.replace(pathSegments: [kOfferSegment, id, kDoneSegment]),
+    _at(base, [kOfferSegment, id, kDoneSegment]),
     const Duration(seconds: 3),
   );
 
@@ -259,7 +359,7 @@ class PeerClient {
     int? status;
     try {
       return await () async {
-        final request = await _client.openUrl(method, url);
+        final request = await _current().openUrl(method, url);
         request.headers.set(
           HttpHeaders.authorizationHeader,
           'Bearer ${token()}',
@@ -274,6 +374,9 @@ class PeerClient {
         return (status, json is Map<String, dynamic> ? json : null);
       }().timeout(timeout);
     } on SocketException {
+      return (status, null);
+    } on TlsException {
+      // A certificate that is not the circle's, or no TLS at all.
       return (status, null);
     } on HttpException {
       return (status, null);
@@ -341,6 +444,8 @@ class PeerClient {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.failed;
     } on SocketException {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
+    } on TlsException {
+      return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
     } on HttpException {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.networkError;
     } on TimeoutException {
@@ -359,11 +464,8 @@ class PeerClient {
     CancelSignal? cancel,
   ) async {
     final modified = await file.lastModified();
-    final request = await _client
-        .openUrl(
-          'PUT',
-          base.replace(pathSegments: [kUploadSegment, fileName(file)]),
-        )
+    final request = await _current()
+        .openUrl('PUT', _at(base, [kUploadSegment, fileName(file)]))
         .timeout(stallTimeout);
     // A stop ends the request wherever it stands, also in the middle of a
     // wait for the network. Once the upload is over, a stop is not for it.
@@ -390,8 +492,12 @@ class PeerClient {
       await for (final chunk in file.openRead()) {
         if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
         request.add(chunk);
-        // Completes once the network has taken the piece.
-        await request.flush().timeout(stallTimeout);
+        // Completes once the network has taken the piece, or at a stop: a
+        // TLS connection that the network takes nothing from does not end
+        // this wait when it is aborted.
+        await Future.any([request.flush(), ?cancel?.whenCancelled])
+            .timeout(stallTimeout);
+        if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
         sent += chunk.length;
         onProgress?.call(sent);
       }
@@ -410,5 +516,101 @@ class PeerClient {
     }
   }
 
-  void close() => _client.close(force: true);
+  /// The new device's first step of being added by the device at [base]:
+  /// this device [from] and its [share]. The answer is the session that
+  /// the second step names, and the adding device's share.
+  ///
+  /// Both steps take any certificate, since this device has no key yet to
+  /// check one with, and neither carries the bearer: what they send is
+  /// worth nothing to a stranger without the digits. Each throws
+  /// [JoinClosed] when nothing is being added there (404, 410), [JoinBusy]
+  /// while another device is (409), [JoinNoMatch] when the handshake failed
+  /// (403), an [HttpException] that names only the status for any other
+  /// answer, a [FormatException] for a 200 that is not the answer of its
+  /// step or is longer than 4 kB, and a [TimeoutException] when the step
+  /// takes longer than [joinTimeout]. What the network does comes as it
+  /// comes: a [SocketException], or a [TlsException] from something that
+  /// does not speak TLS.
+  Future<JoinStart> joinStart(Uri base, Peer from, Uint8List share) async =>
+      JoinStart.fromJson(
+        await _joinStep(
+          base,
+          kJoinStartSegment,
+          JoinStartRequest(from: from, share: share).toJson(),
+        ),
+      ) ??
+      (throw const FormatException('Not the answer to a start'));
+
+  /// The new device's second step: it proves with [confirm] that it has the
+  /// digits of the handshake [session]. The answer is the adding device's
+  /// proof and the key, sealed. It throws as [joinStart] does.
+  Future<JoinFinish> joinFinish(
+    Uri base,
+    String session,
+    Uint8List confirm,
+  ) async =>
+      JoinFinish.fromJson(
+        await _joinStep(
+          base,
+          kJoinFinishSegment,
+          JoinFinishRequest(session: session, confirm: confirm).toJson(),
+        ),
+      ) ??
+      (throw const FormatException('Not the answer to a finish'));
+
+  /// One step of being added: [body] to `POST /join/<step>` at [base], and
+  /// the JSON of the 200 that answers it. Each step has a client of its
+  /// own, closed with its connection when the step is over, whatever the
+  /// outcome. Nothing of what was sent or answered goes into an exception.
+  Future<Object?> _joinStep(
+    Uri base,
+    String step,
+    Map<String, Object> body,
+  ) async {
+    final client = anyCertificateClient(connectTimeout: connectTimeout);
+    try {
+      return await () async {
+        final request = await client.postUrl(_at(base, [kJoinSegment, step]));
+        final bytes = utf8.encode(jsonEncode(body));
+        request
+          ..followRedirects = false
+          ..contentLength = bytes.length
+          ..add(bytes);
+        final response = await request.close();
+        switch (response.statusCode) {
+          case HttpStatus.ok:
+            break;
+          case HttpStatus.notFound || HttpStatus.gone:
+            throw const JoinClosed();
+          case HttpStatus.conflict:
+            throw const JoinBusy();
+          case HttpStatus.forbidden:
+            throw const JoinNoMatch();
+          case final status:
+            throw HttpException('status $status');
+        }
+        // The other device is not known yet: at most 4 kB of it is read.
+        final text = await _text(response);
+        if (text == null) throw const FormatException('An unreadable answer');
+        try {
+          return jsonDecode(text);
+        } on FormatException {
+          // Its text would quote the answer, which holds a session.
+          throw const FormatException('An answer that is not JSON');
+        }
+      }().timeout(joinTimeout);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  void close() {
+    _closed = true;
+    _client?.close(force: true);
+  }
 }
+
+/// [base] with [segments] as its path, over TLS whatever scheme it has: an
+/// address saved by a version from before says `http`.
+Uri _at(Uri base, List<String> segments) =>
+    base.replace(scheme: 'https', port: base.port, pathSegments: segments);

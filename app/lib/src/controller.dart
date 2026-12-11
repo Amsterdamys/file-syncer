@@ -81,14 +81,14 @@ class _Coming {
   bool shown = true;
 }
 
-/// Everything the app does besides drawing its window: keeps the settings,
-/// runs the receiver, announces the device, asks and notifies through
-/// [Shell], and says in one line how things stand.
 /// TEMPORARY until Task 8, which makes the receiver's context from the
 /// circle's key. Made once (building a certificate is slow), from a random
 /// key that nobody knows: nothing can talk to it until Task 8 replaces it.
 final _temporaryIdentity = CircleIdentity.of(CircleKey.random());
 
+/// Everything the app does besides drawing its window: keeps the settings,
+/// runs the receiver, announces the device, asks and notifies through
+/// [Shell], and says in one line how things stand.
 class AppController extends ChangeNotifier {
   AppController({
     required this.store,
@@ -225,6 +225,12 @@ class AppController extends ChangeNotifier {
   /// What this device announces, so that devices with the same code show
   /// each other and no others.
   String get tag => codeTag(secret, _settings.code);
+
+  /// This device's circle: the certificate its receiver shows, and the key
+  /// a device it sends to must hold. TEMPORARY until Task 8, which makes it
+  /// from the key in the settings (`null` while there is none): until then
+  /// a circle that no other device has.
+  CircleIdentity? get identity => _temporaryIdentity;
 
   /// The port the receiver listens on, or `null` while it can't.
   int? get listeningPort => _receiver?.port;
