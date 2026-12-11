@@ -1393,4 +1393,46 @@ test.
 Phone: the emulator, with sample names and the sample code. Mac: a copy
 with a temporary home (above), the light-mode arguments, the window brought
 forward, then `screencapture -l <window id>`. Never the owner's own names,
-folder or code.
+folder or code. What `designs/screenshots/` needed on 2026-12-11 (its
+page lists every picture and how it was taken):
+
+- **A tidy status bar:** Android's demo mode, `adb shell settings put
+  global sysui_demo_allowed 1`, then `adb shell am broadcast -a
+  com.android.systemui.demo -e command <c>` with `enter`, `clock -e hhmm
+  0941`, `battery -e level 100 -e plugged false`, `network -e wifi show
+  -e level 4 -e fully true`, `network -e mobile hide`, `notifications -e
+  visible false`. Restarting the app can bring the notification icons
+  back: send the last one again before a picture. In the notification
+  shade, swipe the emulator's own notices away ("Set a screen lock",
+  "Serial console enabled").
+- **States that last long enough for a picture:** the played device
+  ("Try the phone app without the real phone") can answer a request
+  only after some seconds (its `decide` returns a `Future`), which
+  shows "Waiting for an answer…", and can put a slow wire in front of
+  its port, which keeps a bar on the screen. Stopping it in the middle
+  of a transfer gives "The connection was lost". A played sender sends
+  to the phone through a slow wire in front of `adb forward`.
+- **The order of a send to several** is the order of the list, which is
+  by name: make the first device in the list the fast one, the second
+  the slow one, to see "Sent", "Now" and "Waits its turn" at once.
+- **The Mac copy's settings decide what its window shows** without a
+  click: one device or several chosen (`targets`), the language,
+  "Ask me first" (then a played sender brings the question panel), and
+  the first start (`codeChosen` false). Start the played devices after
+  the copy: it ends every announcement when it starts.
+- **A dark window on a light Mac:** `-AppleInterfaceStyle Dark` makes
+  the app dark but leaves the title bar light, which no user sees: cut
+  the title bar off (64 pixels at 2×).
+- **The Mac's pictures carry the display's colour profile and the
+  time:** convert to sRGB and strip
+  (`magick <in> -profile "/System/Library/ColorSync/Profiles/sRGB
+  Profile.icc" -strip <out>`), then `xcrun pngcrush`.
+- **Painting a view the window cannot be clicked to** ("Look at a screen
+  without a device"): `debugDisableShadows = false` at the start of the
+  test, or a popup's shadow is a thick grey frame (set it back to true
+  at the end), and wait on a real clock
+  (`tester.runAsync(() => Future.delayed(...))`) before the picture, or
+  the card's background picture is missing.
+- **`pgrep -fl dns-sd` prints the announcements' values,** the owner's
+  own device among them. List only the ids you started, or cut the
+  values off before printing.

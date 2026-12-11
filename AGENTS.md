@@ -64,7 +64,8 @@ reaches strangers with the next release: `docs/releasing.md`.
   check the Swift part by running the app).
 - `designs/redesign/`: approved editable interface. The [implementation guide](designs/redesign/GUIDE.md)
   maps **Send file**, **Send text** and receiving flows to the app and its native checks.
-  `designs/screenshots/` holds captures of the earlier installed interface.
+  `designs/screenshots/` holds pictures of the apps as they are (taken
+  2026-12-11), with a page that says what each shows and how it was taken.
 
 The app was first called "Screenshot Sync". Package names, bundle ids and
 file names still say `screensync`. That is on purpose: see rule 4.

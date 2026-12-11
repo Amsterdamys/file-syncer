@@ -93,6 +93,23 @@ app without the real phone"):
   compared with the one sent; the second device kept its first copy
   and saved this one as `name (2)`.
 
+**Seen again in the emulator on 2026-12-11,** while taking the pictures
+in `designs/screenshots/` (the same test version, installed new; three
+played devices, one made slow and one that answers only after 30
+seconds, as if asked first): in one send to all three, the first had the
+files, the second's row showed the bar, and the third "Waits its turn".
+When the second was stopped in the middle, its row said "2 of 3 sent.
+The connection was lost.", the third's row said "Waiting for an
+answer…", and the end was "Sent 3 to iPad and Windows laptop. MacBook
+Pro: Sent 2 of 3. The connection was lost." A device that was off was
+waited for ("Waiting · about 10 min left"; on the main screen "Sent to
+iPad and MacBook Pro. Waiting for Windows laptop. Open File Syncer
+there." with **Cancel**) and got the file when it was started. A text
+to the three: "Text sent to iPad, MacBook Pro and Windows laptop." **The
+Mac window** (a second copy with a temporary home) showed three chosen
+devices on its card from its settings file; its list and popups were
+painted, not seen in a real window.
+
 **Seen as painted pictures** (`docs/lessons.md`, "Look at a screen
 without a device"), in English, Russian and Serbian, for a phone and
 for a computer's window: the card with three names and with six (it
@@ -119,7 +136,8 @@ while a device is waited for, and over with a device that missed it.
 
 - **The Mac and Windows windows and the iPhone and iPad app** with
   several devices: what the owner saw of the windows they did not say
-  (they were seen painted); the iPhone and iPad app not at all (it
+  (the Mac window's card was seen in a real window on 2026-12-11, its
+  list and popups only painted); the iPhone and iPad app not at all (it
   shares the phone's screens).
 - **More than two devices in one real send,** a device that declines
   or is busy in a real send, **Stop sending** and **Cancel** in a real
@@ -183,6 +201,10 @@ is waited for): each has a test now.
 - **A send that already waits for a device's old id stays with it,** and
   ends "not found" after its ten minutes. Only a send made before the
   first search that saw the new id can do this.
+- **When nothing is found, the list speaks of two devices** ("Connect
+  both devices to the same Wi-Fi, check their codes match and open File
+  Syncer on the other device."), also with three chosen (seen
+  2026-12-11). The sentence is from before there could be more than one.
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 
@@ -719,8 +741,8 @@ Known and left:
   Announcing the kind is a small addition for the day the wire changes
   anyway, such as with the Windows app.
 - **The README's two pictures are the design's,** not captures of the
-  built apps; they differ in the small sign before "Send to".
-  `designs/screenshots/` still shows the interface before the redesign.
+  built apps; they differ in the small sign before "Send to". Captures of
+  the built apps are in `designs/screenshots/` since 2026-12-11.
 - On a computer the code is set in the font "Menlo". Windows has none of
   that name and will fall back to its own fixed-width font.
 - A long device name in the Mac's name field is cut at the field's edge
@@ -1799,8 +1821,6 @@ window and a real Windows window with the fix.
   Sync keeps its `sent-<device id>.txt` files (from the first versions
   possibly `sent.txt`) in the app's private storage. Nothing reads them and
   nothing deletes them; they go when the app is uninstalled.
-- The pictures in the README and in `designs/screenshots/` still show the
-  phone's Sync button.
 - The sentence "Nothing to send" cannot be reached from the screens any
   more: picking no file sends nothing and says nothing. The string and the
   branch in `send_runner.dart` are still there.
