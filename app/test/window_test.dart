@@ -9,6 +9,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
+import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -2386,6 +2387,163 @@ void main() {
           expect(short, isEmpty);
         });
       }
+    }
+  }
+
+  // Eight devices, two ticked, the last not found, and a window that holds
+  // the page; with [full] also a full Activity column (a problem, the hint
+  // and a waiting card).
+  Future<({FakeSend send, List<String> names, Strings s})> pumpEight(
+    WidgetTester tester,
+    String code,
+    double scale, {
+    required bool full,
+  }) async {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final pcApp = FakeApp();
+    pcApp.current = pcApp.current.copyWith(language: code, name: 'W' * 30);
+    final pcSend = FakeSend(pcApp);
+    final s = pcApp.strings;
+    final names = [for (var i = 0; i < 8; i++) '${'W' * 28} $i'];
+    pcSend.rows = [
+      for (final (i, name) in names.indexed)
+        DeviceChoice(
+          SavedDevice(id: 'd$i', name: name),
+          found: i < 7,
+          chosen: i < 2,
+        ),
+    ];
+    if (full) {
+      pcSend.waits = Waiting(
+        targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+        count: 12,
+        left: const Duration(minutes: 10),
+        since: DateTime(2026, 12, 3, 10),
+        vpn: true,
+        have: ['D' * 30],
+      );
+      pcSend.set(
+        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+        lastSentOk: false,
+      );
+      pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+    }
+    sized(tester, smallest);
+    await tester.pumpWidget(
+      LocalizedApp(
+        app: pcApp,
+        phone: false,
+        home: DesktopWindow(
+          app: pcApp,
+          send: pcSend,
+          home: '/Users/me',
+          updater: FakeUpdater(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (send: pcSend, names: names, s: s);
+  }
+
+  // Moving through the devices with the keyboard keeps the chosen one in
+  // sight: whole inside the list, inside the window, and clickable, with
+  // the page where it was (it scrolls only as far as the list needs).
+  for (final full in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('Tab through eight devices in "$code" at text ×$scale '
+            '${full ? 'with a full Activity column ' : ''}at 420 × 540 keeps '
+            'the focused row whole in the list and in the window', (
+          tester,
+        ) async {
+          final eight = await pumpEight(tester, code, scale, full: full);
+          final rows = find.descendant(
+            of: find.byKey(const ValueKey('recipients-rows')),
+            matching: find.byType(Scrollable),
+          );
+          Finder rowOf(String name) => find.ancestor(
+            of: find.text(name),
+            matching: find.byType(RecipientRow),
+          );
+          // The focused row, by its name, or null.
+          String? focused() => FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<RecipientRow>()
+              ?.choice
+              .device
+              .name;
+
+          Future<void> tabTo(String name, {bool back = false}) async {
+            for (var i = 0; i < 40 && focused() != name; i++) {
+              if (back) {
+                await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+                await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+                await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+              } else {
+                await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              }
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: 'Tab $i');
+            }
+            expect(focused(), name, reason: 'Tab reaches ${name.length}');
+            final row = tester.getRect(rowOf(name));
+            final list = tester.getRect(rows);
+            if (row.height <= list.height + 0.5) {
+              expect(row.top, greaterThanOrEqualTo(list.top - 0.5));
+              expect(row.bottom, lessThanOrEqualTo(list.bottom + 0.5));
+            } else {
+              // A row taller than the list (the last one has its note)
+              // fills the list.
+              expect(row.top, lessThanOrEqualTo(list.top + 0.5));
+              expect(row.bottom, greaterThanOrEqualTo(list.bottom - 0.5));
+            }
+            final shownRow = row.intersect(list);
+            expect(shownRow.top, greaterThanOrEqualTo(44 - 0.5));
+            expect(shownRow.bottom, lessThanOrEqualTo(smallest.height + 0.5));
+            expect(
+              tester.getRect(rows).top,
+              greaterThanOrEqualTo(44 - 0.5),
+              reason: 'the list is in the window',
+            );
+            expect(find.text(name).hitTestable(), findsOneWidget);
+          }
+
+          await tabTo(eight.names[0]);
+          await tabTo(eight.names[2]);
+          await tabTo(eight.names[7]);
+          await tabTo(eight.names[5], back: true);
+          await tabTo(eight.names[1], back: true);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  // A device row brought into view by Flutter's own scrolling (what the
+  // focus traversal and a screen reader use) does not carry the page away.
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('showing the third of eight devices in "$code" at text '
+          '×$scale at 420 × 540 leaves it whole in the list and the window', (
+        tester,
+      ) async {
+        final eight = await pumpEight(tester, code, scale, full: true);
+        final rows = find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        );
+        final third = find.text(eight.names[2]);
+        await tester.ensureVisible(third);
+        await tester.pumpAndSettle();
+        final shown = tester.getRect(third);
+        final list = tester.getRect(rows);
+        expect(shown.top, greaterThanOrEqualTo(list.top - 0.5));
+        expect(shown.bottom, lessThanOrEqualTo(list.bottom + 0.5));
+        expect(list.top, greaterThanOrEqualTo(44 - 0.5));
+        expect(third.hitTestable(), findsOneWidget);
+        await tester.tap(third);
+        expect(eight.send.calls, contains('toggle d2'));
+      });
     }
   }
 

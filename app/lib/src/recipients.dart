@@ -339,18 +339,7 @@ class RecipientList extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                s.sendTo,
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  height: 1.15,
-                  color: p.ink,
-                ),
-              ),
-            ),
+            Expanded(child: Text(s.sendTo, style: _headingStyle(p))),
             IconAction(
               symbol: Symbol.refresh,
               label: s.searchForDevices,
@@ -359,7 +348,7 @@ class RecipientList extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(height: compact ? 10 : 12),
+        SizedBox(height: _deskHeadingGap(compact)),
         Flexible(
           child: Material(
             color: p.surface,
@@ -527,17 +516,12 @@ double desktopListMinimum(
   final window = _windowWidth(context);
   final compact = window < _compact;
   final heading = math.max(
-    48.0,
+    kIconActionSize,
     _measured(
       context,
       s.sendTo,
-      const TextStyle(
-        fontSize: 30,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.6,
-        height: 1.15,
-      ),
-      rowWidth - 48,
+      _headingStyle(Palette.of(context)),
+      rowWidth - kIconActionSize,
     ),
   );
   final names = <String, int>{};
@@ -581,8 +565,25 @@ double desktopListMinimum(
     _deskFooterMinimum,
     math.max(words, link) + 2 * _deskFooterPadY,
   );
-  return heading + (compact ? 10 : 12) + body + footer + 2;
+  return heading + _deskHeadingGap(compact) + body + footer + _deskCardBorder;
 }
+
+/// The heading's style and the gap under it, drawn and measured from these.
+TextStyle _headingStyle(Palette p) => TextStyle(
+  fontSize: 30,
+  fontWeight: FontWeight.w700,
+  letterSpacing: -0.6,
+  height: 1.15,
+  color: p.ink,
+);
+
+double _deskHeadingGap(bool compact) => compact ? 10 : 12;
+
+/// The line round a card, a pixel on each side.
+const double _deskCardBorder = 2;
+
+/// The gap between the devices' card and the two action cards.
+double deskActionsGap(bool compact) => compact ? 9 : 12;
 
 const double _deskFooterMinimum = 32;
 const double _deskFooterPadX = 14;
@@ -909,7 +910,10 @@ double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
     painter.dispose();
   }
   // The card's own padding, top and bottom, and its border.
-  return math.max(_deskCardMinimum(window), tallest + 2 * _deskCardPadY + 2);
+  return math.max(
+    _deskCardMinimum(window),
+    tallest + 2 * _deskCardPadY + _deskCardBorder,
+  );
 }
 
 class _ActionCard extends StatelessWidget {

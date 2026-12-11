@@ -121,7 +121,7 @@ class DeskHome extends StatelessWidget {
         Flexible(
           child: RecipientList(send: send, s: s, desktop: true),
         ),
-        SizedBox(height: compact ? 9 : 12),
+        SizedBox(height: deskActionsGap(compact)),
         SendActions(
           s: s,
           desktop: true,
@@ -157,13 +157,13 @@ class DeskHome extends StatelessWidget {
                 final rowWidth = width - 2 * side;
                 final sendNeeds =
                     desktopListMinimum(context, s, send.recipients, rowWidth) +
-                    9 +
+                    deskActionsGap(true) +
                     desktopActionsHeight(context, s, rowWidth);
                 final height = math.max(
                   math.max(box.maxHeight, 385.0),
                   28 + 15 + sendNeeds + 90 * scale,
                 );
-                return SingleChildScrollView(
+                return _CompactPage(
                   child: SizedBox(
                     height: height,
                     child: Padding(
@@ -232,6 +232,98 @@ class DeskHome extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The compact home's page: it scrolls when the window is short. When
+/// something inside a list on it is brought into view (a device taking the
+/// keyboard's focus), Flutter asks the page to show that thing too, from
+/// where it stood before the list scrolled, and the page overshoots: the
+/// list ends up above the window. This page shows the list itself, as far
+/// as it has to, and no further.
+class _CompactPage extends StatefulWidget {
+  const _CompactPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CompactPage> createState() => _CompactPageState();
+}
+
+class _CompactPageState extends State<_CompactPage> {
+  final _controller = _PageController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(controller: _controller, child: widget.child);
+}
+
+class _PageController extends ScrollController {
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _PageScrollPosition(
+    physics: physics,
+    context: context,
+    initialPixels: initialScrollOffset,
+    keepScrollOffset: keepScrollOffset,
+    oldPosition: oldPosition,
+    debugLabel: debugLabel,
+  );
+}
+
+class _PageScrollPosition extends ScrollPositionWithSingleContext {
+  _PageScrollPosition({
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+  });
+
+  @override
+  Future<void> ensureVisible(
+    RenderObject object, {
+    double alignment = 0.0,
+    Duration duration = Duration.zero,
+    Curve curve = Curves.ease,
+    ScrollPositionAlignmentPolicy alignmentPolicy =
+        ScrollPositionAlignmentPolicy.explicit,
+    RenderObject? targetRenderObject,
+  }) async {
+    if (targetRenderObject == null || targetRenderObject == object) {
+      return super.ensureVisible(
+        object,
+        alignment: alignment,
+        duration: duration,
+        curve: curve,
+        alignmentPolicy: alignmentPolicy,
+      );
+    }
+    // Something in a list was asked for: show the list (`object`), going
+    // down only if its end is below the window, then up only if its top is
+    // above it, so the top stays in view.
+    await super.ensureVisible(
+      object,
+      duration: duration,
+      curve: curve,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await super.ensureVisible(
+      object,
+      duration: duration,
+      curve: curve,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     );
   }
 }
