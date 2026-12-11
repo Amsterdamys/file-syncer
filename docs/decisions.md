@@ -1055,3 +1055,20 @@ What the design protects against, stated plainly:
   word. The commits before that still hold the old one: the history was
   not rewritten a second time, because the published versions hang on
   their tags.
+
+
+## Approved mobile and desktop interface · 2026-12-11
+
+The owner approved the [December 11 design handoff](../designs/README.md)
+for Android, iPhone, iPad, macOS and Windows. Show nearby devices as checkboxes
+on home. Each change applies immediately to the next send. Keep a selected
+device visible if discovery misses it. A running batch keeps its captured
+recipients. This supersedes the earlier dark destination card and the separate
+device picker with **Done** for the next interface implementation.
+
+Desktop home contains the send controls and Activity. Pairing, folders and
+preferences live in Settings. Activity sits below the send controls in a
+compact window or beside them when space allows. On phones, show the file
+progress inside the receiving device’s row. **Hide** keeps the work running
+and Activity reopens it. The [feature checklist](../designs/FEATURES.md)
+links approved behavior to application owners and acceptance checks.

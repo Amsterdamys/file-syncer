@@ -1,0 +1,464 @@
+[
+  {
+    "group": "mac",
+    "id": "mac-home",
+    "route": "mac/home",
+    "title": "Send workspace"
+  },
+  {
+    "group": "mac",
+    "id": "mac-home-empty",
+    "route": "mac/home-empty",
+    "title": "No recipients selected"
+  },
+  {
+    "group": "mac",
+    "id": "mac-recipient-missing",
+    "route": "mac/recipient-missing",
+    "title": "Selected device unavailable"
+  },
+  {
+    "group": "mac",
+    "id": "mac-no-results",
+    "route": "mac/no-results",
+    "title": "No devices found"
+  },
+  {
+    "group": "mac",
+    "id": "mac-home-active",
+    "route": "mac/home-active",
+    "title": "Send with an active transfer"
+  },
+  {
+    "group": "mac",
+    "id": "mac-home-waiting",
+    "route": "mac/home-waiting",
+    "title": "Waiting transfer on home"
+  },
+  {
+    "group": "mac",
+    "id": "mac-picker",
+    "route": "mac/picker",
+    "title": "Choose files"
+  },
+  {
+    "group": "mac",
+    "id": "mac-review",
+    "route": "mac/review",
+    "title": "Review selected files"
+  },
+  {
+    "group": "mac",
+    "id": "mac-compose",
+    "route": "mac/compose",
+    "title": "Send text"
+  },
+  {
+    "group": "mac",
+    "id": "mac-sending",
+    "route": "mac/sending",
+    "title": "Sending to several devices"
+  },
+  {
+    "group": "mac",
+    "id": "mac-sending-one",
+    "route": "mac/sending-one",
+    "title": "Sending to one device"
+  },
+  {
+    "group": "mac",
+    "id": "mac-waiting-device",
+    "route": "mac/waiting-device",
+    "title": "Waiting for a device"
+  },
+  {
+    "group": "mac",
+    "id": "mac-waiting-busy",
+    "route": "mac/waiting-busy",
+    "title": "Waiting for a busy device"
+  },
+  {
+    "group": "mac",
+    "id": "mac-waiting-approval",
+    "route": "mac/waiting-approval",
+    "title": "Waiting for approval"
+  },
+  {
+    "group": "mac",
+    "id": "mac-completed",
+    "route": "mac/completed",
+    "title": "All devices received the files"
+  },
+  {
+    "group": "mac",
+    "id": "mac-mixed-result",
+    "route": "mac/mixed-result",
+    "title": "Partial delivery"
+  },
+  {
+    "group": "mac",
+    "id": "mac-expired",
+    "route": "mac/expired",
+    "title": "Wait expired"
+  },
+  {
+    "group": "mac",
+    "id": "mac-stopped",
+    "route": "mac/stopped",
+    "title": "Sending stopped"
+  },
+  {
+    "group": "mac",
+    "id": "mac-incoming-offer",
+    "route": "mac/incoming-offer",
+    "title": "Incoming file request"
+  },
+  {
+    "group": "mac",
+    "id": "mac-receiving",
+    "route": "mac/receiving",
+    "title": "Receiving files"
+  },
+  {
+    "group": "mac",
+    "id": "mac-received",
+    "route": "mac/received",
+    "title": "Files saved"
+  },
+  {
+    "group": "mac",
+    "id": "mac-receive-stopped",
+    "route": "mac/receive-stopped",
+    "title": "Receiving stopped"
+  },
+  {
+    "group": "mac",
+    "id": "mac-received-text",
+    "route": "mac/received-text",
+    "title": "Read received text"
+  },
+  {
+    "group": "mac",
+    "id": "mac-settings",
+    "route": "mac/settings",
+    "title": "Settings · this device"
+  },
+  {
+    "group": "mac",
+    "id": "mac-settings-receiving",
+    "route": "mac/settings-receiving",
+    "title": "Settings · receiving"
+  },
+  {
+    "group": "mac",
+    "id": "mac-settings-general",
+    "route": "mac/settings-general",
+    "title": "Settings · general"
+  },
+  {
+    "group": "mac",
+    "id": "mac-name",
+    "route": "mac/name",
+    "title": "Edit device name"
+  },
+  {
+    "group": "mac",
+    "id": "mac-change-code",
+    "route": "mac/change-code",
+    "title": "Change device code"
+  },
+  {
+    "group": "mac",
+    "id": "mac-folder",
+    "route": "mac/folder",
+    "title": "Change receiving folder"
+  },
+  {
+    "group": "mac",
+    "id": "mac-reveal-folder",
+    "route": "mac/reveal-folder",
+    "title": "View receiving folder"
+  },
+  {
+    "group": "mac",
+    "id": "mac-setup",
+    "route": "mac/setup",
+    "title": "Connect your devices"
+  },
+  {
+    "group": "mac",
+    "id": "mac-created",
+    "route": "mac/created",
+    "title": "Code created"
+  },
+  {
+    "group": "mac",
+    "id": "mac-enter-code",
+    "route": "mac/enter-code",
+    "title": "Enter a code"
+  },
+  {
+    "group": "mac",
+    "id": "mac-update",
+    "route": "mac/update",
+    "title": "Update available"
+  },
+  {
+    "group": "windows",
+    "id": "windows-home",
+    "route": "windows/home",
+    "title": "Send workspace"
+  },
+  {
+    "group": "windows",
+    "id": "windows-home-empty",
+    "route": "windows/home-empty",
+    "title": "No recipients selected"
+  },
+  {
+    "group": "windows",
+    "id": "windows-recipient-missing",
+    "route": "windows/recipient-missing",
+    "title": "Selected device unavailable"
+  },
+  {
+    "group": "windows",
+    "id": "windows-no-results",
+    "route": "windows/no-results",
+    "title": "No devices found"
+  },
+  {
+    "group": "windows",
+    "id": "windows-home-active",
+    "route": "windows/home-active",
+    "title": "Send with an active transfer"
+  },
+  {
+    "group": "windows",
+    "id": "windows-home-waiting",
+    "route": "windows/home-waiting",
+    "title": "Waiting transfer on home"
+  },
+  {
+    "group": "windows",
+    "id": "windows-picker",
+    "route": "windows/picker",
+    "title": "Choose files"
+  },
+  {
+    "group": "windows",
+    "id": "windows-review",
+    "route": "windows/review",
+    "title": "Review selected files"
+  },
+  {
+    "group": "windows",
+    "id": "windows-compose",
+    "route": "windows/compose",
+    "title": "Send text"
+  },
+  {
+    "group": "windows",
+    "id": "windows-sending",
+    "route": "windows/sending",
+    "title": "Sending to several devices"
+  },
+  {
+    "group": "windows",
+    "id": "windows-sending-one",
+    "route": "windows/sending-one",
+    "title": "Sending to one device"
+  },
+  {
+    "group": "windows",
+    "id": "windows-waiting-device",
+    "route": "windows/waiting-device",
+    "title": "Waiting for a device"
+  },
+  {
+    "group": "windows",
+    "id": "windows-waiting-busy",
+    "route": "windows/waiting-busy",
+    "title": "Waiting for a busy device"
+  },
+  {
+    "group": "windows",
+    "id": "windows-waiting-approval",
+    "route": "windows/waiting-approval",
+    "title": "Waiting for approval"
+  },
+  {
+    "group": "windows",
+    "id": "windows-completed",
+    "route": "windows/completed",
+    "title": "All devices received the files"
+  },
+  {
+    "group": "windows",
+    "id": "windows-mixed-result",
+    "route": "windows/mixed-result",
+    "title": "Partial delivery"
+  },
+  {
+    "group": "windows",
+    "id": "windows-expired",
+    "route": "windows/expired",
+    "title": "Wait expired"
+  },
+  {
+    "group": "windows",
+    "id": "windows-stopped",
+    "route": "windows/stopped",
+    "title": "Sending stopped"
+  },
+  {
+    "group": "windows",
+    "id": "windows-incoming-offer",
+    "route": "windows/incoming-offer",
+    "title": "Incoming file request"
+  },
+  {
+    "group": "windows",
+    "id": "windows-receiving",
+    "route": "windows/receiving",
+    "title": "Receiving files"
+  },
+  {
+    "group": "windows",
+    "id": "windows-received",
+    "route": "windows/received",
+    "title": "Files saved"
+  },
+  {
+    "group": "windows",
+    "id": "windows-receive-stopped",
+    "route": "windows/receive-stopped",
+    "title": "Receiving stopped"
+  },
+  {
+    "group": "windows",
+    "id": "windows-received-text",
+    "route": "windows/received-text",
+    "title": "Read received text"
+  },
+  {
+    "group": "windows",
+    "id": "windows-settings",
+    "route": "windows/settings",
+    "title": "Settings · this device"
+  },
+  {
+    "group": "windows",
+    "id": "windows-settings-receiving",
+    "route": "windows/settings-receiving",
+    "title": "Settings · receiving"
+  },
+  {
+    "group": "windows",
+    "id": "windows-settings-general",
+    "route": "windows/settings-general",
+    "title": "Settings · general"
+  },
+  {
+    "group": "windows",
+    "id": "windows-name",
+    "route": "windows/name",
+    "title": "Edit device name"
+  },
+  {
+    "group": "windows",
+    "id": "windows-change-code",
+    "route": "windows/change-code",
+    "title": "Change device code"
+  },
+  {
+    "group": "windows",
+    "id": "windows-folder",
+    "route": "windows/folder",
+    "title": "Change receiving folder"
+  },
+  {
+    "group": "windows",
+    "id": "windows-reveal-folder",
+    "route": "windows/reveal-folder",
+    "title": "View receiving folder"
+  },
+  {
+    "group": "windows",
+    "id": "windows-setup",
+    "route": "windows/setup",
+    "title": "Connect your devices"
+  },
+  {
+    "group": "windows",
+    "id": "windows-created",
+    "route": "windows/created",
+    "title": "Code created"
+  },
+  {
+    "group": "windows",
+    "id": "windows-enter-code",
+    "route": "windows/enter-code",
+    "title": "Enter a code"
+  },
+  {
+    "group": "windows",
+    "id": "windows-update",
+    "route": "windows/update",
+    "title": "Update available"
+  },
+  {
+    "group": "windows",
+    "id": "windows-quit",
+    "route": "windows/quit",
+    "title": "App quit"
+  },
+  {
+    "group": "size",
+    "id": "mac-compact",
+    "route": "mac/home?size=compact",
+    "title": "Compact Mac window"
+  },
+  {
+    "group": "size",
+    "id": "mac-wide",
+    "route": "mac/home?size=wide",
+    "title": "Wide Mac window"
+  },
+  {
+    "group": "size",
+    "id": "mac-maximized",
+    "route": "mac/home?size=maximized",
+    "title": "Maximized Mac window"
+  },
+  {
+    "group": "size",
+    "id": "windows-compact",
+    "route": "windows/home?size=compact",
+    "title": "Compact Windows window"
+  },
+  {
+    "group": "size",
+    "id": "windows-wide",
+    "route": "windows/home?size=wide",
+    "title": "Wide Windows window"
+  },
+  {
+    "group": "size",
+    "id": "windows-maximized",
+    "route": "windows/home?size=maximized",
+    "title": "Maximized Windows window"
+  },
+  {
+    "group": "size",
+    "id": "mac-compact-russian",
+    "route": "mac/home?size=compact&lang=ru",
+    "title": "Compact Mac window in Russian"
+  },
+  {
+    "group": "size",
+    "id": "windows-dark-serbian",
+    "route": "windows/home?size=wide&theme=dark&lang=sr",
+    "title": "Wide Windows window in Serbian · dark"
+  }
+]
