@@ -250,6 +250,12 @@ class Palette extends ThemeExtension<Palette> {
 /// Consolas.
 const List<String> kFixedWidthFallback = ['Consolas', 'monospace'];
 
+/// The size of the big heading of a computer's page or box: 4.8 % of the
+/// window's width between 25 and 35 (`preferences.css:7`, `cqw` being the
+/// window's width).
+double deskHeadingSize(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * 0.048).clamp(25.0, 35.0);
+
 TextScaler headingScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
 

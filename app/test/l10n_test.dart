@@ -435,6 +435,9 @@ void main() {
         final en = stringsOf(Lang.en, windows: windows);
         final ru = stringsOf(Lang.ru, windows: windows);
         final sr = stringsOf(Lang.sr, windows: windows);
+        expect(en.versionLabel, 'Version');
+        expect(ru.versionLabel, 'Версия');
+        expect(sr.versionLabel, 'Verzija');
         expect(en.receivingFolder, 'Receiving folder');
         expect(ru.receivingFolder, 'Папка для полученных файлов');
         expect(sr.receivingFolder, 'Prijemna fascikla');
@@ -1028,6 +1031,7 @@ Map<String, String> phrases(Strings s) => {
   'deliveredTo': s.deliveredTo('X and Y'),
   'showDetails': s.showDetails,
   'failedDevice': s.failedDevice('X', s.briefLost),
+  'versionLabel': s.versionLabel,
   'receivingFolder': s.receivingFolder,
   'quitNote': s.quitNote,
   'cancelled': s.cancelled(2, 5),

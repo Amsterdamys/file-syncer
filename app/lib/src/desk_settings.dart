@@ -133,11 +133,12 @@ class _DeskSettingsState extends State<DeskSettings> {
                   header: true,
                   child: Text(
                     s.settings,
+                    textScaler: headingScaler(context),
                     style: TextStyle(
-                      fontSize: 30,
+                      fontSize: deskHeadingSize(context),
                       fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
-                      height: 1.15,
+                      letterSpacing: -0.045 * deskHeadingSize(context),
+                      height: 1.13,
                       color: p.ink,
                     ),
                   ),
@@ -191,16 +192,6 @@ class _DeskSettingsState extends State<DeskSettings> {
   String _short(String folder) =>
       shortFolder(folder, widget.home, windows: widget.windows);
 
-  Future<void> _rename(BuildContext context) async {
-    final app = widget.app;
-    final name = await showNameBox(
-      context,
-      s: app.strings,
-      name: app.settings.name,
-    );
-    if (name != null) await app.setName(name);
-  }
-
   /// The chosen section: its heading (`.dp-pane h2`), then its cards, 10
   /// apart.
   Widget _section(BuildContext context) {
@@ -221,15 +212,19 @@ class _DeskSettingsState extends State<DeskSettings> {
                 value: settings.name,
                 action: AppButton(
                   label: s.change,
+                  semanticLabel: '${s.change} · ${s.deviceName}',
                   symbol: Symbol.edit,
-                  onPressed: () => _rename(context),
+                  onPressed: () => changeName(context, app),
                 ),
               ),
               DeskRow(
                 label: s.yourCode,
+                // The code and its button take the room of two thirds.
+                share: 0.7,
                 child: _Code(
                   code: settings.code,
                   change: s.change,
+                  changeName: '${s.change} · ${s.yourCode}',
                   onChange: () => changeCode(context, app),
                 ),
               ),
@@ -246,6 +241,7 @@ class _DeskSettingsState extends State<DeskSettings> {
                 title: s.receivingFolder,
                 path: _short(settings.folder),
                 change: s.change,
+                changeName: '${s.change} · ${s.receivingFolder}',
                 onChange: app.chooseFolder,
                 show: s.showInFinder,
                 onShow: app.showFolder,
@@ -296,6 +292,7 @@ class _DeskSettingsState extends State<DeskSettings> {
                 ),
               ],
             ),
+          if (updater != null) DeskUpdateResult(updater: updater, s: s),
           if (onQuit != null)
             // `.dp-quit`: 14 more above it, 7 between the button and its
             // words.
@@ -307,7 +304,7 @@ class _DeskSettingsState extends State<DeskSettings> {
                 children: [
                   AppButton(
                     label: s.quitApp,
-                    kind: AppButtonKind.stop,
+                    kind: AppButtonKind.danger,
                     onPressed: onQuit,
                   ),
                   Text(
@@ -465,17 +462,24 @@ class _Code extends StatelessWidget {
   const _Code({
     required this.code,
     required this.change,
+    required this.changeName,
     required this.onChange,
   });
 
   /// Six digits, unspaced.
   final String code;
   final String change;
+
+  /// What a screen reader says for the button.
+  final String changeName;
   final VoidCallback onChange;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
+  // The button goes under the code where the two do not fit side by side.
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 12,
     children: [
       Text(
         spacedCode(code),
@@ -490,13 +494,11 @@ class _Code extends StatelessWidget {
           color: Palette.of(context).ink,
         ),
       ),
-      const SizedBox(width: 12),
-      Flexible(
-        child: AppButton(
-          label: change,
-          kind: AppButtonKind.link,
-          onPressed: onChange,
-        ),
+      AppButton(
+        label: change,
+        semanticLabel: changeName,
+        kind: AppButtonKind.link,
+        onPressed: onChange,
       ),
     ],
   );
@@ -510,6 +512,7 @@ class _Folder extends StatelessWidget {
     required this.title,
     required this.path,
     required this.change,
+    required this.changeName,
     required this.onChange,
     required this.show,
     required this.onShow,
@@ -518,6 +521,9 @@ class _Folder extends StatelessWidget {
   final String title;
   final String path;
   final String change;
+
+  /// What a screen reader says for the button.
+  final String changeName;
   final VoidCallback onChange;
   final String show;
   final VoidCallback onShow;
@@ -571,7 +577,11 @@ class _Folder extends StatelessWidget {
             runSpacing: 13,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppButton(label: change, onPressed: onChange),
+              AppButton(
+                label: change,
+                semanticLabel: changeName,
+                onPressed: onChange,
+              ),
               AppButton(
                 label: show,
                 kind: AppButtonKind.link,

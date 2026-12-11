@@ -155,9 +155,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
                           const SingleActivator(LogicalKeyboardKey.escape):
                               _closeSettings,
                         },
-                        // A scope of its own: a text field that lets go of its
-                        // focus leaves it here, under the shortcut, and not
-                        // with the route above it.
+                        // A scope of its own: what is focused on the page stays
+                        // here, under the shortcut, and not with the route
+                        // above it.
                         child: FocusScope(
                           child: DeskSettings(
                             app: app,

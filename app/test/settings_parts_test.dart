@@ -670,20 +670,39 @@ void main() {
         allOf(contains('When files arrive'), contains('Save automatically')),
       );
       HotFrame frame() => tester.widget<HotFrame>(find.byType(HotFrame));
-      expect(frame().hovered, isFalse);
+      Color edge() =>
+          ((tester
+                      .widget<Container>(
+                        find
+                            .descendant(
+                              of: find.byType(PopupMenuButton<bool>),
+                              matching: find.byType(Container),
+                            )
+                            .first,
+                      )
+                      .decoration!
+                  as BoxDecoration)
+              .border!
+              .top
+              .color);
+      final p = Palette.desktopLight;
+      // The box fits its frame: the ring stands 2 off a radius of 6.
+      expect(frame().radius, 6);
+      expect(edge(), p.line);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
       await mouse.moveTo(tester.getCenter(find.text('Save automatically')));
       await tester.pump();
-      expect(frame().hovered, isTrue);
+      // Under the pointer the box's own line darkens: a change to see.
+      expect(edge(), p.muted);
       // However long the pointer rests there, the row's name is not shown
       // a second time.
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('When files arrive'), findsOneWidget);
       await mouse.moveTo(tester.getCenter(find.text('When files arrive')));
       await tester.pump();
-      expect(frame().hovered, isFalse);
+      expect(edge(), p.line);
       handle.dispose();
     });
 

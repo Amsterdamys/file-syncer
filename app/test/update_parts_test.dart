@@ -9,6 +9,7 @@ import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/updater.dart';
@@ -604,7 +605,8 @@ void main() {
     testWidgets('General names the version, with the button that updates '
         'to the latest and the switch for the daily check', (tester) async {
       await pumpWindow(tester);
-      expect(find.text('Version 1.2.0'), findsOneWidget);
+      expect(find.text('1.2.0'), findsOneWidget);
+      expect(find.text('Version'), findsOneWidget);
       await click(tester, find.widgetWithText(AppButton, 'Check for updates'));
       expect(updater.calls, ['checkNow']);
       final daily = find.widgetWithText(
@@ -647,6 +649,94 @@ void main() {
       expect(find.text('Can’t check right now'), findsNothing);
     });
 
+    testWidgets('the version row has "Version" small and muted over the '
+        'number, 14 bold, and the button at its end', (tester) async {
+      await pumpWindow(tester, screen: const Size(810, 620));
+      final p = Palette.of(tester.element(find.byType(Scaffold).first));
+      final label = tester.widget<Text>(find.text('Version'));
+      final number = tester.widget<Text>(find.text('1.2.0'));
+      expect(label.style!.fontSize, 12);
+      expect(label.style!.color, p.muted);
+      expect(number.style!.fontSize, 14);
+      expect(number.style!.fontWeight, FontWeight.w600);
+      expect(
+        tester.getRect(find.text('1.2.0')).top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Version')).bottom),
+      );
+      expect(
+        tester.getRect(find.text('1.2.0')).left,
+        tester.getRect(find.text('Version')).left,
+      );
+      final button = tester.getRect(
+        find.widgetWithText(AppButton, 'Check for updates'),
+      );
+      expect(
+        button.left,
+        greaterThan(tester.getRect(find.text('1.2.0')).right),
+      );
+      expect(
+        tester
+            .widget<AppButton>(
+              find.widgetWithText(AppButton, 'Check for updates'),
+            )
+            .kind,
+        AppButtonKind.base,
+      );
+    });
+
+    testWidgets('the result of a check is a line under the Updates card: '
+        'success with a check sign, a failure in danger with the alert '
+        'sign', (tester) async {
+      await pumpWindow(tester, screen: const Size(810, 620));
+      final p = Palette.of(tester.element(find.byType(Scaffold).first));
+      final card = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(DeskGroup).last,
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(find.text('You have the latest version'), findsNothing);
+      updater.say(UpdateNote.latest);
+      await tester.pump();
+      final line = find.text('You have the latest version');
+      expect(line, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(DeskGroup).last, matching: line),
+        findsNothing,
+        reason: 'not inside the card',
+      );
+      expect(tester.getRect(line).top, greaterThanOrEqualTo(card.bottom));
+      expect(tester.widget<Text>(line).style!.color, p.good);
+      Iterable<(Symbol, Color)> signs() => tester
+          .widgetList<SymbolIcon>(
+            find.descendant(
+              of: find.ancestor(of: line, matching: find.byType(Row)).first,
+              matching: find.byType(SymbolIcon),
+            ),
+          )
+          .map((i) => (i.symbol, i.color!));
+      expect(signs(), [(Symbol.checkCircle, p.good)]);
+
+      updater.say(UpdateNote.cantCheck);
+      await tester.pump();
+      final failed = find.text('Can’t check right now');
+      expect(tester.getRect(failed).top, greaterThanOrEqualTo(card.bottom));
+      expect(tester.widget<Text>(failed).style!.color, p.danger);
+      expect(
+        tester
+            .widgetList<SymbolIcon>(
+              find.descendant(
+                of: find.ancestor(of: failed, matching: find.byType(Row)).first,
+                matching: find.byType(SymbolIcon),
+              ),
+            )
+            .map((i) => (i.symbol, i.color!)),
+        [(Symbol.alert, p.danger)],
+      );
+    });
+
     testWidgets('coming to the front tells the updater', (tester) async {
       await pumpWindow(tester);
       // The user goes to another program and comes back.
@@ -667,7 +757,7 @@ void main() {
       tester,
     ) async {
       await pumpWindow(tester, withUpdater: false);
-      expect(find.text('Version 1.2.0'), findsNothing);
+      expect(find.text('1.2.0'), findsNothing);
       expect(find.text('Check for updates automatically'), findsNothing);
     });
 
@@ -686,8 +776,7 @@ void main() {
       });
 
       testWidgets('in "${lang.code}" the button that updates ends where the '
-          'row ends, as the links of the rows above it do, whatever the '
-          'row says', (tester) async {
+          'row ends, whatever the result of the check says', (tester) async {
         app.current = app.current.copyWith(language: lang.code);
         // Wider than the real window. The test's font is so wide that at
         // 460 the button's words fill their share of the row, and then

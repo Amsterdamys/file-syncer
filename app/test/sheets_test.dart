@@ -319,6 +319,84 @@ void main() {
     expect(link.backgroundColor!.resolve({}), Colors.transparent);
   });
 
+  testWidgets('a danger button is the surface with a reddish line and danger '
+      'words (`.dp-danger`); the stop button keeps its soft ground', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Device(
+        phone: false,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light, desktop: true),
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppButton(
+                  label: 'Quit',
+                  kind: AppButtonKind.danger,
+                  onPressed: () {},
+                ),
+                AppButton(
+                  label: 'Stop',
+                  kind: AppButtonKind.stop,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final p = Palette.of(tester.element(find.byType(Scaffold)));
+    final danger = tester
+        .widget<TextButton>(find.byType(TextButton).at(0))
+        .style!;
+    expect(danger.foregroundColor!.resolve({}), p.danger);
+    expect(danger.backgroundColor!.resolve({}), p.surface);
+    expect(
+      danger.side!.resolve({}),
+      BorderSide(
+        color: Color.alphaBlend(p.danger.withValues(alpha: 0.3), p.line),
+      ),
+    );
+    final stop = tester
+        .widget<TextButton>(find.byType(TextButton).at(1))
+        .style!;
+    expect(stop.backgroundColor!.resolve({}), p.dangerSoft);
+  });
+
+  testWidgets('a button can be read under a name of its own', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      Device(
+        phone: false,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light, desktop: true),
+          home: Scaffold(
+            body: AppButton(
+              label: 'Change',
+              semanticLabel: 'Change · Device name',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byType(TextButton)),
+      matchesSemantics(
+        label: 'Change · Device name',
+        isButton: true,
+        isEnabled: true,
+        hasEnabledState: true,
+        hasTapAction: true,
+        isFocusable: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
   for (final (phone, high) in [(true, 48.0), (false, 32.0)]) {
     testWidgets('the stop link is 13 high words at least $high high with '
         '2 by 4 padding, on ${phone ? 'a phone' : 'a computer'}', (

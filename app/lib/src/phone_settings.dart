@@ -25,15 +25,6 @@ class PhoneSettings extends StatelessWidget {
   /// updates from inside the app (an iPhone, an iPad).
   final Updater? updater;
 
-  Future<void> _rename(BuildContext context) async {
-    final name = await showNameBox(
-      context,
-      s: app.strings,
-      name: app.settings.name,
-    );
-    if (name != null) await app.setName(name);
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([app, ?updater]),
@@ -54,7 +45,7 @@ class PhoneSettings extends StatelessWidget {
                 label: s.deviceName,
                 value: settings.name,
                 symbol: Symbol.edit,
-                onTap: () => _rename(context),
+                onTap: () => changeName(context, app),
               ),
               SettingRow(
                 label: s.deviceCode,

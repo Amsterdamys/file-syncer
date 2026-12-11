@@ -352,9 +352,15 @@ abstract class Strings {
   String get menuShowFolder;
   String get menuQuit;
 
-  /// Beside [quit] in a window whose close button only minimises it.
+  /// The name of the folder files are received into, on a computer's
+  /// Settings.
   String get receivingFolder;
+
+  /// Under Quit on Windows: closing the window only minimises the app.
   String get quitNote;
+
+  /// "Version", over the number, in a computer's Settings.
+  String get versionLabel;
 
   /// Ends the app.
   String get quitApp;
@@ -881,6 +887,8 @@ class _En extends Strings {
   String get menuShowFolder => 'Show folder';
   @override
   String get menuQuit => 'Quit';
+  @override
+  String get versionLabel => 'Version';
   @override
   String get receivingFolder => 'Receiving folder';
   @override
@@ -1472,6 +1480,8 @@ class _Ru extends Strings {
   String get menuShowFolder => 'Показать папку';
   @override
   String get menuQuit => 'Завершить';
+  @override
+  String get versionLabel => 'Версия';
   @override
   String get receivingFolder => 'Папка для полученных файлов';
   @override
@@ -2068,6 +2078,8 @@ class _Sr extends Strings {
   String get menuShowFolder => 'Prikaži fasciklu';
   @override
   String get menuQuit => 'Izađi';
+  @override
+  String get versionLabel => 'Verzija';
   @override
   String get receivingFolder => 'Prijemna fascikla';
   @override

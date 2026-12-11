@@ -264,7 +264,7 @@ class Panel extends StatelessWidget {
     // it between 25 and 35 (`preferences.css:7`), the padding 4 % of it
     // between 17 and 29 (`:50`).
     final width = MediaQuery.sizeOf(context).width;
-    final headingSize = (width * 0.048).clamp(25.0, 35.0);
+    final headingSize = deskHeadingSize(context);
     final padding = (width * 0.04).clamp(17.0, 29.0);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 458),
@@ -416,6 +416,10 @@ enum AppButtonKind {
 
   /// Stops what is under way, in a line of text: danger words only.
   stopLink,
+
+  /// The design's `.dp-danger`: the plain surface, a reddish line, danger
+  /// words. For what ends the app, not what stops one transfer.
+  danger,
 }
 
 /// A button with words on it, in the design's look for a phone or for a
@@ -431,7 +435,12 @@ class AppButton extends StatelessWidget {
     this.symbolAfter = false,
     this.compact = false,
     this.focusNode,
+    this.semanticLabel,
   });
+
+  /// What a screen reader says in place of [label], where the words alone
+  /// do not tell this button from another ("Change · Device name").
+  final String? semanticLabel;
 
   final String label;
   final VoidCallback? onPressed;
@@ -467,6 +476,7 @@ class AppButton extends StatelessWidget {
       AppButtonKind.link => (Colors.transparent, p.accent, false),
       AppButtonKind.stop => (p.dangerSoft, p.danger, true),
       AppButtonKind.stopLink => (Colors.transparent, p.danger, false),
+      AppButtonKind.danger => (p.surface, p.danger, true),
     };
     final radius = BorderRadius.circular(phone ? 12 : 8);
     final icon = symbol == null
@@ -518,6 +528,13 @@ class AppButton extends StatelessWidget {
                     FocusManager.instance.highlightMode ==
                         FocusHighlightMode.traditional
                 ? BorderSide(color: p.accent, width: 2)
+                : kind == AppButtonKind.danger
+                ? BorderSide(
+                    color: Color.alphaBlend(
+                      p.danger.withValues(alpha: 0.3),
+                      p.line,
+                    ),
+                  )
                 : kind == AppButtonKind.stop
                 ? BorderSide(
                     color: Color.alphaBlend(
@@ -548,7 +565,15 @@ class AppButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null && !symbolAfter) ...[icon, gap],
-            Flexible(child: Text(label, textAlign: TextAlign.center)),
+            Flexible(
+              // The button's own words are what a screen reader gets, unless
+              // the screen gave it others.
+              child: Semantics(
+                label: semanticLabel,
+                excludeSemantics: semanticLabel != null,
+                child: Text(label, textAlign: TextAlign.center),
+              ),
+            ),
             if (icon != null && symbolAfter) ...[gap, icon],
           ],
         ),

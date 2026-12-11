@@ -150,6 +150,16 @@ Future<void> changeCode(BuildContext context, AppController app) async {
   if (code != null) await app.setCode(code);
 }
 
+/// Asks for another name for this device and gives it to [app].
+Future<void> changeName(BuildContext context, AppController app) async {
+  final name = await showNameBox(
+    context,
+    s: app.strings,
+    name: app.settings.name,
+  );
+  if (name != null) await app.setName(name);
+}
+
 class _CodeBox extends StatefulWidget {
   const _CodeBox({required this.s, required this.change});
 

@@ -269,9 +269,9 @@ class _NewsLine extends StatelessWidget {
   );
 }
 
-/// The row of a computer's settings that names the app's version, with
-/// the button that looks for a newer one now and takes it. What the look
-/// is doing, or what came of it, stands under the version.
+/// The row of a computer's settings that names the app's version, small
+/// "Version" over the number, with the button that looks for a newer one
+/// now and takes it. What the look came to is [DeskUpdateResult].
 class DeskUpdateRow extends StatelessWidget {
   const DeskUpdateRow({super.key, required this.updater, required this.s});
 
@@ -279,25 +279,57 @@ class DeskUpdateRow extends StatelessWidget {
   final Strings s;
 
   @override
+  Widget build(BuildContext context) => DeskInfoRow(
+    label: s.versionLabel,
+    value: updater.version,
+    action: AppButton(
+      label: s.updateToLatest,
+      onPressed: updater.note == UpdateNote.checking ? null : updater.checkNow,
+    ),
+  );
+}
+
+/// What the look for a newer version is doing or came to, as a line under
+/// the Updates card (`.dp-feedback`): a check sign and the success colour
+/// for "latest"; the same line in danger with the alert sign where the
+/// look failed; while it runs, plain muted words. Nothing when there is
+/// nothing to say.
+class DeskUpdateResult extends StatelessWidget {
+  const DeskUpdateResult({super.key, required this.updater, required this.s});
+
+  final Updater updater;
+  final Strings s;
+
+  @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final note = updateNoteText(s, updater.note);
-    return DeskInfoRow(
-      value: s.version(updater.version),
-      note: note == null
-          ? null
-          : Semantics(
-              liveRegion: true,
-              child: Text(
-                note,
-                style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
-              ),
+    final note = updater.note;
+    final words = updateNoteText(s, note);
+    if (words == null) return const SizedBox.shrink();
+    final (Color color, Symbol? sign) = switch (note) {
+      UpdateNote.latest => (p.good, Symbol.checkCircle),
+      UpdateNote.cantCheck => (p.danger, Symbol.alert),
+      _ => (p.muted, null),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (sign != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SymbolIcon(sign, size: 17, color: color),
             ),
-      action: AppButton(
-        label: s.updateToLatest,
-        onPressed: updater.note == UpdateNote.checking
-            ? null
-            : updater.checkNow,
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              words,
+              style: TextStyle(fontSize: 14, height: 1.45, color: color),
+            ),
+          ),
+        ],
       ),
     );
   }

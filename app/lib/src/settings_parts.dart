@@ -709,18 +709,21 @@ class DeskSelect<T> extends StatelessWidget {
         fill: true,
         share: 0.58,
         child: _Hot(
+          // The box's own line darkens under the pointer; the keyboard's ring
+          // stands 2 off it (`:focus-visible`, desktop.css:38), its corners
+          // following the box's 6.
           builder: (context, hovered, focused) => HotFrame(
-            hovered: hovered,
+            hovered: false,
             focused: focused,
-            radius: 4,
-            child: _menu(p, deskRowsStack(context)),
+            radius: 6,
+            child: _menu(p, deskRowsStack(context), hovered),
           ),
         ),
       ),
     );
   }
 
-  Widget _menu(Palette p, bool stacked) => PopupMenuButton<T>(
+  Widget _menu(Palette p, bool stacked, bool hovered) => PopupMenuButton<T>(
     // The row says what this is; a hint repeating it would only cover
     // the choice.
     tooltip: '',
@@ -748,7 +751,7 @@ class DeskSelect<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.line),
+        border: Border.all(color: hovered ? p.muted : p.line),
       ),
       child: Row(
         mainAxisSize: stacked ? MainAxisSize.max : MainAxisSize.min,

@@ -491,6 +491,82 @@ void main() {
       expect(focused, findsOneWidget, reason: 'one ring, on the focused tab');
     });
 
+    for (final (width, heading) in [
+      (420.0, 25.0),
+      (600.0, 28.8),
+      (810.0, 35.0),
+    ]) {
+      testWidgets('the Settings heading is $heading in a ${width.round()} '
+          'wide window (`preferences.css:7`)', (tester) async {
+        await pump(tester, size: Size(width, 620));
+        await openSettings(tester);
+        final text = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(DeskSettings),
+            matching: find.text('Settings'),
+          ),
+        );
+        expect(text.style!.fontSize, closeTo(heading, 0.001));
+      });
+    }
+
+    testWidgets('each Change button is read with the name of its row', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      await openSettings(tester);
+      Finder change(int i) => find.descendant(
+        of: find.widgetWithText(AppButton, 'Change').at(i),
+        matching: find.byType(TextButton),
+      );
+      for (final (i, row) in ['Device name', 'Your code'].indexed) {
+        expect(tester.getSemantics(change(i)).label, 'Change · $row');
+      }
+      await goTo(tester, DeskSection.receiving);
+      expect(
+        tester
+            .getSemantics(
+              find.descendant(
+                of: find.widgetWithText(AppButton, 'Change'),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .label,
+        'Change · Receiving folder',
+      );
+      handle.dispose();
+    });
+
+    testWidgets('Enter in the name box saves the name', (tester) async {
+      await pump(tester);
+      await openSettings(tester);
+      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Work Mac');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setName Work Mac']);
+      expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('Escape over the name box closes only the box and saves '
+        'nothing; a second Escape leaves Settings', (tester) async {
+      await pump(tester);
+      await openSettings(tester);
+      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Work Mac');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(DeskSettings), findsOneWidget);
+      expect(app.calls, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsNothing);
+    });
+
     testWidgets('the Settings button is on home only', (tester) async {
       await pump(tester);
       expect(find.text('Settings'), findsOneWidget);
@@ -1612,7 +1688,14 @@ void main() {
   // at the smallest and the usual window, with the system's text as it is
   // and twice as large, a 30-letter name and a long folder.
   for (final code in ['en', 'ru', 'sr']) {
-    for (final size in [smallest, usual]) {
+    // 436 to 470 is just above the width where the rows stack.
+    for (final size in [
+      smallest,
+      const Size(436, 540),
+      const Size(450, 540),
+      const Size(470, 540),
+      usual,
+    ]) {
       for (final scale in [1.0, 2.0]) {
         testWidgets('every section and the name box hold in "$code" at '
             '${size.width.round()} x ${size.height.round()}, text x$scale', (
@@ -1922,13 +2005,13 @@ void main() {
       expect(find.text(r'D:\Films'), findsOneWidget);
     });
 
-    testWidgets('General: Quit File Syncer is a stop button under the cards, '
+    testWidgets('General: Quit File Syncer is a danger button under the cards, '
         'with what closing does under it; Quit quits', (tester) async {
       await pumpPc(tester);
       await openSettings(tester, DeskSection.general);
       final quit = find.widgetWithText(AppButton, 'Quit File Syncer');
       expect(quit, findsOneWidget);
-      expect(tester.widget<AppButton>(quit).kind, AppButtonKind.stop);
+      expect(tester.widget<AppButton>(quit).kind, AppButtonKind.danger);
       final note = find.text(
         'Closing the window minimizes File Syncer. Quit to stop receiving.',
       );
