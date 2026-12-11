@@ -177,7 +177,6 @@ abstract class Strings {
   /// The notification's body for several files: "in phone-screenshots".
   String inFolder(String folder);
   String get ready;
-  String receiving(int index, int count);
   String portBusy(int port);
   String get cantSave;
 
@@ -666,8 +665,6 @@ class _En extends Strings {
   String inFolder(String folder) => 'in $folder';
   @override
   String get ready => 'Ready to send and receive.';
-  @override
-  String receiving(int index, int count) => 'Receiving file $index of $count…';
   @override
   String portBusy(int port) =>
       'Port $port is in use. Quit the other copy of File Syncer.';
@@ -1249,8 +1246,6 @@ class _Ru extends Strings {
   String inFolder(String folder) => 'в папке $folder';
   @override
   String get ready => 'Можно отправлять и принимать.';
-  @override
-  String receiving(int index, int count) => 'Получение файла $index из $count…';
   @override
   String portBusy(int port) =>
       'Порт $port занят. Закройте другую копию File Syncer.';
@@ -1842,8 +1837,6 @@ class _Sr extends Strings {
   String inFolder(String folder) => 'u fascikli $folder';
   @override
   String get ready => 'Spremno za slanje i prijem.';
-  @override
-  String receiving(int index, int count) => 'Prijem fajla $index od $count…';
   @override
   String portBusy(int port) =>
       'Port $port je zauzet. Zatvorite drugu kopiju aplikacije File Syncer.';

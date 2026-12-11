@@ -492,17 +492,16 @@ void main() {
       expect(c.canCancelReceiving, isFalse);
       c.cancelReceiving();
       await pumpEventQueue();
-      expect(c.receiving, isNull);
+      expect(c.canCancelReceiving, isFalse);
     });
 
-    test('the receiving line names the file that is arriving, from its first '
-        'bytes, and the screen knows how far the whole request is', () async {
+    test('the screen knows how far the whole request is from the first '
+        'bytes of a file', () async {
       final (c, phone) = await started();
       final id = (await phone.offer(2, 3000))['id'] as String;
       expect(await phone.put('a.bin', List.filled(1000, 1), id), 200);
       await half(phone, 'b.bin', id, 2000, List.filled(500, 2));
       await eventually(() => c.receivingProgress?.done == 1500);
-      expect(c.receiving, 'Receiving file 2 of 2…');
       expect(c.receivingProgress!.total, 3000);
       expect(c.receivingProgress!.fraction, 0.5);
       expect(c.canCancelReceiving, isTrue);
@@ -515,7 +514,6 @@ void main() {
         final id = (await phone.offer(1, 2000))['id'] as String;
         await half(phone, 'a.bin', id, 2000, List.filled(100, 2));
         await eventually(() => c.receivingProgress?.done == 100);
-        expect(c.receiving, 'Receiving file 1 of 1…');
       },
     );
 
@@ -539,7 +537,7 @@ void main() {
       final id = (await phone.offer(1, 3))['id'] as String;
       expect(await phone.put('a.bin', [1, 2, 3], id), 200);
       await phone.done(id);
-      await eventually(() => c.receiving == null);
+      await eventually(() => !c.canCancelReceiving);
       expect(c.receivingProgress, isNull);
       expect(c.canCancelReceiving, isFalse);
     });
@@ -556,7 +554,7 @@ void main() {
 
       await eventually(() => inFolder().length == 1);
       expect(inFolder(), ['a.bin']);
-      expect(c.receiving, isNull);
+      expect(c.canCancelReceiving, isFalse);
       expect(c.receivingProgress, isNull);
       expect(c.canCancelReceiving, isFalse);
       expect(await phone.state(id), 'declined');
@@ -575,7 +573,7 @@ void main() {
         await eventually(() => inFolder().isNotEmpty);
         c.cancelReceiving();
         await eventually(() => inFolder().isEmpty);
-        expect(c.receiving, isNull);
+        expect(c.canCancelReceiving, isFalse);
         expect(shell.notifications, isEmpty);
       },
     );
@@ -808,7 +806,7 @@ void main() {
       await eventually(() => c.arrival != null);
       c.closeArrival();
       expect(c.arrival, isNull);
-      expect(c.receiving, isNotNull);
+      expect(c.canCancelReceiving, isTrue);
 
       socket.add(List.filled(500, 2));
       await socket.flush();
@@ -823,7 +821,7 @@ void main() {
       await socket.flush();
       await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
       await phone.done(id);
-      await eventually(() => c.receiving == null);
+      await eventually(() => !c.canCancelReceiving);
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(c.arrival, isNull);
     });
@@ -1449,10 +1447,13 @@ void main() {
     expect((await store.load()).targets, isEmpty);
   });
 
-  test('problem, receiving and lastArrival say how receiving '
+  test('problem, canCancelReceiving and lastArrival say how receiving '
       'stands', () async {
     final (c, phone) = await started();
-    expect((c.problem, c.receiving, c.lastArrival), (null, null, null));
+    expect(
+      (c.problem, c.canCancelReceiving, c.lastArrival),
+      (null, false, null),
+    );
 
     announcer.say(false);
     expect(c.problem, startsWith("Other devices can't find this Mac."));
@@ -1461,12 +1462,11 @@ void main() {
 
     final id = (await phone.offer(2, 100))['id'] as String;
     await phone.put('a.jpg', [1], id);
-    await eventually(() => c.receiving != null);
-    expect(c.receiving, 'Receiving file 1 of 2…');
+    await eventually(() => c.canCancelReceiving);
     await phone.put('b.jpg', [1], id);
     await phone.done(id);
     await eventually(() => c.lastArrival != null);
-    expect(c.receiving, isNull);
+    expect(c.canCancelReceiving, isFalse);
     expect((c.lastArrival!.from, c.lastArrival!.count), ('Phone', 2));
   });
 

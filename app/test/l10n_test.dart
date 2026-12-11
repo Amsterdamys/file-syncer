@@ -840,7 +840,6 @@ Map<String, String> phrases(Strings s) => {
   'textTitle': s.textTitle('X'),
   'textSavedTitle': s.textSavedTitle('X'),
   'inFolder': s.inFolder('F'),
-  'receiving': s.receiving(2, 3),
   'portBusy': s.portBusy(8765),
   'textFileName': s.textFileName(DateTime(2026, 11, 29, 15)),
   'notFound': s.notFound('X'),

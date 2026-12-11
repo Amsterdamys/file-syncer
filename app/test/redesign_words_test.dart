@@ -8,7 +8,6 @@ void main() {
     expect(en.sent(3, 'MacBook Pro'), 'Sent 3 to MacBook Pro.');
     expect(en.textSent('MacBook Pro'), 'Text sent to MacBook Pro.');
     expect(en.sentFailed(2, 1), 'Sent 2 files. 1 file could not be sent.');
-    expect(en.receiving(2, 3), 'Receiving file 2 of 3…');
     expect(en.declined('MacBook Pro'), 'Declined on MacBook Pro.');
     expect(
       en.notFound('Pixel 8'),
@@ -62,7 +61,6 @@ void main() {
       ru.sentFailed(5, 21),
       'Отправлено 5 файлов. Не удалось отправить 21 файл.',
     );
-    expect(ru.receiving(2, 3), 'Получение файла 2 из 3…');
     expect(ru.declined('MacBook Pro'), 'Отклонено на MacBook Pro.');
     expect(ru.looking('MacBook Pro'), 'Ищем MacBook Pro…');
     expect(ru.sendingOf(2, 3), 'Отправка: 2 из 3…');
@@ -84,7 +82,6 @@ void main() {
       sr.sentFailed(2, 1),
       'Poslato: 2 fajla. Slanje nije uspelo: 1 fajl.',
     );
-    expect(sr.receiving(2, 3), 'Prijem fajla 2 od 3…');
     expect(sr.declined('MacBook Pro'), 'Odbijeno na uređaju „MacBook Pro“.');
     expect(sr.looking('MacBook Pro'), 'Tražim uređaj „MacBook Pro“…');
     expect(sr.chooseDeviceFirst, 'Izaberite uređaj za slanje.');

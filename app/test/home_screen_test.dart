@@ -880,7 +880,7 @@ void main() {
       app.current = app.current.copyWith(language: 'ru');
       await pump(tester);
       app.arriving = const Transfer(done: 1000000000, total: 4000000000);
-      app.set(receiving: app.strings.receiving(1, 2));
+      app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
       expect(find.text('Остановить получение'), findsOneWidget);
       expect(tester.takeException(), isNull);

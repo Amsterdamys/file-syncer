@@ -401,9 +401,6 @@ class FakeApp extends AppController {
   String? get problem => problemLine;
 
   @override
-  String? get receiving => receivingLine;
-
-  @override
   String? get hint => note;
 
   /// How far the arriving files are, when a test says they are arriving.

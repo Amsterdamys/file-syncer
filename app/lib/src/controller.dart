@@ -258,12 +258,6 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  /// "Receiving 2 of 5…" while files arrive.
-  String? get receiving => switch (_receiving) {
-    (final i, final n) => strings.receiving(i, n),
-    null => null,
-  };
-
   /// How far the files that are arriving are, how fast they come and how
   /// long they still take; `null` when nothing is arriving.
   Transfer? get receivingProgress => _receiving == null ? null : _arriving;
