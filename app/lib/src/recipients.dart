@@ -670,17 +670,46 @@ class SendActions extends StatelessWidget {
             child: card('action-text', Symbol.text, s.sendTextButton, onText),
           ),
         ];
-        return desktop
-            ? Row(children: cards)
-            : IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: cards,
-                ),
-              );
+        // Both cards are as high as the taller one.
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: cards,
+          ),
+        );
       },
     );
   }
+}
+
+TextStyle _actionStyle(Palette p, bool desktop) => TextStyle(
+  fontSize: desktop ? 15 : 17,
+  fontWeight: FontWeight.w600,
+  height: 1.2,
+  color: p.ink,
+);
+
+/// How high the computer's two action cards are when the row they stand in
+/// is [rowWidth] wide: as high as the words of the taller one need, at
+/// least the card's own height. The compact home reserves this much.
+double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
+  final window = _windowWidth(context);
+  final minimum = window < _compact ? 48.0 : (window >= _roomy ? 65.0 : 58.0);
+  final showArrow = window > _noArrows;
+  // The card's padding, the icon with its gap and the arrow with its gap.
+  final room = (rowWidth - 9) / 2 - 24 - (34 + 10) - (showArrow ? 8 + 16 : 0);
+  final style = _actionStyle(Palette.of(context), true);
+  var tallest = 0.0;
+  for (final label in [s.sendFiles, s.sendTextButton]) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(1, room));
+    tallest = math.max(tallest, painter.height);
+    painter.dispose();
+  }
+  return math.max(minimum, tallest + 14);
 }
 
 class _ActionCard extends StatelessWidget {
@@ -719,14 +748,11 @@ class _ActionCard extends StatelessWidget {
     final arrow = SymbolIcon(Symbol.arrowRight, size: 16, color: p.muted);
     final text = Text(
       label,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: desktop ? 15 : 17,
-        fontWeight: desktop ? FontWeight.w600 : FontWeight.w600,
-        height: 1.2,
-        color: p.ink,
-      ),
+      // The computer's words wrap with no limit, as the design has them;
+      // the card grows to hold them. A phone's card keeps two lines.
+      maxLines: desktop ? null : 2,
+      overflow: desktop ? TextOverflow.clip : TextOverflow.ellipsis,
+      style: _actionStyle(p, desktop),
     );
     return Opacity(
       opacity: onTap == null ? 0.48 : 1,
@@ -751,16 +777,14 @@ class _ActionCard extends StatelessWidget {
                   vertical: desktop ? 6 : 12,
                 ),
                 child: desktop
-                    ? LayoutBuilder(
-                        builder: (context, box) => Row(
-                          children: [
-                            icon,
-                            const SizedBox(width: 10),
-                            Expanded(child: text),
-                            // A narrow card has no room for the arrow.
-                            if (showArrow) ...[const SizedBox(width: 8), arrow],
-                          ],
-                        ),
+                    ? Row(
+                        children: [
+                          icon,
+                          const SizedBox(width: 10),
+                          Expanded(child: text),
+                          // A narrow card has no room for the arrow.
+                          if (showArrow) ...[const SizedBox(width: 8), arrow],
+                        ],
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,

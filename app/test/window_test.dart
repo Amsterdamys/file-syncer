@@ -1891,6 +1891,68 @@ void main() {
     });
   }
 
+  // Send file and Send text show their words whole, as the design lets
+  // them wrap with no line limit; the cards grow to hold them.
+  for (final windows in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final size in [smallest, usual]) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('Send file and Send text are whole in "$code" on '
+              '${windows ? 'Windows' : 'a Mac'} at ${size.width.round()} x '
+              '${size.height.round()}, text x$scale', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            final pcApp = FakeApp(windows: windows);
+            pcApp.current = pcApp.current.copyWith(language: code);
+            final pcSend = FakeSend(pcApp);
+            pcSend.rows = const [
+              DeviceChoice(phone, found: true, chosen: true),
+            ];
+            final s = pcApp.strings;
+            sized(tester, size);
+            await tester.pumpWidget(
+              LocalizedApp(
+                app: pcApp,
+                phone: false,
+                home: DesktopWindow(
+                  app: pcApp,
+                  send: pcSend,
+                  home: windows ? r'C:\Users\me' : '/Users/me',
+                  windows: windows,
+                  updater: FakeUpdater(),
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull, reason: 'overflow');
+            for (final label in [s.sendFiles, s.sendTextButton]) {
+              final words = find.descendant(
+                of: find.byType(SendActions),
+                matching: find.text(label),
+              );
+              expect(words, findsOneWidget, reason: label);
+              final shown = tester.renderObject<RenderParagraph>(words);
+              expect(shown.didExceedMaxLines, isFalse, reason: label);
+              final cut = shown.getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              );
+              expect(cut, isNotEmpty, reason: label);
+              await _reachable(tester, words, size, label);
+            }
+            for (final key in ['action-file', 'action-text']) {
+              await _reachable(tester, find.byKey(ValueKey(key)), size, key);
+            }
+            await _reachable(tester, find.text(s.settings), size, 'Settings');
+            await _reachable(tester, find.text('Pixel 8'), size, 'the device');
+            _notCutToNothing(tester, find.text('Pixel 8'), 'the device');
+            expect(tester.takeException(), isNull, reason: 'after reaching');
+          });
+        }
+      }
+    }
+  }
+
   for (final code in ['en', 'ru', 'sr']) {
     testWidgets('in "$code" with the system\'s text twice as large, nothing '
         'overflows at 420 x 540 on home or in any section', (tester) async {
@@ -2186,7 +2248,18 @@ void main() {
           of: find.byKey(const ValueKey('recipients-rows')),
           matching: find.byType(Scrollable),
         );
+        // The page scrolls when the cards are tall, and bringing a row
+        // into view may carry the page along: the page goes back to its
+        // top before each row is looked for.
+        final page = find
+            .descendant(
+              of: find.byType(DeskHome),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         for (final device in names) {
+          tester.state<ScrollableState>(page).position.jumpTo(0);
+          await tester.pump();
           // The list builds its rows as they come into view.
           await tester.scrollUntilVisible(
             find.text(device),

@@ -154,7 +154,7 @@ class DeskHome extends StatelessWidget {
               final sendNeeds =
                   (scale > 1.2 ? 160 : 124) * scale +
                   19 +
-                  math.max(48.0, 50 * scale);
+                  desktopActionsHeight(context, s, width - 2 * side);
               final height = math.max(
                 math.max(box.maxHeight, 385.0),
                 28 + 15 + sendNeeds + 90 * scale,
