@@ -13,11 +13,17 @@ import 'symbols.dart';
 String _tail(String id) =>
     (id.length <= 4 ? id : id.substring(id.length - 4)).toUpperCase();
 
-/// A computer's content this wide or wider has roomier rows and cards.
+/// A computer's home content (the window less its 28 margins) this wide
+/// or wider has roomier rows and cards; under [_compact] it is one column
+/// with tighter ones; at [_noArrows] or less the action cards lose their
+/// arrows. The design measures the whole home pane, not the list's own
+/// column.
 const double _roomy = 955;
+const double _compact = 680;
+const double _noArrows = 410;
 
-/// A window this low has tighter rows and cards.
-const double _low = 600;
+double _contentWidth(BuildContext context) =>
+    MediaQuery.sizeOf(context).width - 56;
 
 /// A phone screen this narrow has tighter rows and cards.
 const double _narrow = 345;
@@ -118,7 +124,9 @@ class RecipientList extends StatelessWidget {
     final card = rows.isEmpty
         ? null
         : ConstrainedBox(
-            constraints: BoxConstraints(minHeight: 2 * rowHeight),
+            constraints: BoxConstraints(
+              minHeight: math.min(rows.length, 2) * rowHeight,
+            ),
             child: Material(
               key: const ValueKey('recipients-card'),
               color: p.surface,
@@ -514,9 +522,9 @@ class _RecipientRowState extends State<RecipientRow> {
         final double minHeight;
         if (!desktop) {
           minHeight = _phoneRowHeight(screen);
-        } else if (screen.height < _low) {
+        } else if (_contentWidth(context) < _compact) {
           minHeight = 49;
-        } else if (constraints.maxWidth >= _roomy) {
+        } else if (_contentWidth(context) >= _roomy) {
           minHeight = 62;
         } else {
           minHeight = 57;
@@ -534,7 +542,7 @@ class _RecipientRowState extends State<RecipientRow> {
                   constraints: BoxConstraints(minHeight: minHeight),
                   padding: EdgeInsets.symmetric(
                     horizontal: desktop
-                        ? (constraints.maxWidth >= _roomy ? 18 : 14)
+                        ? (_contentWidth(context) >= _roomy ? 18 : 14)
                         : 4,
                     vertical: desktop ? 6 : 8,
                   ),
@@ -551,12 +559,12 @@ class _RecipientRowState extends State<RecipientRow> {
                         height: iconBox,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: chosen ? p.tint : p.soft,
+                          color: p.soft,
                           borderRadius: BorderRadius.circular(desktop ? 9 : 11),
                         ),
                         child: BrandMark(
                           size: desktop ? 20 : 22,
-                          color: chosen ? p.accent : p.muted,
+                          color: p.muted,
                         ),
                       ),
                       SizedBox(width: desktop ? 12 : 13),
@@ -620,9 +628,9 @@ class SendActions extends StatelessWidget {
         final double height;
         if (!desktop) {
           height = screen.width < _narrow ? 84 : 108;
-        } else if (screen.height < _low) {
+        } else if (_contentWidth(context) < _compact) {
           height = 48;
-        } else if (constraints.maxWidth >= _roomy) {
+        } else if (_contentWidth(context) >= _roomy) {
           height = 65;
         } else {
           height = 58;
@@ -639,6 +647,7 @@ class SendActions extends StatelessWidget {
           onTap: tap,
           height: height,
           desktop: desktop,
+          showArrow: !desktop || _contentWidth(context) > _noArrows,
         );
         final cards = [
           Expanded(
@@ -670,6 +679,7 @@ class _ActionCard extends StatelessWidget {
     required this.onTap,
     required this.height,
     required this.desktop,
+    required this.showArrow,
   });
 
   final Symbol symbol;
@@ -677,6 +687,9 @@ class _ActionCard extends StatelessWidget {
   final VoidCallback? onTap;
   final double height;
   final bool desktop;
+
+  /// A computer's card has no room for it in a narrow window.
+  final bool showArrow;
 
   @override
   Widget build(BuildContext context) {
@@ -733,10 +746,7 @@ class _ActionCard extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(child: text),
                             // A narrow card has no room for the arrow.
-                            if (box.maxWidth + 24 > 205) ...[
-                              const SizedBox(width: 8),
-                              arrow,
-                            ],
+                            if (showArrow) ...[const SizedBox(width: 8), arrow],
                           ],
                         ),
                       )

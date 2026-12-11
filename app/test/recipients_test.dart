@@ -210,17 +210,31 @@ void main() {
       expect(await height(const Size(820, 1180)), 71);
     });
 
-    testWidgets('has the computer\'s heights: 57, 62 from 955 wide, 49 under '
-        '600 high', (tester) async {
-      Future<double> height(Size size) async {
-        await pump(tester, list(desktop: true), desktop: true, size: size);
+    testWidgets('has the computer\'s heights: 57, 62 from 955 of content, 49 '
+        'under 680', (tester) async {
+      Future<double> height(Size size, {double? column}) async {
+        await pump(
+          tester,
+          column == null
+              ? list(desktop: true)
+              : SizedBox(width: column, child: list(desktop: true)),
+          desktop: true,
+          size: size,
+        );
         return tester.getSize(find.byType(RecipientRow)).height;
       }
 
       send.rows = [row('p1', 'Pixel 8')];
+      // Content is the window less 2 x 28.
       expect(await height(const Size(900, 700)), 57);
-      expect(await height(const Size(1100, 700)), 62);
-      expect(await height(const Size(900, 560)), 49);
+      expect(await height(const Size(1011, 700)), 62);
+      expect(await height(const Size(1010, 700)), 57);
+      expect(await height(const Size(420, 700)), 49);
+      expect(await height(const Size(810, 560)), 57);
+      expect(await height(const Size(736, 700)), 57);
+      expect(await height(const Size(735, 700)), 49);
+      // The list stands in a column, not as wide as the content.
+      expect(await height(const Size(1100, 700), column: 500), 62);
     });
   });
 
@@ -356,13 +370,51 @@ void main() {
       expect(find.text('Device 11'), findsOneWidget);
     });
 
-    testWidgets('in a bounded height the card is at least two rows high', (
-      tester,
-    ) async {
+    testWidgets('in a bounded height one device is one row, two are at '
+        'least two rows', (tester) async {
       send.rows = [row('p1', 'Pixel 8')];
       await pump(tester, SizedBox(height: 600, child: list()), scrolls: false);
       final card = find.byKey(const ValueKey('recipients-card'));
+      expect(tester.getSize(card).height, 64);
+      send.rows = [row('p1', 'Pixel 8'), row('p2', 'MacBook Pro')];
+      send.set(devices: const []);
+      await tester.pump();
       expect(tester.getSize(card).height, greaterThanOrEqualTo(128));
+    });
+
+    testWidgets('a ticked row keeps the soft, muted device icon: only the '
+        'box shows the tick', (tester) async {
+      send.rows = [row('p1', 'Pixel 8', chosen: true), row('p2', 'iPad')];
+      await pump(tester, list());
+      final p = Palette.mobileLight;
+      for (final id in ['p1', 'p2']) {
+        final mark = tester.widget<BrandMark>(
+          find.descendant(
+            of: find.byKey(ValueKey(id)),
+            matching: find.byType(BrandMark),
+          ),
+        );
+        expect(mark.color, p.muted);
+        final back = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byKey(ValueKey(id)),
+                  matching: find.byType(BrandMark),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        expect((back.decoration! as BoxDecoration).color, p.soft);
+      }
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('p1')),
+          matching: find.byType(SymbolIcon),
+        ),
+        findsOneWidget,
+      );
     });
 
     for (final (name, strings) in [('Russian', ru), ('Serbian', sr)]) {
@@ -523,12 +575,18 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('on a computer are 58 high, 65 from 955 wide, 48 under 600 '
-        'high', (tester) async {
-      Future<double> height(Size size) async {
+    testWidgets('on a computer are 58 high, 65 from 955 of content, 48 under '
+        '680', (tester) async {
+      Future<double> height(Size size, {double? column}) async {
+        final actions = SendActions(
+          s: en,
+          onFile: () {},
+          onText: () {},
+          desktop: true,
+        );
         await pump(
           tester,
-          SendActions(s: en, onFile: () {}, onText: () {}, desktop: true),
+          column == null ? actions : SizedBox(width: column, child: actions),
           desktop: true,
           size: size,
         );
@@ -536,36 +594,31 @@ void main() {
       }
 
       expect(await height(const Size(900, 700)), 58);
-      expect(await height(const Size(1100, 700)), 65);
-      expect(await height(const Size(900, 560)), 48);
+      expect(await height(const Size(1011, 700)), 65);
+      expect(await height(const Size(420, 700)), 48);
+      expect(await height(const Size(810, 560)), 58);
+      expect(await height(const Size(1100, 700), column: 500), 65);
     });
 
-    testWidgets('on a computer lose the arrow when a card is 205 wide or '
-        'less', (tester) async {
+    testWidgets('on a computer lose the arrows when the content is 410 wide '
+        'or less', (tester) async {
       Iterable<Symbol> arrows(WidgetTester tester) => tester
           .widgetList<SymbolIcon>(find.byType(SymbolIcon))
           .map((icon) => icon.symbol)
           .where((symbol) => symbol == Symbol.arrowRight);
-      await pump(
+      Future<void> at(Size size) => pump(
         tester,
         SendActions(s: en, onFile: () {}, onText: () {}, desktop: true),
         desktop: true,
-        size: const Size(900, 700),
+        size: size,
       );
+      await at(const Size(810, 700));
       expect(arrows(tester), hasLength(2));
-      await pump(
-        tester,
-        SizedBox(
-          width: 410,
-          child: SendActions(
-            s: en,
-            onFile: () {},
-            onText: () {},
-            desktop: true,
-          ),
-        ),
-        desktop: true,
-      );
+      await at(const Size(467, 700));
+      expect(arrows(tester), hasLength(2));
+      await at(const Size(466, 700));
+      expect(arrows(tester), isEmpty);
+      await at(const Size(420, 700));
       expect(arrows(tester), isEmpty);
     });
 

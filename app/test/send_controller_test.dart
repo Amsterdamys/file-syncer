@@ -468,20 +468,23 @@ void main() {
       () async {
         onWifi = [
           device('mac1', 'MacBook Pro'),
+          device('p1', 'Pixel 8'),
           device('pc2', 'Windows laptop'),
         ];
         final send = await build();
         await app.setTargets([const SavedDevice(id: 'p1', name: 'Pixel 8')]);
         await send.search();
-        expect(names(send), ['MacBook Pro', 'Windows laptop', 'Pixel 8']);
+        expect(names(send), ['MacBook Pro', 'Pixel 8', 'Windows laptop']);
         onWifi = [
           device('mac1', 'MacBook Pro'),
           device('p9', 'Pixel 8'),
           device('pc2', 'Windows laptop'),
         ];
         await send.search();
-        expect(names(send), ['MacBook Pro', 'Windows laptop', 'Pixel 8']);
-        expect(send.recipients.last.device.id, 'p9');
+        final rows = send.recipients;
+        expect(names(send), ['MacBook Pro', 'Pixel 8', 'Windows laptop']);
+        expect(rows[1].device.id, 'p9');
+        expect((rows[1].found, rows[1].chosen), (true, true));
       },
     );
 
