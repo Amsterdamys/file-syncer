@@ -353,10 +353,11 @@ abstract class Strings {
   String get menuQuit;
 
   /// Beside [quit] in a window whose close button only minimises it.
-  String get keepsRunning;
+  String get receivingFolder;
+  String get quitNote;
 
   /// Ends the app.
-  String get quit;
+  String get quitApp;
   String get chooseFolderPrompt;
   String get chooseFolderMessage;
   String get chooseFilesPrompt;
@@ -881,9 +882,12 @@ class _En extends Strings {
   @override
   String get menuQuit => 'Quit';
   @override
-  String get keepsRunning => 'Closing the window keeps the app running';
+  String get receivingFolder => 'Receiving folder';
   @override
-  String get quit => 'Quit';
+  String get quitNote =>
+      'Closing the window minimizes File Syncer. Quit to stop receiving.';
+  @override
+  String get quitApp => 'Quit File Syncer';
   @override
   String get chooseFolderPrompt => 'Choose';
   @override
@@ -1469,10 +1473,13 @@ class _Ru extends Strings {
   @override
   String get menuQuit => 'Завершить';
   @override
-  String get keepsRunning =>
-      'После закрытия окна приложение продолжает работать';
+  String get receivingFolder => 'Папка для полученных файлов';
   @override
-  String get quit => 'Выйти';
+  String get quitNote =>
+      'Закрытие окна сворачивает File Syncer. '
+      'Чтобы прекратить приём, выйдите из приложения.';
+  @override
+  String get quitApp => 'Выйти из File Syncer';
   @override
   String get chooseFolderPrompt => 'Выбрать';
   @override
@@ -2062,10 +2069,13 @@ class _Sr extends Strings {
   @override
   String get menuQuit => 'Izađi';
   @override
-  String get keepsRunning =>
-      'Kad zatvorite prozor, aplikacija nastavlja da radi';
+  String get receivingFolder => 'Prijemna fascikla';
   @override
-  String get quit => 'Izađi';
+  String get quitNote =>
+      'Zatvaranjem prozora File Syncer se umanjuje. '
+      'Izađite iz aplikacije da zaustavite prijem.';
+  @override
+  String get quitApp => 'Zatvori File Syncer';
   @override
   String get chooseFolderPrompt => 'Izaberi';
   @override

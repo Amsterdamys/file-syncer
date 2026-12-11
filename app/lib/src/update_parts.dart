@@ -282,49 +282,22 @@ class DeskUpdateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final note = updateNoteText(s, updater.note);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 39),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        // As in a [DeskRow]: the two share the row as their words need,
-        // and the button ends at the row's edge. A version given a whole
-        // half would leave the button starting in the middle.
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(s.version(updater.version), style: deskLabel(p)),
-                  if (note != null)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        note,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.45,
-                          color: p.muted,
-                        ),
-                      ),
-                    ),
-                ],
+    return DeskInfoRow(
+      value: s.version(updater.version),
+      note: note == null
+          ? null
+          : Semantics(
+              liveRegion: true,
+              child: Text(
+                note,
+                style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
               ),
             ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: AppButton(
-                label: s.updateToLatest,
-                kind: AppButtonKind.link,
-                onPressed: updater.note == UpdateNote.checking
-                    ? null
-                    : updater.checkNow,
-              ),
-            ),
-          ],
-        ),
+      action: AppButton(
+        label: s.updateToLatest,
+        onPressed: updater.note == UpdateNote.checking
+            ? null
+            : updater.checkNow,
       ),
     );
   }

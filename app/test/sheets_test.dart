@@ -592,7 +592,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, ['copy', 'copy']);
 
-    // A short box is as it was: the buttons end 19 above its edge.
-    expect(shortButton.bottom, closeTo(shortBox.bottom - 19, 0.5));
+    // A short box is as it was: the buttons end a padding above its edge
+    // (17 in a window this narrow).
+    expect(shortButton.bottom, closeTo(shortBox.bottom - 17, 0.5));
   });
+
+  // The design's dialog (`preferences.css:7` and `:50`): the heading is
+  // 4.8 % of the window's width between 25 and 35, the padding 4 % of it
+  // between 17 and 29.
+  for (final (size, title, padding) in [
+    (const Size(810, 620), 35.0, 29.0),
+    (const Size(420, 540), 25.0, 17.0),
+    (const Size(600, 620), 28.8, 24.0),
+  ]) {
+    testWidgets('on a computer a box in a ${size.width.round()} wide window '
+        'has a $title heading and $padding of padding', (tester) async {
+      phoneSize(tester, size);
+      await tester.pumpWidget(
+        host(
+          phone: false,
+          panel: (context) => Panel(
+            title: 'Device name',
+            actions: [AppButton(label: 'Save', onPressed: () {})],
+            child: const Text('the body'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final box = tester.getRect(find.byType(Panel));
+      final heading = tester.widget<Text>(find.text('Device name'));
+      expect(heading.style!.fontSize, closeTo(title, 0.001));
+      expect(heading.style!.fontWeight, FontWeight.w700);
+      expect(
+        tester.getTopLeft(find.text('Device name')).dx - box.left,
+        closeTo(padding, 0.01),
+      );
+      expect(
+        tester.getTopLeft(find.text('Device name')).dy - box.top,
+        closeTo(padding, 2),
+      );
+      expect(
+        tester.getRect(find.widgetWithText(AppButton, 'Save')).bottom,
+        closeTo(box.bottom - padding, 0.5),
+      );
+    });
+  }
 }

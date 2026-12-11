@@ -260,6 +260,12 @@ class Panel extends StatelessWidget {
   Widget _box(BuildContext context) {
     final p = Palette.of(context);
     final under = description ?? kicker;
+    // The design measures the window's whole width: the heading is 4.8 % of
+    // it between 25 and 35 (`preferences.css:7`), the padding 4 % of it
+    // between 17 and 29 (`:50`).
+    final width = MediaQuery.sizeOf(context).width;
+    final headingSize = (width * 0.048).clamp(25.0, 35.0);
+    final padding = (width * 0.04).clamp(17.0, 29.0);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 458),
       child: Material(
@@ -273,7 +279,7 @@ class Panel extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         // What is above the buttons scrolls; the buttons stay in sight.
         child: Padding(
-          padding: const EdgeInsets.all(19),
+          padding: EdgeInsets.all(padding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -311,11 +317,12 @@ class Panel extends StatelessWidget {
                               header: true,
                               child: Text(
                                 title,
+                                textScaler: headingScaler(context),
                                 style: TextStyle(
-                                  fontSize: 20,
+                                  fontSize: headingSize,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.7,
-                                  height: 1.15,
+                                  letterSpacing: -0.045 * headingSize,
+                                  height: 1.13,
                                   color: p.ink,
                                 ),
                               ),

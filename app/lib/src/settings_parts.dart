@@ -229,11 +229,21 @@ class ChoiceRow extends StatelessWidget {
 
 /// The knob that is on the right when [on].
 class _Toggle extends StatelessWidget {
-  const _Toggle({required this.on, required this.size, required this.knob});
+  const _Toggle({
+    required this.on,
+    required this.size,
+    required this.knob,
+    this.outlined = false,
+  });
 
   final bool on;
   final Size size;
   final double knob;
+
+  /// The computer's switch (`.dp-toggle i`): off it is the surface with a
+  /// muted line and a muted knob, on the accent with the accent's own
+  /// knob; the phone's is solid.
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -242,18 +252,24 @@ class _Toggle extends StatelessWidget {
       duration: const Duration(milliseconds: 120),
       width: size.width,
       height: size.height,
-      padding: EdgeInsets.all((size.height - knob) / 2),
+      // The line of an outlined one is inside its size, with 2 of room.
+      padding: EdgeInsets.all(outlined ? 2 : (size.height - knob) / 2),
       alignment: on ? Alignment.centerRight : Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: on ? p.accent : p.muted,
+        color: outlined
+            ? (on ? p.accent : p.surface)
+            : (on ? p.accent : p.muted),
         borderRadius: BorderRadius.circular(size.height),
+        border: outlined ? Border.all(color: on ? p.accent : p.muted) : null,
       ),
       child: Container(
         width: knob,
         height: knob,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Palette.mobileLight.surface,
+          color: outlined
+              ? (on ? p.onAccent : p.muted)
+              : Palette.mobileLight.surface,
         ),
       ),
     );
@@ -313,31 +329,48 @@ class SwitchRow extends StatelessWidget {
 
 // ------------------------------------------------------------- computer
 
-/// A group of settings in a computer's window: its name in small capitals,
-/// then its rows in one frame with lines between them.
+/// A group of settings in a computer's window: one card with its rows
+/// inside, lines between them. A [title] stands above the card
+/// (`.dp-page h3`); the first card of a section has none, because the
+/// section's own heading names it.
 class DeskGroup extends StatelessWidget {
-  const DeskGroup({super.key, required this.title, required this.children});
+  const DeskGroup({super.key, this.title, required this.children});
 
-  final String title;
+  final String? title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final line = Color.alphaBlend(p.line.withValues(alpha: 0.73), p.surface);
+    // The design measures the window's whole width: 19 of room on the
+    // card's sides from 760, 16 under it (`.dp-card`).
+    final inset = MediaQuery.sizeOf(context).width >= 760 ? 19.0 : 16.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 1, bottom: 7),
-          child: Semantics(header: true, child: Kicker(title)),
-        ),
+        if (title case final title?)
+          // 21 above the heading and 10 under it.
+          Padding(
+            padding: const EdgeInsets.only(top: 21, bottom: 10),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                  color: p.ink,
+                ),
+              ),
+            ),
+          ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13),
+          padding: EdgeInsets.symmetric(horizontal: inset),
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(color: p.line),
           ),
           child: Column(
@@ -345,7 +378,7 @@ class DeskGroup extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final (i, child) in children.indexed) ...[
-                if (i > 0) Divider(height: 1, thickness: 1, color: line),
+                if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
                 child,
               ],
             ],
@@ -356,9 +389,14 @@ class DeskGroup extends StatelessWidget {
   }
 }
 
-/// How a row of a computer's settings names what it holds.
-TextStyle deskLabel(Palette p) =>
-    TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.ink);
+/// How a row of a computer's settings names what it holds: 14, weight 600
+/// (the design's 560).
+TextStyle deskLabel(Palette p) => TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+  height: 1.45,
+  color: p.ink,
+);
 
 /// Whether the rows of a computer's settings stack their control under
 /// their name: the window is 435 wide or less.
@@ -366,14 +404,14 @@ bool deskRowsStack(BuildContext context) =>
     MediaQuery.sizeOf(context).width <= 435;
 
 /// One row of a [DeskGroup]: what it is on the left, what it holds on the
-/// right.
+/// right, at least 57 high (`.dp-row`).
 class DeskRow extends StatelessWidget {
   const DeskRow({
     super.key,
     required this.label,
     required this.child,
-    this.sentence = false,
     this.fill = false,
+    this.share,
   });
 
   final String label;
@@ -384,10 +422,10 @@ class DeskRow extends StatelessWidget {
   /// own words.
   final bool fill;
 
-  /// Whether the label is a whole sentence beside something small: it
-  /// then takes all the room the [child] leaves, instead of sharing the
-  /// row evenly.
-  final bool sentence;
+  /// The most of the row the control may take beside its name, when it
+  /// is to have its own share (a select: 58 %). Without one, the two
+  /// share the row as their words need.
+  final double? share;
 
   @override
   Widget build(BuildContext context) {
@@ -397,13 +435,13 @@ class DeskRow extends StatelessWidget {
     // design does) the control goes under its name, as wide as the row.
     final stacked = deskRowsStack(context);
     final value = DefaultTextStyle.merge(
-      style: TextStyle(fontSize: 12.5, color: p.ink),
+      style: TextStyle(fontSize: 14, color: p.ink),
       textAlign: stacked ? TextAlign.left : TextAlign.right,
       child: child,
     );
     if (stacked) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           crossAxisAlignment: fill
               ? CrossAxisAlignment.stretch
@@ -413,18 +451,96 @@ class DeskRow extends StatelessWidget {
       );
     }
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 39),
+      constraints: const BoxConstraints(minHeight: 57),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        // The two share the row as their words need: neither is given a
-        // half it does not fill, so what the row holds ends at its edge.
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            if (sentence) Expanded(child: words) else Flexible(child: words),
-            const SizedBox(width: 12),
-            if (sentence) value else Flexible(child: value),
-          ],
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: words),
+              const SizedBox(width: 12),
+              if (share case final share?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * share),
+                  child: value,
+                )
+              else
+                Flexible(child: value),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of a [DeskGroup] that shows a thing under its small name, with the
+/// button that changes it at the end (`.dp-info-row`): at least 73 high.
+/// A [note] stands under the [value].
+class DeskInfoRow extends StatelessWidget {
+  const DeskInfoRow({
+    super.key,
+    this.label,
+    required this.value,
+    this.note,
+    required this.action,
+  });
+
+  final String? label;
+  final String value;
+  final Widget? note;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 73),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: LayoutBuilder(
+          // The button keeps its own width up to half the row; the words
+          // take the rest and go on in the next line.
+          builder: (context, box) => Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 3,
+                  children: [
+                    if (label case final label?)
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          height: 1.45,
+                          color: p.muted,
+                        ),
+                      ),
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.17,
+                        height: 1.45,
+                        color: p.ink,
+                      ),
+                    ),
+                    ?note,
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                child: action,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -591,6 +707,7 @@ class DeskSelect<T> extends StatelessWidget {
       child: DeskRow(
         label: label,
         fill: true,
+        share: 0.58,
         child: _Hot(
           builder: (context, hovered, focused) => HotFrame(
             hovered: hovered,
@@ -621,11 +738,18 @@ class DeskSelect<T> extends StatelessWidget {
         PopupMenuItem<T>(
           value: key,
           height: 32,
-          child: Text(words, style: TextStyle(fontSize: 12.5, color: p.ink)),
+          child: Text(words, style: TextStyle(fontSize: 14, color: p.ink)),
         ),
     ],
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+    // `.dp-row select`: a framed box, 32 high at least, 4 round it.
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: p.line),
+      ),
       child: Row(
         mainAxisSize: stacked ? MainAxisSize.max : MainAxisSize.min,
         children: [
@@ -633,12 +757,12 @@ class DeskSelect<T> extends StatelessWidget {
             fit: stacked ? FlexFit.tight : FlexFit.loose,
             child: Text(
               options[value] ?? '',
-              textAlign: stacked ? TextAlign.left : TextAlign.right,
-              style: TextStyle(fontSize: 12, color: p.muted),
+              textAlign: TextAlign.left,
+              style: TextStyle(fontSize: 14, height: 1.3, color: p.ink),
             ),
           ),
           const SizedBox(width: 6),
-          SymbolIcon(Symbol.chevronDown, size: 12, color: p.muted),
+          SymbolIcon(Symbol.chevronDown, size: 12, color: p.ink),
         ],
       ),
     ),
@@ -671,9 +795,9 @@ class DeskSwitch extends StatelessWidget {
           focusColor: Colors.transparent,
           child: ExcludeSemantics(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 39),
+              constraints: const BoxConstraints(minHeight: 57),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
                   children: [
                     Expanded(child: Text(label, style: deskLabel(p))),
@@ -681,12 +805,13 @@ class DeskSwitch extends StatelessWidget {
                     HotFrame(
                       hovered: false,
                       focused: focused,
-                      radius: 17,
+                      radius: 21,
                       gap: 3,
                       child: _Toggle(
                         on: value,
-                        size: const Size(30, 17),
-                        knob: 11,
+                        size: const Size(34, 21),
+                        knob: 15,
+                        outlined: true,
                       ),
                     ),
                   ],

@@ -191,96 +191,159 @@ class _DeskSettingsState extends State<DeskSettings> {
   String _short(String folder) =>
       shortFolder(folder, widget.home, windows: widget.windows);
 
-  /// The groups of the chosen section.
+  Future<void> _rename(BuildContext context) async {
+    final app = widget.app;
+    final name = await showNameBox(
+      context,
+      s: app.strings,
+      name: app.settings.name,
+    );
+    if (name != null) await app.setName(name);
+  }
+
+  /// The chosen section: its heading (`.dp-pane h2`), then its cards, 10
+  /// apart.
   Widget _section(BuildContext context) {
     final app = widget.app;
+    final p = Palette.of(context);
     final s = app.strings;
     final settings = app.settings;
     final updater = widget.updater;
     final onQuit = widget.onQuit;
-    return switch (widget.section) {
-      DeskSection.device => DeskGroup(
-        title: s.thisComputer,
-        children: [
-          DeskRow(
-            label: s.deviceName,
-            fill: true,
-            child: NameField(
-              name: settings.name,
-              label: s.deviceName,
-              onSubmit: app.setName,
-            ),
-          ),
-          DeskRow(
-            label: s.yourCode,
-            child: _Code(
-              code: settings.code,
-              change: s.change,
-              onChange: () => changeCode(context, app),
-            ),
-          ),
-        ],
-      ),
-      DeskSection.receiving => DeskGroup(
-        title: s.receivingGroup,
-        children: [
-          _Folder(
-            title: s.saveTo,
-            path: _short(settings.folder),
-            change: s.change,
-            onChange: app.chooseFolder,
-            show: s.showInFinder,
-            onShow: app.showFolder,
-          ),
-          DeskSelect<bool>(
-            label: s.whenFilesArrive,
-            value: settings.askFirst,
-            options: {false: s.saveAutomatically, true: s.askMeFirst},
-            onChanged: app.setAskFirst,
-          ),
-          DeskSelect<bool>(
-            label: s.afterSaved,
-            value: settings.showOnReceive,
-            options: {false: s.justNotify, true: s.showThemInFinder},
-            onChanged: app.setShowOnReceive,
+    final (title, cards) = switch (widget.section) {
+      DeskSection.device => (
+        s.thisComputer,
+        <Widget>[
+          DeskGroup(
+            children: [
+              DeskInfoRow(
+                label: s.deviceName,
+                value: settings.name,
+                action: AppButton(
+                  label: s.change,
+                  symbol: Symbol.edit,
+                  onPressed: () => _rename(context),
+                ),
+              ),
+              DeskRow(
+                label: s.yourCode,
+                child: _Code(
+                  code: settings.code,
+                  change: s.change,
+                  onChange: () => changeCode(context, app),
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      DeskSection.general => DeskGroup(
-        title: s.general,
-        children: [
-          DeskSwitch(
-            label: s.startAtLogin,
-            value: settings.startAtLogin,
-            onChanged: app.setStartAtLogin,
+      DeskSection.receiving => (
+        s.receivingGroup,
+        <Widget>[
+          DeskGroup(
+            children: [
+              _Folder(
+                title: s.receivingFolder,
+                path: _short(settings.folder),
+                change: s.change,
+                onChange: app.chooseFolder,
+                show: s.showInFinder,
+                onShow: app.showFolder,
+              ),
+              DeskSelect<bool>(
+                label: s.whenFilesArrive,
+                value: settings.askFirst,
+                options: {false: s.saveAutomatically, true: s.askMeFirst},
+                onChanged: app.setAskFirst,
+              ),
+              DeskSelect<bool>(
+                label: s.afterSaved,
+                value: settings.showOnReceive,
+                options: {false: s.justNotify, true: s.showThemInFinder},
+                onChanged: app.setShowOnReceive,
+              ),
+            ],
           ),
-          DeskSelect<String>(
-            label: s.language,
-            value: languageChoice(app),
-            options: languageChoices(s),
-            onChanged: (key) => chooseLanguage(app, key),
+        ],
+      ),
+      DeskSection.general => (
+        s.general,
+        <Widget>[
+          DeskGroup(
+            children: [
+              DeskSelect<String>(
+                label: s.language,
+                value: languageChoice(app),
+                options: languageChoices(s),
+                onChanged: (key) => chooseLanguage(app, key),
+              ),
+              DeskSwitch(
+                label: s.startAtLogin,
+                value: settings.startAtLogin,
+                onChanged: app.setStartAtLogin,
+              ),
+            ],
           ),
-          if (updater != null) ...[
-            DeskUpdateRow(updater: updater, s: s),
-            DeskSwitch(
-              label: s.autoUpdate,
-              value: settings.autoUpdate,
-              onChanged: app.setAutoUpdate,
+          if (updater != null)
+            DeskGroup(
+              title: s.updates,
+              children: [
+                DeskUpdateRow(updater: updater, s: s),
+                DeskSwitch(
+                  label: s.autoUpdate,
+                  value: settings.autoUpdate,
+                  onChanged: app.setAutoUpdate,
+                ),
+              ],
             ),
-          ],
           if (onQuit != null)
-            DeskRow(
-              label: s.keepsRunning,
-              sentence: true,
-              child: AppButton(
-                label: s.quit,
-                kind: AppButtonKind.link,
-                onPressed: onQuit,
+            // `.dp-quit`: 14 more above it, 7 between the button and its
+            // words.
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 7,
+                children: [
+                  AppButton(
+                    label: s.quitApp,
+                    kind: AppButtonKind.stop,
+                    onPressed: onQuit,
+                  ),
+                  Text(
+                    s.quitNote,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: p.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
         ],
       ),
     };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.475,
+              height: 1.25,
+              color: p.ink,
+            ),
+          ),
+        ),
+        ...cards,
+      ],
+    );
   }
 }
 
@@ -439,8 +502,9 @@ class _Code extends StatelessWidget {
   );
 }
 
-/// Where received files go: the folder's [path] under its [title], the way
-/// to another folder beside it, and the way to look into it underneath.
+/// Where received files go (`.dp-folder`): the folder's name small, then
+/// its [path] beside a folder sign, and under them the way to another
+/// folder with the way to look into it.
 class _Folder extends StatelessWidget {
   const _Folder({
     required this.title,
@@ -462,59 +526,60 @@ class _Folder extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 25),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: p.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                AppButton(
-                  label: change,
-                  kind: AppButtonKind.link,
-                  onPressed: onChange,
-                ),
-              ],
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+              color: p.muted,
             ),
           ),
+          const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: SymbolIcon(Symbol.folder, size: 15, color: p.muted),
+                child: SymbolIcon(Symbol.folder, size: 20, color: p.ink),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   path,
                   // A path reads from the left in every language.
                   textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 12, height: 1.45, color: p.muted),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.17,
+                    height: 1.45,
+                    color: p.ink,
+                  ),
                 ),
               ),
             ],
           ),
-          AppButton(
-            label: show,
-            kind: AppButtonKind.link,
-            compact: true,
-            symbol: Symbol.arrowRight,
-            symbolAfter: true,
-            onPressed: onShow,
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 13,
+            runSpacing: 13,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppButton(label: change, onPressed: onChange),
+              AppButton(
+                label: show,
+                kind: AppButtonKind.link,
+                symbol: Symbol.arrowRight,
+                symbolAfter: true,
+                onPressed: onShow,
+              ),
+            ],
           ),
         ],
       ),

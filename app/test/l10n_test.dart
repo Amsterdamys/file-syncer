@@ -411,8 +411,7 @@ void main() {
       );
       expect(s.changeCodeHelpDesktop, endsWith('no longer see this PC.'));
       expect(s.codeCreatedTextDesktop, endsWith('under This PC.'));
-      expect(s.keepsRunning, 'Closing the window keeps the app running');
-      expect(s.quit, 'Quit');
+      expect(s.quitApp, 'Quit File Syncer');
     });
 
     test('in Russian and Serbian too', () {
@@ -422,13 +421,38 @@ void main() {
       expect(r.showThemInFinder, 'Показывать в Проводнике');
       expect(r.justNotify, 'Ничего не делать');
       expect(r.codeCreatedTextDesktop, endsWith('«Этот компьютер».'));
-      expect(r.quit, 'Выйти');
+      expect(r.quitApp, 'Выйти из File Syncer');
       final z = stringsOf(Lang.sr, windows: true);
       expect(z.thisComputer, 'Ovaj računar');
       expect(z.showInFinder, 'Prikaži u Exploreru');
       expect(z.justNotify, 'Ne radi ništa');
       expect(z.codeCreatedTextDesktop, endsWith('„Ovaj računar“.'));
-      expect(z.quit, 'Izađi');
+      expect(z.quitApp, 'Zatvori File Syncer');
+    });
+
+    test('the receiving folder and what closing the window does', () {
+      for (final windows in [false, true]) {
+        final en = stringsOf(Lang.en, windows: windows);
+        final ru = stringsOf(Lang.ru, windows: windows);
+        final sr = stringsOf(Lang.sr, windows: windows);
+        expect(en.receivingFolder, 'Receiving folder');
+        expect(ru.receivingFolder, 'Папка для полученных файлов');
+        expect(sr.receivingFolder, 'Prijemna fascikla');
+        expect(
+          en.quitNote,
+          'Closing the window minimizes File Syncer. Quit to stop receiving.',
+        );
+        expect(
+          ru.quitNote,
+          'Закрытие окна сворачивает File Syncer. '
+          'Чтобы прекратить приём, выйдите из приложения.',
+        );
+        expect(
+          sr.quitNote,
+          'Zatvaranjem prozora File Syncer se umanjuje. '
+          'Izađite iz aplikacije da zaustavite prijem.',
+        );
+      }
     });
 
     test('no phrase names the Mac or Finder, and none is left in English', () {
@@ -1004,7 +1028,8 @@ Map<String, String> phrases(Strings s) => {
   'deliveredTo': s.deliveredTo('X and Y'),
   'showDetails': s.showDetails,
   'failedDevice': s.failedDevice('X', s.briefLost),
-  'keepsRunning': s.keepsRunning,
+  'receivingFolder': s.receivingFolder,
+  'quitNote': s.quitNote,
   'cancelled': s.cancelled(2, 5),
   'cancelledNothing': s.cancelled(0, 5),
   'stoppedThere': s.stoppedThere('X', 2, 5),
@@ -1012,7 +1037,7 @@ Map<String, String> phrases(Strings s) => {
   'timeLeftShort': s.timeLeft(const Duration(seconds: 5)),
   'timeLeftMinutes': s.timeLeft(const Duration(minutes: 5)),
   'timeLeftHours': s.timeLeft(const Duration(hours: 2, minutes: 5)),
-  'quit': s.quit,
+  'quitApp': s.quitApp,
   'version': s.version('1.2.0'),
   'updates': s.updates,
   'updateToLatest': s.updateToLatest,

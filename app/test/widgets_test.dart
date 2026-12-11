@@ -507,56 +507,6 @@ void main() {
     expect(find.text('Create a new code'), findsOneWidget);
     expect(app.calls, isEmpty);
   });
-
-  group('NameField', () {
-    testWidgets('hands a changed name over on Enter, once', (tester) async {
-      final names = <String>[];
-      await pump(
-        tester,
-        NameField(
-          name: 'MacBook Pro',
-          label: 'Device name',
-          onSubmit: names.add,
-        ),
-        phone: false,
-      );
-      expect(find.text('MacBook Pro'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Studio');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      expect(names, ['Studio']);
-    });
-
-    testWidgets('is only as wide as the name, up to the room there is', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        SizedBox(
-          width: 200,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: NameField(
-              name: 'Mac',
-              label: 'Device name',
-              onSubmit: (_) {},
-            ),
-          ),
-        ),
-        phone: false,
-      );
-      expect(tester.getSize(find.byType(NameField)).width, lessThan(120));
-      await tester.enterText(find.byType(TextField), 'W' * 30);
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(
-        tester.getSize(find.byType(NameField)).width,
-        lessThanOrEqualTo(200),
-      );
-    });
-  });
 }
 
 /// [CodeSetup] as the app shows it: in the language of [app].

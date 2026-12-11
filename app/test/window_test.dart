@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -108,13 +107,22 @@ void main() {
   }
 
   /// Chooses a section on the Settings page that is open.
-  Future<void> goTo(WidgetTester tester, DeskSection section) async {
+  Future<void> goTo(
+    WidgetTester tester,
+    DeskSection section, {
+    FakeApp? of,
+  }) async {
+    final words = (of ?? app).strings;
     final name = switch (section) {
-      DeskSection.device => app.strings.thisComputer,
-      DeskSection.receiving => app.strings.receivingGroup,
-      DeskSection.general => app.strings.general,
+      DeskSection.device => words.thisComputer,
+      DeskSection.receiving => words.receivingGroup,
+      DeskSection.general => words.general,
     };
-    await tester.tap(find.text(name));
+    // The section's name is also its heading: the item is the first. A
+    // page that was scrolled has it under the bar.
+    await tester.ensureVisible(find.text(name).first);
+    await tester.pump();
+    await tester.tap(find.text(name).first);
     await tester.pumpAndSettle();
   }
 
@@ -128,11 +136,9 @@ void main() {
     await goTo(tester, section);
   }
 
-  /// [text] inside the group of settings headed [title].
-  Finder inGroup(String title, String text) => find.descendant(
-    of: find.widgetWithText(DeskGroup, title.toUpperCase()),
-    matching: find.text(text),
-  );
+  /// [text] inside the cards of the section that is open.
+  Finder inCards(String text) =>
+      find.descendant(of: find.byType(DeskGroup), matching: find.text(text));
 
   List<Symbol> symbolsOf(WidgetTester tester, Finder near) => [
     for (final icon in tester.widgetList<SymbolIcon>(
@@ -447,39 +453,11 @@ void main() {
       expect(button.focusNode!.hasFocus, isTrue);
     });
 
-    testWidgets('Escape works after a click inside the name field and one '
-        'outside it', (tester) async {
-      // On a Mac a click outside a text field takes its focus away.
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      await pump(tester);
-      await openSettings(tester);
-      await tester.tap(find.byType(TextField));
-      await tester.pump();
-      // Anywhere else on the page: the name field lets go of the focus.
-      await tester.tap(find.text('Settings'));
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      debugDefaultTargetPlatformOverride = null;
-      expect(find.byType(DeskSettings), findsNothing);
-    });
-
-    testWidgets('Escape hands a typed name over, as leaving the field '
-        'does', (tester) async {
-      await pump(tester);
-      await openSettings(tester);
-      await tester.enterText(find.byType(TextField), 'Work Mac');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(DeskSettings), findsNothing);
-      expect(app.calls, ['setName Work Mac']);
-    });
-
     testWidgets('only the chosen section has a ground, after clicks too; '
         'the keyboard alone gets a ring', (tester) async {
       await pump(tester);
       await openSettings(tester);
-      await tester.tap(find.text('Receiving'));
+      await tester.tap(find.text('Receiving').first);
       await tester.pumpAndSettle();
       for (final name in ['This Mac', 'Receiving', 'General']) {
         final item = find
@@ -540,8 +518,8 @@ void main() {
         await openSettings(tester);
         expect(tester.takeException(), isNull);
         return (
-          tester.getTopLeft(find.text('This Mac')),
-          tester.getTopLeft(find.text('Receiving')),
+          tester.getTopLeft(find.text('This Mac').first),
+          tester.getTopLeft(find.text('Receiving').first),
         );
       }
 
@@ -561,7 +539,10 @@ void main() {
       final group = tester.getRect(find.byType(DeskGroup));
       final nav = tester.getRect(
         find
-            .ancestor(of: find.text('This Mac'), matching: find.byType(InkWell))
+            .ancestor(
+              of: find.text('This Mac').first,
+              matching: find.byType(InkWell),
+            )
             .first,
       );
       expect(nav.width, 165);
@@ -600,30 +581,45 @@ void main() {
           .map((icon) => icon.symbol)
           .where((s) => s == Symbol.laptop || s == Symbol.download);
       await pump(tester, size: const Size(436, 620));
-      await openSettings(tester);
+      await openSettings(tester, DeskSection.receiving);
       expect(navSigns(tester), hasLength(2));
-      final side = tester.getTopLeft(find.text('Device name'));
+      final side = tester.getRect(find.text('When files arrive'));
+      final selectSide = tester.getRect(
+        find.descendant(
+          of: find.byType(DeskSelect<bool>).first,
+          matching: find.byType(PopupMenuButton<bool>),
+        ),
+      );
       expect(
-        tester.getTopLeft(find.byType(TextField)).dy,
-        closeTo(side.dy, 12),
+        selectSide.center.dy,
+        closeTo(side.center.dy, 12),
         reason: 'beside its name at 436',
       );
-      expect(
-        tester.getTopLeft(find.byType(TextField)).dx,
-        greaterThan(side.dx + 60),
-      );
+      expect(selectSide.left, greaterThan(side.right));
 
       await pump(tester, size: const Size(435, 620));
-      await openSettings(tester);
+      await openSettings(tester, DeskSection.receiving);
       expect(navSigns(tester), isEmpty);
-      final label = tester.getRect(find.text('Device name'));
-      final field = tester.getRect(find.byType(TextField));
-      expect(field.top, greaterThanOrEqualTo(label.bottom));
-      expect(field.left, label.left);
-      final card = tester.getRect(find.byType(DeskGroup));
+      final label = tester.getRect(find.text('When files arrive'));
+      final select = tester.getRect(
+        find.descendant(
+          of: find.byType(DeskSelect<bool>).first,
+          matching: find.byType(PopupMenuButton<bool>),
+        ),
+      );
+      expect(select.top, greaterThanOrEqualTo(label.bottom));
+      expect(select.left, label.left);
+      final card = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(DeskGroup),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
       expect(
-        field.right,
-        closeTo(card.right - 1 - 13, 1),
+        select.right,
+        closeTo(card.right - 1 - 16, 1),
         reason: 'full width',
       );
 
@@ -655,11 +651,11 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Save files to'), findsNothing);
+      expect(find.text('Receiving folder'), findsNothing);
 
       await goTo(tester, DeskSection.receiving);
       for (final label in [
-        'Save files to',
+        'Receiving folder',
         '~/Documents/phone-screenshots',
         'Show in Finder',
         'When files arrive',
@@ -677,7 +673,7 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(
-        find.text('Quit'),
+        find.text('Quit File Syncer'),
         findsNothing,
         reason: 'a Mac has it in its menu',
       );
@@ -980,41 +976,50 @@ void main() {
   });
 
   group('this Mac', () {
-    testWidgets('the name field shows the name and saves on submit', (
+    testWidgets('This device shows the name and changes it in a box', (
       tester,
     ) async {
+      app.current = app.current.copyWith(name: "Jordan's MacBook Pro");
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      expect(find.widgetWithText(TextField, 'MacBook Pro'), findsOne);
+      expect(inCards("Jordan's MacBook Pro"), findsOneWidget);
+      expect(inCards('Device name'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing, reason: 'no field on it');
+      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, "Jordan's MacBook Pro"),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(TextField), 'Work Mac');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
+      await tester.tap(find.widgetWithText(AppButton, 'Save'));
+      await tester.pumpAndSettle();
       expect(app.calls, ['setName Work Mac']);
+      expect(find.byType(Panel), findsNothing);
     });
 
-    testWidgets('the name field saves on losing focus, and not when '
-        'unchanged', (tester) async {
+    testWidgets('leaving the name box changes nothing', (tester) async {
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      await tester.tap(find.byType(TextField));
-      await tester.pump();
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      expect(app.calls, isEmpty, reason: 'nothing changed');
-
-      await tester.enterText(find.byType(TextField), 'Desk');
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pump();
-      expect(app.calls, ['setName Desk']);
+      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Work Mac');
+      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.calls, isEmpty);
+      expect(find.byType(Panel), findsNothing);
+      expect(inCards('MacBook Pro'), findsOneWidget);
     });
 
     testWidgets('the code is in the window, in two halves, with a way to '
         'change it', (tester) async {
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      expect(inGroup('This Mac', 'Your code'), findsOneWidget);
-      expect(inGroup('This Mac', '483 920'), findsOneWidget);
-      await click(tester, inGroup('This Mac', 'Change'));
+      expect(inCards('Your code'), findsOneWidget);
+      expect(inCards('483 920'), findsOneWidget);
+      await click(tester, find.widgetWithText(AppButton, 'Change').last);
       await tester.pumpAndSettle();
       expect(find.text('Change device code'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, '654321');
@@ -1022,13 +1027,13 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(app.calls, ['setCode 654321']);
-      expect(inGroup('This Mac', '654 321'), findsOneWidget);
+      expect(inCards('654 321'), findsOneWidget);
     });
 
     testWidgets('leaving the code box changes nothing', (tester) async {
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      await click(tester, inGroup('This Mac', 'Change'));
+      await click(tester, find.widgetWithText(AppButton, 'Change').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -1052,7 +1057,7 @@ void main() {
       app.current = app.current.copyWith(folder: '/Users/me');
       await pump(tester);
       await openSettings(tester, DeskSection.receiving);
-      expect(inGroup('Receiving', '~'), findsOneWidget);
+      expect(inCards('~'), findsOneWidget);
       app.current = app.current.copyWith(folder: '/Users/media/shots');
       app.set();
       await tester.pump();
@@ -1070,34 +1075,62 @@ void main() {
       expect(path, findsOneWidget);
       final shown = tester.renderObject<RenderParagraph>(path);
       expect(shown.didExceedMaxLines, isFalse);
-      expect(shown.size.height, greaterThan(12 * 1.45 * 2 - 1));
+      expect(shown.size.height, greaterThan(14 * 1.45 * 2 - 1));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the folder: what it is for with Change at the end of the '
-        'line, the path under it, Show in Finder under the path', (
+    testWidgets('Receiving: the folder, Change and Show in Finder', (
       tester,
     ) async {
       await pump(tester);
       await openSettings(tester, DeskSection.receiving);
-      final group = tester.getRect(find.widgetWithText(DeskGroup, 'RECEIVING'));
-      final title = tester.getRect(find.text('Save files to'));
-      final change = tester.getRect(inGroup('Receiving', 'Change'));
+      final card = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(DeskGroup),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final title = tester.getRect(find.text('Receiving folder'));
       final path = tester.getRect(find.text('~/Documents/phone-screenshots'));
-      final show = tester.getRect(find.text('Show in Finder'));
-      // The frame's line and the room inside it.
-      const inset = 1 + 13;
-      expect(title.left, group.left + inset);
-      expect(change.right, group.right - inset);
-      expect(change.center.dy, closeTo(title.center.dy, 1));
-      expect(path.top, greaterThan(title.bottom));
-      expect(path.left, greaterThan(title.left), reason: 'after its icon');
-      expect(show.top, greaterThan(path.bottom));
-      expect(show.left, title.left);
+      final change = tester.getRect(find.widgetWithText(AppButton, 'Change'));
+      final show = tester.getRect(
+        find.widgetWithText(AppButton, 'Show in Finder'),
+      );
+      // The card's line and its 19 of room (810 wide), then the words.
+      expect(title.left, card.left + 1 + 19);
+      expect(
+        tester.widget<Text>(find.text('Receiving folder')).style!.fontSize,
+        12,
+      );
+      expect(path.top, greaterThanOrEqualTo(title.bottom));
+      expect(
+        symbolsOf(tester, find.text('~/Documents/phone-screenshots')),
+        contains(Symbol.folder),
+      );
+      expect(path.left, greaterThan(title.left), reason: 'after its folder');
+      // The two ways stand under the path, side by side: the button, then
+      // the link with its arrow after the words.
+      expect(change.top, greaterThanOrEqualTo(path.bottom));
+      expect(show.top, closeTo(change.top, 8));
+      expect(show.left, greaterThan(change.right));
+      expect(
+        tester
+            .widgetList<SymbolIcon>(
+              find.descendant(
+                of: find.widgetWithText(AppButton, 'Show in Finder'),
+                matching: find.byType(SymbolIcon),
+              ),
+            )
+            .map((icon) => icon.symbol),
+        [Symbol.arrowRight],
+      );
       expect(
         tester.getRect(find.text('When files arrive')).top,
         greaterThan(show.bottom),
       );
+      expect(find.byType(DeskSelect<bool>), findsNWidgets(2));
     });
 
     testWidgets('Change calls chooseFolder and the new folder appears', (
@@ -1106,7 +1139,7 @@ void main() {
       await pump(tester);
       await openSettings(tester, DeskSection.receiving);
       app.nextFolder = '/Users/me/Pictures/From phone';
-      await click(tester, inGroup('Receiving', 'Change'));
+      await click(tester, find.widgetWithText(AppButton, 'Change'));
       await tester.pump();
       expect(app.calls, ['chooseFolder']);
       expect(find.text('~/Pictures/From phone'), findsOneWidget);
@@ -1169,13 +1202,68 @@ void main() {
       expect(toggle().value, isFalse);
     });
 
+    testWidgets('General: language and login in a card, Updates headed over a '
+        'card of its own; a Mac has no Quit', (tester) async {
+      sized(tester, usual);
+      await tester.pumpWidget(
+        Device(
+          phone: false,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light, desktop: true),
+            home: DesktopWindow(
+              app: app,
+              send: send,
+              home: '/Users/me',
+              updater: FakeUpdater(),
+            ),
+          ),
+        ),
+      );
+      await openSettings(tester, DeskSection.general);
+      final cards = find.byType(DeskGroup);
+      expect(cards, findsNWidgets(2));
+      for (final label in ['Language', 'System default', 'Start at login']) {
+        expect(
+          find.descendant(of: cards.first, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(
+        find.descendant(of: cards.last, matching: find.text('Updates')),
+        findsOneWidget,
+        reason: 'the title belongs to the second card',
+      );
+      expect(
+        find.descendant(of: cards.last, matching: find.byType(DeskUpdateRow)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: cards.last,
+          matching: find.text('Check for updates automatically'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cards.first, matching: find.text('Updates')),
+        findsNothing,
+      );
+      expect(find.widgetWithText(AppButton, 'Quit File Syncer'), findsNothing);
+      // The section's heading stands over the first card.
+      expect(
+        tester.getRect(find.text('General').last).bottom,
+        lessThan(tester.getRect(cards.first).top + 1),
+      );
+    });
+
     testWidgets('the language can be changed in the window', (tester) async {
       await pumpLocalized(tester);
       await openSettings(tester, DeskSection.general);
       await choose<String>(tester, 'Language', 'Srpski');
       expect(app.calls, ['setLanguage sr']);
       expect(find.text('Podešavanja'), findsOneWidget);
-      expect(inGroup('Opšte', 'Srpski'), findsOneWidget);
+      expect(inCards('Srpski'), findsOneWidget);
       await choose<String>(tester, 'Jezik', 'Kao u sistemu');
       expect(app.calls.last, 'setLanguage null');
       expect(find.text('Settings'), findsOneWidget);
@@ -1448,7 +1536,10 @@ void main() {
         for (final name in [s.thisComputer, s.receivingGroup, s.general])
           tester.getRect(
             find
-                .ancestor(of: find.text(name), matching: find.byType(InkWell))
+                .ancestor(
+                  of: find.text(name).first,
+                  matching: find.byType(InkWell),
+                )
                 .first,
           ),
       ];
@@ -1460,7 +1551,7 @@ void main() {
         (DeskSection.device, [s.deviceName, s.yourCode]),
         (
           DeskSection.receiving,
-          [s.saveTo, s.showInFinder, s.whenFilesArrive, s.afterSaved],
+          [s.receivingFolder, s.showInFinder, s.whenFilesArrive, s.afterSaved],
         ),
         (DeskSection.general, [s.startAtLogin, s.language, s.languageName]),
       ]) {
@@ -1479,7 +1570,7 @@ void main() {
         tester.getSize(find.text('483 920')).height,
         lessThan(13 * 1.4 * 2 - 1),
       );
-      expect(find.text(s.change), findsOneWidget);
+      expect(find.text(s.change), findsNWidgets(2), reason: 'name and code');
     });
   }
 
@@ -1515,6 +1606,197 @@ void main() {
         expect(tester.takeException(), isNull, reason: section.name);
       }
     });
+  }
+
+  // Review Focus 3: the three sections and the name box, in each language,
+  // at the smallest and the usual window, with the system's text as it is
+  // and twice as large, a 30-letter name and a long folder.
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final size in [smallest, usual]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('every section and the name box hold in "$code" at '
+            '${size.width.round()} x ${size.height.round()}, text x$scale', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final pcApp = FakeApp(windows: true);
+          pcApp.current = pcApp.current.copyWith(
+            language: code,
+            name: 'W' * 30,
+            folder: 'C:\\Users\\me\\${'long-folder-name\\' * 8}',
+          );
+          final s = pcApp.strings;
+          var quits = 0;
+          sized(tester, size);
+          await tester.pumpWidget(
+            LocalizedApp(
+              app: pcApp,
+              phone: false,
+              home: DesktopWindow(
+                app: pcApp,
+                send: FakeSend(pcApp),
+                home: r'C:\Users\me',
+                windows: true,
+                updater: FakeUpdater(),
+                onQuit: () => quits++,
+              ),
+            ),
+          );
+          await tester.tap(find.text(s.settings));
+          await tester.pumpAndSettle();
+
+          /// What can be clicked, after scrolling to it where the page
+          /// scrolls, takes the click: it is not under anything, and it
+          /// is inside the window.
+          Future<void> reachable(Finder finder, String reason) async {
+            expect(finder, findsWidgets, reason: reason);
+            await tester.ensureVisible(finder.first);
+            await tester.pump();
+            final box = tester.renderObject<RenderBox>(finder.first);
+            final middle = box.localToGlobal(box.size.center(Offset.zero));
+            expect(
+              Offset.zero & size,
+              _containsPoint(middle),
+              reason: '$reason is in the window',
+            );
+            final hit = tester.hitTestOnBinding(middle);
+            expect(
+              hit.path.any((entry) => entry.target == box),
+              isTrue,
+              reason: '$reason can be hit',
+            );
+          }
+
+          /// Text that was not cut to nothing: it is whole, and it has
+          /// room to be read.
+          void whole(Finder finder, String reason) {
+            final shown = tester.renderObject<RenderParagraph>(finder.first);
+            expect(shown.didExceedMaxLines, isFalse, reason: reason);
+            expect(shown.size.width, greaterThan(20), reason: reason);
+            expect(shown.size.height, greaterThan(8), reason: reason);
+          }
+
+          final stacked = size.width <= 435;
+          Rect rectOf(Finder f) => tester.getRect(f.first);
+
+          // This device.
+          await goTo(tester, DeskSection.device, of: pcApp);
+          expect(tester.takeException(), isNull, reason: 'device');
+          whole(find.text('W' * 30), 'the name');
+          for (final change
+              in find.widgetWithText(AppButton, s.change).evaluate()) {
+            await reachable(find.byWidget(change.widget), 'Change');
+          }
+          await reachable(find.text(s.yourCode), 'the code row');
+          expect(tester.takeException(), isNull, reason: 'device, reached');
+          // The name box.
+          await tester.tap(find.widgetWithText(AppButton, s.change).first);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'the name box');
+          expect(find.byType(Panel), findsOneWidget);
+          final box = tester.getRect(find.byType(Panel));
+          expect(box.left, greaterThanOrEqualTo(0));
+          expect(box.right, lessThanOrEqualTo(size.width));
+          expect(box.top, greaterThanOrEqualTo(0));
+          expect(box.bottom, lessThanOrEqualTo(size.height));
+          await reachable(find.byType(TextField), 'the name field');
+          await reachable(find.widgetWithText(AppButton, s.save), 'Save');
+          await reachable(find.widgetWithText(AppButton, s.cancel), 'Cancel');
+          expect(tester.takeException(), isNull, reason: 'name box, reached');
+          await tester.tap(find.widgetWithText(AppButton, s.cancel));
+          await tester.pumpAndSettle();
+
+          // Receiving.
+          await goTo(tester, DeskSection.receiving, of: pcApp);
+          expect(tester.takeException(), isNull, reason: 'receiving');
+          whole(find.textContaining('long-folder-name'), 'the folder');
+          await reachable(find.widgetWithText(AppButton, s.change), 'Change');
+          await reachable(
+            find.widgetWithText(AppButton, s.showInFinder),
+            'Show in Explorer',
+          );
+          for (final label in [s.whenFilesArrive, s.afterSaved]) {
+            final select = find.widgetWithText(DeskSelect<bool>, label);
+            final menu = find.descendant(
+              of: select,
+              matching: find.byType(PopupMenuButton<bool>),
+            );
+            await reachable(menu, label);
+            final words = rectOf(
+              find.descendant(of: select, matching: find.text(label)),
+            );
+            final row = rectOf(menu);
+            if (stacked) {
+              expect(
+                row.top,
+                greaterThanOrEqualTo(words.bottom - 1),
+                reason: '$label stands under its name',
+              );
+            }
+            final inner = rectOf(
+              find.descendant(of: select, matching: find.byType(DeskRow)),
+            );
+            if (!stacked) {
+              expect(
+                row.width,
+                lessThanOrEqualTo(inner.width * 0.58 + 0.01),
+                reason: label,
+              );
+            }
+          }
+          expect(tester.takeException(), isNull, reason: 'receiving, reached');
+
+          // General.
+          await goTo(tester, DeskSection.general, of: pcApp);
+          expect(tester.takeException(), isNull, reason: 'general');
+          final language = find.widgetWithText(DeskSelect<String>, s.language);
+          await reachable(
+            find.descendant(
+              of: language,
+              matching: find.byType(PopupMenuButton<String>),
+            ),
+            'the language select',
+          );
+          if (stacked) {
+            expect(
+              rectOf(
+                find.descendant(
+                  of: language,
+                  matching: find.byType(PopupMenuButton<String>),
+                ),
+              ).top,
+              greaterThanOrEqualTo(
+                rectOf(
+                      find.descendant(
+                        of: language,
+                        matching: find.text(s.language),
+                      ),
+                    ).bottom -
+                    1,
+              ),
+            );
+          }
+          await reachable(
+            find.widgetWithText(DeskSwitch, s.startAtLogin),
+            'login',
+          );
+          await reachable(
+            find.widgetWithText(DeskSwitch, s.autoUpdate),
+            'auto update',
+          );
+          await reachable(
+            find.widgetWithText(AppButton, s.updateToLatest),
+            'check',
+          );
+          await reachable(find.widgetWithText(AppButton, s.quitApp), 'Quit');
+          whole(find.text(s.quitNote), 'the note under Quit');
+          expect(tester.takeException(), isNull, reason: 'general, reached');
+          await tester.tap(find.widgetWithText(AppButton, s.quitApp));
+          expect(quits, 1);
+        });
+      }
+    }
   }
 
   group('a new device', () {
@@ -1599,11 +1881,15 @@ void main() {
         'as Explorer would call it', (tester) async {
       await pumpPc(tester);
       await openSettings(tester, DeskSection.device);
-      expect(find.text('THIS PC'), findsOneWidget);
+      expect(
+        find.text('This PC'),
+        findsNWidgets(2),
+        reason: 'item and heading',
+      );
       await goTo(tester, DeskSection.receiving);
       expect(find.text('Show in Explorer'), findsOneWidget);
       expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
-      expect(inGroup('Receiving', 'Do nothing'), findsOneWidget);
+      expect(inCards('Do nothing'), findsOneWidget);
       expect(find.textContaining('Mac'), findsNothing);
       expect(find.textContaining('Finder'), findsNothing);
     });
@@ -1636,70 +1922,30 @@ void main() {
       expect(find.text(r'D:\Films'), findsOneWidget);
     });
 
-    testWidgets('the last row of General says that closing keeps the app '
-        'running, with Quit beside it; Quit quits', (tester) async {
+    testWidgets('General: Quit File Syncer is a stop button under the cards, '
+        'with what closing does under it; Quit quits', (tester) async {
       await pumpPc(tester);
       await openSettings(tester, DeskSection.general);
-      expect(
-        inGroup('General', 'Closing the window keeps the app running'),
-        findsOneWidget,
+      final quit = find.widgetWithText(AppButton, 'Quit File Syncer');
+      expect(quit, findsOneWidget);
+      expect(tester.widget<AppButton>(quit).kind, AppButtonKind.stop);
+      final note = find.text(
+        'Closing the window minimizes File Syncer. Quit to stop receiving.',
       );
-      final quit = inGroup('General', 'Quit');
+      expect(note, findsOneWidget);
       expect(
         tester.getTopLeft(quit).dy,
-        greaterThan(tester.getTopLeft(find.text('Language')).dy),
+        greaterThan(tester.getRect(find.byType(DeskGroup).last).bottom),
       );
+      expect(
+        tester.getTopLeft(note).dy,
+        greaterThan(tester.getRect(quit).bottom),
+      );
+      expect(tester.getTopLeft(note).dx, tester.getTopLeft(quit).dx);
       await click(tester, quit);
       await tester.pump();
       expect(quits, 1);
     });
-
-    testWidgets('the sentence beside Quit takes all the room Quit leaves, '
-        'not just half the row', (tester) async {
-      await pumpPc(tester);
-      await openSettings(tester, DeskSection.general);
-      final words = tester.getRect(
-        find.text('Closing the window keeps the app running'),
-      );
-      final button = tester.getRect(inGroup('General', 'Quit'));
-      final row = tester.getRect(
-        find.ancestor(of: find.text('Quit'), matching: find.byType(DeskRow)),
-      );
-      expect(words.width, greaterThan(row.width * 0.7));
-      expect(button.left - words.right, greaterThanOrEqualTo(12));
-    });
-
-    for (final code in ['en', 'ru', 'sr']) {
-      testWidgets('in "$code" the smallest window still lays out, with the '
-          'row of Quit whole', (tester) async {
-        app.current = app.current.copyWith(language: code);
-        final s = app.strings;
-        await pumpPc(tester, size: smallest);
-        expect(tester.takeException(), isNull);
-        await openSettings(tester, DeskSection.general);
-        await tester.ensureVisible(find.text(s.quit));
-        await tester.pump();
-        expect(tester.takeException(), isNull);
-        final row = tester.getRect(
-          find.ancestor(
-            of: find.text(s.keepsRunning),
-            matching: find.byType(DeskRow),
-          ),
-        );
-        final words = tester.getRect(find.text(s.keepsRunning));
-        final button = tester.getRect(find.text(s.quit));
-        // At 420 the row is stacked: the button stands under the words.
-        expect(button.top, greaterThanOrEqualTo(words.bottom - 1));
-        expect(button.left, words.left);
-        expect(button.right, lessThanOrEqualTo(row.right));
-        expect(
-          tester
-              .renderObject<RenderParagraph>(find.text(s.keepsRunning))
-              .didExceedMaxLines,
-          isFalse,
-        );
-      });
-    }
 
     testWidgets('the code is in a type Windows has', (tester) async {
       await pumpPc(tester);
@@ -1714,8 +1960,8 @@ void main() {
   ) async {
     await pump(tester);
     await openSettings(tester, DeskSection.general);
-    expect(find.text('Quit'), findsNothing);
-    expect(find.text('Closing the window keeps the app running'), findsNothing);
+    expect(find.text('Quit File Syncer'), findsNothing);
+    expect(find.textContaining('Closing the window'), findsNothing);
   });
 
   group('sends that wait for their device', () {
@@ -1797,3 +2043,7 @@ void main() {
     });
   });
 }
+
+/// Matches a rectangle that holds [point].
+Matcher _containsPoint(Offset point) =>
+    predicate<Rect>((rect) => rect.contains(point), 'holds $point');

@@ -309,15 +309,21 @@ void main() {
   });
 
   group('on a computer', () {
-    testWidgets('a group has its name in capitals above its rows', (
-      tester,
-    ) async {
+    void windowOf(WidgetTester tester, double width) {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a group\'s title stands above its card, not in capitals; '
+        'the rows are 57 high with a line between them', (tester) async {
+      windowOf(tester, 600);
       await tester.pumpWidget(
         on(
           phone: false,
           width: 414,
           child: const DeskGroup(
-            title: 'This Mac',
+            title: 'Updates',
             children: [
               DeskRow(label: 'Device name', child: Text('MacBook Pro')),
               DeskRow(label: 'Your code', child: Text('483 920')),
@@ -325,15 +331,218 @@ void main() {
           ),
         ),
       );
-      expect(find.text('THIS MAC'), findsOneWidget);
+      expect(find.text('Updates'), findsOneWidget);
+      expect(find.text('UPDATES'), findsNothing);
+      final title = tester.widget<Text>(find.text('Updates'));
+      // `.dp-page h3`: 15, 640 (the nearest weight is 600), 10 above the card.
+      expect(title.style!.fontSize, 15);
+      expect(title.style!.fontWeight, FontWeight.w600);
+      final card = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(DeskGroup),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      expect(
+        tester.getRect(find.text('Updates')).bottom,
+        lessThanOrEqualTo(card.top - 10),
+      );
       final label = tester.getRect(find.text('Device name'));
       final value = tester.getRect(find.text('MacBook Pro'));
       expect(value.left, greaterThan(label.right));
-      expect(tester.getSize(find.byType(DeskRow).first).height, 39);
-      // Every row ends at the same place: the group's inner right edge.
+      expect(tester.getSize(find.byType(DeskRow).first).height, 57);
+      // Every row ends at the same place: the card's inner right edge.
       final inner = tester.getRect(find.byType(DeskRow).first).right;
       expect(value.right, inner);
       expect(tester.getRect(find.text('483 920')).right, inner);
+      final dividers = tester.widgetList<Divider>(find.byType(Divider));
+      expect(dividers, hasLength(1));
+      expect(dividers.single.color, Palette.desktopLight.line);
+    });
+
+    testWidgets('a group without a title has no heading above its card', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: const DeskGroup(
+            children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+          ),
+        ),
+      );
+      final group = tester.getRect(find.byType(DeskGroup));
+      final card = tester.getRect(find.byType(DecoratedBox).first);
+      expect(card.top, group.top);
+    });
+
+    testWidgets('the card is the surface with a 13 radius and a 1 px line, '
+        'and 16 of room on its sides, 19 from 760 of the window', (
+      tester,
+    ) async {
+      final p = Palette.desktopLight;
+      for (final (width, inset) in [(600.0, 16.0), (760.0, 19.0)]) {
+        windowOf(tester, width);
+        await tester.pumpWidget(
+          on(
+            phone: false,
+            width: 400,
+            child: const DeskGroup(
+              children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+            ),
+          ),
+        );
+        final box = tester.widget<DecoratedBox>(
+          find
+              .descendant(
+                of: find.byType(DeskGroup),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final decoration = box.decoration as BoxDecoration;
+        expect(decoration.color, p.surface, reason: '$width');
+        expect(decoration.borderRadius, BorderRadius.circular(13));
+        expect(decoration.border, Border.all(color: p.line));
+        expect(
+          tester.getRect(find.text('Device name')).left -
+              tester.getRect(find.byType(DeskGroup)).left,
+          inset + 1,
+          reason: '$width',
+        );
+      }
+    });
+
+    testWidgets('a row names what it holds in 14 words, weight 600', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: const DeskGroup(
+            children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+          ),
+        ),
+      );
+      final label = tester.widget<Text>(find.text('Device name'));
+      expect(label.style!.fontSize, 14);
+      expect(label.style!.fontWeight, FontWeight.w600);
+    });
+
+    testWidgets('an info row has its name small and its value 14 under it, '
+        'the button at the end, 73 high', (tester) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            children: [
+              DeskInfoRow(
+                label: 'Device name',
+                value: 'MacBook Pro',
+                action: AppButton(label: 'Change', onPressed: () {}),
+              ),
+            ],
+          ),
+        ),
+      );
+      final label = tester.getRect(find.text('Device name'));
+      final value = tester.getRect(find.text('MacBook Pro'));
+      final button = tester.getRect(find.widgetWithText(AppButton, 'Change'));
+      expect(tester.widget<Text>(find.text('Device name')).style!.fontSize, 12);
+      expect(tester.widget<Text>(find.text('MacBook Pro')).style!.fontSize, 14);
+      expect(value.top, greaterThanOrEqualTo(label.bottom));
+      expect(value.left, label.left);
+      expect(button.left, greaterThan(value.right));
+      expect(button.right, tester.getRect(find.byType(DeskInfoRow)).right);
+      expect(tester.getSize(find.byType(DeskInfoRow)).height, 73);
+    });
+
+    testWidgets('a long name in an info row wraps and keeps its button', (
+      tester,
+    ) async {
+      windowOf(tester, 420);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 360,
+          child: DeskGroup(
+            children: [
+              DeskInfoRow(
+                label: 'Имя устройства',
+                value: 'W' * 30,
+                action: AppButton(label: 'Изменить', onPressed: () {}),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final row = tester.getRect(find.byType(DeskInfoRow));
+      expect(tester.getRect(find.text('W' * 30)).right, lessThan(row.right));
+      expect(
+        tester.getRect(find.widgetWithText(AppButton, 'Изменить')).right,
+        row.right,
+      );
+    });
+
+    testWidgets('a select is at most 58 % of its row, at the row\'s end', (
+      tester,
+    ) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 500,
+          child: DeskGroup(
+            children: [
+              DeskSelect<bool>(
+                label: 'When files arrive',
+                value: false,
+                options: {false: 'Save automatically ' * 6, true: 'Ask'},
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final row = tester.getRect(find.byType(DeskRow));
+      final select = tester.getRect(find.byType(PopupMenuButton<bool>));
+      expect(select.width, lessThanOrEqualTo(row.width * 0.58 + 0.01));
+      expect(select.width, greaterThan(row.width * 0.5));
+      expect(select.right, row.right);
+      // The select is a framed box of its own, 32 high at least.
+      expect(select.height, greaterThanOrEqualTo(32));
+    });
+
+    testWidgets('a switch is 34 by 21 and its row is 57 high', (tester) async {
+      windowOf(tester, 600);
+      await tester.pumpWidget(
+        on(
+          phone: false,
+          width: 414,
+          child: DeskGroup(
+            children: [
+              DeskSwitch(
+                label: 'Start at login',
+                value: true,
+                onChanged: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(DeskSwitch)).height, 57);
+      final toggle = tester.getSize(find.byType(HotFrame));
+      expect(toggle, const Size(34, 21));
     });
 
     testWidgets('a select and a switch end at the same right edge as a '
