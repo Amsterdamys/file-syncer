@@ -231,6 +231,9 @@ class FakeAnnouncer implements Announcer {
 
   /// The tag of each announcement.
   final tags = <String>[];
+
+  /// Whether each announcement said that Add a device is open.
+  final joinings = <bool>[];
   int stops = 0;
   void Function(bool findable)? _onState;
 
@@ -242,11 +245,13 @@ class FakeAnnouncer implements Announcer {
   Future<void> start({
     required Peer me,
     required String tag,
+    required bool joining,
     required int port,
     required void Function(bool findable) onState,
   }) async {
     starts.add((me, port));
     tags.add(tag);
+    joinings.add(joining);
     final mine = ++_started;
     if (startTakes > Duration.zero) await Future<void>.delayed(startTakes);
     // Stopped, or started again, meanwhile: this start counts for nothing.

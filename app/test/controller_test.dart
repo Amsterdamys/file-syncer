@@ -1697,10 +1697,13 @@ void main() {
       expect(await Phone(port, 't0k').put('a', [1], 'x'), 401);
     });
 
-    test('the announcement carries the tag of the code', () async {
+    test('the announcement carries the circle\'s tag, and Add a device is '
+        'not open', () async {
       final (c, _) = await started();
-      expect(c.tag, codeTag('t0k', '123456'));
-      expect(announcer.tags, [codeTag('t0k', '123456')]);
+      expect(c.tag, codeTag('t0k', '123456'), reason: 'the old code\'s tag');
+      expect(announcer.tags, [c.circle!.tag]);
+      expect(announcer.tags.single, isNot(c.tag));
+      expect(announcer.joinings, [false]);
     });
 
     test('a new device has a code of its own that the user has yet to '
@@ -1719,7 +1722,7 @@ void main() {
       final saved = await store.load();
       expect(saved.code, '654321');
       expect(saved.codeChosen, isTrue);
-      expect(announcer.tags.last, codeTag('t0k', '654321'));
+      expect(c.tag, codeTag('t0k', '654321'));
       expect(announcer.starts, hasLength(2));
       expect(await phone.put('a', [1], 'x'), 401);
       final joined = Phone(c.listeningPort!, codeToken('t0k', '654321'));

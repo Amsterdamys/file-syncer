@@ -195,7 +195,11 @@ SendController _sender(
   );
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
-  final search = Search(tag: () => controller.tag);
+  final search = Search(
+    tag: () => controller.circle?.tag,
+    oldTag: () => controller.tag, // TEMPORARY until Task 8: the old code's tag.
+    identity: () => controller.identity,
+  );
   return SendController(
     app: controller,
     browse: search.all,

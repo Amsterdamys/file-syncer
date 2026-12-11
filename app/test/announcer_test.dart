@@ -26,8 +26,13 @@ void main() {
   });
   tearDown(() => announcer.stop());
 
-  Future<void> start([Peer who = me]) =>
-      announcer.start(me: who, tag: 'tag1', port: 8765, onState: states.add);
+  Future<void> start([Peer who = me, bool joining = false]) => announcer.start(
+    me: who,
+    tag: 'tag1',
+    joining: joining,
+    port: 8765,
+    onState: states.add,
+  );
 
   test('dnsSdArguments: the id as the name, attributes as k=v', () {
     expect(dnsSdArguments(port: 8765, name: 'mac1', txt: {'name': 'A%20B'}), [
@@ -52,8 +57,30 @@ void main() {
     await start();
     final call = dnsSd.calls.single;
     expect((call.port, call.name), (8765, 'mac1'));
-    expect(call.txt, {'name': "Jordan's%20Mac%20%C3%BC", 'code': 'tag1'});
+    expect(call.txt, announcement(me, 'tag1', false));
     expect(states, isEmpty, reason: 'not known to be findable yet');
+  });
+
+  test('both announcers announce v 2 and the circle, no code', () async {
+    // The text of an announcement is made in one place for both announcers
+    // (the Bonjour one needs a plugin, which a test cannot run).
+    expect(announcement(me, 'tag1', false), {
+      'name': "Jordan's%20Mac%20%C3%BC",
+      'v': '2',
+      'circle': 'tag1',
+    });
+    await start();
+    expect(dnsSd.calls.single.txt, announcement(me, 'tag1', false));
+    expect(dnsSd.calls.single.txt.containsKey('code'), isFalse);
+  });
+
+  test('join 1 only while joining', () async {
+    expect(announcement(me, 'tag1', false).containsKey('join'), isFalse);
+    expect(announcement(me, 'tag1', true)['join'], '1');
+    await start(me, true);
+    expect(dnsSd.calls.last.txt['join'], '1');
+    await start(me, false);
+    expect(dnsSd.calls.last.txt.containsKey('join'), isFalse);
   });
 
   test('"Name now registered and active" → findable', () async {
@@ -87,7 +114,10 @@ void main() {
     await start(const Peer(id: 'mac1', name: 'Desk'));
     expect(dnsSd.started[0].killed, isTrue);
     expect(dnsSd.started[1].killed, isFalse);
-    expect(dnsSd.calls[1].txt, {'name': 'Desk', 'code': 'tag1'});
+    expect(
+      dnsSd.calls[1].txt,
+      announcement(const Peer(id: 'mac1', name: 'Desk'), 'tag1', false),
+    );
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(
       dnsSd.started,

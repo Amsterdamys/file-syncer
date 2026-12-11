@@ -12,12 +12,14 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 /// the other is `browse` in `finder.dart`.
 abstract class Announcer {
   /// Announces this device as [me] on [port], with [tag] telling which
-  /// code it has; an announcement that is already running is replaced.
+  /// circle it is in, and, while [joining], that Add a device is open on
+  /// it; an announcement that is already running is replaced.
   /// [onState] gets `true` once the device is findable and `false` when it
   /// stops being so.
   Future<void> start({
     required Peer me,
     required String tag,
+    required bool joining,
     required int port,
     required void Function(bool findable) onState,
   });
@@ -25,6 +27,15 @@ abstract class Announcer {
   /// Ends the announcement, if one is running.
   Future<void> stop();
 }
+
+/// What a device announces: its name, the version, its circle's [tag] and,
+/// only while Add a device is open ([joining]), `join`. Never the code.
+Map<String, String> announcement(Peer me, String tag, bool joining) => {
+  kNameKey: encodeName(me.name),
+  kVersionKey: kVersion,
+  kCircleKey: tag,
+  if (joining) kJoinKey: '1',
+};
 
 /// Announces through a `dns-sd` child process (macOS). The child is started
 /// again every [retryEvery] for as long as it keeps ending.
@@ -54,6 +65,7 @@ class DnsSdAnnouncer implements Announcer {
   Future<void> start({
     required Peer me,
     required String tag,
+    required bool joining,
     required int port,
     required void Function(bool findable) onState,
   }) async {
@@ -62,18 +74,22 @@ class DnsSdAnnouncer implements Announcer {
     final mine = _current + 1;
     await stop();
     if (mine != _current) return;
-    await _launch(mine, me, tag, port, onState);
+    await _launch(mine, me, tag, joining, port, onState);
   }
 
   Future<void> _launch(
     int mine,
     Peer me,
     String tag,
+    bool joining,
     int port,
     void Function(bool findable) onState,
   ) async {
     void again() {
-      _retry = Timer(retryEvery, () => _launch(mine, me, tag, port, onState));
+      _retry = Timer(
+        retryEvery,
+        () => _launch(mine, me, tag, joining, port, onState),
+      );
     }
 
     final Process process;
@@ -81,7 +97,7 @@ class DnsSdAnnouncer implements Announcer {
       process = await run(
         port: port,
         name: me.id,
-        txt: {kNameKey: encodeName(me.name), kCodeKey: tag},
+        txt: announcement(me, tag, joining),
       );
     } on ProcessException catch (e) {
       if (mine != _current) return;
@@ -140,6 +156,7 @@ class BonsoirAnnouncer implements Announcer {
   Future<void> start({
     required Peer me,
     required String tag,
+    required bool joining,
     required int port,
     required void Function(bool findable) onState,
   }) async {
@@ -152,7 +169,7 @@ class BonsoirAnnouncer implements Announcer {
           name: me.id,
           type: kServiceType,
           port: port,
-          attributes: {kNameKey: encodeName(me.name), kCodeKey: tag},
+          attributes: announcement(me, tag, joining),
         ),
       );
       await broadcast.initialize();

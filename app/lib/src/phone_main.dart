@@ -151,7 +151,11 @@ Future<void> _run({
   );
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
-  final search = Search(tag: () => app.tag);
+  final search = Search(
+    tag: () => app.circle?.tag,
+    oldTag: () => app.tag, // TEMPORARY until Task 8: the old code's tag.
+    identity: () => app.identity,
+  );
   final send = SendController(
     app: app,
     browse: search.all,

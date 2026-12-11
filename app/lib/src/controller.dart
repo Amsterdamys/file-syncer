@@ -81,10 +81,12 @@ class _Coming {
   bool shown = true;
 }
 
-/// TEMPORARY until Task 8, which makes the receiver's context from the
-/// circle's key. Made once (building a certificate is slow), from a random
-/// key that nobody knows: nothing can talk to it until Task 8 replaces it.
-final _temporaryIdentity = CircleIdentity.of(CircleKey.random());
+/// TEMPORARY until Task 8, which makes the circle from the key in the
+/// settings. A random key that nobody knows, made once (building a
+/// certificate is slow): every app of a process shares it, and nothing
+/// else can talk to it.
+final _temporaryKey = CircleKey.random();
+final _temporaryIdentity = CircleIdentity.of(_temporaryKey);
 
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the device, asks and notifies through
@@ -222,9 +224,15 @@ class AppController extends ChangeNotifier {
   /// knows it.
   String get token => codeToken(secret, _settings.code);
 
-  /// What this device announces, so that devices with the same code show
-  /// each other and no others.
+  /// What a version 1 device with this code announces: the old code's tag,
+  /// which is how a 2.0 device recognises it, as outdated. TEMPORARY until
+  /// Task 8, which gives the announcement the circle's tag instead and
+  /// keeps this one for that.
   String get tag => codeTag(secret, _settings.code);
+
+  /// This device's circle key. TEMPORARY until Task 8, which makes it from
+  /// the key in the settings (`null` while there is none).
+  CircleKey? get circle => _temporaryKey;
 
   /// This device's circle: the certificate its receiver shows, and the key
   /// a device it sends to must hold. TEMPORARY until Task 8, which makes it
@@ -480,7 +488,7 @@ class AppController extends ChangeNotifier {
         security: _temporaryIdentity.serverContext(),
         folder: () => Directory(_settings.folder),
         token: () => token,
-        tag: () => tag,
+        tag: () => _temporaryKey.tag, // TEMPORARY until Task 8.
         me: () => _settings.me,
         decide: _decide,
         port: port,
@@ -513,7 +521,8 @@ class AppController extends ChangeNotifier {
     if (_closed || receiver == null) return;
     await announcer.start(
       me: _settings.me,
-      tag: tag,
+      tag: _temporaryKey.tag, // TEMPORARY until Task 8: the circle's tag.
+      joining: false, // TEMPORARY until Task 8: while Add a device is open.
       port: receiver.port,
       onState: (findable) {
         if (_closed || _notFindable == !findable) return;

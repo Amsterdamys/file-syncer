@@ -25,9 +25,6 @@ const me = Peer(id: 'p1', name: 'Phone');
 PeerClient clientOf(String token) =>
     PeerClient(token: () => token, identity: () => testIdentity);
 
-const _plainSearch =
-    'TEMPORARY: DirectSearch still asks over plain HTTP for the code\'s tag; Task 7 gives it TLS and the circle, and puts these tests back';
-
 void main() {
   late Directory tmp;
   late Directory src;
@@ -616,21 +613,30 @@ void main() {
 
     /// The sending side of [app] as the real app wires it, on a network
     /// where no announcement arrives and [other] can be asked directly.
-    SendController senderOf(AppController app, AppController other) {
+    ///
+    /// [key] is the key of the circle [app] is in; every app of these tests shares
+    /// the temporary one until Task 8 gives each its own key.
+    SendController senderOf(
+      AppController app,
+      AppController other, {
+      CircleKey? key,
+    }) {
+      final own = key == null ? null : CircleIdentity.of(key);
+      CircleIdentity? identity() => own ?? app.identity;
       final search = Search(
-        tag: () => app.tag,
-        announced: ({required tag}) => const Stream.empty(),
+        tag: () => (key ?? app.circle)?.tag,
+        oldTag: () => app.tag,
+        identity: identity,
+        announced: ({required tag, oldTag}) => const Stream.empty(),
         direct: DirectSearch(
-          tag: () => app.tag,
+          tag: () => (key ?? app.circle)?.tag,
+          identity: identity,
           where: () async => [InternetAddress.loopbackIPv4],
           port: other.listeningPort!,
           sendAfter: Duration.zero,
         ),
       );
-      final client = PeerClient(
-        token: () => app.token,
-        identity: () => app.identity,
-      );
+      final client = PeerClient(token: () => app.token, identity: identity);
       final send = SendController(
         app: app,
         browse: search.all,
@@ -667,7 +673,7 @@ void main() {
       expect(send.target!.id, computer.settings.id);
       expect(
         send.target!.address,
-        Uri.parse('http://127.0.0.1:${computer.listeningPort}'),
+        Uri.parse('https://127.0.0.1:${computer.listeningPort}'),
       );
 
       await send.sendFiles([
@@ -690,15 +696,19 @@ void main() {
       expect(send.devices.map((d) => d.peer.name), ['Pixel 8']);
     });
 
-    test('a device with another code stays out of the list', () async {
+    test('a device of another circle stays out of the list', () async {
       final computer = await appNamed('Office PC');
       final neighbour = await appNamed('Somebody’s Phone', code: '111222');
-      final send = senderOf(neighbour, computer);
+      final send = senderOf(
+        neighbour,
+        computer,
+        key: CircleKey(List.generate(32, (i) => 100 + i)),
+      );
 
       await send.search();
 
       expect(send.devices, isEmpty);
       expect(send.target, isNull);
     });
-  }, skip: _plainSearch);
+  });
 }

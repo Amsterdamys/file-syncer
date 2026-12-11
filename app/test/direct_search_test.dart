@@ -5,8 +5,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/direct_search.dart';
 import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
+
+import 'tls_helpers.dart';
 
 const macId = '0123456789abcdef';
 const phoneId = 'fedcba9876543210';
@@ -22,12 +25,6 @@ FoundDevice device(String id, String name, Uri base) => FoundDevice(
   peer: Peer(id: id, name: name),
   address: base,
 );
-
-/// A circle for the receivers of these tests.
-final _testIdentity = CircleIdentity.of(CircleKey(List.generate(32, (i) => i)));
-
-const _plainClient =
-    'TEMPORARY: askWho and DirectSearch still speak plain HTTP; Task 7 gives them TLS and puts these tests back';
 
 void main() {
   group('homeNetwork', () {
@@ -181,7 +178,7 @@ void main() {
 
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('direct_search_test');
-      client = HttpClient();
+      client = circleClient(testIdentity);
     });
 
     tearDown(() {
@@ -189,9 +186,15 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    Future<Uri> receiver({String id = macId, String itsTag = tag}) async {
+    Future<Uri> receiver({
+      String id = macId,
+      String itsTag = tag,
+      CircleIdentity? circle,
+      bool joining = false,
+    }) async {
       final receiver = await Receiver.start(
-        security: _testIdentity.serverContext(),
+        security: (circle ?? testIdentity).serverContext(),
+        joining: () => joining,
         folder: () => Directory('${tmp.path}/in'),
         token: () => 't0k',
         me: () => Peer(id: id, name: 'MacBook Pro'),
@@ -202,15 +205,28 @@ void main() {
         log: (_) {},
       );
       addTearDown(receiver.close);
-      return Uri.parse('http://127.0.0.1:${receiver.port}');
+      return Uri.parse('https://127.0.0.1:${receiver.port}');
     }
 
-    /// Something else that listens where a device might.
+    /// Something else that listens where a device might, in the circle's
+    /// own certificate (so that only what it says is in question).
     Future<Uri> server(void Function(HttpRequest request) answer) async {
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        testIdentity.serverContext(),
+      );
+      addTearDown(() => server.close(force: true));
+      server.listen(answer);
+      return Uri.parse('https://127.0.0.1:${server.port}');
+    }
+
+    /// Something that listens in plain HTTP, as a version 1 device does.
+    Future<Uri> plainServer(void Function(HttpRequest request) answer) async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       server.listen(answer);
-      return Uri.parse('http://127.0.0.1:${server.port}');
+      return Uri.parse('https://127.0.0.1:${server.port}');
     }
 
     Future<Uri> saying(Object? json) => server((request) {
@@ -220,21 +236,123 @@ void main() {
       request.response.close();
     });
 
+    test('asking finds a device of this circle: who it is, at the address '
+        'that answered', () async {
+      final base = await receiver();
+      final found = await askWho(client, base, tag: tag);
+      expect(found!.peer, const Peer(id: macId, name: 'MacBook Pro'));
+      expect(found.address, base);
+      expect(found.outdated, isFalse);
+    });
+
     test(
-      'a device with the same code: who it is, at the address that '
-      'answered',
-      skip: _plainClient,
+      'it does not find another circle, nor a plain HTTP listener',
       () async {
-        final base = await receiver();
-        final found = await askWho(client, base, tag: tag);
-        expect(found!.peer, const Peer(id: macId, name: 'MacBook Pro'));
-        expect(found.address, base);
+        // Another circle's receiver: its certificate does not hold our key.
+        final other = await receiver(circle: otherIdentity, itsTag: tag);
+        expect(await askWho(client, other, tag: tag), isNull);
+        // A listener of the version 1 kind: no TLS at all.
+        final plain = await plainServer((request) {
+          request.response
+            ..write(
+              jsonEncode({
+                'v': '2',
+                'circle': tag,
+                'who': {'id': macId, 'name': 'MacBook Pro'},
+              }),
+            )
+            ..close();
+        });
+        expect(await askWho(client, plain, tag: tag), isNull);
       },
     );
 
     test(
-      'a device with another code is somebody else\'s',
-      skip: _plainClient,
+      'a 1.x answer, with the code\'s tag and no version, is nobody\'s',
+      () async {
+        final base = await saying({
+          'code': tag,
+          'who': {'id': macId, 'name': 'MacBook Pro'},
+        });
+        expect(await askWho(client, base, tag: tag), isNull);
+      },
+    );
+
+    test(
+      'askJoining finds a device that is adding, whatever its circle',
+      () async {
+        final any = anyCertificateClient();
+        addTearDown(() => any.close(force: true));
+        final mine = await receiver(joining: true);
+        final theirs = await receiver(
+          id: phoneId,
+          circle: otherIdentity,
+          itsTag: 'ffffffffffffffff',
+          joining: true,
+        );
+        expect(
+          (await askJoining(any, mine))!.peer,
+          const Peer(id: macId, name: 'MacBook Pro'),
+        );
+        expect(
+          (await askJoining(any, theirs))!.peer,
+          const Peer(id: phoneId, name: 'MacBook Pro'),
+        );
+      },
+    );
+
+    test('askJoining does not find a device whose Add a device is closed, '
+        'nor what is no device', () async {
+      final any = anyCertificateClient();
+      addTearDown(() => any.close(force: true));
+      expect(await askJoining(any, await receiver()), isNull);
+      for (final json in [
+        {
+          'v': '2',
+          'join': 'yes',
+          'who': {'id': macId, 'name': 'MacBook Pro'},
+        },
+        {
+          'join': true,
+          'who': {'id': macId, 'name': 'MacBook Pro'},
+        },
+        {'v': '2', 'join': true},
+        'hello',
+      ]) {
+        expect(
+          await askJoining(any, await saying(json)),
+          isNull,
+          reason: '$json',
+        );
+      }
+    });
+
+    test('askJoining reads at most 4 KB, and a stranger\'s big or broken '
+        'answer is nobody, not an exception', () async {
+      final any = anyCertificateClient();
+      addTearDown(() => any.close(force: true));
+      final big = await server((request) {
+        request.response.write(
+          jsonEncode({
+            'v': '2',
+            'join': true,
+            'who': {'id': macId, 'name': 'MacBook Pro'},
+            'more': 'x' * 100000,
+          }),
+        );
+        request.response.close();
+      });
+      expect(await askJoining(any, big), isNull);
+      final broken = await server((request) {
+        request.response
+          ..add([0xff, 0xfe, 0xfd])
+          ..close();
+      });
+      expect(await askJoining(any, broken), isNull);
+    });
+
+    test(
+      'a device that says another circle\'s tag is somebody else\'s',
       () async {
         final base = await receiver(itsTag: 'ffffffffffffffff');
         expect(await askWho(client, base, tag: tag), isNull);
@@ -243,7 +361,7 @@ void main() {
 
     test('nothing listens there', () async {
       final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final base = Uri.parse('http://127.0.0.1:${socket.port}');
+      final base = Uri.parse('https://127.0.0.1:${socket.port}');
       await socket.close();
       expect(await askWho(client, base, tag: tag), isNull);
     });
@@ -275,23 +393,26 @@ void main() {
       for (final json in [
         'hello',
         ['a'],
-        {'code': tag},
-        {'who': 'me', 'code': tag},
+        {'v': '2', 'circle': tag},
+        {'who': 'me', 'v': '2', 'circle': tag},
         {
           'who': {'id': macId},
-          'code': tag,
+          'v': '2',
+          'circle': tag,
         },
         {
+          'v': '2',
           'who': {'id': macId, 'name': 'MacBook Pro'},
         },
         {
           'who': {'id': macId, 'name': 'MacBook Pro'},
-          'code': 7,
+          'circle': 7,
         },
         // Not an id a device gives itself.
         {
           'who': {'id': 'mac1', 'name': 'MacBook Pro'},
-          'code': tag,
+          'v': '2',
+          'circle': tag,
         },
       ]) {
         expect(
@@ -317,7 +438,8 @@ void main() {
           request.response.write(
             jsonEncode({
               'who': {'id': macId, 'name': 'MacBook Pro'},
-              'code': tag,
+              'v': '2',
+              'circle': tag,
               'more': 'x' * 100000,
             }),
           );
@@ -355,7 +477,7 @@ void main() {
   });
 
   group('DirectSearch', () {
-    Uri at(String address) => Uri.parse('http://$address:8765');
+    Uri at(String address) => Uri.parse('https://$address:8765');
 
     /// A search over [addresses] in which [answers] says who is where.
     DirectSearch search({
@@ -373,6 +495,7 @@ void main() {
       var running = 0;
       return DirectSearch(
         tag: tagNow ?? () => tag,
+        identity: () => testIdentity,
         where: () async => [for (final a in addresses) ip(a)],
         ask: (client, base, {required tag}) async {
           asked?.add(base);
@@ -412,6 +535,7 @@ void main() {
       final tags = <String>[];
       final direct = DirectSearch(
         tag: () => now,
+        identity: () => testIdentity,
         where: () async => [ip('192.168.1.1')],
         ask: (client, base, {required tag}) async {
           tags.add(tag);
@@ -422,6 +546,74 @@ void main() {
       now = 'ffffffffffffffff';
       await direct.all().toList();
       expect(tags, ['a1b2c3d4e5f60718', 'ffffffffffffffff']);
+    });
+
+    test('without a key nothing is asked and the search ends', () async {
+      final asked = <Uri>[];
+      final direct = DirectSearch(
+        tag: () => null,
+        identity: () => null,
+        where: () async => [ip('192.168.1.1')],
+        ask: (client, base, {required tag}) async {
+          asked.add(base);
+          return mac;
+        },
+      );
+      expect(await direct.all().toList(), isEmpty);
+      expect(await direct.forSend().toList(), isEmpty);
+      expect(asked, isEmpty);
+    });
+
+    test('keeps one checked client for one identity, and a new one, with '
+        'the old closed, when the identity is another', () async {
+      var circle = testIdentity;
+      final clients = <HttpClient>[];
+      final direct = DirectSearch(
+        tag: () => tag,
+        identity: () => circle,
+        where: () async => [ip('192.168.1.1')],
+        ask: (client, base, {required tag}) async {
+          clients.add(client);
+          return null;
+        },
+      );
+      await direct.all().toList();
+      await direct.all().toList();
+      expect(clients[1], same(clients[0]));
+      circle = otherIdentity;
+      await direct.all().toList();
+      expect(clients[2], isNot(same(clients[0])));
+      expect(
+        () => clients[0].getUrl(Uri.parse('https://127.0.0.1:1/who')),
+        throwsA(isA<StateError>()),
+        reason: 'the old client is closed',
+      );
+    });
+
+    test('joining() asks every address with a client that takes any '
+        'certificate, and finds who is adding', () async {
+      final adding = await Receiver.start(
+        security: otherIdentity.serverContext(),
+        folder: () => Directory.systemTemp,
+        token: () => 't0k',
+        me: () => const Peer(id: macId, name: 'MacBook Pro'),
+        tag: () => 'ffffffffffffffff',
+        joining: () => true,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(adding.close);
+      final direct = DirectSearch(
+        tag: () => null,
+        identity: () => testIdentity,
+        where: () async => [InternetAddress.loopbackIPv4],
+        port: adding.port,
+      );
+      final found = await direct.joining().toList();
+      expect(found.single.peer, const Peer(id: macId, name: 'MacBook Pro'));
+      expect(found.single.address.scheme, 'https');
     });
 
     test('never asks more addresses at the same time than it may: a device '
@@ -458,6 +650,7 @@ void main() {
       () async {
         final direct = DirectSearch(
           tag: () => tag,
+          identity: () => testIdentity,
           where: () async => [ip('192.168.1.1'), ip('192.168.1.2')],
           ask: (client, base, {required tag}) async {
             if (base.host == '192.168.1.1') throw const SocketException('no');
@@ -473,6 +666,7 @@ void main() {
       () async {
         final direct = DirectSearch(
           tag: () => tag,
+          identity: () => testIdentity,
           where: () async => throw const SocketException('no'),
           ask: (client, base, {required tag}) async => mac,
         );
@@ -580,41 +774,39 @@ void main() {
       });
     });
 
-    test(
-      'for real: a receiver is found by asking where it listens',
-      skip: _plainClient,
-      () async {
-        final tmp = Directory.systemTemp.createTempSync('direct_search_real');
-        addTearDown(() => tmp.deleteSync(recursive: true));
-        final receiver = await Receiver.start(
-          security: _testIdentity.serverContext(),
-          folder: () => Directory('${tmp.path}/in'),
-          token: () => 't0k',
-          me: () => const Peer(id: macId, name: 'MacBook Pro'),
-          tag: () => tag,
-          decide: (_) => true,
-          port: 0,
-          address: InternetAddress.loopbackIPv4,
-          log: (_) {},
-        );
-        addTearDown(receiver.close);
-        final found = await DirectSearch(
-          tag: () => tag,
-          where: () async => [InternetAddress.loopbackIPv4],
-          port: receiver.port,
-        ).all().toList();
-        expect(found, hasLength(1));
-        expect(found.single.peer, const Peer(id: macId, name: 'MacBook Pro'));
-        expect(
-          found.single.address,
-          Uri.parse('http://127.0.0.1:${receiver.port}'),
-        );
-      },
-    );
+    test('for real: a receiver is found by asking where it listens', () async {
+      final tmp = Directory.systemTemp.createTempSync('direct_search_real');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final receiver = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => 't0k',
+        me: () => const Peer(id: macId, name: 'MacBook Pro'),
+        tag: () => tag,
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      final found = await DirectSearch(
+        tag: () => tag,
+        identity: () => testIdentity,
+        where: () async => [InternetAddress.loopbackIPv4],
+        port: receiver.port,
+      ).all().toList();
+      expect(found, hasLength(1));
+      expect(found.single.peer, const Peer(id: macId, name: 'MacBook Pro'));
+      expect(
+        found.single.address,
+        Uri.parse('https://127.0.0.1:${receiver.port}'),
+      );
+    });
 
     group('Search: announced and asked as the app uses them', () {
       DirectSearch asking(Map<String, FoundDevice> answers) => DirectSearch(
         tag: () => tag,
+        identity: () => testIdentity,
         where: () async => [for (final a in answers.keys) ip(a)],
         ask: (client, base, {required tag}) async => answers[base.host],
         sendAfter: Duration.zero,
@@ -626,7 +818,9 @@ void main() {
           final tags = <String>[];
           final search = Search(
             tag: () => tag,
-            announced: ({required tag}) {
+            oldTag: () => null,
+            identity: () => testIdentity,
+            announced: ({required tag, oldTag}) {
               tags.add(tag);
               return Stream.fromIterable([phone]);
             },
@@ -647,7 +841,9 @@ void main() {
         () async {
           final search = Search(
             tag: () => tag,
-            announced: ({required tag}) => Stream.fromIterable([phone]),
+            oldTag: () => null,
+            identity: () => testIdentity,
+            announced: ({required tag, oldTag}) => Stream.fromIterable([phone]),
             direct: asking({}),
           );
           expect(await search.find(phoneId), phone.address);
@@ -657,10 +853,81 @@ void main() {
       test('a send finds a device that only answers when asked', () async {
         final search = Search(
           tag: () => tag,
-          announced: ({required tag}) => const Stream.empty(),
+          oldTag: () => null,
+          identity: () => testIdentity,
+          announced: ({required tag, oldTag}) => const Stream.empty(),
           direct: asking({'192.168.1.2': mac}),
         );
         expect(await search.find(macId), mac.address);
+      });
+
+      test('the old code\'s tag goes to the announced search, and an '
+          'outdated device is listed but never found for a send', () async {
+        final old = FoundDevice(
+          peer: const Peer(id: phoneId, name: 'Pixel 8'),
+          address: at('192.168.1.7'),
+          outdated: true,
+        );
+        String? asked;
+        final search = Search(
+          tag: () => tag,
+          oldTag: () => 'cccccccccccccccc',
+          identity: () => testIdentity,
+          announced: ({required tag, oldTag}) {
+            asked = oldTag;
+            return Stream.fromIterable([old]);
+          },
+          direct: asking({}),
+          findFor: const Duration(milliseconds: 100),
+        );
+        final listed = await collect(
+          search.all(),
+          self: 'me',
+          timeout: const Duration(milliseconds: 200),
+        );
+        expect(listed.single.outdated, isTrue);
+        expect(asked, 'cccccccccccccccc');
+        expect(await search.find(phoneId), isNull);
+      });
+
+      test('without a key the list ends at once and a send finds '
+          'nothing', () async {
+        var announcing = false;
+        final search = Search(
+          tag: () => null,
+          oldTag: () => 'cccccccccccccccc',
+          identity: () => null,
+          announced: ({required tag, oldTag}) {
+            announcing = true;
+            return Stream.fromIterable([phone]);
+          },
+          direct: asking({'192.168.1.2': mac}),
+        );
+        expect(await search.all().toList(), isEmpty);
+        expect(await search.find(macId), isNull);
+        expect(announcing, isFalse);
+      });
+
+      test('joining() brings up what announces Add a device and what '
+          'answers that it is open', () async {
+        final search = Search(
+          tag: () => null,
+          oldTag: () => null,
+          identity: () => null,
+          announcedJoining: () => Stream.fromIterable([phone]),
+          direct: DirectSearch(
+            tag: () => null,
+            identity: () => null,
+            where: () async => [ip('192.168.1.2')],
+            askJoin: (client, base) async => mac,
+          ),
+        );
+        final found = await collect(
+          search.joining(),
+          self: 'me',
+          timeout: const Duration(milliseconds: 200),
+        );
+        expect(found.map((d) => d.peer.name), ['MacBook Pro', 'Pixel 8']);
       });
 
       test(
@@ -668,7 +935,9 @@ void main() {
         () async {
           final search = Search(
             tag: () => tag,
-            announced: ({required tag}) => Stream.fromIterable([phone]),
+            oldTag: () => null,
+            identity: () => testIdentity,
+            announced: ({required tag, oldTag}) => Stream.fromIterable([phone]),
             direct: asking({'192.168.1.2': mac}),
             findFor: const Duration(milliseconds: 100),
           );

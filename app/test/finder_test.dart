@@ -7,7 +7,7 @@ import 'package:screensync_protocol/protocol.dart';
 FoundDevice device(String id, String name, [String host = '192.168.1.23']) =>
     FoundDevice(
       peer: Peer(id: id, name: name),
-      address: Uri.parse('http://$host:8765'),
+      address: Uri.parse('https://$host:8765'),
     );
 
 void main() {
@@ -15,18 +15,18 @@ void main() {
     test('prefers IPv4', () {
       expect(
         macUri(['fe80::1', '192.168.1.23'], 8765),
-        Uri.parse('http://192.168.1.23:8765'),
+        Uri.parse('https://192.168.1.23:8765'),
       );
     });
 
     test('IPv6 only', () {
-      expect(macUri(['fd00::5'], 8765).toString(), 'http://[fd00::5]:8765');
+      expect(macUri(['fd00::5'], 8765).toString(), 'https://[fd00::5]:8765');
     });
 
     test('skips garbage', () {
       expect(
         macUri(['', 'nonsense', '10.0.0.7'], 8765),
-        Uri.parse('http://10.0.0.7:8765'),
+        Uri.parse('https://10.0.0.7:8765'),
       );
     });
 
@@ -34,14 +34,14 @@ void main() {
       expect(macUri(['fe80::1'], 8765), isNull);
       expect(
         macUri(['fe80::1', 'fd00::5'], 8765).toString(),
-        'http://[fd00::5]:8765',
+        'https://[fd00::5]:8765',
       );
     });
 
     test('skips this machine\'s own loopback addresses', () {
       expect(
         macUri(['::1', 'fe80::1%lo0', '127.0.0.1', '192.168.0.12'], 8765),
-        Uri.parse('http://192.168.0.12:8765'),
+        Uri.parse('https://192.168.0.12:8765'),
       );
       expect(macUri(['::1', '127.0.0.1'], 8765), isNull);
     });
@@ -63,7 +63,7 @@ void main() {
         found.peer,
         const Peer(id: 'fedcba9876543210', name: "Jordan's Phone ü"),
       );
-      expect(found.address, Uri.parse('http://192.168.0.20:8765'));
+      expect(found.address, Uri.parse('https://192.168.0.20:8765'));
     });
 
     test('without the attribute the id stands in for the name', () {
@@ -104,9 +104,101 @@ void main() {
         port: 8765,
         tag: 'aaaa',
       );
-      expect(found({'name': 'Mac', 'code': 'aaaa'})?.peer.name, 'Mac');
-      expect(found({'name': 'Mac', 'code': 'bbbb'}), isNull);
+      expect(
+        found({'name': 'Mac', 'v': '2', 'circle': 'aaaa'})?.peer.name,
+        'Mac',
+      );
+      expect(found({'name': 'Mac', 'v': '2', 'circle': 'bbbb'}), isNull);
       expect(found({'name': 'Mac'}), isNull);
+    });
+
+    group('with a tag and the old code\'s tag', () {
+      FoundDevice? found(Map<String, String> attributes, {String? oldTag}) =>
+          foundFrom(
+            name: 'fedcba9876543210',
+            attributes: attributes,
+            hostAddresses: ['10.0.0.7'],
+            port: 8765,
+            tag: 'aaaa',
+            oldTag: oldTag,
+          );
+
+      test('a v 2 device of this circle is found, over https', () {
+        final device = found({'name': 'Mac', 'v': '2', 'circle': 'aaaa'})!;
+        expect(device.outdated, isFalse);
+        expect(device.address, Uri.parse('https://10.0.0.7:8765'));
+      });
+
+      test('another circle is not', () {
+        expect(
+          found({'name': 'Mac', 'v': '2', 'circle': 'bbbb'}, oldTag: 'cccc'),
+          isNull,
+        );
+      });
+
+      test('a 1.x device with the old code\'s tag is found as outdated', () {
+        final device = found({'name': 'Mac', 'code': 'cccc'}, oldTag: 'cccc')!;
+        expect(device.outdated, isTrue);
+        expect(device.peer.name, 'Mac');
+      });
+
+      test('a 1.x device with another code is not', () {
+        expect(found({'name': 'Mac', 'code': 'dddd'}, oldTag: 'cccc'), isNull);
+      });
+
+      test('a device without the old tag rule (oldTag null) never shows as '
+          'outdated', () {
+        expect(found({'name': 'Mac', 'code': 'cccc'}), isNull);
+        expect(found({'name': 'Mac'}), isNull);
+      });
+
+      test('a version 2 device never counts by a code', () {
+        expect(
+          found({'name': 'Mac', 'v': '2', 'code': 'cccc'}, oldTag: 'cccc'),
+          isNull,
+        );
+      });
+    });
+
+    group('joiningFrom', () {
+      FoundDevice? joining(Map<String, String> attributes) => joiningFrom(
+        name: 'fedcba9876543210',
+        attributes: attributes,
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+      );
+
+      test('takes any circle with join 1, and nothing without it', () {
+        expect(
+          joining({'name': 'Mac', 'v': '2', 'circle': 'x', 'join': '1'})!
+              .peer
+              .name,
+          'Mac',
+        );
+        expect(
+          joining({'name': 'Mac', 'v': '2', 'circle': 'y', 'join': '1'}),
+          isNotNull,
+        );
+        expect(joining({'name': 'Mac', 'v': '2', 'circle': 'x'}), isNull);
+        expect(
+          joining({'name': 'Mac', 'v': '2', 'circle': 'x', 'join': '0'}),
+          isNull,
+        );
+        // A 1.x device has no such thing.
+        expect(joining({'name': 'Mac', 'join': '1'}), isNull);
+      });
+
+      test('not a service that is no device', () {
+        expect(
+          joiningFrom(
+            name: 'Printer',
+            attributes: {'v': '2', 'join': '1'},
+            hostAddresses: ['10.0.0.7'],
+            port: 8765,
+          ),
+          isNull,
+        );
+      });
     });
 
     test('no usable address → null', () {
@@ -153,7 +245,7 @@ void main() {
         ('p1', 'Phone renamed'),
         ('p2', 'tablet'),
       ]);
-      expect(list[1].address, Uri.parse('http://192.168.1.6:8765'));
+      expect(list[1].address, Uri.parse('https://192.168.1.6:8765'));
     });
 
     test('ends after the timeout with what it has, and stops '
@@ -201,7 +293,7 @@ void main() {
         'p1',
         timeout: const Duration(seconds: 5),
       );
-      expect(address, Uri.parse('http://192.168.1.5:8765'));
+      expect(address, Uri.parse('https://192.168.1.5:8765'));
       expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
     });
 

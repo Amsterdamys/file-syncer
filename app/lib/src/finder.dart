@@ -6,15 +6,24 @@ import 'package:screensync_protocol/protocol.dart';
 
 /// A device found on the Wi-Fi: who it is and where it answers.
 class FoundDevice {
-  const FoundDevice({required this.peer, required this.address});
+  const FoundDevice({
+    required this.peer,
+    required this.address,
+    this.outdated = false,
+  });
 
   final Peer peer;
 
-  /// `http://host:port`.
+  /// `https://host:port`.
   final Uri address;
+
+  /// A device of this user's with version 1, which still has the old code:
+  /// it is shown, so that the user knows to update it, and is never sent
+  /// to.
+  final bool outdated;
 }
 
-/// `http://<address>:<port>` for the first usable IPv4 address in
+/// `https://<address>:<port>` for the first usable IPv4 address in
 /// [hostAddresses], else the first usable IPv6 one, else `null`. Skipped:
 /// entries that don't parse, link-local addresses (`fe80::…`), which can't
 /// be reached without naming the network interface, and loopback addresses,
@@ -28,39 +37,104 @@ Uri? macUri(List<String> hostAddresses, int port) {
       parsed.where((a) => a.type == InternetAddressType.IPv4).firstOrNull ??
       parsed.where((a) => a.type == InternetAddressType.IPv6).firstOrNull;
   if (pick == null) return null;
-  return Uri(scheme: 'http', host: pick.address, port: port);
+  return Uri(scheme: 'https', host: pick.address, port: port);
 }
 
 /// The device behind one resolved Bonjour service: its id is the service's
 /// instance [name], its display name the decoded `name` attribute (the id
 /// when that is missing). `null` when the instance name isn't a device id,
-/// or without a usable address. With a [tag], also `null` for a device
-/// that doesn't announce that tag: it has another code.
+/// or without a usable address.
+///
+/// With a [tag] or an [oldTag] asked for, `null` also for a device that is
+/// neither of this circle (version 2 announcing [tag]) nor, when [oldTag]
+/// is given, an [FoundDevice.outdated] one (a version 1 device announcing
+/// [oldTag], the tag of the old code). Without either, every device passes.
 FoundDevice? foundFrom({
   required String name,
   required Map<String, String> attributes,
   required List<String> hostAddresses,
   required int port,
   String? tag,
+  String? oldTag,
 }) {
   if (!isDeviceId(name)) return null;
-  if (tag != null && attributes[kCodeKey] != tag) return null;
+  var outdated = false;
+  if (tag != null || oldTag != null) {
+    final version2 = attributes[kVersionKey] == kVersion;
+    if (version2 && tag != null && attributes[kCircleKey] == tag) {
+      // One of this circle.
+    } else if (!version2 && oldTag != null && attributes[kCodeKey] == oldTag) {
+      outdated = true;
+    } else {
+      return null;
+    }
+  }
+  return _found(name, attributes, hostAddresses, port, outdated: outdated);
+}
+
+/// The device behind one resolved service that has Add a device open
+/// (`join` 1, version 2), whatever its circle: for the new device, which
+/// has no circle yet. `null` for any other service.
+FoundDevice? joiningFrom({
+  required String name,
+  required Map<String, String> attributes,
+  required List<String> hostAddresses,
+  required int port,
+}) {
+  if (!isDeviceId(name)) return null;
+  if (attributes[kVersionKey] != kVersion || attributes[kJoinKey] != '1') {
+    return null;
+  }
+  return _found(name, attributes, hostAddresses, port);
+}
+
+FoundDevice? _found(
+  String name,
+  Map<String, String> attributes,
+  List<String> hostAddresses,
+  int port, {
+  bool outdated = false,
+}) {
   final address = macUri(hostAddresses, port);
   if (address == null) return null;
   return FoundDevice(
     peer: Peer(id: name, name: decodeName(attributes[kNameKey]) ?? name),
     address: address,
+    outdated: outdated,
   );
 }
 
 /// Every device announcing itself on the Wi-Fi with [tag], which is to say
-/// with this device's code, one event each time one is resolved (a device
-/// may come up more than once). The search runs until the listener cancels.
-/// Never throws: a search that can't run just ends.
+/// in this device's circle, and, when [oldTag] is given, the version 1
+/// devices with the old code (as outdated), one event each time one is
+/// resolved (a device may come up more than once). The search runs until
+/// the listener cancels. Never throws: a search that can't run just ends.
 ///
 /// The second seam between "reaching a device" and everything else; the
 /// first is `Announcer`.
-Stream<FoundDevice> browse({required String tag}) {
+Stream<FoundDevice> browse({required String tag, String? oldTag}) => _browse(
+  (service) => foundFrom(
+    name: service.name,
+    attributes: service.attributes,
+    hostAddresses: service.hostAddresses,
+    port: service.port,
+    tag: tag,
+    oldTag: oldTag,
+  ),
+);
+
+/// Every device announcing that Add a device is open on it, whatever its
+/// circle (see [joiningFrom]). Otherwise as [browse].
+Stream<FoundDevice> browseJoining() => _browse(
+  (service) => joiningFrom(
+    name: service.name,
+    attributes: service.attributes,
+    hostAddresses: service.hostAddresses,
+    port: service.port,
+  ),
+);
+
+Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) {
   late final StreamController<FoundDevice> out;
   BonsoirDiscovery? discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? events;
@@ -86,14 +160,7 @@ Stream<FoundDevice> browse({required String tag}) {
           case BonsoirDiscoveryServiceFoundEvent():
             event.service.resolve(d.serviceResolver);
           case BonsoirDiscoveryServiceResolvedEvent():
-            final service = event.service;
-            final found = foundFrom(
-              name: service.name,
-              attributes: service.attributes,
-              hostAddresses: service.hostAddresses,
-              port: service.port,
-              tag: tag,
-            );
+            final found = pick(event.service);
             if (found != null && !out.isClosed) out.add(found);
           default:
             break;
