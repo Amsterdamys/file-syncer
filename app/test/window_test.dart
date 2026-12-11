@@ -891,6 +891,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DeskSettings), findsOneWidget);
     });
+
+    testWidgets('with the composer in front the menu\'s Settings… does '
+        'nothing: the field keeps the keyboard and its text, and one Escape '
+        'closes the composer', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      await tester.tap(find.text('Send text'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Buy milk');
+      await tester.pump();
+      final field = tester
+          .widget<EditableText>(find.byType(EditableText).last)
+          .focusNode;
+      expect(field.hasPrimaryFocus, isTrue);
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings, skipOffstage: false), findsNothing);
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsNothing);
+      expect(send.sentText, isNull, reason: 'Escape sends nothing');
+      // With the window in front again, Settings… opens Settings.
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsOneWidget);
+    });
+
+    testWidgets('with the send page in front the menu\'s Settings… does '
+        'nothing, and the page keeps the keyboard', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      send.set(running: true);
+      send.activeView = going('Pixel 8');
+      send.show(going('Pixel 8'));
+      await tester.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus!;
+      expect(
+        focused.context!.findAncestorWidgetOfExactType<SendPage>(),
+        isNotNull,
+        reason: 'the page has the keyboard',
+      );
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings, skipOffstage: false), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(focused));
+      // Once the page has gone, Settings… opens Settings.
+      send.show(null);
+      await tester.pumpAndSettle();
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsOneWidget);
+    });
   });
 
   group('coming back to the window', () {
@@ -1062,8 +1116,9 @@ void main() {
       expect(find.byType(SendPage), findsNothing);
     });
 
-    testWidgets('resizing from 810 to 600 and back during a send keeps the '
-        'send and the ticks', (tester) async {
+    testWidgets('resizing from 810 to 599, 420 and back during a send keeps '
+        'the send, its page and the ticks, and Stop can be hit at each '
+        'width', (tester) async {
       const pc = SavedDevice(id: 'pc2', name: 'PC');
       app.current = app.current.copyWith(targets: [phone, pc]);
       send.rows = [
@@ -1076,23 +1131,49 @@ void main() {
         ),
       ];
       await pump(tester);
+      // A send to both ticked devices.
+      final both = SendView(
+        targets: const ['Pixel 8', 'PC'],
+        files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+        phase: SendPhase.underWay,
+        devices: [
+          for (final name in ['Pixel 8', 'PC'])
+            DeviceView(
+              name: name,
+              stage: DeviceStage.underWay,
+              step: SendStage.sending,
+            ),
+        ],
+        id: 'one',
+      );
       send.set(running: true);
-      send.activeView = going('Pixel 8');
-      send.show(going('Pixel 8'));
+      send.activeView = both;
+      send.show(both);
       await tester.pumpAndSettle();
-      // One page of the send, whether on the screen or under another.
+      // One page of the send, whether on the screen or under another, and
+      // always the same: what it shows, and which device, stay.
       final page = find.byType(SendPage, skipOffstage: false);
-      expect(page, findsOneWidget);
-      for (final width in [600.0, 810.0]) {
+      final state = tester.state(page);
+      // Across the window's compact layout (under 680) and the page's own
+      // two panes (from 600).
+      for (final width in [810.0, 599.0, 420.0, 810.0]) {
         tester.view.physicalSize = Size(width, usual.height);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$width');
-        expect(page, findsOneWidget, reason: '$width');
-        expect(find.text('Pixel 8').hitTestable(), findsWidgets);
+        expect(page, findsOneWidget, reason: '$width: one page');
+        expect(tester.state(page), same(state), reason: '$width: the page');
+        expect(
+          find
+              .widgetWithText(TextButton, app.strings.stopSending)
+              .hitTestable(),
+          findsOneWidget,
+          reason: '$width: Stop',
+        );
       }
       expect(
-        send.calls.where((c) => c.startsWith('toggle') || c == 'selectAll'),
+        send.calls,
         isEmpty,
+        reason: 'nothing was stopped, hidden, ticked or chosen',
       );
       expect(app.calls, isEmpty, reason: 'the targets were not set again');
       expect(app.settings.targets, [phone, pc]);
@@ -2172,6 +2253,60 @@ void main() {
         holds('general, reached');
       });
     }
+  }
+
+  // Review Focus 3 on Windows: home with eight devices at the smallest
+  // window, with the system's text twice as large. Its sections are in the
+  // matrix above. Send file and Send text may end in "…" there, as on a
+  // Mac: their words have two lines.
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('on Windows home with eight devices holds at 420 × 540 in '
+        '"$code" at text ×2: Settings, Select all, Send file and Send text '
+        'lie wholly in the window and can be hit', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final pcApp = FakeApp(windows: true);
+      pcApp.current = pcApp.current.copyWith(language: code, name: 'W' * 30);
+      final pcSend = FakeSend(pcApp);
+      pcSend.rows = [
+        for (var i = 0; i < 8; i++)
+          DeviceChoice(
+            SavedDevice(id: 'd$i', name: '${'W' * 28} $i'),
+            found: i < 7,
+            chosen: i < 2,
+          ),
+      ];
+      final s = pcApp.strings;
+      sized(tester, smallest);
+      await tester.pumpWidget(
+        LocalizedApp(
+          app: pcApp,
+          phone: false,
+          home: DesktopWindow(
+            app: pcApp,
+            send: pcSend,
+            home: r'C:\Users\me',
+            windows: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final label in [
+        s.settings,
+        s.selectAll,
+        s.sendFiles,
+        s.sendTextButton,
+      ]) {
+        final finder = find.text(label);
+        await _reachable(tester, finder, smallest, label);
+        final rect = tester.getRect(finder.first);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.bottom, lessThanOrEqualTo(smallest.height), reason: label);
+        _notCutToNothing(tester, finder, label);
+      }
+      expect(tester.takeException(), isNull);
+    });
   }
 
   group('a new device', () {

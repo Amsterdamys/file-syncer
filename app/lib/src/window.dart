@@ -73,8 +73,12 @@ class _DesktopWindowState extends State<DesktopWindow> {
   }
 
   /// Opens Settings at its first section. Before the code is chosen there
-  /// is nothing to open, and an open Settings stays on its section.
+  /// is nothing to open, and an open Settings stays on its section. While a
+  /// page or a box is in front of the window, the menu's Settings… does
+  /// nothing, as the keys do there: the page keeps the keyboard, and what
+  /// it holds (a send, an unsent text).
   void _openSettings() {
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     if (!app.settings.codeChosen || _settings) return;
     setState(() {
       _settings = true;
