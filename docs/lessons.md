@@ -119,9 +119,11 @@ its id, its name and its `code` tag, without a token; an older one says
   bar's three buttons and one empty group, also after
   `AXEnhancedUserInterface` is set on the app, which is how a screen
   reader asks. A click handed to the app alone (`CGEvent.postToPid`,
-  which leaves the pointer where it is) is ignored. What is left is a
-  real click, which takes the owner's pointer and keyboard: not done.
-  A picture of the window works (`screencapture -l`).
+  which leaves the pointer where it is) is ignored. A real click takes
+  the owner's pointer and keyboard: not done. A picture of the window
+  works (`screencapture -l`). **From inside the app it works:** a
+  throwaway build presses its own buttons and draws its own window
+  ("Take pictures for `designs/`", below).
 - **Reading an app through the accessibility interface, start at its
   windows** (`kAXWindowsAttribute`), not at the app: the app's first
   child is the menu bar, and the Apple menu in it lists the user's
@@ -1392,9 +1394,55 @@ test.
 
 Phone: the emulator, with sample names and the sample code. Mac: a copy
 with a temporary home (above), the light-mode arguments, the window brought
-forward, then `screencapture -l <window id>`. Never the owner's own names,
-folder or code. What `designs/screenshots/` needed on 2026-12-11 (its
-page lists every picture and how it was taken):
+forward, then `screencapture -l <window id>`; or, for anything that needs
+a click, a throwaway build that presses and draws itself (below). Never
+the owner's own names, folder or code. What `designs/screenshots/` needed
+on 2026-12-11 (its page lists every picture and how it was taken):
+
+- **What needs a click in the Mac window: press and draw it from
+  inside.** A throwaway `main` (outside the repository) starts the app
+  as `_macMain` in `desktop_main.dart` does, with three changes:
+  - a `ChannelShell` whose `chooseFiles` hands over sample files;
+  - `port:` other than 8765, so the owner's app keeps running;
+  - no `pkill` of the announcements.
+
+  It also opens a command port on 127.0.0.1 that:
+  - finds a text on screen (every `RichText` element, with
+    `localToGlobal`);
+  - presses it (`GestureBinding.instance.handlePointerEvent`, a touch
+    down and up at its centre);
+  - types (`EditableTextState.userUpdateTextEditingValue`);
+  - draws the window (a `RepaintBoundary` around the app, `toImage` at
+    the view's pixel ratio).
+
+  Build it with `flutter build macos --profile -t <that file>`, with the
+  test version's three build arguments. A profile build leaves the
+  release in `app/build` alone and draws as a release does. Started
+  with `--background`, the copy never comes forward: frames are drawn on
+  request (`SchedulerBinding.instance.scheduleForcedFrame`), so its
+  window can stay hidden while the owner works on the Mac.
+- **Two traps of the forced frames.** `endOfFrame` never completes while
+  the window is hidden unless a frame is forced, and a command waiting
+  for it blocks every later one: answer each command on its own and give
+  every wait a time limit. A spinner never stops moving: draw a search's
+  state at once, without waiting for the window to be still, but half a
+  second after the box opens, or the window behind is still darkening.
+- **The title bar is the Mac's, not the app's:** put the top 64 pixels
+  of one real picture of the same window on each drawing, and that
+  picture's transparency for the rounded corners (`magick \( bar.png
+  drawn.png -append \) mask.png -alpha off -compose CopyOpacity
+  -composite`). Its colours match the drawing to within one step once
+  the real picture is converted to sRGB. In dark, leave the bar off.
+- **A build that believes it is older**
+  (`--dart-define=FS_VERSION=1.4.0 --dart-define=FS_BUILD=5`) is offered
+  the published version by GitHub, signature and all: the update
+  question without a pretend server or key. Its `openPage` was made to
+  do nothing, so no browser opens.
+- **Stopping a copy with `pkill` leaves its announcement running:** the
+  app ends its `dns-sd` child only when it quits normally. Afterwards
+  list the sample id's announcements, printing only the process number,
+  id and port (`pgrep -fl 'dns-sd -R c0ffee' | awk '{print $1, $4,
+  $7}'`), and stop exactly those.
 
 - **A tidy status bar:** Android's demo mode, `adb shell settings put
   global sysui_demo_allowed 1`, then `adb shell am broadcast -a

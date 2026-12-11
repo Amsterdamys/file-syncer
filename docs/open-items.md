@@ -118,10 +118,24 @@ Pro: Sent 2 of 3. The connection was lost." A device that was off was
 waited for ("Waiting · about 10 min left"; on the main screen "Sent to
 iPad and MacBook Pro. Waiting for Windows laptop. Open File Syncer
 there." with **Cancel**) and got the file when it was started. A text
-to the three: "Text sent to iPad, MacBook Pro and Windows laptop." **The
-Mac window** (a second copy with a temporary home) showed three chosen
-devices on its card from its settings file; its list and popups were
-painted, not seen in a real window.
+to the three: "Text sent to iPad, MacBook Pro and Windows laptop."
+
+**Seen in the Mac window on 2026-12-11,** while taking the pictures in
+`designs/screenshots/desktop/` (a throwaway copy of the same test
+version, pressed from inside it by a script, not by a real click; the
+Mac's own file chooser was replaced by three sample files; the same
+three played devices): the list while searching, with nothing found,
+with the three found and ticked one by one or with **Select all**, and
+with a chosen device that is off as "not found"; the files before they
+go; a send to one device and to three, with the same states as on the
+phone (a bar, "Waits its turn", a connection lost in the middle,
+"Waiting for an answer…", the end with a device that missed some, a
+device that was off waited for and given the files when it came back,
+and then the box opening again with all three "Sent"); the status at the
+window's foot for each; **Send text** to three, before sending; the
+same send in Russian, where the longer lines wrap and nothing is cut;
+the list in dark; and the update question, 1.5.0 offered by GitHub to
+a copy built to believe it was 1.4.0.
 
 **Seen as painted pictures** (`docs/lessons.md`, "Look at a screen
 without a device"), in English, Russian and Serbian, for a phone and
@@ -149,9 +163,10 @@ while a device is waited for, and over with a device that missed it.
 
 - **The Mac and Windows windows and the iPhone and iPad app** with
   several devices: what the owner saw of the windows they did not say
-  (the Mac window's card was seen in a real window on 2026-12-11, its
-  list and popups only painted); the iPhone and iPad app not at all (it
-  shares the phone's screens).
+  (the Mac window's card, list and popups were seen in a copy of the
+  test version on 2026-12-11, pressed by a script from inside it; no
+  real click, no Mac file chooser); the iPhone and iPad app not at all
+  (it shares the phone's screens).
 - **More than two devices in one real send,** a device that declines
   or is busy in a real send, **Stop sending** and **Cancel** in a real
   send to several (all of these only in tests).
@@ -755,7 +770,13 @@ Known and left:
   anyway, such as with the Windows app.
 - **The README's two pictures are the design's,** not captures of the
   built apps; they differ in the small sign before "Send to". Captures of
-  the built apps are in `designs/screenshots/` since 2026-12-11.
+  the built apps are in `designs/screenshots/` since 2026-12-11 (`mobile/`
+  and `desktop/`).
+- **The card names the chosen devices in the list's order at the last
+  Done,** and the list puts a device that is not found last. Ticked
+  while one was off, the card goes on saying "iPad, Windows laptop,
+  Pixel 8" after that device is back (seen 2026-12-11 in the Mac
+  pictures), until the list is confirmed again.
 - On a computer the code is set in the font "Menlo". Windows has none of
   that name and will fall back to its own fixed-width font.
 - A long device name in the Mac's name field is cut at the field's edge
