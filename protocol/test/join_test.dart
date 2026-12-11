@@ -340,10 +340,53 @@ void main() {
       () => host.finish(s.session, guest.confirmFor(s)),
       throwsJoin<JoinNoMatch>(),
     );
-    // The handshake was dropped, and then came a finish for a session that
-    // no longer runs: two failures.
-    expect(host.failures, 2);
+    // The finish itself finds the handshake run out of time: it counts once.
+    expect(host.failures, 1);
     expect(host.added, isNull);
+  });
+
+  test('a handshake that ran out of time counts once, '
+      'also when its finish comes after', () {
+    final guest = guestWith('418205');
+    final s = host.start(guestPeer, guest.share);
+    clock.pass(const Duration(seconds: 21));
+    host.tick();
+    expect(host.failures, 1);
+    expect(
+      () => host.finish(s.session, guest.confirmFor(s)),
+      throwsJoin<JoinNoMatch>(),
+    );
+    expect(host.failures, 1);
+    expect(host.state, JoinHostState.open);
+    expect(join(host, '418205'), key);
+  });
+
+  test('every handshake that ran out of time counts once; '
+      'a session never issued still counts', () {
+    final first = guestWith('418205');
+    final s1 = host.start(guestPeer, first.share);
+    clock.pass(kJoinStepTimeout);
+    host.tick();
+    final second = guestWith('418205');
+    final s2 = host.start(guestPeer, second.share);
+    clock.pass(kJoinStepTimeout);
+    host.tick();
+    expect(host.failures, 2);
+    // The first one's finish comes after the second ran out too.
+    for (final (guest, s) in [(first, s1), (second, s2)]) {
+      expect(
+        () => host.finish(s.session, guest.confirmFor(s)),
+        throwsJoin<JoinNoMatch>(),
+      );
+    }
+    expect(host.failures, 2);
+    expect(host.state, JoinHostState.open);
+    expect(
+      () => host.finish('00112233445566778899aabbccddeeff', Uint8List(32)),
+      throwsJoin<JoinNoMatch>(),
+    );
+    expect(host.failures, 3);
+    expect(host.state, JoinHostState.tooManyTries);
   });
 
   test('a call after five minutes sees the clock without a tick', () {

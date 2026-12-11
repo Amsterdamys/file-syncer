@@ -180,8 +180,10 @@ class JoinFinish {
 /// counts every handshake that does not end with the key handed over: a
 /// wrong proof, a share that cannot be used, a finish for a session that is
 /// not the running one, and a handshake not finished within
-/// [kJoinStepTimeout]. It closes at the [kJoinTries]th, after
-/// [kJoinOpenFor], once the key is handed over, or with [cancel].
+/// [kJoinStepTimeout]. Each counts once: a finish that comes after its
+/// handshake ran out of time is refused without counting again. It closes
+/// at the [kJoinTries]th, after [kJoinOpenFor], once the key is handed
+/// over, or with [cancel].
 ///
 /// The clock is read by [start], [finish] and [tick], never by the getters:
 /// call [tick] every second to settle a dropped handshake and the closing
@@ -240,6 +242,10 @@ class JoinHost {
   Peer? _added;
   _Handshake? _running;
 
+  /// The sessions of the handshakes that ran out of time, each counted when
+  /// it did. At most [kJoinTries]: the host closes at the last.
+  final _ranOut = <String>[];
+
   JoinHostState get state => _state;
 
   /// The device the key was handed to; null until then.
@@ -281,14 +287,15 @@ class JoinHost {
   ///
   /// Throws [JoinClosed] when the host is closed, which does not count. A
   /// session that is not the running one, or a wrong proof, counts and
-  /// throws [JoinNoMatch].
+  /// throws [JoinNoMatch]; the session of a handshake that ran out of time
+  /// throws it without counting again.
   JoinFinish finish(String session, Uint8List confirm) {
     _settle(_now());
     if (_state != JoinHostState.open) throw const JoinClosed();
     final running = _running;
     if (running == null ||
         !sameBytes(session.codeUnits, running.session.codeUnits)) {
-      _fail();
+      if (!_hasRunOut(session)) _fail();
       throw const JoinNoMatch();
     }
     // One finish ends the handshake, right or wrong.
@@ -325,6 +332,7 @@ class JoinHost {
         !now.isBefore(running.deadline) &&
         running.deadline.isBefore(closesAt)) {
       _running = null;
+      _ranOut.add(running.session);
       _fail();
     }
     if (_state == JoinHostState.open && !now.isBefore(closesAt)) {
@@ -332,6 +340,9 @@ class JoinHost {
       _state = JoinHostState.expired;
     }
   }
+
+  bool _hasRunOut(String session) =>
+      _ranOut.any((old) => sameBytes(session.codeUnits, old.codeUnits));
 
   void _fail() {
     _failures++;
