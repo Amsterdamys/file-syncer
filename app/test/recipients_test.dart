@@ -210,8 +210,8 @@ void main() {
       expect(await height(const Size(820, 1180)), 71);
     });
 
-    testWidgets('has the computer\'s heights: 57, 62 from 955 of content, 49 '
-        'under 680', (tester) async {
+    testWidgets('has the computer\'s heights: 57, 62 from 955 of the window, '
+        '49 under 680', (tester) async {
       Future<double> height(Size size, {double? column}) async {
         await pump(
           tester,
@@ -225,14 +225,14 @@ void main() {
       }
 
       send.rows = [row('p1', 'Pixel 8')];
-      // Content is the window less 2 x 28.
+      // The design measures the window's whole width.
       expect(await height(const Size(900, 700)), 57);
-      expect(await height(const Size(1011, 700)), 62);
-      expect(await height(const Size(1010, 700)), 57);
+      expect(await height(const Size(955, 700)), 62);
+      expect(await height(const Size(954, 700)), 57);
       expect(await height(const Size(420, 700)), 49);
       expect(await height(const Size(810, 560)), 57);
-      expect(await height(const Size(736, 700)), 57);
-      expect(await height(const Size(735, 700)), 49);
+      expect(await height(const Size(680, 700)), 57);
+      expect(await height(const Size(679, 700)), 49);
       // The list stands in a column, not as wide as the content.
       expect(await height(const Size(1100, 700), column: 500), 62);
     });
@@ -380,6 +380,29 @@ void main() {
       send.set(devices: const []);
       await tester.pump();
       expect(tester.getSize(card).height, greaterThanOrEqualTo(128));
+    });
+
+    testWidgets('on a computer a ticked row\'s icon box is tinted, with the '
+        'mark in the accent; an unticked one stays soft and muted', (
+      tester,
+    ) async {
+      send.rows = [row('p1', 'Pixel 8', chosen: true), row('p2', 'iPad')];
+      await pump(tester, list(desktop: true), desktop: true);
+      final p = Palette.desktopLight;
+      for (final (id, box, mark) in [
+        ('p1', p.tint, p.accent),
+        ('p2', p.soft, p.muted),
+      ]) {
+        final icon = find.descendant(
+          of: find.byKey(ValueKey(id)),
+          matching: find.byType(BrandMark),
+        );
+        expect(tester.widget<BrandMark>(icon).color, mark, reason: id);
+        final back = tester.widget<Container>(
+          find.ancestor(of: icon, matching: find.byType(Container)).first,
+        );
+        expect((back.decoration! as BoxDecoration).color, box, reason: id);
+      }
     });
 
     testWidgets('a ticked row keeps the soft, muted device icon: only the '
@@ -575,8 +598,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('on a computer are 58 high, 65 from 955 of content, 48 under '
-        '680', (tester) async {
+    testWidgets('on a computer are 58 high, 65 from 955 of the window, 48 '
+        'under 680', (tester) async {
       Future<double> height(Size size, {double? column}) async {
         final actions = SendActions(
           s: en,
@@ -594,14 +617,17 @@ void main() {
       }
 
       expect(await height(const Size(900, 700)), 58);
-      expect(await height(const Size(1011, 700)), 65);
+      expect(await height(const Size(955, 700)), 65);
+      expect(await height(const Size(954, 700)), 58);
+      expect(await height(const Size(680, 700)), 58);
+      expect(await height(const Size(679, 700)), 48);
       expect(await height(const Size(420, 700)), 48);
       expect(await height(const Size(810, 560)), 58);
       expect(await height(const Size(1100, 700), column: 500), 65);
     });
 
-    testWidgets('on a computer lose the arrows when the content is 410 wide '
-        'or less', (tester) async {
+    testWidgets('on a computer lose the arrows when the window is 410 wide '
+        'or less: not at its smallest, 420', (tester) async {
       Iterable<Symbol> arrows(WidgetTester tester) => tester
           .widgetList<SymbolIcon>(find.byType(SymbolIcon))
           .map((icon) => icon.symbol)
@@ -614,11 +640,11 @@ void main() {
       );
       await at(const Size(810, 700));
       expect(arrows(tester), hasLength(2));
-      await at(const Size(467, 700));
-      expect(arrows(tester), hasLength(2));
-      await at(const Size(466, 700));
-      expect(arrows(tester), isEmpty);
       await at(const Size(420, 700));
+      expect(arrows(tester), hasLength(2));
+      await at(const Size(411, 700));
+      expect(arrows(tester), hasLength(2));
+      await at(const Size(410, 700));
       expect(arrows(tester), isEmpty);
     });
 

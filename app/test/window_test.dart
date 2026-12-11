@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -216,18 +217,105 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the content is 28 from the sides and 26 from the bar', (
-      tester,
-    ) async {
+    testWidgets('the content stands as drawn: 24 under the bar and 4% of the '
+        'window from the sides (16 to 42), and in a compact window 16 under '
+        'the bar and 4% (14 to 22)', (tester) async {
       await pump(tester);
-      expect(tester.getTopLeft(find.text('Send to')).dx, 28);
+      expect(tester.getTopLeft(find.text('Send to')).dx, closeTo(32.4, 0.01));
       expect(
-        tester.getTopLeft(find.text('Send to')).dy,
-        greaterThanOrEqualTo(44 + 26),
+        tester.getRect(find.byType(SendActions)).left,
+        closeTo(32.4, 0.01),
       );
-      expect(tester.getRect(find.byType(SendActions)).left, 28);
+      expect(
+        tester.getRect(find.byType(RecipientList)).top,
+        closeTo(44 + 24, 0.01),
+      );
+      await pump(tester, size: const Size(1300, 800));
+      expect(tester.getRect(find.byType(RecipientList)).left, 42);
+      await pump(tester, size: const Size(420, 540));
+      expect(
+        tester.getRect(find.byType(RecipientList)).left,
+        closeTo(16.8, 0.01),
+      );
+      expect(tester.getRect(find.byType(RecipientList)).top, 44 + 16);
+      await pump(tester, size: const Size(300, 540));
+      expect(tester.getRect(find.byType(RecipientList)).left, 14);
     });
 
+    testWidgets('two columns from 680 of the window\'s width, one under', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(680, 620));
+      expect(
+        tester.getTopLeft(find.text('Activity')).dx,
+        greaterThan(tester.getTopRight(find.text('Send to')).dx),
+      );
+      await pump(tester, size: const Size(679, 620));
+      expect(
+        tester.getTopLeft(find.text('Activity')).dy,
+        greaterThan(tester.getRect(find.byType(SendActions)).bottom),
+      );
+    });
+
+    testWidgets('a compact window fills its height: Activity is at the foot, '
+        'its heading 17, and the devices scroll inside their card', (
+      tester,
+    ) async {
+      send.rows = [
+        for (var i = 0; i < 12; i++)
+          DeviceChoice(
+            SavedDevice(id: 'd$i', name: 'Device $i'),
+            found: true,
+            chosen: false,
+          ),
+      ];
+      await pump(tester, size: smallest);
+      expect(tester.takeException(), isNull);
+      final heading = find.text('Activity');
+      expect(tester.widget<Text>(heading).style!.fontSize, 17);
+      // The status stands at the window's foot, 12 above it.
+      expect(
+        tester.getRect(find.byType(StatusView)).bottom,
+        closeTo(smallest.height - 12, 0.5),
+      );
+      // The actions and the heading can be hit where they are.
+      for (final target in [
+        find.byKey(const ValueKey('action-file')),
+        find.byKey(const ValueKey('action-text')),
+        heading,
+      ]) {
+        final box = tester.getRect(target);
+        expect(
+          box.bottom,
+          lessThanOrEqualTo(smallest.height),
+          reason: '$target',
+        );
+        expect(target.hitTestable(), findsOneWidget, reason: '$target');
+      }
+      // Not all rows fit: the rows scroll in their card.
+      final rows = tester.getRect(
+        find.byKey(const ValueKey('recipients-rows')),
+      );
+      expect(
+        rows.bottom,
+        lessThan(tester.getRect(find.byType(SendActions)).top),
+      );
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.position.pixels, 0);
+      await tester.drag(
+        find.byKey(const ValueKey('recipients-rows')),
+        const Offset(0, -200),
+      );
+      await tester.pump();
+      expect(scrollable.position.pixels, greaterThan(0));
+      expect(tester.getTopLeft(heading).dy, greaterThan(rows.bottom));
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('a much larger window keeps its content centred, at most '
         '1300 wide', (tester) async {
       await pump(tester, size: const Size(1800, 900));
@@ -318,6 +406,72 @@ void main() {
       expect(button.focusNode!.hasFocus, isTrue);
     });
 
+    testWidgets('Escape works after a click inside the name field and one '
+        'outside it', (tester) async {
+      // On a Mac a click outside a text field takes its focus away.
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await pump(tester);
+      await openSettings(tester);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      // Anywhere else on the page: the name field lets go of the focus.
+      await tester.tap(find.text('Settings'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      debugDefaultTargetPlatformOverride = null;
+      expect(find.byType(DeskSettings), findsNothing);
+    });
+
+    testWidgets('Escape hands a typed name over, as leaving the field '
+        'does', (tester) async {
+      await pump(tester);
+      await openSettings(tester);
+      await tester.enterText(find.byType(TextField), 'Work Mac');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsNothing);
+      expect(app.calls, ['setName Work Mac']);
+    });
+
+    testWidgets('only the chosen section has a ground, after clicks too; '
+        'the keyboard alone gets a ring', (tester) async {
+      await pump(tester);
+      await openSettings(tester);
+      await tester.tap(find.text('Receiving'));
+      await tester.pumpAndSettle();
+      for (final name in ['This Mac', 'Receiving', 'General']) {
+        final item = find
+            .ancestor(of: find.text(name), matching: find.byType(InkWell))
+            .first;
+        expect(tester.widget<InkWell>(item).focusColor, Colors.transparent);
+        final ground = tester
+            .widget<Material>(
+              find.ancestor(of: item, matching: find.byType(Material)).first,
+            )
+            .color;
+        expect(
+          ground,
+          name == 'Receiving' ? Palette.desktopLight.tint : Colors.transparent,
+          reason: name,
+        );
+      }
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await tester.pump();
+      final focused = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.foregroundDecoration is BoxDecoration &&
+            ((w.foregroundDecoration! as BoxDecoration).border != null),
+      );
+      expect(focused, findsOneWidget, reason: 'one ring, on the focused tab');
+    });
+
     testWidgets('the Settings button is on home only', (tester) async {
       await pump(tester);
       expect(find.text('Settings'), findsOneWidget);
@@ -338,24 +492,115 @@ void main() {
       expect(find.text('Settings'), findsOneWidget, reason: 'the heading');
     });
 
-    testWidgets('below 760 the sections are tabs, from 760 a sidebar', (
-      tester,
-    ) async {
-      await pump(tester, size: const Size(700, 620));
-      await openSettings(tester);
-      var first = tester.getTopLeft(find.text('This Mac'));
-      var second = tester.getTopLeft(find.text('Receiving'));
-      expect(second.dy, first.dy, reason: 'tabs stand in a row');
-      expect(second.dx, greaterThan(first.dx));
-      expect(tester.takeException(), isNull);
+    testWidgets('below 760 of the window the sections are tabs, from 760 a '
+        'sidebar: 810 has one', (tester) async {
+      Future<(Offset, Offset)> at(double width) async {
+        await pump(tester, size: Size(width, 620));
+        await openSettings(tester);
+        expect(tester.takeException(), isNull);
+        return (
+          tester.getTopLeft(find.text('This Mac')),
+          tester.getTopLeft(find.text('Receiving')),
+        );
+      }
 
-      await pump(tester, size: const Size(900, 620));
+      for (final width in [700.0, 759.0]) {
+        final (first, second) = await at(width);
+        expect(second.dy, first.dy, reason: '$width: a row of tabs');
+        expect(second.dx, greaterThan(first.dx));
+      }
+      for (final width in [760.0, 810.0, 900.0]) {
+        final (first, second) = await at(width);
+        expect(second.dx, first.dx, reason: '$width: a column');
+        expect(second.dy, greaterThan(first.dy));
+      }
+      // The sidebar is 165 wide, with 28 before the section.
+      await pump(tester, size: const Size(810, 620));
+      await openSettings(tester, DeskSection.receiving);
+      final group = tester.getRect(find.byType(DeskGroup));
+      final nav = tester.getRect(
+        find
+            .ancestor(of: find.text('This Mac'), matching: find.byType(InkWell))
+            .first,
+      );
+      expect(nav.width, 165);
+      expect(group.left, nav.right + 28);
+    });
+
+    testWidgets('the page is at most 860 wide with 3.5% of the window '
+        'round it (16 to 36)', (tester) async {
+      await pump(tester, size: const Size(1400, 800));
       await openSettings(tester);
-      first = tester.getTopLeft(find.text('This Mac'));
-      second = tester.getTopLeft(find.text('Receiving'));
-      expect(second.dx, first.dx, reason: 'a sidebar is a column');
-      expect(second.dy, greaterThan(first.dy));
-      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.text('Back to home')).dx,
+        greaterThan(1400 / 2 - 860 / 2 + 36 - 0.01),
+      );
+      expect(
+        tester.getRect(find.byType(DeskGroup)).right,
+        closeTo(1400 / 2 + 860 / 2 - 36, 0.01),
+      );
+      await pump(tester, size: const Size(420, 540));
+      await openSettings(tester);
+      expect(
+        tester.getRect(find.byType(DeskGroup)).left,
+        closeTo(420 * 0.035 < 16 ? 16 : 420 * 0.035, 0.01),
+      );
+    });
+
+    testWidgets('up to 435 wide the tabs lose their signs, and the rows put '
+        'their control under their name, a switch excepted', (tester) async {
+      Iterable<Symbol> navSigns(WidgetTester tester) => tester
+          .widgetList<SymbolIcon>(
+            find.descendant(
+              of: find.byType(InkWell),
+              matching: find.byType(SymbolIcon),
+            ),
+          )
+          .map((icon) => icon.symbol)
+          .where((s) => s == Symbol.laptop || s == Symbol.download);
+      await pump(tester, size: const Size(436, 620));
+      await openSettings(tester);
+      expect(navSigns(tester), hasLength(2));
+      final side = tester.getTopLeft(find.text('Device name'));
+      expect(
+        tester.getTopLeft(find.byType(TextField)).dy,
+        closeTo(side.dy, 12),
+        reason: 'beside its name at 436',
+      );
+      expect(
+        tester.getTopLeft(find.byType(TextField)).dx,
+        greaterThan(side.dx + 60),
+      );
+
+      await pump(tester, size: const Size(435, 620));
+      await openSettings(tester);
+      expect(navSigns(tester), isEmpty);
+      final label = tester.getRect(find.text('Device name'));
+      final field = tester.getRect(find.byType(TextField));
+      expect(field.top, greaterThanOrEqualTo(label.bottom));
+      expect(field.left, label.left);
+      final card = tester.getRect(find.byType(DeskGroup));
+      expect(
+        field.right,
+        closeTo(card.right - 1 - 13, 1),
+        reason: 'full width',
+      );
+
+      await goTo(tester, DeskSection.general);
+      final login = tester.getRect(find.text('Start at login'));
+      final toggle = tester.getRect(
+        find.descendant(
+          of: find.widgetWithText(DeskSwitch, 'Start at login'),
+          matching: find.byType(HotFrame),
+        ),
+      );
+      expect(toggle.center.dy, closeTo(login.center.dy, 4), reason: 'one row');
+      final language = tester.getRect(find.text('Language'));
+      expect(
+        tester.getTopLeft(find.text('System default')).dy,
+        greaterThan(language.bottom - 1),
+        reason: 'a select stacks',
+      );
     });
 
     testWidgets('each section holds what it held before', (tester) async {
@@ -1119,6 +1364,40 @@ void main() {
     });
   }
 
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('in "$code" with the system\'s text twice as large, nothing '
+        'overflows at 420 x 540 on home or in any section', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(
+        language: code,
+        name: 'W' * 30,
+        target: SavedDevice(id: 'p1', name: 'W' * 30),
+        folder: '/Users/me/${'long-folder-name/' * 8}',
+      );
+      send.rows = [
+        DeviceChoice(
+          SavedDevice(id: 'p1', name: 'W' * 30),
+          found: true,
+          chosen: true,
+        ),
+        const DeviceChoice(phone, found: false, chosen: false),
+      ];
+      final s = app.strings;
+      await pumpLocalized(tester, size: smallest);
+      expect(tester.takeException(), isNull, reason: 'home');
+      app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'home with news');
+      await tester.tap(find.text(s.settings));
+      await tester.pumpAndSettle();
+      for (final section in DeskSection.values) {
+        await goTo(tester, section);
+        expect(tester.takeException(), isNull, reason: section.name);
+      }
+    });
+  }
+
   group('a new device', () {
     testWidgets('asks about the code first: nothing else is in the window '
         'until it is chosen, then a search starts', (tester) async {
@@ -1290,7 +1569,9 @@ void main() {
         );
         final words = tester.getRect(find.text(s.keepsRunning));
         final button = tester.getRect(find.text(s.quit));
-        expect(words.right, lessThanOrEqualTo(button.left));
+        // At 420 the row is stacked: the button stands under the words.
+        expect(button.top, greaterThanOrEqualTo(words.bottom - 1));
+        expect(button.left, words.left);
         expect(button.right, lessThanOrEqualTo(row.right));
         expect(
           tester

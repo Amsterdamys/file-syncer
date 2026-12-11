@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
@@ -109,11 +111,17 @@ class DeskHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = app.strings;
+    // The design measures the window's whole width.
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < _twoColumns;
     final sending = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RecipientList(send: send, s: s, desktop: true),
-        const SizedBox(height: 12),
+        Flexible(
+          child: RecipientList(send: send, s: s, desktop: true),
+        ),
+        SizedBox(height: compact ? 9 : 12),
         SendActions(
           s: s,
           desktop: true,
@@ -122,47 +130,97 @@ class DeskHome extends StatelessWidget {
         ),
       ],
     );
-    final activity = Column(
+    Widget activity() => Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           s.activity,
           style: TextStyle(
-            fontSize: 30,
+            fontSize: compact ? 17 : 30,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.6,
-            height: 1.15,
+            letterSpacing: compact ? -0.4 : -0.6,
+            height: compact ? 1.2 : 1.15,
             color: p.ink,
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: compact ? 6 : 14),
         statusView(app, send, warning: app.hint),
       ],
     );
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _widest + 56),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              if (box.maxWidth < _twoColumns) {
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 26),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [sending, const SizedBox(height: 26), activity],
+        constraints: const BoxConstraints(maxWidth: _widest),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (compact) {
+              // Fills the window's height, 385 at least. The devices
+              // take what the status leaves and scroll inside their card;
+              // the status stands at the foot.
+              final side = (width * 0.04).clamp(14.0, 22.0);
+              // About what the heading, two rows, the footer of their
+              // card and the actions need at this text size, and what a
+              // short status needs: when the window has less, the page
+              // scrolls, as it does under 385.
+              final scale = MediaQuery.textScalerOf(context)
+                  .scale(1)
+                  .clamp(1.0, 3.0);
+              // Large text can take a second line in the heading and in the
+              // words of an action.
+              final sendNeeds =
+                  (scale > 1.2 ? 160 : 124) * scale +
+                  19 +
+                  math.max(48.0, 50 * scale);
+              final height = math.max(
+                math.max(box.maxHeight, 385.0),
+                28 + 15 + sendNeeds + 90 * scale,
+              );
+              return SingleChildScrollView(
+                child: SizedBox(
+                  height: height,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(side, 16, side, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 128),
+                              child: sending,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        ConstrainedBox(
+                          // A long status scrolls in its own room, so that the
+                          // heading, two rows and the actions keep theirs.
+                          constraints: BoxConstraints(
+                            maxHeight: math.max(
+                              0,
+                              height - 28 - 15 - sendNeeds,
+                            ),
+                          ),
+                          child: SingleChildScrollView(child: activity()),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              }
-              return Row(
+                ),
+              );
+            }
+            final side = (width * 0.04).clamp(16.0, 42.0);
+            return Padding(
+              padding: EdgeInsets.fromLTRB(side, 24, side, 0),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     flex: 116,
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 26),
+                      padding: const EdgeInsets.only(bottom: 30),
                       child: sending,
                     ),
                   ),
@@ -174,14 +232,14 @@ class DeskHome extends StatelessWidget {
                   Expanded(
                     flex: 100,
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 26),
-                      child: activity,
+                      padding: const EdgeInsets.only(bottom: 30),
+                      child: activity(),
                     ),
                   ),
                 ],
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

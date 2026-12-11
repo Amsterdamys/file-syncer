@@ -372,6 +372,11 @@ class DeskGroup extends StatelessWidget {
 TextStyle deskLabel(Palette p) =>
     TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.ink);
 
+/// Whether the rows of a computer's settings stack their control under
+/// their name: the window is 435 wide or less.
+bool deskRowsStack(BuildContext context) =>
+    MediaQuery.sizeOf(context).width <= 435;
+
 /// One row of a [DeskGroup]: what it is on the left, what it holds on the
 /// right.
 class DeskRow extends StatelessWidget {
@@ -380,10 +385,16 @@ class DeskRow extends StatelessWidget {
     required this.label,
     required this.child,
     this.sentence = false,
+    this.fill = false,
   });
 
   final String label;
   final Widget child;
+
+  /// Whether, in a narrow window where the control goes under the name,
+  /// it is as wide as the row (a select, a field) and not as wide as its
+  /// own words.
+  final bool fill;
 
   /// Whether the label is a whole sentence beside something small: it
   /// then takes all the room the [child] leaves, instead of sharing the
@@ -394,11 +405,25 @@ class DeskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final words = Text(label, style: deskLabel(p));
+    // In a narrow window (435 or less, measured on the window as the
+    // design does) the control goes under its name, as wide as the row.
+    final stacked = deskRowsStack(context);
     final value = DefaultTextStyle.merge(
       style: TextStyle(fontSize: 12.5, color: p.ink),
-      textAlign: TextAlign.right,
+      textAlign: stacked ? TextAlign.left : TextAlign.right,
       child: child,
     );
+    if (stacked) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: fill
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          children: [words, const SizedBox(height: 5), value],
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 39),
       child: Padding(
@@ -577,19 +602,20 @@ class DeskSelect<T> extends StatelessWidget {
     return MergeSemantics(
       child: DeskRow(
         label: label,
+        fill: true,
         child: _Hot(
           builder: (context, hovered, focused) => HotFrame(
             hovered: hovered,
             focused: focused,
             radius: 4,
-            child: _menu(p),
+            child: _menu(p, deskRowsStack(context)),
           ),
         ),
       ),
     );
   }
 
-  Widget _menu(Palette p) => PopupMenuButton<T>(
+  Widget _menu(Palette p, bool stacked) => PopupMenuButton<T>(
     // The row says what this is; a hint repeating it would only cover
     // the choice.
     tooltip: '',
@@ -613,12 +639,13 @@ class DeskSelect<T> extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: stacked ? MainAxisSize.max : MainAxisSize.min,
         children: [
           Flexible(
+            fit: stacked ? FlexFit.tight : FlexFit.loose,
             child: Text(
               options[value] ?? '',
-              textAlign: TextAlign.right,
+              textAlign: stacked ? TextAlign.left : TextAlign.right,
               style: TextStyle(fontSize: 12, color: p.muted),
             ),
           ),

@@ -13,17 +13,15 @@ import 'symbols.dart';
 String _tail(String id) =>
     (id.length <= 4 ? id : id.substring(id.length - 4)).toUpperCase();
 
-/// A computer's home content (the window less its 28 margins) this wide
-/// or wider has roomier rows and cards; under [_compact] it is one column
-/// with tighter ones; at [_noArrows] or less the action cards lose their
-/// arrows. The design measures the whole home pane, not the list's own
-/// column.
+/// A computer's window this wide or wider has roomier rows and cards;
+/// under [_compact] home is one column with tighter ones; at [_noArrows]
+/// or less the action cards lose their arrows. The design's container
+/// queries measure the window's whole width, not the list's own column.
 const double _roomy = 955;
 const double _compact = 680;
 const double _noArrows = 410;
 
-double _contentWidth(BuildContext context) =>
-    MediaQuery.sizeOf(context).width - 56;
+double _windowWidth(BuildContext context) => MediaQuery.sizeOf(context).width;
 
 /// A phone screen this narrow has tighter rows and cards.
 const double _narrow = 345;
@@ -259,6 +257,7 @@ class RecipientList extends StatelessWidget {
     final p = Palette.of(context);
     final ticked = rows.where((row) => row.chosen).length;
     final searching = send.searching;
+    final compactPad = _windowWidth(context) < _compact ? 14.0 : 16.0;
     final Widget body;
     if (rows.isNotEmpty) {
       body = ConstrainedBox(
@@ -273,8 +272,9 @@ class RecipientList extends StatelessWidget {
     } else if (searching) {
       body = const SizedBox.shrink();
     } else {
-      body = Padding(
-        padding: const EdgeInsets.all(16),
+      // What to check scrolls in a card that has no room for it all.
+      body = SingleChildScrollView(
+        padding: EdgeInsets.all(compactPad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -295,7 +295,10 @@ class RecipientList extends StatelessWidget {
         ),
       );
     }
+    final compact = _windowWidth(context) < _compact;
     final footer = Container(
+      constraints: BoxConstraints(minHeight: compact ? 32 : 0),
+      alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: p.soft,
@@ -324,6 +327,9 @@ class RecipientList extends StatelessWidget {
         ],
       ),
     );
+    // Given a height (a compact window), the card takes what is left and
+    // its rows scroll inside it; the heading and the footer keep their
+    // size.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -350,18 +356,23 @@ class RecipientList extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Material(
-          color: p.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-            side: BorderSide(color: p.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [body, footer],
+        SizedBox(height: compact ? 10 : 12),
+        Flexible(
+          child: Material(
+            color: p.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+              side: BorderSide(color: p.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(child: body),
+                footer,
+              ],
+            ),
           ),
         ),
       ],
@@ -523,9 +534,9 @@ class _RecipientRowState extends State<RecipientRow> {
         final double minHeight;
         if (!desktop) {
           minHeight = _phoneRowHeight(screen);
-        } else if (_contentWidth(context) < _compact) {
+        } else if (_windowWidth(context) < _compact) {
           minHeight = 49;
-        } else if (_contentWidth(context) >= _roomy) {
+        } else if (_windowWidth(context) >= _roomy) {
           minHeight = 62;
         } else {
           minHeight = 57;
@@ -543,7 +554,7 @@ class _RecipientRowState extends State<RecipientRow> {
                   constraints: BoxConstraints(minHeight: minHeight),
                   padding: EdgeInsets.symmetric(
                     horizontal: desktop
-                        ? (_contentWidth(context) >= _roomy ? 18 : 14)
+                        ? (_windowWidth(context) >= _roomy ? 18 : 14)
                         : 4,
                     vertical: desktop ? 6 : 8,
                   ),
@@ -560,12 +571,12 @@ class _RecipientRowState extends State<RecipientRow> {
                         height: iconBox,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: p.soft,
+                          color: desktop && chosen ? p.tint : p.soft,
                           borderRadius: BorderRadius.circular(desktop ? 9 : 11),
                         ),
                         child: BrandMark(
                           size: desktop ? 20 : 22,
-                          color: p.muted,
+                          color: desktop && chosen ? p.accent : p.muted,
                         ),
                       ),
                       SizedBox(width: desktop ? 12 : 13),
@@ -629,9 +640,9 @@ class SendActions extends StatelessWidget {
         final double height;
         if (!desktop) {
           height = screen.width < _narrow ? 84 : 108;
-        } else if (_contentWidth(context) < _compact) {
+        } else if (_windowWidth(context) < _compact) {
           height = 48;
-        } else if (_contentWidth(context) >= _roomy) {
+        } else if (_windowWidth(context) >= _roomy) {
           height = 65;
         } else {
           height = 58;
@@ -648,7 +659,7 @@ class SendActions extends StatelessWidget {
           onTap: tap,
           height: height,
           desktop: desktop,
-          showArrow: !desktop || _contentWidth(context) > _noArrows,
+          showArrow: !desktop || _windowWidth(context) > _noArrows,
         );
         final cards = [
           Expanded(

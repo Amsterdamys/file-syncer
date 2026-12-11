@@ -124,11 +124,11 @@ void main() {
     expect(en.activity, 'Activity');
     expect(en.backToHome, 'Back to home');
     expect(en.noTransfersYet, 'No transfers yet');
-    expect(ru.activity, 'Активность');
-    expect(ru.backToHome, 'На главную');
+    expect(ru.activity, 'Передачи');
+    expect(ru.backToHome, 'На главный экран');
     expect(ru.noTransfersYet, 'Передач пока нет');
-    expect(sr.activity, 'Aktivnost');
-    expect(sr.backToHome, 'Na početnu');
+    expect(sr.activity, 'Prenosi');
+    expect(sr.backToHome, 'Na početni ekran');
     expect(sr.noTransfersYet, 'Još nema prenosa');
   });
 

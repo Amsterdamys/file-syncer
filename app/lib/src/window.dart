@@ -66,6 +66,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
   });
 
   void _closeSettings() {
+    // A name that is being typed is handed over first, as when the field
+    // loses its focus any other way.
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _settings = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _settingsButton.requestFocus();
@@ -150,16 +153,21 @@ class _DesktopWindowState extends State<DesktopWindow> {
                           const SingleActivator(LogicalKeyboardKey.escape):
                               _closeSettings,
                         },
-                        child: DeskSettings(
-                          app: app,
-                          home: widget.home,
-                          windows: widget.windows,
-                          section: _section,
-                          onSection: (section) =>
-                              setState(() => _section = section),
-                          onBack: _closeSettings,
-                          updater: widget.updater,
-                          onQuit: widget.onQuit,
+                        // A scope of its own: a text field that lets go of its
+                        // focus leaves it here, under the shortcut, and not
+                        // with the route above it.
+                        child: FocusScope(
+                          child: DeskSettings(
+                            app: app,
+                            home: widget.home,
+                            windows: widget.windows,
+                            section: _section,
+                            onSection: (section) =>
+                                setState(() => _section = section),
+                            onBack: _closeSettings,
+                            updater: widget.updater,
+                            onQuit: widget.onQuit,
+                          ),
                         ),
                       )
                     : DeskHome(

@@ -77,107 +77,111 @@ class _DeskSettingsState extends State<DeskSettings> {
     super.dispose();
   }
 
-  /// The content of the page is this wide at most; the sections stand in
-  /// a sidebar from [_sidebarFrom] of it.
-  static const double _widest = 900;
+  /// The design measures the window's whole width: the page is at most
+  /// [_widest] wide with its padding; the sections stand in a sidebar from
+  /// [_sidebarFrom]; at [_narrow] or less the tabs lose their signs and
+  /// the rows put their control under their name.
+  static const double _widest = 860;
   static const double _sidebarFrom = 760;
+  static const double _narrow = 435;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final s = widget.app.strings;
+    final width = MediaQuery.sizeOf(context).width;
+    final sidebar = width >= _sidebarFrom;
+    final narrow = width <= _narrow;
+    final pad = (width * 0.035).clamp(16.0, 36.0);
+    final items = [
+      for (final (section, symbol, label) in [
+        (DeskSection.device, Symbol.laptop, s.thisComputer),
+        (DeskSection.receiving, Symbol.download, s.receivingGroup),
+        (DeskSection.general, Symbol.settings, s.general),
+      ])
+        _NavItem(
+          symbol: symbol,
+          label: label,
+          selected: widget.section == section,
+          // Narrow tabs have no room for their signs.
+          showSymbol: !narrow,
+          focusNode: _items[section]!,
+          onTap: () => widget.onSection(section),
+        ),
+    ];
+    final body = _section(context);
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(28, 26, 28, 28),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _widest),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final sidebar = box.maxWidth >= _sidebarFrom;
-              final items = [
-                for (final (section, symbol, label) in [
-                  (DeskSection.device, Symbol.laptop, s.thisComputer),
-                  (DeskSection.receiving, Symbol.download, s.receivingGroup),
-                  (DeskSection.general, Symbol.settings, s.general),
-                ])
-                  _NavItem(
-                    symbol: symbol,
-                    label: label,
-                    selected: widget.section == section,
-                    // Narrow tabs have no room for their signs.
-                    showSymbol: sidebar || box.maxWidth >= 440,
-                    focusNode: _items[section]!,
-                    onTap: () => widget.onSection(section),
+          child: Padding(
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton(
+                    label: s.backToHome,
+                    kind: AppButtonKind.link,
+                    symbol: Symbol.arrowLeft,
+                    onPressed: widget.onBack,
                   ),
-              ];
-              final body = _section(context);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton(
-                      label: s.backToHome,
-                      kind: AppButtonKind.link,
-                      symbol: Symbol.arrowLeft,
-                      onPressed: widget.onBack,
+                ),
+                const SizedBox(height: 10),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    s.settings,
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
+                      height: 1.15,
+                      color: p.ink,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      s.settings,
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.6,
-                        height: 1.15,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  if (sidebar)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 165,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 3,
-                            children: items,
-                          ),
-                        ),
-                        const SizedBox(width: 28),
-                        Expanded(child: body),
-                      ],
-                    )
-                  else ...[
-                    Container(
-                      padding: const EdgeInsets.only(bottom: 5),
-                      decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: p.line)),
-                      ),
-                      // As high as the highest, when the words of one take
-                      // a second line.
-                      child: IntrinsicHeight(
-                        child: Row(
+                ),
+                SizedBox(height: narrow ? 14 : 20),
+                if (sidebar)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 165,
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: 3,
-                          children: [
-                            for (final item in items) Expanded(child: item),
-                          ],
+                          children: items,
                         ),
                       ),
+                      const SizedBox(width: 28),
+                      Expanded(child: body),
+                    ],
+                  )
+                else ...[
+                  Container(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: p.line)),
                     ),
-                    const SizedBox(height: 20),
-                    body,
-                  ],
+                    // As high as the highest, when the words of one take a
+                    // second line.
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 3,
+                        children: [
+                          for (final item in items) Expanded(child: item),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  body,
                 ],
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),
@@ -200,6 +204,7 @@ class _DeskSettingsState extends State<DeskSettings> {
         children: [
           DeskRow(
             label: s.deviceName,
+            fill: true,
             child: NameField(
               name: settings.name,
               label: s.deviceName,
@@ -280,8 +285,9 @@ class _DeskSettingsState extends State<DeskSettings> {
 }
 
 /// One section to choose: a tab or an entry of the sidebar. The chosen one
-/// has the tint ground and the accent words.
-class _NavItem extends StatelessWidget {
+/// has the tint ground and the accent words; the keyboard's focus, and
+/// only it, is a ring round the item.
+class _NavItem extends StatefulWidget {
   const _NavItem({
     required this.symbol,
     required this.label,
@@ -299,20 +305,51 @@ class _NavItem extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<_NavItem> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_highlight);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_highlight);
+    super.dispose();
+  }
+
+  void _highlight(FocusHighlightMode _) {
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final selected = widget.selected;
+    final showSymbol = widget.showSymbol;
     final color = selected ? p.accent : p.muted;
+    final ring =
+        _focused &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
+      label: widget.label,
       child: Material(
         color: selected ? p.tint : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          focusNode: focusNode,
-          onTap: onTap,
+          focusNode: widget.focusNode,
+          // The theme's grey would tint a tab that is not the chosen one.
+          focusColor: Colors.transparent,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          onTap: widget.onTap,
           child: ExcludeSemantics(
             child: Container(
               constraints: const BoxConstraints(minHeight: 36),
@@ -320,15 +357,21 @@ class _NavItem extends StatelessWidget {
                 horizontal: showSymbol ? 10 : 6,
                 vertical: 6,
               ),
+              foregroundDecoration: ring
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: p.accent, width: 2),
+                    )
+                  : null,
               child: Row(
                 children: [
                   if (showSymbol) ...[
-                    SymbolIcon(symbol, size: 16, color: color),
+                    SymbolIcon(widget.symbol, size: 16, color: color),
                     const SizedBox(width: 7),
                   ],
                   Expanded(
                     child: Text(
-                      label,
+                      widget.label,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: showSymbol

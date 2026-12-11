@@ -1360,9 +1360,9 @@ class _Ru extends Strings {
   @override
   String get settings => 'Настройки';
   @override
-  String get activity => 'Активность';
+  String get activity => 'Передачи';
   @override
-  String get backToHome => 'На главную';
+  String get backToHome => 'На главный экран';
   @override
   String get noTransfersYet => 'Передач пока нет';
   @override
@@ -1901,9 +1901,9 @@ class _Sr extends Strings {
   @override
   String get settings => 'Podešavanja';
   @override
-  String get activity => 'Aktivnost';
+  String get activity => 'Prenosi';
   @override
-  String get backToHome => 'Na početnu';
+  String get backToHome => 'Na početni ekran';
   @override
   String get noTransfersYet => 'Još nema prenosa';
   @override
