@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:screensync_protocol/protocol.dart';
 
 /// An HTTPS client that reaches only the devices of [identity]'s circle:
@@ -25,6 +26,16 @@ HttpClient circleClient(CircleIdentity? identity, {Duration? connectTimeout}) =>
 /// circle may go through it.
 HttpClient anyCertificateClient({Duration? connectTimeout}) =>
     _tlsClient((_) => true, connectTimeout);
+
+/// The client that [circleClient] and [anyCertificateClient] are, with a
+/// check of the test's own: so that a test can see that the server's own
+/// certificate is checked as well as the one the handshake was shown,
+/// whichever certificate this system shows the handshake.
+@visibleForTesting
+HttpClient checkedClient(
+  bool Function(X509Certificate certificate) accepts, {
+  Duration? connectTimeout,
+}) => _tlsClient(accepts, connectTimeout);
 
 /// An HTTPS client whose every connection is TLS 1.2 or later, kept only
 /// when the server's own certificate passes [accepts]. No roots are
@@ -468,11 +479,18 @@ class PeerClient {
         .openUrl('PUT', _at(base, [kUploadSegment, fileName(file)]))
         .timeout(stallTimeout);
     // A stop ends the request wherever it stands, also in the middle of a
-    // wait for the network. Once the upload is over, a stop is not for it.
-    var over = false;
+    // wait for the network. The stop signal is the whole send's and lives as
+    // long as the send: it is waited for once for this file, and what it
+    // reaches is let go when the file is over, as a stop is not for it
+    // then. Each wait for the network races a completer of its own, which
+    // the stop completes.
+    HttpClientRequest? live = request;
+    Completer<void>? waiting;
     unawaited(
       cancel?.whenCancelled.then((_) {
-        if (!over) request.abort();
+        live?.abort();
+        final wait = waiting;
+        if (wait != null && !wait.isCompleted) wait.complete();
       }),
     );
     try {
@@ -495,8 +513,8 @@ class PeerClient {
         // Completes once the network has taken the piece, or at a stop: a
         // TLS connection that the network takes nothing from does not end
         // this wait when it is aborted.
-        await Future.any([request.flush(), ?cancel?.whenCancelled])
-            .timeout(stallTimeout);
+        final wait = waiting = Completer<void>();
+        await Future.any([request.flush(), wait.future]).timeout(stallTimeout);
         if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
         sent += chunk.length;
         onProgress?.call(sent);
@@ -512,7 +530,8 @@ class PeerClient {
       request.abort();
       rethrow;
     } finally {
-      over = true;
+      live = null;
+      waiting = null;
     }
   }
 

@@ -24,6 +24,63 @@ class Seen {
 const me = Peer(id: 'p1', name: 'Phone');
 const mac = {'id': 'mac1', 'name': 'Mac'};
 
+/// A stop signal that counts who waits for it: every listener that is
+/// added to [whenCancelled], however it is added.
+class CountedSignal extends CancelSignal {
+  int waits = 0;
+
+  @override
+  Future<void> get whenCancelled =>
+      _Counted(super.whenCancelled, () => waits++);
+}
+
+/// [_inner], counting each listener added to it with [_added].
+class _Counted implements Future<void> {
+  _Counted(this._inner, this._added);
+
+  final Future<void> _inner;
+  final void Function() _added;
+
+  @override
+  Future<R> then<R>(
+    FutureOr<R> Function(void value) onValue, {
+    Function? onError,
+  }) {
+    _added();
+    return _inner.then(onValue, onError: onError);
+  }
+
+  @override
+  Future<void> catchError(
+    Function onError, {
+    bool Function(Object error)? test,
+  }) {
+    _added();
+    return _inner.catchError(onError, test: test);
+  }
+
+  @override
+  Future<void> whenComplete(FutureOr<void> Function() action) {
+    _added();
+    return _inner.whenComplete(action);
+  }
+
+  @override
+  Future<void> timeout(
+    Duration timeLimit, {
+    FutureOr<void> Function()? onTimeout,
+  }) {
+    _added();
+    return _inner.timeout(timeLimit, onTimeout: onTimeout);
+  }
+
+  @override
+  Stream<void> asStream() {
+    _added();
+    return _inner.asStream();
+  }
+}
+
 void main() {
   late Directory tmp;
   late HttpServer stub;
@@ -879,6 +936,25 @@ void main() {
       }
     });
 
+    test('a long send waits for the stop once, not once for every piece: '
+        'what waits stays until the whole send is over', () async {
+      final (base, _) = await taker();
+      final stop = CountedSignal();
+      final pieces = <int>[];
+      expect(
+        await client.upload(
+          base,
+          big(8 * 1024 * 1024),
+          'abc123',
+          cancel: stop,
+          onProgress: pieces.add,
+        ),
+        UploadOutcome.saved,
+      );
+      expect(pieces.length, greaterThan(100));
+      expect(stop.waits, 1);
+    });
+
     test('stopped in the middle → cancelled, and the receiver does not get '
         'the rest', () async {
       final (base, received) = await taker();
@@ -1110,6 +1186,25 @@ void main() {
         throwsA(isA<HandshakeException>()),
       );
       expect(stranger.requests(), 0);
+    });
+
+    test('the server\'s own certificate is checked again once TLS is up, '
+        'whatever the handshake let through', () async {
+      // A check that says yes only to the first certificate it is shown:
+      // the yes of the handshake alone must not let a request go out, on
+      // any system, whichever certificate that system shows it.
+      final ours = await yesServer(testIdentity.serverContext());
+      var asked = 0;
+      final http = checkedClient((_) => asked++ == 0);
+      addTearDown(() => http.close(force: true));
+      await expectLater(
+        http
+            .getUrl(ours.base.replace(scheme: 'https', path: '/who'))
+            .then((request) => request.close()),
+        throwsA(isA<HandshakeException>()),
+      );
+      expect(asked, 2);
+      expect(ours.requests(), 0);
     });
 
     test('a new key, a new connection', () async {
