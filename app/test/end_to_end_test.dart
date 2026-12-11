@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
+import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -586,18 +587,30 @@ void main() {
 
   group('a network that carries no announcements: a computer on a cable, '
       'a phone on Wi-Fi', () {
-    /// One device: the whole app with its real receiver, on this machine.
+    /// One device: the whole app with its real receiver, on this machine,
+    /// with [key] in its settings (the test circle's unless told), and
+    /// [code] if it had one with version 1.
     Future<AppController> appNamed(
       String name, {
-      String code = '483920',
+      CircleKey? key,
+      String? code,
     }) async {
       final home = Directory('${tmp.path}/$name')..createSync();
-      final app = AppController(
-        store: SettingsStore(
-          File('${home.path}/settings.json'),
-          defaultFolder: '${home.path}/received',
-          defaultName: () async => name,
+      final store = SettingsStore(
+        File('${home.path}/settings.json'),
+        defaultFolder: '${home.path}/received',
+        defaultName: () async => name,
+      );
+      await store.save(
+        Settings(
+          folder: '${home.path}/received',
+          key: (key ?? testKey).encode(),
+          code: code ?? '',
+          codeChosen: code != null,
         ),
+      );
+      final app = AppController(
+        store: store,
         shell: FakeShell(),
         announcer: FakeAnnouncer(),
         secret: 't0k',
@@ -606,37 +619,37 @@ void main() {
         log: (_) {},
       );
       await app.start();
-      await app.setCode(code);
       addTearDown(app.close);
       return app;
     }
 
     /// The sending side of [app] as the real app wires it, on a network
-    /// where no announcement arrives and [other] can be asked directly.
-    ///
-    /// [key] is the key of the circle [app] is in; every app of these tests shares
-    /// the temporary one until Task 8 gives each its own key.
+    /// where [other] can be asked directly and what is announced is
+    /// [announced] (nothing, unless told).
     SendController senderOf(
       AppController app,
       AppController other, {
-      CircleKey? key,
+      Stream<FoundDevice> Function({required String tag, String? oldTag})?
+      announced,
     }) {
-      final own = key == null ? null : CircleIdentity.of(key);
-      CircleIdentity? identity() => own ?? app.identity;
       final search = Search(
-        tag: () => (key ?? app.circle)?.tag,
-        oldTag: () => app.tag,
-        identity: identity,
-        announced: ({required tag, oldTag}) => const Stream.empty(),
+        tag: () => app.tag,
+        oldTag: () => app.oldTag,
+        identity: () => app.identity,
+        announced:
+            announced ?? ({required tag, oldTag}) => const Stream.empty(),
         direct: DirectSearch(
-          tag: () => (key ?? app.circle)?.tag,
-          identity: identity,
+          tag: () => app.tag,
+          identity: () => app.identity,
           where: () async => [InternetAddress.loopbackIPv4],
           port: other.listeningPort!,
           sendAfter: Duration.zero,
         ),
       );
-      final client = PeerClient(token: () => app.token, identity: identity);
+      final client = PeerClient(
+        token: () => app.token,
+        identity: () => app.identity,
+      );
       final send = SendController(
         app: app,
         browse: search.all,
@@ -698,17 +711,54 @@ void main() {
 
     test('a device of another circle stays out of the list', () async {
       final computer = await appNamed('Office PC');
-      final neighbour = await appNamed('Somebody’s Phone', code: '111222');
-      final send = senderOf(
-        neighbour,
-        computer,
-        key: CircleKey(List.generate(32, (i) => 100 + i)),
-      );
+      final neighbour = await appNamed('Somebody’s Phone', key: otherKey);
+      final send = senderOf(neighbour, computer);
 
       await send.search();
 
       expect(send.devices, isEmpty);
       expect(send.target, isNull);
+    });
+
+    group('a device of one\'s own that still has version 1', () {
+      /// What a version 1 device with [code] announces, as the search
+      /// that is asked for [tag] and [oldTag] sees it.
+      Stream<FoundDevice> Function({required String tag, String? oldTag})
+      oldMac(String code) =>
+          ({required tag, oldTag}) => Stream.fromIterable([
+            ?foundFrom(
+              name: 'c0ffee0000000009',
+              attributes: {'name': 'Old%20Mac', 'code': codeTag('t0k', code)},
+              hostAddresses: ['192.168.1.50'],
+              port: kPort,
+              tag: tag,
+              oldTag: oldTag,
+            ),
+          ]);
+
+      test('is listed as outdated by the old code\'s tag, beside the devices '
+          'of the circle', () async {
+        final computer = await appNamed('Office PC');
+        final phone = await appNamed('Pixel 8', code: '483920');
+        final send = senderOf(phone, computer, announced: oldMac('483920'));
+
+        await send.search();
+
+        expect(
+          [for (final d in send.devices) (d.peer.name, d.outdated)],
+          [('Office PC', false), ('Old Mac', true)],
+        );
+      });
+
+      test('is not found by a device that never chose a code', () async {
+        final computer = await appNamed('Office PC');
+        final phone = await appNamed('Pixel 8');
+        final send = senderOf(phone, computer, announced: oldMac('483920'));
+
+        await send.search();
+
+        expect([for (final d in send.devices) d.peer.name], ['Office PC']);
+      });
     });
   });
 }

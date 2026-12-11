@@ -16,6 +16,8 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/updater.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'tls_helpers.dart';
+
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements Shell {
   /// What the system calls this device.
@@ -274,16 +276,39 @@ class FakeAnnouncer implements Announcer {
   }
 }
 
-/// Speaks the receiver's protocol the way the phone does.
+/// Speaks the receiver's protocol the way the phone does, as a device of
+/// the circle of [identity]: one that shows another certificate is not
+/// talked to.
 class Phone {
-  Phone(this.port, [String? token])
-    : token = token ?? codeToken('t0k', '123456');
+  Phone(this.port, {CircleIdentity? identity, String? token})
+    : identity = identity ?? testIdentity,
+      token = token ?? testKey.bearer;
 
   final int port;
 
-  /// What its requests carry: by default what a device of the build 't0k'
-  /// with the code 123456 sends.
+  /// The circle it is in: by default the test circle.
+  final CircleIdentity identity;
+
+  /// What its requests carry: by default the test circle's bearer.
   final String token;
+
+  /// A connection to the device, for a test that writes a request itself:
+  /// kept only when the device's certificate is the circle's.
+  Future<SecureSocket> connect() async {
+    final socket = await SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      port,
+      context: SecurityContext(withTrustedRoots: false),
+      onBadCertificate: (certificate) =>
+          holdsCircleKey(certificate.der, identity),
+    );
+    final leaf = socket.peerCertificate;
+    if (leaf == null || !holdsCircleKey(leaf.der, identity)) {
+      socket.destroy();
+      throw const HandshakeException('Not the certificate of the circle');
+    }
+    return socket;
+  }
 
   Future<(int, String)> _send(
     String method,
@@ -292,9 +317,7 @@ class Phone {
     String offerId = '',
     int? file,
   }) async {
-    // TEMPORARY until Task 8: the receiver speaks TLS with a throwaway
-    // circle; this test phone takes any certificate.
-    final client = HttpClient()..badCertificateCallback = (_, _, _) => true;
+    final client = circleClient(identity);
     try {
       final req = await client.openUrl(
         method,
@@ -389,11 +412,13 @@ class FakeApp extends AppController {
 
   final FakeShell fakeShell;
 
-  Settings current = const Settings(
+  /// A device of the test circle.
+  Settings current = Settings(
     id: 'mac1',
     name: "Jordan's MacBook Pro",
     folder: '/Users/me/Documents/phone-screenshots',
     code: '483920',
+    key: testKey.encode(),
   );
   String? problemLine;
   String? receivingLine;
@@ -559,6 +584,47 @@ class FakeApp extends AppController {
   Future<void> setTargets(List<SavedDevice> devices) async {
     calls.add('setTargets ${devices.map((d) => d.id).join(' ')}'.trimRight());
     current = current.copyWith(targets: [...devices]);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> startFirstDevice() async {
+    calls.add('startFirstDevice');
+    current = current.copyWith(key: CircleKey.random().encode());
+    notifyListeners();
+  }
+
+  @override
+  Future<void> startOver() async {
+    calls.add('startOver');
+    current = current.copyWith(key: CircleKey.random().encode());
+    notifyListeners();
+  }
+
+  @override
+  Future<void> takeKey(CircleKey key) async {
+    calls.add('takeKey');
+    current = current.copyWith(key: key.encode());
+    notifyListeners();
+  }
+
+  /// What Add a device shows, when a test says it is open.
+  Adding? opened;
+
+  @override
+  Adding? get adding => opened;
+
+  @override
+  Future<void> openAdding() async {
+    calls.add('openAdding');
+    opened = Adding(digits: '418205', left: kJoinOpenFor);
+    notifyListeners();
+  }
+
+  @override
+  void closeAdding() {
+    calls.add('closeAdding');
+    opened = null;
     notifyListeners();
   }
 }

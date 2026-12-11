@@ -83,9 +83,10 @@ const String kWhoKey = 'who';
 
 /// Path segment of the question "who is there?" (`GET /who`), for finding
 /// a device on a network that does not carry its announcement. The answer
-/// is what the device announces: itself under [kWhoKey] and the tag of its
-/// code under [kCodeKey]. It is the one request that carries no token: who
-/// asks cannot know yet whether the other device has the same code.
+/// is what the device announces: itself under [kWhoKey], the version, the
+/// tag of its circle, and whether **Add a device** is open. It carries no
+/// bearer, as the steps of adding do not: who asks may not know the key
+/// yet.
 const String kWhoSegment = 'who';
 
 /// The receiver is asking about, or receiving, another sender's request.
@@ -247,8 +248,10 @@ class OfferFile {
 /// the receiver's user, not saved, so it is kept in memory.
 const int kMaxTextBytes = 1024 * 1024;
 
-/// The Bonjour TXT attribute that says which code a device has, as
-/// [codeTag] writes it. Devices show each other only when it matches.
+/// The Bonjour TXT attribute in which a device of version 1 says which
+/// code it has, as [codeTag] writes it: by it a device of version 2 tells
+/// the user's own devices that still have to be updated. Version 2 never
+/// announces it.
 const String kCodeKey = 'code';
 
 final RegExp _sixDigits = RegExp(r'^[0-9]{6}$');
@@ -271,20 +274,8 @@ String spacedCode(String code) =>
 String _digest(String purpose, String secret, String code) =>
     '${sha256.convert(utf8.encode('$purpose\n$secret\n$code'))}';
 
-/// What a device with [code] announces under [kCodeKey]. [secret] is what
-/// every copy of one build shares; neither it nor the code can be read
-/// from the tag.
+/// What a device of version 1 with [code] announces under [kCodeKey].
+/// [secret] is what every copy of one build shares; neither it nor the
+/// code can be read from the tag.
 String codeTag(String secret, String code) =>
     _digest('tag', secret, code).substring(0, 16);
-
-/// What a device with [code] puts into its requests, and wants to see in
-/// the ones it gets.
-String codeToken(String secret, String code) => _digest('token', secret, code);
-
-/// The code of a device that was set up before there were codes: the same
-/// on every device of one build, so those go on finding each other.
-String firstCode(String secret) {
-  final digest = sha256.convert(utf8.encode('first code\n$secret')).bytes;
-  final number = digest.take(4).fold<int>(0, (all, byte) => all * 256 + byte);
-  return (number % 1000000).toString().padLeft(6, '0');
-}

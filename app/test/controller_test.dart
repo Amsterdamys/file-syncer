@@ -6,12 +6,14 @@ import 'package:screensync/src/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/login_item.dart';
+import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'tls_helpers.dart';
 
 void main() {
   late Directory tmp;
@@ -27,7 +29,10 @@ void main() {
   late Duration closeAfter;
   AppController? controller;
 
-  AppController build({int port = 0}) => controller = AppController(
+  AppController build({
+    int port = 0,
+    Duration countdownEvery = const Duration(milliseconds: 10),
+  }) => controller = AppController(
     windows: windows,
     progressEvery: Duration.zero,
     closeAfter: closeAfter,
@@ -43,14 +48,28 @@ void main() {
     now: () => clock,
     log: (_) {},
     retryEvery: const Duration(milliseconds: 100),
+    countdownEvery: countdownEvery,
   );
 
-  Future<(AppController, Phone)> started({Settings? saved}) async {
-    if (saved != null) await store.save(saved);
-    final c = build();
+  /// A device of the test circle, with [saved] in its settings (and the
+  /// test circle's key, unless they hold another), and a phone of that
+  /// circle that talks to it.
+  Future<(AppController, Phone)> started({
+    Settings? saved,
+    Duration countdownEvery = const Duration(milliseconds: 10),
+  }) async {
+    if (saved != null) {
+      await store.save(
+        saved.hasKey ? saved : saved.copyWith(key: testKey.encode()),
+      );
+    }
+    final c = build(countdownEvery: countdownEvery);
     await c.start();
     return (c, Phone(c.listeningPort!));
   }
+
+  /// The device has no key yet: it is new to the user's devices.
+  void keyless() => store.file.writeAsStringSync('{}');
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('controller_test');
@@ -60,8 +79,10 @@ void main() {
       defaultFolder: folder.path,
       defaultName: () async => "Jordan's MacBook Pro",
       newId: () => 'mac1',
-      newCode: () => '123456',
     );
+    // A device of the test circle, unless a test says otherwise.
+    store.file.parent.createSync(recursive: true);
+    store.file.writeAsStringSync(jsonEncode({'key': testKey.encode()}));
     loginItem = LoginItem(
       launchAgentsDir: Directory('${tmp.path}/LaunchAgents'),
       appPath: '/Applications/File Syncer.app',
@@ -480,11 +501,7 @@ void main() {
       int length,
       List<int> first,
     ) async {
-      final socket = await SecureSocket.connect(
-        InternetAddress.loopbackIPv4,
-        phone.port,
-        onBadCertificate: (_) => true,
-      );
+      final socket = await phone.connect();
       socket.write(
         'PUT /upload/$name HTTP/1.1\r\n'
         'host: 127.0.0.1\r\n'
@@ -612,11 +629,7 @@ void main() {
       List<int> first, {
       int? file,
     }) async {
-      final socket = await SecureSocket.connect(
-        InternetAddress.loopbackIPv4,
-        phone.port,
-        onBadCertificate: (_) => true,
-      );
+      final socket = await phone.connect();
       socket.write(
         'PUT /upload/$name HTTP/1.1\r\n'
         'host: 127.0.0.1\r\n'
@@ -1682,60 +1695,437 @@ void main() {
     });
   });
 
-  group('the code', () {
-    test('requests need the token of this device\'s code: the token of '
-        'another code, or the build\'s bare secret, is refused', () async {
+  group('the key', () {
+    /// A port that nothing listens on now.
+    Future<int> freePort() async {
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = socket.port;
+      await socket.close();
+      return port;
+    }
+
+    test('without a key nothing listens or announces', () async {
+      keyless();
+      final port = await freePort();
+      final c = build(port: port);
+      await c.start();
+      expect(c.hasKey, isFalse);
+      expect((c.circle, c.identity, c.tag), (null, null, null));
+      expect(c.token, isEmpty);
+      expect(c.listeningPort, isNull);
+      expect(announcer.starts, isEmpty);
+      await expectLater(
+        Socket.connect(InternetAddress.loopbackIPv4, port),
+        throwsA(isA<SocketException>()),
+      );
+      // Nor once it is back on the screen; and there is nothing to add to.
+      await c.suspend();
+      await c.resume();
+      await c.openAdding();
+      expect(c.adding, isNull);
+      expect(c.listeningPort, isNull);
+      expect(announcer.starts, isEmpty);
+    });
+
+    test('This is my first device makes a key and listens over TLS', () async {
+      keyless();
+      final c = build();
+      await c.start();
+      var told = 0;
+      c.addListener(() => told++);
+      await c.startFirstDevice();
+      expect(c.hasKey, isTrue);
+      expect(told, greaterThan(0));
+      // The key is in the settings, and it is what the device listens and
+      // announces with.
+      final key = CircleKey.decode((await store.load()).key!)!;
+      expect(c.circle, key);
+      expect((c.token, c.tag), (key.bearer, key.tag));
+      expect(announcer.tags, [key.tag]);
+      expect(announcer.joinings, [false]);
+      final port = c.listeningPort!;
+      final phone = Phone(
+        port,
+        identity: CircleIdentity.of(key),
+        token: key.bearer,
+      );
+      expect((await phone.offer(1, 10))['state'], 'accepted');
+      // A key that no other device has: a device of the test circle does
+      // not reach it...
+      await expectLater(Phone(port).offer(1, 10), throwsA(isA<IOException>()));
+      // ...nor a request in plain HTTP.
+      final plain = HttpClient();
+      addTearDown(() => plain.close(force: true));
+      await expectLater(() async {
+        final request = await plain.getUrl(
+          Uri.parse('http://127.0.0.1:$port/who'),
+        );
+        await (await request.close()).drain<void>();
+      }(), throwsA(isA<IOException>()));
+      // A second tap keeps the key.
+      await c.startFirstDevice();
+      expect(c.circle, key);
+      expect(announcer.starts, hasLength(1));
+    });
+
+    test('requests need the circle\'s bearer: another circle\'s, or the '
+        'build\'s bare secret, is refused', () async {
       final (c, phone) = await started();
-      expect(c.token, codeToken('t0k', '123456'));
+      expect(c.token, testKey.bearer);
       expect((await phone.offer(1, 10))['state'], 'accepted');
       await phone.done('x');
       final port = c.listeningPort!;
-      expect(
-        await Phone(port, codeToken('t0k', '654321')).put('a', [1], 'x'),
-        401,
-      );
-      expect(await Phone(port, 't0k').put('a', [1], 'x'), 401);
+      expect(await Phone(port, token: otherKey.bearer).put('a', [1], 'x'), 401);
+      expect(await Phone(port, token: 't0k').put('a', [1], 'x'), 401);
     });
 
     test('the announcement carries the circle\'s tag, and Add a device is '
         'not open', () async {
       final (c, _) = await started();
-      expect(c.tag, codeTag('t0k', '123456'), reason: 'the old code\'s tag');
-      expect(announcer.tags, [c.circle!.tag]);
-      expect(announcer.tags.single, isNot(c.tag));
+      expect(c.tag, testKey.tag);
+      expect(announcer.tags, [testKey.tag]);
       expect(announcer.joinings, [false]);
     });
 
-    test('a new device has a code of its own that the user has yet to '
-        'choose', () async {
+    test('the identity is one object for one key, and a new one for a new '
+        'key', () async {
       final (c, _) = await started();
-      expect(c.settings.code, '123456');
-      expect(c.settings.codeChosen, isFalse);
+      final first = c.identity!;
+      expect(identical(c.identity, first), isTrue);
+      expect(first.publicPoint, testIdentity.publicPoint);
+      await c.startOver();
+      final second = c.identity!;
+      expect(identical(second, first), isFalse);
+      expect(identical(c.identity, second), isTrue);
+      expect(c.circle, isNot(testKey));
+      await c.takeKey(otherKey);
+      expect(identical(c.identity, second), isFalse);
+      expect(identical(c.identity, c.identity), isTrue);
+      expect(c.identity!.publicPoint, otherIdentity.publicPoint);
+      expect(CircleKey.decode((await store.load()).key!), otherKey);
     });
 
-    test('setCode: the code is saved as chosen, the device is announced '
-        'under its tag, and requests need its token from then on', () async {
+    test('Start over makes a new key: a request with the old bearer gets '
+        '401, and a send after both have the new key goes through', () async {
+      final port = await freePort();
+      final c = build(port: port);
+      await c.start();
+      // The other device, which sends to this one as the app wires it.
+      final home = Directory('${tmp.path}/other')..createSync();
+      final otherStore = SettingsStore(
+        File('${home.path}/settings.json'),
+        defaultFolder: '${home.path}/in',
+        defaultName: () async => 'Pixel 8',
+      );
+      await otherStore.save(
+        Settings(folder: '${home.path}/in', key: testKey.encode()),
+      );
+      final other = AppController(
+        store: otherStore,
+        shell: FakeShell(),
+        announcer: FakeAnnouncer(),
+        secret: 't0k',
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      await other.start();
+      addTearDown(other.close);
+      final client = PeerClient(
+        token: () => other.token,
+        identity: () => other.identity,
+      );
+      addTearDown(client.close);
+      final base = Uri.parse('https://127.0.0.1:$port');
+      final note = File('${home.path}/note.txt')..writeAsStringSync('hello');
+
+      Future<bool> send() async {
+        final reply = await client.offer(
+          base,
+          count: 1,
+          bytes: 5,
+          kind: OfferKind.files,
+          from: other.settings.me,
+        );
+        if (reply?.state != OfferState.accepted) return false;
+        final sent = await client.upload(base, note, reply!.id!);
+        await client.done(base, reply.id!);
+        return sent == UploadOutcome.saved;
+      }
+
+      expect(await send(), isTrue);
+      await c.startOver();
+      expect(c.listeningPort, port);
+      final fresh = c.circle!;
+      expect(fresh, isNot(testKey));
+      // The old bearer, over a connection to the new certificate: 401.
+      expect(
+        await Phone(
+          port,
+          identity: c.identity,
+          token: testKey.bearer,
+        ).put('a', [1], 'x'),
+        401,
+      );
+      // The other device, still with the old key, does not reach it.
+      expect(await send(), isFalse);
+      // Once it has the new key, its next send goes through.
+      await other.takeKey(fresh);
+      expect(await send(), isTrue);
+      expect(folder.listSync(), hasLength(2));
+    });
+  });
+
+  group('Add a device', () {
+    const newDevice = Peer(id: 'a1b2c3d4e5f60011', name: 'Pixel 8');
+    late PeerClient guest;
+
+    setUp(() => guest = PeerClient(token: () => '', identity: () => null));
+    tearDown(() => guest.close());
+
+    Uri baseOf(AppController c) =>
+        Uri.parse('https://127.0.0.1:${c.listeningPort}');
+
+    /// Digits other than [digits].
+    String other(String digits) => digits == '418205' ? '418206' : '418205';
+
+    /// The new device's handshake with [c], with [digits]: the key it gets,
+    /// or what [c] refuses it with.
+    Future<CircleKey> handshake(AppController c, String digits) async {
+      final join = JoinGuest(
+        digits: digits,
+        me: newDevice,
+        host: c.settings.me,
+      );
+      final start = await guest.joinStart(baseOf(c), newDevice, join.share);
+      return join.open(
+        await guest.joinFinish(
+          baseOf(c),
+          start.session,
+          join.confirmFor(start),
+        ),
+      );
+    }
+
+    /// What [c] answers when it is asked who it is.
+    Future<Map<String, dynamic>> who(AppController c) async {
+      final client = circleClient(c.identity);
+      try {
+        final request = await client.getUrl(baseOf(c).replace(path: '/who'));
+        final response = await request.close();
+        return jsonDecode(await response.transform(utf8.decoder).join())
+            as Map<String, dynamic>;
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    const longer = Duration(hours: 1);
+
+    test('opens with six new digits for five minutes, announces join and '
+        'says join when asked', () async {
+      final (c, _) = await started();
+      expect(c.adding, isNull);
+      expect(await who(c), isNot(contains('join')));
+      var told = 0;
+      c.addListener(() => told++);
+      await c.openAdding();
+      expect(told, greaterThan(0));
+      final adding = c.adding!;
+      expect(adding.digits, matches(RegExp(r'^[0-9]{6}$')));
+      expect(adding.left, kJoinOpenFor);
+      expect(adding.state, JoinHostState.open);
+      expect((adding.failures, adding.addedName), (0, null));
+      expect(announcer.joinings, [false, true]);
+      expect(announcer.tags.last, testKey.tag);
+      expect((await who(c))['join'], isTrue);
+    });
+
+    test('it counts down every second', () async {
+      final (c, _) = await started();
+      await c.openAdding();
+      final adding = c.adding!;
+      var told = 0;
+      adding.addListener(() => told++);
+      clock = clock.add(const Duration(seconds: 8));
+      await eventually(
+        () => adding.left == const Duration(minutes: 4, seconds: 52),
+      );
+      expect(told, greaterThan(0));
+      expect(adding.state, JoinHostState.open);
+    });
+
+    test('it closes when a device was added, which it names at once, and '
+        'then announces without join', () async {
+      final (c, _) = await started(countdownEvery: longer);
+      await c.openAdding();
+      final adding = c.adding!;
+      expect(await handshake(c, adding.digits), testKey);
+      expect(adding.state, JoinHostState.added);
+      expect(adding.addedName, 'Pixel 8');
+      expect(adding.left, Duration.zero);
+      expect(announcer.joinings, [false, true, false]);
+      expect(await who(c), isNot(contains('join')));
+      await expectLater(
+        handshake(c, adding.digits),
+        throwsA(isA<JoinClosed>()),
+      );
+      // It stays, to say so, until it is closed.
+      expect(c.adding, same(adding));
+    });
+
+    test('it closes after three failures, and then announces without '
+        'join', () async {
+      final (c, _) = await started(countdownEvery: longer);
+      await c.openAdding();
+      final adding = c.adding!;
+      for (var i = 1; i <= kJoinTries; i++) {
+        await expectLater(
+          handshake(c, other(adding.digits)),
+          throwsA(isA<JoinNoMatch>()),
+        );
+        expect(adding.failures, i);
+      }
+      expect(adding.state, JoinHostState.tooManyTries);
+      expect(announcer.joinings, [false, true, false]);
+      expect(await who(c), isNot(contains('join')));
+      await expectLater(
+        handshake(c, adding.digits),
+        throwsA(isA<JoinClosed>()),
+      );
+    });
+
+    test('it closes after five minutes, and then announces without '
+        'join', () async {
+      final (c, _) = await started();
+      await c.openAdding();
+      final adding = c.adding!;
+      clock = clock.add(kJoinOpenFor);
+      await eventually(() => adding.state == JoinHostState.expired);
+      expect(adding.left, Duration.zero);
+      expect(announcer.joinings, [false, true, false]);
+      expect(await who(c), isNot(contains('join')));
+      await expectLater(
+        handshake(c, adding.digits),
+        throwsA(isA<JoinClosed>()),
+      );
+    });
+
+    test('closeAdding closes it, and then it announces without join', () async {
+      final (c, _) = await started();
+      await c.openAdding();
+      final digits = c.adding!.digits;
+      var told = 0;
+      c.addListener(() => told++);
+      c.closeAdding();
+      expect(c.adding, isNull);
+      expect(told, greaterThan(0));
+      await pumpEventQueue();
+      expect(announcer.joinings, [false, true, false]);
+      expect(await who(c), isNot(contains('join')));
+      await expectLater(handshake(c, digits), throwsA(isA<JoinClosed>()));
+    });
+
+    test('closed when its time has just run out, before the countdown has '
+        'noticed, it is announced without join all the same', () async {
+      final (c, _) = await started(countdownEvery: longer);
+      await c.openAdding();
+      clock = clock.add(kJoinOpenFor);
+      c.closeAdding();
+      await pumpEventQueue();
+      expect(announcer.joinings, [false, true, false]);
+    });
+
+    test('once the five minutes are over nothing says join, also before the '
+        'countdown has noticed', () async {
+      final (c, _) = await started(countdownEvery: longer);
+      await c.openAdding();
+      clock = clock.add(kJoinOpenFor);
+      expect(await who(c), isNot(contains('join')));
+      await c.setName('Desk');
+      expect(announcer.joinings.last, isFalse);
+    });
+
+    test('a new key closes it: the old digits hand nothing over', () async {
+      final (c, _) = await started();
+      await c.openAdding();
+      final digits = c.adding!.digits;
+      await c.startOver();
+      expect(c.adding, isNull);
+      expect(announcer.joinings.last, isFalse);
+      await expectLater(handshake(c, digits), throwsA(isA<JoinClosed>()));
+    });
+
+    test('a controller started anew has nothing open', () async {
+      final (first, _) = await started();
+      await first.openAdding();
+      final digits = first.adding!.digits;
+      // The system ends the app while Add a device is open; it starts
+      // again from its settings.
+      await first.close();
+      final c = build();
+      await c.start();
+      expect(c.adding, isNull);
+      expect(announcer.joinings.last, isFalse);
+      expect(await who(c), isNot(contains('join')));
+      await expectLater(handshake(c, digits), throwsA(isA<JoinClosed>()));
+    });
+  });
+
+  group('the code of version 1', () {
+    test(
+      'oldTag is the old code\'s tag only when the code was chosen',
+      () async {
+        Future<String?> oldTagOf(Map<String, Object?> saved) async {
+          store.file.writeAsStringSync(
+            jsonEncode({'key': testKey.encode(), ...saved}),
+          );
+          final c = build();
+          await c.start();
+          final tag = c.oldTag;
+          await c.close();
+          return tag;
+        }
+
+        expect(
+          await oldTagOf({'code': '483920', 'codeChosen': true}),
+          codeTag('t0k', '483920'),
+        );
+        // A code the device made for itself, which no other device had.
+        expect(await oldTagOf({'code': '483920', 'codeChosen': false}), isNull);
+        // A device that never had a code.
+        expect(await oldTagOf({}), isNull);
+      },
+    );
+
+    test('setCode: the code is saved as chosen and gives the old tag; the '
+        'announcement and the requests stay the circle\'s', () async {
       final (c, phone) = await started();
       expect(await c.setCode(' 654 321 '), isTrue);
-      expect(c.settings.code, '654321');
-      expect(c.settings.codeChosen, isTrue);
+      expect((c.settings.code, c.settings.codeChosen), ('654321', true));
       final saved = await store.load();
-      expect(saved.code, '654321');
-      expect(saved.codeChosen, isTrue);
-      expect(c.tag, codeTag('t0k', '654321'));
-      expect(announcer.starts, hasLength(2));
-      expect(await phone.put('a', [1], 'x'), 401);
-      final joined = Phone(c.listeningPort!, codeToken('t0k', '654321'));
-      expect((await joined.offer(1, 10))['state'], 'accepted');
+      expect((saved.code, saved.codeChosen), ('654321', true));
+      expect(c.oldTag, codeTag('t0k', '654321'));
+      expect(c.tag, testKey.tag);
+      expect(announcer.starts, hasLength(1));
+      expect((await phone.offer(1, 10))['state'], 'accepted');
     });
 
     test(
       'setCode with the code the device has only marks it as chosen',
       () async {
-        final (c, phone) = await started();
+        final (c, phone) = await started(
+          saved: Settings(
+            folder: folder.path,
+            code: '123456',
+            codeChosen: false,
+          ),
+        );
+        expect(c.oldTag, isNull);
         expect(await c.setCode('123456'), isTrue);
         expect(c.settings.codeChosen, isTrue);
         expect((await store.load()).codeChosen, isTrue);
+        expect(c.oldTag, codeTag('t0k', '123456'));
         expect(announcer.starts, hasLength(1));
         expect((await phone.offer(1, 10))['state'], 'accepted');
       },
@@ -1748,7 +2138,7 @@ void main() {
         for (final not in ['', '12345', '1234567', 'abcdef']) {
           expect(await c.setCode(not), isFalse, reason: not);
         }
-        expect(c.settings.code, '123456');
+        expect(c.settings.code, isEmpty);
         expect(c.settings.codeChosen, isFalse);
         expect(announcer.starts, hasLength(1));
       },

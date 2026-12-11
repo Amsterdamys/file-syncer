@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_protocol/token.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -13,6 +12,7 @@ import 'controller.dart';
 import 'direct_search.dart';
 import 'home_screen.dart';
 import 'ios_shell.dart';
+import 'joiner.dart';
 import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'send_controller.dart';
@@ -78,7 +78,6 @@ Future<void> phoneMain() async {
       File('${support.path}/settings.json'),
       defaultFolder: kPhoneFolder,
       defaultName: shell.deviceName,
-      oldCode: firstCode(kToken),
     ),
     hasAccess: () => Permission.manageExternalStorage.isGranted,
     askAccess: () => Permission.manageExternalStorage.request(),
@@ -152,8 +151,8 @@ Future<void> _run({
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(
-    tag: () => app.circle?.tag,
-    oldTag: () => app.tag, // TEMPORARY until Task 8: the old code's tag.
+    tag: () => app.tag,
+    oldTag: () => app.oldTag,
     identity: () => app.identity,
   );
   final send = SendController(
@@ -172,6 +171,12 @@ Future<void> _run({
     tempDir: temp,
     keepAwake: awake.sending,
   );
+  final joiner = Joiner(
+    app: app,
+    search: search,
+    client: client,
+    afterAdded: send.search,
+  );
   // An Android phone looks for newer versions of the app and installs
   // them; an iPhone or iPad gets the app from a computer. And only the
   // published app does: one built with a key of its own is another app.
@@ -189,6 +194,7 @@ Future<void> _run({
     PhoneApp(
       app: app,
       send: send,
+      joiner: joiner,
       navigator: navigator,
       hasAccess: hasAccess,
       askAccess: askAccess,
@@ -208,6 +214,7 @@ class PhoneApp extends StatefulWidget {
     super.key,
     required this.app,
     required this.send,
+    required this.joiner,
     required this.navigator,
     required this.hasAccess,
     required this.askAccess,
@@ -216,6 +223,10 @@ class PhoneApp extends StatefulWidget {
 
   final AppController app;
   final SendController send;
+
+  /// Adds this phone to the user's other devices, with the six digits that
+  /// one of them shows.
+  final Joiner joiner;
   final GlobalKey<NavigatorState> navigator;
 
   /// Looks for newer versions of the app, where the app has such a thing.

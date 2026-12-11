@@ -10,6 +10,7 @@ import 'awake.dart';
 import 'computer.dart';
 import 'controller.dart';
 import 'direct_search.dart';
+import 'joiner.dart';
 import 'login_item.dart';
 import 'peer_client.dart';
 import 'send_controller.dart';
@@ -84,7 +85,6 @@ Future<void> _macMain() async {
       ),
       defaultFolder: '$home/Documents/phone-screenshots',
       defaultName: shell.deviceName,
-      oldCode: firstCode(kToken),
     ),
     shell: shell,
     announcer: DnsSdAnnouncer(log: log),
@@ -96,7 +96,7 @@ Future<void> _macMain() async {
     log: log,
     keepAwake: awake.receiving,
   );
-  final send = _sender(controller, keepAwake: awake.sending);
+  final (send, joiner) = _sender(controller, keepAwake: awake.sending);
   // A Mac is told of a newer version and shown where to download it: an
   // update the app installed by itself would make macOS ask for its
   // permissions again every time.
@@ -105,6 +105,7 @@ Future<void> _macMain() async {
     DesktopApp(
       app: controller,
       send: send,
+      joiner: joiner,
       home: home,
       updater: !_published
           ? null
@@ -155,11 +156,12 @@ Future<void> _windowsMain() async {
     log: log,
   );
   window.onQuitAsked = () => quitApp(controller, window);
-  final send = _sender(controller);
+  final (send, joiner) = _sender(controller);
   await _run(
     DesktopApp(
       app: controller,
       send: send,
+      joiner: joiner,
       home: places.home,
       windows: true,
       navigatorKey: navigator,
@@ -183,9 +185,10 @@ Future<void> _windowsMain() async {
   );
 }
 
-/// What sends from this computer, on either system. [keepAwake] hears when
-/// a send starts and when it is over.
-SendController _sender(
+/// What sends from this computer, and what adds it to the user's other
+/// devices, on either system. [keepAwake] hears when a send starts and when
+/// it is over.
+(SendController, Joiner) _sender(
   AppController controller, {
   void Function(bool on)? keepAwake,
 }) {
@@ -196,11 +199,11 @@ SendController _sender(
   // What the devices announce, and what they answer when asked directly:
   // a network may carry only one of the two.
   final search = Search(
-    tag: () => controller.circle?.tag,
-    oldTag: () => controller.tag, // TEMPORARY until Task 8: the old code's tag.
+    tag: () => controller.tag,
+    oldTag: () => controller.oldTag,
     identity: () => controller.identity,
   );
-  return SendController(
+  final send = SendController(
     app: controller,
     browse: search.all,
     runner: SendRunner(
@@ -216,6 +219,13 @@ SendController _sender(
     tempDir: Directory.systemTemp,
     keepAwake: keepAwake,
   );
+  final joiner = Joiner(
+    app: controller,
+    search: search,
+    client: client,
+    afterAdded: send.search,
+  );
+  return (send, joiner);
 }
 
 Future<void> _run(DesktopApp app) async {
@@ -233,6 +243,7 @@ class DesktopApp extends StatelessWidget {
     super.key,
     required this.app,
     required this.send,
+    required this.joiner,
     required this.home,
     this.windows = false,
     this.navigatorKey,
@@ -242,6 +253,10 @@ class DesktopApp extends StatelessWidget {
 
   final AppController app;
   final SendController send;
+
+  /// Adds this computer to the user's other devices, with the six digits
+  /// that one of them shows.
+  final Joiner joiner;
   final String home;
 
   /// Looks for newer versions of the app.

@@ -261,6 +261,24 @@ void main() {
     expect((without.id, without.name, without.address), ('cd34', 'PC', null));
   });
 
+  test('an address over https, where a device of version 2 answers, is '
+      'kept', () async {
+    final s = await store.load();
+    await store.save(
+      s.copyWith(
+        target: SavedDevice(
+          id: 'ab12',
+          name: 'Pixel 8',
+          address: Uri.parse('https://192.168.0.20:8765'),
+        ),
+      ),
+    );
+    expect(
+      (await store.load()).target!.address,
+      Uri.parse('https://192.168.0.20:8765'),
+    );
+  });
+
   test('a broken target is dropped, a broken address only loses the '
       'address', () async {
     store.file.parent.createSync(recursive: true);
@@ -430,43 +448,24 @@ void main() {
   });
 
   group('the code', () {
-    SettingsStore withCodes({String? oldCode}) => SettingsStore(
-      store.file,
-      defaultFolder: '/x',
-      defaultName: () async => 'Mac',
-      newId: () => 'id${++made}',
-      newCode: () => '48392$made',
-      oldCode: oldCode,
-    );
+    // A version 1 device's code: version 2 keeps it only to recognise the
+    // devices that still have version 1.
 
-    test('a new device makes itself a code the user has yet to choose, '
-        'and saves it', () async {
-      final first = await withCodes(oldCode: '111111').load();
-      expect(first.code, '483921');
-      expect(first.codeChosen, isFalse);
-      final again = await withCodes(oldCode: '111111').load();
-      expect(again.code, '483921');
-      expect(again.codeChosen, isFalse);
-    });
-
-    test('a device set up before there were codes takes the old one, as '
-        'chosen, and saves it', () async {
-      await store.file.parent.create(recursive: true);
-      await store.file.writeAsString(
-        jsonEncode({'id': 'mac1', 'name': 'Mac', 'folder': '/x'}),
-      );
-      final s = await withCodes(oldCode: '111111').load();
-      expect(s.code, '111111');
-      expect(s.codeChosen, isTrue);
-      final saved = jsonDecode(await store.file.readAsString()) as Map;
-      expect(saved['code'], '111111');
-      expect(saved['codeChosen'], isTrue);
+    test('a new file has no code', () async {
+      final s = await store.load();
+      expect(s.code, isEmpty);
+      expect(s.codeChosen, isFalse);
+      final onDisk = jsonDecode(await store.file.readAsString()) as Map;
+      expect(onDisk.containsKey('code'), isFalse);
+      expect(onDisk.containsKey('codeChosen'), isFalse);
+      final again = await store.load();
+      expect((again.code, again.codeChosen), ('', false));
     });
 
     test('a chosen code is saved and loaded', () async {
-      final s = await withCodes().load();
+      final s = await store.load();
       await store.save(s.copyWith(code: '000042', codeChosen: true));
-      final again = await withCodes().load();
+      final again = await store.load();
       expect(again.code, '000042');
       expect(again.codeChosen, isTrue);
       expect(again.id, s.id);
@@ -482,14 +481,146 @@ void main() {
           'codeChosen': true,
         }),
       );
-      final s = await withCodes(oldCode: '111111').load();
-      expect(s.code, '111111');
+      final s = await store.load();
+      expect(s.code, isEmpty);
+      expect(s.codeChosen, isFalse);
     });
 
     test('copyWith keeps the code unless one is given', () {
       const s = Settings(folder: '/x', code: '483920', codeChosen: false);
       expect(s.copyWith(name: 'B').code, '483920');
       expect(s.copyWith(name: 'B').codeChosen, isFalse);
+    });
+  });
+
+  group('the key', () {
+    // Made up for this test: the key of no device.
+    final key = CircleKey(List.generate(32, (i) => 255 - i));
+
+    Future<void> write(Map<String, Object?> values) async {
+      await store.file.parent.create(recursive: true);
+      await store.file.writeAsString(jsonEncode(values));
+    }
+
+    test('the key is saved and read back', () async {
+      final s = await store.load();
+      expect(s.key, isNull);
+      expect(s.hasKey, isFalse);
+      await store.save(s.copyWith(key: key.encode()));
+      final again = await store.load();
+      expect(again.hasKey, isTrue);
+      expect(CircleKey.decode(again.key!), key);
+      final onDisk = jsonDecode(await store.file.readAsString()) as Map;
+      expect(onDisk['key'], key.encode());
+      // Every other change keeps it.
+      expect(again.copyWith(name: 'Desk', askFirst: true).key, again.key);
+    });
+
+    test('anything else under key is no key', () async {
+      for (final other in <Object>[
+        7,
+        '',
+        'not a key',
+        base64Url.encode(List.filled(16, 1)),
+        base64Url.encode(List.filled(33, 1)),
+      ]) {
+        await write({'id': 'mac1', 'name': 'Mac', 'key': other});
+        final s = await store.load();
+        expect((s.key, s.hasKey), (null, false), reason: '$other');
+      }
+    });
+
+    test('a 1.x file (code, codeChosen, targets, no key) reads as no key, '
+        'keeps the code and the targets', () async {
+      // As version 1.6 writes it.
+      await write({
+        'id': 'a1b2c3d4e5f60011',
+        'name': 'MacBook Pro',
+        'folder': '/Users/me/Documents/phone-screenshots',
+        'askFirst': true,
+        'target': {
+          'id': 'c0ffee0000000001',
+          'name': 'Pixel 8',
+          'address': 'http://192.168.0.20:8765',
+        },
+        'targets': [
+          {
+            'id': 'c0ffee0000000001',
+            'name': 'Pixel 8',
+            'address': 'http://192.168.0.20:8765',
+          },
+          {'id': 'c0ffee0000000002', 'name': 'iPad'},
+        ],
+        'code': '483920',
+        'codeChosen': true,
+      });
+      final s = await store.load();
+      expect(s.key, isNull);
+      expect(s.hasKey, isFalse);
+      expect((s.code, s.codeChosen), ('483920', true));
+      expect([for (final t in s.targets) t.name], ['Pixel 8', 'iPad']);
+      expect(s.target!.address, Uri.parse('http://192.168.0.20:8765'));
+      expect(s.targetsChosen, isTrue);
+      expect((s.id, s.askFirst), ('a1b2c3d4e5f60011', true));
+      // A later save keeps them: the code for the devices that still have
+      // version 1, the devices for the sends.
+      await store.save(s.copyWith(key: key.encode()));
+      final again = await store.load();
+      expect((again.code, again.codeChosen), ('483920', true));
+      expect([for (final t in again.targets) t.name], ['Pixel 8', 'iPad']);
+      expect(again.hasKey, isTrue);
+    });
+  });
+
+  group('the file', () {
+    // It holds the circle's key: nobody else may read it, and no save may
+    // leave it half written.
+    File leftover() => File('${store.file.path}.tmp');
+
+    test(
+      'the file is readable by the user only',
+      () async {
+        final s = await store.load();
+        expect(FileStat.statSync(store.file.path).mode & 0x1ff, 0x180);
+        await store.save(s.copyWith(askFirst: true));
+        expect(FileStat.statSync(store.file.path).mode & 0x1ff, 0x180);
+      },
+      skip: Platform.isWindows
+          ? 'Windows keeps it in a per-user folder'
+          : false,
+    );
+
+    test('many quick saves end with the last one, and the file always reads '
+        'whole', () async {
+      final first = await store.load();
+      var over = false;
+      final saves = Future.wait([
+        for (var i = 1; i <= 20; i++)
+          store.save(first.copyWith(name: 'Mac $i')),
+      ]).whenComplete(() => over = true);
+      var reads = 0;
+      while (!over) {
+        final text = store.file.readAsStringSync();
+        expect(jsonDecode(text), isA<Map<String, dynamic>>(), reason: text);
+        reads++;
+        await Future<void>.delayed(Duration.zero);
+      }
+      await saves;
+      expect(reads, greaterThan(0));
+      expect((await store.load()).name, 'Mac 20');
+      expect(leftover().existsSync(), isFalse);
+    });
+
+    test('a leftover temporary file does not stop the next save', () async {
+      final s = await store.load();
+      leftover().writeAsStringSync('{"name": "half');
+      if (!Platform.isWindows) {
+        // As an earlier save may have left it: the user's, and read-only.
+        Process.runSync('/bin/chmod', ['400', leftover().path]);
+      }
+      await store.save(s.copyWith(name: 'Desk'));
+      expect((await store.load()).name, 'Desk');
+      expect(leftover().existsSync(), isFalse);
     });
   });
 

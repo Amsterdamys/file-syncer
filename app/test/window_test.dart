@@ -292,10 +292,14 @@ void main() {
       expect(send.calls.where((c) => c == 'search'), hasLength(1));
     });
 
-    testWidgets('before the code is chosen, it starts no search', (
+    testWidgets('before this Mac has its key, it starts no search', (
       tester,
     ) async {
-      app.current = app.current.copyWith(codeChosen: false);
+      app.current = Settings(
+        id: app.current.id,
+        name: app.current.name,
+        folder: app.current.folder,
+      );
       await pump(tester);
       await leaveAndReturn(tester);
       expect(send.calls, isNot(contains('search')));

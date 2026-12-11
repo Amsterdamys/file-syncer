@@ -81,12 +81,103 @@ class _Coming {
   bool shown = true;
 }
 
-/// TEMPORARY until Task 8, which makes the circle from the key in the
-/// settings. A random key that nobody knows, made once (building a
-/// certificate is slow): every app of a process shares it, and nothing
-/// else can talk to it.
-final _temporaryKey = CircleKey.random();
-final _temporaryIdentity = CircleIdentity.of(_temporaryKey);
+/// **Add a device** while it is shown: the six digits the new device types,
+/// how long they still work, and how it stands. It tells its listeners of
+/// every change: every second while the digits work, and at once when a
+/// device was added or a try failed.
+class Adding extends ChangeNotifier {
+  Adding({
+    required this.digits,
+    required this._left,
+    this._state = JoinHostState.open,
+    this._failures = 0,
+    this._addedName,
+  });
+
+  /// What the new device types. A secret: shown, never logged or sent.
+  final String digits;
+
+  Duration _left;
+  JoinHostState _state;
+  int _failures;
+  String? _addedName;
+
+  /// How long the digits still work, in whole seconds; zero once they
+  /// don't.
+  Duration get left => _left;
+
+  JoinHostState get state => _state;
+
+  /// How many handshakes failed: wrong digits, or one that was dropped.
+  int get failures => _failures;
+
+  /// The name of the device that was added; `null` until one was.
+  String? get addedName => _addedName;
+
+  /// Shows what is given, and tells the listeners when anything changed.
+  void update({
+    Duration? left,
+    JoinHostState? state,
+    int? failures,
+    String? addedName,
+  }) {
+    final before = (_left, _state, _failures, _addedName);
+    _left = left ?? _left;
+    _state = state ?? _state;
+    _failures = failures ?? _failures;
+    _addedName = addedName ?? _addedName;
+    if ((_left, _state, _failures, _addedName) != before) notifyListeners();
+  }
+}
+
+/// What a device makes of its key, made once for each key: the identity
+/// in particular is one object for as long as the key stays, because a
+/// client keeps its connections for as long as it gets the same one.
+class _Circle {
+  _Circle(this.text, this.key);
+
+  /// The key as the settings hold it.
+  final String text;
+  final CircleKey key;
+
+  /// Made when it is first needed: making a certificate takes a while.
+  late final CircleIdentity identity = CircleIdentity.of(key);
+  late final String bearer = key.bearer;
+  late final String tag = key.tag;
+}
+
+/// The host of **Add a device**, which tells the controller after every
+/// step of a new device, so that what is shown and announced follows at
+/// once.
+class _Host extends JoinHost {
+  _Host({
+    required super.digits,
+    required super.me,
+    required super.key,
+    required super.now,
+    required this.stepped,
+  });
+
+  final void Function() stepped;
+
+  @override
+  JoinStart start(Peer from, Uint8List share) {
+    try {
+      return super.start(from, share);
+    } finally {
+      stepped();
+    }
+  }
+
+  @override
+  JoinFinish finish(String session, Uint8List confirm) {
+    try {
+      return super.finish(session, confirm);
+    } finally {
+      stepped();
+    }
+  }
+}
 
 /// Everything the app does besides drawing its window: keeps the settings,
 /// runs the receiver, announces the device, asks and notifies through
@@ -111,11 +202,16 @@ class AppController extends ChangeNotifier {
     this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
     this.closeAfter = const Duration(seconds: 2),
+    this.countdownEvery = const Duration(seconds: 1),
   }) : _settings = Settings(folder: store.defaultFolder);
 
   /// How long the popup of an arrival that went well stays before it
   /// closes by itself.
   final Duration closeAfter;
+
+  /// How often **Add a device** counts down, and settles a handshake that
+  /// ran out of time.
+  final Duration countdownEvery;
 
   /// The shortest time between two redraws for the progress of files that
   /// are arriving.
@@ -135,8 +231,8 @@ class AppController extends ChangeNotifier {
   /// Starts the app at login; `null` on a device that has no such thing.
   final StartAtLogin? loginItem;
 
-  /// What every copy of one build shares. With the code it gives the
-  /// [token] and the [tag].
+  /// What every copy of one build shares. With the code of version 1 it
+  /// gives the [oldTag].
   final String secret;
   final int port;
   final InternetAddress? address;
@@ -175,10 +271,23 @@ class AppController extends ChangeNotifier {
 
   Settings _settings;
   Receiver? _receiver;
+
+  /// The circle the receiver shows the certificate of, and is announced in.
+  _Circle? _listeningAs;
   StreamSubscription<ReceiverEvent>? _events;
   Timer? _retry;
   bool _closed = false;
   bool _suspended = false;
+
+  /// What was made of the key the settings hold, or of the last one.
+  _Circle? _made;
+
+  /// **Add a device**: its host, what it shows, and its countdown. The host
+  /// and what it shows stay once it closed by itself, to say how it
+  /// ended, until [closeAdding].
+  _Host? _host;
+  Adding? _adding;
+  Timer? _countdown;
 
   /// The request the screen is kept on for, if any.
   String? _active;
@@ -219,26 +328,46 @@ class AppController extends ChangeNotifier {
     apple: apple,
   );
 
-  /// What this device's requests carry and what it wants to see in the
-  /// ones it gets: only a device of the same build with the same code
-  /// knows it.
-  String get token => codeToken(secret, _settings.code);
+  /// What is made of the key the settings hold; `null` without a key.
+  _Circle? get _current {
+    final text = settings.key;
+    if (text == null) return null;
+    final made = _made;
+    if (made != null && made.text == text) return made;
+    final key = CircleKey.decode(text);
+    return key == null ? null : _made = _Circle(text, key);
+  }
 
-  /// What a version 1 device with this code announces: the old code's tag,
-  /// which is how a 2.0 device recognises it, as outdated. TEMPORARY until
-  /// Task 8, which gives the announcement the circle's tag instead and
-  /// keeps this one for that.
-  String get tag => codeTag(secret, _settings.code);
+  /// The key this device shares with the user's other devices; `null`
+  /// until it has one.
+  CircleKey? get circle => _current?.key;
 
-  /// This device's circle key. TEMPORARY until Task 8, which makes it from
-  /// the key in the settings (`null` while there is none).
-  CircleKey? get circle => _temporaryKey;
+  /// Whether this device has its key. Without one it neither listens nor
+  /// announces, and reaches nobody: it is new to the user's devices.
+  bool get hasKey => _current != null;
 
   /// This device's circle: the certificate its receiver shows, and the key
-  /// a device it sends to must hold. TEMPORARY until Task 8, which makes it
-  /// from the key in the settings (`null` while there is none): until then
-  /// a circle that no other device has.
-  CircleIdentity? get identity => _temporaryIdentity;
+  /// a device it sends to must hold; `null` without a key. One object for
+  /// as long as the key stays, and a new one when the key changes.
+  CircleIdentity? get identity => _current?.identity;
+
+  /// What this device's requests carry and what it wants to see in the
+  /// ones it gets: only the devices with its key know it. Empty without a
+  /// key.
+  String get token => _current?.bearer ?? '';
+
+  /// What the devices of this device's circle announce; `null` without a
+  /// key.
+  String? get tag => _current?.tag;
+
+  /// What a device of version 1 with this device's old code announces, by
+  /// which it is shown as one of the user's own that still has to be
+  /// updated: only when the code was the user's (made or typed), and so
+  /// shared with their other devices. `null` otherwise.
+  String? get oldTag {
+    final s = settings;
+    return s.codeChosen && s.code.isNotEmpty ? codeTag(secret, s.code) : null;
+  }
 
   /// The port the receiver listens on, or `null` while it can't.
   int? get listeningPort => _receiver?.port;
@@ -432,10 +561,24 @@ class AppController extends ChangeNotifier {
   Future<void> _suspend() async {
     if (_closed || _suspended) return;
     _suspended = true;
+    await _stopReceiving();
+  }
+
+  /// Listens and announces anew, with the key of now: the certificate, the
+  /// bearer and the tag change with it. What was arriving is cut off.
+  Future<void> _relisten() => _inTurn(() async {
+    if (_closed) return;
+    await _stopReceiving();
+    await _listen();
+  });
+
+  /// Stops announcing and listening. A request that is open ends.
+  Future<void> _stopReceiving() async {
     _retry?.cancel();
     await announcer.stop();
     final receiver = _receiver;
     _receiver = null;
+    _listeningAs = null;
     await receiver?.close();
     await _events?.cancel();
     _events = null;
@@ -481,14 +624,22 @@ class AppController extends ChangeNotifier {
     keepAwake?.call(false);
   }
 
+  /// Listens with the circle's certificate, and announces. Without a key
+  /// it does nothing: no device could reach this one.
   Future<void> _listen() async {
     if (_closed || _suspended || _receiver != null) return;
+    final circle = _current;
+    if (circle == null) return;
     try {
       final receiver = await Receiver.start(
-        security: _temporaryIdentity.serverContext(),
+        security: circle.identity.serverContext(),
         folder: () => Directory(_settings.folder),
-        token: () => token,
-        tag: () => _temporaryKey.tag, // TEMPORARY until Task 8.
+        // The bearer of the key of the moment: once the key changed, nothing
+        // gets in until a receiver with the new certificate takes over.
+        token: () => (_current ?? circle).bearer,
+        tag: () => circle.tag,
+        joining: _addingOpen,
+        join: () => _host,
         me: () => _settings.me,
         decide: _decide,
         port: port,
@@ -502,6 +653,7 @@ class AppController extends ChangeNotifier {
         return;
       }
       _receiver = receiver;
+      _listeningAs = circle;
       _events = receiver.events.listen(_onEvent);
       _portBusy = false;
       log('listening on port ${receiver.port}, saving to ${_settings.folder}');
@@ -515,14 +667,16 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Announces this device under its current id, name and code.
+  /// Announces this device under its current id and name, in the circle it
+  /// listens in, and whether **Add a device** is open.
   Future<void> _startAnnouncing() async {
     final receiver = _receiver;
-    if (_closed || receiver == null) return;
+    final circle = _listeningAs;
+    if (_closed || _suspended || receiver == null || circle == null) return;
     await announcer.start(
       me: _settings.me,
-      tag: _temporaryKey.tag, // TEMPORARY until Task 8: the circle's tag.
-      joining: false, // TEMPORARY until Task 8: while Add a device is open.
+      tag: circle.tag,
+      joining: _addingOpen(),
       port: receiver.port,
       onState: (findable) {
         if (_closed || _notFindable == !findable) return;
@@ -758,17 +912,137 @@ class AppController extends ChangeNotifier {
     await _startAnnouncing();
   }
 
-  /// Gives this device the code in [raw], the one the user made or typed:
-  /// from then on it sees, and is seen by, the devices with that code.
-  /// `false`, and nothing changes, when [raw] isn't six digits.
+  /// Gives this device the code of version 1 in [raw], as the user's own:
+  /// the devices that still have version 1 with that code are shown as
+  /// theirs ([oldTag]). It reaches no device. `false`, and nothing changes,
+  /// when [raw] isn't six digits.
   Future<bool> setCode(String raw) async {
     final code = cleanCode(raw);
     if (code == null) return false;
-    final same = code == _settings.code;
-    if (same && _settings.codeChosen) return true;
+    if (code == _settings.code && _settings.codeChosen) return true;
     await _save(_settings.copyWith(code: code, codeChosen: true));
-    if (!same) await _startAnnouncing();
     return true;
+  }
+
+  /// **This is my first device**: a new key, which no other device has
+  /// yet; this device listens and announces with it at once. Nothing when
+  /// the device has a key already.
+  Future<void> startFirstDevice() async {
+    if (hasKey) return;
+    await _useKey(CircleKey.random());
+  }
+
+  /// **Start over with a new key**: every other device has to be added
+  /// again, and a device that kept the old key (a lost one) reaches none.
+  Future<void> startOver() => _useKey(CircleKey.random());
+
+  /// Keeps [key], which a device of the user's handed over when it added
+  /// this one, in place of the key it had, if any.
+  Future<void> takeKey(CircleKey key) => _useKey(key);
+
+  /// Makes [key] this device's key: saved, and listened and announced with.
+  /// **Add a device** closes first: it would hand over the key it was
+  /// opened with.
+  Future<void> _useKey(CircleKey key) async {
+    if (_closed) return;
+    final text = key.encode();
+    if (text == _settings.key) return;
+    _endAdding();
+    try {
+      await _save(_settings.copyWith(key: text));
+    } finally {
+      // Also when the file could not be written: this run goes on with the
+      // key it now has, and the error is the caller's to tell.
+      await _relisten();
+    }
+  }
+
+  /// **Add a device**, from its opening until [closeAdding]; `null` while
+  /// it is not open.
+  Adding? get adding => _adding;
+
+  /// Opens **Add a device** with six new digits, for [kJoinOpenFor]; one
+  /// that was open closes. The device announces that it is adding, and
+  /// says so when it is asked. Nothing without a key.
+  Future<void> openAdding() async {
+    final circle = _current;
+    if (_closed || circle == null) return;
+    _endAdding();
+    final host = _host = _Host(
+      digits: newCode(),
+      me: _settings.me,
+      key: circle.key,
+      now: now,
+      stepped: _followHost,
+    );
+    _adding = Adding(digits: host.digits, left: _leftUntil(host.closesAt));
+    _countdown = Timer.periodic(countdownEvery, (_) => _followHost());
+    _changed();
+    await _startAnnouncing();
+  }
+
+  /// Closes **Add a device**: its digits stop working, and the device is
+  /// announced without it.
+  void closeAdding() {
+    final adding = _adding;
+    if (_host == null && adding == null) return;
+    // What it shows is what was announced last: open, also when its time
+    // has just run out and the countdown has not come by since.
+    final announced = adding?.state == JoinHostState.open;
+    _endAdding();
+    _changed();
+    if (announced) unawaited(_startAnnouncing());
+  }
+
+  void _endAdding() {
+    _countdown?.cancel();
+    _countdown = null;
+    _host?.cancel();
+    _host = null;
+    _adding = null;
+  }
+
+  /// Whether **Add a device** is open now. The host is read after its
+  /// clock was looked at: one whose time ran out is closed, whether or
+  /// not the countdown has come by since.
+  bool _addingOpen() {
+    final host = _host;
+    if (host == null) return false;
+    host.tick();
+    return host.state == JoinHostState.open;
+  }
+
+  /// Brings what **Add a device** shows up to date with its host: every
+  /// [countdownEvery], and after every step of a new device. When it has
+  /// just closed, the device is announced without it.
+  void _followHost() {
+    final host = _host;
+    final adding = _adding;
+    if (host == null || adding == null) return;
+    final was = adding.state;
+    host.tick();
+    final state = host.state;
+    final open = state == JoinHostState.open;
+    adding.update(
+      left: open ? _leftUntil(host.closesAt) : Duration.zero,
+      state: state,
+      failures: host.failures,
+      addedName: host.added?.name,
+    );
+    if (open) return;
+    _countdown?.cancel();
+    _countdown = null;
+    if (was == JoinHostState.open) {
+      _changed();
+      unawaited(_startAnnouncing());
+    }
+  }
+
+  /// How long until [end], in whole seconds rounded up, as "Open for"
+  /// counts: from 5:00 down to 0:01.
+  Duration _leftUntil(DateTime end) {
+    final left = end.difference(now()).inMilliseconds;
+    return Duration(seconds: left <= 0 ? 0 : (left + 999) ~/ 1000);
   }
 
   /// Shows the interface in the language with this code; `null` follows
@@ -847,13 +1121,14 @@ class AppController extends ChangeNotifier {
     await shell.showInFinder(_settings.folder, const []);
   }
 
-  /// Stops announcing and listening.
+  /// Stops announcing and listening. **Add a device** closes with it.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
     _release(_active);
     _retry?.cancel();
     _closingArrival?.cancel();
+    _endAdding();
     await announcer.stop();
     await _events?.cancel();
     await _receiver?.close();

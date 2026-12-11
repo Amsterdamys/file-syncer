@@ -19,6 +19,7 @@ import 'package:screensync/src/text.dart';
 import 'package:screensync/src/transfer.dart';
 
 import 'fakes.dart';
+import 'tls_helpers.dart';
 
 const mac = SavedDevice(id: 'mac1', name: 'MacBook Pro');
 
@@ -80,11 +81,12 @@ void main() {
 
   setUp(() {
     app = FakeApp()
-      ..current = const Settings(
+      ..current = Settings(
         id: 'p1',
         name: 'Pixel 8',
         folder: '/storage/emulated/0/Download/File Syncer',
-        targets: [mac],
+        targets: const [mac],
+        key: testKey.encode(),
       );
     send = FakeSend(app);
     access = true;
@@ -229,10 +231,15 @@ void main() {
     expect(send.calls.where((c) => c == 'search'), hasLength(2));
   });
 
-  testWidgets('before the code is chosen, coming back starts no search', (
+  testWidgets('before this phone has its key, coming back starts no search', (
     tester,
   ) async {
-    app.current = app.current.copyWith(codeChosen: false);
+    app.current = const Settings(
+      id: 'p1',
+      name: 'Pixel 8',
+      folder: '/storage/emulated/0/Download/File Syncer',
+      targets: [mac],
+    );
     await pump(tester);
     await leaveAndReturn(tester);
     expect(send.calls, isNot(contains('search')));

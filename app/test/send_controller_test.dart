@@ -310,7 +310,7 @@ void main() {
     test('coming to the front looks for the devices again: the chosen one '
         'found at another address is remembered there', () async {
       final send = await build();
-      await app.setCode('483920');
+      await app.startFirstDevice();
       await send.search();
       onWifi = [device('mac1', 'Mac', '192.168.1.99')];
       send.cameToFront();
@@ -326,7 +326,7 @@ void main() {
     test('coming to the front with the chosen device not answering leaves '
         'it as it was', () async {
       final send = await build();
-      await app.setCode('483920');
+      await app.startFirstDevice();
       await send.search();
       onWifi = [];
       send.cameToFront();
@@ -334,10 +334,11 @@ void main() {
       expect('${send.target!.address}', 'http://192.168.1.23:8765');
     });
 
-    test('before this device has its code, coming to the front starts no '
-        'search', () async {
+    test('before this device has its key, coming to the front starts no '
+        'search, whatever code it has from version 1', () async {
       final send = await build();
-      expect(app.settings.codeChosen, isFalse);
+      await app.setCode('483920');
+      expect(app.settings.codeChosen, isTrue);
       send.cameToFront();
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(browses, 0);

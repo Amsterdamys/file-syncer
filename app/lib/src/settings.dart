@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
-import 'package:screensync_protocol/protocol.dart' as protocol show newCode;
 
 /// The device files are sent to: who it is, and where it last answered.
 class SavedDevice {
@@ -11,7 +10,8 @@ class SavedDevice {
   final String id;
   final String name;
 
-  /// `http://host:port` the device last answered at, if it ever did.
+  /// `https://host:port` the device last answered at, if it ever did; a
+  /// version from before saved it as `http://host:port`.
   final Uri? address;
 
   Map<String, Object?> toJson() => {
@@ -33,7 +33,7 @@ class SavedDevice {
     final uri = raw is String ? Uri.tryParse(raw) : null;
     final usable =
         uri != null &&
-        uri.scheme == 'http' &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
         uri.host.isNotEmpty &&
         uri.hasPort;
     return SavedDevice(id: id, name: name, address: usable ? uri : null);
@@ -53,6 +53,7 @@ class Settings {
     this.targetsChosen = false,
     this.language,
     this.background = true,
+    this.key,
     this.code = '',
     this.codeChosen = true,
     this.autoUpdate = true,
@@ -99,12 +100,23 @@ class Settings {
   /// On a phone: keep receiving while the app is not on screen.
   final bool background;
 
-  /// The six digits this device shares with the user's other devices; only
-  /// devices with the same code see each other.
+  /// The key this device shares with the user's other devices, as
+  /// [CircleKey.encode] writes it; `null` until the device has one. Only
+  /// the devices with the same key reach each other. A secret: it is
+  /// never shown, logged or sent but to a device that is being added.
+  final String? key;
+
+  /// Whether this device has its key: until then it is new to the user's
+  /// devices, and nothing reaches it.
+  bool get hasKey => key != null;
+
+  /// The six digits that a device of version 1 shared with the user's
+  /// other devices; empty for a device that never had them. Kept only to
+  /// recognise those devices while they still have version 1.
   final String code;
 
-  /// Whether the user made or typed [code]. A new device starts with a
-  /// code of its own and asks.
+  /// Whether the user made or typed [code], rather than the device making
+  /// one for itself that no other device had.
   final bool codeChosen;
 
   /// Whether the app looks by itself for a newer version.
@@ -136,6 +148,7 @@ class Settings {
     // Unlike the others this can be set back to `null`.
     Object? language = _keep,
     bool? background,
+    String? key,
     String? code,
     bool? codeChosen,
     bool? autoUpdate,
@@ -152,6 +165,7 @@ class Settings {
     targetsChosen: targetsChosen || targets != null || target != null,
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
+    key: key ?? this.key,
     code: code ?? this.code,
     codeChosen: codeChosen ?? this.codeChosen,
     autoUpdate: autoUpdate ?? this.autoUpdate,
@@ -160,15 +174,17 @@ class Settings {
   );
 }
 
-/// Keeps [Settings] in a small JSON file.
+/// Keeps [Settings] in a small JSON file. The file holds the circle's key:
+/// on a Mac (and Linux) it is readable by the user only, on Windows it is
+/// in the user's own folder, and on a phone in the app's own storage. A
+/// save never leaves it half written, and saves are written one at a time,
+/// in the order they were made.
 class SettingsStore {
   SettingsStore(
     this.file, {
     required this.defaultFolder,
     required this.defaultName,
     this.newId = newDeviceId,
-    this.newCode = _newCode,
-    this.oldCode,
     this.defaultShowOnReceive = false,
     this.fixedFolder = false,
     this.canBackground = true,
@@ -197,11 +213,6 @@ class SettingsStore {
   /// Makes the id of a device that has none yet.
   final String Function() newId;
 
-  /// Makes the code of a device that has none yet.
-  final String Function() newCode;
-
-  static String _newCode() => protocol.newCode();
-
   /// The chosen devices in a settings file: its list, each device once
   /// and what is no device left out; without a list, the one device a
   /// version from before the list wrote.
@@ -218,19 +229,16 @@ class SettingsStore {
     ];
   }
 
-  /// The code of a device that was set up before there were codes; such a
-  /// device takes it without asking.
-  final String? oldCode;
-
   /// The name of a device whose system name can't be read.
   static const String kUnnamed = 'This device';
 
   /// A missing or unreadable file gives the defaults; so does each value
   /// that is missing or of the wrong kind. A device without an id or a name
-  /// gets them here, and they are saved at once. So is a code: the old
-  /// one for a device that was already set up, else a new one that the
-  /// user is then asked about.
+  /// gets them here, and they are saved at once. A key or a code that is
+  /// not one counts as none; neither is ever made here. What saves are
+  /// still being written is waited for.
   Future<Settings> load() async {
+    await _saving;
     Object? json;
     try {
       json = jsonDecode(await file.readAsString());
@@ -251,6 +259,7 @@ class SettingsStore {
     final background = map['background'];
     final hasId = id is String && id.isNotEmpty;
     final hasName = name is String && name.trim().isNotEmpty;
+    final key = map['key'];
     final code = map['code'];
     final codeChosen = map['codeChosen'];
     final autoUpdate = map['autoUpdate'];
@@ -261,7 +270,6 @@ class SettingsStore {
         ? DateTime.tryParse(offeredAt)
         : null;
     final savedCode = code is String ? cleanCode(code) : null;
-    final adopted = savedCode == null && hasId ? oldCode : null;
     final settings = Settings(
       id: hasId ? id : newId(),
       name: hasName ? cleanName(name, fallback: kUnnamed) : await _systemName(),
@@ -277,10 +285,9 @@ class SettingsStore {
       targetsChosen: targets.isNotEmpty || map['targets'] is List,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
-      code: savedCode ?? adopted ?? newCode(),
-      codeChosen: savedCode != null
-          ? (codeChosen is bool ? codeChosen : true)
-          : adopted != null,
+      key: key is String ? CircleKey.decode(key)?.encode() : null,
+      code: savedCode ?? '',
+      codeChosen: savedCode != null && (codeChosen is bool ? codeChosen : true),
       autoUpdate: autoUpdate is bool ? autoUpdate : true,
       updateCheckedAt: checkedAt is String
           ? DateTime.tryParse(checkedAt)
@@ -290,7 +297,7 @@ class SettingsStore {
           ? (offeredBuild, offeredMoment)
           : null,
     );
-    if (!hasId || !hasName || savedCode == null) {
+    if (!hasId || !hasName) {
       try {
         await save(settings);
       } on FileSystemException {
@@ -308,35 +315,75 @@ class SettingsStore {
     }
   }
 
-  Future<void> save(Settings s) async {
+  /// Ends when the last save that was asked for is written, or failed.
+  Future<void> _saving = Future.value();
+
+  /// Writes [s], as it is at this call, once the saves asked for before
+  /// it are written: a burst of saves ends with the last one on disk.
+  Future<void> save(Settings s) {
+    final text = jsonEncode({
+      'id': s.id,
+      'name': s.name,
+      'folder': s.folder,
+      'askFirst': s.askFirst,
+      'startAtLogin': s.startAtLogin,
+      'showOnReceive': s.showOnReceive,
+      // The first one also as a version from before the list reads
+      // it: that version then still has its device.
+      if (s.target != null) 'target': s.target!.toJson(),
+      // An empty list says that every device was unticked.
+      if (s.targets.isNotEmpty || s.targetsChosen)
+        'targets': [for (final device in s.targets) device.toJson()],
+      if (s.language != null) 'language': s.language,
+      'background': s.background,
+      'key': ?s.key,
+      if (s.code.isNotEmpty) ...{'code': s.code, 'codeChosen': s.codeChosen},
+      'autoUpdate': s.autoUpdate,
+      if (s.updateCheckedAt case final at?)
+        'updateCheckedAt': at.toUtc().toIso8601String(),
+      if (s.updateOffered case (final number, final at)?) ...{
+        'updateOfferedBuild': number,
+        'updateOfferedAt': at.toUtc().toIso8601String(),
+      },
+    });
+    final written = _saving.then((_) => _write(text));
+    // A save that failed holds up none after it.
+    _saving = written.then((_) {}, onError: (Object _) {});
+    return written;
+  }
+
+  /// Puts [text] in place of the file in one step: it is written whole
+  /// to a file beside it, which is made the user's alone before anything
+  /// goes into it, and that file then takes the settings file's name. So
+  /// the file is never half written, and never readable by others.
+  Future<void> _write(String text) async {
     await file.parent.create(recursive: true);
-    await file.writeAsString(
-      jsonEncode({
-        'id': s.id,
-        'name': s.name,
-        'folder': s.folder,
-        'askFirst': s.askFirst,
-        'startAtLogin': s.startAtLogin,
-        'showOnReceive': s.showOnReceive,
-        // The first one also as a version from before the list reads
-        // it: that version then still has its device.
-        if (s.target != null) 'target': s.target!.toJson(),
-        // An empty list says that every device was unticked.
-        if (s.targets.isNotEmpty || s.targetsChosen)
-          'targets': [for (final device in s.targets) device.toJson()],
-        if (s.language != null) 'language': s.language,
-        'background': s.background,
-        'code': s.code,
-        'codeChosen': s.codeChosen,
-        'autoUpdate': s.autoUpdate,
-        if (s.updateCheckedAt case final at?)
-          'updateCheckedAt': at.toUtc().toIso8601String(),
-        if (s.updateOffered case (final number, final at)?) ...{
-          'updateOfferedBuild': number,
-          'updateOfferedAt': at.toUtc().toIso8601String(),
-        },
-      }),
-      flush: true,
-    );
+    final next = File('${file.path}.tmp');
+    // What a save that was cut off left behind goes first.
+    try {
+      await next.delete();
+    } on FileSystemException {
+      // Nothing was left.
+    }
+    await next.create(exclusive: true);
+    if (Platform.isMacOS || Platform.isLinux) await _userOnly(next);
+    await next.writeAsString(text, flush: true);
+    await next.rename(file.path);
+  }
+
+  /// Makes [file] readable and writable by its owner only (`0600`).
+  static Future<void> _userOnly(File file) async {
+    ProcessResult? result;
+    try {
+      result = await Process.run('/bin/chmod', ['600', file.path]);
+    } on ProcessException {
+      // Said below.
+    }
+    if (result?.exitCode != 0) {
+      throw FileSystemException(
+        'Could not make the settings readable by the user only',
+        file.path,
+      );
+    }
   }
 }

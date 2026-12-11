@@ -1081,9 +1081,9 @@ class SendController extends ChangeNotifier {
   /// again, in the background and without a word, so that the chosen one
   /// is known where it is now: its address changes, and a device that
   /// sleeps is reached only at the address it was last seen at. Not
-  /// before this device has its code: until then it finds nobody.
+  /// before this device has its key: until then it finds nobody.
   void cameToFront() {
-    if (!app.settings.codeChosen) return;
+    if (!app.hasKey) return;
     unawaited(search());
   }
 

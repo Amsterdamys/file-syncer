@@ -5,13 +5,17 @@ import 'package:basic_utils/basic_utils.dart'
     show CryptoUtils, ECPrivateKey, ECPublicKey, X509Utils;
 import 'package:screensync_protocol/protocol.dart';
 
-/// The circle of the test receivers, from a key made up for tests.
-final testIdentity = CircleIdentity.of(CircleKey(List.generate(32, (i) => i)));
+/// The key of the test circle, made up for tests.
+final testKey = CircleKey(List.generate(32, (i) => i));
+
+/// The circle of the test receivers.
+final testIdentity = CircleIdentity.of(testKey);
+
+/// Another circle's key: its devices are somebody else's.
+final otherKey = CircleKey(List.generate(32, (i) => 100 + i));
 
 /// Another circle: its devices are somebody else's.
-final otherIdentity = CircleIdentity.of(
-  CircleKey(List.generate(32, (i) => 100 + i)),
-);
+final otherIdentity = CircleIdentity.of(otherKey);
 
 /// A stranger's certificate made to pass for one of [circle]: the stranger's
 /// own P-256 key and its own subject, with the subject of the circle's

@@ -131,26 +131,6 @@ void main() {
       expect(tag, isNot(contains('483920')));
     });
 
-    test('codeToken: differs by code and by secret, and from the tag', () {
-      final token = codeToken('s3cret', '483920');
-      expect(token, codeToken('s3cret', '483920'));
-      expect(token, matches(RegExp(r'^[0-9a-f]{64}$')));
-      expect(token, isNot(codeToken('s3cret', '483921')));
-      expect(token, isNot(codeToken('other', '483920')));
-      expect(token, isNot(startsWith(codeTag('s3cret', '483920'))));
-      expect(token, isNot(contains('s3cret')));
-    });
-
-    test('firstCode: one fixed code per secret', () {
-      final code = firstCode('s3cret');
-      expect(cleanCode(code), code);
-      expect(firstCode('s3cret'), code);
-      expect(
-        {for (var i = 0; i < 50; i++) firstCode('secret $i')}.length,
-        greaterThan(45),
-      );
-    });
-
     test('spacedCode shows a code in two halves', () {
       expect(spacedCode('483920'), '483 920');
       expect(spacedCode('12'), '12');
