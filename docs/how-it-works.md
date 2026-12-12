@@ -428,7 +428,9 @@ What this protects against, and what not, is in `docs/decisions.md` under
     address while the key stays, so that is one question per announced
     device and address, per key; the proofs go when the key changes, and
     one goes when a send cannot reach the device at that address
-    (`SendRunner.unreached`, `Search.unreached`). One that failed is
+    (`SendRunner.unreached`, `Search.unreached`), or when the device is
+    announced under another name than the one it gave, as after a
+    rename: it is asked again, and the name it gives then is kept. One that failed is
     asked again by the next search. What the direct search finds counts
     as proved. A send (`find`) checks only what is announced for its own
     device, and takes the first address that proves itself. A version 1
@@ -439,7 +441,8 @@ What this protects against, and what not, is in `docs/decisions.md` under
     connection for up to 2 s. The rest wait: first the devices the user
     has chosen (`saved`, the ids of `settings.targets`) and the device a
     send looks for, then the others in the order they were announced. A
-    device that has proved itself, and a version 1 device, take no place.
+    device that has proved itself (under the name announced), and a
+    version 1 device, take no place.
     The checks that a search still waited for when it ended are not
     asked.
 - A search lasts 3 seconds. Before the first choice, exactly one device

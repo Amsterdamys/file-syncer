@@ -986,6 +986,15 @@ What the design protects against, stated plainly:
   address changed, a rotating private Wi-Fi address for one, leaves no
   proof behind for a stranger who takes the old address over. The cost
   is one more question after a passing hiccup.
+- **Builder's call (2026-12-12, the last re-review of the above): a
+  device that has proved itself and is announced under another name is
+  asked again.** A rename is announced at once, but the list and the
+  saved device kept the name of the first check until the key changed,
+  the app started again or a send failed there. Now such an
+  announcement drops the proof, and the device is asked again in one of
+  the same 16 places; the name it gives then is kept. A stranger who
+  announces a real device under other names costs one question for each
+  such announcement, in those places.
 
 ## Public downloads
 

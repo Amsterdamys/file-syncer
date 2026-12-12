@@ -2236,13 +2236,16 @@ window and a real Windows window with the fix.
   addresses at a time on Apple's systems, 128 on Android and 256 on
   Windows. A stranger who announces hundreds of devices with this
   circle's tag, at addresses that keep TLS waiting, still slows the
-  list: each check holds its place for up to two seconds, so 200 such
-  strangers hold the places for about 25 s. The devices the user has
+  list: a stranger cannot pass TLS, so its check holds its place for
+  half a second at most, the client's limit for connecting and TLS, and
+  200 such strangers hold the places for about 6 s (200 / 16 × 0.5 s).
+  The devices the user has
   chosen, and the device a send looks for, go first and wait for one
   place at most; a device not chosen yet may appear only that much
-  later. The name in the list is the one the device gives in its answer.
-  A proof is dropped when a send cannot reach the device at that
-  address. All of this is seen only in the tests on the Mac.
+  later. The name in the list is the one the device gives in its answer;
+  a device announced under another name than the one it gave, as after
+  a rename, is asked again. A proof is dropped when a send cannot reach
+  the device at that address. All of this is seen only in the tests on the Mac.
 - **A Stop on the receiving device between two writes of the sender
   shows as stopped there since 2026-12-12, seen only in the tests on the
   Mac.** Dart's TLS socket, written to after the other side reset the

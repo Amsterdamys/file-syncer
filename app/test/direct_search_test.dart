@@ -1395,6 +1395,33 @@ void main() {
         }
       });
 
+      test('a device that has proved itself and is then announced under '
+          'another name, as after a rename, is asked again: the next list '
+          'shows the name it gives itself now, and keeps it', () async {
+        var name = 'MacBook Pro';
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => Stream.fromIterable([device(macId, name, mac.address)]),
+          answer: (base) async =>
+              base == mac.address ? device(macId, name, mac.address) : null,
+          asked: asked,
+        );
+        Future<List<String>> names() async => [
+          for (final found in await search.all().toList()) found.peer.name,
+        ];
+        expect(await names(), ['MacBook Pro']);
+        expect(asked, hasLength(1));
+
+        // Renamed on the Mac, which announces itself again.
+        name = "Jordan's MacBook Pro";
+        expect(await names(), ["Jordan's MacBook Pro"]);
+        expect(asked, hasLength(2));
+
+        // The new name is kept: the next list asks nothing.
+        expect(await names(), ["Jordan's MacBook Pro"]);
+        expect(asked, hasLength(2));
+      });
+
       test('an announced device at whose address a device of the circle '
           'answers with another id is not listed', () async {
         final search = searchOf(
@@ -1503,6 +1530,69 @@ void main() {
           await pumpEventQueue();
           expect(questions.asked, hasLength(16));
           expect(questions.underWay, 0);
+        });
+
+        test('a device that has proved itself and is announced under another '
+            'name is asked again in a place of the 16, as any check', () async {
+          final renamed = device(macId, "Jordan's MacBook Pro", mac.address);
+          final questions = Questions({mac.address: mac});
+          var searches = 0;
+          final search = searchOf(
+            () => searches++ == 0
+                ? Stream.fromIterable([mac])
+                : Stream.fromIterable([...strangers, renamed]),
+            answer: questions.answer,
+            saved: {macId},
+          );
+          expect(await search.all().toList(), [mac]);
+          questions.answers[mac.address] = renamed;
+          final listed = <FoundDevice>[];
+          final listening = search.all().listen(listed.add);
+          addTearDown(listening.cancel);
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(1 + 16));
+          expect(listed, isEmpty);
+          questions.held[strangers.first.address]!.complete(null);
+          await pumpEventQueue();
+          // The first place that frees is the Mac's: its answer comes at
+          // once, and the next stranger takes the place after it.
+          expect(questions.asked[1 + 16], mac.address);
+          expect(
+            [for (final d in listed) d.peer.name],
+            ["Jordan's MacBook Pro"],
+          );
+          expect(questions.most, 16);
+        });
+
+        test('a list that starts in the turn a place frees, and wants a '
+            'device whose check only a closed list was waiting for, has '
+            'that device asked and lists it', () async {
+          final questions = Questions({phone.address: phone});
+          final sixteen = strangers.take(16).toList();
+          var searches = 0;
+          final search = searchOf(
+            () => searches++ == 0
+                ? Stream.fromIterable([...sixteen, phone])
+                : Stream.fromIterable([phone]),
+            answer: questions.answer,
+          );
+          final closed = search.all().listen((_) {});
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(16));
+          await closed.cancel();
+          // A place frees, and in the same turn the new list starts: the
+          // phone's check, which only the closed list wanted, is dropped
+          // as the place frees.
+          questions.held[sixteen.first.address]!.complete(null);
+          final listed = <FoundDevice>[];
+          final listening = search.all().listen(listed.add);
+          addTearDown(listening.cancel);
+          await pumpEventQueue();
+          expect(questions.asked, contains(phone.address));
+          expect([for (final d in listed) d.peer.name], ['Pixel 8']);
+          for (final held in questions.held.values) {
+            if (!held.isCompleted) held.complete(null);
+          }
         });
 
         test('a device that has proved itself, and a device that still has '

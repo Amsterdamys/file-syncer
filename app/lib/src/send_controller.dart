@@ -655,7 +655,7 @@ class SendController extends ChangeNotifier {
   Future<void> toggle(String id) async {
     final rows = recipients;
     final row = rows.where((row) => row.device.id == id).firstOrNull;
-    if (row == null || (row.outdated && !row.chosen)) return;
+    if (row == null || !row.selectable) return;
     _touched.add(id);
     await app.setTargets([
       for (final row in rows)

@@ -588,7 +588,13 @@ class Search {
       final id = device.peer.id;
       final pair = (id, device.address);
       if (failed.contains(pair)) return null;
-      final name = await _proves(pair, tag, searching, first: first(id));
+      final name = await _proves(
+        pair,
+        tag,
+        searching,
+        first: first(id),
+        announcedAs: device.peer.name,
+      );
       if (name == null) {
         failed.add(pair);
         return null;
@@ -604,16 +610,22 @@ class Search {
 
   /// The name that the device with the id in [pair] gives itself at its
   /// address, as a device of this circle; `null` when none answers there.
-  /// Asked once while the circle stays, if it does, in its turn.
+  /// Asked once while the circle stays, if it does, in its turn; asked
+  /// again when it is announced under another name than the one it gave,
+  /// as after a rename ([announcedAs]): the name it gives then is kept.
   Future<String?> _proves(
     (String, Uri) pair,
     String tag,
     _Searching searching, {
     required bool first,
+    required String announcedAs,
   }) {
     _sameCircle();
     final name = _proved[pair];
-    if (name != null) return Future.value(name);
+    if (name == announcedAs) return Future.value(name);
+    // Announced under another name: its proof goes, and it is asked again
+    // in its turn, in one of the same places as every check.
+    if (name != null) _proved.remove(pair);
     final check = _proving[pair] ??= _waitFor(pair, tag);
     check.wanting.add(searching);
     if (first) check.first = true;
@@ -640,6 +652,12 @@ class Search {
       final first = _waiting.indexWhere((check) => check.first);
       final check = _waiting.removeAt(first < 0 ? 0 : first);
       if (!check.wanted || !identical(identity(), check.circle)) {
+        // Out of [_proving] before it ends: a search that asks for the
+        // same device from now on, even in this turn, starts a check of
+        // its own instead of taking this one's "no".
+        if (identical(_proving[check.pair], check)) {
+          _proving.remove(check.pair);
+        }
         check.end(null);
         continue;
       }
