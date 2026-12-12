@@ -593,11 +593,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'text $code');
           // A computer's box still cuts Copy in Russian at text ×2 in a
-          // 420 wide window (`docs/open-items.md`).
+          // 420 wide window (`docs/open-items.md`); nothing else.
           fit.wordsWhole(
             tester,
             'text $code',
-            known: phone ? const [] : [s.copy],
+            known: !phone && code == 'ru' ? [s.copy] : const [],
           );
           // The byline is not cut away, and a phone's arrow can be hit.
           if (phone) {

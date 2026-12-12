@@ -456,45 +456,65 @@ void main() {
     });
   }
 
+  // 320 points wide: a small Android phone; the first iPhone SE, which iOS
+  // 15 runs on, and a larger iPhone with Display Zoom; an iPad in Slide
+  // Over. Each says the problem in its own words: the iPhone's name its
+  // Settings › Privacy & Security, whose Russian word is the longest.
   for (final code in ['ru', 'sr']) {
-    testWidgets('the whole foot at text x2 in "$code" on a 320 x 568 phone: a '
-        'problem above a waiting card with long names, a VPN, 12 sends and '
-        'a failure; Stop can be reached', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      app.current = app.current.copyWith(language: code);
-      final s = app.strings;
-      final names = ['A', 'B', 'C'].map((c) => c * 30).toList();
-      send.waits = Waiting(
-        targets: names,
-        count: 12,
-        left: const Duration(minutes: 10),
-        since: DateTime(2026, 12, 3, 10),
-        vpn: true,
-        have: ['D' * 30],
-      );
-      send.set(
-        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
-        lastSentOk: false,
-      );
-      // A phone shows its own words: a 320-wide one is an Android phone
-      // (the iPhone's words are below).
-      app.set(problem: s.phoneNotFindable);
-      await pump(tester, size: const Size(320, 568));
-      expect(tester.takeException(), isNull);
-      fit.wordsWhole(tester, 'here');
-      await tester.ensureVisible(find.text(s.stopAllWaiting));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      fit.wordsWhole(tester, 'here');
-      expect(find.text(s.stopAllWaiting).hitTestable(), findsOneWidget);
-      await tester.tap(find.text(s.stopAllWaiting));
-      expect(send.calls, contains('cancelWaiting'));
-    });
+    for (final apple in [null, 'iPhone']) {
+      testWidgets('the whole foot at text x2 in "$code" on a 320 x 568 '
+          '${apple ?? 'Android phone'}, in the test font and in Roboto: a '
+          'problem above a waiting card with long names, a VPN, 12 sends and '
+          'a failure; no word is cut, and Stop can be reached', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        if (apple != null) {
+          final settings = app.current;
+          app = FakeApp(apple: apple)..current = settings;
+          send = FakeSend(app);
+          addTearDown(send.dispose);
+          joiner = FakeJoiner(app);
+        }
+        app.current = app.current.copyWith(language: code);
+        final s = app.strings;
+        final names = ['A', 'B', 'C'].map((c) => c * 30).toList();
+        send.waits = Waiting(
+          targets: names,
+          count: 12,
+          left: const Duration(minutes: 10),
+          since: DateTime(2026, 12, 3, 10),
+          vpn: true,
+          have: ['D' * 30],
+        );
+        send.set(
+          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+          lastSentOk: false,
+        );
+        app.set(problem: s.phoneNotFindable);
+        for (final wordFont in [false, true]) {
+          final where = wordFont ? 'Roboto' : 'the test font';
+          await pump(tester, size: const Size(320, 568), wordFont: wordFont);
+          expect(tester.takeException(), isNull, reason: where);
+          fit.wordsWhole(tester, where);
+          await tester.ensureVisible(find.text(s.stopAllWaiting));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: where);
+          fit.wordsWhole(tester, where);
+          expect(
+            find.text(s.stopAllWaiting).hitTestable(),
+            findsOneWidget,
+            reason: where,
+          );
+          send.calls.clear();
+          await tester.tap(find.text(s.stopAllWaiting));
+          expect(send.calls, contains('cancelWaiting'), reason: where);
+        }
+      });
+    }
   }
 
   for (final lang in [Lang.ru, Lang.sr]) {
-    testWidgets('on the narrowest iPhone, 375 × 667, at text ×2 in '
+    testWidgets('on a 375 × 667 iPhone (the second SE, the 8) at text ×2 in '
         '"${lang.code}", the problem that names Settings › Privacy & '
         'Security is whole: beside its sign in Roboto, under it in the '
         'test font, where its longest word does not fit beside it', (
@@ -526,6 +546,36 @@ void main() {
       }
     });
   }
+
+  testWidgets('on a 320 × 568 iPhone (the first SE, or a larger one with '
+      'Display Zoom) at text ×2 in Russian, the problem that names Settings '
+      '› Privacy & Security stands under its sign, inside the note, and its '
+      'words have the room that "Конфиденциальность" needs', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    app.current = app.current.copyWith(language: 'ru');
+    final words = stringsOf(Lang.ru, apple: 'iPhone').phoneNotFindable;
+    expect(words, contains('Конфиденциальность'));
+    app.set(problem: words);
+    for (final wordFont in [false, true]) {
+      await pump(tester, size: const Size(320, 568), wordFont: wordFont);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(words));
+      await tester.pumpAndSettle();
+      final note = tester.getRect(find.byType(ProblemNote));
+      final sign = tester.getRect(
+        find.descendant(
+          of: find.byType(ProblemNote),
+          matching: find.byType(SymbolIcon),
+        ),
+      );
+      final text = tester.getRect(find.text(words));
+      expect(sign.bottom, lessThanOrEqualTo(text.top));
+      expect(text.left, greaterThanOrEqualTo(note.left));
+      expect(text.right, lessThanOrEqualTo(note.right));
+      fit.wordsWhole(tester, 'Roboto: $wordFont');
+    }
+  });
 
   testWidgets('each time the app comes back to the front it looks for the '
       'devices again, without a word: the chosen one may have moved', (
@@ -1107,81 +1157,91 @@ void main() {
 
     // Review Focus 3: file access, the first start and joining on small
     // phones, in each language, with the system's text as it is and twice
-    // as large.
+    // as large; in the test font, and in Roboto, where the screens decide
+    // what fits as a phone does.
     for (final size in const [Size(320, 568), Size(320, 640)]) {
       for (final lang in Lang.values) {
         for (final scale in [1.0, 2.0]) {
-          testWidgets('file access, the first start and joining hold at '
-              '${size.width.round()} × ${size.height.round()} in '
-              '"${lang.code}" at text ×$scale', (tester) async {
-            tester.platformDispatcher.textScaleFactorTestValue = scale;
-            addTearDown(
-              tester.platformDispatcher.clearTextScaleFactorTestValue,
-            );
-            keyless();
-            app.current = app.current.copyWith(language: lang.code);
-            access = false;
-            final s = app.strings;
-            await pump(tester, size: size);
-            void holds(String where) {
-              expect(tester.takeException(), isNull, reason: where);
-              fit.wordsWhole(tester, where);
-            }
+          for (final roboto in const [false, true]) {
+            testWidgets('${roboto ? 'in Roboto: ' : ''}'
+                'file access, the first start and joining hold at '
+                '${size.width.round()} × ${size.height.round()} in '
+                '"${lang.code}" at text ×$scale', (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue,
+              );
+              keyless();
+              app.current = app.current.copyWith(language: lang.code);
+              access = false;
+              final s = app.strings;
+              await pump(tester, size: size, wordFont: roboto);
+              void holds(String where) {
+                expect(tester.takeException(), isNull, reason: where);
+                fit.wordsWhole(tester, where);
+              }
 
-            Future<void> reachable(String label) => fit.reachable(
-              tester,
-              find.widgetWithText(TxButton, label),
-              size,
-              label,
-            );
-            void whole(String text) => fit.whole(tester, find.text(text), text);
+              Future<void> reachable(String label) => fit.reachable(
+                tester,
+                find.widgetWithText(TxButton, label),
+                size,
+                label,
+              );
+              void whole(String text) =>
+                  fit.whole(tester, find.text(text), text);
 
-            holds('file access');
-            whole(s.accessTitle);
-            whole(s.needsAccess(phoneFolderShown(app.settings.folder)));
-            await reachable(s.allowAccess);
-            await tester.tap(find.widgetWithText(TxButton, s.allowAccess));
-            await tester.pumpAndSettle();
+              holds('file access');
+              whole(s.accessTitle);
+              whole(s.needsAccess(phoneFolderShown(app.settings.folder)));
+              await reachable(s.allowAccess);
+              await tester.tap(find.widgetWithText(TxButton, s.allowAccess));
+              await tester.pumpAndSettle();
 
-            holds('the first start');
-            whole(s.codeSetupTitle);
-            whole(s.circleSetupText);
-            await reachable(s.firstDevice);
-            await reachable(s.addToMine);
-            await tester.tap(find.widgetWithText(TxButton, s.addToMine));
-            await tester.pumpAndSettle();
+              holds('the first start');
+              whole(s.codeSetupTitle);
+              whole(s.circleSetupText);
+              await reachable(s.firstDevice);
+              await reachable(s.addToMine);
+              await tester.tap(find.widgetWithText(TxButton, s.addToMine));
+              await tester.pumpAndSettle();
 
-            holds('the join page');
-            whole(s.addToMine);
-            whole(s.sixDigitCode);
-            whole(s.joinText);
-            await fit.reachable(tester, find.byType(TextField), size, 'field');
-            await tester.enterText(find.byType(TextField), '418205');
-            await tester.pump();
-            await reachable(s.joinButton);
-            joiner.hold = Completer<void>();
-            await tester.tap(find.widgetWithText(TxButton, s.joinButton));
-            await tester.pump();
-            holds('looking');
-            whole(s.joinLooking);
-            joiner.result = JoinResult.newDigits;
-            joiner.hold!.complete();
-            joiner.hold = null;
-            await tester.pumpAndSettle();
-            holds('the answer');
-            whole(s.joinNewDigits);
-            await reachable(s.joinButton);
-            joiner.result = JoinResult.added;
-            await tester.tap(find.widgetWithText(TxButton, s.joinButton));
-            await tester.pumpAndSettle();
-            holds('added');
-            whole(s.addedName('Pixel 8'));
-            await reachable(s.done);
-            await tester.tap(find.widgetWithText(TxButton, s.done));
-            await tester.pumpAndSettle();
-            expect(find.byType(RecipientList), findsOneWidget);
-            holds('home');
-          });
+              holds('the join page');
+              whole(s.addToMine);
+              whole(s.sixDigitCode);
+              whole(s.joinText);
+              await fit.reachable(
+                tester,
+                find.byType(TextField),
+                size,
+                'field',
+              );
+              await tester.enterText(find.byType(TextField), '418205');
+              await tester.pump();
+              await reachable(s.joinButton);
+              joiner.hold = Completer<void>();
+              await tester.tap(find.widgetWithText(TxButton, s.joinButton));
+              await tester.pump();
+              holds('looking');
+              whole(s.joinLooking);
+              joiner.result = JoinResult.newDigits;
+              joiner.hold!.complete();
+              joiner.hold = null;
+              await tester.pumpAndSettle();
+              holds('the answer');
+              whole(s.joinNewDigits);
+              await reachable(s.joinButton);
+              joiner.result = JoinResult.added;
+              await tester.tap(find.widgetWithText(TxButton, s.joinButton));
+              await tester.pumpAndSettle();
+              holds('added');
+              whole(s.addedName('Pixel 8'));
+              await reachable(s.done);
+              await tester.tap(find.widgetWithText(TxButton, s.done));
+              await tester.pumpAndSettle();
+              expect(find.byType(RecipientList), findsOneWidget);
+              holds('home');
+            });
+          }
         }
       }
     }

@@ -35,6 +35,7 @@ void main() {
     WidgetTester tester, {
     bool phone = true,
     Size? screen,
+    bool wordFont = false,
   }) async {
     tester.view.physicalSize =
         screen ?? (phone ? const Size(390, 844) : const Size(900, 700));
@@ -44,7 +45,9 @@ void main() {
       Device(
         phone: phone,
         child: MaterialApp(
-          theme: appTheme(Brightness.light),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(Brightness.light))
+              : appTheme(Brightness.light),
           home: PopupHost(
             app: app,
             send: send,
@@ -414,52 +417,57 @@ void main() {
         ('a 320 × 568 phone', true, const Size(320, 568)),
         ('a 420 × 540 window', false, const Size(420, 540)),
       ]) {
-        testWidgets('the review in "$code" at text ×$scale on $label: nothing '
-            'overflows, the buttons are reachable, long names stay', (
-          tester,
-        ) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          app.current = app.current.copyWith(language: code);
-          final s = app.strings;
-          await pump(tester, phone: phone, screen: size);
-          const longName = 'Office laptop with a very long device name';
-          const longFile =
-              'Quarterly-report-final-version-with-a-very-long-name.docx';
-          send.show(
-            review(
-              targets: const [longName, 'Windows laptop'],
-              files: const [
-                FileView(name: longFile, bytes: 123456789),
-                FileView(name: 'b.pdf', bytes: 5),
-              ],
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          fit.wordsWhole(tester, 'here');
-          expect(find.text(longName), findsOneWidget);
-          expect(find.text(longFile), findsOneWidget);
-          for (final label in [s.cancel, s.send]) {
-            final button = find.widgetWithText(TextButton, label);
-            expect(button.hitTestable(), findsOneWidget, reason: label);
-            expect(
-              tester.getRect(button).bottom,
-              lessThanOrEqualTo(size.height),
-              reason: label,
+        for (final roboto in scale == 2 ? const [false, true] : const [false]) {
+          testWidgets('${roboto ? 'in Roboto: ' : ''}'
+              'the review in "$code" at text ×$scale on $label: nothing '
+              'overflows, the buttons are reachable, long names stay', (
+            tester,
+          ) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
             );
-          }
-          // Each may end in "…", but shows enough of itself to be read.
-          for (final name in [longName, longFile]) {
-            await tester.ensureVisible(find.text(name));
+            app.current = app.current.copyWith(language: code);
+            final s = app.strings;
+            await pump(tester, wordFont: roboto, phone: phone, screen: size);
+            const longName = 'Office laptop with a very long device name';
+            const longFile =
+                'Quarterly-report-final-version-with-a-very-long-name.docx';
+            send.show(
+              review(
+                targets: const [longName, 'Windows laptop'],
+                files: const [
+                  FileView(name: longFile, bytes: 123456789),
+                  FileView(name: 'b.pdf', bytes: 5),
+                ],
+              ),
+            );
             await tester.pumpAndSettle();
-            expect(
-              tester.getSize(find.text(name)).width,
-              greaterThan(40),
-              reason: name,
-            );
-          }
-        });
+            expect(tester.takeException(), isNull);
+            fit.wordsWhole(tester, 'here');
+            expect(find.text(longName), findsOneWidget);
+            expect(find.text(longFile), findsOneWidget);
+            for (final label in [s.cancel, s.send]) {
+              final button = find.widgetWithText(TextButton, label);
+              expect(button.hitTestable(), findsOneWidget, reason: label);
+              expect(
+                tester.getRect(button).bottom,
+                lessThanOrEqualTo(size.height),
+                reason: label,
+              );
+            }
+            // Each may end in "…", but shows enough of itself to be read.
+            for (final name in [longName, longFile]) {
+              await tester.ensureVisible(find.text(name));
+              await tester.pumpAndSettle();
+              expect(
+                tester.getSize(find.text(name)).width,
+                greaterThan(40),
+                reason: name,
+              );
+            }
+          });
+        }
       }
     }
   }
@@ -1099,18 +1107,18 @@ void main() {
         ('a 411 × 914 phone', true, const Size(411, 914)),
         ('a 420 × 540 window', false, const Size(420, 540)),
       ]) {
-        testWidgets(
-          'the sending page in "$code" at text ×$scale on $label: nothing '
-          'overflows, the buttons are reachable, and no word is cut over '
-          'two lines',
-          (tester) async {
+        for (final roboto in scale == 2 ? const [false, true] : const [false]) {
+          testWidgets('${roboto ? 'in Roboto: ' : ''}'
+              'the sending page in "$code" at text ×$scale on $label: '
+              'nothing overflows, the buttons are reachable, and no word is cut '
+              'over two lines', (tester) async {
             tester.platformDispatcher.textScaleFactorTestValue = scale;
             addTearDown(
               tester.platformDispatcher.clearTextScaleFactorTestValue,
             );
             app.current = app.current.copyWith(language: code);
             final s = app.strings;
-            await pump(tester, phone: phone, screen: size);
+            await pump(tester, wordFont: roboto, phone: phone, screen: size);
             const names = [
               'Office laptop with a very long device name',
               'Jordan’s MacBook Pro with a long name too',
@@ -1215,8 +1223,8 @@ void main() {
                 );
               }
             }
-          },
-        );
+          });
+        }
       }
     }
   }
@@ -1375,31 +1383,36 @@ void main() {
   });
 
   for (final code in ['en', 'ru', 'sr']) {
-    testWidgets('at text ×2 on a small phone, in "$code", how a device '
-        'stands is shown whole', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      app.current = app.current.copyWith(language: code);
-      final s = app.strings;
-      final state = s.partThen(2, 3, s.briefCantSave);
-      await pump(tester, screen: const Size(320, 640));
-      send.show(
-        going([
-          device(
-            'Jordan’s MacBook Pro',
-            DeviceStage.failed,
-            result: result(SendEnd.cantSave, sent: 2),
-            line: (_) => state,
-          ),
-        ], phase: SendPhase.over),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      fit.wordsWhole(tester, 'here');
-      final paragraph = tester.renderObject<RenderParagraph>(find.text(state));
-      expect(paragraph.didExceedMaxLines, isFalse);
-      expect(paragraph.size.height, greaterThan(0));
-    });
+    for (final roboto in const [false, true]) {
+      testWidgets('${roboto ? 'in Roboto: ' : ''}'
+          'at text ×2 on a small phone, in "$code", how a device '
+          'stands is shown whole', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        app.current = app.current.copyWith(language: code);
+        final s = app.strings;
+        final state = s.partThen(2, 3, s.briefCantSave);
+        await pump(tester, wordFont: roboto, screen: const Size(320, 640));
+        send.show(
+          going([
+            device(
+              'Jordan’s MacBook Pro',
+              DeviceStage.failed,
+              result: result(SendEnd.cantSave, sent: 2),
+              line: (_) => state,
+            ),
+          ], phase: SendPhase.over),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here');
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(state),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.height, greaterThan(0));
+      });
+    }
   }
 
   testWidgets('Stop sending and Hide are offered while a send waits', (

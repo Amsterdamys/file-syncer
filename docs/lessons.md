@@ -715,7 +715,19 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   far more often: Russian "Отправить" is too long for half a 320 wide
   phone in the test font at any size. A test that must see what a device
   decides pumps its screen in Roboto with `fit.inWordFont(theme)`; the
-  home and window tests' `pump` take `wordFont: true` for that.
+  home and window tests' `pump` take `wordFont: true` for that, and so do
+  those of the send page, the arrival page, the popups and the phone's
+  settings, whose large-text tests run in both fonts.
+- **Right after a key, a text field scrolls its page for a moment, and a
+  page that scrolls takes no tap.** After a key, a `TextField` brings its
+  caret into view with a scroll of about 100 ms (`showOnScreen`), and
+  while a `Scrollable` animates, what it holds ignores the pointer (its
+  `DrivenScrollActivity` says `shouldIgnorePointer`). A test that types,
+  pumps one frame and hit-tests a button finds nothing there: the first
+  start's Join at 320 × 568 in Russian at text ×2, drawn in Roboto,
+  looked unreachable for that reason (2026-12-12), and was hit once the
+  scroll had ended, 6 points further down. `fit.reachable` now lets a scroll
+  under way end before it hits, as a user's tap comes after it.
 - **A note at the end of a row needs a way down.** A row of a name and
   a short note beside it ("not found") overflowed with the system's
   text twice as large, because the note was a plain `Text` in a `Row`

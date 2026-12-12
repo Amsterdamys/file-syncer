@@ -1611,7 +1611,9 @@ that pass found.
   file's state goes under its name; the small words at the end of a
   section's heading go under it; Send file and Send text on a phone
   stand one under the other; a phone's settings row puts its switch or
-  sign under its words; a problem's sign stands above its words; the
+  sign under its words; a problem's sign stands above its words, and
+  then its sides narrow from 10 to what the longest word needs
+  ("Конфиденциальность" at text ×2 on a 320 wide iPhone); the
   computer's settings put their sections one under the other, and their
   sidebar gives way to the tabs. Names (of devices, files, folders) may
   still break anywhere: they may have no space at all. What the computer

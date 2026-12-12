@@ -55,20 +55,25 @@ const usual = Size(810, 620);
 const smallest = Size(420, 540);
 
 /// What a computer's window still cuts inside a word with the system's text
-/// large in a narrow window, as `docs/open-items.md` lists it ("Words cut
-/// in two on the computer"): the send cards, the count under the devices,
-/// and words of the settings' rows. Each goes from here when it is fixed.
+/// large in a narrow window, exactly as `docs/open-items.md` lists it
+/// ("Words cut in two on the computer"): in Russian the send cards, the
+/// count under the devices and words of the settings' rows; in Serbian the
+/// send cards. Each goes from here when it is fixed. A cut of any other
+/// text, or in another language, fails.
 final knownCuts = {
-  for (final lang in Lang.values)
-    for (final s in [stringsOf(lang), stringsOf(lang, windows: true)]) ...[
-      s.sendFiles,
-      s.sendTextButton,
-      for (var count = 0; count <= 8; count++) s.selectedCount(count),
-      s.afterSaved,
-      s.saveAutomatically,
-      s.joinButton,
-      s.addDevice,
-    ],
+  for (final s in [stringsOf(Lang.ru), stringsOf(Lang.ru, windows: true)]) ...[
+    s.sendFiles,
+    s.sendTextButton,
+    for (var count = 0; count <= 8; count++) s.selectedCount(count),
+    s.afterSaved,
+    s.saveAutomatically,
+    s.joinButton,
+    s.addDevice,
+  ],
+  for (final s in [stringsOf(Lang.sr), stringsOf(Lang.sr, windows: true)]) ...[
+    s.sendFiles,
+    s.sendTextButton,
+  ],
 };
 
 void main() {

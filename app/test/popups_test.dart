@@ -35,6 +35,7 @@ void main() {
     WidgetTester tester, {
     bool phone = true,
     Size? screen,
+    bool wordFont = false,
   }) async {
     size(
       tester,
@@ -44,7 +45,9 @@ void main() {
       Device(
         phone: phone,
         child: MaterialApp(
-          theme: appTheme(Brightness.light),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(Brightness.light))
+              : appTheme(Brightness.light),
           home: PopupHost(
             app: app,
             send: send,
@@ -157,46 +160,53 @@ void main() {
   }
 
   for (final code in ['en', 'ru', 'sr']) {
-    testWidgets('with the system\'s text twice as large, in "$code", on a '
-        'small phone: the rows of the pages hold', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      app.current = app.current.copyWith(language: code);
-      await pump(tester, screen: const Size(320, 640));
-      const files = [
-        FileView(name: 'holiday-in-the-mountains.mp4', bytes: 40 * mb),
-        FileView(
-          name: 'photo-2.jpg',
-          bytes: 3800000,
-          stage: FileStage.going,
-          through: 2100000,
-          progress: Transfer(
-            done: 2100000,
-            total: 3800000,
-            speed: 850000,
-            left: Duration(minutes: 3),
+    for (final roboto in const [false, true]) {
+      testWidgets('${roboto ? 'in Roboto: ' : ''}'
+          'with the system\'s text twice as large, in "$code", on a '
+          'small phone: the rows of the pages hold', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        app.current = app.current.copyWith(language: code);
+        await pump(tester, wordFont: roboto, screen: const Size(320, 640));
+        const files = [
+          FileView(name: 'holiday-in-the-mountains.mp4', bytes: 40 * mb),
+          FileView(
+            name: 'photo-2.jpg',
+            bytes: 3800000,
+            stage: FileStage.going,
+            through: 2100000,
+            progress: Transfer(
+              done: 2100000,
+              total: 3800000,
+              speed: 850000,
+              left: Duration(minutes: 3),
+            ),
           ),
-        ),
-        FileView(name: 'photo-3.jpg', bytes: 5, stage: FileStage.failed),
-        FileView(name: 'photo-4.jpg', bytes: 5, stage: FileStage.done),
-      ];
-      for (final view in [
-        list(files),
-        going(),
-        const SendView(targets: ['iPad'], phase: SendPhase.over, files: files),
-      ]) {
-        send.show(view);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: '$code ${view.phase}');
-        fit.wordsWhole(
-          tester,
-          '$code ${view.phase}',
-          names: [for (final file in files) file.name],
-        );
-        send.show(null);
-        await tester.pumpAndSettle();
-      }
-    });
+          FileView(name: 'photo-3.jpg', bytes: 5, stage: FileStage.failed),
+          FileView(name: 'photo-4.jpg', bytes: 5, stage: FileStage.done),
+        ];
+        for (final view in [
+          list(files),
+          going(),
+          const SendView(
+            targets: ['iPad'],
+            phase: SendPhase.over,
+            files: files,
+          ),
+        ]) {
+          send.show(view);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$code ${view.phase}');
+          fit.wordsWhole(
+            tester,
+            '$code ${view.phase}',
+            names: [...view.targets, for (final file in view.files) file.name],
+          );
+          send.show(null);
+          await tester.pumpAndSettle();
+        }
+      });
+    }
   }
 
   testWidgets('long names and long words on a small phone, in Russian and '

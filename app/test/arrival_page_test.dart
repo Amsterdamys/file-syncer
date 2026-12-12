@@ -32,6 +32,7 @@ void main() {
     bool phone = true,
     Size? screen,
     String home = '',
+    bool wordFont = false,
   }) async {
     tester.view.physicalSize =
         screen ?? (phone ? const Size(390, 844) : const Size(900, 700));
@@ -41,7 +42,9 @@ void main() {
       Device(
         phone: phone,
         child: MaterialApp(
-          theme: appTheme(Brightness.light),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(Brightness.light))
+              : appTheme(Brightness.light),
           home: PopupHost(
             app: app,
             send: send,
@@ -397,112 +400,117 @@ void main() {
         (true, const Size(411, 914)),
         (false, const Size(420, 540)),
       ]) {
-        testWidgets('holds in "$code" at x$scale on '
-            '${size.width.toInt()} x ${size.height.toInt()}: nothing '
-            'overflows, the buttons can be hit, the names are not cut to '
-            'nothing, no word is cut over two lines', (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          app.current = app.current.copyWith(language: code);
-          await pump(tester, phone: phone, screen: size);
-          final s = app.strings;
-          expect(longSender.length, 33);
-          final cases = <(String, Arrival, List<String>)>[
-            (
-              'live',
-              arriving(
-                from: longSender,
-                files: const [
-                  FileView(
-                    name: longName,
-                    bytes: 123456789,
-                    stage: FileStage.going,
-                    through: 23456789,
-                    progress: Transfer(
-                      done: 23456789,
-                      total: 123456789,
-                      speed: 1234567,
-                      left: Duration(minutes: 9),
-                    ),
-                  ),
-                  FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
-                  FileView(name: 'c.jpg', bytes: 5),
-                ],
-              ),
-              [s.stopReceiving, s.hide],
-            ),
-            (
-              'saved',
-              arriving(
-                over: true,
-                ok: true,
-                saved: 3,
-                from: longSender,
-                files: const [
-                  FileView(
-                    name: longName,
-                    bytes: 123456789,
-                    stage: FileStage.done,
-                  ),
-                ],
-              ),
-              [s.close],
-            ),
-            (
-              'cut off',
-              arriving(
-                over: true,
-                from: longSender,
-                files: const [
-                  FileView(
-                    name: longName,
-                    bytes: 123456789,
-                    stage: FileStage.done,
-                  ),
-                  FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
-                ],
-              ),
-              [s.close],
-            ),
-          ];
-          for (final (name, arrival, buttons) in cases) {
-            comes(arrival);
-            if (arrival.over) app.receivingLine = null;
-            app.notifyListeners();
-            await tester.pumpAndSettle();
-            final reason = '$code x$scale $name';
-            expect(tester.takeException(), isNull, reason: reason);
-            for (final label in buttons) {
-              expect(
-                find.text(label).hitTestable(),
-                findsOneWidget,
-                reason: '$reason: $label',
-              );
-              // All of it, not only its middle, is in the window.
-              expect(
-                tester.getRect(find.widgetWithText(TextButton, label)).bottom,
-                lessThanOrEqualTo(size.height),
-                reason: '$reason: $label',
-              );
-            }
-            fit.wordsWhole(
-              tester,
-              reason,
-              names: const [longSender, longName, 'b.pdf', 'c.jpg'],
+        for (final roboto in scale == 2 ? const [false, true] : const [false]) {
+          testWidgets('${roboto ? 'in Roboto: ' : ''}'
+              'holds in "$code" at x$scale on '
+              '${size.width.toInt()} x ${size.height.toInt()}: nothing '
+              'overflows, the buttons can be hit, the names are not cut to '
+              'nothing, no word is cut over two lines', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
             );
-            for (final text in [longSender, longName]) {
-              final found = find.text(text);
-              if (found.evaluate().isEmpty) continue;
-              expect(
-                tester.getSize(found.first).width,
-                greaterThan(40),
-                reason: '$reason: $text',
+            app.current = app.current.copyWith(language: code);
+            await pump(tester, wordFont: roboto, phone: phone, screen: size);
+            final s = app.strings;
+            expect(longSender.length, 33);
+            final cases = <(String, Arrival, List<String>)>[
+              (
+                'live',
+                arriving(
+                  from: longSender,
+                  files: const [
+                    FileView(
+                      name: longName,
+                      bytes: 123456789,
+                      stage: FileStage.going,
+                      through: 23456789,
+                      progress: Transfer(
+                        done: 23456789,
+                        total: 123456789,
+                        speed: 1234567,
+                        left: Duration(minutes: 9),
+                      ),
+                    ),
+                    FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
+                    FileView(name: 'c.jpg', bytes: 5),
+                  ],
+                ),
+                [s.stopReceiving, s.hide],
+              ),
+              (
+                'saved',
+                arriving(
+                  over: true,
+                  ok: true,
+                  saved: 3,
+                  from: longSender,
+                  files: const [
+                    FileView(
+                      name: longName,
+                      bytes: 123456789,
+                      stage: FileStage.done,
+                    ),
+                  ],
+                ),
+                [s.close],
+              ),
+              (
+                'cut off',
+                arriving(
+                  over: true,
+                  from: longSender,
+                  files: const [
+                    FileView(
+                      name: longName,
+                      bytes: 123456789,
+                      stage: FileStage.done,
+                    ),
+                    FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
+                  ],
+                ),
+                [s.close],
+              ),
+            ];
+            for (final (name, arrival, buttons) in cases) {
+              comes(arrival);
+              if (arrival.over) app.receivingLine = null;
+              app.notifyListeners();
+              await tester.pumpAndSettle();
+              final reason = '$code x$scale $name';
+              expect(tester.takeException(), isNull, reason: reason);
+              for (final label in buttons) {
+                expect(
+                  find.text(label).hitTestable(),
+                  findsOneWidget,
+                  reason: '$reason: $label',
+                );
+                // All of it, not only its middle, is in the window.
+                expect(
+                  tester.getRect(find.widgetWithText(TextButton, label)).bottom,
+                  lessThanOrEqualTo(size.height),
+                  reason: '$reason: $label',
+                );
+              }
+              fit.wordsWhole(
+                tester,
+                reason,
+                names: const [longSender, longName, 'b.pdf', 'c.jpg'],
               );
+              for (final text in [longSender, longName]) {
+                final found = find.text(text);
+                if (found.evaluate().isEmpty) continue;
+                expect(
+                  tester.getSize(found.first).width,
+                  greaterThan(40),
+                  reason: '$reason: $text',
+                );
+              }
+              app.show(null);
+              await tester.pumpAndSettle();
             }
-            app.show(null);
-            await tester.pumpAndSettle();
-          }
-        });
+          });
+        }
       }
     }
   }

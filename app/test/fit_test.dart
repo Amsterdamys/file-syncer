@@ -39,6 +39,33 @@ void main() {
     );
   });
 
+  testWidgets('a line that ends after a hyphen passes: the word goes on in '
+      'the next line', (tester) async {
+    await show(tester, 'self-contained', 150);
+    // In Roboto too, the two halves stand on two lines.
+    final painter = TextPainter(
+      text: const TextSpan(
+        text: 'self-contained',
+        style: TextStyle(fontSize: 28, fontFamily: 'RobotoForWords'),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 150);
+    expect(painter.computeLineMetrics(), hasLength(2));
+    painter.dispose();
+    fit.wordsWhole(tester, 'hyphen');
+  });
+
+  testWidgets('a known cut passes only as the whole text it names', (
+    tester,
+  ) async {
+    await show(tester, 'Остановить отправку', 120);
+    fit.wordsWhole(tester, 'known', known: const ['Остановить отправку']);
+    expect(
+      () => fit.wordsWhole(tester, 'a part', known: const ['Остановить']),
+      throwsA(isA<TestFailure>()),
+    );
+  });
+
   testWidgets('a name may break anywhere', (tester) async {
     const name = 'Quarterly-report-final-version.docx';
     await show(tester, name, 90);

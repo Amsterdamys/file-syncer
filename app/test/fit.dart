@@ -16,6 +16,10 @@ Matcher _containsPoint(Offset point) =>
 /// What can be clicked, after scrolling to it where the page scrolls,
 /// takes the click: it is not under anything, and it is inside the
 /// [window].
+///
+/// Before the click, a scroll still under way ends, as it has for a user:
+/// while a page scrolls by itself, as a text field does for a moment to
+/// bring its caret into view after a key, what it holds takes no click.
 Future<void> reachable(
   WidgetTester tester,
   Finder finder,
@@ -25,6 +29,12 @@ Future<void> reachable(
   expect(finder, findsWidgets, reason: reason);
   await tester.ensureVisible(finder.first);
   await tester.pump();
+  final scrolling = Scrollable.maybeOf(tester.element(finder.first))
+      ?.position
+      .isScrollingNotifier;
+  for (var i = 0; i < 40 && (scrolling?.value ?? false); i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
   final box = tester.renderObject<RenderBox>(finder.first);
   final middle = box.localToGlobal(box.size.center(Offset.zero));
   expect(

@@ -165,14 +165,19 @@ widget tests. The pictures to take in that pass:
     810 × 620 at ×2). The design wraps the same way. The compact home
     reserves the cards' height from their words, so they cannot simply
     stand one under the other there as a phone's do.
-  - The count under the devices, "Выбрано: 2", at 420 × 540 in Russian
-    at ×2, beside Select all.
+  - The count under the devices ("Выбрано: 1", "Выбрано: 2", whatever
+    the number), at 420 × 540 in Russian at ×2, beside Select all.
   - Settings rows at 436 to 470 wide in Russian at ×2, where the rows put
     their control beside their name (from 436): "После сохранения",
     "Сохранять автоматически", and the buttons "Добавить устройство" and
     "Присоединиться".
   - **Copy** in the box of a received text at 420 × 540 in Russian at ×2,
     beside Close and Save as file.
+
+  The tests allow exactly these: `knownCuts` holds the Russian texts
+  above, in the Mac's words and in Windows', and the Serbian Send file
+  and Send text; `in_app_test.dart` allows Copy in Russian only. A cut of
+  any other text, or of these in another language, fails.
 - **Not built:** the Android notification's **Open** button (the design
   draws it; it repeats the tap, builder's call 14) and a countdown on an
   approval wait (builder's call 9).
@@ -206,11 +211,14 @@ anybody, on any device, emulator or simulator:
 - **The first start:** both ways; on Android after file access, in that
   page's new look; on a Mac and on Windows filling the window, Windows
   with its own title bar.
-- **Joining:** the keyboard of digits on a phone; **Join** coming on at
-  the sixth digit; "Looking for your other device…"; each answer (the
-  digits did not match, no device is adding, could not add, new digits
-  needed); Cancel and the back arrow while it looks; the minute after
-  which it gives up; the warning before it, with its number of devices.
+- **Joining:** the keyboard of digits on a phone (on a 320 × 568 iPhone
+  at large text, whether **Join** is reached by scrolling with the number
+  pad open, which has no Done key; the tests have no keyboard); **Join**
+  coming on at the sixth digit; "Looking for your other device…"; each
+  answer (the digits did not match, no device is adding, could not add,
+  new digits needed); Cancel and the back arrow while it looks; the
+  minute after which it gives up; the warning before it, with its number
+  of devices.
 - **Add a device:** the digits in their new look, in each system's own
   font (whether Windows draws its figures of one width is not seen);
   "Open for 4:52" counting down each second; "Added: …", three wrong
@@ -275,7 +283,13 @@ a simulator:
   Android, as Flutter ships it, not in the fonts of iOS, macOS or
   Windows, which are near it. Where a word fits by a few points, as
   "Отправить" on a 320 wide phone at text ×1.3, a real device may
-  decide the other way.
+  decide the other way. The problem note on a 320 wide iPhone (the
+  first SE, or a larger one with Display Zoom) at text ×2 in Russian
+  keeps "Конфиденциальность" whole by narrowing its sides from 10 to 8
+  in Roboto; in San Francisco the word may be wider, and the sides
+  narrow further, to nothing at the least. The send page, the arrival
+  page, the pages of a send and the phone's settings rows at text ×2
+  are checked in Roboto too, where a device sets things side by side.
 - **From fix round 1 of the review:** Start over pressed just as the
   list fills, followed by a search with the new key; a new key that
   could not be saved, with no device shown as not found; Stop receiving

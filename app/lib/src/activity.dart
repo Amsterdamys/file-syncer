@@ -358,11 +358,16 @@ class ProblemNote extends StatelessWidget {
         builder: (context, box) {
           // Where a word would not fit beside the sign, as with very large
           // text on a small phone, the sign stands above the words, which
-          // then have the note's whole width, 10 from each side: no word
-          // is cut in two.
-          if (!wordsFit(context, text, style, box.maxWidth - 22 - 16 - 8)) {
+          // then have the note's whole width, 10 from each side, or less
+          // where the longest word needs it ("Конфиденциальность" at text
+          // ×2 on a 320 wide iPhone): no word is cut in two.
+          final longest = textWidths(context, text, style).word;
+          if (longest > box.maxWidth - 22 - 16 - 8) {
+            final side = ((box.maxWidth - longest.ceilToDouble()) / 2)
+                .floorToDouble()
+                .clamp(0.0, 10.0);
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [sign, const SizedBox(height: 4), words],

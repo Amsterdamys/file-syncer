@@ -44,6 +44,7 @@ void main() {
     Size size = const Size(390, 844),
     Brightness brightness = Brightness.light,
     bool withUpdater = true,
+    bool wordFont = false,
   }) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -52,7 +53,9 @@ void main() {
       Device(
         phone: true,
         child: MaterialApp(
-          theme: appTheme(brightness),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(brightness))
+              : appTheme(brightness),
           home: PhoneSettings(
             app: app,
             send: send,
@@ -496,13 +499,15 @@ void main() {
   });
 
   // Review focus 3: the phone's pages at 320 × 568, in each language, with
-  // the text at 1.0 and at 2.0 and a name of 30 letters.
+  // the text at 1.0 and at 2.0 and a name of 30 letters. The settings at
+  // 2.0 also in Roboto, where a row decides what fits beside its words as
+  // a phone does.
   for (final lang in Lang.values) {
     for (final scale in [1.0, 2.0]) {
       final where = '"${lang.code}", text ×$scale';
       final long = 'W' * 30;
 
-      Future<void> setUp320(WidgetTester tester) async {
+      Future<void> setUp320(WidgetTester tester, {bool roboto = false}) async {
         app.current = app.current.copyWith(
           language: lang.code,
           name: long,
@@ -511,7 +516,7 @@ void main() {
         app.set(hint: stringsOf(lang).noticesOff);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await pump(tester, size: const Size(320, 568));
+        await pump(tester, size: const Size(320, 568), wordFont: roboto);
       }
 
       /// Every row and button of what is on the screen can be tapped, once
@@ -524,22 +529,28 @@ void main() {
         }
       }
 
-      testWidgets('the settings at 320 × 568 in $where: nothing runs over, '
-          'every row can be hit, the name is not cut away', (tester) async {
-        await setUp320(tester);
-        expect(tester.takeException(), isNull);
-        fit.wordsWhole(tester, 'here');
-        final rows = [
-          for (final type in [SettingRow, ChoiceRow, SwitchRow])
-            ...find.byType(type).evaluate().map((e) => find.byWidget(e.widget)),
-        ];
-        expect(rows.length, 11);
-        await allHit(tester, rows);
-        await tester.ensureVisible(find.text(long));
-        expect(tester.getSize(find.text(long)).width, greaterThan(60));
-        expect(tester.takeException(), isNull);
-        fit.wordsWhole(tester, 'here');
-      });
+      for (final roboto in scale == 2 ? const [false, true] : const [false]) {
+        testWidgets('${roboto ? 'in Roboto: ' : ''}'
+            'the settings at 320 × 568 in $where: nothing runs over, '
+            'every row can be hit, the name is not cut away', (tester) async {
+          await setUp320(tester, roboto: roboto);
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
+          final rows = [
+            for (final type in [SettingRow, ChoiceRow, SwitchRow])
+              ...find
+                  .byType(type)
+                  .evaluate()
+                  .map((e) => find.byWidget(e.widget)),
+          ];
+          expect(rows.length, 11);
+          await allHit(tester, rows);
+          await tester.ensureVisible(find.text(long));
+          expect(tester.getSize(find.text(long)).width, greaterThan(60));
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
+        });
+      }
 
       testWidgets('the name page at 320 × 568 in $where', (tester) async {
         await setUp320(tester);
