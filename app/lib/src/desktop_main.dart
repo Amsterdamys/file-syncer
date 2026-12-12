@@ -203,6 +203,8 @@ Future<void> _windowsMain() async {
     tag: () => controller.tag,
     oldTag: () => controller.oldTag,
     identity: () => controller.identity,
+    // The devices the user has chosen are checked first.
+    saved: () => {for (final device in controller.settings.targets) device.id},
   );
   final send = SendController(
     app: controller,
@@ -215,6 +217,7 @@ Future<void> _windowsMain() async {
       done: client.done,
       upload: client.upload,
       vpnOn: vpnOn,
+      unreached: search.unreached,
     ),
     tempDir: Directory.systemTemp,
     keepAwake: keepAwake,

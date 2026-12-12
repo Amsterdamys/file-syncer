@@ -184,15 +184,17 @@ Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) {
 /// for it afterwards is dropped, because an announcement may name an
 /// address that cannot be reached, and the one that answered can.
 ///
-/// Given [proves], an announced device is passed on only once that says
-/// yes, and not when the device has answered when asked by then: anyone
-/// can announce anything (see `Search`). A device that answered when asked
-/// is not proved again. The search runs until both have ended, and the
-/// proofs under way with them, or until the listener cancels.
+/// Given [proves], an announced device is passed on only as that gives it
+/// back, and not when it gives nothing or the device has answered when
+/// asked by then: anyone can announce anything (see `Search`). What it
+/// gives back carries the name the device gives itself. A device that
+/// answered when asked is not proved again. The search runs until both
+/// have ended, and the proofs under way with them, or until the listener
+/// cancels.
 Stream<FoundDevice> both(
   Stream<FoundDevice> announced,
   Stream<FoundDevice> asked, {
-  Future<bool> Function(FoundDevice device)? proves,
+  Future<FoundDevice?> Function(FoundDevice device)? proves,
 }) {
   late final StreamController<FoundDevice> out;
   final listening = <StreamSubscription<FoundDevice>>[];
@@ -214,8 +216,10 @@ Stream<FoundDevice> both(
     running++;
     unawaited(
       Future.sync(() => check(device))
-          .then((yes) {
-            if (yes && !answered.contains(device.peer.id)) out.add(device);
+          .then((proved) {
+            if (proved != null && !answered.contains(proved.peer.id)) {
+              out.add(proved);
+            }
           }, onError: (Object _) {})
           .whenComplete(ended),
     );

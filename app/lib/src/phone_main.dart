@@ -160,6 +160,8 @@ Future<void> _run({
     tag: () => app.tag,
     oldTag: () => app.oldTag,
     identity: () => app.identity,
+    // The devices the user has chosen are checked first.
+    saved: () => {for (final device in app.settings.targets) device.id},
   );
   final send = SendController(
     app: app,
@@ -172,6 +174,7 @@ Future<void> _run({
       done: client.done,
       upload: client.upload,
       vpnOn: vpnOn,
+      unreached: search.unreached,
     ),
     tempDir: temp,
     keepAwake: awake.sending,

@@ -169,18 +169,22 @@ void main() {
     for (final n in names) File('${tmp.path}/$n')..writeAsBytesSync([1, 2, 3]),
   ];
 
-  SendRunner runnerFor(FakeNet net, {Future<bool> Function()? vpnOn}) =>
-      SendRunner(
-        me: () => me,
-        find: net.find,
-        offer: net.offer,
-        check: net.check,
-        done: net.done,
-        upload: net.upload,
-        askWait: const Duration(milliseconds: 60),
-        pollEvery: const Duration(milliseconds: 10),
-        vpnOn: vpnOn,
-      );
+  SendRunner runnerFor(
+    FakeNet net, {
+    Future<bool> Function()? vpnOn,
+    void Function(String id, Uri address)? unreached,
+  }) => SendRunner(
+    me: () => me,
+    find: net.find,
+    offer: net.offer,
+    check: net.check,
+    done: net.done,
+    upload: net.upload,
+    askWait: const Duration(milliseconds: 60),
+    pollEvery: const Duration(milliseconds: 10),
+    vpnOn: vpnOn,
+    unreached: unreached,
+  );
 
   Future<SendResult> run(
     FakeNet net,
@@ -271,6 +275,37 @@ void main() {
     expect(result.message(en), 'Sent 1 to Mac.');
     expect(net.uploads.single.$1, before);
     expect(reached, [before]);
+  });
+
+  // The search believes a device at an address where it has proved itself
+  // once. When a send cannot reach it there, the search must ask again.
+  test('an address where the device did not answer as itself is reported '
+      'with its id: another device answered there, the request named '
+      'another device, or nothing answered; the address where it answered '
+      'is not reported', () async {
+    Future<List<(String, Uri)>> missedWith(Map<Uri, OfferReply> offers) async {
+      final missed = <(String, Uri)>[];
+      await runnerFor(
+        FakeNet(found: here, offers: offers, outcomes: [saved]),
+        unreached: (id, address) => missed.add((id, address)),
+      ).run(files(['a.pdf']), kind: OfferKind.files, target: target);
+      return missed;
+    }
+
+    expect(
+      await missedWith({
+        here: const OfferReply(OfferState.accepted, 'r9', stranger),
+        before: yes,
+      }),
+      [('mac1', here)],
+    );
+    expect(
+      await missedWith({
+        here: const OfferReply(OfferState.other, null, macPeer),
+      }),
+      [('mac1', here), ('mac1', before)],
+    );
+    expect(await missedWith({here: yes}), isEmpty);
   });
 
   test('state other → not found', () async {

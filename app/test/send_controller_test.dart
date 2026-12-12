@@ -446,6 +446,34 @@ void main() {
         expect(targetIds(), ['mac1']);
       });
 
+      test('a row that Select all can tick is one that does not still have '
+          'version 1, or one that is ticked already: one rule for the button '
+          'and for what it does', () {
+        const ipad = SavedDevice(id: 'tab3', name: 'iPad');
+        expect(
+          const DeviceChoice(ipad, found: true, chosen: false).selectable,
+          isTrue,
+        );
+        expect(
+          const DeviceChoice(
+            ipad,
+            found: true,
+            chosen: false,
+            outdated: true,
+          ).selectable,
+          isFalse,
+        );
+        expect(
+          const DeviceChoice(
+            ipad,
+            found: true,
+            chosen: true,
+            outdated: true,
+          ).selectable,
+          isTrue,
+        );
+      });
+
       test('a tick from before can be removed', () async {
         onWifi = [outdated('tab3', 'iPad'), device('mac1', 'MacBook Pro')];
         final send = await build();

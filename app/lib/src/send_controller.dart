@@ -153,6 +153,10 @@ class DeviceChoice {
   /// does not talk to: it cannot be ticked, and nothing is sent to it.
   /// One that is ticked from before can be unticked.
   final bool outdated;
+
+  /// Select all ticks it: it does not still have version 1, or it is
+  /// ticked already, and stays so. The button counts these rows.
+  bool get selectable => !outdated || chosen;
 }
 
 /// What the popup of a send shows: the list of chosen files before they
@@ -625,7 +629,7 @@ class SendController extends ChangeNotifier {
   Future<void> selectAll() async {
     final rows = [
       for (final row in recipients)
-        if (!row.outdated || row.chosen) row,
+        if (row.selectable) row,
     ];
     _touched.addAll(rows.map((row) => row.device.id));
     await app.setTargets([for (final row in rows) row.device]);

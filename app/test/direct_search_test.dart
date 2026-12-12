@@ -27,6 +27,31 @@ FoundDevice device(String id, String name, Uri base) => FoundDevice(
   address: base,
 );
 
+/// The questions of the checks of announced devices, as the tests of their
+/// places see them: what was asked, in that order, how many are under way,
+/// and the most there were at a time. A question at an address in
+/// [answers] is answered at once; any other is held in [held] until the
+/// test ends it.
+class Questions {
+  Questions(this.answers);
+
+  final Map<Uri, FoundDevice> answers;
+  final asked = <Uri>[];
+  final held = <Uri, Completer<FoundDevice?>>{};
+  var underWay = 0;
+  var most = 0;
+
+  Future<FoundDevice?> answer(Uri base) {
+    asked.add(base);
+    if (++underWay > most) most = underWay;
+    final known = answers[base];
+    final answer = known != null
+        ? Future<FoundDevice?>.value(known)
+        : (held[base] = Completer<FoundDevice?>()).future;
+    return answer.whenComplete(() => underWay--);
+  }
+}
+
 void main() {
   group('homeNetwork', () {
     test('a phone, tablet or Mac: Wi-Fi and cable, by their names', () {
@@ -676,6 +701,29 @@ void main() {
       );
     });
 
+    test('one checked question, as the check of an announced device asks '
+        'it, goes through the client this search keeps for the circle of '
+        'the moment, and through a new one once the key has changed', () async {
+      var circle = testIdentity;
+      final clients = <HttpClient>[];
+      final direct = DirectSearch(
+        tag: () => tag,
+        identity: () => circle,
+        where: () async => [ip('192.168.1.2')],
+        ask: (client, base, {required tag}) async {
+          clients.add(client);
+          return base == mac.address ? mac : null;
+        },
+        port: 8765,
+      );
+      expect(await direct.all().toList(), [mac]);
+      expect(await direct.askChecked(mac.address, tag: tag), same(mac));
+      expect(clients[1], same(clients[0]));
+      circle = otherIdentity;
+      expect(await direct.askChecked(mac.address, tag: tag), same(mac));
+      expect(clients[2], isNot(same(clients[0])));
+    });
+
     test('a stranger that answers with this circle\'s tag, in another '
         'circle\'s certificate, is not found', () async {
       // The tag is public (it is announced, and /who answers anyone): only
@@ -1083,19 +1131,22 @@ void main() {
       /// search asks the addresses [where] gives (none, unless told), and
       /// [answer] says who answers at an address: to the direct search and
       /// to the check of an announced device alike. Each question goes into
-      /// [asked], with the client that asked it.
+      /// [asked], with the client that asked it. The user has [saved] the
+      /// devices with those ids.
       Search searchOf(
         Stream<FoundDevice> Function() announcing, {
         required Future<FoundDevice?> Function(Uri base) answer,
         List<String> Function()? where,
         List<(HttpClient, Uri)>? asked,
         CircleIdentity Function()? circle,
+        Set<String> saved = const {},
       }) {
         final identity = circle ?? () => testIdentity;
         return Search(
           tag: () => tag,
           oldTag: () => 'cccccccccccccccc',
           identity: identity,
+          saved: () => saved,
           announced: ({required tag, oldTag}) => announcing(),
           direct: DirectSearch(
             tag: () => tag,
@@ -1321,6 +1372,166 @@ void main() {
         addresses = [];
         expect(await search.all().toList(), [mac]);
         expect(asked, hasLength(1));
+      });
+
+      test('a device announced under a name that is not its own is listed '
+          'under the name it gives itself, at the address announced, in '
+          'the next search too', () async {
+        // Anyone can announce a real device's id at its real address under
+        // another name: the device itself then answers the check.
+        final search = searchOf(
+          () => Stream.fromIterable([
+            device(phoneId, "Jordan's MacBook Pro", phone.address),
+          ]),
+          answer: (base) async => base == phone.address ? phone : null,
+        );
+        for (var round = 0; round < 2; round++) {
+          final listed = await search.all().toList();
+          expect(
+            [for (final d in listed) (d.peer.id, d.peer.name, d.address)],
+            [(phoneId, 'Pixel 8', phone.address)],
+            reason: 'search ${round + 1}',
+          );
+        }
+      });
+
+      test('an announced device at whose address a device of the circle '
+          'answers with another id is not listed', () async {
+        final search = searchOf(
+          () => Stream.fromIterable([device(phoneId, 'Pixel 8', mac.address)]),
+          // The Mac is there now: it answers who it is.
+          answer: (base) async => base == mac.address ? mac : null,
+        );
+        expect(await search.all().toList(), isEmpty);
+      });
+
+      test('a device that a send could not reach where it had proved itself '
+          'is asked again by the next send: whoever answers there now must '
+          'prove itself', () async {
+        FoundDevice? there = phone;
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => Stream.fromIterable([phone]),
+          answer: (base) async => base == phone.address ? there : null,
+          asked: asked,
+        );
+        expect(await search.find(phoneId), phone.address);
+        // The phone has moved on, and a stranger has taken its address: the
+        // checked client refuses the stranger's certificate, and the send's
+        // connection fails there.
+        there = null;
+        search.unreached(phoneId, phone.address);
+        expect(await search.find(phoneId), isNull);
+        expect(asked, hasLength(2));
+      });
+
+      group('at most 16 checks at a time, in all searches together', () {
+        // A stranger can announce hundreds of devices with the circle's tag,
+        // at addresses that take the connection and then keep TLS waiting.
+        // Each check holds a connection until its time limit, and a program
+        // may hold only so many.
+        final strangers = [
+          for (var i = 0; i < 200; i++)
+            device(
+              (i + 1).toRadixString(16).padLeft(16, '0'),
+              'Stranger',
+              Uri.parse('https://10.0.0.${i + 1}:8765'),
+            ),
+        ];
+
+        test('200 strangers that never answer hold 16 places, and a device '
+            'the user has saved takes the first place that frees, before '
+            'the strangers announced earlier, and is listed', () async {
+          final questions = Questions({phone.address: phone});
+          final search = searchOf(
+            () => Stream.fromIterable([...strangers, phone]),
+            answer: questions.answer,
+            saved: {phoneId},
+          );
+          final listed = <FoundDevice>[];
+          final listening = search.all().listen(listed.add);
+          addTearDown(listening.cancel);
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(16));
+          expect(questions.underWay, 16);
+          expect(listed, isEmpty);
+          // A stranger's question ends, as each does at its time limit: its
+          // place goes to the saved device, not to the 17th stranger.
+          questions.held[strangers.first.address]!.complete(null);
+          await pumpEventQueue();
+          expect(questions.asked[16], phone.address);
+          expect([for (final d in listed) d.peer.name], ['Pixel 8']);
+          expect(questions.most, 16);
+        });
+
+        test('a send\'s check waits for one of the same places as the '
+            'list\'s, and takes the first that frees', () async {
+          final questions = Questions({phone.address: phone});
+          var searches = 0;
+          final search = searchOf(
+            () => searches++ == 0
+                ? Stream.fromIterable(strangers)
+                : Stream.fromIterable([phone]),
+            answer: questions.answer,
+          );
+          final listening = search.all().listen((_) {});
+          addTearDown(listening.cancel);
+          await pumpEventQueue();
+          final found = search.find(phoneId);
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(16));
+          questions.held[strangers.first.address]!.complete(null);
+          expect(await found, phone.address);
+          expect(questions.asked[16], phone.address);
+          expect(questions.most, 16);
+        });
+
+        test('the strangers that a list still waited to check when it was '
+            'closed are not asked: their places stay free', () async {
+          final questions = Questions({});
+          final search = searchOf(
+            () => Stream.fromIterable(strangers),
+            answer: questions.answer,
+          );
+          final listening = search.all().listen((_) {});
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(16));
+          await listening.cancel();
+          for (final held in questions.held.values) {
+            held.complete(null);
+          }
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(16));
+          expect(questions.underWay, 0);
+        });
+
+        test('a device that has proved itself, and a device that still has '
+            'version 1, take no place: they are listed while strangers hold '
+            'all 16', () async {
+          final old = FoundDevice(
+            peer: const Peer(id: ipadId, name: 'iPad'),
+            address: at('192.168.1.9'),
+            outdated: true,
+          );
+          final questions = Questions({mac.address: mac});
+          var searches = 0;
+          final search = searchOf(
+            () => searches++ == 0
+                ? Stream.fromIterable([mac])
+                : Stream.fromIterable([...strangers, mac, old]),
+            answer: questions.answer,
+          );
+          expect(await search.all().toList(), [mac]);
+          final listed = <FoundDevice>[];
+          final listening = search.all().listen(listed.add);
+          addTearDown(listening.cancel);
+          await pumpEventQueue();
+          expect(questions.asked, hasLength(1 + 16));
+          expect([
+            for (final d in listed) d.peer.name,
+          ], unorderedEquals(['MacBook Pro', 'iPad']));
+          expect(questions.most, 16);
+        });
       });
     });
 

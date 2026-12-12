@@ -959,10 +959,33 @@ What the design protects against, stated plainly:
   to. Adding a device is unchanged: the new device has no key to check
   with, and sends nothing secret. The price: what is announced for an id
   at an address where it has proved itself is believed while the key
-  stays, its name included; a stranger who later has that address and
-  announces that id is listed, and a send to it fails at TLS, as before.
-  Nothing that travels between devices changed (`GET /who` over TLS
-  existed).
+  stays; a stranger who later has that address and announces that id is
+  listed, and a send to it fails at TLS, as before. Nothing that travels
+  between devices changed (`GET /who` over TLS existed).
+- **Controller's ruling (2026-12-12, the review of the above): the checks
+  are capped, the name is the device's own, and a send that cannot
+  reach a device drops its proof.** A stranger who announced a few
+  hundred devices at addresses that take the connection and then keep
+  TLS waiting made every search open that many connections at once, on
+  top of the direct search's own (64 at a time on Apple's systems, 128
+  on Android, 256 on Windows), while an app started by macOS may hold
+  256 open files, connections included (`docs/lessons.md`, "Asking many
+  addresses at once"). Past that, a file being saved and the real
+  devices' own checks fail. Now at most 16 checks are under way at a
+  time, in all searches together (`Search.checksAtOnce`). The rest wait:
+  first the devices the user has chosen and the device a send looks
+  for, so that a flood delays them by one check's time at most (2 s),
+  then the others in the order they came. A device that has proved
+  itself, and a version 1 device, take no place, and what a search still
+  waited for when it ended is not asked. The list shows the name a
+  device gives itself in its answer, not the announced one: anyone can
+  announce a real device's id at its real address under another name,
+  and the real device then answers the check. And a proof is dropped
+  when a send cannot reach that id at that address (no answer, another
+  device, a request that reached another device): a device whose
+  address changed, a rotating private Wi-Fi address for one, leaves no
+  proof behind for a stranger who takes the old address over. The cost
+  is one more question after a passing hiccup.
 
 ## Public downloads
 

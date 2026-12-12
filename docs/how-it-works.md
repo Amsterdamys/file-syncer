@@ -49,7 +49,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the rows of the settings (`DeskUpdateRow` for a computer, `PhoneUpdateRows` for a phone). |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
-| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key. |
+| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
@@ -408,15 +408,27 @@ What this protects against, and what not, is in `docs/decisions.md` under
     the tag is public, so anyone can announce it. `Search` passes an
     announced device on only once it has answered `GET /who` at the
     address it announces, through the client that checks the
-    certificate (the direct search's `ask`, with its `circleClient`),
-    with the id it announces. A device that has proved itself is kept as
-    such for its id and address while the key stays, so that is one
-    question per announced device and address, per key; the proofs go
-    when the key changes. One that failed is asked again by the next
-    search. What the direct search finds counts as proved. A send
-    (`find`) checks only what is announced for its own device, and takes
-    the first address that proves itself. A version 1 device is passed
-    on as outdated without a question. `joining()` is unchanged.
+    certificate (`DirectSearch.askChecked`, with the direct search's own
+    `circleClient`), with the id it announces, and passes it on under
+    the name it gave there, not the announced one. A device that has
+    proved itself is kept as such, with that name, for its id and
+    address while the key stays, so that is one question per announced
+    device and address, per key; the proofs go when the key changes, and
+    one goes when a send cannot reach the device at that address
+    (`SendRunner.unreached`, `Search.unreached`). One that failed is
+    asked again by the next search. What the direct search finds counts
+    as proved. A send (`find`) checks only what is announced for its own
+    device, and takes the first address that proves itself. A version 1
+    device is passed on as outdated without a question. `joining()` is
+    unchanged.
+  - **At most 16 checks at a time** (`Search.checksAtOnce`), in all
+    searches together, the list's and the sends': each holds a
+    connection for up to 2 s. The rest wait: first the devices the user
+    has chosen (`saved`, the ids of `settings.targets`) and the device a
+    send looks for, then the others in the order they were announced. A
+    device that has proved itself, and a version 1 device, take no place.
+    The checks that a search still waited for when it ended are not
+    asked.
 - A search lasts 3 seconds. Before the first choice, exactly one device
   that is found is chosen by itself. Once devices were chosen
   (`targetsChosen` in the settings), also when every one of them was

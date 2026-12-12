@@ -290,6 +290,13 @@ class DirectSearch {
     return _checked = circleClient(now, connectTimeout: connectTimeout);
   }
 
+  /// Asks [base], with [tag], who is there, through the client this search
+  /// keeps for the circle of the moment, which takes only a certificate
+  /// that holds the circle's key: what the check of an announced device
+  /// asks (`Search`). `null` when no device of the circle answers there.
+  Future<FoundDevice?> askChecked(Uri base, {required String tag}) =>
+      ask(_circleClient(identity()), base, tag: tag);
+
   HttpClient get _anyClient =>
       _anyCertificate ??= anyCertificateClient(connectTimeout: connectTimeout);
 
@@ -383,13 +390,24 @@ class DirectSearch {
 /// The tag in an announcement is public: anyone on the Wi-Fi hears it and
 /// can announce it too, with any name and any id. So an announced device is
 /// passed on only once it has answered at the address it announces, through
-/// the client that checks its certificate (`DirectSearch.ask`), with the id
-/// it announces. That is one question for each id at each address, kept
-/// while the circle stays; a device that did not prove itself is asked
-/// again by the next search, as it may only have been asleep. What the
-/// direct search finds has proved itself the same way, and is not asked
-/// again. A version 1 device has no TLS and can prove nothing: it is passed
-/// on as outdated, as before, and never sent to.
+/// the client that checks its certificate (`DirectSearch.askChecked`), with
+/// the id it announces, and it is passed on under the name it gives itself
+/// there. That is one question for each id at each address, kept while the
+/// circle stays and until a send cannot reach the device there
+/// ([unreached]). A device that did not prove itself is asked again by the
+/// next search, as it may only have been asleep. What the direct search
+/// finds has proved itself the same way, and is not asked again. A version
+/// 1 device has no TLS and can prove nothing: it is passed on as outdated,
+/// as before, and never sent to.
+///
+/// Each check holds a connection until it is answered or its time is up,
+/// and a program may hold only so many: at most [checksAtOnce] checks are
+/// under way at a time, in all searches together, so that a stranger who
+/// announces hundreds of devices cannot use them up. The others wait for
+/// their turn: those of the devices the user has [saved], and of the
+/// device a send looks for, first; then the rest in the order they were
+/// announced. A device that has proved itself, and a version 1 device,
+/// need no check and wait for none.
 class Search {
   Search({
     required this.tag,
@@ -399,7 +417,11 @@ class Search {
     this.announcedJoining = browseJoining,
     DirectSearch? direct,
     this.findFor = const Duration(seconds: 3),
+    this.saved = _noneSaved,
+    this.checksAtOnce = 16,
   }) : direct = direct ?? DirectSearch(tag: tag, identity: identity);
+
+  static Set<String> _noneSaved() => const {};
 
   /// What the devices of this device's circle announce, as it is now;
   /// `null` while there is no key: then nothing is found.
@@ -425,26 +447,48 @@ class Search {
   /// How long a send looks for its device.
   final Duration findFor;
 
+  /// The ids of the devices the user has saved: their checks go first.
+  final Set<String> Function() saved;
+
+  /// How many checks of announced devices are under way at a time, in all
+  /// searches together.
+  final int checksAtOnce;
+
   /// The circle that [_proved] and [_proving] are of: both are dropped when
   /// [identity] gives another one.
   CircleIdentity? _provedFor;
 
-  /// Each id at the address where it has proved itself, while the circle
-  /// stays.
-  final _proved = <(String, Uri)>{};
+  /// Each id at the address where it has proved itself, with the name it
+  /// gave itself there, while the circle stays.
+  final _proved = <(String, Uri), String>{};
 
-  /// The checks under way, so that two searches at once ask one question.
-  final _proving = <(String, Uri), Future<bool>>{};
+  /// The checks that wait for their turn or are under way, so that two
+  /// searches at once ask one question.
+  final _proving = <(String, Uri), _Check>{};
+
+  /// The checks that wait for their turn, in the order they came.
+  final _waiting = <_Check>[];
+
+  /// How many checks are under way.
+  var _underWay = 0;
 
   /// Every device found, for the list. Runs until the listener cancels.
   /// Ends at once while there is no key.
   Stream<FoundDevice> all() {
     final asking = tag();
     if (asking == null) return const Stream.empty();
-    return both(
-      announced(tag: asking, oldTag: oldTag()),
-      _remembered(direct.all()),
-      proves: _checking(asking),
+    final searching = _Searching();
+    return _until(
+      searching,
+      both(
+        announced(tag: asking, oldTag: oldTag()),
+        _remembered(direct.all()),
+        proves: _checking(
+          asking,
+          searching,
+          first: (id) => saved().contains(id),
+        ),
+      ),
     );
   }
 
@@ -456,19 +500,29 @@ class Search {
   Future<Uri?> find(String id) {
     final asking = tag();
     if (asking == null) return Future.value();
+    final searching = _Searching();
     return addressOf(
-      both(
-        announced(
-          tag: asking,
-          oldTag: oldTag(),
-        ).where((device) => device.peer.id == id && !device.outdated),
-        _remembered(direct.forSend()),
-        proves: _checking(asking),
+      _until(
+        searching,
+        both(
+          announced(
+            tag: asking,
+            oldTag: oldTag(),
+          ).where((device) => device.peer.id == id && !device.outdated),
+          _remembered(direct.forSend()),
+          // The device a send waits for goes first.
+          proves: _checking(asking, searching, first: (_) => true),
+        ),
       ),
       id,
       timeout: findFor,
     );
   }
+
+  /// The device with [id] did not answer as itself at [address]: a send
+  /// could not reach it there. The address may be someone else's by now,
+  /// so the proof there is dropped, and the next search or send asks again.
+  void unreached(String id, Uri address) => _proved.remove((id, address));
 
   /// The proofs of the circle that [identity] gives now; those of another
   /// circle are dropped.
@@ -488,67 +542,172 @@ class Search {
     return asked.map((device) {
       if (identical(identity(), circle)) {
         _sameCircle();
-        _proved.add((device.peer.id, device.address));
+        _proved[(device.peer.id, device.address)] = device.peer.name;
       }
       return device;
     });
   }
 
-  /// Whether an announced device is the one it says, for one search that
-  /// looks for the devices that announce [tag]: within it, a device that
-  /// failed is not asked again.
-  Future<bool> Function(FoundDevice device) _checking(String tag) {
+  /// [found], until its listener leaves or it ends: then [searching] is
+  /// over, and its checks that still wait for their turn are not asked.
+  Stream<FoundDevice> _until(_Searching searching, Stream<FoundDevice> found) {
+    late final StreamController<FoundDevice> out;
+    StreamSubscription<FoundDevice>? listening;
+    out = StreamController<FoundDevice>(
+      onListen: () {
+        listening = found.listen(
+          out.add,
+          onError: out.addError,
+          onDone: () {
+            searching.over = true;
+            out.close();
+          },
+        );
+      },
+      onCancel: () {
+        searching.over = true;
+        return listening?.cancel();
+      },
+    );
+    return out.stream;
+  }
+
+  /// The device to pass on of what is announced, for [searching], which
+  /// looks for the devices that announce [tag]: under the name it gives
+  /// itself, once it has proved itself; `null` when it does not. Within
+  /// one search, a device that failed is not asked again. Those for which
+  /// [first] says yes go before the others.
+  Future<FoundDevice?> Function(FoundDevice device) _checking(
+    String tag,
+    _Searching searching, {
+    required bool Function(String id) first,
+  }) {
     final failed = <(String, Uri)>{};
     return (device) async {
-      if (device.outdated) return true;
-      final pair = (device.peer.id, device.address);
-      if (failed.contains(pair)) return false;
-      final yes = await _proves(pair, tag);
-      if (!yes) failed.add(pair);
-      return yes;
+      if (device.outdated) return device;
+      final id = device.peer.id;
+      final pair = (id, device.address);
+      if (failed.contains(pair)) return null;
+      final name = await _proves(pair, tag, searching, first: first(id));
+      if (name == null) {
+        failed.add(pair);
+        return null;
+      }
+      return name == device.peer.name
+          ? device
+          : FoundDevice(
+              peer: Peer(id: id, name: name),
+              address: device.address,
+            );
     };
   }
 
-  /// Whether the device with the id in [pair] answers at its address, of
-  /// this circle: asked once while the circle stays, if it does.
-  Future<bool> _proves((String, Uri) pair, String tag) {
+  /// The name that the device with the id in [pair] gives itself at its
+  /// address, as a device of this circle; `null` when none answers there.
+  /// Asked once while the circle stays, if it does, in its turn.
+  Future<String?> _proves(
+    (String, Uri) pair,
+    String tag,
+    _Searching searching, {
+    required bool first,
+  }) {
     _sameCircle();
-    if (_proved.contains(pair)) return Future.value(true);
-    final running = _proving[pair];
-    if (running != null) return running;
-    final circle = _provedFor;
-    final check = _ask(pair, tag, circle);
-    _proving[pair] = check;
-    check.whenComplete(() {
+    final name = _proved[pair];
+    if (name != null) return Future.value(name);
+    final check = _proving[pair] ??= _waitFor(pair, tag);
+    check.wanting.add(searching);
+    if (first) check.first = true;
+    _next();
+    return check.result;
+  }
+
+  /// A new check of [pair], after those that wait already.
+  _Check _waitFor((String, Uri) pair, String tag) {
+    final check = _Check(pair, tag, _provedFor);
+    _waiting.add(check);
+    check.result.whenComplete(() {
       if (identical(_proving[pair], check)) _proving.remove(pair);
     }).ignore();
     return check;
   }
 
-  /// Asks at the address in [pair], as the direct search asks, who is
-  /// there: yes when a device of [circle] answers with the id in [pair].
-  Future<bool> _ask(
-    (String, Uri) pair,
-    String tag,
-    CircleIdentity? circle,
-  ) async {
-    final (id, address) = pair;
-    var yes = false;
+  /// Starts the checks whose turn it is, while there are places: those
+  /// that go first, then the others in the order they came. A check that
+  /// no search waits for any more, or that is of another circle, is
+  /// dropped instead.
+  void _next() {
+    while (_underWay < checksAtOnce && _waiting.isNotEmpty) {
+      final first = _waiting.indexWhere((check) => check.first);
+      final check = _waiting.removeAt(first < 0 ? 0 : first);
+      if (!check.wanted || !identical(identity(), check.circle)) {
+        check.end(null);
+        continue;
+      }
+      _underWay++;
+      unawaited(_run(check));
+    }
+  }
+
+  /// Asks at the address of [check], as the direct search asks, who is
+  /// there: the check gets the name of the device of its circle that
+  /// answers there with its id.
+  Future<void> _run(_Check check) async {
+    final (id, address) = check.pair;
+    String? name;
     try {
-      final answer = await direct.ask(
-        direct._circleClient(circle),
-        address,
-        tag: tag,
-      );
-      yes = answer?.peer.id == id;
+      final answer = await direct.askChecked(address, tag: check.tag);
+      if (answer != null && answer.peer.id == id) name = answer.peer.name;
     } catch (_) {
       // A question that cannot be asked is one that brings no answer.
     }
-    if (yes && identical(_provedFor, circle)) _proved.add(pair);
-    return yes;
+    _underWay--;
+    if (name != null && identical(identity(), check.circle)) {
+      _sameCircle();
+      _proved[check.pair] = name;
+    }
+    check.end(name);
+    _next();
   }
 
   /// The devices with Add a device open, whatever their circle: for the
   /// new device's side of adding. Runs until the listener cancels.
   Stream<FoundDevice> joining() => both(announcedJoining(), direct.joining());
+}
+
+/// One search of [Search], for as long as it is listened to.
+class _Searching {
+  /// Its listener has left, or it has ended.
+  bool over = false;
+}
+
+/// The check of one announced id at one address: waiting for its turn, or
+/// under way.
+class _Check {
+  _Check(this.pair, this.tag, this.circle);
+
+  final (String, Uri) pair;
+  final String tag;
+
+  /// The circle it is asked for.
+  final CircleIdentity? circle;
+
+  /// It goes before those that do not: a device the user has saved, or
+  /// the one a send looks for.
+  bool first = false;
+
+  /// The searches that wait for it.
+  final wanting = <_Searching>{};
+
+  final _done = Completer<String?>();
+
+  /// The name the device gives itself, or `null` when it did not prove
+  /// itself.
+  Future<String?> get result => _done.future;
+
+  /// Some search still waits for it.
+  bool get wanted => wanting.any((searching) => !searching.over);
+
+  void end(String? name) {
+    if (!_done.isCompleted) _done.complete(name);
+  }
 }

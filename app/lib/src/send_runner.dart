@@ -119,7 +119,14 @@ class SendRunner {
     this.pollEvery = const Duration(seconds: 1),
     this.findTimeout = const Duration(seconds: 5),
     this.vpnOn,
+    this.unreached,
   });
+
+  /// Told that the device with this id did not answer as itself at an
+  /// address: nothing answered there, another device did, or the request
+  /// reached another device. The search then asks there again before it
+  /// takes the device to be there.
+  final void Function(String id, Uri address)? unreached;
 
   /// This device as it is now (its name can change), named in every
   /// request.
@@ -308,6 +315,7 @@ class SendRunner {
       if (answer == null ||
           answer.who?.id != target.id ||
           answer.state == OfferState.other) {
+        unreached?.call(target.id, candidate);
         continue;
       }
       base = candidate;

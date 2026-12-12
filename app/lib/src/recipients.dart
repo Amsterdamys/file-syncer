@@ -23,11 +23,10 @@ const double _noArrows = 410;
 
 double _windowWidth(BuildContext context) => MediaQuery.sizeOf(context).width;
 
-/// How many of [rows] Select all ticks ([SendController.selectAll]): all
-/// but the devices that still have version 1 and are not ticked. It is
+/// How many of [rows] Select all ticks ([DeviceChoice.selectable]). It is
 /// offered from two of them, while one is not ticked.
 int _selectable(List<DeviceChoice> rows) =>
-    rows.where((row) => !row.outdated || row.chosen).length;
+    rows.where((row) => row.selectable).length;
 
 /// A phone screen this narrow has tighter rows and cards.
 const double _narrow = 345;

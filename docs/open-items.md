@@ -2167,10 +2167,18 @@ window and a real Windows window with the fix.
   finish TLS, two seconds in all. Whether a phone that sleeps, or a
   Wi-Fi in power saving, answers within that is not seen on a real
   device; one that does not is missing from that search's list, and is
-  asked again by the next one. The checks are not capped: a stranger who
-  announces hundreds of devices with this circle's tag makes this device
-  open as many connections at once, each for two seconds at most, while
-  a search runs (the direct search asks at most 64 addresses at a time).
+  asked again by the next one. At most 16 checks are under way at a
+  time, in all searches together; the direct search asks besides, 64
+  addresses at a time on Apple's systems, 128 on Android and 256 on
+  Windows. A stranger who announces hundreds of devices with this
+  circle's tag, at addresses that keep TLS waiting, still slows the
+  list: each check holds its place for up to two seconds, so 200 such
+  strangers hold the places for about 25 s. The devices the user has
+  chosen, and the device a send looks for, go first and wait for one
+  place at most; a device not chosen yet may appear only that much
+  later. The name in the list is the one the device gives in its answer.
+  A proof is dropped when a send cannot reach the device at that
+  address. All of this is seen only in the tests on the Mac.
 - **A Stop on the receiving device between two writes of the sender
   shows as stopped there since 2026-12-12, seen only in the tests on the
   Mac.** Dart's TLS socket, written to after the other side reset the
@@ -2352,6 +2360,19 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   running after one turn of the event queue) failed in one full run of
   the app's tests while the protocol's and the receiver's tests ran
   beside it, and passed alone and in the full run after.
+  Also on 2026-12-12, with the Mac heavily loaded (a load average of
+  about 19 over 15 minutes): the receiver's tests failed in two full
+  runs in a row. In the second it was "one that its stranger resets
+  before the receiver takes it…" again (`condition not met within
+  0:00:02`, `receiver_connections_test.dart:243`); which test failed in
+  the first is not known, as only its last line was kept, and it was
+  likely the same one. That file alone, and the next full run, passed.
+  These tests fail more often on a loaded computer: rerun the file
+  alone before looking for a cause. The receiver's tests count this
+  process's open files, as the protocol's did when another test file
+  beside them made one fail in every full run (`docs/lessons.md`, "A
+  test that counts the process's open files…"). The protocol has run
+  one file at a time since then; for the receiver that was not tried.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac
