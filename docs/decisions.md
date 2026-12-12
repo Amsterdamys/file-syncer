@@ -991,10 +991,18 @@ What the design protects against, stated plainly:
   asked again.** A rename is announced at once, but the list and the
   saved device kept the name of the first check until the key changed,
   the app started again or a send failed there. Now such an
-  announcement drops the proof, and the device is asked again in one of
-  the same 16 places; the name it gives then is kept. A stranger who
-  announces a real device under other names costs one question for each
-  such announcement, in those places.
+  announcement has the device asked again in one of the same 16 places;
+  the name it gives then is kept. A stranger who announces a real device
+  under other names costs one question for each such announcement, in
+  those places. Fix round 1 of the same review added two things. The
+  proof goes only when someone else answers there (a certificate without
+  the circle's key, no TLS, or a device of the circle with another id);
+  when nobody answers, the proof and its name stand, so that a stranger
+  cannot take a sleeping device off the list by announcing its id under
+  another name (`askWhoTelling` tells the two apart). And a name that the
+  announcement had to cut (`encodeName` keeps at most 200 encoded
+  characters, about 22 of the 30 when each takes three bytes) counts as
+  the device's own name: such a device was asked again at every search.
 
 ## Public downloads
 

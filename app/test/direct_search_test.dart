@@ -385,6 +385,28 @@ void main() {
       },
     );
 
+    test('askWhoTelling, the direct search\'s question, says so when what '
+        'answers does not hold the circle\'s key, or speaks no TLS: someone '
+        'else is there; nothing listening there is still no answer', () async {
+      final other = await receiver(circle: otherIdentity, itsTag: tag);
+      await expectLater(
+        askWhoTelling(client, other, tag: tag),
+        throwsA(isA<HandshakeException>()),
+      );
+      final plain = await plainServer((request) => request.response.close());
+      await expectLater(
+        askWhoTelling(client, plain, tag: tag),
+        throwsA(isA<HandshakeException>()),
+      );
+      final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final nobody = Uri.parse('https://127.0.0.1:${socket.port}');
+      await socket.close();
+      expect(await askWhoTelling(client, nobody, tag: tag), isNull);
+      // A device of the circle is found as by askWho.
+      final mine = await receiver();
+      expect((await askWhoTelling(client, mine, tag: tag))!.peer.id, macId);
+    });
+
     test('nothing listens there', () async {
       final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final base = Uri.parse('https://127.0.0.1:${socket.port}');
@@ -1421,6 +1443,108 @@ void main() {
         expect(await names(), ["Jordan's MacBook Pro"]);
         expect(asked, hasLength(2));
       });
+
+      test('a device whose name its announcement had to cut is asked once: '
+          'the cut name is its own', () async {
+        // 30 characters, the most a name has, of 3 bytes each in UTF-8: the
+        // announcement holds 22 of them.
+        final full = '漢' * 30;
+        final announced = decodeName(encodeName(full))!;
+        expect(announced, isNot(full));
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => Stream.fromIterable([device(macId, announced, mac.address)]),
+          answer: (base) async =>
+              base == mac.address ? device(macId, full, mac.address) : null,
+          asked: asked,
+        );
+        for (var round = 0; round < 3; round++) {
+          final listed = await search.all().toList();
+          expect(
+            [for (final d in listed) d.peer.name],
+            [full],
+            reason: 'search ${round + 1}',
+          );
+        }
+        expect(asked, hasLength(1));
+      });
+
+      test('a proved device that does not answer now, announced under '
+          'another name by anyone, stays listed under its own name: the '
+          'false name is never shown, and the proof stands', () async {
+        var answering = true;
+        var round = 0;
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => switch (round) {
+            0 => Stream.fromIterable([mac]),
+            1 => Stream.fromIterable([
+              device(macId, 'Not a Mac', mac.address),
+              mac,
+            ]),
+            _ => Stream.fromIterable([mac]),
+          },
+          answer: (base) async => answering && base == mac.address ? mac : null,
+          asked: asked,
+        );
+        Future<Set<String>> names() async => {
+          for (final found in await search.all().toList()) found.peer.name,
+        };
+        expect(await names(), {'MacBook Pro'});
+        // Asleep now: its own announcement still stands, and someone else
+        // announces its id at its address under another name.
+        answering = false;
+        round = 1;
+        expect(await names(), {'MacBook Pro'});
+        expect(asked, hasLength(2));
+        // The proof stands: its own announcement alone asks nothing.
+        round = 2;
+        expect(await names(), {'MacBook Pro'});
+        expect(asked, hasLength(2));
+      });
+
+      for (final (what, someoneElse)
+          in <(String, Future<FoundDevice?> Function())>[
+            (
+              'what does not hold the circle\'s key',
+              () => Future.error(
+                const HandshakeException(
+                  'The server\'s certificate is refused',
+                ),
+              ),
+            ),
+            (
+              'a device of the circle with another id',
+              () async => device(phoneId, 'Pixel 8', mac.address),
+            ),
+          ]) {
+        test('a proved device announced under another name, where $what '
+            'answers now, is no longer listed, and its proof is gone: the '
+            'next search asks again', () async {
+          var round = 0;
+          final asked = <(HttpClient, Uri)>[];
+          final search = searchOf(
+            () => round == 1
+                ? Stream.fromIterable([device(macId, 'Not a Mac', mac.address)])
+                : Stream.fromIterable([mac]),
+            answer: (base) => base != mac.address
+                ? Future.value()
+                : round == 0
+                ? Future.value(mac)
+                : someoneElse(),
+            asked: asked,
+          );
+          Future<List<String>> names() async => [
+            for (final found in await search.all().toList()) found.peer.name,
+          ];
+          expect(await names(), ['MacBook Pro']);
+          round = 1;
+          expect(await names(), isEmpty);
+          round = 2;
+          expect(await names(), isEmpty);
+          expect(asked, hasLength(3));
+        });
+      }
 
       test('an announced device at whose address a device of the circle '
           'answers with another id is not listed', () async {

@@ -2244,8 +2244,10 @@ window and a real Windows window with the fix.
   place at most; a device not chosen yet may appear only that much
   later. The name in the list is the one the device gives in its answer;
   a device announced under another name than the one it gave, as after
-  a rename, is asked again. A proof is dropped when a send cannot reach
-  the device at that address. All of this is seen only in the tests on the Mac.
+  a rename, is asked again, and keeps its name and its proof while it
+  does not answer; a name that the announcement had to cut counts as its
+  own. A proof is dropped when a send cannot reach the device at that
+  address, and when someone else answers there. All of this is seen only in the tests on the Mac.
 - **A Stop on the receiving device between two writes of the sender
   shows as stopped there since 2026-12-12, seen only in the tests on the
   Mac.** Dart's TLS socket, written to after the other side reset the

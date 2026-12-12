@@ -49,7 +49,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the rows of the settings (`DeskUpdateRow` for a computer, `PhoneUpdateRows` for a phone). |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
-| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
+| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
@@ -428,9 +428,15 @@ What this protects against, and what not, is in `docs/decisions.md` under
     address while the key stays, so that is one question per announced
     device and address, per key; the proofs go when the key changes, and
     one goes when a send cannot reach the device at that address
-    (`SendRunner.unreached`, `Search.unreached`), or when the device is
-    announced under another name than the one it gave, as after a
-    rename: it is asked again, and the name it gives then is kept. One that failed is
+    (`SendRunner.unreached`, `Search.unreached`). A device announced
+    under another name than the one it gave, as after a rename, is
+    asked again, and the name it gives then is kept. While it does not
+    answer, its proof and name stand; they go when someone else answers
+    there: a certificate without the key or no TLS (`askWhoTelling`
+    throws the `HandshakeException` for both, where `askWho` says only
+    that no device of the circle is there), or a device of the circle
+    with another id. A name that the announcement had to cut
+    (`encodeName`) counts as the one it gave. One that failed is
     asked again by the next search. What the direct search finds counts
     as proved. A send (`find`) checks only what is announced for its own
     device, and takes the first address that proves itself. A version 1
@@ -441,8 +447,9 @@ What this protects against, and what not, is in `docs/decisions.md` under
     connection for up to 2 s. The rest wait: first the devices the user
     has chosen (`saved`, the ids of `settings.targets`) and the device a
     send looks for, then the others in the order they were announced. A
-    device that has proved itself (under the name announced), and a
-    version 1 device, take no place.
+    device that has proved itself (under the name announced, or that
+    name as an announcement cuts it), and a version 1 device, take no
+    place.
     The checks that a search still waited for when it ended are not
     asked.
 - A search lasts 3 seconds. Before the first choice, exactly one device

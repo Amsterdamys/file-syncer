@@ -117,12 +117,33 @@ Future<FoundDevice?> askJoining(
   (json) => json[kVersionKey] == kVersion && json[kJoinKey] == true,
 );
 
+/// As [askWho], but what answers at [base] without a certificate that
+/// [client] takes, or without TLS, throws the [HandshakeException] that
+/// says so: someone else is at that address, where [askWho] says only
+/// that no device of the circle is. `null` is then no answer at all, or
+/// an answer that is not of this circle at this version. The direct
+/// search asks this way, and so does the check of an announced device
+/// (`DirectSearch.ask`), which takes its proof away only from the one.
+Future<FoundDevice?> askWhoTelling(
+  HttpClient client,
+  Uri base, {
+  required String tag,
+  Duration timeout = const Duration(seconds: 2),
+}) => _who(
+  client,
+  base,
+  timeout,
+  (json) => json[kVersionKey] == kVersion && json[kCircleKey] == tag,
+  refusals: true,
+);
+
 Future<FoundDevice?> _who(
   HttpClient client,
   Uri base,
   Duration timeout,
-  bool Function(Map<dynamic, dynamic> json) accepts,
-) async {
+  bool Function(Map<dynamic, dynamic> json) accepts, {
+  bool refusals = false,
+}) async {
   // At [timeout] the asking is given up wherever it stands, and its
   // connection is closed with it: a stranger that takes the question and
   // never answers would otherwise keep one of this device's sockets, one
@@ -158,8 +179,12 @@ Future<FoundDevice?> _who(
         return null;
       }),
     ]);
+  } on HandshakeException {
+    // A refused certificate, or no TLS: something else answers there.
+    if (refusals) rethrow;
+    return null;
   } on IOException {
-    // No answer, a refused certificate, a handshake that failed.
+    // No answer.
     return null;
   } on TimeoutException {
     // The client's own limit for connecting.
@@ -223,7 +248,7 @@ class DirectSearch {
     required this.tag,
     required this.identity,
     this.where = whereToAsk,
-    this.ask = askWho,
+    this.ask = askWhoTelling,
     this.askJoin = askJoining,
     this.port = kPort,
     int? atOnce,
@@ -244,7 +269,8 @@ class DirectSearch {
   /// The addresses to ask.
   final Future<List<InternetAddress>> Function() where;
 
-  /// Asks one address; `null` when no device of the user's answers there.
+  /// Asks one address; `null` when no device of the user's answers there,
+  /// a [HandshakeException] when something else does ([askWhoTelling]).
   final Future<FoundDevice?> Function(
     HttpClient client,
     Uri base, {
@@ -609,10 +635,11 @@ class Search {
   }
 
   /// The name that the device with the id in [pair] gives itself at its
-  /// address, as a device of this circle; `null` when none answers there.
-  /// Asked once while the circle stays, if it does, in its turn; asked
-  /// again when it is announced under another name than the one it gave,
-  /// as after a rename ([announcedAs]): the name it gives then is kept.
+  /// address, as a device of this circle; `null` when it has not proved
+  /// itself there. Asked once while the circle stays, if it does, in its
+  /// turn; asked again when it is announced under another name than the
+  /// one it gave, as after a rename ([announcedAs]): the name it gives
+  /// then is kept, and while it does not answer, the one it gave before.
   Future<String?> _proves(
     (String, Uri) pair,
     String tag,
@@ -621,17 +648,26 @@ class Search {
     required String announcedAs,
   }) {
     _sameCircle();
-    final name = _proved[pair];
-    if (name == announcedAs) return Future.value(name);
-    // Announced under another name: its proof goes, and it is asked again
-    // in its turn, in one of the same places as every check.
-    if (name != null) _proved.remove(pair);
+    final kept = _proved[pair];
+    if (kept != null && _announcedAs(kept, announcedAs)) {
+      return Future.value(kept);
+    }
+    // Not proved yet, or announced under another name: asked, in its turn,
+    // in one of the same places as every check. A proof stands while the
+    // device does not answer, under the name it gave, whatever anyone
+    // announces; it goes when someone else answers there ([_run]).
     final check = _proving[pair] ??= _waitFor(pair, tag);
     check.wanting.add(searching);
     if (first) check.first = true;
     _next();
-    return check.result;
+    return check.result.then((name) => name ?? _proved[pair]);
   }
+
+  /// Whether a device announced as [announced] is the one that gave itself
+  /// the name [kept]: the same name, or the most of it that an
+  /// announcement holds ([encodeName] cuts a long one).
+  static bool _announcedAs(String kept, String announced) =>
+      announced == kept || announced == decodeName(encodeName(kept));
 
   /// A new check of [pair], after those that wait already.
   _Check _waitFor((String, Uri) pair, String tag) {
@@ -668,20 +704,35 @@ class Search {
 
   /// Asks at the address of [check], as the direct search asks, who is
   /// there: the check gets the name of the device of its circle that
-  /// answers there with its id.
+  /// answers there with its id. When someone else answers there (another
+  /// certificate, no TLS, a device of the circle with another id), a proof
+  /// kept there goes; when nobody answers, it stands.
   Future<void> _run(_Check check) async {
     final (id, address) = check.pair;
     String? name;
+    var someoneElse = false;
     try {
       final answer = await direct.askChecked(address, tag: check.tag);
-      if (answer != null && answer.peer.id == id) name = answer.peer.name;
+      if (answer != null) {
+        if (answer.peer.id == id) {
+          name = answer.peer.name;
+        } else {
+          someoneElse = true;
+        }
+      }
+    } on HandshakeException {
+      someoneElse = true;
     } catch (_) {
       // A question that cannot be asked is one that brings no answer.
     }
     _underWay--;
-    if (name != null && identical(identity(), check.circle)) {
+    if (identical(identity(), check.circle)) {
       _sameCircle();
-      _proved[check.pair] = name;
+      if (name != null) {
+        _proved[check.pair] = name;
+      } else if (someoneElse) {
+        _proved.remove(check.pair);
+      }
     }
     check.end(name);
     _next();
