@@ -46,10 +46,12 @@ anybody, on any device, emulator or simulator:
   tries with the line about strangers, and the end after five minutes;
   Done and Cancel.
 - **The screen kept on** while Add a device is open, on an Android phone,
-  an iPhone and an iPad, and let go after it; let go too while the app
-  is off the screen, with the Android phone's locks on the processor and
-  the Wi-Fi, and taken again when the app is back while Add a device is
-  still open.
+  an iPhone and an iPad, and let go after it. Off the screen, an Android
+  phone that receives in the background keeps its locks on the
+  processor and the Wi-Fi, and a new device joins it with its screen
+  dark; with background receiving off, and on an iPhone or iPad, they
+  are let go, and taken again when the app is back while Add a device
+  is still open.
 - **Start over with a new key:** its question, and the other devices no
   longer finding this one afterwards.
 - **Settings:** the three new rows on a phone and an iPad, and the three

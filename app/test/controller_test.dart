@@ -2016,6 +2016,82 @@ void main() {
       expect(CircleKey.decode((await store.load()).key!), c.circle);
     });
 
+    test('a Start over that cannot be saved leaves the old circle reaching '
+        'this device, on the receiver it had', () async {
+      final (c, phone) = await started();
+      final port = c.listeningPort;
+      final support = store.file.parent.path;
+      await Process.run('chmod', ['555', support]);
+      addTearDown(() => Process.run('chmod', ['755', support]));
+
+      await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
+      // Whatever was asked of the receiver meanwhile is over.
+      await c.resume();
+      expect((await phone.offer(1, 10))['state'], 'accepted');
+      expect(c.listeningPort, port);
+    });
+
+    test('This is my first device with a key that cannot be saved is not '
+        'used: nothing listens or announces, and a new tap saves it', () async {
+      keyless();
+      final c = build();
+      await c.start();
+      final support = store.file.parent.path;
+      await Process.run('chmod', ['555', support]);
+      addTearDown(() => Process.run('chmod', ['755', support]));
+      // What the screens were told, each time.
+      final told = <bool>[];
+      c.addListener(() => told.add(c.hasKey));
+
+      await expectLater(
+        c.startFirstDevice(),
+        throwsA(isA<FileSystemException>()),
+      );
+      await c.resume();
+      expect(c.hasKey, isFalse);
+      expect((await store.load()).key, isNull);
+      expect(told.last, isFalse, reason: 'the screens hear it went back');
+      expect(c.listeningPort, isNull);
+      expect(announcer.starts, isEmpty);
+
+      await Process.run('chmod', ['755', support]);
+      await c.startFirstDevice();
+      expect(c.hasKey, isTrue);
+      expect(CircleKey.decode((await store.load()).key!), c.circle);
+      expect(announcer.tags.last, c.tag);
+    });
+
+    test('a listen that starts while a new key is being saved goes back to '
+        'the key in the file when the save fails', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, background: false),
+      );
+      // Off the screen this phone does not listen.
+      await c.leftScreen();
+      expect(c.listeningPort, isNull);
+      final support = store.file.parent.path;
+      await Process.run('chmod', ['555', support]);
+      addTearDown(() => Process.run('chmod', ['755', support]));
+
+      final saving = c.startOver();
+      // Back on the screen while the key is being saved: it listens with
+      // the key of that moment, the one that is not saved yet.
+      final back = c.backOnScreen();
+      await expectLater(saving, throwsA(isA<FileSystemException>()));
+      await back;
+      // Whatever was asked of the receiver meanwhile is over.
+      await c.resume();
+
+      expect(c.circle, testKey);
+      expect(CircleKey.decode((await store.load()).key!), testKey);
+      expect(announcer.tags.last, testKey.tag);
+      // A device of the circle in the file still reaches it.
+      expect(
+        (await Phone(c.listeningPort!).offer(1, 10))['state'],
+        'accepted',
+      );
+    });
+
     test('Start over makes a new key: a request with the old bearer gets '
         '401, and a send after both have the new key goes through', () async {
       final port = await freePort();
@@ -2310,10 +2386,50 @@ void main() {
       expect(kept, [true, false, true, false, true, false]);
     });
 
-    test('off the screen it lets the screen and the locks go, and takes them '
-        'again on its return while Add a device is still open', () async {
+    test('off the screen, a phone that receives in the background keeps the '
+        'locks while Add a device is open: the join it still offers reaches '
+        'it there', () async {
       // The countdown does not come by on its own here.
       final (c, _) = await started(countdownEvery: longer);
+      expect(c.settings.background, isTrue);
+      final kept = shell.keptAwake;
+
+      await c.openAdding();
+      expect(kept, [true]);
+      await c.leftScreen();
+      expect(kept, [true]);
+      await c.backOnScreen();
+      expect(kept, [true]);
+      // A device that joins while the phone is off the screen.
+      await c.leftScreen();
+      expect(await handshake(c, c.adding!.digits), testKey);
+      expect(kept, [true, false]);
+      await c.backOnScreen();
+      expect(kept, [true, false]);
+      c.closeAdding();
+
+      // Opened off the screen, it is taken there too.
+      kept.clear();
+      await c.leftScreen();
+      await c.openAdding();
+      expect(kept, [true]);
+      // Its five minutes went by while it was off the screen: on return it
+      // is closed, and lets go.
+      clock = clock.add(kJoinOpenFor);
+      await c.backOnScreen();
+      expect(c.adding!.state, JoinHostState.expired);
+      expect(kept, [true, false]);
+      c.closeAdding();
+    });
+
+    test('off the screen, a phone that does not receive in the background '
+        'lets the screen and the locks go, and takes them again on its '
+        'return while Add a device is still open', () async {
+      // The countdown does not come by on its own here.
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, background: false),
+        countdownEvery: longer,
+      );
       final kept = shell.keptAwake;
 
       await c.openAdding();

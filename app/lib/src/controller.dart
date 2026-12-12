@@ -610,8 +610,8 @@ class AppController extends ChangeNotifier {
   }
 
   /// The app is no longer on the phone's screen: a phone that doesn't
-  /// receive in the background stops receiving until [backOnScreen]. What
-  /// **Add a device** kept awake is let go meanwhile.
+  /// receive in the background stops receiving until [backOnScreen], and
+  /// what **Add a device** kept awake is let go meanwhile.
   Future<void> leftScreen() async {
     _onScreen = false;
     _tellAwake();
@@ -619,8 +619,8 @@ class AppController extends ChangeNotifier {
   }
 
   /// The app is on the phone's screen again: **Add a device**, if it is
-  /// still open, keeps the phone awake again. Its time may have run out
-  /// meanwhile, while its countdown did not run.
+  /// still open, keeps the phone awake again where it was let go. Its time
+  /// may have run out meanwhile, while its countdown did not run.
   Future<void> backOnScreen() {
     _onScreen = true;
     _followHost();
@@ -643,9 +643,12 @@ class AppController extends ChangeNotifier {
   }
 
   /// Listens and announces anew, with the key of now: the certificate, the
-  /// bearer and the tag change with it. What was arriving is cut off.
-  Future<void> _relisten() => _inTurn(() async {
+  /// bearer and the tag change with it. What was arriving is cut off. With
+  /// [unlessSame], nothing is done when, by its turn, the receiver listens
+  /// with the key of now already.
+  Future<void> _relisten({bool unlessSame = false}) => _inTurn(() async {
     if (_closed) return;
+    if (unlessSame && _listeningAs?.text == _settings.key) return;
     await _stopReceiving();
     await _listen();
   });
@@ -1049,6 +1052,10 @@ class AppController extends ChangeNotifier {
         _settings = _settings.copyWith(key: _savedKey);
         _changed();
         if (announced) unawaited(_startAnnouncing());
+        // A listen that started while the key was being written (back on
+        // the screen, a busy port tried again) took the key that was not
+        // saved: it listens again with the one that was.
+        unawaited(_relisten(unlessSame: true));
       }
       rethrow;
     }
@@ -1125,13 +1132,16 @@ class AppController extends ChangeNotifier {
     _tellAwake();
   }
 
-  /// Tells the shell to keep the phone awake while **Add a device** is open
-  /// and the app is on the screen. Off the screen there is no screen to
-  /// keep on, and the phone's locks on the processor and the Wi-Fi would
-  /// hold it awake for a page nobody sees, until the five minutes are over.
-  /// Only a change is told.
+  /// Tells the shell to keep the phone awake while **Add a device** is open:
+  /// on the screen, and off it while the phone receives in the background.
+  /// There Add a device still works, and the phone's locks on the
+  /// processor and the Wi-Fi keep a dark phone reachable for the join it
+  /// offers; its five minutes cap what they cost. Receiving in the
+  /// background holds no lock of its own. A phone that does not receive in
+  /// the background, and an iPhone or iPad, stops listening off the
+  /// screen: there it is let go. Only a change is told.
   void _tellAwake() {
-    final on = _addingAwake && _onScreen;
+    final on = _addingAwake && (_onScreen || _settings.background);
     if (_awakeTold == on) return;
     _awakeTold = on;
     unawaited(shell.keepAwake(on));

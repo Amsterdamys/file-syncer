@@ -654,7 +654,10 @@ yet (`docs/open-items.md`).
   next start, and a second try said "Added" on both devices with nothing
   in the file. While it is being saved the new key is already the
   device's own, so that a second tap, or a joining that ends meanwhile,
-  sees it.
+  sees it. A listen that starts meanwhile (the app back on the screen,
+  a busy port tried again) takes it too; when the save fails, the
+  device listens again with the key in its file, else its old devices
+  would no longer reach it (found in review, 2026-12-12).
 - **Builder's call: Add a device closes as soon as its page or box is
   left,** not once it has gone, and closes only the one it opened: its
   digits add no device while it goes away, and one opened again at once
@@ -673,10 +676,16 @@ yet (`docs/open-items.md`).
   on Android the processor and the Wi-Fi, on iPhone and iPad the short
   while iOS gives an app that has just left the screen. No new native
   code. Computers: nothing. It lets go once a device was added, after
-  three wrong tries, after five minutes and when the page is left, and
-  while the app is off the screen, where there is no screen to keep on
-  and the locks would only cost the battery; back on the screen it is
-  taken again if Add a device is still open.
+  three wrong tries, after five minutes and when the page is left. Off
+  the screen it stays while the phone receives in the background
+  (Android's default): Add a device still works there, the locks on the
+  processor and the Wi-Fi keep a dark phone reachable for the join it
+  still offers, and the five minutes cap what they cost. Receiving in
+  the background holds no lock of its own (`ReceiveService.kt`). With
+  background receiving off, and on an iPhone or iPad, the app stops
+  listening off the screen, so there it lets go; back on the screen it
+  is taken again if Add a device is still open. (This corrects an
+  earlier call that let go off the screen in every case.)
 - **Builder's call: three wrong tries also say that they may not have
   been the user's,** since anybody on the same Wi-Fi can try digits.
 - **Builder's call: Start over with a new key asks first** ("Every other
