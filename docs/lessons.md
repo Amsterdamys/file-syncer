@@ -1001,6 +1001,17 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **A frame with sides of different widths cannot have round corners.**
   The bar down the side of a received text is a box of its own, clipped by
   the frame.
+- **A `Material`'s shape border takes no room; a `BoxDecoration`'s
+  border does.** The first is drawn inside the widget's size, the second
+  is added to its padding. The computer's small window kept 2 px for the
+  border of each card, which were never drawn, and the room it kept for
+  the Select all link was a full button's (26 high), while the footer
+  draws it low: its words and 3 over them. What was kept and not drawn
+  stood empty under the send cards. A test that compares the room kept
+  with the height drawn must ask for equality: one that asks only "not
+  higher than kept" let both pass (`window_test.dart`, the send buttons'
+  room; `recipients_test.dart`, the room a small window keeps for a list
+  of two).
 - **An upload that waits for the network does not notice a flag.** The
   sender's loop looks at its stop signal between two pieces of a file,
   but while `request.flush()` waits on a network that takes nothing it

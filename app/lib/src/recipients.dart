@@ -275,13 +275,23 @@ class RecipientList extends StatelessWidget {
     final compactPad = _windowWidth(context) < _compact ? 14.0 : 16.0;
     final Widget body;
     if (rows.isNotEmpty) {
-      body = ConstrainedBox(
-        key: const ValueKey('recipients-rows'),
-        constraints: const BoxConstraints(maxHeight: 320),
-        child: ListView(
-          shrinkWrap: true,
-          padding: EdgeInsets.zero,
-          children: _rows(rows, p),
+      // At most [_deskRowsMost] high, but never lower than the first two
+      // rows: those stand whole, and the room the compact home keeps for
+      // the list counts them (desktopListMinimum).
+      body = LayoutBuilder(
+        builder: (context, box) => ConstrainedBox(
+          key: const ValueKey('recipients-rows'),
+          constraints: BoxConstraints(
+            maxHeight: math.max(
+              _deskRowsMost,
+              _firstTwoRows(context, s, rows, box.maxWidth),
+            ),
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: _rows(rows, p),
+          ),
         ),
       );
     } else if (searching) {
@@ -526,10 +536,41 @@ double desktopRowHeight(
   return math.max(_deskRowMinimum(window), height + 2 * _deskRowPadY) + 1;
 }
 
+/// How high the computer's list rows take at most, as the design has it,
+/// unless the first two need more.
+const double _deskRowsMost = 320;
+
+/// How high the first two of [rows] are, each with the line under it, in a
+/// card [rowWidth] wide: what the computer's list always shows whole.
+double _firstTwoRows(
+  BuildContext context,
+  Strings s,
+  List<DeviceChoice> rows,
+  double rowWidth,
+) {
+  final names = <String, int>{};
+  for (final row in rows) {
+    names[row.device.name] = (names[row.device.name] ?? 0) + 1;
+  }
+  var height = 0.0;
+  for (final row in rows.take(2)) {
+    height += desktopRowHeight(
+      context,
+      s,
+      row,
+      names[row.device.name]! > 1,
+      rowWidth,
+    );
+  }
+  return height;
+}
+
 /// What the computer's device list needs at least: the heading, the card's
 /// footer and two whole rows (fewer when there are fewer devices). The
 /// compact home reserves this much, so that the page scrolls rather than
-/// the rows shrinking to nothing.
+/// the rows shrinking to nothing. It is the height of the list drawn with
+/// two rows showing; with only one or two devices it also keeps the line
+/// under the last, which is not drawn.
 double desktopListMinimum(
   BuildContext context,
   Strings s,
@@ -547,22 +588,9 @@ double desktopListMinimum(
       rowWidth - kIconActionSize,
     ),
   );
-  final names = <String, int>{};
-  for (final row in rows) {
-    names[row.device.name] = (names[row.device.name] ?? 0) + 1;
-  }
-  var body = 0.0;
-  for (final row in rows.take(2)) {
-    body += desktopRowHeight(
-      context,
-      s,
-      row,
-      names[row.device.name]! > 1,
-      rowWidth,
-    );
-  }
+  final body = _firstTwoRows(context, s, rows, rowWidth);
   // The footer: its words, which share the line with the link when there
-  // is one, and the card's border.
+  // is one, and the line over it. The card's own border takes no room.
   final ticked = rows.where((row) => row.chosen).length;
   final selectable = _selectable(rows);
   final inside = rowWidth - 2 * _deskFooterPadX;
@@ -573,11 +601,9 @@ double desktopListMinimum(
       inside,
       _measuredWidth(context, s.selectAll, _linkStyle(context), inside),
     );
-    link = math.max(
-      _deskLinkMinimum,
-      _measured(context, s.selectAll, _linkStyle(context), linkWidth) +
-          2 * _deskLinkPadY,
-    );
+    link =
+        _measured(context, s.selectAll, _linkStyle(context), linkWidth) +
+        _deskLinkTop;
   }
   final words = _measured(
     context,
@@ -587,9 +613,9 @@ double desktopListMinimum(
   );
   final footer = math.max(
     _deskFooterMinimum,
-    math.max(words, link) + 2 * _deskFooterPadY,
+    math.max(words, link) + 2 * _deskFooterPadY + _deskFooterLine,
   );
-  return heading + _deskHeadingGap(compact) + body + footer + _deskCardBorder;
+  return heading + _deskHeadingGap(compact) + body + footer;
 }
 
 /// The heading's style and the gap under it, drawn and measured from these.
@@ -603,17 +629,19 @@ TextStyle _headingStyle(Palette p) => TextStyle(
 
 double _deskHeadingGap(bool compact) => compact ? 10 : 12;
 
-/// The line round a card, a pixel on each side.
-const double _deskCardBorder = 2;
-
 /// The gap between the devices' card and the two action cards.
 double deskActionsGap(bool compact) => compact ? 9 : 12;
 
 const double _deskFooterMinimum = 32;
 const double _deskFooterPadX = 14;
 const double _deskFooterPadY = 6;
-const double _deskLinkMinimum = 26;
-const double _deskLinkPadY = 4;
+
+/// The line over the footer, inside the card's height.
+const double _deskFooterLine = 1;
+
+/// The room over the words of the footer's link: a compact `AppButton`
+/// has that much, and no least height.
+const double _deskLinkTop = 3;
 
 TextStyle _footerStyle(Color color) => TextStyle(fontSize: 12, color: color);
 
@@ -953,11 +981,8 @@ double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
     tallest = math.max(tallest, painter.height);
     painter.dispose();
   }
-  // The card's own padding, top and bottom, and its border.
-  return math.max(
-    _deskCardMinimum(window),
-    tallest + 2 * _deskCardPadY + _deskCardBorder,
-  );
+  // The card's own padding, top and bottom. Its border is drawn inside it.
+  return math.max(_deskCardMinimum(window), tallest + 2 * _deskCardPadY);
 }
 
 class _ActionCard extends StatelessWidget {

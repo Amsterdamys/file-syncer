@@ -165,12 +165,11 @@ widget tests. The pictures to take in that pass:
   490 high scrolls the whole page; at text x2 the compact home scrolls
   and the Activity heading falls below the fold; the first-start page
   took the new home heading's style, unchecked.
-- **The computer's device rows take at most 320** and scroll in their
-  card. Two rows taller than 160 each (a name of two lines with a line
-  under it, such as "update File Syncer there", at text x2) do not both
-  stand whole in the smallest window. The room the page keeps counts
-  them whole (`desktopRowHeight`), so there the page has some empty room
-  under the send cards.
+- **The computer's device rows take at most 320, or what the first two
+  need when that is more** (2026-12-12), so that two whole rows stand in
+  the smallest window at text x2, and the room the page keeps for the
+  list and the send cards is what they are drawn at. Seen only in the
+  widget tests, whose font is wider than the Mac's and Windows' own.
 
 ## The screens of 2.0: the first start, Add a device, joining, Start over: built, not seen on any device
 
@@ -2349,6 +2348,10 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   stranger resets before the receiver takes it…" failed once in a full
   run of the receiver's tests (what it waits for did not happen within
   2 s), and passed five times alone and in the full runs after.
+  Seen again on 2026-12-12: "a text has no popup" (the send not yet
+  running after one turn of the event queue) failed in one full run of
+  the app's tests while the protocol's and the receiver's tests ran
+  beside it, and passed alone and in the full run after.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac

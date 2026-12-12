@@ -107,7 +107,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
     whole rows and its footer in the smallest window; the page scrolls
     instead. A row is measured with the lines under its name
     (`desktopRowHeight`): not found, update File Syncer there, ID ending.
-    The rows themselves take at most 320 and scroll in their card.
+    The rows themselves take at most 320, or what the first two need when
+    that is more, and scroll in their card. What is kept is what is
+    drawn: a card's border is drawn inside it, the line over the list's
+    footer takes a pixel, and Select all is a low link. With only two
+    devices the line under the last one is kept and not drawn.
 - **`activityOf`** (`activity.dart`) picks one card, in this order: the
   send on the wire; files arriving; the sends that wait; then the newest
   of the last send, the last line that has no send behind it and the last

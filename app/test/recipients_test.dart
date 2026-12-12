@@ -583,7 +583,8 @@ void main() {
       tester,
     ) async {
       /// How much more room a small window keeps for the list of [rows]
-      /// than the list is drawn at.
+      /// than the list is drawn at. At text ×2, where Select all, if it
+      /// were counted, would leave the footer's words two lines.
       Future<double> keptOver(List<DeviceChoice> rows) async {
         send.rows = rows;
         await pump(
@@ -591,6 +592,7 @@ void main() {
           list(desktop: true),
           desktop: true,
           size: const Size(420, 540),
+          textScale: 2,
         );
         final drawn = tester.getSize(find.byType(RecipientList));
         return desktopListMinimum(
@@ -623,6 +625,46 @@ void main() {
       await tester.pump();
       expect(find.text('Select all'), findsOneWidget);
     });
+
+    // The room a small window keeps for the list is what the list is drawn
+    // at, and the line under its last row, which a list of two does not
+    // draw. Select all stands in the footer as a low link: as high as its
+    // words, and 3 over them.
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the room a small window keeps for a list of two is what it '
+          'is drawn at, and the line under the last row, with Select all and '
+          'without it, at text ×$scale', (tester) async {
+        for (final offered in [true, false]) {
+          send.rows = [
+            row('p1', 'Pixel 8', chosen: !offered),
+            row('mac1', 'MacBook Pro', chosen: true),
+          ];
+          await pump(
+            tester,
+            list(desktop: true),
+            desktop: true,
+            size: const Size(420, 540),
+            textScale: scale,
+          );
+          expect(
+            find.text('Select all'),
+            offered ? findsOneWidget : findsNothing,
+          );
+          final drawn = tester.getSize(find.byType(RecipientList));
+          final kept = desktopListMinimum(
+            tester.element(find.byType(RecipientList)),
+            en,
+            send.recipients,
+            drawn.width,
+          );
+          expect(
+            kept,
+            closeTo(drawn.height + 1, 0.5),
+            reason: offered ? 'with Select all' : 'without Select all',
+          );
+        }
+      });
+    }
 
     testWidgets('while searching the footer says so and the refresh button '
         'is off and turns', (tester) async {

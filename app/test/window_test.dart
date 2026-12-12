@@ -2603,7 +2603,7 @@ void main() {
               ),
             ),
           );
-          final short = <String>[];
+          final off = <String>[];
           for (final w in widths) {
             tester.view.physicalSize = Size(w.toDouble(), 540);
             await tester.pump();
@@ -2614,11 +2614,11 @@ void main() {
               w - 2 * side,
             );
             final drawn = tester.getSize(find.byType(SendActions)).height;
-            if (drawn > reserved + 0.01) {
-              short.add('$w: reserved $reserved, drawn $drawn');
+            if ((drawn - reserved).abs() > 0.01) {
+              off.add('$w: reserved $reserved, drawn $drawn');
             }
           }
-          expect(short, isEmpty);
+          expect(off, isEmpty);
         });
       }
     }
@@ -2627,13 +2627,15 @@ void main() {
   // Eight devices, two ticked, the last not found, and a window that holds
   // the page; with [full] also a full Activity column (a problem, the hint
   // and a waiting card). The devices are [named], by default with names of
-  // 30 characters; those numbered in [outdated] still run version 1.
+  // 30 characters; those numbered in [outdated] still run version 1, and
+  // those numbered in [missing] were not found either.
   Future<({FakeSend send, List<String> names, Strings s})> pumpEight(
     WidgetTester tester,
     String code,
     double scale, {
     required bool full,
     Set<int> outdated = const {},
+    Set<int> missing = const {},
     List<String>? named,
   }) async {
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -2647,7 +2649,7 @@ void main() {
       for (final (i, name) in names.indexed)
         DeviceChoice(
           SavedDevice(id: 'd$i', name: name),
-          found: i < 7,
+          found: i < 7 && !missing.contains(i),
           chosen: i < 2,
           outdated: outdated.contains(i),
         ),
@@ -2771,7 +2773,10 @@ void main() {
           of: find.byKey(const ValueKey('recipients-rows')),
           matching: find.byType(Scrollable),
         );
-        final third = find.text(eight.names[2]);
+        // The list shows the first two rows whole and nothing of the
+        // third, which it has built out of sight, under them.
+        final third = find.text(eight.names[2], skipOffstage: false);
+        expect(find.text(eight.names[2]), findsNothing);
         await tester.ensureVisible(third);
         await tester.pumpAndSettle();
         final shown = tester.getRect(third);
@@ -2790,14 +2795,13 @@ void main() {
   // under its name, in place of its state: the room the compact home keeps
   // for the devices counts that line. With sample names two such rows stand
   // whole in the list. With 30-character names each is taller than half of
-  // the 320 the rows may take (the design's own cap), and the first stands
-  // whole.
+  // the 320 the rows take at most by the design, and the rows take as much
+  // as the first two need: both stand whole all the same.
   for (final long in [false, true]) {
     testWidgets('two devices that still run version 1, first of eight, with '
         '${long ? '30-character' : 'sample'} names, in "ru" at text ×2 with a '
         'full Activity column at 420 × 540: the room kept for each is what '
-        'it is drawn at, and ${long ? 'the first stands' : 'both stand'} '
-        'whole in the list', (tester) async {
+        'it is drawn at, and both stand whole in the list', (tester) async {
       final eight = await pumpEight(
         tester,
         'ru',
@@ -2845,7 +2849,6 @@ void main() {
           smallest.width - 2 * side,
         );
         expect(kept, closeTo(box.height + 1, 0.5), reason: name);
-        if (long && i > 0) continue;
         expect(
           box.top,
           greaterThanOrEqualTo(list.top - 0.5),
@@ -2857,6 +2860,86 @@ void main() {
           reason: '$name ends inside the list',
         );
       }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // A device that was not found says so under its name, and a 30-character
+  // name at text ×2 takes two lines: two such rows are taller than the 320
+  // the rows take at most by the design. The rows then take as much as the
+  // first two need, so that both stand whole, and the room the compact home
+  // keeps for the list is what the list is drawn at: nothing is left blank
+  // under the send buttons.
+  for (final code in ['en', 'ru', 'sr']) {
+    testWidgets('two devices that were not found, first of eight, with '
+        '30-character names, in "$code" at text ×2 with a full Activity '
+        'column at 420 × 540: both stand whole in the list, the room kept '
+        'for the list is what it is drawn at, and nothing is left blank '
+        'under the send buttons', (tester) async {
+      final eight = await pumpEight(
+        tester,
+        code,
+        2.0,
+        full: true,
+        missing: {0, 1},
+      );
+      expect(tester.takeException(), isNull);
+      final page = find
+          .descendant(
+            of: find.byType(DeskHome),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      tester.state<ScrollableState>(page).position.jumpTo(0);
+      await tester.pump();
+      final list = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      for (final name in eight.names.take(2)) {
+        final row = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(RecipientRow),
+        );
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(eight.s.notFoundInLastSearch),
+          ),
+          findsOneWidget,
+          reason: name,
+        );
+        final box = tester.getRect(row);
+        expect(
+          box.top,
+          greaterThanOrEqualTo(list.top - 0.5),
+          reason: '$name starts inside the list',
+        );
+        expect(
+          box.bottom,
+          lessThanOrEqualTo(list.bottom + 0.5),
+          reason: '$name ends inside the list',
+        );
+      }
+      final side = (smallest.width * 0.04).clamp(14.0, 22.0);
+      final kept = desktopListMinimum(
+        tester.element(find.byType(DeskHome)),
+        eight.s,
+        eight.send.recipients,
+        smallest.width - 2 * side,
+      );
+      expect(
+        kept,
+        closeTo(tester.getSize(find.byType(RecipientList)).height, 0.5),
+      );
+      // Under the send buttons only the gap before the Activity column.
+      expect(
+        tester.getRect(find.byType(ActivityPane)).top -
+            tester.getRect(find.byType(SendActions)).bottom,
+        closeTo(15, 0.5),
+      );
       expect(tester.takeException(), isNull);
     });
   }
