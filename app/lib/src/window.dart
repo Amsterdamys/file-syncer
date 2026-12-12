@@ -213,6 +213,8 @@ class _DesktopWindowState extends State<DesktopWindow> {
                             child: FocusScope(
                               child: DeskSettings(
                                 app: app,
+                                send: send,
+                                joiner: widget.joiner,
                                 home: widget.home,
                                 windows: widget.windows,
                                 section: _section,

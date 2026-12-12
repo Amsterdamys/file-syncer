@@ -11,8 +11,8 @@ void main() {
     expect(en.declined('MacBook Pro'), 'Declined on MacBook Pro.');
     expect(
       en.notFound('Pixel 8'),
-      'Pixel 8 wasn’t found. Check that both devices use the same Wi-Fi '
-      'and code, and open File Syncer on Pixel 8.',
+      'Pixel 8 wasn’t found. Check that both devices use the same Wi-Fi, '
+      'and open File Syncer on Pixel 8.',
     );
     expect(
       en.notFoundVpn('MacBook Pro'),
@@ -39,10 +39,8 @@ void main() {
     expect(en.noDevices, 'No devices found');
     expect(en.searchAgain, 'Search again');
     expect(en.deviceName, 'Device name');
-    expect(en.deviceCode, 'Device code');
     expect(en.receiveInBackground, 'Receive when closed');
     expect(en.codeSetupTitle, 'Connect your devices');
-    expect(en.codeCreatedTitle, 'Your device code');
     expect(en.continueButton, 'Continue');
     expect(en.saveTo, 'Save files to');
     expect(en.afterSaved, 'After saving');

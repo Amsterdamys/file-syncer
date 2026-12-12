@@ -990,18 +990,6 @@ class AppController extends ChangeNotifier {
     await _startAnnouncing();
   }
 
-  /// Gives this device the code of version 1 in [raw], as the user's own:
-  /// the devices that still have version 1 with that code are shown as
-  /// theirs ([oldTag]). It reaches no device. `false`, and nothing changes,
-  /// when [raw] isn't six digits.
-  Future<bool> setCode(String raw) async {
-    final code = cleanCode(raw);
-    if (code == null) return false;
-    if (code == _settings.code && _settings.codeChosen) return true;
-    await _save(_settings.copyWith(code: code, codeChosen: true));
-    return true;
-  }
-
   /// **This is my first device**: a new key, which no other device has
   /// yet; this device listens and announces with it at once. Nothing when
   /// the device has a key already.

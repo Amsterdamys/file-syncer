@@ -115,7 +115,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => PhoneSettings(app: widget.app, updater: widget.updater),
+      builder: (_) => PhoneSettings(
+        app: widget.app,
+        send: widget.send,
+        joiner: widget.joiner,
+        updater: widget.updater,
+      ),
     ),
   );
 

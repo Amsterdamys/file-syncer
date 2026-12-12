@@ -1187,15 +1187,20 @@ HOME=/path/to/a/temp/home \
 Afterwards: stop the copy, check for a leftover `dns-sd -R` process, delete
 the build copy and the temporary home, and open the installed app again:
 `open "/Applications/File Syncer.app"`. A copy with a temporary home starts
-as a new device with a new random code and shows the first-launch choice.
+as a new device without a key and shows the first start (**This is my
+first device**, **Add to my devices**; since 2.0, not published).
 
 To start the copy as a device that is set up, write
 `Library/Application Support/dev.screensync.mac/settings.json` into the
 temporary home first, with the sample values: `id` (sixteen hex digits),
-`name`, `folder` (outside the project), `code` `483920`, `codeChosen`
-true, `showOnReceive` false. A picture of its window: the window's
-number from `CGWindowListCopyWindowInfo` for the copy's process (a few
-lines of Swift), then `screencapture -l <number> -o -x <file>`. Files
+`name`, `folder` (outside the project), `showOnReceive` false, and a
+`key` that no real device has: `CircleKey.random().encode()` from a few
+lines of Dart, written straight into the file and never printed (rule
+1). Copies and played devices that are to find each other get the same
+key. (Before 2.0 the `code` `483920` with `codeChosen` true did this.)
+A picture of its window: the window's number from
+`CGWindowListCopyWindowInfo` for the copy's process (a few lines of
+Swift), then `screencapture -l <number> -o -x <file>`. Files
 are sent to it by a played sender; its window cannot be pressed from a
 script ("macOS" above).
 
@@ -1355,8 +1360,11 @@ xcrun simctl boot <id> && xcrun simctl bootstatus <id> -b
 xcrun simctl install <id> app/build/ios/iphonesimulator/Runner.app
 xcrun simctl launch <id> dev.screensync.ios
 xcrun simctl io <id> screenshot <a path outside the project>.png
-tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=I have a code|tap=Six-digit code|type=483920|tapx=Save|wait=3|shot=home|dump=home"
+tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=This is my first device|wait=3|shot=home|dump=home"
 ```
+
+(Before 2.0 the first start asked for a code:
+`tap=I have a code|tap=Six-digit code|type=483920|tapx=Save`.)
 
 - **`tool/ios_drive`** taps, types, rotates, goes to the home screen and
   writes pictures and a list of everything on the screen with its label
@@ -1646,8 +1654,9 @@ on 2026-12-11 (its page lists every picture and how it was taken):
 - **The Mac copy's settings decide what its window shows** without a
   click: one device or several chosen (`targets`), the language,
   "Ask me first" (then a played sender brings the question panel), and
-  the first start (`codeChosen` false). Start the played devices after
-  the copy: it ends every announcement when it starts.
+  the first start (no `key`; before 2.0, `codeChosen` false). Start the
+  played devices after the copy: it ends every announcement when it
+  starts.
 - **A dark window on a light Mac:** `-AppleInterfaceStyle Dark` makes
   the app dark but leaves the title bar light, which no user sees: cut
   the title bar off (64 pixels at 2×).

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,6 +13,7 @@ import 'joiner.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'send_controller.dart';
+import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer_parts.dart';
@@ -135,25 +137,6 @@ class CodeFormatter extends TextInputFormatter {
   }
 }
 
-/// Opens the box a code is typed into, in the language [s]; the six digits
-/// on Save, `null` when the box was left. To [change] the code a device
-/// already has, the box says what follows from it and can make a new code
-/// up.
-Future<String?> showCodeBox(
-  BuildContext context, {
-  required Strings s,
-  bool change = false,
-}) => showPanel<String>(
-  context,
-  builder: (_) => _CodeBox(s: s, change: change),
-);
-
-/// Asks for another code for this device and gives it to [app].
-Future<void> changeCode(BuildContext context, AppController app) async {
-  final code = await showCodeBox(context, s: app.strings, change: true);
-  if (code != null) await app.setCode(code);
-}
-
 /// Asks for another name for this device and gives it to [app].
 Future<void> changeName(BuildContext context, AppController app) async {
   final name = await showNameBox(
@@ -162,96 +145,6 @@ Future<void> changeName(BuildContext context, AppController app) async {
     name: app.settings.name,
   );
   if (name != null) await app.setName(name);
-}
-
-class _CodeBox extends StatefulWidget {
-  const _CodeBox({required this.s, required this.change});
-
-  final Strings s;
-  final bool change;
-
-  @override
-  State<_CodeBox> createState() => _CodeBoxState();
-}
-
-class _CodeBoxState extends State<_CodeBox> {
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final code = cleanCode(_text.text);
-    if (code != null) Navigator.of(context).pop(code);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.s;
-    final p = Palette.of(context);
-    final phone = Device.phoneOf(context);
-    final size = phone ? 29.0 : 26.0;
-    final field = TextField(
-      controller: _text,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      textInputAction: TextInputAction.done,
-      textAlign: phone ? TextAlign.start : TextAlign.center,
-      inputFormatters: const [CodeFormatter()],
-      onChanged: (_) => setState(() {}),
-      onSubmitted: (_) => _save(),
-      style: TextStyle(
-        fontSize: size,
-        fontWeight: FontWeight.w600,
-        fontFamily: phone ? null : 'Menlo',
-        fontFamilyFallback: phone ? null : kFixedWidthFallback,
-        fontFeatures: const [FontFeature.tabularFigures()],
-        letterSpacing: size * (phone ? 0.135 : 0.17),
-        height: 1.2,
-        color: p.ink,
-      ),
-      decoration: fieldDecoration(context, hint: '••• •••'),
-    );
-    return Panel(
-      title: widget.change ? s.changeCodeTitle : s.enterCode,
-      symbol: Symbol.link,
-      description: widget.change
-          ? (phone ? s.changeCodeHelp : s.changeCodeHelpDesktop)
-          : s.enterCodeHelp,
-      cancelLabel: s.cancel,
-      actions: [
-        AppButton(
-          label: s.save,
-          kind: AppButtonKind.primary,
-          onPressed: cleanCode(_text.text) == null ? null : _save,
-        ),
-      ],
-      aside: widget.change
-          ? AppButton(
-              label: s.newCodeButton,
-              kind: phone ? AppButtonKind.base : AppButtonKind.link,
-              symbol: phone ? Symbol.plus : null,
-              onPressed: () =>
-                  setState(() => _text.text = CodeFormatter.grouped(newCode())),
-            )
-          : null,
-      child: Semantics(
-        container: true,
-        label: s.sixDigitCode,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (phone) ExcludeSemantics(child: _FieldLabel(s.sixDigitCode)),
-            field,
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// Opens the page (on a phone) or the box (on a computer) this device's
@@ -907,14 +800,16 @@ class _JoinBoxState extends State<_JoinBox> {
   }
 
   /// The field, as the design's code input: on a phone `.aux input` with
-  /// `.aux-code-input` (`settings.css:19-20`), on a computer
-  /// `.dp-field input` with `.dp-code-input` (`preferences.css:58-59`).
+  /// `.aux-code-input` (`settings.css:19-20`, weight 650), on a computer
+  /// `.dp-field input` with `.dp-code-input` (`preferences.css:58-59`),
+  /// whose weight is the label's 560 (`font:inherit`,
+  /// `preferences.css:11`). Flutter's nearest weight is 600 for both.
   Widget _field(BuildContext context, {required bool phone}) {
     final p = Palette.of(context);
     final size = phone ? 32.0 : 16.0;
     final style = TextStyle(
       fontSize: size,
-      fontWeight: phone ? FontWeight.w600 : FontWeight.w400,
+      fontWeight: FontWeight.w600,
       fontFeatures: const [FontFeature.tabularFigures()],
       letterSpacing: size * 0.12,
       height: 1.2,
@@ -1118,6 +1013,189 @@ class _Confirm extends StatelessWidget {
       child: _DeskText(text),
     );
   }
+}
+
+// -------------------------------------------------------- adding a device
+
+/// Opens **Add a device**, as the design's created screen: what the new
+/// device is to do, the six digits it types, how long they still work, and
+/// how it stands; then how it ended. A page on a phone, a box on a
+/// computer. Opening it opens Add a device ([AppController.openAdding]),
+/// and leaving it, whichever way, closes it.
+Future<void> showAddingBox(BuildContext context, AppController app) {
+  Widget build(BuildContext _) => _AddingBox(app: app);
+  return Device.phoneOf(context)
+      ? showPage<void>(context, builder: build)
+      : showPanel<void>(context, builder: build);
+}
+
+class _AddingBox extends StatefulWidget {
+  const _AddingBox({required this.app});
+
+  final AppController app;
+
+  @override
+  State<_AddingBox> createState() => _AddingBoxState();
+}
+
+class _AddingBoxState extends State<_AddingBox> {
+  AppController get _app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    // Once this frame is built: opening tells the app's other screens,
+    // which are not to be changed while this one is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_app.openAdding());
+    });
+  }
+
+  @override
+  void dispose() {
+    // After the screens are taken down, for the same reason.
+    scheduleMicrotask(_app.closeAdding);
+    super.dispose();
+  }
+
+  void _close() => Navigator.of(context).maybePop();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _app,
+    builder: (context, _) {
+      final adding = _app.adding;
+      if (adding == null) return _box(context, null);
+      return ListenableBuilder(
+        listenable: adding,
+        builder: (context, _) => _box(context, adding),
+      );
+    },
+  );
+
+  /// How it ended, with the line that goes with it; `null` while it is
+  /// open, or not open yet.
+  (Widget, String?)? _ending(BuildContext context, Adding? adding) {
+    final s = _app.strings;
+    final p = Palette.of(context);
+    return switch (adding?.state) {
+      // Closed by the user: the box is going.
+      null || JoinHostState.open || JoinHostState.cancelled => null,
+      JoinHostState.added => (
+        _Outcome(
+          s.addedName(adding?.addedName ?? ''),
+          color: p.good,
+          symbol: Symbol.checkCircle,
+        ),
+        null,
+      ),
+      // Wrong tries may not be the user's own: anybody on the Wi-Fi can
+      // try digits.
+      JoinHostState.tooManyTries => (
+        _Outcome(s.addingTooMany, color: p.danger, symbol: Symbol.alert),
+        s.addingStrangers,
+      ),
+      JoinHostState.expired => (
+        _Outcome(s.addingExpired, color: p.warning, symbol: Symbol.clock),
+        null,
+      ),
+    };
+  }
+
+  /// How long the digits still work, under them in the middle, in
+  /// figures of one width so that the line keeps still while it counts.
+  Widget _left(BuildContext context, Adding adding) => Text(
+    _app.strings.addingOpenFor(adding.left),
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontSize: 14,
+      height: 1.5,
+      color: Palette.of(context).muted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+  );
+
+  Widget _box(BuildContext context, Adding? adding) {
+    final s = _app.strings;
+    final p = Palette.of(context);
+    final open = adding != null && adding.state == JoinHostState.open;
+    final ending = _ending(context, adding);
+    Widget note(String text) =>
+        Text(text, style: TextStyle(fontSize: 13, height: 1.5, color: p.muted));
+    if (Device.phoneOf(context)) {
+      return AuxPage(
+        title: s.addDevice,
+        backLabel: MaterialLocalizations.of(context).backButtonTooltip,
+        onBack: _close,
+        body: _stacked([
+          if (open) ...[
+            _auxText(context, s.addingText),
+            _Spaced(CodeTicket(adding.digits)),
+            _Spaced(_left(context, adding), top: 9),
+            _auxText(context, s.addingWaiting),
+          ],
+          if (ending case (final outcome, final line)) ...[
+            _Spaced(outcome, top: 9, bottom: line == null ? 14 : 8),
+            if (line != null) _Spaced(note(line), bottom: 14),
+          ],
+          if (ending == null)
+            _auxButton(s.cancel, onPressed: _close)
+          else
+            _auxButton(s.done, kind: AppButtonKind.primary, onPressed: _close),
+        ]),
+      );
+    }
+    return Panel(
+      title: s.addDevice,
+      cancelLabel: ending == null ? s.cancel : null,
+      actions: [
+        if (ending != null)
+          AppButton(
+            label: s.done,
+            kind: AppButtonKind.primary,
+            onPressed: _close,
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 15,
+        children: [
+          if (open) ...[
+            _DeskText(s.addingText),
+            CodeTicket(adding.digits),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 9,
+              children: [_left(context, adding), _DeskText(s.addingWaiting)],
+            ),
+          ],
+          if (ending case (final outcome, final line)) ...[
+            outcome,
+            if (line != null) note(line),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// **Start over with a new key**: asks first, then this device has a key
+/// that no other device has, and every other one has to be added again.
+Future<void> startOverWithNewKey(
+  BuildContext context,
+  AppController app,
+) async {
+  final s = app.strings;
+  final yes = await confirmBox(
+    context,
+    s: s,
+    title: s.startOver,
+    text: s.startOverWarning,
+    action: s.startOverButton,
+    danger: true,
+  );
+  if (yes) await app.startOver();
 }
 
 /// How Flutter names a language of the interface. Serbian is written in

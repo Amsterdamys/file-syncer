@@ -426,23 +426,6 @@ abstract class Strings {
   String get channelListening;
   String get channelEvents;
 
-  // The code that keeps one person's devices apart from another's.
-
-  String get yourCode;
-
-  /// Under the code, in the settings.
-  String get codeNote;
-
-  /// The heading of the box a code is typed into.
-  String get enterCode;
-
-  /// Puts a new code into that box.
-  String get newCodeButton;
-
-  /// What a new device says before it asks about the code.
-  String get codeSetupText;
-  String get createCode;
-  String get haveCode;
   // The key that one person's devices share, and how a device gets it.
 
   /// The first start: the two ways, and what they are about.
@@ -625,20 +608,12 @@ abstract class Strings {
   String get thisComputer;
   String get receivingGroup;
   String get general;
-  String get deviceCode;
   String get nameHint;
-  String get changeCodeTitle;
   String get sixDigitCode;
-  String get changeCodeHelp;
-  String get changeCodeHelpDesktop;
-  String get enterCodeHelp;
 
   // The first screens.
   String get accessTitle;
   String get codeSetupTitle;
-  String get codeCreatedTitle;
-  String get codeCreatedText;
-  String get codeCreatedTextDesktop;
   String get continueButton;
   String get done;
 
@@ -764,7 +739,7 @@ class _En extends Strings {
   @override
   String notFound(String target) =>
       '$target wasn’t found. Check that both devices use the same '
-      'Wi-Fi and code, and open File Syncer on $target.';
+      'Wi-Fi, and open File Syncer on $target.';
   @override
   String notFoundVpn(String target) =>
       '$target wasn’t found. A VPN is on and may be hiding it. Turn '
@@ -1023,22 +998,6 @@ class _En extends Strings {
   String get channelEvents => 'Files, texts and questions';
 
   @override
-  String get yourCode => 'Your code';
-  @override
-  String get codeNote => 'Only devices with the same code see each other.';
-  @override
-  String get enterCode => 'Enter your code';
-  @override
-  String get newCodeButton => 'New code';
-  @override
-  String get codeSetupText =>
-      'Use the same six-digit code on every device. Create one on '
-      'your first device or enter the code you already have.';
-  @override
-  String get createCode => 'Create a new code';
-  @override
-  String get haveCode => 'I have a code';
-  @override
   String get firstDevice => 'This is my first device';
   @override
   String get addToMine => 'Add to my devices';
@@ -1119,8 +1078,8 @@ class _En extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Open File Syncer on the other device. Check that both devices use '
-      'the same Wi-Fi and code. A VPN can hide devices.';
+      'Open File Syncer on your devices, on the same Wi-Fi. Add new ones '
+      'in Settings › Add a device. A VPN can hide devices.';
   @override
   String get searchAgain => 'Search again';
   @override
@@ -1246,8 +1205,8 @@ class _En extends Strings {
       'File Syncer in its settings.';
   @override
   String get notFoundCheck =>
-      'Check that all the devices use the same Wi-Fi and code, and open '
-      'File Syncer on them.';
+      'Check that all the devices use the same Wi-Fi, and open File Syncer '
+      'on them.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Device $index of $count.';
@@ -1273,40 +1232,13 @@ class _En extends Strings {
   @override
   String get general => 'General';
   @override
-  String get deviceCode => 'Device code';
-  @override
   String get nameHint => 'Shown on your other devices';
   @override
-  String get changeCodeTitle => 'Change device code';
-  @override
   String get sixDigitCode => 'Six-digit code';
-  @override
-  String get changeCodeHelp =>
-      'Your devices will only see this ${apple ?? 'phone'} if they use '
-      'the new code too.';
-  @override
-  String get changeCodeHelpDesktop =>
-      'Use the same six digits on every device. After you save, '
-      'devices with the old code will no longer see this '
-      '${windows ? 'PC' : 'Mac'}.';
-  @override
-  String get enterCodeHelp =>
-      'Find it in File Syncer settings on a device you’ve already '
-      'connected.';
   @override
   String get accessTitle => 'Allow file access';
   @override
   String get codeSetupTitle => 'Connect your devices';
-  @override
-  String get codeCreatedTitle => 'Your device code';
-  @override
-  String get codeCreatedText =>
-      'Enter this code on your other devices. You can find it again '
-      'in Settings.';
-  @override
-  String get codeCreatedTextDesktop =>
-      'Enter this code in File Syncer on your other devices. You can '
-      'find it again under $thisComputer.';
   @override
   String get continueButton => 'Continue';
   @override
@@ -1432,8 +1364,7 @@ class _Ru extends Strings {
   @override
   String notFound(String target) =>
       'Не удалось найти $target. Проверьте, что устройства в одной '
-      'сети Wi-Fi и используют один код. Откройте File Syncer на '
-      '$target.';
+      'сети Wi-Fi. Откройте File Syncer на $target.';
   @override
   String notFoundVpn(String target) =>
       '$target не найден. Включённый VPN может его скрывать. '
@@ -1697,23 +1628,6 @@ class _Ru extends Strings {
   String get channelEvents => 'Файлы, тексты и вопросы';
 
   @override
-  String get yourCode => 'Ваш код';
-  @override
-  String get codeNote =>
-      'Друг друга видят только устройства с одинаковым кодом.';
-  @override
-  String get enterCode => 'Введите свой код';
-  @override
-  String get newCodeButton => 'Новый код';
-  @override
-  String get codeSetupText =>
-      'Используйте один шестизначный код на всех устройствах. '
-      'Создайте его на первом или введите уже существующий.';
-  @override
-  String get createCode => 'Создать новый код';
-  @override
-  String get haveCode => 'У меня есть код';
-  @override
   String get firstDevice => 'Это моё первое устройство';
   @override
   String get addToMine => 'Добавить к моим устройствам';
@@ -1803,8 +1717,8 @@ class _Ru extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Откройте File Syncer на другом устройстве. Проверьте, что сеть '
-      'Wi-Fi и код совпадают. VPN может скрывать устройства.';
+      'Откройте на них File Syncer в той же сети Wi-Fi. Новое добавьте: '
+      'Настройки › Добавить устройство. VPN может их скрыть.';
   @override
   String get searchAgain => 'Искать снова';
   @override
@@ -1930,8 +1844,8 @@ class _Ru extends Strings {
       'File Syncer в исключения в настройках VPN.';
   @override
   String get notFoundCheck =>
-      'Проверьте, что все устройства в одной сети Wi-Fi и используют '
-      'один код. Откройте на них File Syncer.';
+      'Проверьте, что все устройства в одной сети Wi-Fi. Откройте на них '
+      'File Syncer.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Устройство $index из $count.';
@@ -1957,40 +1871,13 @@ class _Ru extends Strings {
   @override
   String get general => 'Основные';
   @override
-  String get deviceCode => 'Код устройств';
-  @override
   String get nameHint => 'Это имя видно на других устройствах';
   @override
-  String get changeCodeTitle => 'Изменить код устройств';
-  @override
   String get sixDigitCode => 'Шестизначный код';
-  @override
-  String get changeCodeHelp =>
-      'Другие устройства увидят этот ${apple ?? 'телефон'}, только если '
-      'на них будет такой же новый код.';
-  @override
-  String get changeCodeHelpDesktop =>
-      'Введите одинаковые шесть цифр на всех устройствах. После '
-      'сохранения устройства со старым кодом перестанут видеть этот '
-      '${windows ? 'компьютер' : 'Mac'}.';
-  @override
-  String get enterCodeHelp =>
-      'Код указан в настройках File Syncer на устройстве, которое вы '
-      'уже подключили.';
   @override
   String get accessTitle => 'Разрешите доступ к файлам';
   @override
   String get codeSetupTitle => 'Соедините устройства';
-  @override
-  String get codeCreatedTitle => 'Ваш код устройств';
-  @override
-  String get codeCreatedText =>
-      'Введите этот код на остальных устройствах. Его всегда можно '
-      'посмотреть в настройках.';
-  @override
-  String get codeCreatedTextDesktop =>
-      'Введите этот код в File Syncer на других устройствах. Позже '
-      'его можно посмотреть в разделе «$thisComputer».';
   @override
   String get continueButton => 'Продолжить';
   @override
@@ -2117,8 +2004,7 @@ class _Sr extends Strings {
   @override
   String notFound(String target) =>
       'Uređaj $target nije pronađen. Proverite da oba uređaja koriste '
-      'istu Wi-Fi mrežu i isti kod. Otvorite File Syncer na uređaju '
-      '$target.';
+      'istu Wi-Fi mrežu. Otvorite File Syncer na uređaju $target.';
   @override
   String notFoundVpn(String target) =>
       '$target nije pronađen. VPN je uključen i možda ga sakriva. '
@@ -2384,22 +2270,6 @@ class _Sr extends Strings {
   String get channelEvents => 'Fajlovi, tekstovi i pitanja';
 
   @override
-  String get yourCode => 'Vaš kod';
-  @override
-  String get codeNote => 'Samo uređaji sa istim kodom vide jedan drugog.';
-  @override
-  String get enterCode => 'Unesite svoj kod';
-  @override
-  String get newCodeButton => 'Novi kod';
-  @override
-  String get codeSetupText =>
-      'Koristite isti šestocifreni kod na svim uređajima. Napravite '
-      'ga na prvom uređaju ili unesite kod koji već imate.';
-  @override
-  String get createCode => 'Napravi novi kod';
-  @override
-  String get haveCode => 'Imam kod';
-  @override
   String get firstDevice => 'Ovo je moj prvi uređaj';
   @override
   String get addToMine => 'Dodaj mojim uređajima';
@@ -2490,8 +2360,8 @@ class _Sr extends Strings {
 
   @override
   String get noDevicesHelp =>
-      'Otvorite File Syncer na drugom uređaju. Proverite da li oba uređaja '
-      'koriste istu Wi-Fi mrežu i kod. VPN može da sakrije uređaje.';
+      'Otvorite File Syncer na svojim uređajima u istoj Wi-Fi mreži. Nove '
+      'dodajte: Podešavanja › Dodaj uređaj. VPN može da ih sakrije.';
   @override
   String get searchAgain => 'Pretraži ponovo';
   @override
@@ -2617,8 +2487,8 @@ class _Sr extends Strings {
       'File Syncer u njegovim podešavanjima.';
   @override
   String get notFoundCheck =>
-      'Proverite da svi uređaji koriste istu Wi-Fi mrežu i isti kod. '
-      'Otvorite File Syncer na njima.';
+      'Proverite da svi uređaji koriste istu Wi-Fi mrežu. Otvorite File '
+      'Syncer na njima.';
   @override
   String deviceOf(String line, int index, int count) =>
       '$line Uređaj $index od $count.';
@@ -2644,40 +2514,13 @@ class _Sr extends Strings {
   @override
   String get general => 'Opšte';
   @override
-  String get deviceCode => 'Kod uređaja';
-  @override
   String get nameHint => 'Prikazuje se na drugim uređajima';
   @override
-  String get changeCodeTitle => 'Promenite kod uređaja';
-  @override
   String get sixDigitCode => 'Šestocifreni kod';
-  @override
-  String get changeCodeHelp =>
-      'Drugi uređaji će videti ovaj ${apple ?? 'telefon'} samo ako i na '
-      'njima unesete novi kod.';
-  @override
-  String get changeCodeHelpDesktop =>
-      'Koristite istih šest cifara na svakom uređaju. Kada sačuvate '
-      'novi kod, uređaji sa starim kodom više neće videti ovaj '
-      '${windows ? 'računar' : 'Mac'}.';
-  @override
-  String get enterCodeHelp =>
-      'Potražite ga u podešavanjima aplikacije File Syncer na uređaju '
-      'koji je već povezan.';
   @override
   String get accessTitle => 'Dozvolite pristup fajlovima';
   @override
   String get codeSetupTitle => 'Povežite svoje uređaje';
-  @override
-  String get codeCreatedTitle => 'Vaš kod uređaja';
-  @override
-  String get codeCreatedText =>
-      'Unesite ovaj kod na ostalim uređajima. Uvek ga možete naći u '
-      'podešavanjima.';
-  @override
-  String get codeCreatedTextDesktop =>
-      'Unesite ovaj kod u File Syncer na ostalim uređajima. Kasnije '
-      'ga možete pronaći u odeljku „$thisComputer“.';
   @override
   String get continueButton => 'Nastavi';
   @override

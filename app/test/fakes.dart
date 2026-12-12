@@ -583,16 +583,6 @@ class FakeApp extends AppController {
   Future<void> showFolder() async => calls.add('showFolder');
 
   @override
-  Future<bool> setCode(String raw) async {
-    calls.add('setCode $raw');
-    final code = cleanCode(raw);
-    if (code == null) return false;
-    current = current.copyWith(code: code, codeChosen: true);
-    notifyListeners();
-    return true;
-  }
-
-  @override
   Future<void> setName(String raw) async {
     calls.add('setName $raw');
     current = current.copyWith(name: raw);

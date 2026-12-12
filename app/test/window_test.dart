@@ -10,6 +10,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
+import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
@@ -27,11 +28,21 @@ import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
 
 const phone = SavedDevice(id: 'p1', name: 'Pixel 8');
+
+/// A device of this computer's that the last search found; one that still
+/// has version 1 is [outdated].
+FoundDevice found(String id, String name, {bool outdated = false}) =>
+    FoundDevice(
+      peer: Peer(id: id, name: name),
+      address: Uri.parse('https://192.168.1.23:8765'),
+      outdated: outdated,
+    );
 const notificationsOff =
     'Notifications are off. Turn them on in System Settings › Notifications.';
 const notFindable =
@@ -539,18 +550,23 @@ void main() {
       });
     }
 
-    testWidgets('each Change button is read with the name of its row', (
+    testWidgets('each button of a section is read with the name of its row', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await pump(tester);
       await openSettings(tester);
-      Finder change(int i) => find.descendant(
-        of: find.widgetWithText(AppButton, 'Change').at(i),
-        matching: find.byType(TextButton),
-      );
-      for (final (i, row) in ['Device name', 'Your code'].indexed) {
-        expect(tester.getSemantics(change(i)).label, 'Change · $row');
+      for (final (label, row) in [
+        ('Change', 'Device name'),
+        ('Add a device', 'Your devices'),
+        ('Join', 'Other devices'),
+        ('Start over', 'Key'),
+      ]) {
+        final button = find.descendant(
+          of: find.widgetWithText(AppButton, label),
+          matching: find.byType(TextButton),
+        );
+        expect(tester.getSemantics(button).label, '$label · $row');
       }
       await goTo(tester, DeskSection.receiving);
       expect(
@@ -751,8 +767,13 @@ void main() {
       for (final label in [
         'Device name',
         'MacBook Pro',
-        'Your code',
-        '483 920',
+        'Your devices',
+        'Add a device',
+        'Other devices',
+        'Join',
+        'Key',
+        'Start over',
+        en.circleNote,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
@@ -770,7 +791,7 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Your code'), findsNothing);
+      expect(find.text('Your devices'), findsNothing);
       expect(find.byType(DeskSelect<bool>), findsNWidgets(2));
 
       await goTo(tester, DeskSection.general);
@@ -1350,33 +1371,207 @@ void main() {
       expect(inCards('MacBook Pro'), findsOneWidget);
     });
 
-    testWidgets('the code is in the window, in two halves, with a way to '
-        'change it', (tester) async {
+    testWidgets('Add a device opens its box over the window; leaving it '
+        'closes adding', (tester) async {
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      expect(inCards('Your code'), findsOneWidget);
-      expect(inCards('483 920'), findsOneWidget);
-      await click(tester, find.widgetWithText(AppButton, 'Change').last);
+      await click(tester, find.widgetWithText(AppButton, 'Add a device'));
       await tester.pumpAndSettle();
-      expect(find.text('Change device code'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, '654321');
-      await tester.pump();
-      await tester.tap(find.text('Save'));
+      expect(find.byType(Panel), findsOneWidget);
+      expect(app.calls, ['openAdding']);
+      expect(find.text('418 205'), findsOneWidget);
+      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
       await tester.pumpAndSettle();
-      expect(app.calls, ['setCode 654321']);
-      expect(inCards('654 321'), findsOneWidget);
+      expect(find.byType(Panel), findsNothing);
+      expect(app.calls, ['openAdding', 'closeAdding']);
     });
 
-    testWidgets('leaving the code box changes nothing', (tester) async {
+    testWidgets('Join asks for the digits at once while the last search '
+        'found none of this Mac\'s devices', (tester) async {
+      send.found = [found('old', 'Pixel 6', outdated: true)];
       await pump(tester);
       await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Change').last);
+      await click(tester, find.widgetWithText(AppButton, 'Join'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Join other devices'), findsOneWidget);
+    });
+
+    testWidgets('the warning names the number of devices and Cancel leaves '
+        'the key as it was', (tester) async {
+      // A device of version 1 is not one of its devices: it is not left.
+      send.found = [
+        found('p1', 'Pixel 8'),
+        found('tab3', 'iPad'),
+        found('old', 'Pixel 6', outdated: true),
+      ];
+      final key = app.current.key;
+      await pump(tester);
+      await openSettings(tester, DeskSection.device);
+      await click(tester, find.widgetWithText(AppButton, 'Join'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This device will leave its 2 devices and join the new ones.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsNothing);
+      expect(joiner.typed, isEmpty);
+      expect(app.calls, isEmpty);
+      expect(app.current.key, key);
+
+      // Continue goes on to the digits.
+      await click(tester, find.widgetWithText(AppButton, 'Join'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testWidgets('Start over asks first; Cancel keeps the key', (tester) async {
+      final key = app.current.key;
+      await pump(tester);
+      await openSettings(tester, DeskSection.device);
+      await click(tester, find.widgetWithText(AppButton, 'Start over'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Every other device will have to be added again.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
       await tester.pumpAndSettle();
       expect(app.calls, isEmpty);
-      expect(find.text('483 920'), findsOneWidget);
+      expect(app.current.key, key);
+      await click(tester, find.widgetWithText(AppButton, 'Start over'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Panel),
+          matching: find.widgetWithText(AppButton, 'Start over'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(app.calls, ['startOver']);
+      expect(app.current.key, isNot(key));
     });
+
+    // Review Focus 3, and the window of the brief's own test, which named
+    // 460: the three rows, and what each opens, at the smallest window and
+    // the usual one, in each language, with the system's text as it is and
+    // twice as large, and a name of 30 letters.
+    for (final size in const [smallest, usual]) {
+      for (final code in ['en', 'ru', 'sr']) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('the window has the three rows, in "$code" at '
+              '${size.width.round()} × ${size.height.round()} and text '
+              '×$scale, without overflow, and so has what they open', (
+            tester,
+          ) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            final long = 'W' * 30;
+            app.current = app.current.copyWith(language: code, name: long);
+            send.found = [found('p1', long), found('tab3', 'iPad')];
+            final s = app.strings;
+            sized(tester, size);
+            await tester.pumpWidget(
+              LocalizedApp(app: app, phone: false, home: window()),
+            );
+            await tester.pumpAndSettle();
+            void holds(String where) =>
+                expect(tester.takeException(), isNull, reason: where);
+            Future<void> reachable(String label) => fit.reachable(
+              tester,
+              find.widgetWithText(AppButton, label).last,
+              size,
+              label,
+            );
+            void whole(String text) =>
+                fit.whole(tester, find.text(text).last, text);
+            // A button of the section, scrolled to first where the section
+            // scrolls.
+            Future<void> press(String label) async {
+              final button = find.widgetWithText(AppButton, label).last;
+              await tester.ensureVisible(button);
+              await tester.pumpAndSettle();
+              await tester.tap(button);
+              await tester.pumpAndSettle();
+            }
+
+            await tester.tap(find.text(s.settings));
+            await tester.pumpAndSettle();
+            holds('this device');
+            for (final label in [s.yourDevices, s.otherDevices, s.keyLabel]) {
+              whole(label);
+            }
+            for (final label in [
+              s.addDevice,
+              s.joinButton,
+              s.startOverButton,
+            ]) {
+              await reachable(label);
+            }
+            whole(s.circleNote);
+
+            // Add a device: open, then each way it ends.
+            await press(s.addDevice);
+            holds('adding');
+            whole(s.addingText);
+            whole(s.addingOpenFor(kJoinOpenFor));
+            whole(s.addingWaiting);
+            await reachable(s.cancel);
+            for (final (state, words) in [
+              (JoinHostState.added, s.addedName(long)),
+              (JoinHostState.tooManyTries, s.addingTooMany),
+              (JoinHostState.expired, s.addingExpired),
+            ]) {
+              app.opened = Adding(
+                digits: '418205',
+                left: Duration.zero,
+                state: state,
+                addedName: long,
+              );
+              app.set();
+              await tester.pump();
+              holds(state.name);
+              whole(words);
+              if (state == JoinHostState.tooManyTries) {
+                whole(s.addingStrangers);
+              }
+              await reachable(s.done);
+            }
+            await press(s.done);
+
+            // The warning, then the digits.
+            await press(s.joinButton);
+            holds('the warning');
+            whole(s.leaveWarning(2));
+            await reachable(s.continueButton);
+            await reachable(s.cancel);
+            await press(s.continueButton);
+            holds('joining');
+            whole(s.joinText);
+            await fit.reachable(tester, find.byType(TextField), size, 'field');
+            await reachable(s.cancel);
+            await press(s.cancel);
+
+            // Start over.
+            await press(s.startOverButton);
+            holds('start over');
+            whole(s.startOverWarning);
+            await reachable(s.startOverButton);
+            await reachable(s.cancel);
+            holds('start over, reached');
+          });
+        }
+      }
+    }
   });
 
   group('receiving', () {
@@ -1886,7 +2081,10 @@ void main() {
       expect(tabs[2].right, lessThanOrEqualTo(smallest.width));
 
       for (final (section, labels) in [
-        (DeskSection.device, [s.deviceName, s.yourCode]),
+        (
+          DeskSection.device,
+          [s.deviceName, s.yourDevices, s.otherDevices, s.keyLabel],
+        ),
         (
           DeskSection.receiving,
           [s.receivingFolder, s.showInFinder, s.whenFilesArrive, s.afterSaved],
@@ -1903,12 +2101,10 @@ void main() {
         expect(tester.takeException(), isNull, reason: section.name);
       }
       await goTo(tester, DeskSection.device);
-      // The code is never broken in two.
-      expect(
-        tester.getSize(find.text('483 920')).height,
-        lessThan(13 * 1.4 * 2 - 1),
-      );
-      expect(find.text(s.change), findsNWidgets(2), reason: 'name and code');
+      for (final label in [s.change, s.addDevice, s.startOverButton]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text(s.joinButton), findsWidgets);
     });
   }
 
@@ -2008,9 +2204,16 @@ void main() {
               in find.widgetWithText(AppButton, s.change).evaluate()) {
             await reachable(find.byWidget(change.widget), 'Change');
           }
-          await reachable(find.text(s.yourCode), 'the code row');
+          for (final label in [s.addDevice, s.joinButton, s.startOverButton]) {
+            await reachable(find.widgetWithText(AppButton, label), label);
+          }
+          whole(find.text(s.circleNote), 'the note');
           expect(tester.takeException(), isNull, reason: 'device, reached');
           // The name box.
+          await tester.ensureVisible(
+            find.widgetWithText(AppButton, s.change).first,
+          );
+          await tester.pumpAndSettle();
           await tester.tap(find.widgetWithText(AppButton, s.change).first);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'the name box');
@@ -2233,6 +2436,10 @@ void main() {
             in find.widgetWithText(AppButton, s.change).evaluate().toList()) {
           await reachable(find.byWidget(change.widget), 'Change');
         }
+        for (final label in [s.addDevice, s.joinButton, s.startOverButton]) {
+          await reachable(find.widgetWithText(AppButton, label), label);
+        }
+        fit.whole(tester, find.text(s.circleNote), 'the note');
         await goTo(tester, DeskSection.receiving);
         holds('receiving');
         await reachable(find.widgetWithText(AppButton, s.change), 'Change');
@@ -2384,6 +2591,20 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
       // With nothing chosen yet, a lone device would be chosen at once.
       expect(send.calls, ['search']);
+    });
+
+    testWidgets('with a device chosen before, as a computer updated from '
+        'version 1 has, This is my first device starts no search', (
+      tester,
+    ) async {
+      keyless();
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      await tester.tap(button('This is my first device'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['startFirstDevice']);
+      expect(find.byType(DeskHome), findsOneWidget);
+      expect(send.calls, isNot(contains('search')));
     });
 
     testWidgets('Add to my devices: wrong digits say so; right ones lead to '
@@ -2614,13 +2835,6 @@ void main() {
       expect(find.byType(DeskBar), findsNothing);
       expect(tester.getSize(find.byType(CircleSetup)), usual);
       expect(find.text('This is my first device'), findsOneWidget);
-    });
-
-    testWidgets('the code is in a type Windows has', (tester) async {
-      await pumpPc(tester);
-      await openSettings(tester);
-      final code = tester.widget<Text>(find.text('483 920'));
-      expect(code.style!.fontFamilyFallback, contains('Consolas'));
     });
   });
 

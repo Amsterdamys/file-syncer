@@ -21,9 +21,6 @@ class Palette extends ThemeExtension<Palette> {
     required this.goodSoft,
     required this.warningSoft,
     required this.dangerSoft,
-    required this.night,
-    required this.onNight,
-    required this.orange,
   });
 
   /// The page.
@@ -65,12 +62,6 @@ class Palette extends ThemeExtension<Palette> {
   final Color warningSoft;
   final Color dangerSoft;
 
-  /// The pairing pictures: a dark panel, what is written on it, and the
-  /// warm colour of the drawing.
-  final Color night;
-  final Color onNight;
-  final Color orange;
-
   static const Palette mobileLight = Palette(
     paper: Color(0xFFF7F7F4),
     bar: Color(0xFFFFFFFF),
@@ -88,9 +79,6 @@ class Palette extends ThemeExtension<Palette> {
     goodSoft: Color(0xFFE7F4EF),
     warningSoft: Color(0xFFFFF2D9),
     dangerSoft: Color(0xFFFFF0F0),
-    night: Color(0xFF19283B),
-    onNight: Color(0xFFFFF8EC),
-    orange: Color(0xFFFF9B63),
   );
 
   static const Palette mobileDark = Palette(
@@ -110,9 +98,6 @@ class Palette extends ThemeExtension<Palette> {
     goodSoft: Color(0xFF203B34),
     warningSoft: Color(0xFF423621),
     dangerSoft: Color(0xFF432A31),
-    night: Color(0xFF142237),
-    onNight: Color(0xFFFFF8EC),
-    orange: Color(0xFFFF9B63),
   );
 
   static const Palette desktopLight = Palette(
@@ -132,9 +117,6 @@ class Palette extends ThemeExtension<Palette> {
     goodSoft: Color(0xFFE7F4EF),
     warningSoft: Color(0xFFFFF2D9),
     dangerSoft: Color(0xFFFFF0F0),
-    night: Color(0xFF19283B),
-    onNight: Color(0xFFFFF8EC),
-    orange: Color(0xFFFF9B63),
   );
 
   static const Palette desktopDark = Palette(
@@ -154,9 +136,6 @@ class Palette extends ThemeExtension<Palette> {
     goodSoft: Color(0xFF203B34),
     warningSoft: Color(0xFF423621),
     dangerSoft: Color(0xFF432A31),
-    night: Color(0xFF142237),
-    onNight: Color(0xFFFFF8EC),
-    orange: Color(0xFFFF9B63),
   );
 
   static Color _mix(Color top, double share, Color under) =>
@@ -190,9 +169,6 @@ class Palette extends ThemeExtension<Palette> {
     Color? goodSoft,
     Color? warningSoft,
     Color? dangerSoft,
-    Color? night,
-    Color? onNight,
-    Color? orange,
   }) => Palette(
     paper: paper ?? this.paper,
     bar: bar ?? this.bar,
@@ -210,9 +186,6 @@ class Palette extends ThemeExtension<Palette> {
     goodSoft: goodSoft ?? this.goodSoft,
     warningSoft: warningSoft ?? this.warningSoft,
     dangerSoft: dangerSoft ?? this.dangerSoft,
-    night: night ?? this.night,
-    onNight: onNight ?? this.onNight,
-    orange: orange ?? this.orange,
   );
 
   @override
@@ -236,9 +209,6 @@ class Palette extends ThemeExtension<Palette> {
       goodSoft: mix(goodSoft, other.goodSoft),
       warningSoft: mix(warningSoft, other.warningSoft),
       dangerSoft: mix(dangerSoft, other.dangerSoft),
-      night: mix(night, other.night),
-      onNight: mix(onNight, other.onNight),
-      orange: mix(orange, other.orange),
     );
   }
 }
@@ -246,10 +216,6 @@ class Palette extends ThemeExtension<Palette> {
 /// How much the system's text size may enlarge a heading. Headings are
 /// large already; grown as much as ordinary text they leave a small screen
 /// with one word to a line.
-/// What draws the code's digits where there is no Menlo: Windows has
-/// Consolas.
-const List<String> kFixedWidthFallback = ['Consolas', 'monospace'];
-
 /// The size of the big heading of a computer's page or box: 4.8 % of the
 /// window's width between 25 and 35 (`preferences.css:7`, `cqw` being the
 /// window's width).

@@ -336,9 +336,17 @@ void main() {
 
     test('before this device has its key, coming to the front starts no '
         'search, whatever code it has from version 1', () async {
+      // A device updated from version 1: its code, chosen, and no key.
+      await store.save(
+        Settings(
+          id: 'me1',
+          name: 'This phone',
+          folder: '${tmp.path}/in',
+          code: '483920',
+        ),
+      );
       final send = await build();
-      await app.setCode('483920');
-      expect(app.settings.codeChosen, isTrue);
+      expect((app.settings.codeChosen, app.hasKey), (true, false));
       send.cameToFront();
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(browses, 0);

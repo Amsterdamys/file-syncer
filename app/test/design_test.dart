@@ -31,9 +31,6 @@ void main() {
     expect(p.goodSoft, const Color(0xFFE7F4EF));
     expect(p.warningSoft, const Color(0xFFFFF2D9));
     expect(p.dangerSoft, const Color(0xFFFFF0F0));
-    expect(p.night, const Color(0xFF19283B));
-    expect(p.onNight, const Color(0xFFFFF8EC));
-    expect(p.orange, const Color(0xFFFF9B63));
   });
 
   test('mobileDark has the design\'s colours', () {
@@ -54,9 +51,6 @@ void main() {
     expect(p.goodSoft, const Color(0xFF203B34));
     expect(p.warningSoft, const Color(0xFF423621));
     expect(p.dangerSoft, const Color(0xFF432A31));
-    expect(p.night, const Color(0xFF142237));
-    expect(p.onNight, const Color(0xFFFFF8EC));
-    expect(p.orange, const Color(0xFFFF9B63));
   });
 
   test('desktopLight has the design\'s colours', () {
@@ -77,9 +71,6 @@ void main() {
     expect(p.goodSoft, const Color(0xFFE7F4EF));
     expect(p.warningSoft, const Color(0xFFFFF2D9));
     expect(p.dangerSoft, const Color(0xFFFFF0F0));
-    expect(p.night, const Color(0xFF19283B));
-    expect(p.onNight, const Color(0xFFFFF8EC));
-    expect(p.orange, const Color(0xFFFF9B63));
   });
 
   test('desktopDark has the design\'s colours', () {
@@ -100,9 +91,6 @@ void main() {
     expect(p.goodSoft, const Color(0xFF203B34));
     expect(p.warningSoft, const Color(0xFF423621));
     expect(p.dangerSoft, const Color(0xFF432A31));
-    expect(p.night, const Color(0xFF142237));
-    expect(p.onNight, const Color(0xFFFFF8EC));
-    expect(p.orange, const Color(0xFFFF9B63));
   });
 
   final palettes = {
@@ -129,7 +117,6 @@ void main() {
       for (final background in [p.surface, p.dangerSoft]) {
         expect(contrast(p.danger, background), greaterThanOrEqualTo(4.5));
       }
-      expect(contrast(p.onNight, p.night), greaterThanOrEqualTo(4.5));
       expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5));
     });
 

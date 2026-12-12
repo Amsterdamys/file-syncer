@@ -10,6 +10,7 @@ import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/widgets.dart';
@@ -46,16 +47,6 @@ void main() {
       ),
     );
   }
-
-  /// Leaves a pop-up without an answer: the cross on a phone, the button
-  /// on a computer.
-  Future<void> cancel(WidgetTester tester, {required bool phone}) async {
-    await tester.tap(phone ? find.byTooltip('Cancel') : find.text('Cancel'));
-    await tester.pumpAndSettle();
-  }
-
-  AppButton button(WidgetTester tester, String label) =>
-      tester.widget<AppButton>(find.widgetWithText(AppButton, label));
 
   group('languages', () {
     test('the system\'s first, then each under its own name', () {
@@ -149,131 +140,6 @@ void main() {
         // own colour is there.
         expect(style.systemNavigationBarContrastEnforced, isFalse);
       }
-    });
-  });
-
-  for (final phone in [true, false]) {
-    group('the code box (phone: $phone)', () {
-      late Future<String?> result;
-
-      Future<void> open(WidgetTester tester, {bool change = false}) async {
-        await pump(
-          tester,
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  result = showCodeBox(context, s: en, change: change),
-              child: const Text('open'),
-            ),
-          ),
-          phone: phone,
-        );
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-      }
-
-      testWidgets('Save is off until there are six digits, and returns '
-          'them', (tester) async {
-        await open(tester);
-        expect(find.text('Enter your code'), findsOneWidget);
-        expect(find.text(en.enterCodeHelp), findsOneWidget);
-        expect(button(tester, 'Save').onPressed, isNull);
-        await tester.enterText(find.byType(TextField), '65432');
-        await tester.pump();
-        expect(button(tester, 'Save').onPressed, isNull);
-        await tester.enterText(find.byType(TextField), '654321');
-        await tester.pump();
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(await result, '654321');
-      });
-
-      testWidgets('the digits stand in two groups; only digits get in, and '
-          'no more than six', (tester) async {
-        await open(tester);
-        await tester.enterText(find.byType(TextField), '6543');
-        await tester.pump();
-        expect(find.text('654 3'), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '654 321');
-        await tester.pump();
-        expect(find.text('654 321'), findsOneWidget);
-        await tester.enterText(find.byType(TextField), 'ab12cd345678');
-        await tester.pump();
-        expect(find.text('123 456'), findsOneWidget);
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(await result, '123456');
-      });
-
-      testWidgets('Enter on the keyboard saves six digits', (tester) async {
-        await open(tester);
-        await tester.enterText(find.byType(TextField), '654321');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(await result, '654321');
-      });
-
-      testWidgets('leaving it returns nothing', (tester) async {
-        await open(tester);
-        await tester.enterText(find.byType(TextField), '654321');
-        await cancel(tester, phone: phone);
-        expect(await result, isNull);
-      });
-
-      testWidgets('changing a code: says what follows, and "New code" puts '
-          'six digits into the field', (tester) async {
-        await open(tester);
-        expect(find.text('New code'), findsNothing);
-        await cancel(tester, phone: phone);
-        await open(tester, change: true);
-        expect(find.text('Change device code'), findsOneWidget);
-        expect(
-          find.text(phone ? en.changeCodeHelp : en.changeCodeHelpDesktop),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('New code'));
-        await tester.pump();
-        final typed = tester
-            .widget<TextField>(find.byType(TextField))
-            .controller!
-            .text;
-        expect(typed, matches(RegExp(r'^\d{3} \d{3}$')));
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(await result, cleanCode(typed));
-      });
-    });
-  }
-
-  group('changeCode', () {
-    Future<void> open(WidgetTester tester) async {
-      await pump(
-        tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => changeCode(context, app),
-            child: const Text('open'),
-          ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('Save hands the new code to the app', (tester) async {
-      await open(tester);
-      expect(find.text('New code'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '654321');
-      await tester.pump();
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(app.calls, ['setCode 654321']);
-    });
-
-    testWidgets('leaving the box changes nothing', (tester) async {
-      await open(tester);
-      await cancel(tester, phone: true);
-      expect(app.calls, isEmpty);
     });
   });
 
@@ -482,6 +348,27 @@ void main() {
         expect(joiner.typed, ['418 205']);
       });
 
+      // The phone's field is `.aux input` with `.aux-code-input`
+      // (`settings.css:19-20`): 32, weight 650, .12em, figures of one
+      // width. The computer's is `.dp-field input` with `.dp-code-input`
+      // (`preferences.css:57-59`): 16, .12em, and the weight of
+      // `.dp-field`, 560, which the input inherits (`font:inherit`,
+      // `preferences.css:11`). Flutter's nearest weight is 600 for both.
+      testWidgets('the field is the design\'s: its size, weight and spacing', (
+        tester,
+      ) async {
+        await open(tester);
+        final style = tester.widget<TextField>(find.byType(TextField)).style!;
+        final size = phone ? 32.0 : 16.0;
+        expect(style.fontSize, size);
+        expect(style.fontWeight, FontWeight.w600);
+        expect(style.letterSpacing, closeTo(size * 0.12, 0.001));
+        expect(
+          style.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+      });
+
       testWidgets('while it looks it says so, and neither the digits nor '
           'Join can be used; other digits put the answer away', (tester) async {
         await open(tester);
@@ -631,6 +518,170 @@ void main() {
         );
         await open(tester, leaving: 2);
         expect(find.byType(TextField), findsOneWidget);
+      });
+    });
+
+    group('the adding box ($where)', () {
+      Future<void> open(WidgetTester tester) async {
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAddingBox(context, app),
+              child: const Text('open'),
+            ),
+          ),
+          phone: phone,
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+      }
+
+      Finder button(String label) =>
+          find.widgetWithText(phone ? TxButton : AppButton, label);
+
+      testWidgets('the adding box shows the digits, counts down, and says '
+          'Added: Pixel 8', (tester) async {
+        await open(tester);
+        expect(app.calls, ['openAdding']);
+        expect(find.byType(phone ? AuxPage : Panel), findsOneWidget);
+        expect(find.text('Add a device'), findsOneWidget);
+        expect(find.text(en.addingText), findsOneWidget);
+        expect(
+          tester.widget<CodeTicket>(find.byType(CodeTicket)).code,
+          '418205',
+        );
+        expect(find.text('418 205'), findsOneWidget);
+        expect(find.text('Open for 5:00'), findsOneWidget);
+        expect(find.text('Waiting for the new device…'), findsOneWidget);
+        expect(button('Cancel'), findsOneWidget);
+        expect(button('Done'), findsNothing);
+        // What to do comes first, the digits under it, then the time.
+        expect(
+          tester.getBottomLeft(find.text(en.addingText)).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(CodeTicket)).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Open for 5:00')).dy,
+          greaterThanOrEqualTo(
+            tester.getBottomLeft(find.byType(CodeTicket)).dy,
+          ),
+        );
+
+        app.opened!.update(left: const Duration(minutes: 4, seconds: 52));
+        await tester.pump();
+        expect(find.text('Open for 4:52'), findsOneWidget);
+        app.opened!.update(left: const Duration(seconds: 9));
+        await tester.pump();
+        expect(find.text('Open for 0:09'), findsOneWidget);
+
+        app.opened!.update(
+          state: JoinHostState.added,
+          left: Duration.zero,
+          addedName: 'Pixel 8',
+        );
+        await tester.pump();
+        expect(find.text('Added: Pixel 8'), findsOneWidget);
+        expect(find.byType(CodeTicket), findsNothing);
+        expect(find.textContaining('Open for'), findsNothing);
+        expect(find.text('Waiting for the new device…'), findsNothing);
+        expect(button('Cancel'), findsNothing);
+        await tester.tap(button('Done'));
+        await tester.pumpAndSettle();
+        expect(find.text('Added: Pixel 8'), findsNothing);
+        expect(app.calls, ['openAdding', 'closeAdding']);
+      });
+
+      testWidgets('three wrong tries and five minutes each say so', (
+        tester,
+      ) async {
+        await open(tester);
+        app.opened!.update(
+          state: JoinHostState.tooManyTries,
+          failures: 3,
+          left: Duration.zero,
+        );
+        await tester.pump();
+        expect(find.text(en.addingTooMany), findsOneWidget);
+        // The wrong tries may not have been the user's own.
+        expect(find.text(en.addingStrangers), findsOneWidget);
+        expect(find.byType(CodeTicket), findsNothing);
+        expect(button('Cancel'), findsNothing);
+        await tester.tap(button('Done'));
+        await tester.pumpAndSettle();
+        expect(app.calls, ['openAdding', 'closeAdding']);
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        app.opened!.update(state: JoinHostState.expired, left: Duration.zero);
+        await tester.pump();
+        expect(find.text(en.addingExpired), findsOneWidget);
+        expect(find.text(en.addingStrangers), findsNothing);
+        expect(find.byType(CodeTicket), findsNothing);
+        expect(button('Done'), findsOneWidget);
+      });
+
+      testWidgets('Cancel closes adding', (tester) async {
+        await open(tester);
+        await tester.tap(button('Cancel'));
+        await tester.pumpAndSettle();
+        expect(app.calls, ['openAdding', 'closeAdding']);
+        expect(find.byType(CodeTicket), findsNothing);
+      });
+
+      testWidgets('leaving it any other way closes adding too', (tester) async {
+        await open(tester);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(app.calls, ['openAdding', 'closeAdding']);
+        expect(find.byType(CodeTicket), findsNothing);
+      });
+    });
+
+    group('Start over ($where)', () {
+      Finder button(String label) =>
+          find.widgetWithText(phone ? TxButton : AppButton, label);
+
+      testWidgets('asks first: Cancel keeps the key; Start over makes a new '
+          'one', (tester) async {
+        final key = app.current.key;
+        await pump(
+          tester,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => startOverWithNewKey(context, app),
+              child: const Text('open'),
+            ),
+          ),
+          phone: phone,
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(phone ? AuxPage : Panel), findsOneWidget);
+        expect(find.text('Start over with a new key'), findsOneWidget);
+        expect(
+          find.text('Every other device will have to be added again.'),
+          findsOneWidget,
+        );
+        // Drawn as what cannot be undone.
+        expect(
+          phone
+              ? tester.widget<TxButton>(button('Start over')).kind
+              : tester.widget<AppButton>(button('Start over')).kind,
+          phone ? AppButtonKind.stop : AppButtonKind.danger,
+        );
+        await tester.tap(button('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Start over with a new key'), findsNothing);
+        expect(app.calls, isEmpty);
+        expect(app.current.key, key);
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(button('Start over'));
+        await tester.pumpAndSettle();
+        expect(app.calls, ['startOver']);
+        expect(app.current.key, isNot(key));
       });
     });
   }

@@ -1,21 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
+
+/// A device of this phone's that the last search found; one that still
+/// has version 1 is [outdated].
+FoundDevice found(String id, String name, {bool outdated = false}) =>
+    FoundDevice(
+      peer: Peer(id: id, name: name),
+      address: Uri.parse('https://192.168.1.23:8765'),
+      outdated: outdated,
+    );
 
 void main() {
   late FakeApp app;
+  late FakeSend send;
+  late FakeJoiner joiner;
   late FakeUpdater updater;
 
   setUp(() {
     app = FakeApp()..current = FakeApp().current.copyWith(name: 'Pixel 8');
+    send = FakeSend(app);
+    joiner = FakeJoiner(app);
     updater = FakeUpdater();
   });
   tearDown(() => updater.dispose());
@@ -34,7 +51,12 @@ void main() {
         phone: true,
         child: MaterialApp(
           theme: appTheme(brightness),
-          home: PhoneSettings(app: app, updater: withUpdater ? updater : null),
+          home: PhoneSettings(
+            app: app,
+            send: send,
+            joiner: joiner,
+            updater: withUpdater ? updater : null,
+          ),
         ),
       ),
     );
@@ -90,8 +112,10 @@ void main() {
       'Settings',
       'This phone',
       'Device name',
-      'Device code',
-      en.codeNote,
+      'Add a device',
+      'Join other devices',
+      'Start over with a new key',
+      en.circleNote,
       'Receiving',
       'Save automatically',
       'Ask me first',
@@ -171,21 +195,97 @@ void main() {
     expect(find.text('Pixel 9'), findsOneWidget);
   });
 
-  testWidgets('the code is on the page, with what it is for and a way to '
-      'change it', (tester) async {
+  testWidgets('the phone\'s settings have the three rows; Start over asks '
+      'first', (tester) async {
     await pump(tester);
-    expect(find.text('483 920'), findsOneWidget);
-    expect(find.text(en.codeNote), findsOneWidget);
-    await tester.tap(find.text('483 920'));
+    await inOrder(tester, [
+      'This phone',
+      'Device name',
+      'Add a device',
+      'Join other devices',
+      'Start over with a new key',
+      en.circleNote,
+      'Receiving',
+    ]);
+    // The code of version 1 is not shown any more.
+    expect(find.text('Device code'), findsNothing);
+    expect(find.text('483 920'), findsNothing);
+    final key = app.current.key;
+    await tester.tap(find.text('Start over with a new key'));
     await tester.pumpAndSettle();
-    expect(find.text('Change device code'), findsOneWidget);
-    expect(find.text('New code'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '654321');
-    await tester.pump();
-    await tester.tap(find.text('Save'));
+    expect(
+      find.text('Every other device will have to be added again.'),
+      findsOneWidget,
+    );
+    expect(app.calls, isEmpty);
+    await tester.tap(find.widgetWithText(TxButton, 'Cancel'));
     await tester.pumpAndSettle();
-    expect(app.calls, ['setCode 654321']);
-    expect(find.text('654 321'), findsOneWidget);
+    expect(find.byType(PhoneSettings), findsOneWidget);
+    expect(app.calls, isEmpty);
+    expect(app.current.key, key);
+
+    await tester.tap(find.text('Start over with a new key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TxButton, 'Start over'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['startOver']);
+    expect(app.current.key, isNot(key));
+    expect(find.byType(PhoneSettings), findsOneWidget);
+  });
+
+  testWidgets('Add a device shows its digits on a page; leaving it closes '
+      'adding', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Add a device'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['openAdding']);
+    expect(find.text('418 205'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(app.calls, ['openAdding', 'closeAdding']);
+    expect(find.byType(PhoneSettings), findsOneWidget);
+  });
+
+  testWidgets('Join other devices asks for the digits at once while the last '
+      'search found none of this phone\'s devices', (tester) async {
+    send.found = [found('old', 'Pixel 6', outdated: true)];
+    await pump(tester);
+    await tester.tap(find.text('Join other devices'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.textContaining('will leave'), findsNothing);
+  });
+
+  testWidgets('the warning names the number of devices and Cancel leaves the '
+      'key as it was', (tester) async {
+    // A device of version 1 is not one of its devices: it is not left.
+    send.found = [
+      found('mac1', 'MacBook Pro'),
+      found('tab3', 'iPad'),
+      found('old', 'Pixel 6', outdated: true),
+    ];
+    final key = app.current.key;
+    await pump(tester);
+    await tester.tap(find.text('Join other devices'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This device will leave its 2 devices and join the new ones.'),
+      findsOneWidget,
+    );
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.widgetWithText(TxButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsOneWidget);
+    expect(joiner.typed, isEmpty);
+    expect(app.calls, isEmpty);
+    expect(app.current.key, key);
+
+    // Continue goes on to the digits.
+    await tester.tap(find.text('Join other devices'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TxButton, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('Ask me first is a radio row; the choice in force is marked', (
@@ -385,7 +485,7 @@ void main() {
           for (final type in [SettingRow, ChoiceRow, SwitchRow])
             ...find.byType(type).evaluate().map((e) => find.byWidget(e.widget)),
         ];
-        expect(rows.length, 9);
+        expect(rows.length, 11);
         await allHit(tester, rows);
         await tester.ensureVisible(find.text(long));
         expect(tester.getSize(find.text(long)).width, greaterThan(60));
@@ -424,6 +524,117 @@ void main() {
         ]);
         expect(tester.takeException(), isNull);
       });
+    }
+  }
+
+  // Review Focus 3: Add a device in each of its states, the warning,
+  // joining and Start over, on small phones, in each language, with the
+  // system's text as it is and twice as large, and a name of 30 letters.
+  for (final size in const [Size(320, 568), Size(320, 640)]) {
+    for (final lang in Lang.values) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('Add a device, the warning, joining and Start over hold '
+            'at ${size.width.round()} × ${size.height.round()} in '
+            '"${lang.code}" at text ×$scale', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final long = 'W' * 30;
+          app.current = app.current.copyWith(language: lang.code, name: long);
+          send.found = [found('mac1', long), found('tab3', 'iPad')];
+          final s = app.strings;
+          await pump(tester, size: size);
+          void holds(String where) =>
+              expect(tester.takeException(), isNull, reason: where);
+          Future<void> reachable(String label) => fit.reachable(
+            tester,
+            find.widgetWithText(TxButton, label),
+            size,
+            label,
+          );
+          void whole(String text) => fit.whole(tester, find.text(text), text);
+          // The arrow is named in the language of the app.
+          Future<void> back() async {
+            final arrow = MaterialLocalizations.of(
+              tester.element(find.byType(AuxPage).last),
+            ).backButtonTooltip;
+            await tester.tap(find.byTooltip(arrow));
+            await tester.pumpAndSettle();
+          }
+
+          Future<void> open(String row) async {
+            final finder = find.widgetWithText(SettingRow, row);
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            await tester.tap(finder);
+            await tester.pumpAndSettle();
+          }
+
+          holds('the settings');
+          for (final row in [s.addDevice, s.joinOther, s.startOver]) {
+            await fit.reachable(
+              tester,
+              find.widgetWithText(SettingRow, row),
+              size,
+              row,
+            );
+            whole(row);
+          }
+          whole(s.circleNote);
+
+          // Add a device: open, then each way it ends.
+          await open(s.addDevice);
+          holds('adding');
+          whole(s.addingText);
+          whole(s.addingOpenFor(kJoinOpenFor));
+          whole(s.addingWaiting);
+          await reachable(s.cancel);
+          for (final (state, words) in [
+            (JoinHostState.added, s.addedName(long)),
+            (JoinHostState.tooManyTries, s.addingTooMany),
+            (JoinHostState.expired, s.addingExpired),
+          ]) {
+            app.opened = Adding(
+              digits: '418205',
+              left: Duration.zero,
+              state: state,
+              addedName: long,
+            );
+            app.set();
+            await tester.pump();
+            holds(state.name);
+            whole(words);
+            if (state == JoinHostState.tooManyTries) whole(s.addingStrangers);
+            await reachable(s.done);
+          }
+          await back();
+
+          // The warning, then the digits.
+          await open(s.joinOther);
+          holds('the warning');
+          whole(s.leaveWarning(2));
+          await reachable(s.continueButton);
+          await reachable(s.cancel);
+          await tester.ensureVisible(
+            find.widgetWithText(TxButton, s.continueButton),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(TxButton, s.continueButton));
+          await tester.pumpAndSettle();
+          holds('joining');
+          whole(s.joinOther);
+          whole(s.joinText);
+          await fit.reachable(tester, find.byType(TextField), size, 'field');
+          await back();
+
+          // Start over.
+          await open(s.startOver);
+          holds('start over');
+          whole(s.startOverWarning);
+          await reachable(s.startOverButton);
+          await reachable(s.cancel);
+          holds('start over, reached');
+        });
+      }
     }
   }
 
@@ -473,8 +684,10 @@ void main() {
         'Settings',
         'This iPad',
         'Device name',
-        'Device code',
-        en.codeNote,
+        'Add a device',
+        'Join other devices',
+        'Start over with a new key',
+        en.circleNote,
         'Receiving',
         'Save automatically',
         'Ask me first',

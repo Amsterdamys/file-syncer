@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:screensync_protocol/protocol.dart';
 
 import 'computer.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'joiner.dart';
+import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -24,6 +25,8 @@ class DeskSettings extends StatefulWidget {
   const DeskSettings({
     super.key,
     required this.app,
+    required this.send,
+    required this.joiner,
     required this.home,
     required this.windows,
     required this.section,
@@ -34,6 +37,13 @@ class DeskSettings extends StatefulWidget {
   });
 
   final AppController app;
+
+  /// What the last search found: joining other devices leaves them.
+  final SendController send;
+
+  /// Adds this computer to the user's other devices, with the six digits
+  /// that one of them shows.
+  final Joiner joiner;
 
   /// The user's home folder: shown as `~` on a Mac, left out on Windows.
   final String home;
@@ -218,17 +228,43 @@ class _DeskSettingsState extends State<DeskSettings> {
                 ),
               ),
               DeskRow(
-                label: s.yourCode,
-                // The code and its button take the room of two thirds.
-                share: 0.7,
-                child: _Code(
-                  code: settings.code,
-                  change: s.change,
-                  changeName: '${s.change} · ${s.yourCode}',
-                  onChange: () => changeCode(context, app),
+                label: s.yourDevices,
+                child: AppButton(
+                  label: s.addDevice,
+                  semanticLabel: '${s.addDevice} · ${s.yourDevices}',
+                  symbol: Symbol.plus,
+                  onPressed: () => showAddingBox(context, app),
+                ),
+              ),
+              DeskRow(
+                label: s.otherDevices,
+                child: AppButton(
+                  label: s.joinButton,
+                  semanticLabel: '${s.joinButton} · ${s.otherDevices}',
+                  symbol: Symbol.link,
+                  onPressed: () => showJoinBox(
+                    context,
+                    app,
+                    widget.joiner,
+                    leaving: devicesToLeave(widget.send),
+                  ),
+                ),
+              ),
+              DeskRow(
+                label: s.keyLabel,
+                child: AppButton(
+                  label: s.startOverButton,
+                  semanticLabel: '${s.startOverButton} · ${s.keyLabel}',
+                  kind: AppButtonKind.danger,
+                  onPressed: () => startOverWithNewKey(context, app),
                 ),
               ),
             ],
+          ),
+          // `.dp-note` under the card (`preferences.css:46`).
+          Text(
+            s.circleNote,
+            style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
           ),
         ],
       ),
@@ -455,53 +491,6 @@ class _NavItemState extends State<_NavItem> {
       ),
     );
   }
-}
-
-/// The code in two halves, never broken in two, and the way to another one.
-class _Code extends StatelessWidget {
-  const _Code({
-    required this.code,
-    required this.change,
-    required this.changeName,
-    required this.onChange,
-  });
-
-  /// Six digits, unspaced.
-  final String code;
-  final String change;
-
-  /// What a screen reader says for the button.
-  final String changeName;
-  final VoidCallback onChange;
-
-  @override
-  // The button goes under the code where the two do not fit side by side.
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.end,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 12,
-    children: [
-      Text(
-        spacedCode(code),
-        softWrap: false,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          fontFamily: 'Menlo',
-          fontFamilyFallback: kFixedWidthFallback,
-          letterSpacing: 0.85,
-          height: 1.4,
-          color: Palette.of(context).ink,
-        ),
-      ),
-      AppButton(
-        label: change,
-        semanticLabel: changeName,
-        kind: AppButtonKind.link,
-        onPressed: onChange,
-      ),
-    ],
-  );
 }
 
 /// Where received files go (`.dp-folder`): the folder's name small, then

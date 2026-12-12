@@ -2322,52 +2322,6 @@ void main() {
         expect(await oldTagOf({}), isNull);
       },
     );
-
-    test('setCode: the code is saved as chosen and gives the old tag; the '
-        'announcement and the requests stay the circle\'s', () async {
-      final (c, phone) = await started();
-      expect(await c.setCode(' 654 321 '), isTrue);
-      expect((c.settings.code, c.settings.codeChosen), ('654321', true));
-      final saved = await store.load();
-      expect((saved.code, saved.codeChosen), ('654321', true));
-      expect(c.oldTag, codeTag('t0k', '654321'));
-      expect(c.tag, testKey.tag);
-      expect(announcer.starts, hasLength(1));
-      expect((await phone.offer(1, 10))['state'], 'accepted');
-    });
-
-    test(
-      'setCode with the code the device has only marks it as chosen',
-      () async {
-        final (c, phone) = await started(
-          saved: Settings(
-            folder: folder.path,
-            code: '123456',
-            codeChosen: false,
-          ),
-        );
-        expect(c.oldTag, isNull);
-        expect(await c.setCode('123456'), isTrue);
-        expect(c.settings.codeChosen, isTrue);
-        expect((await store.load()).codeChosen, isTrue);
-        expect(c.oldTag, codeTag('t0k', '123456'));
-        expect(announcer.starts, hasLength(1));
-        expect((await phone.offer(1, 10))['state'], 'accepted');
-      },
-    );
-
-    test(
-      'setCode with something that isn\'t six digits changes nothing',
-      () async {
-        final (c, _) = await started();
-        for (final not in ['', '12345', '1234567', 'abcdef']) {
-          expect(await c.setCode(not), isFalse, reason: not);
-        }
-        expect(c.settings.code, isEmpty);
-        expect(c.settings.codeChosen, isFalse);
-        expect(announcer.starts, hasLength(1));
-      },
-    );
   });
 
   group('looking for a newer version', () {

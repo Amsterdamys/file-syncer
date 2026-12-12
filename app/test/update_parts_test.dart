@@ -816,6 +816,8 @@ void main() {
             theme: appTheme(Brightness.light),
             home: PhoneSettings(
               app: app,
+              send: FakeSend(app),
+              joiner: FakeJoiner(app),
               updater: withUpdater ? updater : null,
             ),
           ),

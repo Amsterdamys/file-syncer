@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
+import 'joiner.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'phone_shell.dart';
+import 'send_controller.dart';
 import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
@@ -15,11 +16,25 @@ import 'widgets.dart';
 
 /// The phone's settings page, in four sections: this device, receiving,
 /// preferences and updates. The name and the language each have a page of
-/// their own.
+/// their own; so have adding a device, joining other devices and starting
+/// over with a new key.
 class PhoneSettings extends StatelessWidget {
-  const PhoneSettings({super.key, required this.app, this.updater});
+  const PhoneSettings({
+    super.key,
+    required this.app,
+    required this.send,
+    required this.joiner,
+    this.updater,
+  });
 
   final AppController app;
+
+  /// What the last search found: joining other devices leaves them.
+  final SendController send;
+
+  /// Adds this phone to the user's other devices, with the six digits that
+  /// one of them shows.
+  final Joiner joiner;
 
   /// Looks for newer versions of the app; `null` on a device that has no
   /// updates from inside the app (an iPhone, an iPad).
@@ -47,16 +62,31 @@ class PhoneSettings extends StatelessWidget {
                 symbol: Symbol.edit,
                 onTap: () => changeName(context, app),
               ),
+              // Rows that open a page of their own carry the design's
+              // default sign, the chevron (`settings.js:13`).
               SettingRow(
-                label: s.deviceCode,
-                value: spacedCode(settings.code),
-                symbol: Symbol.edit,
-                code: true,
-                onTap: () => changeCode(context, app),
+                label: s.addDevice,
+                symbol: Symbol.chevronRight,
+                onTap: () => showAddingBox(context, app),
+              ),
+              SettingRow(
+                label: s.joinOther,
+                symbol: Symbol.chevronRight,
+                onTap: () => showJoinBox(
+                  context,
+                  app,
+                  joiner,
+                  leaving: devicesToLeave(send),
+                ),
+              ),
+              SettingRow(
+                label: s.startOver,
+                symbol: Symbol.chevronRight,
+                onTap: () => startOverWithNewKey(context, app),
               ),
             ],
           ),
-          Note(s.codeNote),
+          Note(s.circleNote),
           SectionTitle(s.receivingGroup),
           SettingsGroup(
             children: [

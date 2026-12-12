@@ -55,12 +55,12 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a last row with **Quit**. |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
-| `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `widgets.dart` | Pieces both use: the "Send to" panel with its list of devices, the send-text box, the name box and field, the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Add to my devices**), joining (`showJoinBox`, after the warning of `confirmBox`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
 | `parts.dart` | The parts of the main screens: the dark "Send to" panel, the two actions, the top of a phone page. (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
-| `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the drawings of the first screens. |
+| `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the six digits of **Add a device** (`CodeTicket`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `activity.dart` | What the home shows about transfers: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |
 | `vpn.dart` | Notices a VPN by its network interface name. |
@@ -249,10 +249,14 @@ From the two, `protocol.dart` makes:
 - `firstCode(token)`: the code that a device set up before codes existed
   takes silently, so such devices stay joined after an update.
 
-A new device makes itself a random code, listens with it, and shows a
-choice at first launch: **Create a new code** (keep it and show it once) or
-**I have a code** (type the one from another device). `Settings.codeChosen`
-records that the choice was made.
+Since 2.0 (not published) a new device has no key: it neither listens
+nor announces, and its first start offers two ways only: **This is my
+first device** (it makes the key) and **Add to my devices** (it types
+the six digits that **Add a device** shows on one of the user's
+devices). The code of version 1 is kept only to know the user's devices
+that still have version 1 (`oldTag`, when `Settings.codeChosen`). The
+rest of this section still describes version 1, until the documents of
+2.0 are written.
 
 What this protects against, and what not, is in `docs/decisions.md` under
 "Security".

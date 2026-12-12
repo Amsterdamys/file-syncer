@@ -352,9 +352,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(s.deviceCode));
+        await tester.ensureVisible(find.text(s.addDevice));
+        await tester.tap(find.text(s.addDevice));
         await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: '$size, code');
+        expect(tester.takeException(), isNull, reason: '$size, adding');
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -872,6 +873,22 @@ void main() {
       expect(find.byTooltip('Settings'), findsOneWidget);
       // With nothing chosen yet, a lone device would be chosen at once.
       expect(send.calls, ['search']);
+    });
+
+    testWidgets('with a device chosen before, as a phone updated from '
+        'version 1 has, This is my first device starts no search', (
+      tester,
+    ) async {
+      keyless();
+      app.current = app.current.copyWith(
+        target: const SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+      );
+      await pump(tester);
+      await tester.tap(button('This is my first device'));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['startFirstDevice']);
+      expect(find.text('Send file'), findsOneWidget);
+      expect(send.calls, isNot(contains('search')));
     });
 
     testWidgets('Add to my devices: wrong digits say so; right ones lead to '

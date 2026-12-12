@@ -619,6 +619,60 @@ this page disagree, this page is newer.
 - **Builder's call: the chosen "Send to" device is kept when the code
   changes.** It shows as not found until another is picked.
 
+## Adding a device, joining, starting over (2.0, 2026-12-12)
+
+The screens that replace the code. Not published, not seen on a device
+yet (`docs/open-items.md`).
+
+- **Builder's call: the first start has two ways and nothing else:**
+  **This is my first device** (it makes the key at once) and **Add to my
+  devices** (it asks for the six digits). Nothing else is shown until the
+  device has a key: on a phone after file access, on a computer in the
+  whole window under its bar, and Settings stays shut.
+- **Builder's call: joining gives up after a minute in all**
+  (`kJoinGiveUpAfter`, `app/lib/src/joiner.dart`). The minute holds the
+  five seconds of looking, the wait for an adding device that is busy
+  with another new device (up to 20 s) and a handshake, which takes well
+  under a second on a working Wi-Fi. Nobody watches "Looking for your
+  other device…" for longer. After it the screen says that no device is
+  adding, or that the device could not be added, whichever was last.
+- **Builder's call: Cancel really stops joining:** nothing more is sent,
+  and a key that comes after is not kept. One joining runs at a time: a
+  second one while one runs is refused at once ("Couldn't add this
+  device") and changes nothing. A joining that ends after this device got
+  a key of its own (**This is my first device**, **Start over**) keeps
+  nothing either. The costs are in `docs/open-items.md`.
+- **Builder's call: joining from a device that has devices of its own
+  warns first:** "This device will leave its N devices and join the new
+  ones." N counts the devices of its own that the last search found,
+  without those that still have version 1, which are not in its circle.
+  With none, the digits are asked for at once.
+- **Builder's call: the phone keeps its screen on while Add a device is
+  open,** because an iPhone or iPad stops listening when it locks. It
+  goes through `wakelock_plus`, which the app already uses while sending
+  and receiving; that package does what the plan named:
+  `FLAG_KEEP_SCREEN_ON` on Android, `isIdleTimerDisabled` on iPhone and
+  iPad. No native code of the app's own. Computers: nothing. It lets go
+  once a device was added, after three wrong tries, after five minutes
+  and when the page is left.
+- **Builder's call: three wrong tries also say that they may not have
+  been the user's,** since anybody on the same Wi-Fi can try digits.
+- **Builder's call: Start over with a new key asks first** ("Every other
+  device will have to be added again.") and its button is red: on a
+  phone the page's stop button, on a computer the danger button.
+- **Builder's call: the screens take the look of the design's code
+  screens** (setup, enter-code, created, change-code, in
+  `designs/mobile/settings.js` and `designs/desktop/preferences.js`). The
+  differences that were chosen: the phone's Add a device page puts what
+  to do above the digits, as the computer's does, because the English
+  line ends "and type:"; the six digits are in the system's font with
+  figures of one width, as the design's CSS has it, not in a monospaced
+  font; the boxes on a computer have no back link, since their Cancel
+  does the same; the first start has no back arrow, as there is nothing
+  to go back to. In the phone's settings the three new rows hold no
+  value and carry the design's chevron; in a computer's, each is a row
+  with its name and its button, as the design's rows with a control are.
+
 ## Security
 
 What the design protects against, stated plainly:

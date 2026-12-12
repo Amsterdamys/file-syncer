@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'design.dart';
-import 'parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 
@@ -90,30 +89,30 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-/// A setting that opens something: its name in small letters, what it
-/// holds under it, and a sign at the end. A [code] is set in even digits.
+/// A setting that opens something, as the design's `.aux-row`
+/// (`settings.css:9-11`): its name in small letters with what it holds
+/// under it, or, holding nothing, its name alone; and a sign at the end.
 class SettingRow extends StatelessWidget {
   const SettingRow({
     super.key,
     required this.label,
-    required this.value,
+    this.value,
     required this.symbol,
     required this.onTap,
-    this.code = false,
   });
 
   final String label;
-  final String value;
+  final String? value;
   final Symbol symbol;
   final VoidCallback? onTap;
-  final bool code;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final value = this.value;
     return Semantics(
       button: true,
-      label: '$label, $value',
+      label: value == null ? label : '$label, $value',
       child: InkWell(
         onTap: onTap,
         child: ExcludeSemantics(
@@ -124,29 +123,31 @@ class SettingRow extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(fontSize: 12, color: p.muted),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          value,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: code ? 1.44 : -0.3,
-                            fontFeatures: code
-                                ? const [FontFeature.tabularFigures()]
-                                : null,
-                            color: p.ink,
+                    child: value == null
+                        ? Text(
+                            label,
+                            style: TextStyle(fontSize: 15, color: p.ink),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                label,
+                                style: TextStyle(fontSize: 12, color: p.muted),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                value,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                   const SizedBox(width: 12),
                   SymbolIcon(symbol, size: 16, color: p.accent),
@@ -826,10 +827,13 @@ class DeskSwitch extends StatelessWidget {
   }
 }
 
-// -------------------------------------------------- the first screens
+// ------------------------------------------------- the six digits
 
-/// The code in big digits, as shown once after it was made: two halves on
-/// a dark ticket on the phone, in a plain frame on a computer.
+/// The six digits that a new device types, as the design shows a code:
+/// two groups of three in the accent, on the tint, in figures of one
+/// width, and read out as one. On a phone `.aux-code` (`settings.css:20-21`),
+/// 32 high; on a computer `.dp-pair-code` (`preferences.css:60`), 6 % of
+/// the window's width between 26 and 39.
 class CodeTicket extends StatelessWidget {
   const CodeTicket(this.code, {super.key});
 
@@ -839,104 +843,43 @@ class CodeTicket extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final phone = Device.phoneOf(context);
     final spaced = spacedCode(code);
-    final Widget ticket;
-    if (!Device.phoneOf(context)) {
-      ticket = Container(
-        padding: const EdgeInsets.all(13),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: p.line),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            spaced,
-            style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w600,
-              fontFamily: 'Menlo',
-              fontFamilyFallback: kFixedWidthFallback,
-              letterSpacing: 3,
-              height: 1.1,
-              color: p.ink,
-            ),
-          ),
-        ),
-      );
-    } else {
-      final short = isShort(context);
-      ticket = LayoutBuilder(
-        builder: (context, box) {
-          final size = short
-              ? 35.0
-              : ((box.maxWidth + 44) * 0.125).clamp(39.0, 57.0);
-          final style = TextStyle(
-            fontSize: size,
-            fontWeight: FontWeight.w600,
-            letterSpacing: size * 0.035,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            height: 1.2,
-            color: const Color(0xFFFFB385),
-          );
-          final half = code.length ~/ 2;
-          return ClipPath(
-            clipper: const _Notched(),
-            child: Container(
-              color: p.night,
-              padding: EdgeInsets.symmetric(
-                vertical: short ? 14 : 30,
-                horizontal: 10,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(code.substring(0, half), style: style),
-                    SizedBox(width: size * 0.9),
-                    Text(code.substring(half), style: style),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      );
-    }
+    final size = phone
+        ? 32.0
+        : (MediaQuery.sizeOf(context).width * 0.06).clamp(26.0, 39.0);
     return Semantics(
       container: true,
       label: spaced,
-      child: ExcludeSemantics(child: ticket),
+      child: ExcludeSemantics(
+        child: Container(
+          padding: phone
+              ? const EdgeInsets.symmetric(horizontal: 18, vertical: 25)
+              : const EdgeInsets.all(12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: p.tint,
+            borderRadius: BorderRadius.circular(phone ? 12 : 9),
+          ),
+          // Never in two lines: smaller where it does not fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              spaced,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w600,
+                letterSpacing: size * 0.12,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1.2,
+                color: p.accent,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
-}
-
-/// A rounded box with a bite out of the middle of each side, like a ticket.
-class _Notched extends CustomClipper<Path> {
-  const _Notched();
-
-  @override
-  Path getClip(Size size) {
-    final box = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)),
-      );
-    final bites = Path()
-      ..addOval(
-        Rect.fromCircle(center: Offset(-1.5, size.height / 2), radius: 8.5),
-      )
-      ..addOval(
-        Rect.fromCircle(
-          center: Offset(size.width + 1.5, size.height / 2),
-          radius: 8.5,
-        ),
-      );
-    return Path.combine(PathOperation.difference, box, bites);
-  }
-
-  @override
-  bool shouldReclip(_Notched oldClipper) => false;
 }

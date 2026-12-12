@@ -21,6 +21,43 @@ transfers. Flutter integration and native checks are pending. The
 [handoff](../designs/mobile/GUIDE.md) includes checks for a receiver returning
 during a wait, a partially delivered batch, spoken progress and a locked phone.
 
+## The screens of 2.0: the first start, Add a device, joining, Start over: built, not seen on any device
+
+Built on 2026-12-12 on the branch `encryption`, in the look of the
+approved designs (`docs/decisions.md`, "Adding a device, joining,
+starting over"). Seen only in the Flutter tests on the Mac, at 320 × 568
+and 320 × 640 on a phone, at 420 × 540 and 810 × 620 on a computer, in
+the three languages, with the system's text as it is and twice as large.
+The Android app, the iPhone and iPad app for the simulator and the Mac
+app were built after it, and none of them was started. Not seen by
+anybody, on any device, emulator or simulator:
+
+- **The first start:** both ways; on Android after file access, in that
+  page's new look; on a Mac and on Windows filling the window, Windows
+  with its own title bar.
+- **Joining:** the keyboard of digits on a phone; **Join** coming on at
+  the sixth digit; "Looking for your other device…"; each answer (the
+  digits did not match, no device is adding, could not add, new digits
+  needed); Cancel and the back arrow while it looks; the minute after
+  which it gives up; the warning before it, with its number of devices.
+- **Add a device:** the digits in their new look, in each system's own
+  font (whether Windows draws its figures of one width is not seen);
+  "Open for 4:52" counting down each second; "Added: …", three wrong
+  tries with the line about strangers, and the end after five minutes;
+  Done and Cancel.
+- **The screen kept on** while Add a device is open, on an Android phone,
+  an iPhone and an iPad, and let go after it.
+- **Start over with a new key:** its question, and the other devices no
+  longer finding this one afterwards.
+- **Settings:** the three new rows on a phone and an iPad, and the three
+  rows with buttons on a Mac and on Windows, with the note under them.
+- **TalkBack and VoiceOver:** the digits read as one ("418 205"), the
+  computer's buttons read with their row ("Add a device · Your
+  devices").
+- **A real joining between two devices,** on any pair: the key handed
+  over, the new device in the list at once, two devices adding at once,
+  and a device of version 1 shown as one to update.
+
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not
@@ -2007,6 +2044,31 @@ window and a real Windows window with the fix.
   and how often each was tried, for as long as the app runs: in memory
   only, never on disk. Forgetting them exactly when they expire would
   need a timer.
+- **Cancel while the new device's proof is on its way:** the adding
+  device may hand its key over and say "Added: …", although the new
+  device did not keep the key and stays as it was.
+- **Cancel after a handshake started but before the proof went out**
+  costs one of the three tries on the adding device: its handshake runs
+  out after 20 s and counts as wrong.
+- **A second joining while one runs** says "Couldn't add this device.
+  Try again.", which is true but not the reason. The screens do not let
+  it happen: one page or box at a time, and its button is off while it
+  looks.
+- **A key that cannot be saved:** joining then says "Couldn't add this
+  device", yet this run goes on with the new key, and after a restart
+  the device has its old key, or none. **This is my first device** and
+  **Start over** say nothing when saving fails, as the other settings
+  do not.
+- **The words "not found" no longer name a code** (since 2026-12-12):
+  "Check that both devices use the same Wi-Fi, and open File Syncer
+  on …"; the help under an empty search says where a device is added.
+  The README still speaks of codes until the documents of 2.0 are
+  written.
+- **The phone's card for an empty search does not scroll.** A first
+  wording of that help, two lines longer in Russian, ran 14 pixels over
+  at 390 × 844 while a transfer card stood under it (a test caught it);
+  the help was cut back to the length of the old one. Longer words there
+  need the card to scroll, as the computer's does.
 
 ### Large files
 
@@ -2107,6 +2169,10 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   one full run, the second while a search of the whole network was
   running on the Mac, and passed alone and in every full run after
   (seven in all that day).
+  Seen on 2026-12-12 in `receiver_connections_test.dart`: "one that its
+  stranger resets before the receiver takes it…" failed once in a full
+  run of the receiver's tests (what it waits for did not happen within
+  2 s), and passed five times alone and in the full runs after.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac

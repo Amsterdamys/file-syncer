@@ -146,8 +146,8 @@ void main() {
   final before = Uri.parse('http://192.168.1.50:8765');
   final target = SavedDevice(id: 'mac1', name: 'Mac', address: before);
   const notFound =
-      'Mac wasn’t found. Check that both devices use the same Wi-Fi and '
-      'code, and open File Syncer on Mac.';
+      'Mac wasn’t found. Check that both devices use the same Wi-Fi, and '
+      'open File Syncer on Mac.';
 
   late Directory tmp;
   late List<String> statuses;

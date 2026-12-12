@@ -136,10 +136,8 @@ void main() {
                 onTap: () => taps++,
               ),
               SettingRow(
-                label: 'Device code',
-                value: '483 920',
-                symbol: Symbol.edit,
-                code: true,
+                label: 'Add a device',
+                symbol: Symbol.plus,
                 onTap: () {},
               ),
             ],
@@ -148,7 +146,15 @@ void main() {
       );
       expect(find.text('Device name'), findsOneWidget);
       expect(find.text('Pixel 8'), findsOneWidget);
-      expect(find.text('483 920'), findsOneWidget);
+      // A row that holds nothing has its name alone, as the design's
+      // `.aux-row` without a `b` (`settings.css:9-11`): 15, in the ink.
+      final alone = tester.widget<Text>(find.text('Add a device'));
+      expect(alone.style!.fontSize, 15);
+      expect(alone.style!.color, Palette.mobileLight.ink);
+      expect(
+        tester.getSemantics(find.byType(SettingRow).last).label,
+        'Add a device',
+      );
       final first = find.byType(SettingRow).first;
       expect(tester.getSize(first).height, greaterThanOrEqualTo(51));
       expect(
@@ -795,27 +801,62 @@ void main() {
     });
   });
 
-  group('pictures of the first screens', () {
-    testWidgets('the code stands in two halves and is read as one', (
+  group('the six digits of Add a device', () {
+    testWidgets('they stand in two groups of three and are read as one', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       for (final phone in [true, false]) {
         await tester.pumpWidget(
-          on(phone: phone, width: 300, child: const CodeTicket('483920')),
+          on(phone: phone, width: 300, child: const CodeTicket('418205')),
         );
         expect(tester.takeException(), isNull);
-        expect(tester.getSemantics(find.byType(CodeTicket)).label, '483 920');
+        expect(find.text('418 205'), findsOneWidget);
+        expect(tester.getSemantics(find.byType(CodeTicket)).label, '418 205');
       }
       handle.dispose();
     });
 
-    testWidgets('the phone\'s ticket shows the halves apart', (tester) async {
-      await tester.pumpWidget(
-        on(phone: true, width: 346, child: const CodeTicket('483920')),
-      );
-      expect(find.text('483'), findsOneWidget);
-      expect(find.text('920'), findsOneWidget);
+    // `.aux-code` (`settings.css:20-21`) and `.dp-pair-code`
+    // (`preferences.css:60`).
+    testWidgets('they are the accent on the tint, in figures of one width: '
+        '32 on a phone; on a computer 6 % of the window, from 26 to 39', (
+      tester,
+    ) async {
+      for (final (phone, window, size) in [
+        (true, 390.0, 32.0),
+        (false, 300.0, 26.0),
+        (false, 500.0, 30.0),
+        (false, 900.0, 39.0),
+      ]) {
+        tester.view.physicalSize = Size(window, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          on(phone: phone, child: const CodeTicket('418205')),
+        );
+        // The palette in force: the phone's or the computer's.
+        final p = Palette.of(tester.element(find.byType(CodeTicket)));
+        final digits = tester.widget<Text>(find.text('418 205'));
+        expect(digits.style!.fontSize, size, reason: '$phone $window');
+        expect(digits.style!.color, p.accent);
+        expect(digits.style!.letterSpacing, closeTo(size * 0.12, 0.001));
+        expect(
+          digits.style!.fontFeatures,
+          contains(const FontFeature.tabularFigures()),
+        );
+        final box = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('418 205'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final decoration = box.decoration! as BoxDecoration;
+        expect(decoration.color, p.tint);
+        expect(decoration.borderRadius, BorderRadius.circular(phone ? 12 : 9));
+      }
     });
   });
 }
