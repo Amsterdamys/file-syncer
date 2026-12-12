@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/material.dart';
@@ -571,8 +573,8 @@ void main() {
     onOpen: onOpen,
   );
 
-  testWidgets('the card is one button: the heading is its label, the '
-      'details its hint, who and how its value', (tester) async {
+  testWidgets('the heading is the card\'s button, with the details as its '
+      'hint; who and how is the line after it', (tester) async {
     screen(tester, const Size(390, 800));
     var opened = 0;
     final handle = tester.ensureSemantics();
@@ -591,25 +593,73 @@ void main() {
       ),
     );
     expect(
-      tester.getSemantics(find.byType(InkWell)),
+      tester.getSemantics(find.text('Files sent')),
       matchesSemantics(
         label: 'Files sent',
-        value: 'To iPad',
         hint: 'Show details',
         isButton: true,
         hasTapAction: true,
         isLiveRegion: true,
       ),
     );
-    await tester.tap(find.text('Files sent'));
+    expect(tester.getSemantics(find.text('To iPad')).label, 'To iPad');
+    // A tap anywhere on the top row opens it; so does a screen reader's.
+    await tester.tapAt(tester.getCenter(find.text('To iPad')));
     expect(opened, 1);
+    tester.semantics.tap(find.semantics.byLabel('Files sent'));
+    expect(opened, 2);
+    handle.dispose();
+  });
+
+  testWidgets('Android reads the heading first: it is the card\'s button '
+      'and its one live part; the line under it is a node of its own, read '
+      'after it and never announced by itself', (tester) async {
+    screen(tester, const Size(390, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(ActivityCard(view: waitingView(onOpen: () {}), s: en)),
+    );
+    final heading = tester.getSemantics(find.text('Waiting for a device'));
+    expect(
+      heading,
+      matchesSemantics(
+        label: 'Waiting for a device',
+        hint: 'Show details',
+        isButton: true,
+        hasTapAction: true,
+        isLiveRegion: true,
+      ),
+    );
+    // Android's bridge reads a value before the label: the card has none.
+    expect(heading.value, isEmpty);
+    final line = tester.getSemantics(
+      find.text('Windows laptop · about 10 min left'),
+    );
+    expect(line, isNot(same(heading)));
+    expect(line.label, 'Windows laptop · about 10 min left');
+    expect(line.flagsCollection.isLiveRegion, isFalse);
+    // Nothing around the line takes a tap or the focus: Android would read
+    // such a node, the line with it, before the heading.
+    for (var around = line.parent; around != null; around = around.parent) {
+      final data = around.getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isFalse);
+      expect(data.hasAction(SemanticsAction.focus), isFalse);
+      // Focusable is any state of the focus.
+      expect(around.flagsCollection.isFocused, Tristate.none);
+    }
+    final order = tester.semantics.simulatedAccessibilityTraversal().toList();
+    expect(order.indexOf(heading), lessThan(order.indexOf(line)));
+    expect([
+      for (final node in order)
+        if (node.flagsCollection.isLiveRegion) node,
+    ], [heading]);
     handle.dispose();
   });
 
   testWidgets('three views from activityOf through the card: receiving, an '
-      'arrival result, a cut-off one; the live label is the heading, the '
-      'subtitle the value, the hint Show details, and with nothing to open '
-      'there is no button', (tester) async {
+      'arrival result, a cut-off one; the live button is the heading, with '
+      'the hint Show details, the subtitle the line after it, and with '
+      'nothing to open there is no button', (tester) async {
     screen(tester, const Size(390, 800));
     final handle = tester.ensureSemantics();
     Future<ActivityView> show(ActivityView view) async {
@@ -622,43 +672,43 @@ void main() {
       ..set(receiving: 'Receiving 2 files from Pixel 8');
     await show(activityOf(app, send)!);
     expect(
-      tester.getSemantics(find.byType(InkWell).first),
+      tester.getSemantics(find.text('Receiving files')),
       matchesSemantics(
         label: 'Receiving files',
-        value: 'From Pixel 8',
         hint: 'Show details',
         isButton: true,
         hasTapAction: true,
         isLiveRegion: true,
       ),
     );
+    expect(tester.getSemantics(find.text('From Pixel 8')).label, 'From Pixel 8');
     app.set();
     app.lastEnded = ended();
     await show(activityOf(app, send)!);
     expect(
-      tester.getSemantics(find.byType(InkWell).first),
+      tester.getSemantics(find.text('Files saved')),
       matchesSemantics(
         label: 'Files saved',
-        value: 'From Pixel 8',
         hint: 'Show details',
         isButton: true,
         hasTapAction: true,
         isLiveRegion: true,
       ),
     );
+    expect(tester.getSemantics(find.text('From Pixel 8')).label, 'From Pixel 8');
     app.lastEnded = ended(ok: false, saved: 1);
     await show(activityOf(app, send)!);
     expect(
-      tester.getSemantics(find.byType(InkWell).first),
+      tester.getSemantics(find.text('Receiving interrupted')),
       matchesSemantics(
         label: 'Receiving interrupted',
-        value: 'From Pixel 8 · 1 of 3 saved',
         hint: 'Show details',
         isButton: true,
         hasTapAction: true,
         isLiveRegion: true,
       ),
     );
+    expect(tester.getSemantics(find.text('From Pixel 8 · 1 of 3 saved')).label, 'From Pixel 8 · 1 of 3 saved');
     // Nothing to open (the page is shown already): no button, and the
     // heading alone is the live region.
     final view = activityOf(app, send)!;
@@ -794,22 +844,30 @@ void main() {
       'label: the minutes left, a percent; a new heading is', (tester) async {
     screen(tester, const Size(390, 800));
     final handle = tester.ensureSemantics();
+    // The card's one live node: the heading's.
     Future<SemanticsNode> node(ActivityView view) async {
       await tester.pumpWidget(host(ActivityCard(view: view, s: en)));
-      return tester.getSemantics(find.byType(InkWell));
+      return tester.getSemantics(find.text(view.title));
     }
+
+    SemanticsNode lineOf(String words) => tester.getSemantics(find.text(words));
 
     final first = await node(waitingView(onOpen: () {}));
     expect(first.flagsCollection.isLiveRegion, isTrue);
     final label = first.label;
     expect(label, 'Waiting for a device');
-    expect(first.value, contains('about 10 min left'));
+    expect(first.value, isEmpty);
+    final minutes = lineOf('Windows laptop · about 10 min left');
+    expect(minutes.flagsCollection.isLiveRegion, isFalse);
 
     final later = await node(
       waitingView(subtitle: 'Windows laptop · about 9 min left', onOpen: () {}),
     );
     expect(later.label, label);
-    expect(later.value, contains('about 9 min left'));
+    expect(
+      lineOf('Windows laptop · about 9 min left').flagsCollection.isLiveRegion,
+      isFalse,
+    );
 
     final sending = await node(
       ActivityView(
@@ -948,7 +1006,7 @@ void main() {
     );
     // The button's label does not carry it.
     expect(
-      tester.getSemantics(find.byType(InkWell)).label,
+      tester.getSemantics(find.text('Waiting for a device')).label,
       'Waiting for a device',
     );
     handle.dispose();

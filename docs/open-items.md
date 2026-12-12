@@ -29,9 +29,13 @@ widget tests. The pictures to take in that pass:
 - Review, the composer, the send (three files to two played receivers, a
   slow wire), Hide then reopen from Activity, stopping one device midway,
   landscape and the two panes from 600.
-- Activity: the waiting card after Hide, reopening, "Files sent"; TalkBack's
-  order of label and value on the card (Android may speak the value first)
-  and the spoken change of state.
+- Activity: the waiting card after Hide, reopening, "Files sent"; what
+  TalkBack and VoiceOver say on the card and the spoken change of state.
+  Android read the line under the heading first (the native pass of
+  2026-12-12, in the accessibility tree). Since then the heading is the
+  card's button and its one live part, and the line is a node of its own
+  after it, under no node that takes a tap or the focus: seen only in the
+  widget tests' semantics tree, nobody has heard it.
 - The question page ("Ask me first", three files), Save to the arrival
   page, Hide, reopen, **Stop receiving**, "Receiving stopped"; a played
   text, **Copy** ("Text copied"), **Save as file** ("Text saved to ...");

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
@@ -448,14 +449,35 @@ class _ActivityCardState extends State<ActivityCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                open == null
-                    ? Semantics(liveRegion: true, child: title)
-                    : title,
+                // The heading is read first, and is the one part that is
+                // announced when it changes; with a page to open it is the
+                // card's button.
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  button: open != null,
+                  label: view.title,
+                  hint: open == null ? null : s.showDetails,
+                  onTap: open,
+                  excludeSemantics: true,
+                  child: title,
+                ),
                 if (view.subtitle.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text(
-                    view.subtitle,
-                    style: TextStyle(fontSize: 12, height: 1.4, color: p.muted),
+                  // A node of its own, read after the heading: what changes
+                  // while the state lasts (the minutes left, the count) is
+                  // not announced by itself. A value of the heading would be
+                  // read before it on Android.
+                  Semantics(
+                    container: true,
+                    child: Text(
+                      view.subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: p.muted,
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -469,24 +491,24 @@ class _ActivityCardState extends State<ActivityCard> {
       ),
     );
     if (open != null) {
-      // One button; a new heading is announced once, as a live region.
-      head = Semantics(
-        button: true,
-        liveRegion: true,
-        // Only the heading is the live label: what changes while the
-        // state lasts (the minutes left, the count) is the value, read
-        // when the card is focused and not announced by itself.
-        label: view.title,
-        value: view.subtitle,
-        hint: s.showDetails,
-        excludeSemantics: true,
-        onTap: open,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(9),
-          onTap: open,
-          onHover: (over) => setState(() => _hover = over),
-          child: head,
-        ),
+      // The whole top row takes a tap, a click and the keyboard, through a
+      // layer under its words that a screen reader does not see: for it
+      // the heading is the button. A node of the row's own (the focus of
+      // an InkWell around it) would hold the line under the heading, and
+      // Android would read that line first again.
+      head = Stack(
+        children: [
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: open,
+                onHover: (over) => setState(() => _hover = over),
+              ),
+            ),
+          ),
+          _SeeThrough(child: head),
+        ],
       );
     }
     final gap = SizedBox(height: compact && !phone ? 2 : 6);
@@ -560,6 +582,24 @@ class _ActivityCardState extends State<ActivityCard> {
         ),
       ),
     );
+  }
+}
+
+/// Lets a pointer that lands on [child] go on to what lies under it too:
+/// the words of the card's top row are touched, and so is the layer under
+/// them that takes the tap.
+class _SeeThrough extends SingleChildRenderObjectWidget {
+  const _SeeThrough({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSeeThrough();
+}
+
+class _RenderSeeThrough extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    super.hitTest(result, position: position);
+    return false;
   }
 }
 

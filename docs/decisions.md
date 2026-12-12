@@ -1524,3 +1524,23 @@ the calls below say where, and why. **No device has seen the result yet**:
 - **A hidden arrival cannot be reopened from home while a send is on the
   wire.** This is the design's own order (call 7 above and the list in "What
   a user sees"); nothing else was built to get around it.
+
+## Fixes after the pass on the emulator and the simulator (2026-12-12)
+
+The combined 2.0 build ran on the Android emulator, the iOS simulator and
+a hidden copy of the Mac app; these are the calls made in fixing what
+that pass found.
+
+- **Builder's call: a phone with a problem does not also say it is
+  ready.** Under "Port 8765 is in use…" and the other problems the foot
+  of home shows the problem alone; "Choose a recipient to start
+  sending." still shows while nothing is ticked, as it is about sending,
+  which works. The computer's Activity never had a ready line.
+- **Builder's call: the Activity card's heading is its button; the line
+  under it is read after it.** Android's bridge reads a node's value
+  before its label, so the line can no longer be the value. The heading
+  is the one live part (a new state is announced, the minutes left are
+  not); the line is a node of its own. The tap of the whole top row
+  comes from a layer under its words that screen readers do not see: an
+  InkWell around the row makes a focusable node of its own, which
+  Android would read, line and all, before the heading.
