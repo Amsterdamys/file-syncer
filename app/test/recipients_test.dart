@@ -358,6 +358,22 @@ void main() {
       expect(button(tester, 'Select all').onPressed, isNull);
     });
 
+    testWidgets('Select all counts only the rows it can tick: not offered '
+        'beside a ticked MacBook Pro and an iPad that still has version 1, '
+        'on beside an unticked Pixel 8 as well', (tester) async {
+      send.rows = [
+        row('tab3', 'iPad', outdated: true),
+        row('mac1', 'MacBook Pro', chosen: true),
+      ];
+      await pump(tester, list());
+      expect(find.text('Select all'), findsNothing);
+
+      send.rows = [...send.rows, row('p1', 'Pixel 8')];
+      send.set(devices: const []);
+      await tester.pump();
+      expect(button(tester, 'Select all').onPressed, isNotNull);
+    });
+
     testWidgets('no rows: the empty card offers another search', (
       tester,
     ) async {
@@ -559,6 +575,53 @@ void main() {
       send.set(devices: const []);
       await tester.pump();
       expect(find.text('Select all'), findsNothing);
+    });
+
+    testWidgets('Select all counts only the rows it can tick: not offered '
+        'beside a ticked MacBook Pro and an iPad that still has version 1, '
+        'nor counted in the room kept for the list in a small window', (
+      tester,
+    ) async {
+      /// How much more room a small window keeps for the list of [rows]
+      /// than the list is drawn at.
+      Future<double> keptOver(List<DeviceChoice> rows) async {
+        send.rows = rows;
+        await pump(
+          tester,
+          list(desktop: true),
+          desktop: true,
+          size: const Size(420, 540),
+        );
+        final drawn = tester.getSize(find.byType(RecipientList));
+        return desktopListMinimum(
+              tester.element(find.byType(RecipientList)),
+              en,
+              send.recipients,
+              drawn.width,
+            ) -
+            drawn.height;
+      }
+
+      final outdated = await keptOver([
+        row('tab3', 'iPad', outdated: true),
+        row('mac1', 'MacBook Pro', chosen: true),
+      ]);
+      expect(find.text('Select all'), findsNothing);
+      // Two ticked rows have no Select all either.
+      final ticked = await keptOver([
+        row('p1', 'Pixel 8', chosen: true),
+        row('mac1', 'MacBook Pro', chosen: true),
+      ]);
+      expect(outdated, closeTo(ticked, 0.5));
+
+      send.rows = [
+        row('tab3', 'iPad', outdated: true),
+        row('mac1', 'MacBook Pro', chosen: true),
+        row('p1', 'Pixel 8'),
+      ];
+      send.set(devices: const []);
+      await tester.pump();
+      expect(find.text('Select all'), findsOneWidget);
     });
 
     testWidgets('while searching the footer says so and the refresh button '

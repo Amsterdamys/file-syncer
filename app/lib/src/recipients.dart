@@ -23,6 +23,12 @@ const double _noArrows = 410;
 
 double _windowWidth(BuildContext context) => MediaQuery.sizeOf(context).width;
 
+/// How many of [rows] Select all ticks ([SendController.selectAll]): all
+/// but the devices that still have version 1 and are not ticked. It is
+/// offered from two of them, while one is not ticked.
+int _selectable(List<DeviceChoice> rows) =>
+    rows.where((row) => !row.outdated || row.chosen).length;
+
 /// A phone screen this narrow has tighter rows and cards.
 const double _narrow = 345;
 
@@ -84,6 +90,7 @@ class RecipientList extends StatelessWidget {
     final p = Palette.of(context);
     final size = MediaQuery.sizeOf(context);
     final ticked = rows.where((row) => row.chosen).length;
+    final selectable = _selectable(rows);
     final searching = send.searching;
     // A heading and the link beside it; where they do not fit side by
     // side (long words, large text) the link goes under the heading.
@@ -117,11 +124,11 @@ class RecipientList extends StatelessWidget {
             ),
           ],
         ),
-        if (rows.length >= 2)
+        if (selectable >= 2)
           AppButton(
             label: s.selectAll,
             kind: AppButtonKind.link,
-            onPressed: ticked == rows.length ? null : send.selectAll,
+            onPressed: ticked == selectable ? null : send.selectAll,
           ),
       ],
     );
@@ -263,6 +270,7 @@ class RecipientList extends StatelessWidget {
   Widget _computer(BuildContext context, List<DeviceChoice> rows) {
     final p = Palette.of(context);
     final ticked = rows.where((row) => row.chosen).length;
+    final selectable = _selectable(rows);
     final searching = send.searching;
     final compactPad = _windowWidth(context) < _compact ? 14.0 : 16.0;
     final Widget body;
@@ -327,7 +335,7 @@ class RecipientList extends StatelessWidget {
               ),
             ),
           ),
-          if (rows.length >= 2 && ticked < rows.length)
+          if (selectable >= 2 && ticked < selectable)
             AppButton(
               label: s.selectAll,
               kind: AppButtonKind.link,
@@ -556,10 +564,11 @@ double desktopListMinimum(
   // The footer: its words, which share the line with the link when there
   // is one, and the card's border.
   final ticked = rows.where((row) => row.chosen).length;
+  final selectable = _selectable(rows);
   final inside = rowWidth - 2 * _deskFooterPadX;
   var link = 0.0;
   var linkWidth = 0.0;
-  if (rows.length >= 2 && ticked < rows.length) {
+  if (selectable >= 2 && ticked < selectable) {
     linkWidth = math.min(
       inside,
       _measuredWidth(context, s.selectAll, _linkStyle(context), inside),

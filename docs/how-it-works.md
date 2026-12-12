@@ -423,7 +423,11 @@ What this protects against, and what not, is in `docs/decisions.md` under
   chosen device it did not find (which says so) and each one touched
   since the last search ended, in the order they were first listed in.
   A tick applies at once (`toggle`, `selectAll`) and is saved in the
-  order of the rows; there is no **Done**.
+  order of the rows; there is no **Done**. **Select all** ticks every
+  row but a device that still has version 1 and is not ticked. It is
+  offered when there are two such rows and one of them is not ticked
+  (on a phone it stays, greyed out, once all are), and only then does
+  the room a small window keeps for the list count it.
 - A device is known by its id, which each install of the app makes for
   itself (`newDeviceId`) and keeps in its settings: an app installed
   afresh has a new one, and the old one is never found again. So each
