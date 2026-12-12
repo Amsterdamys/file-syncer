@@ -228,6 +228,10 @@ a simulator:
   home (the port taken, the folder, not findable).
 - **The Activity card read heading first** (the line in "The transfer
   design" above).
+- **Start over says what it did** ("New key made. Add your other devices
+  again."): the line under the computer's card and the words in the
+  phone's row, and whether TalkBack and VoiceOver say them when they
+  appear.
 - **A change of the system's language while the app runs** reaches home,
   the menu and the permanent notification at once, with "System"
   chosen. On Android it happens with the app open (the emulator showed

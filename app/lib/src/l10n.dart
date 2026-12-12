@@ -464,6 +464,9 @@ abstract class Strings {
   String get startOverButton;
   String get circleNote;
 
+  /// What Start over says once the new key is made.
+  String get startOverDone;
+
   /// In place of the state of one's own device that runs version 1.
   String get outdatedHint;
 
@@ -1048,6 +1051,8 @@ class _En extends Strings {
   String get circleNote =>
       'Only devices that share the key see each other. What they send is '
       'encrypted.';
+  @override
+  String get startOverDone => 'New key made. Add your other devices again.';
   @override
   String get outdatedHint => 'update File Syncer there';
   @override
@@ -1672,6 +1677,9 @@ class _Ru extends Strings {
   String get circleNote =>
       'Друг друга видят только устройства с общим ключом. Всё, что они '
       'отправляют, зашифровано.';
+  @override
+  String get startOverDone =>
+      'Создан новый ключ. Добавьте остальные устройства заново.';
   @override
   String get outdatedHint => 'обновите там File Syncer';
   @override
@@ -2301,6 +2309,9 @@ class _Sr extends Strings {
   String get circleNote =>
       'Jedan drugog vide samo uređaji sa zajedničkim ključem. Sve što '
       'šalju je šifrovano.';
+  @override
+  String get startOverDone =>
+      'Napravljen je novi ključ. Ponovo dodajte ostale uređaje.';
   @override
   String get outdatedHint => 'ažurirajte tamo File Syncer';
   @override

@@ -99,6 +99,7 @@ class SettingRow extends StatelessWidget {
     this.value,
     required this.symbol,
     required this.onTap,
+    this.live = false,
   });
 
   final String label;
@@ -106,12 +107,17 @@ class SettingRow extends StatelessWidget {
   final Symbol symbol;
   final VoidCallback? onTap;
 
+  /// A change of what it says is announced: it tells of something just
+  /// done.
+  final bool live;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final value = this.value;
     return Semantics(
       button: true,
+      liveRegion: live,
       label: value == null ? label : '$label, $value',
       child: InkWell(
         onTap: onTap,
@@ -332,6 +338,43 @@ class SwitchRow extends StatelessWidget {
 /// inside, lines between them. A [title] stands above the card
 /// (`.dp-page h3`); the first card of a section has none, because the
 /// section's own heading names it.
+/// A line under a card of a computer's settings that says what was just
+/// done or found (`.dp-feedback`): in [color], after [sign] when there is
+/// one. Announced when it appears or changes.
+class DeskFeedback extends StatelessWidget {
+  const DeskFeedback(this.words, {super.key, required this.color, this.sign});
+
+  final String words;
+  final Color color;
+  final Symbol? sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final sign = this.sign;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (sign != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: SymbolIcon(sign, size: 17, color: color),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              words,
+              style: TextStyle(fontSize: 14, height: 1.45, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class DeskGroup extends StatelessWidget {
   const DeskGroup({super.key, this.title, required this.children});
 

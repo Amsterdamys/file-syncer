@@ -67,6 +67,9 @@ class DeskSettings extends StatefulWidget {
 }
 
 class _DeskSettingsState extends State<DeskSettings> {
+  /// Start over made a new key while these settings were open.
+  bool _startedOver = false;
+
   final _items = {
     for (final section in DeskSection.values)
       section: FocusNode(debugLabel: section.name),
@@ -257,11 +260,23 @@ class _DeskSettingsState extends State<DeskSettings> {
                   label: s.startOverButton,
                   semanticLabel: '${s.startOverButton} · ${s.keyLabel}',
                   kind: AppButtonKind.danger,
-                  onPressed: () => startOverWithNewKey(context, app),
+                  onPressed: () async {
+                    if (await startOverWithNewKey(context, app) && mounted) {
+                      setState(() => _startedOver = true);
+                    }
+                  },
                 ),
               ),
             ],
           ),
+          // What Start over did, as a look for updates says what it found
+          // under its own card.
+          if (_startedOver)
+            DeskFeedback(
+              s.startOverDone,
+              color: p.good,
+              sign: Symbol.checkCircle,
+            ),
           // `.dp-note` under the card (`preferences.css:46`).
           Text(
             s.circleNote,

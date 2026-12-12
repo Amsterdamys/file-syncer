@@ -1013,6 +1013,7 @@ Map<String, String> phrases(Strings s) => {
   'joinButton': s.joinButton,
   'startOverButton': s.startOverButton,
   'circleNote': s.circleNote,
+  'startOverDone': s.startOverDone,
   'outdatedHint': s.outdatedHint,
   'stoppedNewKey': s.stoppedNewKey(1, 3),
   'noDevicesHelp': s.noDevicesHelp,

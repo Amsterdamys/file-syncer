@@ -1544,3 +1544,10 @@ that pass found.
   comes from a layer under its words that screen readers do not see: an
   InkWell around the row makes a focusable node of its own, which
   Android would read, line and all, before the heading.
+- **Builder's call: Start over says what it did,** "New key made. Add
+  your other devices again.", where a look for updates says what it
+  found: on a computer a line with the check sign under the card of
+  this computer (the same part as the line under Updates); on a phone
+  in the row of Start over itself, under its name, as the row of the
+  version says it. It is announced, and stays while the settings are
+  open. Start over given up says nothing.

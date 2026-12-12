@@ -1018,7 +1018,8 @@ class _AddingBoxState extends State<_AddingBox> {
 
 /// **Start over with a new key**: asks first, then this device has a key
 /// that no other device has, and every other one has to be added again.
-Future<void> startOverWithNewKey(
+/// Completes with whether the new key was made.
+Future<bool> startOverWithNewKey(
   BuildContext context,
   AppController app,
 ) async {
@@ -1032,4 +1033,5 @@ Future<void> startOverWithNewKey(
     danger: true,
   );
   if (yes) await app.startOver();
+  return yes;
 }

@@ -15,6 +15,37 @@ import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 
+/// **Start over with a new key**, which says in its row, once it made a
+/// new key, what to do next.
+class _StartOverRow extends StatefulWidget {
+  const _StartOverRow({required this.app});
+
+  final AppController app;
+
+  @override
+  State<_StartOverRow> createState() => _StartOverRowState();
+}
+
+class _StartOverRowState extends State<_StartOverRow> {
+  bool _done = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.app.strings;
+    return SettingRow(
+      label: s.startOver,
+      value: _done ? s.startOverDone : null,
+      symbol: Symbol.chevronRight,
+      live: true,
+      onTap: () async {
+        if (await startOverWithNewKey(context, widget.app) && mounted) {
+          setState(() => _done = true);
+        }
+      },
+    );
+  }
+}
+
 /// The phone's settings page, in four sections: this device, receiving,
 /// preferences and updates. The name and the language each have a page of
 /// their own; so have adding a device, joining other devices and starting
@@ -80,11 +111,7 @@ class PhoneSettings extends StatelessWidget {
                   leaving: devicesToLeave(send),
                 ),
               ),
-              SettingRow(
-                label: s.startOver,
-                symbol: Symbol.chevronRight,
-                onTap: () => startOverWithNewKey(context, app),
-              ),
+              _StartOverRow(app: app),
             ],
           ),
           Note(s.circleNote),

@@ -233,6 +233,37 @@ void main() {
     expect(find.byType(PhoneSettings), findsOneWidget);
   });
 
+  testWidgets('Start over says what it did, in its own row; a Start over '
+      'given up says nothing', (tester) async {
+    await pump(tester);
+    const done = 'New key made. Add your other devices again.';
+    await tester.tap(find.text('Start over with a new key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TxButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text(done), findsNothing);
+
+    await tester.tap(find.text('Start over with a new key'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TxButton, 'Start over'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsOneWidget);
+    final row = find.widgetWithText(SettingRow, 'Start over with a new key');
+    expect(
+      find.descendant(of: row, matching: find.text(done)),
+      findsOneWidget,
+    );
+    // And it is said when it appears.
+    expect(
+      tester.getSemantics(row),
+      isSemantics(
+        label: 'Start over with a new key, $done',
+        isButton: true,
+        isLiveRegion: true,
+      ),
+    );
+  });
+
   testWidgets('Add a device shows its digits on a page; leaving it closes '
       'adding', (tester) async {
     await pump(tester);
@@ -633,6 +664,10 @@ void main() {
           await reachable(s.startOverButton);
           await reachable(s.cancel);
           holds('start over, reached');
+          await tester.tap(find.widgetWithText(TxButton, s.startOverButton));
+          await tester.pumpAndSettle();
+          holds('started over');
+          whole(s.startOverDone);
         });
       }
     }

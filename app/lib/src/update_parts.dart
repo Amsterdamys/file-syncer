@@ -325,27 +325,7 @@ class DeskUpdateResult extends StatelessWidget {
       UpdateNote.cantCheck => (p.danger, Symbol.alert),
       _ => (p.muted, null),
     };
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (sign != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: SymbolIcon(sign, size: 17, color: color),
-            ),
-            const SizedBox(width: 6),
-          ],
-          Expanded(
-            child: Text(
-              words,
-              style: TextStyle(fontSize: 14, height: 1.45, color: color),
-            ),
-          ),
-        ],
-      ),
-    );
+    return DeskFeedback(words, color: color, sign: sign);
   }
 }
 

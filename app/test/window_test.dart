@@ -1485,6 +1485,50 @@ void main() {
       expect(app.current.key, isNot(key));
     });
 
+    testWidgets('Start over says what it did, under the card of this '
+        'computer, as a check for updates does under its own; a Start '
+        'over given up says nothing', (tester) async {
+      const done = 'New key made. Add your other devices again.';
+      await pump(tester);
+      await openSettings(tester, DeskSection.device);
+      await click(tester, find.widgetWithText(AppButton, 'Start over'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text(done), findsNothing);
+
+      await click(tester, find.widgetWithText(AppButton, 'Start over'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Panel),
+          matching: find.widgetWithText(AppButton, 'Start over'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(done), findsOneWidget);
+      // Between the card and the note under it, with the sign of what
+      // went well.
+      expect(
+        tester.getRect(find.text(done)).top,
+        greaterThan(tester.getRect(find.text('Start over')).bottom),
+      );
+      expect(
+        tester.getRect(find.text(done)).bottom,
+        lessThan(tester.getRect(find.text(en.circleNote)).top),
+      );
+      final row = find.ancestor(of: find.text(done), matching: find.byType(Row));
+      expect(
+        find.descendant(of: row.first, matching: find.byType(SymbolIcon)),
+        findsOneWidget,
+      );
+      // And it is said when it appears.
+      expect(
+        tester.getSemantics(find.text(done)),
+        isSemantics(label: done, isLiveRegion: true),
+      );
+    });
+
     // Review Focus 3, and the window of the brief's own test, which named
     // 460: the three rows, and what each opens, at the smallest window and
     // the usual one, in each language, with the system's text as it is and
@@ -1594,6 +1638,9 @@ void main() {
             await reachable(s.startOverButton);
             await reachable(s.cancel);
             holds('start over, reached');
+            await press(s.startOverButton);
+            holds('started over');
+            whole(s.startOverDone);
           });
         }
       }
