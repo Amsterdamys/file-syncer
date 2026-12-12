@@ -582,6 +582,10 @@ class AppButton extends StatelessWidget {
   }
 }
 
+/// The side of an [IconAction], which is also the least height of a heading
+/// that has one at its end.
+const double kIconActionSize = 48;
+
 /// A button that is only an icon; [label] is what it tells a screen reader
 /// and shows when pointed at. Square with a border, or [round] and quiet.
 class IconAction extends StatelessWidget {
@@ -613,8 +617,8 @@ class IconAction extends StatelessWidget {
           ? _Turning(child: SymbolIcon(symbol, size: 21, color: p.ink))
           : SymbolIcon(symbol, size: 21, color: p.ink),
       style: IconButton.styleFrom(
-        fixedSize: const Size(48, 48),
-        minimumSize: const Size(48, 48),
+        fixedSize: const Size(kIconActionSize, kIconActionSize),
+        minimumSize: const Size(kIconActionSize, kIconActionSize),
         padding: EdgeInsets.zero,
         backgroundColor: round ? p.soft : p.surface,
         shape: round

@@ -138,12 +138,6 @@ class Palette extends ThemeExtension<Palette> {
     dangerSoft: Color(0xFF432A31),
   );
 
-  static Color _mix(Color top, double share, Color under) =>
-      Color.alphaBlend(top.withValues(alpha: share), under);
-
-  /// The back of a status symbol in the colour [of] its meaning.
-  Color wash(Color of, [double share = 0.12]) => _mix(of, share, paper);
-
   /// The palette of the screen [context] is on.
   static Palette of(BuildContext context) =>
       Theme.of(context).extension<Palette>() ??

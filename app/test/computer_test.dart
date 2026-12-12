@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/computer.dart';
+import 'package:screensync/src/file_names.dart';
 import 'package:screensync/src/window_shell.dart';
 
 import 'fakes.dart';

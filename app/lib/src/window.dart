@@ -229,7 +229,6 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         : DeskHome(
                             app: app,
                             send: send,
-                            home: widget.home,
                             onSendFiles: canSend ? _sendFiles : null,
                             onSendText: canSend
                                 ? () => _sendText(context)

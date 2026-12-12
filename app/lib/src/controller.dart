@@ -28,6 +28,7 @@ class Arrival {
     this.ok = false,
     this.stopped = false,
     this.ended,
+    this.folder,
   });
 
   /// The name of the device that sends.
@@ -45,6 +46,10 @@ class Arrival {
   /// Whether it was ended by this device's own Stop, and when it ended.
   final bool stopped;
   final DateTime? ended;
+
+  /// The folder the files were saved to, kept with the arrival when it
+  /// ends: the receiving folder may be another by the time it is reopened.
+  final String? folder;
 }
 
 /// What was done with the last text that arrived, for Activity.
@@ -102,6 +107,7 @@ class _Coming {
   bool ok = false;
   bool stopped = false;
   DateTime? ended;
+  String? folder;
 
   /// Whether its popup is open.
   bool shown = true;
@@ -439,6 +445,7 @@ class AppController extends ChangeNotifier {
     ok: coming.ok,
     stopped: coming.stopped,
     ended: coming.ended,
+    folder: coming.folder,
   );
 
   /// Closes the page of the arrival (also one that [showLastArrival]
@@ -519,13 +526,14 @@ class AppController extends ChangeNotifier {
     coming
       ..over = true
       ..ended = now()
+      ..folder = _settings.folder
       ..saved = saved
       ..ok =
           saved == coming.offer.count &&
           coming.rows.values.every((r) => r.stage == FileStage.done);
     _lastArrival = _viewOf(coming);
     if (!coming.shown) {
-      // Closed while it arrived: its end is the status line's.
+      // Closed while it arrived: its end is Activity's.
       _dropArrival();
     } else if (coming.ok) {
       _closingArrival?.cancel();

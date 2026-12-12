@@ -422,7 +422,7 @@ void main() {
       expect(z.thisComputer, 'Ovaj računar');
       expect(z.showInFinder, 'Prikaži u Exploreru');
       expect(z.justNotify, 'Ne radi ništa');
-      expect(z.quitApp, 'Zatvori File Syncer');
+      expect(z.quitApp, 'Izađi iz aplikacije File Syncer');
     });
 
     test('the receiving folder and what closing the window does', () {

@@ -59,6 +59,7 @@ reaches strangers with the next release: `docs/releasing.md`.
   each version, in a few lines, for that file), `release_key_check.sh` (refuses
   another key than the published one), `make_token.sh` (create the token
   once),
+  `make_icons.sh` (every icon file from the approved drawings),
   `make_ico.py` (the Windows icon file), `make_ios_icon.sh` (the iPhone
   and iPad icon), `ios_drive/` (taps and types in the iOS simulator, to
   check the Swift part by running the app).
@@ -88,8 +89,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-10: protocol 22 tests, receiver 129,
-app 1402. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-12: protocol 100 tests, receiver 163,
+app 1948. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

@@ -1,0 +1,45 @@
+// What is said about a file's or a folder's name, with no part of the app
+// behind it, so that any screen or the shell may use it.
+
+/// What kind of file a name says it is.
+enum FileKind { image, video, other }
+
+const _images = {
+  'jpg',
+  'jpeg',
+  'png',
+  'heic',
+  'heif',
+  'gif',
+  'webp',
+  'bmp',
+  'tif',
+  'tiff',
+};
+const _videos = {'mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp'};
+
+/// The kind of the file named [name], by its ending, whatever its case.
+FileKind fileKind(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot < 0) return FileKind.other;
+  final ending = name.substring(dot + 1).toLowerCase();
+  if (_images.contains(ending)) return FileKind.image;
+  if (_videos.contains(ending)) return FileKind.video;
+  return FileKind.other;
+}
+
+/// [folder] as the window shows it. Inside the user's own folder [home] it
+/// is shortened: on a Mac to `~/…`, on Windows to what follows the home
+/// folder, as Explorer's own words for it go ("Downloads").
+String shortFolder(String folder, String home, {required bool windows}) {
+  if (!windows) {
+    return folder == home || folder.startsWith('$home/')
+        ? '~${folder.substring(home.length)}'
+        : folder;
+  }
+  // Windows does not tell capitals from small letters in a path.
+  final start = '$home\\'.toLowerCase();
+  return folder.toLowerCase().startsWith(start)
+      ? folder.substring(start.length)
+      : folder;
+}

@@ -5,7 +5,7 @@ import 'package:file_selector_windows/file_selector_windows.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'computer.dart';
+import 'file_names.dart';
 import 'in_app.dart';
 import 'l10n.dart';
 import 'login_item.dart';

@@ -503,6 +503,20 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
   }
 
+  testWidgets('the Activity heading is marked as a heading for screen '
+      'readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    screen(tester, const Size(900, 700));
+    await tester.pumpWidget(
+      host(ActivityPane(app: app, send: send, wide: true), phone: false),
+    );
+    expect(
+      tester.getSemantics(find.text('Activity')),
+      matchesSemantics(label: 'Activity', isHeader: true),
+    );
+    handle.dispose();
+  });
+
   final long = 'A very long device name of thirty chars';
 
   for (final (name, size, phone) in [

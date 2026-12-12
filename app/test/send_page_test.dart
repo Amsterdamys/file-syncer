@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/file_names.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -1041,6 +1042,27 @@ void main() {
         ),
       ], phase: SendPhase.over),
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Sending stopped'), findsOneWidget);
+    expect(find.text('Completed files stay on each device.'), findsOneWidget);
+  });
+
+  testWidgets('a send stopped by this device\'s new key is said as stopped: '
+      'Sending stopped, and completed files stay', (tester) async {
+    DeviceView newKey(String name) => device(
+      name,
+      DeviceStage.failed,
+      result: result(SendEnd.keyChanged, target: name),
+      line: (s) => s.briefStopped,
+    );
+    // Nothing went anywhere: stopped, not "Transfer incomplete".
+    expect(
+      sendHeading(going([newKey('iPad')], phase: SendPhase.over), en),
+      'Sending stopped',
+    );
+
+    await pump(tester);
+    send.show(going([sent('Pixel 8'), newKey('iPad')], phase: SendPhase.over));
     await tester.pumpAndSettle();
     expect(find.text('Sending stopped'), findsOneWidget);
     expect(find.text('Completed files stay on each device.'), findsOneWidget);

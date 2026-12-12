@@ -109,10 +109,9 @@ void main() {
     expect(send.height, greaterThanOrEqualTo(48));
   });
 
-  testWidgets('on a computer a panel is a box at most 458 wide', (
-    tester,
-  ) async {
-    phoneSize(tester, const Size(460, 760));
+  testWidgets('on a computer a panel is a box 458 wide, centred, in a window '
+      'wider than that', (tester) async {
+    phoneSize(tester, const Size(700, 760));
     final results = <Object?>[];
     await tester.pumpWidget(
       host(phone: false, panel: sample, results: results),
@@ -121,8 +120,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final box = tester.getRect(find.byType(Panel));
-    expect(box.width, lessThanOrEqualTo(458));
-    expect(box.center.dx, closeTo(230, 1));
+    expect(box.width, 458);
+    expect(box.center.dx, closeTo(350, 1));
     expect(box.top, greaterThan(100));
     expect(box.bottom, lessThan(660));
     // One line under the heading: the description wins over the kicker.

@@ -89,16 +89,12 @@ class DeskHome extends StatelessWidget {
     super.key,
     required this.app,
     required this.send,
-    required this.home,
     required this.onSendFiles,
     required this.onSendText,
   });
 
   final AppController app;
   final SendController send;
-
-  /// The user's home folder, for the Activity column.
-  final String home;
 
   /// Null turns the action off.
   final VoidCallback? onSendFiles;
@@ -121,7 +117,7 @@ class DeskHome extends StatelessWidget {
         Flexible(
           child: RecipientList(send: send, s: s, desktop: true),
         ),
-        SizedBox(height: compact ? 9 : 12),
+        SizedBox(height: deskActionsGap(compact)),
         SendActions(
           s: s,
           desktop: true,
@@ -135,96 +131,195 @@ class DeskHome extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _widest),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            if (compact) {
-              // Fills the window's height, 385 at least. The devices
-              // take what the status leaves and scroll inside their card;
-              // the status stands at the foot.
-              final side = (width * 0.04).clamp(14.0, 22.0);
-              // About what the heading, two rows, the footer of their
-              // card and the actions need at this text size, and what a
-              // short status needs: when the window has less, the page
-              // scrolls, as it does under 385.
-              final scale = MediaQuery.textScalerOf(context)
-                  .scale(1)
-                  .clamp(1.0, 3.0);
-              // Large text can take a second line in the heading and in the
-              // words of an action.
-              final sendNeeds =
-                  (scale > 1.2 ? 160 : 124) * scale +
-                  19 +
-                  math.max(48.0, 50 * scale);
-              final height = math.max(
-                math.max(box.maxHeight, 385.0),
-                28 + 15 + sendNeeds + 90 * scale,
-              );
-              return SingleChildScrollView(
-                child: SizedBox(
-                  height: height,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(side, 16, side, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 128),
-                              child: sending,
+        // The devices' room is measured from the list, so a change of it
+        // lays the page out again.
+        child: ListenableBuilder(
+          listenable: send,
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, box) {
+              if (compact) {
+                // Fills the window's height, 385 at least. The devices
+                // take what the status leaves and scroll inside their card;
+                // the status stands at the foot.
+                final side = (width * 0.04).clamp(14.0, 22.0);
+                // What the devices and the actions need, and what a short
+                // status needs: when the window has less, the page scrolls,
+                // as it does under 385.
+                final scale = MediaQuery.textScalerOf(context)
+                    .scale(1)
+                    .clamp(1.0, 3.0);
+                // The heading, two whole rows and the footer of the devices'
+                // card, as measured at this text size, then the actions.
+                final rowWidth = width - 2 * side;
+                final sendNeeds =
+                    desktopListMinimum(context, s, send.recipients, rowWidth) +
+                    deskActionsGap(true) +
+                    desktopActionsHeight(context, s, rowWidth);
+                final height = math.max(
+                  math.max(box.maxHeight, 385.0),
+                  28 + 15 + sendNeeds + 90 * scale,
+                );
+                return _CompactPage(
+                  child: SizedBox(
+                    height: height,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(side, 16, side, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 128,
+                                ),
+                                child: sending,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 15),
-                        ConstrainedBox(
-                          // A long status scrolls in its own room, so that the
-                          // heading, two rows and the actions keep theirs.
-                          constraints: BoxConstraints(
-                            maxHeight: math.max(
-                              0,
-                              height - 28 - 15 - sendNeeds,
+                          const SizedBox(height: 15),
+                          ConstrainedBox(
+                            // A long status scrolls in its own room, so that the
+                            // heading, two rows and the actions keep theirs.
+                            constraints: BoxConstraints(
+                              maxHeight: math.max(
+                                0,
+                                height - 28 - 15 - sendNeeds,
+                              ),
                             ),
+                            child: SingleChildScrollView(child: activity()),
                           ),
-                          child: SingleChildScrollView(child: activity()),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
+                );
+              }
+              final side = (width * 0.04).clamp(16.0, 42.0);
+              return Padding(
+                padding: EdgeInsets.fromLTRB(side, 24, side, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 116,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 30),
+                        child: sending,
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 28),
+                      color: p.line,
+                    ),
+                    Expanded(
+                      flex: 100,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 30),
+                        child: activity(),
+                      ),
+                    ),
+                  ],
                 ),
               );
-            }
-            final side = (width * 0.04).clamp(16.0, 42.0);
-            return Padding(
-              padding: EdgeInsets.fromLTRB(side, 24, side, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 116,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 30),
-                      child: sending,
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                    color: p.line,
-                  ),
-                  Expanded(
-                    flex: 100,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.only(bottom: 30),
-                      child: activity(),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The compact home's page: it scrolls when the window is short. When
+/// something inside a list on it is brought into view (a device taking the
+/// keyboard's focus), Flutter asks the page to show that thing too, from
+/// where it stood before the list scrolled, and the page overshoots: the
+/// list ends up above the window. This page shows the list itself, as far
+/// as it has to, and no further.
+class _CompactPage extends StatefulWidget {
+  const _CompactPage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CompactPage> createState() => _CompactPageState();
+}
+
+class _CompactPageState extends State<_CompactPage> {
+  final _controller = _PageController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SingleChildScrollView(controller: _controller, child: widget.child);
+}
+
+class _PageController extends ScrollController {
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _PageScrollPosition(
+    physics: physics,
+    context: context,
+    initialPixels: initialScrollOffset,
+    keepScrollOffset: keepScrollOffset,
+    oldPosition: oldPosition,
+    debugLabel: debugLabel,
+  );
+}
+
+class _PageScrollPosition extends ScrollPositionWithSingleContext {
+  _PageScrollPosition({
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+  });
+
+  @override
+  Future<void> ensureVisible(
+    RenderObject object, {
+    double alignment = 0.0,
+    Duration duration = Duration.zero,
+    Curve curve = Curves.ease,
+    ScrollPositionAlignmentPolicy alignmentPolicy =
+        ScrollPositionAlignmentPolicy.explicit,
+    RenderObject? targetRenderObject,
+  }) async {
+    if (targetRenderObject == null || targetRenderObject == object) {
+      return super.ensureVisible(
+        object,
+        alignment: alignment,
+        duration: duration,
+        curve: curve,
+        alignmentPolicy: alignmentPolicy,
+      );
+    }
+    // Something in a list was asked for: show the list (`object`), going
+    // down only if its end is below the window, then up only if its top is
+    // above it, so the top stays in view.
+    await super.ensureVisible(
+      object,
+      duration: duration,
+      curve: curve,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await super.ensureVisible(
+      object,
+      duration: duration,
+      curve: curve,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     );
   }
 }

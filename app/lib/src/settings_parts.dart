@@ -476,19 +476,16 @@ class DeskRow extends StatelessWidget {
 
 /// A row of a [DeskGroup] that shows a thing under its small name, with the
 /// button that changes it at the end (`.dp-info-row`): at least 73 high.
-/// A [note] stands under the [value].
 class DeskInfoRow extends StatelessWidget {
   const DeskInfoRow({
     super.key,
     this.label,
     required this.value,
-    this.note,
     required this.action,
   });
 
   final String? label;
   final String value;
-  final Widget? note;
   final Widget action;
 
   @override
@@ -529,7 +526,6 @@ class DeskInfoRow extends StatelessWidget {
                         color: p.ink,
                       ),
                     ),
-                    ?note,
                   ],
                 ),
               ),

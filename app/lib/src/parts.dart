@@ -27,9 +27,6 @@ double pageGutter(BuildContext context) {
   return width >= 580 ? 30 : (width <= 345 ? 15 : 22);
 }
 
-/// How things stand, with a sign for the kind of news: at the bottom of
-/// the phone's screen under a small heading ([label]), and as the foot of a
-/// computer's window, where a [warning] can stand under it.
 /// How far a transfer is, as a thin bar: [fraction] of it, from 0 to 1, is
 /// filled.
 class TransferBar extends StatelessWidget {

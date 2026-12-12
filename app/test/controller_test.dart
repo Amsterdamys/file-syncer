@@ -574,7 +574,6 @@ void main() {
       expect(inFolder(), ['a.bin']);
       expect(c.canCancelReceiving, isFalse);
       expect(c.receivingProgress, isNull);
-      expect(c.canCancelReceiving, isFalse);
       expect(await phone.state(id), 'declined');
       await eventually(() => shell.notifications.isNotEmpty);
       expect(shell.notifications.single.names, ['a.bin']);
@@ -1063,6 +1062,32 @@ void main() {
       },
     );
 
+    test('an arrival cut off by a new key keeps the folder it was saved to, '
+        'also once the receiving folder is another', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await half(phone, 'b.bin', id, 2000, List.filled(500, 2), file: 1);
+      await eventually(() => c.arrival?.files[1].through == 500);
+      await c.startOver();
+      expect(c.arrival!.over, isTrue);
+      expect(c.arrival!.folder, folder.path);
+      c.closeArrival();
+      final other = Directory('${tmp.path}/other place');
+      shell.nextFolder = other.path;
+      await c.chooseFolder();
+      expect(c.settings.folder, other.path);
+      expect(c.lastArrival!.folder, folder.path);
+      c.showLastArrival();
+      expect(c.arrival!.folder, folder.path);
+    });
+
     test(
       'the last arrival stays after its page closed and opens again',
       () async {
@@ -1115,6 +1140,22 @@ void main() {
         expect(c.arrival, isNull);
       },
     );
+
+    test('the last arrival keeps the folder it was saved to', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 1, files: {'a.bin': 1}))['id'] as String;
+      await phone.put('a.bin', [1], id, file: 0);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      c.closeArrival();
+      final other = Directory('${tmp.path}/other place');
+      shell.nextFolder = other.path;
+      await c.chooseFolder();
+      expect(c.settings.folder, other.path);
+      c.showLastArrival();
+      expect(c.arrival!.folder, folder.path);
+      expect(c.lastArrival!.folder, folder.path);
+    });
 
     test(
       'the last arrival cannot be opened while a hidden one comes in',

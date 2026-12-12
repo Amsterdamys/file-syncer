@@ -522,6 +522,11 @@ void main() {
     await pump(tester);
     updater.show(view(UpdateStage.offered));
     await tester.pumpAndSettle();
+    // Just after the offer opened it does nothing, as the arrow does not.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(updater.calls, isEmpty);
+    await tester.pump(kPopupSettle);
     await tester.binding.handlePopRoute();
     await tester.pump();
     expect(updater.calls, ['dismiss']);

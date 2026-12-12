@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'computer.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'file_names.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'phone_shell.dart';
@@ -289,33 +289,6 @@ class SectionHead extends StatelessWidget {
       ),
     );
   }
-}
-
-/// What kind of file a name says it is.
-enum FileKind { image, video, other }
-
-const _images = {
-  'jpg',
-  'jpeg',
-  'png',
-  'heic',
-  'heif',
-  'gif',
-  'webp',
-  'bmp',
-  'tif',
-  'tiff',
-};
-const _videos = {'mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp'};
-
-/// The kind of the file named [name], by its ending, whatever its case.
-FileKind fileKind(String name) {
-  final dot = name.lastIndexOf('.');
-  if (dot < 0) return FileKind.other;
-  final ending = name.substring(dot + 1).toLowerCase();
-  if (_images.contains(ending)) return FileKind.image;
-  if (_videos.contains(ending)) return FileKind.video;
-  return FileKind.other;
 }
 
 /// The small square before a file's name: green with a picture for an

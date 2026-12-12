@@ -2108,6 +2108,84 @@ void main() {
     });
   }
 
+  // Send file and Send text show their words whole, as the design lets
+  // them wrap with no line limit; the cards grow to hold them.
+  for (final windows in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final size in [smallest, usual]) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('Send file and Send text are whole in "$code" on '
+              '${windows ? 'Windows' : 'a Mac'} at ${size.width.round()} x '
+              '${size.height.round()}, text x$scale', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            final pcApp = FakeApp(windows: windows);
+            pcApp.current = pcApp.current.copyWith(language: code);
+            final pcSend = FakeSend(pcApp);
+            pcSend.rows = const [
+              DeviceChoice(phone, found: true, chosen: true),
+            ];
+            final s = pcApp.strings;
+            sized(tester, size);
+            await tester.pumpWidget(
+              LocalizedApp(
+                app: pcApp,
+                phone: false,
+                home: DesktopWindow(
+                  app: pcApp,
+                  send: pcSend,
+                  joiner: FakeJoiner(pcApp),
+                  home: windows ? r'C:\Users\me' : '/Users/me',
+                  windows: windows,
+                  updater: FakeUpdater(),
+                ),
+              ),
+            );
+            expect(tester.takeException(), isNull, reason: 'overflow');
+            for (final label in [s.sendFiles, s.sendTextButton]) {
+              final words = find.descendant(
+                of: find.byType(SendActions),
+                matching: find.text(label),
+              );
+              expect(words, findsOneWidget, reason: label);
+              // Guards against a line limit coming back; the real check
+              // that the room is enough is the sweep below.
+              final shown = tester.renderObject<RenderParagraph>(words);
+              expect(
+                shown.didExceedMaxLines,
+                isFalse,
+                reason: '$label has no line limit that cuts it',
+              );
+              final shownBoxes = shown.getBoxesForSelection(
+                TextSelection(baseOffset: 0, extentOffset: label.length),
+              );
+              expect(
+                shownBoxes,
+                isNotEmpty,
+                reason: '$label has boxes for all its letters',
+              );
+              await fit.reachable(tester, words, size, label);
+            }
+            for (final key in ['action-file', 'action-text']) {
+              await fit.reachable(tester, find.byKey(ValueKey(key)), size, key);
+            }
+            await fit.reachable(tester, find.text(s.settings), size, 'Settings');
+            await fit.reachable(
+              tester,
+              find.text('Pixel 8'),
+              size,
+              'the device',
+            );
+            fit.notCutToNothing(tester, find.text('Pixel 8'), 'the device');
+            expect(tester.takeException(), isNull, reason: 'after reaching');
+          });
+        }
+      }
+    }
+  }
+
   for (final code in ['en', 'ru', 'sr']) {
     testWidgets('in "$code" with the system\'s text twice as large, nothing '
         'overflows at 420 x 540 on home or in any section', (tester) async {
@@ -2404,7 +2482,18 @@ void main() {
           of: find.byKey(const ValueKey('recipients-rows')),
           matching: find.byType(Scrollable),
         );
+        // The page scrolls when the cards are tall, and bringing a row
+        // into view may carry the page along: the page goes back to its
+        // top before each row is looked for.
+        final page = find
+            .descendant(
+              of: find.byType(DeskHome),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         for (final device in names) {
+          tester.state<ScrollableState>(page).position.jumpTo(0);
+          await tester.pump();
           // The list builds its rows as they come into view.
           await tester.scrollUntilVisible(
             find.text(device),
@@ -2477,10 +2566,415 @@ void main() {
     }
   }
 
+  // The room the compact home reserves for Send file and Send text is the
+  // height they are drawn at, at every width from 420 to 679.
+  final widths = [for (var w = 420; w < 680; w += 3) w, 455, 471, 679]..sort();
+  for (final windows in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('the send buttons\' room is as high as they are drawn in '
+            '"$code" at text ×$scale on ${windows ? 'Windows' : 'a Mac'}, at '
+            'every width from 420 to 679', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final pcApp = FakeApp(windows: windows);
+          pcApp.current = pcApp.current.copyWith(language: code);
+          final pcSend = FakeSend(pcApp);
+          pcSend.rows = const [DeviceChoice(phone, found: true, chosen: true)];
+          final s = pcApp.strings;
+          sized(tester, smallest);
+          await tester.pumpWidget(
+            LocalizedApp(
+              app: pcApp,
+              phone: false,
+              home: DesktopWindow(
+                app: pcApp,
+                send: pcSend,
+                joiner: FakeJoiner(pcApp),
+                home: '/Users/me',
+                windows: windows,
+                updater: FakeUpdater(),
+              ),
+            ),
+          );
+          final short = <String>[];
+          for (final w in widths) {
+            tester.view.physicalSize = Size(w.toDouble(), 540);
+            await tester.pump();
+            final side = (w * 0.04).clamp(14.0, 22.0);
+            final reserved = desktopActionsHeight(
+              tester.element(find.byType(DeskHome)),
+              s,
+              w - 2 * side,
+            );
+            final drawn = tester.getSize(find.byType(SendActions)).height;
+            if (drawn > reserved + 0.01) {
+              short.add('$w: reserved $reserved, drawn $drawn');
+            }
+          }
+          expect(short, isEmpty);
+        });
+      }
+    }
+  }
+
+  // Eight devices, two ticked, the last not found, and a window that holds
+  // the page; with [full] also a full Activity column (a problem, the hint
+  // and a waiting card). The devices are [named], by default with names of
+  // 30 characters; those numbered in [outdated] still run version 1.
+  Future<({FakeSend send, List<String> names, Strings s})> pumpEight(
+    WidgetTester tester,
+    String code,
+    double scale, {
+    required bool full,
+    Set<int> outdated = const {},
+    List<String>? named,
+  }) async {
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final pcApp = FakeApp();
+    pcApp.current = pcApp.current.copyWith(language: code, name: 'W' * 30);
+    final pcSend = FakeSend(pcApp);
+    final s = pcApp.strings;
+    final names = named ?? [for (var i = 0; i < 8; i++) '${'W' * 28} $i'];
+    pcSend.rows = [
+      for (final (i, name) in names.indexed)
+        DeviceChoice(
+          SavedDevice(id: 'd$i', name: name),
+          found: i < 7,
+          chosen: i < 2,
+          outdated: outdated.contains(i),
+        ),
+    ];
+    if (full) {
+      pcSend.waits = Waiting(
+        targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+        count: 12,
+        left: const Duration(minutes: 10),
+        since: DateTime(2026, 12, 3, 10),
+        vpn: true,
+        have: ['D' * 30],
+      );
+      pcSend.set(
+        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+        lastSentOk: false,
+      );
+      pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+    }
+    sized(tester, smallest);
+    await tester.pumpWidget(
+      LocalizedApp(
+        app: pcApp,
+        phone: false,
+        home: DesktopWindow(
+          app: pcApp,
+          send: pcSend,
+          joiner: FakeJoiner(pcApp),
+          home: '/Users/me',
+          updater: FakeUpdater(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (send: pcSend, names: names, s: s);
+  }
+
+  // Moving through the devices with the keyboard keeps the chosen one in
+  // sight: whole inside the list, inside the window, and clickable, with
+  // the page where it was (it scrolls only as far as the list needs).
+  for (final full in [false, true]) {
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('Tab through eight devices in "$code" at text ×$scale '
+            '${full ? 'with a full Activity column ' : ''}at 420 × 540 keeps '
+            'the focused row whole in the list and in the window', (
+          tester,
+        ) async {
+          final eight = await pumpEight(tester, code, scale, full: full);
+          final rows = find.descendant(
+            of: find.byKey(const ValueKey('recipients-rows')),
+            matching: find.byType(Scrollable),
+          );
+          Finder rowOf(String name) => find.ancestor(
+            of: find.text(name),
+            matching: find.byType(RecipientRow),
+          );
+          // The focused row, by its name, or null.
+          String? focused() => FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<RecipientRow>()
+              ?.choice
+              .device
+              .name;
+
+          Future<void> tabTo(String name, {bool back = false}) async {
+            for (var i = 0; i < 40 && focused() != name; i++) {
+              if (back) {
+                await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+                await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+                await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+              } else {
+                await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+              }
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: 'Tab $i');
+            }
+            expect(focused(), name, reason: 'Tab reaches ${name.length}');
+            final row = tester.getRect(rowOf(name));
+            final list = tester.getRect(rows);
+            if (row.height <= list.height + 0.5) {
+              expect(row.top, greaterThanOrEqualTo(list.top - 0.5));
+              expect(row.bottom, lessThanOrEqualTo(list.bottom + 0.5));
+            } else {
+              // A row taller than the list (the last one has its note)
+              // fills the list.
+              expect(row.top, lessThanOrEqualTo(list.top + 0.5));
+              expect(row.bottom, greaterThanOrEqualTo(list.bottom - 0.5));
+            }
+            final shownRow = row.intersect(list);
+            expect(shownRow.top, greaterThanOrEqualTo(44 - 0.5));
+            expect(shownRow.bottom, lessThanOrEqualTo(smallest.height + 0.5));
+            expect(
+              tester.getRect(rows).top,
+              greaterThanOrEqualTo(44 - 0.5),
+              reason: 'the list is in the window',
+            );
+            expect(find.text(name).hitTestable(), findsOneWidget);
+          }
+
+          await tabTo(eight.names[0]);
+          await tabTo(eight.names[2]);
+          await tabTo(eight.names[7]);
+          await tabTo(eight.names[5], back: true);
+          await tabTo(eight.names[1], back: true);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  // A device row brought into view by Flutter's own scrolling (what the
+  // focus traversal and a screen reader use) does not carry the page away.
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('showing the third of eight devices in "$code" at text '
+          '×$scale at 420 × 540 leaves it whole in the list and the window', (
+        tester,
+      ) async {
+        final eight = await pumpEight(tester, code, scale, full: true);
+        final rows = find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        );
+        final third = find.text(eight.names[2]);
+        await tester.ensureVisible(third);
+        await tester.pumpAndSettle();
+        final shown = tester.getRect(third);
+        final list = tester.getRect(rows);
+        expect(shown.top, greaterThanOrEqualTo(list.top - 0.5));
+        expect(shown.bottom, lessThanOrEqualTo(list.bottom + 0.5));
+        expect(list.top, greaterThanOrEqualTo(44 - 0.5));
+        expect(third.hitTestable(), findsOneWidget);
+        await tester.tap(third);
+        expect(eight.send.calls, contains('toggle d2'));
+      });
+    }
+  }
+
+  // A device that still runs version 1 says "update File Syncer there"
+  // under its name, in place of its state: the room the compact home keeps
+  // for the devices counts that line. With sample names two such rows stand
+  // whole in the list. With 30-character names each is taller than half of
+  // the 320 the rows may take (the design's own cap), and the first stands
+  // whole.
+  for (final long in [false, true]) {
+    testWidgets('two devices that still run version 1, first of eight, with '
+        '${long ? '30-character' : 'sample'} names, in "ru" at text ×2 with a '
+        'full Activity column at 420 × 540: the room kept for each is what '
+        'it is drawn at, and ${long ? 'the first stands' : 'both stand'} '
+        'whole in the list', (tester) async {
+      final eight = await pumpEight(
+        tester,
+        'ru',
+        2.0,
+        full: true,
+        outdated: {0, 1},
+        named: long
+            ? null
+            : ['iPad', 'Pixel 8', for (var i = 2; i < 8; i++) 'Device $i'],
+      );
+      expect(tester.takeException(), isNull);
+      final page = find
+          .descendant(
+            of: find.byType(DeskHome),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      tester.state<ScrollableState>(page).position.jumpTo(0);
+      await tester.pump();
+      final list = tester.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final side = (smallest.width * 0.04).clamp(14.0, 22.0);
+      for (final (i, name) in eight.names.take(2).indexed) {
+        final row = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(RecipientRow),
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(eight.s.outdatedHint)),
+          findsOneWidget,
+          reason: name,
+        );
+        final box = tester.getRect(row);
+        // What is kept for the row is what it is drawn at, with the line
+        // under it.
+        final kept = desktopRowHeight(
+          tester.element(find.byType(DeskHome)),
+          eight.s,
+          eight.send.recipients[i],
+          false,
+          smallest.width - 2 * side,
+        );
+        expect(kept, closeTo(box.height + 1, 0.5), reason: name);
+        if (long && i > 0) continue;
+        expect(
+          box.top,
+          greaterThanOrEqualTo(list.top - 0.5),
+          reason: '$name starts inside the list',
+        );
+        expect(
+          box.bottom,
+          lessThanOrEqualTo(list.bottom + 0.5),
+          reason: '$name ends inside the list',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // The same page with eight devices and a full Activity column: nothing
+  // overflows at any of those widths, and two device rows stand whole in
+  // the list, which can be ticked after the page is scrolled to it.
+  for (final code in ['en', 'ru', 'sr']) {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('eight devices and a full Activity column in "$code" at '
+          'text ×$scale: no overflow from 420 to 679 wide, and at 420 × 540 '
+          'two rows stand whole in the list and can be ticked', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final pcApp = FakeApp();
+        pcApp.current = pcApp.current.copyWith(language: code, name: 'W' * 30);
+        final pcSend = FakeSend(pcApp);
+        final s = pcApp.strings;
+        final names = [for (var i = 0; i < 8; i++) '${'W' * 28} $i'];
+        pcSend.rows = [
+          for (final (i, name) in names.indexed)
+            DeviceChoice(
+              SavedDevice(id: 'd$i', name: name),
+              found: i < 7,
+              chosen: i < 2,
+            ),
+        ];
+        pcSend.waits = Waiting(
+          targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+          count: 12,
+          left: const Duration(minutes: 10),
+          since: DateTime(2026, 12, 3, 10),
+          vpn: true,
+          have: ['D' * 30],
+        );
+        pcSend.set(
+          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
+          lastSentOk: false,
+        );
+        pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
+        sized(tester, smallest);
+        await tester.pumpWidget(
+          LocalizedApp(
+            app: pcApp,
+            phone: false,
+            home: DesktopWindow(
+              app: pcApp,
+              send: pcSend,
+              joiner: FakeJoiner(pcApp),
+              home: '/Users/me',
+              updater: FakeUpdater(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final overflowed = <String>[];
+        for (final w in widths) {
+          tester.view.physicalSize = Size(w.toDouble(), 540);
+          await tester.pump();
+          final e = tester.takeException();
+          if (e != null) {
+            overflowed.add('$w: ${e.toString().split('\n').first}');
+          }
+        }
+        expect(overflowed, isEmpty);
+
+        // At 420 × 540.
+        tester.view.physicalSize = smallest;
+        await tester.pumpAndSettle();
+        final page = find
+            .descendant(
+              of: find.byType(DeskHome),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        tester.state<ScrollableState>(page).position.jumpTo(0);
+        await tester.pump();
+        final rows = find.descendant(
+          of: find.byKey(const ValueKey('recipients-rows')),
+          matching: find.byType(Scrollable),
+        );
+        final viewport = tester.getRect(rows);
+        for (final name in names.take(2)) {
+          final row = find.ancestor(
+            of: find.text(name),
+            matching: find.byType(RecipientRow),
+          );
+          expect(row, findsOneWidget, reason: name);
+          final box = tester.getRect(row);
+          expect(
+            box.top,
+            greaterThanOrEqualTo(viewport.top - 0.5),
+            reason: '$name starts inside the list',
+          );
+          expect(
+            box.bottom,
+            lessThanOrEqualTo(viewport.bottom + 0.5),
+            reason: '$name ends inside the list',
+          );
+        }
+        // Ticked after the list is scrolled to the row.
+        final third = find.text(names[2]);
+        bool inList() =>
+            third.evaluate().isNotEmpty &&
+            tester.getRect(third).bottom <= tester.getRect(rows).bottom &&
+            tester.getRect(third).top >= tester.getRect(rows).top;
+        for (var i = 0; i < 20 && !inList(); i++) {
+          await tester.drag(rows, const Offset(0, -40));
+          await tester.pump();
+        }
+        expect(inList(), isTrue, reason: 'the list scrolls to the third row');
+        expect(third.hitTestable(), findsOneWidget);
+        await tester.tap(third);
+        await tester.pump();
+        expect(pcSend.calls, contains('toggle d2'));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   // Review Focus 3 on Windows: home with eight devices at the smallest
   // window, with the system's text twice as large. Its sections are in the
-  // matrix above. Send file and Send text may end in "…" there, as on a
-  // Mac: their words have two lines.
+  // matrix above. Send file and Send text show their words whole there, as
+  // on a Mac.
   for (final code in ['en', 'ru', 'sr']) {
     testWidgets('on Windows home with eight devices holds at 420 × 540 in '
         '"$code" at text ×2: Settings, Select all, Send file and Send text '

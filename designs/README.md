@@ -41,3 +41,16 @@ python3 designs/package_handoff.py --check
 ```
 
 The platform exporters write their PNGs, atlases, guides and `screens.json` files. The handoff builder checks those inventories against the image directories and combines them with [feature IDs](review/features.json) to build the board catalog and browser checklist. To repack already rendered files, run just the final two Python commands.
+
+## What was built, and where it differs
+
+The app follows this handoff since 2026-12-12 (branch `transfer-design`, to go out in 2.0). Where the app differs on purpose, `docs/decisions.md`, "Approved transfer design, as built", says where and why. The main differences:
+
+- Pages and panels: every step of a transfer is a page on a phone and fills the window on a computer.
+- The phone's update row carries the installed version as its label, with "Check for updates" as its value.
+- Times and sizes use the app's own words ("about 2 min left").
+- The wait hint names the device ("Open File Syncer on iPad.").
+- The Mac's question and text stay native panels, and the question lists files and folder.
+- The six-digit code screens are not redrawn; encryption replaces the code.
+
+No device has seen the built result yet: `docs/open-items.md`, "The transfer design: built, nothing seen on a device".
