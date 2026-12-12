@@ -90,14 +90,17 @@ class RecipientList extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              s.sendTo,
-              style: TextStyle(
-                fontSize: (size.width * 0.075).clamp(28, 35),
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.6,
-                height: 1.1,
-                color: p.ink,
+            Semantics(
+              header: true,
+              child: Text(
+                s.sendTo,
+                style: TextStyle(
+                  fontSize: (size.width * 0.075).clamp(28, 35),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  height: 1.1,
+                  color: p.ink,
+                ),
               ),
             ),
             const SizedBox(height: 4),
@@ -339,7 +342,12 @@ class RecipientList extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(s.sendTo, style: _headingStyle(p))),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(s.sendTo, style: _headingStyle(p)),
+              ),
+            ),
             IconAction(
               symbol: Symbol.refresh,
               label: s.searchForDevices,
@@ -1002,7 +1010,7 @@ class _ActionCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(children: [icon, const Spacer(), arrow]),
-                          SizedBox(height: math.max(6, 0)),
+                          const SizedBox(height: 6),
                           text,
                         ],
                       ),

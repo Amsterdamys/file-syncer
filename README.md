@@ -360,7 +360,9 @@ People who want to send to each other use the same code.
   **Stop sending** stops the send. On a computer the page fills the
   window. Escape closes the review.
 - **Send text.** A page with a field, ready for typing as soon as it
-  opens; **Cancel** (or Escape) keeps what you typed.
+  opens; **Cancel** (or Escape) closes it and drops what you typed. A text
+  that was sent but did not arrive is kept: **Send text** opens with it
+  again.
 - **Receiving.** Files are saved under their own names; a file that is
   already there is never replaced, the new one becomes `name (2).ext`.
   When the first file starts to arrive, a page opens on the receiving
@@ -440,7 +442,7 @@ People who want to send to each other use the same code.
   **Send file**, **Send text** and **Activity** (beside them in a wide
   window, under them in a narrow one). **Settings** (the button in the
   bar, or ⌘, ) has its own page with three sections. **This Mac**: its
-  name. **Receiving**: the folder for received files, **Save
+  name and your code. **Receiving**: the folder for received files, **Save
   automatically** or **Ask me first**, and what happens after files are
   saved: **Just notify me** or **Show in Finder**. **General**: **Start
   at login**, the language, the app's version with **Check for updates**,
@@ -553,49 +555,51 @@ receives.
   iPad is called "iPhone" or "iPad": change the name there.
 - **No notifications**: off the screen the app does not run.
 
-## What the status line means
+## What Activity says
 
-The lines below are what **Activity** on home says (the card, and the
-line above it for a problem); a phone shows them at the foot of home, a
-computer in its Activity column. Where a line says "popup", it is a page
-since version 2.0.
+**Activity** is a card with a sign, a title, and under it who and how. A
+phone shows it at the foot of home, a computer in its Activity column
+(beside the devices in a wide window, under them in a narrow one). A
+problem of this device stands above the card, in red, and never hides a
+transfer. Where a card opens "a page", a tap on its top opens the page of
+that send or arrival.
 
-`X` stands for the name of the device you send to. The lines are given here
-in English. The sign beside the line says what kind of news it is: a check
-when all is well, a clock while something is on its way, a triangle when
-something needs attention.
+`X` and `Y` stand for the names of the devices. The lines are given here
+in English. The sign says what kind of news it is: a clock while something
+waits, an arrow while files travel, a check when all is well, a triangle
+when something needs attention.
+
+| The card says | What it means, and what to do |
+|---|---|
+| `Sending files` or `Sending text`, under it `To X`, with a bar for files | Files are on their way to X, and the bar shows how far. If you sent to several devices, `Delivered — Y` is added for the ones that have it. **Stop sending** stops this send. A tap opens the page that shows each file. |
+| `Waiting for approval`, under it `To X` | X is set to "Ask me first" and is showing its question. |
+| `Receiving files`, under it `From X`, with a bar | Files are coming in. **Stop receiving** stops it, on this device. A tap opens the page that shows each file. |
+| `Waiting for a device`, under it `X · about 9 min left` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile; `2 sends waiting` says how many wait. **Stop all waiting sends** gives up everything that waits. A line in red under the card is something else that did not go in the meantime. |
+| `Waiting for a busy device` | The same, but every device waited for is receiving from another device, or is asking its user about one. The send goes when it is free. |
+| `A VPN is on and may be hiding them. Turn off the VPN or exclude File Syncer in its settings.` (a note under a waiting card) | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
+| `Files sent` or `Text sent`, under it `To X` | All went through. On a wide computer window the files are listed under the card. |
+| `Wait expired`, under it `X — Not found` (or `Busy`) | X didn't answer for 10 minutes; nothing was sent to it. Under the card: `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X now has another code. With a VPN on, the note says so instead: turn it off or exclude File Syncer. |
+| `Transfer incomplete`, under it `X — Declined` / `No answer` / `Can’t save files` / `Busy` / `Connection lost` / `Not sent` | Nothing went in. Declined: someone tapped Decline there. No answer: nobody answered within a minute. Can't save files: the folder chosen on X can't be written to; open the app there to see why. Connection lost: the network dropped or X went away. |
+| `Partially delivered`, under it `X — 3 of 5 sent` | Some files arrived, the others did not; the first ones stay there. Send the rest again. |
+| `Sending stopped` | You stopped it here, or someone stopped it on X (`Stopped there`). The file that was on its way is removed from X; files that had arrived whole stay there. |
+| `Files saved`, under it `From X` | Files arrived and were saved. The page of the arrival says in which folder, and keeps saying it if you change the receiving folder later. |
+| `Receiving stopped` / `Receiving interrupted`, under it `From X · 1 of 3 saved` | The transfer was stopped here, or broke off: the files that came whole are in the folder, the others say `Not received`. Ask for them again. |
+| `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tick a device. |
+| `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
+| `Text is too long. Shorten your draft in Send text and try again.` | A text can be up to 1 MB. Send it as a file instead. |
+| `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
+| `Text copied`, `Text saved to receiving folder` or `Text saved to …` (a quiet line with a tick) | What was done with the last text that arrived. It shows while nothing else is going on. |
+| `No devices found` (in the **Send to** list) | Nothing with your code answered on this network. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. If one device is on a cable and the other on Wi-Fi, update both to version 1.2.0 or newer (see **A computer on a cable** above). |
+
+The lines of a problem of this device, in red above the card:
 
 | It says | What it means, and what to do |
 |---|---|
-| `Waiting for X. Open File Syncer there.` and under it `about 9 min left` or `2 sends · about 9 min left` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile. **Cancel** beside the line gives up everything that waits. A line in red under it is something else that did not go in the meantime. |
-| `Waiting for X. A VPN is on and may be in the way.` | The same, with a VPN on this device that may be hiding X. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
-| `Sent to X. Waiting for Y. Open File Syncer there.` | You sent to several devices: X has it, Y didn't answer and is waited for as above. |
-| `X is busy. Waiting until it is free.` | X is receiving from another device, or is asking its user about one. The send goes when X is free. |
-| `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` | X didn't answer for 10 minutes; nothing was sent to it. The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X now has another code. |
-| `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tap it and pick a device. |
-| `No devices found` (in the **Choose a device** list) | Nothing with your code answered on this network. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. If one device is on a cable and the other on Wi-Fi, update both to version 1.2.0 or newer (see **A computer on a cable** above). |
-| `X wasn’t found. A VPN is on and may be hiding it…` | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
-| `Waiting for an answer on X…` | X is set to "Ask me first" and is showing its question. |
-| `Declined on X.` / `No answer from X.` | Someone tapped Decline there, or nobody answered within a minute. Nothing was sent. |
-| `X is busy. Try again in a moment.` | The 10 minutes are over, and X was still busy when it was last tried: receiving from another device, or asking its user about one. |
-| `X can’t save files.` | The folder chosen on X can't be written to; open the app there to see why. |
-| `Sending 1 of 2…` with a bar and `42% · 4.2 GB of 10.0 GB · 31.0 MB/s · about 4 min left` | Files are on their way: how much is through, how fast it goes and how long it still takes. The receiving device shows the same under `Receiving file 1 of 2…`. **Cancel** beside it stops the transfer, on either device. A tap on the line opens the popup that shows each file. |
-| `Sending 1 of 2… To X, device 2 of 3.` | A send to several devices: X is the one being sent to now, the second of the three to be dealt with. |
-| `Sent 3 to X and Y. Z wasn’t found. Check that…` / `Text sent to X. Stopped for Y.` | How a send to several devices ended: who has it, then every device that does not, with why and what to check. |
-| `Starts when the transfer under way is over.` (in the popup of a send) | Another send is travelling. This one goes right after it, by itself. |
-| `Saved 1 of 3.` (in red, in the popup of an arrival) | The transfer was stopped, or broke off: one file is in the folder, the others say `Not received`. Ask for them again. |
-| `Cancelled. Sent 1 of 3.` / `Cancelled. Nothing was sent.` | You tapped Cancel here. The file that was on its way is removed from X; files that had arrived whole stay there. |
-| `Stopped on X. Sent 1 of 3.` | Someone tapped Cancel on X while the files were arriving. The unfinished file is removed there; the first one stays. |
-| `Sent 3 of 5. The connection was lost.` | The network dropped or X went away. The first 3 arrived; send the others again. |
-| `Sent 4 files. 1 file could not be sent.` | One file couldn't be read here or saved there; the others arrived. |
-| `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
-| `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
-| `Text is too long. Shorten your draft in Send text and try again.` | A text can be up to 1 MB. Send it as a file instead. |
 | `Other devices can't find this Mac…` | Allow File Syncer under System Settings › Privacy & Security › Local Network. |
 | `Other devices can't find this phone. Check that Wi-Fi is on.` | The phone couldn't announce itself on the network. |
 | `Can't save to this folder. Choose another one.` | The receiving folder can't be written to. |
 | `Port 8765 is in use…` | Another program, or a second copy of File Syncer, holds the port. |
-| `Notifications are off…` (in red, on the Mac) | Files are still saved, but you aren't told. Turn notifications on in System Settings › Notifications. |
+| `Notifications are off…` (on the Mac) | Files are still saved, but you aren't told. Turn notifications on in System Settings › Notifications. |
 
 ## Security
 

@@ -40,9 +40,7 @@ String sendHeading(SendView view, Strings s) {
     return text ? s.textSentTitle : s.filesSent;
   }
   final results = [for (final row in rows) ?row.result];
-  if (results.any((result) => result.end == SendEnd.cancelled)) {
-    return s.sendingStopped;
-  }
+  if (sendWasStopped(view)) return s.sendingStopped;
   if (sent == 0 && results.every((result) => result.sent == 0)) {
     return results.any(
           (result) =>
@@ -52,6 +50,23 @@ String sendHeading(SendView view, Strings s) {
         : s.transferIncomplete;
   }
   return s.partiallyDelivered;
+}
+
+/// Whether the user stopped [view] before it was over: what
+/// [sendHeading] says as "Sending stopped", once nothing is under way or
+/// waiting and not every device has it.
+bool sendWasStopped(SendView view) {
+  if (view.phase == SendPhase.choosing) return false;
+  final rows = view.devices;
+  if (rows.any(
+    (row) =>
+        row.stage == DeviceStage.underWay || row.stage == DeviceStage.waiting,
+  )) {
+    return false;
+  }
+  final sent = rows.where((row) => row.stage == DeviceStage.sent).length;
+  if (rows.isEmpty ? view.ok : sent == rows.length) return false;
+  return rows.any((row) => row.result?.end == SendEnd.cancelled);
 }
 
 /// How [row] stands, in a few words, and in what tone.
@@ -358,7 +373,7 @@ class _SendPageState extends State<SendPage> {
           ? s.textKind
           : s.batchMeta(view.files.length, view.bytes, perDevice: several),
       note: over
-          ? (heading == s.sendingStopped ? s.completedStay : null)
+          ? (sendWasStopped(view) ? s.completedStay : null)
           : (several ? s.stopsAllRemaining : null),
       body: [
         if (wide && !text && rows.isNotEmpty)

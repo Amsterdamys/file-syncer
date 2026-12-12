@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/window_shell.dart';
@@ -241,6 +242,7 @@ void main() {
     expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
     // A page that fills the window, with its buttons at the foot.
     expect(find.text('Decline').hitTestable(), findsOneWidget);
+    await tester.pump(kPopupSettle);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await answer, isTrue);

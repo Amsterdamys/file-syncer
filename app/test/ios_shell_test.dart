@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/ios_shell.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
@@ -559,6 +560,7 @@ void main() {
       expect(find.text('3 files · 4.2 MB'), findsOneWidget);
       expect(find.text('Files app › File Syncer'), findsOneWidget);
       expect(find.textContaining('Containers'), findsNothing);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await saved, isTrue);
@@ -570,6 +572,7 @@ void main() {
       await pump(tester);
       final declined = shell.ask(_three, en);
       await tester.pumpAndSettle();
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(await declined, isFalse);

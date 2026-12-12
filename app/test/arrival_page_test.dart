@@ -70,9 +70,11 @@ void main() {
     bool stopped = false,
     int saved = 1,
     String from = 'Pixel 8',
+    String? folder,
     List<FileView>? files,
   }) => Arrival(
     from: from,
+    folder: folder,
     count: 3,
     bytes: 47900000,
     over: over,
@@ -199,6 +201,23 @@ void main() {
       find.text('Completed files stay in your receiving folder.'),
       findsNothing,
     );
+  });
+
+  testWidgets('a finished arrival names its own folder, not the current one', (
+    tester,
+  ) async {
+    await pump(tester);
+    app.show(
+      arriving(
+        over: true,
+        ok: true,
+        saved: 3,
+        folder: '/Users/me/Documents/earlier-place',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('/Users/me/Documents/earlier-place'), findsOneWidget);
+    expect(find.text('/Users/me/Documents/phone-screenshots'), findsNothing);
   });
 
   testWidgets('on a computer the folder is written short', (tester) async {

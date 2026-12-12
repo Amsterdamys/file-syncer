@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:screensync_protocol/protocol.dart';
 
-import 'computer.dart';
+import 'file_names.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'settings_parts.dart';

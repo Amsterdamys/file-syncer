@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -93,6 +94,7 @@ void main() {
       expect(find.text('Decline').hitTestable(), findsOneWidget);
       expect(find.text('Save').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -108,6 +110,7 @@ void main() {
       expect(find.text('Files'), findsNothing);
       expect(find.byType(FileTile), findsNothing);
       expect(find.text('3 files · 4.2 MB'), findsOneWidget);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(await answer, isFalse);
@@ -130,6 +133,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Save').hitTestable(), findsOneWidget);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(await answer, isFalse);
@@ -153,10 +157,32 @@ void main() {
     });
   }
 
+  for (final choice in ['Save', 'Decline']) {
+    testWidgets('a tap on $choice in the first moments does nothing, a later '
+        'one answers', (tester) async {
+      await pump(tester, phone: true);
+      var done = false;
+      final answer = ask(en).then((save) {
+        done = true;
+        return save;
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(done, isFalse);
+      expect(find.text(choice), findsOneWidget);
+      await tester.pump(kPopupSettle);
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(await answer, choice == 'Save');
+    });
+  }
+
   testWidgets('Decline → false', (tester) async {
     await pump(tester);
     final answer = ask(en);
     await tester.pumpAndSettle();
+    await tester.pump(kPopupSettle);
     await tester.tap(find.text('Decline'));
     await tester.pumpAndSettle();
     expect(await answer, isFalse);
@@ -197,6 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(await first, isFalse);
     expect(find.text('Save incoming files?'), findsOneWidget);
+    await tester.pump(kPopupSettle);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await second, isTrue);
@@ -217,6 +244,7 @@ void main() {
     final answer = ask(en);
     await tester.pumpAndSettle();
     expect(find.text('Save incoming files?').hitTestable(), findsOneWidget);
+    await tester.pump(kPopupSettle);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await answer, isTrue);

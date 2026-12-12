@@ -31,7 +31,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | File | What it does |
 |---|---|
 | `desktop_main.dart`, `phone_main.dart` | Start-up for a computer and for a phone: build every object and connect them. The computer's has a Mac part and a Windows part and a shared tail; the phone's an Android part (`phoneMain`), an iPhone and iPad part (`iosMain`) and a shared tail. |
-| `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), a folder as the window shows it (`shortFolder`), quitting in the right order (`quitApp`). |
+| `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), quitting in the right order (`quitApp`). |
+| `file_names.dart` | What is said of a file's or a folder's name, with no part of the app behind it: a folder as the window shows it (`shortFolder`) and the kind of a file by its ending (`fileKind`). The shell and the pages both use it, so neither needs the other. |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
 | `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients`, `toggle`, `selectAll`), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
@@ -55,7 +56,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
-| `widgets.dart` | Pieces both use: the send-text box, the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `widgets.dart` | Pieces both use: the code box, the name box and field, the first screens (`IntroPage`, `CodeSetup`), and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the list with its heading, count and refresh), `RecipientRow` (a row with its own box), `SendActions` (**Send file** and **Send text**). |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
@@ -638,7 +639,7 @@ controllers and keep nothing themselves (`popups.dart`).
   the device's row says "2 of 3 sent" with the reason. The phase is
   under way while one of its sends is in front, waiting while all that
   are left wait, over when all are. `SendPage` draws the devices as
-  `DeviceRow`s above the files.
+  `StatusRow`s above the files.
 - The popup comes back by itself in one case: a send that waited for a
   device that did not answer, or was busy, has reached it (`waited` on
   the send, set for every send of a device whose try ended that way).

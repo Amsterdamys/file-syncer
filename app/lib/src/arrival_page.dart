@@ -124,7 +124,9 @@ class _ArrivalPageState extends State<ArrivalPage> {
     final folder = over && arrival.ok
         ? Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: FolderLine(widget.folderName(app.settings.folder)),
+            child: FolderLine(
+              widget.folderName(arrival.folder ?? app.settings.folder),
+            ),
           )
         : null;
     return TransferScaffold(

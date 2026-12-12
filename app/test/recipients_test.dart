@@ -68,6 +68,19 @@ void main() {
   AppButton button(WidgetTester tester, String label) =>
       tester.widget<AppButton>(find.widgetWithText(AppButton, label));
 
+  for (final desktop in [false, true]) {
+    testWidgets('the Send to heading is marked as a heading for screen '
+        'readers (${desktop ? 'computer' : 'phone'})', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(
+        tester.getSemantics(find.text('Send to')),
+        matchesSemantics(label: 'Send to', isHeader: true),
+      );
+      handle.dispose();
+    });
+  }
+
   group('a row', () {
     testWidgets('is one checkbox control with its name and note', (
       tester,

@@ -212,15 +212,10 @@ abstract class Strings {
   String looking(String target);
   String waiting(String target);
 
-  // A send that waits for its device. [targets] are the names of the
-  // devices waited for: one, seldom more.
-
-  /// The heading of the list of files before they are sent.
-
-  /// Ends the send a popup shows; the others in the queue stay.
+  /// Ends the send a page shows; the others in the queue stay.
   String get stopSending;
 
-  /// Ends the arrival a popup shows.
+  /// Ends the arrival a page shows.
   String get stopReceiving;
 
   /// The receiving pages: what an arrival is called while and after it
@@ -372,14 +367,14 @@ abstract class Strings {
   String get chooseFilesPrompt;
   String get chooseFilesMessage;
 
-  // The phone's screens.
-  String get settings;
-
   /// A computer's home: what it says about transfers, the way back from
   /// Settings, and what stands there before the first transfer.
   String get activity;
   String get backToHome;
   String get noTransfersYet;
+
+  // The phone's screens.
+  String get settings;
 
   /// Why the phone asks for access to files; [folder] is where received
   /// files go, as the phone's file manager shows it.

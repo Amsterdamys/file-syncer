@@ -4,9 +4,8 @@ import 'package:flutter/services.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
-import 'computer.dart';
+import 'file_names.dart';
 import 'l10n.dart';
-import 'transfer_parts.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.

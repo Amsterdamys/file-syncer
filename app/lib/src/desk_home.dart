@@ -89,16 +89,12 @@ class DeskHome extends StatelessWidget {
     super.key,
     required this.app,
     required this.send,
-    required this.home,
     required this.onSendFiles,
     required this.onSendText,
   });
 
   final AppController app;
   final SendController send;
-
-  /// The user's home folder, for the Activity column.
-  final String home;
 
   /// Null turns the action off.
   final VoidCallback? onSendFiles;

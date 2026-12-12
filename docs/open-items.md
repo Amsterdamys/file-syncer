@@ -17,7 +17,7 @@ emulator `fs_redesign`, the iOS simulator, a throwaway copy of the Mac app
 laptop (with the owner's go). Until then everything below was seen only in
 widget tests. The pictures to take in that pass:
 [`designs/screenshots/README.md`](../designs/screenshots/README.md),
-"Pictures to take". The tests are 22, 129 and 1745 (2026-12-12).
+"Pictures to take". The tests are 22, 129 and 1752 (2026-12-12).
 
 **Not seen, on the Android emulator or any phone**
 - Home with ticks: tick persistence across a force-stop, "Not found in last
@@ -42,10 +42,17 @@ widget tests. The pictures to take in that pass:
 - The launcher icon (adaptive, round and square masks, themed icon) and
   the notification's small icon in the shade, light and dark.
 - Dark theme of every page; fonts and the focus ring on a keyboard.
-- The pixel look of every new page against the design's screens (home,
-  review, sending, arrival, question, text, Settings), on every device;
-  for the received-text page,
+- The pixel look of every new page against the design's screens
+  (home, review, sending, arrival, question, text, Settings), on every
+  device; for the received-text page,
   `designs/mobile/screens/android-received-text.png`.
+- On a phone page 600 or more wide with a text: the lone devices column of
+  the sending page is full width where the design's grid gives it 47.5 %
+  (`transfers.js:380`). Nobody has seen it; texts had no page when it was
+  built.
+- The look of the not-found advice under the devices card of the sending
+  page: the design has no such note, so its 13 muted text is the
+  builder's choice. Compare it with the owner's eye.
 - The names on the new pages in the longest words: Russian and Serbian at
   text x2 on a real screen.
 
@@ -96,7 +103,8 @@ widget tests. The pictures to take in that pass:
   received text on a real Mac with the real font; hover and focus on the
   new select box; Dock icon and menu bar symbol (never pictured).
 - The computer's **Send file** and **Send text** at 420 x 540 in Russian.
-- The computer's home, the compact home and Settings, compared with
+- Every computer page (home, the compact home, review, sending, arrival,
+  question, received text, Settings, name, update), compared with
   `designs/desktop/screens/mac-home.png`, `mac-compact.png` and
   `mac-settings.png`.
 - The 150 ms fade between pages; the focus ring on `TxButton`, which only
@@ -104,8 +112,9 @@ widget tests. The pictures to take in that pass:
 - Escape on a real window, on the review page and on the sending page; a
   screen reader reading the meter's label and value.
 - `Panel` keeps its buttons outside the scroll view, which changes the
-  name, update and code boxes too: nobody has seen this on a real
-  computer.
+  name, update and code boxes too. `Panel` is also used by the phone's
+  pages (`phone_shell.dart`, `ios_shell.dart`, `in_app.dart`), the iPad
+  included: nobody has seen this on a real computer, phone or iPad.
 
 **Not seen, on the Windows laptop (with the owner's go)**
 - The C++ of `app/windows/runner/main.cpp` has **not been compiled**: no
@@ -125,8 +134,9 @@ widget tests. The pictures to take in that pass:
   meter read by a screen reader, Escape on the review and sending pages,
   and the name, update and code boxes with `Panel`'s buttons outside the
   scroll view.
-- The pixel look of home, the compact home and Settings against
-  `designs/desktop/screens/windows-home.png` and the other Windows
+- The pixel look of every computer page (home, the compact home, review,
+  sending, arrival, question, received text, Settings, name, update)
+  against `designs/desktop/screens/windows-home.png` and the other Windows
   screens.
 - The **Quit** card in General on real Windows; real fonts, hover and
   focus; the question as a page and a received text as a box in the
@@ -147,7 +157,7 @@ widget tests. The pictures to take in that pass:
   sizes). The committed icons stay until the owner has seen both side by
   side.
 - **Minor, from reviews:** the words "Update File Syncer?" still end in
-  a question mark (the design has none); `Shell.swift` is 1149 lines in
+  a question mark (the design has none); `Shell.swift` is about 1,150 lines in
   one file (a split needs project file edits); a computer window under
   490 high scrolls the whole page; at text x2 the compact home scrolls
   and the Activity heading falls below the fold; the first-start page

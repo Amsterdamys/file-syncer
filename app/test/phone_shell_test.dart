@@ -1,4 +1,5 @@
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/popups.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -408,6 +409,7 @@ void main() {
       expect(find.text('Decline'), findsOneWidget);
       // A page of its own, with its buttons at the foot.
       expect(find.byType(TransferScaffold), findsOneWidget);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -421,6 +423,7 @@ void main() {
       final answer = shell.ask(one, ru);
       await tester.pumpAndSettle();
       expect(find.text('Отклонить'), findsOneWidget);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Сохранить'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -440,6 +443,7 @@ void main() {
       await pump(tester);
       final answer = shell.ask(one, en);
       await tester.pumpAndSettle();
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(await answer, isFalse);
@@ -572,6 +576,7 @@ void main() {
       answer.then((_) => answers++);
       await tester.pumpAndSettle();
       expect(find.text('Save incoming files?').hitTestable(), findsOneWidget);
+      await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
@@ -738,6 +743,7 @@ void main() {
         final answer = shell.ask(one, en);
         await tester.pumpAndSettle();
         expect(told(), isEmpty);
+        await tester.pump(kPopupSettle);
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         expect(await answer, isTrue);

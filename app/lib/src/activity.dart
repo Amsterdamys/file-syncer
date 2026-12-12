@@ -741,14 +741,17 @@ class ActivityPane extends StatelessWidget {
     );
     final problem = app.problem;
     final hint = app.hint;
-    final heading = Text(
-      s.activity,
-      style: TextStyle(
-        fontSize: wide ? 30 : 17,
-        fontWeight: FontWeight.w700,
-        letterSpacing: wide ? -0.6 : -0.4,
-        height: wide ? 1.15 : 1.2,
-        color: p.ink,
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        s.activity,
+        style: TextStyle(
+          fontSize: wide ? 30 : 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: wide ? -0.6 : -0.4,
+          height: wide ? 1.15 : 1.2,
+          color: p.ink,
+        ),
       ),
     );
     final brief = receipt == null ? view?.files : null;

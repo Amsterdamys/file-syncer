@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
+import 'popups.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
@@ -45,48 +46,53 @@ class InApp {
       // It stays until it is answered.
       builder: (context) => PopScope(
         canPop: false,
-        child: TransferScaffold(
-          title: s.askTitle,
-          meta: s.batchMeta(request.count, request.bytes, perDevice: false),
-          body: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionHead(s.fromHeading),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: NameChip(request.from),
-                ),
-              ],
-            ),
-            if (request.files.isNotEmpty)
+        // It opens by itself, over whatever the user was doing: a stray tap
+        // on Save or Decline would act on someone else's files.
+        child: Steady(
+          mark: request,
+          builder: (context, late) => TransferScaffold(
+            title: s.askTitle,
+            meta: s.batchMeta(request.count, request.bytes, perDevice: false),
+            body: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SectionHead(s.filesHeading),
-                  PlainFileList(
-                    files: [
-                      for (final file in request.files)
-                        FileView(name: file.name, bytes: file.bytes),
-                    ],
-                    s: s,
+                  SectionHead(s.fromHeading),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: NameChip(request.from),
                   ),
                 ],
               ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [SectionHead(s.saveToHeading), FolderLine(folder)],
-            ),
-          ],
-          actions: [
-            TxButton(label: s.decline, onPressed: () => answer(false)),
-            TxButton(
-              label: s.save,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.download,
-              onPressed: () => answer(true),
-            ),
-          ],
+              if (request.files.isNotEmpty)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHead(s.filesHeading),
+                    PlainFileList(
+                      files: [
+                        for (final file in request.files)
+                          FileView(name: file.name, bytes: file.bytes),
+                      ],
+                      s: s,
+                    ),
+                  ],
+                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [SectionHead(s.saveToHeading), FolderLine(folder)],
+              ),
+            ],
+            actions: [
+              TxButton(label: s.decline, onPressed: late(() => answer(false))),
+              TxButton(
+                label: s.save,
+                kind: AppButtonKind.primary,
+                symbol: Symbol.download,
+                onPressed: late(() => answer(true)),
+              ),
+            ],
+          ),
         ),
       ),
     );
