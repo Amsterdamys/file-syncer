@@ -4,7 +4,100 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The transfer design: built, nothing seen on a device
+## 2.0 on the emulator and the simulator: the native passes of 2026-12-12
+
+Version 2.0 is three things released together: sending to several
+devices, the approved design, and encryption between the devices. There
+is no 1.6.0. Before them, the test version 1.5.9 (sending to several
+devices, the old look) worked for the owner on the HONOR and the Mac
+(2026-12-11, the owner's word).
+
+The combined build (commit 1ba3e42) was tried on 2026-12-12 in three
+parts, with played devices (small Dart programs that announce, answer
+and send as a device would) and never with the owner's devices:
+
+- **Part A, the Android emulator** (Android 15, a debug build):
+  seen 60, not seen 14, wrong 4. Seen: the first
+  start both ways; joining with played hosts (the digit keyboard, Join at
+  the sixth digit, no device adding, these digits tried too often, the
+  warning with its count, two hosts adding at once); **Add a device**
+  (the digits, the countdown, "Added", three wrong tries with the line
+  about strangers, closing after five minutes, **Done**, **Cancel**);
+  the screen and the processor and Wi-Fi locks held while it is open
+  and let go after, a guest joining while the screen was dark; **Start
+  over** and the other devices no longer finding this one; the update
+  from 1.5.9 with `adb install -r` (the name kept, the first start
+  shown, a version 1 device listed as one to update); the settings' three
+  new rows; and most of the transfer design (home with ticks, review,
+  the sending page, Activity, the question page, the arrival page, light,
+  dark, Russian, landscape).
+- **Part B, the iOS simulator and a hidden copy of the Mac app** (iPhone
+  17 and iPad Air simulators, the Mac copy on other ports with a home of
+  its own): seen 37, not seen 16, wrong 1. Seen: the first start, **Add
+  a device** on the Mac (digits 29 pt high), joining from the iPhone with
+  its warning, three wrong tries, the Mac's Settings rows, sending both
+  ways over TLS, the Mac's window size, title bar and menu, the Mac's
+  panels in light, dark and Russian, the iPad's two panes, the iPhone's
+  "Choose files" and preparing sheet.
+- **Part C, the Windows laptop:** nothing ran. The laptop was off; it
+  was not found on the Wi-Fi in six scans over seven minutes. Nothing of
+  2.0 has been compiled or seen on Windows.
+
+**Wrong, and fixed the same day** (seen since only in the tests on the
+Mac: "Fixes after the pass…" below): a device of another circle that
+announced this circle's tag was listed (now an announced device must
+prove the key first); right after the update a version 1 device showed
+"Not found in last search" until the next search (a new key now makes
+the list look again at once); Russian at text ×2 broke words inside on
+the phone; Android read the Activity card's second line first; the
+phone said "Ready to send and receive." under the note that it cannot
+receive. Also changed after the pass: "Choose a recipient to start
+sending.", "Getting your selection ready…", **Start over**'s line "New
+key made. Add your other devices again.", no home between the question
+page and "Receiving files", the app following a change of the system's
+language, and a version 1 device never sent to nor waited for.
+
+**Not seen, and why:**
+
+- Nothing on a real device, and nothing between two real devices over
+  Wi-Fi: the passes used the emulator, the simulators and played
+  devices, by the rule that the owner's devices are not touched.
+- Windows: the laptop was off (part C).
+- On Android: TalkBack's voice (only its tree was read), the Updates
+  rows and the update page (a debug build of a throwaway copy is not
+  the published app), "could not add" (no way to make it with a played
+  host), the minute after which joining gives up, the square and themed
+  icons, every page in dark, the pixel look against the design.
+- On the iPhone, iPad and Mac: "no device is adding", "could not add"
+  and the minute (not tried there), the end after five minutes (not
+  waited for), the screen kept on while Add a device is open, two
+  devices adding at once, switching light and dark while the app runs,
+  ⌘, as a real keystroke, two displays, six files in the Mac's panel,
+  hover and focus looks.
+
+**Observations of the passes, for the owner's eye** (none fixed):
+
+- A3: after a force-stop the ticked devices come first in the list.
+- A4: at text ×2 the card at the foot of the phone's home is cut at the
+  screen's edge; it scrolls inside its box, but nothing shows that it
+  does.
+- A8: a played receiver logged a `500` through its last-resort handler
+  when the emulator's **Stop sending** cut a file midway; nothing wrong
+  for the user, but the receiver could take a closed connection as an
+  ordinary end.
+- A9: the question's notification on Android has no title line.
+- A11: a phone in landscape leaves the sending page's two panes about
+  105 of 411 high: one row and one file show, both scroll.
+- B2: the Mac's traffic lights stand in a title-bar row of their own,
+  32 high, above the app's bar; the design puts them in the bar's row.
+  A known difference; the owner was told (`docs/decisions.md`).
+
+## The transfer design: built, seen in part on the emulator and the simulator
+
+*Since 2026-12-12 much of what this section lists was seen on the
+Android emulator and the iOS simulator: "2.0 on the emulator and the
+simulator" above says what. What is below is the list as it was before
+those passes; nothing in it has been seen on a real device.*
 
 Built on 2026-12-11 and 2026-12-12 on the branch `transfer-design` (not
 pushed), from the approved [design handoff](../designs/README.md), and
@@ -197,7 +290,13 @@ widget tests. The pictures to take in that pass:
   list and the send cards is what they are drawn at. Seen only in the
   widget tests, whose font is wider than the Mac's and Windows' own.
 
-## The screens of 2.0: the first start, Add a device, joining, Start over: built, not seen on any device
+## The screens of 2.0: the first start, Add a device, joining, Start over: seen on the emulator and the simulator, not on a real device
+
+*Most of what this section lists was seen on 2026-12-12 on the
+Android emulator and the iOS simulator ("2.0 on the emulator and the
+simulator" above). Still not seen anywhere: "could not add", the minute
+after which joining gives up, and anything on a real device or on
+Windows.*
 
 Built on 2026-12-12 on the branch `encryption`, in the look of the
 approved designs (`docs/decisions.md`, "Adding a device, joining,
@@ -519,10 +618,10 @@ is waited for): each has a test now.
 - **A send that already waits for a device's old id stays with it,** and
   ends "not found" after its ten minutes. Only a send made before the
   first search that saw the new id can do this.
-- **When nothing is found, the list speaks of two devices** ("Connect
-  both devices to the same Wi-Fi, check their codes match and open File
-  Syncer on the other device."), also with three chosen (seen
-  2026-12-11). The sentence is from before there could be more than one.
+- **When nothing is found, the list spoke of two devices and their
+  codes** (seen 2026-12-11 in 1.5.9). Since 2.0 it says "Open File
+  Syncer on your devices, on the same Wi-Fi. Add new ones in Settings ›
+  Add a device. A VPN can hide devices."
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 
@@ -967,11 +1066,10 @@ Left for the owner:
 - **Keep a copy of two files somewhere safe:** `protocol/lib/token.dart`
   and `~/.config/file-syncer/android-signing.keystore` on the build Mac.
   `docs/releasing.md` says what is lost with each.
-- **Anyone on the same Wi-Fi who has the app can find a six-digit code
-  and send to that device.** The owner chose this knowingly. Making the
-  code a real lock (a longer key that the six digits only help to pass
-  on) was offered and is not built; it would change what travels between
-  devices.
+- **Up to 1.5, anyone on the same Wi-Fi who has the app can find a
+  six-digit code and send to that device.** The owner chose this
+  knowingly then; 2.0 replaces the code with a key per person's devices
+  and encryption, and does not talk to the older versions.
 - Signing with paid certificates (Apple Developer ID, a Windows code
   signing certificate) would remove the warnings.
 - Automatic builds on GitHub for every version.
@@ -2085,7 +2183,7 @@ picker that covers the whole screen.
 
 **No independent review yet** for two features built after the last
 whole-branch review and checked only by their author: **receiving in the
-background** and **the six-digit code**. Nor for the Windows work. A
+background** and **the six-digit code** (the code is gone in 2.0). Nor for the Windows work. A
 fresh review is worth doing before they are relied on.
 
 ## Known imperfections
@@ -2152,8 +2250,9 @@ window and a real Windows window with the fix.
   earlier device while the button shows the new one.
 - A file's free name is chosen when its upload starts. A file appearing
   under that name during a long upload would be replaced.
-- `settings.json` is written in place. A torn write would give the device
-  a new id.
+- `settings.json` was written in place up to 1.5; since 2.0 it is written
+  whole to a temporary file and renamed over the old one, one save at a
+  time. On Windows see "Windows and 2.0" below.
 - The device id travels only as the announcement's instance name. If the
   network renames it on a conflict ("<id> (2)"), the device is ignored.
   Hardening: put the id into a TXT attribute too.
@@ -2171,13 +2270,13 @@ window and a real Windows window with the fix.
 - The phone may not retry announcing after "Check that Wi-Fi is on" until
   the app is left and reopened. Unconfirmed.
 - The `POST /offer` body is read whole before its size is checked. Only a
-  device with the right token and code can use that.
+  device with the circle's bearer can use that.
 - "Saved" is answered without forcing the file to disk first. A crash of
   the whole computer right after a transfer could lose files the sender
   was told are saved.
 - Nothing ties sending to the home network. On another network the last
-  address is tried; a stranger there cannot answer correctly without the
-  token and code, so nothing is sent, but the attempt is made.
+  address is tried; a stranger there cannot pass TLS without the key, so
+  nothing is sent, but the attempt is made.
 - No log rotation on the Mac.
 - A file name longer than about 230 bytes cannot be saved, because the
   temporary name adds a suffix.
@@ -2305,6 +2404,31 @@ window and a real Windows window with the fix.
   heap, which Dart keeps. Not seen on Android, an iPhone or iPad, or
   Windows (Task 11 of the plan).
 
+- **Which certificate the TLS callback gets on Android, Windows and
+  iOS is not seen.** On the Mac `onBadCertificate` gets the leaf. The
+  client checks the leaf once more after the handshake
+  (`SecureSocket.peerCertificate`, before any byte of the request), so
+  either way only the circle's certificate is taken; Task 11 of the plan
+  looks on the devices.
+- **The handshake's limit, as built:** a receiver gives a TLS handshake
+  10 s and then closes it; the app gives a connection 3 s (a send) or
+  half a second (the direct search and the check of an announced device:
+  TCP, TLS and the certificate's check together). Whether a phone in
+  power saving answers within half a second is not measured (Task 11);
+  one that does not is missing from that search and asked again by the
+  next.
+- **A graceful close is not bounded by the 64 places.** dart:io hands
+  everything left to send to the system, closes plainly and lets the
+  linger go; a stranger who never reads keeps those bytes in a closed
+  socket (FIN_WAIT_1) for as long as it holds its end. Measured on the
+  Mac: 20 pipelined connections left 1.78 MB held, about 1.7 MB a
+  second, until the stranger lets go. Every version so far has it (plain
+  HTTP had it too); it is not a step back of 2.0. The possible fix,
+  recorded for later: keep the plain socket and its place until the
+  other side ends its half or the linger runs out, then reset.
+- **No cap per address and no eviction** of the oldest connection
+  without a bearer: later hardening (above, ruled on 2026-12-11).
+
 ### Adding a device (2.0, not published)
 
 - **Typed digits that have expired are forgotten at the next typing,
@@ -2334,13 +2458,44 @@ window and a real Windows window with the fix.
 - **The words "not found" no longer name a code** (since 2026-12-12):
   "Check that both devices use the same Wi-Fi, and open File Syncer
   on …"; the help under an empty search says where a device is added.
-  The README still speaks of codes until the documents of 2.0 are
-  written.
+  The README speaks of the key since 2026-12-12.
+- **The joining candidates are not de-duplicated on id plus
+  certificate.** A host with two addresses is two candidates, so wrong
+  digits count twice there and **Add a device** closes after two wrong
+  typings (`docs/decisions.md`). A later fix: take one address per id
+  once it has shown the circle's certificate.
+- **SPAKE2 is not constant-time** (pointycastle and `BigInt`, against
+  RFC 9382 §7). Kept on purpose (`docs/decisions.md`); the leak is
+  negligible.
+- **The five minutes use the wall clock.** A clock set back while **Add
+  a device** is open keeps its digits working longer; one set forward
+  closes it early.
+- **Android:** a receiver in the background that has nothing to do
+  holds no lock, so a dark phone may sleep. Whether a dark phone with
+  **Add a device** open answers a join's first request at once was seen
+  once on the emulator (a guest joined with the screen dark), not on a
+  real phone.
 - **The phone's card for an empty search does not scroll.** A first
   wording of that help, two lines longer in Russian, ran 14 pixels over
   at 390 × 844 while a transfer card stood under it (a test caught it);
   the help was cut back to the length of the old one. Longer words there
   need the card to scroll, as the computer's does.
+
+### Windows and 2.0 (not compiled on Windows yet)
+
+All of these are read from the code, to be seen on the laptop in Task 11:
+
+- **A save while Defender or the indexer holds `settings.json`** fails
+  with a sharing violation and is not tried again; the temporary file,
+  with the key in it, stays until the next save.
+- **A temporary file waiting to be deleted** blocks the next one's
+  `create(exclusive: true)`.
+- **"Port 8765 is in use" after Start over:** the receiver binds the
+  port again within one run, and with `SO_EXCLUSIVEADDRUSE` and a
+  connection in `TIME_WAIT` Windows may refuse it for a moment; the
+  retry every 5 s recovers.
+- **The TLS sockets' forced close** (`SO_LINGER` values) and the linger
+  on IOCP sockets are not seen (above).
 
 ### Large files
 
@@ -2404,7 +2559,10 @@ What is still so, read from the code:
   between the Mac and the Windows laptop (2026-12-02; 3 GB took about a
   minute). Not measured with a phone. The app's own code moves about
   230 MB a second between its two halves on one Mac, so the Wi-Fi and
-  the slower disk set the speed. No encryption or compression is added.
+  the slower disk set the speed (version 1, plain HTTP). No compression
+  is added. Since 2.0 everything goes over TLS: measured on the HONOR on
+  2026-12-11 at about the Wi-Fi's speed (`docs/decisions.md`,
+  "Security"); not measured with 2.0 itself between two devices.
 
 ### The Mac app
 
@@ -2468,6 +2626,10 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   (27 to 29 s each) and in none of 20 one at a time (39 to 41 s); no
   other test failed in either. It is gone as far as 20 runs show, not
   proven gone.
+- Seen on 2026-12-12 in the native fixes: the controller's test "the
+  menu's Show folder reaches the controller" failed once under parallel
+  load (`showFolder` awaits a real `Directory.create`, and the test
+  waits only one turn of the event queue); it passed alone and after.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac

@@ -25,8 +25,9 @@ was tried only in Apple's simulator so far;
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
-- **Several people on one network** each see only their own devices: a
-  six-digit code tells them apart.
+- **Your devices share a key that only they know.** They see only each
+  other, and what they send each other is encrypted. Several people on
+  one network each see only their own devices.
 - **English, Russian and Serbian.**
 
 More pictures of every screen are in [`designs/`](designs/README.md).
@@ -44,10 +45,12 @@ changed in it, is on the [Releases](https://github.com/Amsterdamys/file-syncer/r
 
 What you should know first:
 
-- **It is made for a network you trust**, like the one at home. What is
-  sent is not encrypted, and on a network with strangers someone who also
-  has the app could send files to your devices. See
+- **What is sent is encrypted, and only your own devices can reach each
+  other** (since version 2.0). What it does not hide is under
   [Security](#security).
+- **Version 2.0 does not talk to the versions before it.** Update every
+  device, and add each one again, once: see
+  [Connecting your devices](#connecting-your-devices).
 - **The apps are not signed with a paid developer certificate,** so each
   system warns once before it lets you install. The steps below say what
   to click.
@@ -57,9 +60,9 @@ What you should know first:
 
 ## Install
 
-Install it on the first device and choose **Create a new code**: it shows
-six digits. On every other device choose **I have a code** and type those
-digits. Devices with the same code see each other, and only those.
+Install it on every device. On the first one choose **This is my first
+device**; then add the others from it, with six digits:
+[Connecting your devices](#connecting-your-devices) says how.
 
 ### Windows
 
@@ -146,20 +149,80 @@ see [Security](#security).
 **Version 1.2.0 and older don't do this.** Update them by hand, once:
 download the newest file and install it over what you have. Run the new
 setup on Windows, replace the app in Applications on a Mac, open the new
-file on Android. Names, codes and settings stay.
+file on Android. Names and settings stay.
 
 Don't uninstall the phone app to update it: that wipes the phone's name,
-its code and its settings, and it has to be set up again.
+its key and its settings, and it has to be added to your devices again.
 
 After an update that changes how devices talk, update all your devices: an
-old and a new version may not find each other.
+old and a new version may not find each other. Version 2.0 is such an
+update, and more: each device is added again, once (below).
+
+## Connecting your devices
+
+Your devices share a key that only they know. Only devices with the same
+key see each other, and what they send each other is encrypted. The key
+is never shown, and you never type it: six digits stand in for it, once,
+when a device is added.
+
+**The first start** shows **Connect your devices** before anything else:
+
+- **This is my first device** makes a new key at once. There is nothing
+  to show or remember.
+- **Add to my devices** asks for the six digits that a device of yours
+  shows under **Add a device**, and joins your devices with them.
+
+**Add a device** is in the settings: on a phone behind the gear, on a
+computer under **This Mac** or **This PC** (the row **Your devices**). It
+shows six new digits and "Open for 4:52". On the new device choose **Add
+to my devices** and type them. Both devices then say "Added: Pixel 8",
+with the new device's name, and the new device sees all the others at
+once.
+
+- The digits work only while **Add a device** is open. It closes after
+  five minutes, when a device was added, after three wrong tries, or with
+  **Cancel**. Open it again for new digits.
+- Wrong tries can come from someone else on the same Wi-Fi as well; the
+  device that adds says so when three of them have closed it.
+- If the new device says "No device is adding right now", open **Add a
+  device** on one of your devices, on the same Wi-Fi, and type its digits
+  again.
+- While **Add a device** is open, the device stays awake, so that the new
+  one finds it.
+
+**Join other devices** (on a computer: **Other devices › Join**) is
+**Add to my devices** for a device that is already in: it leaves its
+devices and joins the ones whose digits you type. When it has others, it
+says so first: "This device will leave its 2 devices and join the new
+ones." So type the digits on the device that is to join, never on the
+one whose devices should stay together.
+
+**Start over with a new key** (on a computer: **Key › Start over**) is
+for a device that was lost: it makes a new key on this device, and every
+other device has to be added again, with **Add a device** from this one.
+The lost device keeps the old key, which nobody uses any more. The row
+then says "New key made. Add your other devices again." A send that was
+on its way when the key changed stops: "Stopped: this device has a new
+key."
+
+**Version 2.0 does not talk to the versions before it.** Update every
+device, then add each one again, once: after the update each device shows
+**Connect your devices**. Choose **This is my first device** on one of
+them and add the others from it. Until a device of yours has 2.0, the
+updated ones list it as "update File Syncer there"; it cannot be ticked,
+and nothing is sent to it. (That is so for a device that had the same
+six-digit code under version 1; any other old device is simply not
+found.)
+
+What the key protects, and what not, is under [Security](#security).
 
 ## Build it yourself
 
 You don't need this to use the app. Build it yourself to change it, or to
-have a closed circle of your own: an app you build carries its own secret
-key and talks only to apps from the same build, not to the downloads
-above.
+have it on an iPhone or iPad. (Up to version 1.5 a build of your own was
+also a closed circle, by the secret token built into it. Since 2.0 every
+person's devices are a closed circle, by their own key, and the token no
+longer decides who may talk.)
 
 You need:
 
@@ -194,8 +257,7 @@ allow all three:
 - **Devices on the local network**: this is how devices find each other.
 - **The Documents folder**: where received files go at first.
 
-Then choose **Create a new code**. The window shows your six digits in
-large figures; click **Done**. They stay in the window under **This Mac**.
+Then choose **This is my first device**.
 
 Install the Mac app first: building the phone app needs the token that this
 step creates.
@@ -214,7 +276,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 Open File Syncer on the phone:
 
 1. Tap **Allow file access** and turn the access on.
-2. Choose **I have a code** and type the six digits from the Mac.
+2. Choose **Add to my devices**. On the Mac open **Settings › This Mac ›
+   Add a device**, and type the six digits it shows on the phone.
 3. Allow notifications when asked.
 
 The Mac now appears under **Send to** on the phone, and the phone on the
@@ -227,8 +290,8 @@ The Windows app is new: it was built and tried on one Windows 10 PC.
 The PC needs git and Flutter set up for Windows (`flutter doctor` asks for
 Visual Studio's C++ build tools). Get the code there as in step 1. Then
 copy the file `protocol/lib/token.dart` from the Mac into the same place
-on the PC, by hand: it is not in git, on purpose, and without it the PC's
-build cannot talk to your other devices. Then, in the project's folder:
+on the PC, by hand: it is not in git, on purpose, and the build needs
+it. Then, in the project's folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
@@ -245,7 +308,8 @@ needed.
   but can send nothing to it. Then allow File Syncer under Windows
   Security → Firewall & network protection → Allow an app through
   firewall.
-- Choose **I have a code** and type your six digits.
+- Choose **Add to my devices** and type the six digits that **Add a
+  device** shows on the Mac.
 
 ### 5. An iPhone or iPad
 
@@ -282,7 +346,8 @@ You need a Mac with Xcode and the project set up as in steps 1 and 2.
    your own Apple ID. Then open File Syncer.
 6. **The first start asks whether File Syncer may find devices on your
    local network. Choose Allow**; without it nothing is found.
-7. Choose **I have a code** and type your six digits.
+7. Choose **Add to my devices** and type the six digits that **Add a
+   device** shows on the Mac.
 
 With a free Apple ID the app stops opening after seven days and has to be
 installed again (it keeps its settings); with a paid Apple developer
@@ -291,41 +356,42 @@ account it lasts a year.
 ### Updating your own build
 
 An app you built doesn't look for newer versions and has no **Updates**
-in its settings: what is published carries another key and would not
-talk to your devices.
+in its settings: it is not the published app.
 
 Run the same commands again. On the phone always use `adb install -r`.
 **Never use `flutter install`, and don't uninstall the app:** both wipe the
-phone's name, its code and its settings, and it has to be set up again.
+phone's name, its key and its settings, and it has to be added to your
+devices again.
 
 ### Giving your own build to your family
-
-Devices must come from the same build to talk to each other.
 
 - **Another phone:** send them the file
   `app/build/app/outputs/flutter-apk/app-release.apk` from your build and
   let them install it.
-- **Another Mac:** copy your `protocol/lib/token.dart` to that Mac's copy
-  of the project (it is not in git, on purpose), then run
-  `tool/install_mac.sh` there.
+- **Another Mac:** run `tool/install_mac.sh` there, in that Mac's own copy
+  of the project.
 
-Then each person creates **their own code** on their first device and
-types it on their others. Everyone sees only the devices with their code.
-People who want to send to each other use the same code.
+Then each person chooses **This is my first device** on their first device
+and adds their others from it. Everyone sees only their own devices. A
+device is in one person's devices only: sending to somebody else's devices
+is not what the app is made for.
 
 ## How it works for you
 
-- **Your code.** Six digits that your devices share. Only devices with the
-  same code see each other. A new device asks at first launch: **Create a
-  new code** on your first device, **I have a code** on the others. The
-  code is always shown in the settings and can be changed there.
+- **Your devices.** They share a key that only they know; only devices
+  with the same key see each other. A new device asks at its first start:
+  **This is my first device** on your first device, **Add to my devices**
+  on the others. The settings have **Add a device**, **Join other
+  devices** and **Start over with a new key**: see
+  [Connecting your devices](#connecting-your-devices).
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
   the Mac, behind the gear on the phone.
 - **Send to.** Home lists the devices found on the network right now,
-  each with its own box. Tick one or several (**Select all** ticks every
-  one that is listed); the tick counts at once, there is nothing to
-  confirm. Your choice is remembered. A ticked device that is not around
+  each with its own box. A device is listed only once it has proved that
+  it is one of yours, by holding your key. Tick one or several (**Select
+  all** ticks every one that can be ticked); the tick counts at once,
+  there is nothing to confirm. Your choice is remembered. A ticked device that is not around
   right now stays in the list, marked "Not found in last search", so that
   you can untick it. When this device gets a key (the first start,
   joining your devices, Start over), the list looks again at once with
@@ -353,7 +419,7 @@ People who want to send to each other use the same code.
   being sent to. **Stop sending** stops everything of that send that is
   not over; what a device already has stays there. At the end one line
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
-  found." The receiving devices need nothing new: any version receives it.
+  found."
 - **Send file.** Nothing is sent when you pick files. A page, "Review
   files", lists them with their sizes and the devices they go to: the
   minus beside a file takes it out, **Cancel** drops the list, **Send**
@@ -411,17 +477,13 @@ People who want to send to each other use the same code.
 - **A computer on a cable.** The devices need not all be on Wi-Fi: one
   can be on the router by cable. Some routers keep a device on a cable
   and a device on Wi-Fi from seeing each other's announcements, and then
-  neither lists the other. Version 1.2.0 added a second way for that: a
-  device also asks every address of your home network directly who is
-  there. Both devices need version 1.2.0 or newer for it; a device with
-  an older version is found as before, by its announcement. If a
-  Windows PC is listed but nothing reaches it, its firewall is in the
-  way: see the Windows steps under [Install](#install).
-- **A device that still has version 1.0.0** has neither the list nor the
-  waiting: it sends what you pick at once, one file at a time, shows no
-  page, and says "X wasn't found" after about ten seconds. It sends to
-  and receives from a newer device as before; between the two, files go
-  one at a time. Update it to get the rest.
+  neither lists the other. So a device also asks every address of your
+  home network directly who is there. If a Windows PC is listed but
+  nothing reaches it, its firewall is in the way: see the Windows steps
+  under [Install](#install).
+- **A device that still has version 1** cannot send to a device with 2.0,
+  nor receive from it. Update it, and add it again: see
+  [Connecting your devices](#connecting-your-devices).
 - **Ask me first.** With this on, a device asks before it saves files,
   and names each file with its size and the folder it goes to (on a
   phone and on Windows the question is a page, on a Mac a panel that
@@ -448,7 +510,8 @@ People who want to send to each other use the same code.
   **Send file**, **Send text** and **Activity** (beside them in a wide
   window, under them in a narrow one). **Settings** (the button in the
   bar, or ⌘, ) has its own page with three sections. **This Mac**: its
-  name and your code. **Receiving**: the folder for received files, **Save
+  name, **Add a device**, **Join** other devices and **Start over** with
+  a new key. **Receiving**: the folder for received files, **Save
   automatically** or **Ask me first**, and what happens after files are
   saved: **Just notify me** or **Show in Finder**. **General**: **Start
   at login**, the language, the app's version with **Check for updates**,
@@ -508,7 +571,9 @@ People who want to send to each other use the same code.
   of its memory card (Android itself does not let an app take the top of
   the storage or `Download` as a whole; a folder inside them is fine).
 - **Settings** (the gear): sections of rows. This device's name (its own
-  page), your code, **Save automatically** or **Ask me first**, **Save
+  page), **Add a device**, **Join other devices** and **Start over with a
+  new key** (each its own page), **Save automatically** or **Ask me
+  first**, **Save
   files to**, **Receive when closed**, the language (its own page; a tap
   applies it and returns), and **Updates**: the app's version with
   **Check for updates** (tap it to look for a newer one) and **Check for
@@ -556,8 +621,9 @@ receives.
   (also HEIC), with your edits. If iOS cannot hand over something you
   picked (a photo that is only in iCloud, with no internet), File Syncer
   says how many it could not read and sends the others.
-- **Settings** (the gear): this device's name, your code, **Save
-  automatically** or **Ask me first**, and the language. A new iPhone or
+- **Settings** (the gear): this device's name, **Add a device**, **Join
+  other devices**, **Start over with a new key**, **Save automatically**
+  or **Ask me first**, and the language. A new iPhone or
   iPad is called "iPhone" or "iPad": change the name there.
 - **No notifications**: off the screen the app does not run.
 
@@ -584,10 +650,10 @@ when something needs attention.
 | `Waiting for a busy device` | The same, but every device waited for is receiving from another device, or is asking its user about one. The send goes when it is free. |
 | `A VPN is on and may be hiding them. Turn off the VPN or exclude File Syncer in its settings.` (a note under a waiting card) | A VPN on this device sends home-network traffic into its tunnel. Turn it off, or exclude File Syncer in the VPN's split tunnelling settings. |
 | `Files sent` or `Text sent`, under it `To X` | All went through. On a wide computer window the files are listed under the card. |
-| `Wait expired`, under it `X — Not found` (or `Busy`) | X didn't answer for 10 minutes; nothing was sent to it. Under the card: `X wasn’t found. Check that both devices use the same Wi-Fi and code, and open File Syncer on X.` The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X now has another code. With a VPN on, the note says so instead: turn it off or exclude File Syncer. |
-| `Transfer incomplete`, under it `X — Declined` / `No answer` / `Can’t save files` / `Busy` / `Connection lost` / `Not sent` | Nothing went in. Declined: someone tapped Decline there. No answer: nobody answered within a minute. Can't save files: the folder chosen on X can't be written to; open the app there to see why. Connection lost: the network dropped or X went away. |
+| `Wait expired`, under it `X — Not found` (or `Busy`) | X didn't answer for 10 minutes, or was busy all that time; nothing was sent to it. Under the card: `X wasn’t found. Check that both devices use the same Wi-Fi, and open File Syncer on X.` The other app isn't running (on a phone with background receiving turned off: isn't on screen), the two aren't on the same network, or X no longer has this device's key (one of the two started over with a new key, or joined other devices: add it again). With a VPN on, the note says so instead: turn it off or exclude File Syncer. |
+| `Transfer incomplete`, under it `X — Declined` / `No answer` / `Can’t save files` / `Connection lost` / `Not sent` / `update File Syncer there` | Nothing went in. Declined: someone tapped Decline there. No answer: nobody answered within a minute. Can't save files: the folder chosen on X can't be written to; open the app there to see why. Connection lost: the network dropped or X went away. update File Syncer there: a search found X with version 1 while the send waited for it; update X and add it again. |
 | `Partially delivered`, under it `X — 3 of 5 sent` | Some files arrived, the others did not; the first ones stay there. Send the rest again. |
-| `Sending stopped` | You stopped it here, or someone stopped it on X (`Stopped there`). The file that was on its way is removed from X; files that had arrived whole stay there. |
+| `Sending stopped`, under it `X — Stopped` or `X — Stopped there` | `Stopped`: you stopped it here, or this device got a new key meanwhile (**Start over**, or joining other devices). `Stopped there`: someone stopped it on X. The file that was on its way is removed from X; files that had arrived whole stay there. |
 | `Files saved`, under it `From X` | Files arrived and were saved. The page of the arrival says in which folder, and keeps saying it if you change the receiving folder later. |
 | `Receiving stopped` / `Receiving interrupted`, under it `From X · 1 of 3 saved` | The transfer was stopped here, or broke off: the files that came whole are in the folder, the others say `Not received`. Ask for them again. |
 | `Choose a recipient to start sending.` | Nothing is chosen under **Send to** yet. Tick a device. |
@@ -595,7 +661,7 @@ when something needs attention.
 | `Text is too long. Shorten your draft in Send text and try again.` | A text can be up to 1 MB. Send it as a file instead. |
 | `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |
 | `Text copied`, `Text saved to receiving folder` or `Text saved to …` (a quiet line with a tick) | What was done with the last text that arrived. It shows while nothing else is going on. |
-| `No devices found` (in the **Send to** list) | Nothing with your code answered on this network. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. If one device is on a cable and the other on Wi-Fi, update both to version 1.2.0 or newer (see **A computer on a cable** above). |
+| `No devices found` (in the **Send to** list), under it `Open File Syncer on your devices, on the same Wi-Fi. Add new ones in Settings › Add a device. A VPN can hide devices.` | None of your devices answered on this network. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add a device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. |
 
 The lines of a problem of this device, in red above the card. While one
 shows, the phone does not also say `Ready to send and receive.`:
@@ -610,30 +676,42 @@ shows, the phone does not also say `Ready to send and receive.`:
 
 ## Security
 
-File Syncer is made for your own devices on a network you trust. Know its
-limits before you use it anywhere else:
+Since version 2.0 your devices share a key that only they know, and every
+connection between two of them is encrypted (TLS).
 
-- **Nothing is encrypted.** Files and texts travel over the network as
-  they are. Someone on the same network who records its traffic can read them.
-  Don't use it on a public or shared network for anything private.
-- **The code** is the six digits each person types. It keeps apart the
-  people who use the same app: a device shows only the devices with the
-  same code and accepts only requests made with the same code.
-- **A six-digit code tells people apart; it does not keep a determined
-  person out.** Everybody who downloads the app has the same app. Someone
-  on your network who has it, and the skill, can try every code, find yours
-  and then send files and texts to your devices. They cannot take files
-  from your devices: a device only receives.
-- **So on a network with people you don't know** (an office, a hotel, a
-  cafe), set **Ask me first**: then nothing is saved until you say so. Or
-  close the app there.
-- **A key is built into every app** (the "token"). Apps with another key
-  are refused. All downloads carry the same key, so among them it protects
-  nothing; it only shuts out programs that are not File Syncer. An app you
-  [build yourself](#build-it-yourself) gets a key of its own, made on the
-  first run of `tool/install_mac.sh` and kept in `protocol/lib/token.dart`,
-  which is not in git. Such a build is a closed circle: only the people
-  you give it to can reach your devices at all.
+What that protects:
+
+- **Nobody on the network can read what is sent:** the files, the texts,
+  the names of the files.
+- **Nobody without your devices' key can send to one of them, pose as one
+  of them, or join them.** A device talks only to a device that proves it
+  holds the key. Listening to the network gives no way to work out the
+  key or the six digits.
+- **The six digits are only for adding a device** and open nothing
+  afterwards. They work only while **Add a device** is open: five minutes
+  at most, and three wrong tries close it. Someone on the same Wi-Fi can
+  close it that way too; then open it again for new digits.
+
+What it does not protect:
+
+- **Files once they are saved, or the key on a device that is stolen and
+  unlocked.** A lost device means a new key: **Start over with a new key**
+  on a device you still have, then add your other devices again. The lost
+  one keeps the old key, which nobody uses any more.
+- **That a device runs File Syncer, its name, or which devices belong
+  together:** the network can still see these. Your devices announce
+  themselves, with the same sign for all of them.
+- **How much is sent and when.** Each file travels on a connection of its
+  own, so the amount of traffic tells a file's size, and a text's length,
+  roughly.
+- **One of your own devices from another:** all of them hold the same key,
+  so one could pose as another. They are all yours.
+
+Up to version 1.5 nothing was encrypted, and a six-digit code that was not
+a secret was all that kept other people's copies of the app from sending
+to your devices. Version 2.0 does not talk to those versions at all, so
+that nothing old weakens what is new.
+
 - **Your files and texts never leave your network.** The app has no
   account and collects nothing.
 - **The one thing the app uses the internet for is to look for a newer
@@ -651,10 +729,6 @@ limits before you use it anywhere else:
   changed on the way, is not installed. Android also refuses an app that
   is not signed with the key of the one you have.
 
-Devices that were set up before there were codes all take the same code
-when they are updated, so they go on finding each other without a question.
-A device that isn't updated yet is not found by the updated ones.
-
 ## What it doesn't do
 
 - **No Linux app, and no download for iPhone or iPad** (Apple does not
@@ -663,6 +737,10 @@ A device that isn't updated yet is not found by the updated ones.
   received photos into the Photos library, and has no "Share → File
   Syncer" in other apps.
 - **No sending over the internet** or between different networks.
+- **No sending to somebody else's devices.** A device is in one person's
+  devices only.
+- **No taking out one device** while the others keep the key: a lost
+  device means a new key, and adding the others again.
 - **No resuming.** A file whose transfer broke off or was cancelled is
   sent again from its start, and only when you send it again.
 - **Not to several devices at the same moment.** They get it one after
@@ -690,10 +768,12 @@ A device that isn't updated yet is not found by the updated ones.
 The code:
 
 - `protocol/`: what all devices agree on (addresses, names of fields,
-  device names and ids, the code).
+  device names and ids, the key and what is made from it, adding a
+  device).
 - `receiver/`: the receiving side, a plain Dart library.
-- `app/`: the one Flutter app for Android and macOS, with a little Swift
-  and Kotlin for what only the system can do.
+- `app/`: the one Flutter app for Android, iPhone and iPad, macOS and
+  Windows, with a little Swift, Kotlin and C++ for what only the system
+  can do.
 - `tool/`: the Mac install script and the token maker.
 
 Tests:

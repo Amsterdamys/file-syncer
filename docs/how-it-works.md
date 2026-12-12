@@ -9,8 +9,9 @@ Every device runs the same app and is both a sender and a receiver. A device
 announces itself on the Wi-Fi and listens on port 8765. To send, a device
 finds the other one by its announcement, asks "may I send 3 files?", waits
 for the answer, and uploads the files one by one. Nothing that is sent
-goes through the internet or a server. Two secrets decide who may talk to
-whom: a token built into the app, and a six-digit code the user types.
+goes through the internet or a server. Since 2.0 one secret decides who
+may talk to whom: a key that all of one person's devices share, and
+every connection between them is TLS that only that key opens.
 
 The one thing the app does use the internet for is to look for a newer
 version of itself: [Updates](#updates).
@@ -19,7 +20,7 @@ version of itself: [Updates](#updates).
 
 | Part | What it is | Depends on |
 |---|---|---|
-| `protocol/` | Constants and small functions every device must agree on, and the TLS sockets both sides use (`tls_socket.dart`). Pure Dart. | `crypto` |
+| `protocol/` | Constants and small functions every device must agree on; the key and what is made from it (`circle.dart`), the circle's certificate and its check (`certificate.dart`), adding a device (`join.dart`, `spake2.dart`), and the TLS sockets both sides use (`tls_socket.dart`). Pure Dart. | `crypto`, `pointycastle`, `basic_utils` |
 | `receiver/` | The receiving side: HTTP server, saving, asking, time limits. Pure Dart, no Flutter. | `protocol` |
 | `app/` | The Flutter app: screens, sending, finding, settings, the native glue. | both |
 
@@ -51,6 +52,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
+| `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add a device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
@@ -220,8 +222,8 @@ its own:
 
 - `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Send file**
   first shows a sheet, **Photos and videos** or **Files**; while `preparing`
-  was said and `pickFiles` has not answered, a sheet says "Getting the
-  files ready…", the device is kept awake (`busy`), and the sheet's one
+  was said and `pickFiles` has not answered, a sheet says "Getting your
+  selection ready…", the device is kept awake (`busy`), and the sheet's one
   button, **Cancel**, calls `cancelPick`. When `failed` is not zero a sheet
   says how many items could not be read and why that may be, before the
   others are sent. Picked files are `temporary`: deleted after the send.
@@ -342,34 +344,61 @@ place), so keep the committed files unless a drawing really changed.
 
 ## Who may talk to whom
 
-- **The token** (`kToken` in `protocol/lib/token.dart`): 64 hex characters,
-  made once by `tool/make_token.sh`, compiled into every app of one build.
-  It never travels.
-- **The code**: six digits, one per person, typed on each of their devices.
-  It never travels either.
+Since 2.0 (version 2.0.0, a hard cut: it does not talk to version 1):
 
-From the two, `protocol.dart` makes:
+- **The key** (`CircleKey` in `protocol/lib/circle.dart`): 32 random
+  bytes, one per person's devices (the "circle"), kept in the settings
+  under `key` as base64url without padding. **This is my first device**
+  and **Start over with a new key** make one (`Random.secure()`);
+  **Add to my devices** and **Join other devices** receive one from a
+  device that has it (see "Adding a device"). It never travels otherwise,
+  and it is never shown, logged or put in test output.
+- **What is made from it**, each with HKDF-SHA256 (`hkdfSha256`, empty
+  salt) and its own `info`:
+  - the **tag**, `file syncer tag`, 8 bytes in hex: what a device
+    announces (TXT `circle`) and answers to `GET /who`. A device lists
+    only the devices of its own tag, and only once they have proved the
+    key (see "Finding each other"). The tag is public: it tells which
+    devices belong together, and nothing more.
+  - the **bearer**, `file syncer bearer`, 32 bytes in hex. Every request
+    of a send carries it as `Authorization: Bearer …`, and the receiver
+    compares it with its own in constant time (`sameBytes`), asking for
+    the current one at every request, so a new key applies at once. The
+    requests without it are `GET /who` and the two of adding: who makes
+    them has no key yet, or cannot know yet whether the other has the
+    same.
+  - the **certificate**, `file syncer certificate`, 40 bytes reduced to a
+    P-256 private scalar (mod n−1, plus 1). `CircleIdentity.of` makes a
+    self-signed certificate of it (CN `File Syncer`, valid from
+    2020-01-01 to 2049-12-31), the same on every device of the circle.
+    Every device's receiver serves it (`serverContext`: TLS 1.2 or newer,
+    no trusted roots).
+- **Every connection is TLS.** A device's client (`_tlsClient` in
+  `peer_client.dart`, `circleClient`) trusts no root and takes only the
+  certificate whose public key is the circle's (`holdsCircleKey`: the
+  SubjectPublicKeyInfo compared in constant time, with a declared length
+  that must fit the input exactly), and checks the leaf once more after
+  the handshake. A proxy the system names is never used. So a connection
+  reaches only a device that holds the key, and the bearer travels only
+  inside it. The new device's side of adding uses a client that takes any
+  certificate (`anyCertificateClient`), and sends nothing secret through
+  it.
+- **The token** (`kToken` in `protocol/lib/token.dart`, made once by
+  `tool/make_token.sh`, compiled into every app of one build, the same in
+  every published app) no longer decides who may talk. It is left with
+  two uses: whether this is the published app, which alone looks for
+  updates (`isPublishedBuild`), and the hint for the user's devices that
+  still have version 1: `oldTag` is `codeTag(token, code)` of the code
+  version 1 used, when that code was chosen (`Settings.codeChosen`). A
+  version 1 device that announces it (TXT `code`) is listed as
+  "update File Syncer there", cannot be ticked, and is never sent to.
 
-- `codeTag(token, code)`: the first 16 hex characters of
-  SHA-256(`"tag\n" + token + "\n" + code`). A device announces it. A device
-  lists only the devices that announce the same tag.
-- `codeToken(token, code)`: SHA-256(`"token\n" + token + "\n" + code`) in
-  hex. Every request carries it as `Authorization: Bearer …`, and a receiver
-  refuses any other. The receiver asks for the current value at every
-  request, so a changed code applies at once. The one request without it
-  is the question "who is there?" (`GET /who`, see "Finding each other"):
-  who asks cannot know yet whether the other device has the same code.
-- `firstCode(token)`: the code that a device set up before codes existed
-  takes silently, so such devices stay joined after an update.
-
-Since 2.0 (not published) a new device has no key: it neither listens
-nor announces, and its first start offers two ways only: **This is my
-first device** (it makes the key) and **Add to my devices** (it types
-the six digits that **Add a device** shows on one of the user's
-devices). The code of version 1 is kept only to know the user's devices
-that still have version 1 (`oldTag`, when `Settings.codeChosen`). The
-rest of this section still describes version 1, until the documents of
-2.0 are written.
+A device that has no key (the first start, or settings from version 1)
+neither listens nor announces, and shows only the first start: **This
+is my first device** and **Add to my devices**. The first start comes
+back because there is no key, not because `codeChosen` is false
+(builder's call; the spec had the second). `codeChosen` and `code` stay in
+the settings for the hint alone.
 
 What this protects against, and what not, is in `docs/decisions.md` under
 "Security".
@@ -380,22 +409,32 @@ What this protects against, and what not, is in `docs/decisions.md` under
 - The instance name is the device's id: 16 lowercase hex characters, made
   once and kept in the settings. Anything announcing another kind of name is
   ignored (`isDeviceId`).
-- TXT attributes: `name` (the device's name, percent-encoded, see
-  `encodeName`) and `code` (the tag).
+- TXT attributes (`announcement` in `announcer.dart`): `name` (the
+  device's name, percent-encoded, see `encodeName`), `v` (`2`), `circle`
+  (the tag), and `join` (`1`) only while **Add a device** is open on it.
+  Version 1 announced `name` and `code` (its tag of the code) and no `v`.
 - The Mac announces through a child process: `dns-sd -R …`. The phone
   announces through the `bonsoir` package. Both browse through `bonsoir`.
 - From an announcement, `foundFrom` drops this device itself, devices with
-  another tag, and addresses that cannot be connected to (loopback,
-  link-local IPv6), and prefers IPv4.
+  another tag or without `v=2` (but for the version 1 hint: `code` equal
+  to `oldTag` passes as outdated), and addresses that cannot be connected
+  to (loopback, link-local IPv6), and prefers IPv4. `joiningFrom` is the
+  new device's: every device with `v=2` and `join=1`, whatever its
+  circle.
 - **A second way, since 2026-12-07, beside the announcements: asking.**
   Announcements travel as multicast, and some routers do not carry that
   between their cable side and their Wi-Fi side, while ordinary
   connections pass. So a device also asks every address of its home
-  network directly: `GET /who` on port 8765, no token. A device answers
-  `200` with `{"who": {"id": …, "name": …}, "code": "<tag>"}`, which is
-  what it announces and nothing more. Who asked keeps the devices whose
-  tag is its own (`askWho`). A device with a version from before answers
-  `404` and is found by its announcement only.
+  network directly: `GET /who` on port 8765, over TLS, with no bearer. A
+  device answers `200` with `{"v": "2", "circle": "<tag>", "who": {"id":
+  …, "name": …}}`, and `"join": true` while **Add a device** is open:
+  what it announces and nothing more. The question goes through the
+  client that checks the certificate (`circleClient`), so only a device
+  that holds the key gets as far as answering; who asked keeps the
+  devices of its tag at version 2 (`askWho`, `askWhoTelling`). The new
+  device asks with the client that takes any certificate and keeps the
+  devices that are adding (`askJoining`). A version 1 device has no TLS
+  and is not found this way.
   - **Which addresses** (`whereToAsk`): for each of the device's own IPv4
     addresses in a home range (`10.…`, `172.16.…` to `172.31.…`,
     `192.168.…`), the other 253 of its block of 256, for at most four
@@ -407,7 +446,10 @@ What this protects against, and what not, is in `docs/decisions.md` under
   - **How fast:** so many addresses at the same time as the system lets
     a program hold connections (64 on Apple's systems, 128 on Android,
     256 on Windows), each with half a second to take the connection.
-    One block took 2.0 seconds on a Mac.
+    Since 2.0 that half second covers TCP, the TLS handshake and the
+    certificate's check together; whether a phone in power saving
+    answers within it is not measured yet (`docs/open-items.md`). One
+    block took 2.0 seconds on a Mac, with version 1.
   - **When:** for the list (`DirectSearch.all`) at once, every time. For
     a send (`forSend`) only when the announcements have not brought the
     device up after 0.7 seconds, and not when the last asking began less
@@ -492,11 +534,101 @@ What this protects against, and what not, is in `docs/decisions.md` under
   try (`_whereNow`), as long as that device is still one of the chosen:
   a search or a new choice made meanwhile lets it go.
 
+## Adding a device
+
+Two devices take part (since 2.0): the **host**, a device with the key
+and **Add a device** open, and the **new device**, which has no key yet
+(**Add to my devices** on the first start) or another one (**Join other
+devices**). They run SPAKE2 (RFC 9382, on P-256: `spake2.dart`,
+`join.dart`) with the six digits as the password. The key goes over only
+after both have proved that they know the digits; listening gives no way
+to the digits or the key.
+
+**The host** (`JoinHost` in `protocol/lib/join.dart`; in the app
+`AppController.openAdding`, `closeAdding` and `adding`):
+
+- **Add a device** draws six new digits each time it opens (`newCode`,
+  `Random.secure()`). They are shown, never logged, and open nothing once
+  it has closed.
+- While it is open the device announces `join=1`, answers `"join": true`
+  to `GET /who`, and is kept awake: always while the app is on the
+  screen, and off it only while a phone receives in the background
+  (`_tellAwake`).
+- **It closes** after five minutes (`kJoinOpenFor`, by the wall clock:
+  `DateTime.now`, read by each request and by `tick()` every second),
+  once the key is handed over, at the third counted failure
+  (`kJoinTries`), with **Cancel**, or when this device's key changes.
+- **What counts:** every handshake that does not end with the key handed
+  over, once: a wrong proof, a share that cannot be used, a finish for
+  a session that is not the running one, and a handshake not finished
+  within 20 s (`kJoinStepTimeout`), so a dropped one too. One handshake
+  runs at a time; a start meanwhile is refused as busy, and that is not
+  counted. The count lives in memory only: a restart closes **Add a
+  device**, and opening it again gives new digits and three new tries.
+
+**The two requests.** Both are answered before the bearer, as the new
+device has none; their bodies are JSON of at most 4 KB, and every answer
+also carries `who`.
+
+1. `POST /join/start` with `{"from": {"id": …, "name": …}, "share":
+   "<65 bytes>"}`: the new device and its share. The answer is
+   `{"session": …, "share": "<65 bytes>"}`, the host's share.
+2. `POST /join/finish` with `{"session": …, "confirm": "<32 bytes>"}`:
+   the new device proves first. Only when that proof is right does the
+   host answer `{"confirm": "<32 bytes>", "nonce": "<12 bytes>",
+   "sealed": "<48 bytes>"}`: its own proof, and the key sealed with
+   AES-128-GCM under the handshake's Ke, with a random nonce and the
+   additional data `file syncer key`. The new device checks the proof
+   before it opens the seal.
+
+Bytes travel as base64. Refusals: `404` when **Add a device** is not
+open, `410` closed, `409` busy (another handshake runs), `403` no match,
+`400` a body that is none of these. The receiver counts them on its
+lines ("refused while adding a device"); the digits and the proofs never
+appear there. The password is `w = HKDF-SHA256(digits, info "file syncer
+join password", 40 bytes) mod n` (`joinPassword`): not a memory-hard
+hash, on purpose (`docs/decisions.md`, "Security").
+
+**The new device** (`Joiner` in `app/lib/src/joiner.dart`):
+
+- It looks for 5 s for devices that are adding, by their announcement
+  (`joiningFrom`) and by asking (`askJoining`, through the client that
+  takes any certificate). A candidate is an id at an address, so a host
+  with two addresses is two candidates.
+- It runs the handshake with at most three candidates per typing
+  (`kJoinHostsToTry`), one after another. A busy host is asked again
+  every second for up to 20 s; that costs no try. One typing runs at a
+  time.
+- It counts its own proofs of each six digits for five minutes, and after
+  three it answers `newDigits` ("These digits were tried too often…")
+  without trying: the host has closed by then.
+- It gives up after 60 s (`kJoinGiveUpAfter`). **Cancel** stops it and
+  keeps no key.
+- How it ended (`JoinResult`): `added`, `noMatch` (a `403`: "The code
+  didn't match…"), `nobodyAdding` (no candidate, or only closed ones),
+  `failed`, `newDigits`, `cancelled`.
+
+Both then say "Added: <the new device's name>"; the host knows the name
+from `from`.
+
+**A new key on a device** (`_useKey` in `controller.dart`: the first
+start, a key taken by joining, **Start over**): **Add a device** closes
+first, the key is saved (`settings.json`, written whole and atomically),
+the receiver listens again with the new certificate and bearer, the
+announcement takes the new tag, every connection of the old key is
+closed (`keyChanges` in `peer_client.dart`), a send whose try was under
+way stops ("Stopped: this device has a new key."), what waits is tried
+again under the new key, and a search starts at once. A key that cannot
+be saved is not used: the device goes back to the one in the file.
+
 ## A send, on the wire
 
-All requests are plain HTTP to port 8765 with the bearer described above.
-(The question "who is there?" is not part of a send: "Finding each
-other".)
+All requests are HTTPS to port 8765 (TLS 1.2 or newer, the circle's
+certificate, checked as "Who may talk to whom" says) with the bearer
+described there. Each file's upload is a connection and a TLS handshake
+of its own. (The question "who is there?" is not part of a send:
+"Finding each other". Neither are the two requests of adding: "Adding a
+device".)
 
 1. **Ask.** `POST /offer` with JSON
    `{"count": 3, "bytes": 4200000, "kind": "files", "from": {"id": …, "name": …}, "to": "<receiver's id>", "files": [{"name": "a.jpg", "bytes": 1200000}, …]}`.
@@ -532,7 +664,8 @@ other".)
    request run at the same time, each on its own connection.
 5. **Finish.** `POST /offer/<id>/done`.
 
-**Devices from before the list (version 1.0.0) on either side:**
+**Devices from before the list (version 1.0.0) on either side** (between
+versions 1.x only: version 2.0 reaches no device of version 1 at all):
 
 - An old receiver ignores `files` and `x-file`, and its answer has no
   `atOnce`: the sender then sends one file at a time, as before. It
@@ -549,9 +682,11 @@ A **text** is a request of kind `text` followed by one upload named like a
 `.txt` file. The receiver keeps it in memory (at most 1 MB, else `413`),
 shows it, and writes nothing.
 
-Other answers: `404` for an unknown path (checked before the token), `401`
+Other answers: `404` for an unknown path (checked before the bearer), `401`
 for a missing, wrong or doubled `Authorization` header, `400` for a
-malformed path, name, body or size.
+malformed path, name, body or size. The receiver asks no certificate of
+the client, so anyone can make the TLS connection; without the key there
+is no bearer, and every request of a send gets `401`.
 
 An upload that stalls (no bytes for 10 seconds) or is stopped on the
 receiving device **gets no answer: its connection is closed**, and the
@@ -809,11 +944,16 @@ closed with a reset (`SO_LINGER` on, 0 s: `resetOnClose`). A plain close
 there would leave what was still to be sent in the system, for as long
 as a stranger keeps its end open without reading, in a closed socket
 that no place counts; the reset makes the system throw it away. A
-connection that ends by itself, a 408 that the other side reads
-included, still closes gracefully. So the 64 places bound the sockets a
-receiver holds for connections, the TLS state with them and, with the
-reset, what the system keeps for them. They bound how many, not for how
-long: each time above bounds one stage of a connection, and a stranger
+reset is only for the forced closes: the end of those 5 s, a handshake
+given up at its limit, and the client's own cancel. A connection that
+ends by itself, a 408 that the other side reads included, still closes
+gracefully and plainly, and a handshake that fails closes as dart:io
+closes it (its socket was seen in FIN_WAIT_2 for up to 60 s). So the 64
+places bound the sockets a receiver holds for connections and the TLS
+state with them, but not all that the system keeps after a graceful
+close: what a stranger does not read stays in a closed socket that no
+place counts (`docs/open-items.md`, "Connections over TLS", has the
+numbers). They bound how many, not for how long: each time above bounds one stage of a connection, and a stranger
 who asks again within every 20 s, or reads its answers slowly, keeps its
 place. Whichever limit a connection runs into, it is closed: given up, a
 connection is closed on either side, wherever it is
@@ -995,10 +1135,16 @@ The apps that people download are built from this same code by the three
 packaging scripts in `tool/` and put on the GitHub Releases page:
 `docs/releasing.md`. They differ from an app that somebody else builds
 with `tool/install_mac.sh` in one thing: all of them carry one and the
-same token. From that the app also knows whether it is the published one
-(`isPublishedBuild`), and only then does it look for updates.
+same token. Since 2.0 that decides nothing about who may talk (the key
+does); from it the app knows whether it is the published one
+(`isPublishedBuild`), and only then does it look for updates, and it
+gives the hint for the devices of version 1.
 
-The settings file holds: `id`, `name`, `code`, `codeChosen`, `folder`,
+The settings file holds: `id`, `name`, `key` (the circle's key, a secret:
+see "Who may talk to whom"; the file is written whole to a temporary file
+with only the user allowed to read it, then renamed over the old one, one
+save at a time), `code` and `codeChosen` (version 1's, kept for the hint),
+`folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`,
 `autoUpdate`, `updateCheckedAt` (when the app last asked for the newest
 version and got an answer), and

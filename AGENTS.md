@@ -40,8 +40,10 @@ reaches strangers with the next release: `docs/releasing.md`.
 ## Layout
 
 - `protocol/`: pure Dart. What every device must agree on: port, addresses,
-  field names, device ids and names, the code. `lib/token.dart` is generated
-  and not in git.
+  field names, device ids and names, the key and what is made from it
+  (`circle.dart`), the circle's certificate (`certificate.dart`), adding
+  a device with SPAKE2 (`join.dart`, `spake2.dart`), the TLS sockets.
+  `lib/token.dart` is generated and not in git.
 - `receiver/`: pure Dart. The receiving side: the HTTP server, saving files,
   asking, time limits.
 - `app/`: the one Flutter app for Android, macOS and Windows.
@@ -97,27 +99,34 @@ app 2086. They are judged on the Mac: several use Mac paths and tools.
 Each of these exists because breaking it cost something once, or would cost
 the owner data.
 
-1. **The token and the codes are secrets.** `protocol/lib/token.dart` is
-   git-ignored: never commit it, print it, log it or paste it. The same for
-   any `Authorization` header and for a real user's six-digit code. A script
+1. **The token, the key and the six digits are secrets.**
+   `protocol/lib/token.dart` is git-ignored: never commit it, print it,
+   log it or paste it. The same for any `Authorization` header, for the
+   circle's key in a device's settings (`key` in `settings.json`, since
+   2.0: who has it is one of that person's devices), and for the six
+   digits of an open **Add a device** while it is open (and a version 1
+   user's six-digit code). A script
    that needs the token reads it inside the script and prints only status
    codes. Since the first release this token is inside every published
    app, by the owner's choice; it still stays out of git and out of sight,
-   and it must never be replaced or lost: a published app built with
-   another one cannot talk to the apps people have (`docs/releasing.md`).
+   and it must never be replaced or lost: since 2.0 it no longer decides
+   who may talk, but a published app built with another one does not look
+   for updates and does not know the devices of version 1
+   (`docs/releasing.md`).
    The key that signs updates
    (`~/.config/file-syncer/update-signing.key` on the build Mac) is a
    secret of the same kind: never printed, copied into the repository or
    replaced. Who has it can make every installed app install anything.
 2. **The repository is public.** Nothing personal goes into commits,
    documents or pictures: no real device names, serial numbers, network
-   addresses, home folder paths, email addresses, codes. Screenshots use the
-   sample names "MacBook Pro" and "Pixel 8" and the sample code `483 920`.
+   addresses, home folder paths, email addresses, keys, codes or digits.
+   Screenshots use the sample names "MacBook Pro" and "Pixel 8", and
+   made-up digits (`418 205`; version 1's sample code was `483 920`).
    A test or a document that needs a person in a device's name uses the
    made-up "Jordan's MacBook Pro", never a name near a real one.
 3. **Update the phone only with `adb install -r`.** Never `flutter install`,
-   never uninstall: both wipe the phone's name, id, code and settings, and
-   it must be set up again as a new device. The same for the iPad: install
+   never uninstall: both wipe the phone's name, id, key and settings, and
+   it must be added again as a new device. The same for the iPad: install
    over the app (`docs/lessons.md`, "Put the app on a real iPhone or
    iPad"), never uninstall; there the received files would go as well.
 4. **Identifiers are frozen.** Mac bundle id `dev.screensync.mac`, Android
@@ -161,7 +170,7 @@ the owner data.
 
 ## Things that bite first
 
-The full list is in `docs/lessons.md`. These five cost the most time:
+The full list is in `docs/lessons.md`. These six cost the most time:
 
 - **A VPN on a device hides the others.** "Not found" with everything
   running is most often a VPN sending home-network traffic into its tunnel.
@@ -175,6 +184,11 @@ The full list is in `docs/lessons.md`. These five cost the most time:
   that computer's own debug key). And another
   computer has no `token.dart`: copy it by hand, or its builds will not talk
   to the existing devices.
+- **Devices of 1.x and 2.0 cannot talk at all** (2.0 is a hard cut). All
+  of the owner's devices are updated together, and each is added again
+  once (**This is my first device** on one, **Add a device** for the
+  others). A 2.0 device lists a 1.x device as "update File Syncer there"
+  only when the 1.x one had the same code and the same token.
 - **zsh does not split `$VAR` into words.** `$ADB $DEVICE shell …` fails.
   Use a shell function or `ANDROID_SERIAL`.
 

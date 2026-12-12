@@ -22,7 +22,7 @@ Notes are local to the browser and file location. To move or share notes, explic
 
 - Each section of [FEATURES.md](FEATURES.md) identifies the controls, transitions, platform differences, source owners and observable outcomes. Tick **Implement** and **Verify** independently as work lands. Record the build and native device used for verification.
 - Both previews use sample files and devices. The native app owns discovery, transfers, platform pickers, notifications, foreground and background behavior, and persisted settings. Implementation paths in the guides resolve when the handoff is inside the File Syncer checkout.
-- The [December capture inventory](screenshots/README.md) shows the existing app used for comparison. Approved targets are under `mobile/` and `desktop/`; `legacy.md` and `redesign/` in the repository preserve the earlier interface study. The iOS and status icon masters used by the approved design live in `redesign/assets/`.
+- The [December capture inventory](screenshots/README.md) shows the app before 2.0 (test version 1.5.9), used for comparison. Approved targets are under `mobile/` and `desktop/`; `legacy.md` and `redesign/` in the repository preserve the earlier interface study. The iOS and status icon masters used by the approved design live in `redesign/assets/`.
 
 ## Move or rebuild the handoff
 
@@ -51,6 +51,7 @@ The app follows this handoff since 2026-12-12 (branch `transfer-design`, to go o
 - Times and sizes use the app's own words ("about 2 min left").
 - The wait hint names the device ("Open File Syncer on iPad.").
 - The Mac's question and text stay native panels, and the question lists files and folder.
-- The six-digit code screens are not redrawn; encryption replaces the code.
+- The handoff's six-digit code screens (Create a code, I have a code, the code in Settings) were not built: encryption replaced the code. The first start is **Connect your devices**, with **This is my first device** and **Add to my devices**, drawn in the handoff's setup style (`circle_screens.dart`). Settings has, in its first section (**This phone** on a phone, **This Mac** or **This PC** on a computer), **Add a device**, joining other devices (**Join**) and **Start over with a new key**, with the note "Only devices that share the key see each other. What they send is encrypted." `docs/decisions.md`, "Adding a device, joining, starting over", says why.
+- The Mac's traffic lights keep a title-bar row of their own above the app's bar; the design puts them in the bar. A known difference; the owner was told.
 
-No device has seen the built result yet: `docs/open-items.md`, "The transfer design: built, nothing seen on a device".
+The built result was seen on 2026-12-12 on the Android emulator and the iOS simulator, with a hidden copy of the Mac app; not yet on a real device or on Windows: `docs/open-items.md`, "2.0 on the emulator and the simulator".

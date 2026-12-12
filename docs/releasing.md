@@ -47,7 +47,11 @@ Each of these would cut the people who have the app off from the next
 version. None of them is in git.
 
 - **The built-in key,** `protocol/lib/token.dart`. Every published app
-  carries it and talks only to apps that carry the same one. It is the
+  carries it. Up to 1.5 it talked only to apps that carry the same one;
+  since 2.0 who may talk is decided by each person's own key (the
+  circle's), and the built-in one is left with two jobs: only an app
+  with it looks for updates, and only with it does a 2.0 app know the
+  user's devices that still have 1.x. It is the
   key the owner's own devices had before the first release. A copy is on
   the build Mac and on the Windows build laptop. `tool/release_key_mark.txt`
   holds a mark of it (the first twelve letters of its SHA-256, which say
@@ -56,7 +60,8 @@ version. None of them is in git.
   whatever the key: `docs/decisions.md`, "Public downloads"). The app
   knows the same mark (`kPublishedMark` in `app/lib/src/version.dart`):
   only an app with this key looks for updates. **If the file is lost, no
-  later version can talk to the installed ones.**
+  later version looks for updates, and up to 1.5 none could talk to the
+  installed ones.**
 - **The key that signs the Android app.** Android updates an installed
   app only with a file signed by the same key. It is the build Mac's
   debug key, as the owner chose, so that the phones that already had the

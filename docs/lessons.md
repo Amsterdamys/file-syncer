@@ -14,8 +14,11 @@ Check in this order; it is the order of how often each was the cause.
    notices a tunnel interface (`tun`, `tap`, `ppp`, `wg`, `ipsec`) and says
    so. Fix for the user: turn the VPN off, or exclude File Syncer in the
    VPN's split-tunnelling settings.
-2. **The codes differ,** or one device still runs a version from before
-   codes. Compare the codes in both settings.
+2. **The devices do not share the key** (since 2.0): one was never added,
+   or one of them started over or joined other devices. Add it again with
+   **Add a device**. Or one device still has version 1: a 2.0 device lists
+   it as "update File Syncer there" when it had the same code, and does
+   not find it otherwise.
 3. **The app is not running there.** On the Mac: is the menu bar icon
    present. On the phone: is "Ready to receive" among the notifications.
 4. **macOS has not been allowed to use the local network**
@@ -48,17 +51,20 @@ How to see what is announced, from a Mac:
 
 ```sh
 dns-sd -B _screensync._tcp            # lists device ids that announce
-dns-sd -L <device id> _screensync._tcp  # shows the port and name=… code=…
+dns-sd -L <device id> _screensync._tcp  # shows the port and name=… v=2 circle=…
 ```
 
-Two devices see each other only when their `code=` values are equal.
+Two devices of 2.0 see each other only when their `circle=` values are
+equal (and then only once each has proved the key over TLS). A `code=`
+value and no `v` is a device of version 1.
 
-How to see whether a device listens: any request to port 8765 with an
-unknown path is answered `404`, without a token. `401` to a known path means
-it listens and the token or code differs. A device with the search by
-asking (since 2026-12-07) answers `curl http://<address>:8765/who` with
-its id, its name and its `code` tag, without a token; an older one says
-`404`.
+How to see whether a device listens: since 2.0 it speaks only TLS, with
+a certificate no system trusts, so `curl -k https://<address>:8765/who`
+answers with its id, its name, `v` and its `circle` tag (and `join` while
+**Add a device** is open), without a bearer. Any other unknown path is
+`404`, and a known one without the circle's bearer `401`. A device of
+version 1 answers plain `http://` only. The tag is not secret; the key
+and the bearer are, and no command here may print them.
 
 ## macOS
 
@@ -138,6 +144,14 @@ its id, its name and its `code` tag, without a token; an older one says
   1.3.0). `spctl --assess` goes on saying "rejected" for an app without
   an Apple Developer ID: that is what it says of every such app, and
   without the mark nothing asks it.
+
+- **The Mac copy's native panels can be pressed through
+  Accessibility:** `AXPress` on a button of the panel (System Events, or
+  a small Swift tool with `AXUIElementPerformAction`), with the Terminal
+  allowed under Privacy & Security › Accessibility. The native pass of
+  2026-12-12 pressed **Save**, **Decline**, **Copy** and **Close** of a
+  hidden copy's panels so. Find the copy's window by its process id, not
+  by name: the owner's app has the same name.
 
 ## Android
 
@@ -287,6 +301,15 @@ its id, its name and its `code` tag, without a token; an older one says
   and later said only that it installed after downloading again: which
   of the two helped is not known. With the phone on a cable, `adb
   install -r` names the real reason (`INSTALL_FAILED_…`).
+
+- **Android's per-app language** (Settings › Apps › File Syncer ›
+  Language, or `adb shell cmd locale set-app-locales
+  dev.screensync.screensync --locales ru`) is how the native pass
+  changed the language the app sees. Up to the fix of 2026-12-12 the app
+  read the system's languages once, when it built, and took a change
+  only after leaving with Home; since then it follows a change while it
+  runs (`didChangeLocales`). A change in Android's own Settings by a
+  person was not tried.
 
 ## iPhone and iPad
 
@@ -1176,6 +1199,18 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   `pumpAndSettle()` (`widgets_test.dart`, the join box and the adding
   box).
 
+- **basic_utils writes a certificate's dates as UTCTime,** whatever the
+  year: a validity past 2049 wraps to the 1900s and the certificate is
+  then not yet valid. The circle's certificate is valid from 2020-01-01
+  to 2049-12-31 for that reason (`protocol/lib/certificate.dart`). Moving
+  the end past 2049 needs GeneralizedTime, which that package does not
+  write.
+- **pointycastle's ASN.1 parser reads past the end of a view** it is
+  given: a truncated or padded DER still parses. `holdsCircleKey`
+  therefore checks that the declared length fits the input exactly
+  before it compares anything. Any new parse of bytes from the network
+  needs the same check.
+
 ## Shell and tools
 
 - **A path with a space in `adb shell`** needs both kinds of quotes:
@@ -1300,9 +1335,9 @@ then `avdmanager create avd`, with `JAVA_HOME` set to the JDK that
 Start it with `-no-window` and take pictures with
 `adb exec-out screencap -p`. With a real phone also connected, set
 `ANDROID_SERIAL=emulator-5554` first so that nothing reaches the phone. A
-new install makes a code of its own, so the emulator's app and the
-owner's devices do not see each other; keep it so by typing the sample
-code, never the real one. Install a debug or release
+new install has no key, so the emulator's app and the owner's devices do
+not see each other; keep it so with **This is my first device** (or by
+adding it to played devices), never by adding it to the owner's. Install a debug or release
 build, grant all-files access with the `appops` line above, and put a test
 picture onto it to send. Uninstall the app and remove the test files
 afterwards. Things the emulator showed correctly: discovery,
@@ -1312,8 +1347,11 @@ restart, forced Doze.
 To send from the emulator's app, play the other device on the Mac: the
 `receiver` package on a port of its own, listening on every address of
 the Mac (not only the loopback: the emulator comes in over the Mac's
-Wi-Fi address), announced with `dns-sd -R` under the sample code. The
-app then lists it. In Android's file chooser a long press takes the
+Wi-Fi address), announced with `dns-sd -R` with `v=2` and the tag of a
+throwaway key, and serving that key's certificate. The app then lists
+it once it shares that key: give the emulator's app the same throwaway
+key by adding it to the played device (a played host with **Add a
+device** open), or play a device that holds the key the emulator made. In Android's file chooser a long press takes the
 first file (`adb shell input swipe X Y X Y 900`), a tap each further
 one, **Select** ends it (one file alone: a tap on it). Find the places
 to tap in a screenshot: a tap on a button found by its description did
@@ -1322,7 +1360,7 @@ not always land.
 Several devices are played the same way, each copy with an id, a name
 and a port of its own (2026-12-10: two of them, to try a send to
 several devices). Let the program that plays the device start `dns-sd`
-itself with the value for the code, so that this value is never on a
+itself with the tag of its key, so that the key is never on a
 command line or in a log; stop the announcement with the program. A
 device that is "off" is the program not running: start it late to see
 what waited go. **The emulator's network can break a long transfer by
@@ -1460,13 +1498,16 @@ tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=This is my firs
   `tapat=x,y`. Its steps are at the top of `Drive.swift`.
 - **The simulator shares the Mac's network.** The app finds a played
   device ("Look at the Windows app from the Mac": the `receiver` package
-  on another port, announced with `dns-sd -R` under the sample code) and
+  on another port, announced with `dns-sd -R` and a throwaway key) and
   sends to it with the owner's Mac app running. But **port 8765 belongs
   to the Mac app**: the simulated app then says "Port 8765 is in use" and
   cannot receive. For the receiving checks stop the Mac app for those
   minutes (first make sure it holds no connection), play the sender
   against `http://127.0.0.1:8765`, and start the Mac app again with
-  `open -g`. Two simulators cannot both receive either.
+  `open -g`. Two simulators cannot both receive either. The native pass
+  of 2026-12-12 instead built throwaway copies of the iOS app with the
+  port changed (one port per simulator), which receive beside the
+  owner's running app; such a copy is a test build only.
 - **Starting the Mac app ends the announcement of a played device** (it
   removes every `dns-sd -R`): start the played device again afterwards,
   or the simulator finds nothing.
@@ -1529,7 +1570,7 @@ xcrun devicectl device info processes --device <id> | grep Runner.app   # is it 
 ```
 
 - Installing again over the app keeps its settings and files. **Never
-  uninstall it:** the code, the name and the received files go with it.
+  uninstall it:** the key, the name and the received files go with it.
 - An install ends the running app. Start it again, with the device
   unlocked: `xcrun devicectl device process launch --device <id>
   dev.screensync.ios`. Which version is there:
@@ -1539,8 +1580,9 @@ xcrun devicectl device info processes --device <id> | grep Runner.app   # is it 
 - The device's id and name are personal: they stay out of the documents.
 - From the Mac, `dns-sd -B _screensync._tcp` lists the devices that are
   announced (by their ids), and `dns-sd -L <id> _screensync._tcp` says
-  which host one is. Its answer also holds a value made from the code:
-  do not print or paste it.
+  which host one is. Its answer also holds the tag made from the key:
+  not a secret, but it marks the owner's devices; do not paste it into
+  anything that is committed.
 
 ### Writing for Windows on the Mac
 
@@ -1556,7 +1598,7 @@ cannot show is listed in `docs/open-items.md`. Traps met on the way:
   whatever the layout. Measure the layout (who gets how much room), and
   judge line breaks in a rendered picture ("Look at a screen without a
   device").
-- **The digits of the code are black boxes in a rendered picture**: the
+- **The six digits are black boxes in a rendered picture**: the
   test has no Menlo or Consolas. That is the picture, not the app.
 - **`flutter pub get` on the Mac rewrites the Windows plugin lists** under
   `app/windows/flutter/` when `app/windows` exists: commit them, or the
@@ -1603,16 +1645,17 @@ a person at the screen does. What worked on 2026-12-02:
   `fsutil file createnew <path> <bytes>`.
 - The other device is played from the Mac: "Play the sender from the
   terminal" against the laptop's address; and, for the laptop to find
-  something, the `receiver` package started on another port with the
-  sample code and announced with `dns-sd -R <an id> _screensync._tcp
-  local <port> name=<encoded name> code=<tag>`. End only that `dns-sd`
-  afterwards.
+  something, the `receiver` package started on another port with a
+  throwaway key and announced with `dns-sd -R <an id> _screensync._tcp
+  local <port> name=<encoded name> v=2 circle=<tag>`. End only that
+  `dns-sd` afterwards.
 - Put the app back as it was found: quit it, delete the test files by
   name and the test `settings.json`, start it again.
-- **Once the laptop has the owner's code,** the sample code no longer
-  reaches it, and only one copy of the app can run. The sender script then
-  reads the code from the Mac app's settings file inside the script and
-  prints nothing of it. Give the test files a name of their own
+- **Once the laptop is one of the owner's devices,** a throwaway key no
+  longer reaches it, and only one copy of the app can run. A sender
+  script then reads the key from the Mac app's settings file inside the
+  script and prints nothing of it (with 1.x it read the code the same
+  way). Give the test files a name of their own
   (`fs-test-…`) and remove exactly those from the owner's folder
   afterwards; leave the owner's settings alone.
 
@@ -1625,19 +1668,24 @@ protocol and the token, and does what `SendRunner` does: `offer`, `check`
 once a second while the answer is "asking", `upload` each file, `done`.
 Run it with the app's packages:
 `dart --packages=app/.dart_tool/package_config.json <script> …`, against
-`adb forward tcp:<local> tcp:8765`. Give the emulator's app the sample
-code and compute the bearer from that code. The script prints states
-only ("asking", "accepted", "saved"), never the token or a header. Remove
+`adb forward tcp:<local> tcp:8765`. Since 2.0 the script needs the
+emulator's key: add the emulator to a played device (or the other way
+round) so that the script holds a throwaway key, make its bearer and
+certificate check with `CircleKey` and `circleClient`, and talk HTTPS.
+The script prints states only ("asking", "accepted", "saved"), never the
+key, the bearer or a header. Remove
 the forward afterwards.
 
 ### Check two devices against each other from the terminal
 
-- Same code? Compare the `code=` values from `dns-sd -L` (above).
-- Listening? An unknown path gives `404`.
-- Accepting? A small script reads the token and the code, computes the
-  bearer as `protocol.dart` does, calls `GET /offer/x`, and prints only the
-  status: `200` with state `gone` means accepted, `401` means refused. The
-  script must not print the token, the code or any header.
+- Same key? Compare the `circle=` values from `dns-sd -L` (above).
+- Listening? `curl -k https://<address>:8765/x` gives `404`.
+- Accepting? A small script reads the key from the settings, makes the
+  bearer and the checked client as `circle.dart` and `peer_client.dart`
+  do, calls `GET /offer/x`, and prints only the status: `200` with state
+  `gone` means accepted, `401` means refused, a handshake error means
+  another key. The script must not print the key, the bearer or any
+  header.
 
 ### Update both of the owner's devices
 
@@ -1645,7 +1693,7 @@ the forward afterwards.
 2. `cd app && flutter build apk --release`
 3. `adb -s <serial> install -r build/app/outputs/flutter-apk/app-release.apk`
 4. `tool/install_mac.sh`
-5. Check that both announce the same `code=` value.
+5. Check that both announce the same `circle=` value.
 
 Update both in the same sitting whenever what travels between them changed.
 
@@ -1665,13 +1713,27 @@ keyboard, notifications, the Mac's title bar and native panels), and
 without its fonts loaded a text is painted as blocks. Do not commit the
 test.
 
+### Try the update from version 1
+
+A device of version 1 is listed by a 2.0 device as "update File Syncer
+there" only when it announces the tag of the same code **made with the
+same token**. So a 1.5.9 copy built for the test needs the token of the
+2.0 build beside it; with another token its devices are strangers, not
+outdated, and the hint is never seen. Install the old build, choose the
+sample code, then install the new one over it (`adb install -r` on the
+emulator: the name stays, the first start shows, and `oldTag` comes from
+the kept code).
+
 ### Take pictures for `designs/`
 
-Phone: the emulator, with sample names and the sample code. Mac: a copy
+Phone: the emulator, with sample names, and a key of its own made with
+**This is my first device** (since 2.0 there is no code; a fresh copy
+has no `key`, so its first start shows **Connect your devices**, which is
+itself a picture). Mac: a copy
 with a temporary home (above), the light-mode arguments, the window brought
 forward, then `screencapture -l <window id>`; or, for anything that needs
 a click, a throwaway build that presses and draws itself (below). Never
-the owner's own names, folder or code. What `designs/screenshots/` needed
+the owner's own names, folder, key or digits. What `designs/screenshots/` needed
 on 2026-12-11 (its page lists every picture and how it was taken):
 
 - **What needs a click in the Mac window: press and draw it from

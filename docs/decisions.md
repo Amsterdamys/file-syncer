@@ -539,6 +539,10 @@ this page disagree, this page is newer.
   actions and the destination are off. *(The last sentence is superseded
   since 2026-12-11: only the two actions are off while a send is in front;
   the ticks stay usable.)*
+- *(The two calls below are version 1's: since 2.0 there is no code to
+  make or type at the first start; "Adding a device, joining, starting
+  over" has what replaced them. The six digits of **Add a device** are
+  still typed in two groups of three, in one field.)*
 - **Builder's call: the code a new device made for itself counts once its
   big-digits screen was left with Continue (Done on the Mac).** Before, it
   counted at the tap on "Create a new code". Leaving the app on that screen
@@ -605,29 +609,33 @@ this page disagree, this page is newer.
 
 ## Separate people on one Wi-Fi
 
-- **Owner's rule (2026-11-29): a six-digit code separates people.** "They
-  just want to see their own devices." Six digits, because only a few
-  people share a network.
-- **Builder's call: the code is permanent and typed once per device,** not
-  a one-time pairing code behind a longer key. It tells people apart; it is
-  not a lock (see Security).
-- **Builder's call: strict separation.** A device with another code is not
-  listed and is refused. People who want to send to each other use the same
-  code. A second list, "other people nearby", was offered and not taken up.
-- **Builder's call: the build's token is mixed into everything.** The
-  announced tag and the request's bearer are hashes of token and code, so
-  neither travels as it is, and someone without the build gets nowhere by
-  guessing codes.
-- **Builder's call: a new device asks at first launch** (Create a new code
-  / I have a code) and shows nothing else until answered.
-- **Builder's call: devices set up before codes take the same code
-  silently,** so the owner's devices stayed joined after the update. Cost:
-  people who already shared one build start with the same code until one
-  changes it.
-- **Builder's call: no compatibility with the version before codes.** An
-  updated device neither sees nor accepts one that is not updated.
-- **Builder's call: the chosen "Send to" device is kept when the code
-  changes.** It shows as not found until another is picked.
+- **Owner's rule (2026-11-29): people are kept apart.** "They just want
+  to see their own devices." From 2026-11-29 to 2.0 a six-digit code did
+  it; the calls of that time are in git history (this section before
+  2026-12-12).
+- **Since 2.0 (owner's rules of 2026-12-10, `docs/superpowers/specs/2026-12-11-encryption-design.md`):
+  circles in place of codes.** One circle per person, with one long key
+  that its devices share; a device is in exactly one ("No, I don't want
+  to send to friends"). A device lists only the devices that announce
+  its circle's tag and prove the key, and refuses every request without
+  the circle's bearer. There is no sending between circles, and no
+  second list of "other people nearby".
+- **The circle is the key's, not the build's.** Since 2.0 the build's
+  token is mixed into nothing that travels; it is left for the update
+  check and the version 1 hint ("Who may talk to whom" in
+  `docs/how-it-works.md`). So a device of another build can be added to
+  a circle like any other (follows from the code; not tried).
+- **A new device asks at its first start** (**This is my first device**
+  / **Add to my devices**) and shows nothing else until answered, as the
+  code's first start did. It shows again whenever the device has no key
+  (builder's call: the spec tied it to `codeChosen`, which is kept only
+  for the version 1 hint).
+- **No compatibility with version 1, and nothing carried over** (owner,
+  2026-12-10): every device is updated and added again by hand, once. A
+  device of one's own that still has version 1 is listed as "update File
+  Syncer there" and never sent to (builder's call, in the spec).
+- **The chosen "Send to" devices are kept when the key changes.** They
+  show as not found until the search with the new key finds them.
 
 ## Adding a device, joining, starting over (2.0, 2026-12-12)
 
@@ -716,35 +724,40 @@ yet (`docs/open-items.md`).
 
 ## Security
 
-What the design protects against, stated plainly:
+What 2.0 protects against, and what not, stated plainly (the spec's
+"What it protects, and what not"; version 1's model, plain HTTP with a
+token and a code that were not secrets, is in git history):
 
-- **The model is "my own devices on my own Wi-Fi".** Traffic is plain HTTP,
-  not encrypted. Someone already on the same Wi-Fi who records the traffic
-  can read what is sent, and could reuse a recorded request's bearer.
-  HTTPS was a non-goal from the first design.
-- **The token is inside every app of a build.** Anyone who has the app file
-  can take it out. One build is therefore one circle of trust. Since
-  2026-12-02 the published build is everybody's ("Public downloads"): among
-  its users the token protects nothing.
-- **A six-digit code is not a secret.** Someone who has the build can try
-  all million codes, or work the code out from the tag a device announces.
-  With the published build that is anyone on the same Wi-Fi who has the
-  app. What they gain is sending to the device; a device gives nothing
-  out. "Ask me first" keeps what they send from being saved unasked.
-- **The token is compared in the ordinary way,** not in constant time:
-  impractical to exploit against a 256-bit value on a home network.
+- **Protected:** nobody on the network can read what is sent (the files,
+  the text, the names of the files): every connection is TLS 1.2 or newer
+  with the circle's certificate, which the client checks against the key
+  and nothing else. Nobody without the key can send to a device, pose as
+  one, or join: requests need the bearer made from the key, and adding
+  needs the six digits while **Add a device** is open. Listening gives no
+  way to the key or the digits (SPAKE2).
+- **Not protected:** files once saved, and the key on a stolen, unlocked
+  device (a lost device means a new key: **Start over**); that a device
+  runs File Syncer, its name, and which devices belong together (they
+  announce the same tag); how much is sent and when (each file is a
+  connection of its own); one's own devices from each other (they all
+  hold the same key). Not goals, by the owner: sending to somebody
+  else's devices, a device in two circles, removing one device while the
+  others keep the key.
+- **The bearer is compared in constant time** (`sameBytes`), and so is
+  the certificate's public key (`holdsCircleKey`).
 - **The phone's release build is signed with the build machine's debug
   key,** also the published one (`docs/releasing.md`). Cost: a build from another
   machine cannot update the installed app.
 - **`404` is answered before `401`.** Route names are not secret.
-- **One request needs no token: "who is there?"** (`GET /who`, since
-  2026-12-07). It answers what the device announces to the whole network
-  anyway: its id, its name and the tag of its code. Someone who can
-  reach the port learns nothing they could not already get there by
-  trying codes, and nothing is sent to them: the question carries no
-  token. The difference to the announcement: it is answered to whoever
-  reaches the port, also from beyond the local network if a router lets
-  them in.
+- **Three requests need no bearer:** "who is there?" (`GET /who`, since
+  2026-12-07) and the two of adding (`/join/start`, `/join/finish`). The
+  first answers what the device announces to the whole network anyway:
+  its id, its name, the version, the tag, and whether it is adding. The
+  question carries no bearer, so nothing secret goes to whoever answers.
+  The difference to the announcement: it is answered to whoever reaches
+  the port, also from beyond the local network if a router lets them in.
+  The two of adding are answered only while **Add a device** is open,
+  and what they refuse is only counted.
 - **The app talks to the internet for one thing: to look for a newer
   version of itself** (since 2026-12-07, by the owner's decision;
   "Public downloads"). It asks GitHub, over HTTPS, for one small file
@@ -916,7 +929,9 @@ What the design protects against, stated plainly:
   4): a handshake given up is reset too.** On the receiver's side at its
   deadline and when the receiver closes; on the app's side when it gives
   up its own connection while the handshake still runs (at its 3 s to
-  connect, a Stop, a new key). What such a socket has sent is small (the
+  connect, or at a new key; a user's Stop does not close the shared
+  client, so a connection still being made then runs to its 3 s, as the
+  call above on a new key says). What such a socket has sent is small (the
   receiver's answer to a client hello is 576 bytes), but nothing bounded
   how long a stranger who holds its end shut could make the system keep
   it. Not reset: a handshake that fails, which Dart's TLS closes itself
@@ -1004,13 +1019,60 @@ What the design protects against, stated plainly:
   characters, about 22 of the 30 when each takes three bytes) counts as
   the device's own name: such a device was asked again at every search.
 
+- **Calls made during the build of 2.0, gathered on 2026-12-12 (Task
+  10), each with its reason:**
+  - **SPAKE2 is not constant-time** (`spake2.dart` on pointycastle's
+    P-256 and Dart's `BigInt`, against RFC 9382 §7). Kept: a P-256 of our
+    own in constant time would be the bigger risk, and what timing could
+    leak, from one handshake of at most 20 s on a home network, is
+    negligible. Builder's call, accepted by the controller.
+  - **The password is the HKDF of the digits** (`joinPassword`), not a
+    memory-hard hash: SPAKE2 gives a listener nothing to guess against
+    offline, and a guess online costs one of three tries, so slowing a
+    guess buys nothing.
+  - **Anyone on the Wi-Fi can close Add a device** with three bad tries:
+    every failed handshake counts, from whoever it comes. The remedy is
+    to open it again, for new digits; the host's line says that wrong
+    tries can come from someone else on this Wi-Fi. Kept: counting only
+    some failures would give a guesser more than three.
+  - **The tries live in memory only:** a restart closes Add a device,
+    and opening it again gives new digits and three new tries. New digits
+    make the old guesses worthless, so nothing needs to survive.
+  - **The five minutes use the wall clock** (`DateTime.now`), not a
+    monotonic one: a clock set back during those minutes keeps the
+    digits open longer. Builder's call, kept; in `docs/open-items.md`.
+  - **Joins run one at a time**, on the host (a second start is refused
+    as busy, not counted) and on the new device (one typing at a time):
+    one secret state at a time, and the counting stays exact.
+  - **Two addresses cost two tries per typing:** the new device takes a
+    candidate as an id at an address, so a host with two addresses (a
+    Mac on Wi-Fi and on a cable) is tried at both, and Add a device then
+    closes after two wrong typings. The price of not letting a stranger
+    hide the real host behind its id (the call above, on three
+    handshakes).
+  - **Keep-awake while Add a device is open:** always while the app is on
+    the screen; off it only while the phone receives in the background
+    (`on = adding && (on screen || background)`). A device that sleeps
+    cannot be found by the new one; a phone off the screen that does not
+    receive in the background has nothing to answer with.
+  - **A Stop waits for the 3 s connect limit:** a user's Stop does not
+    close the shared client, so a connection still being made runs to
+    its 3 s, with nothing sent. Only a new key closes the old key's
+    connections at once (the call above).
+  - **The Mac's traffic lights keep their own title-bar row,** above the
+    app's bar, where the approved design puts them inside the bar. A
+    known difference from the design; the owner was told.
+  - **HKDF and HMAC come from `crypto`, AES-GCM from pointycastle,** not
+    from the `cryptography` package the spec named (builder's call):
+    pointycastle carries the P-256 curve that SPAKE2 needs anyway.
+
 ## Public downloads
 
 - **Owner's rule (2026-12-02): the apps are published for anybody to
   download, and it is one app for everyone, the owner included.** Until
   then every build had its own token and was "one circle of trust". The
   owner was told what changes: everybody who downloads has the same token,
-  so between them only the six-digit code is left, and someone on the same
+  so between them only the six-digit code was left (until 2.0), and someone on the same
   Wi-Fi who has the app and the skill can find a code and send files and
   texts to that device (not take any). Offered instead and not taken: a
   second, private build for the owner's own devices; making the code a

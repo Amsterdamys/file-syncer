@@ -1,25 +1,19 @@
 # Pictures of the apps as they are
 
-**Out of date since 2026-12-12.** The pictures below show the app before
-the approved transfer design (`docs/decisions.md`, "Approved transfer
-design, as built"). They still show the old interface:
-
-- every phone picture, `phone-00` to `phone-38`: the dark "Send to" card
-  and its list with **Done**, the popups for sending and receiving, the
-  old status line, the single settings list, the update row "Update to
-  the latest";
-- every Mac picture, `mac-00` to `mac-34`: the window with its **Send
-  to** list and the settings on the same page, the boxes for sending and
-  receiving, the status at the foot of the window, the question panel that
-  says only the count and size;
-- the pictures of the first start and of the code (`phone-00` to
-  `phone-04`, `mac-00` to `mac-03`) stay right until encryption replaces
-  the code.
-
-The Windows window and the iPhone and iPad app are not pictured. New
-pictures are to be taken once, on the combined 2.0 build, after the
-encryption screens (`docs/open-items.md`, "The transfer design: built,
-nothing seen on a device"). Until then these stay as the record of 1.5.9.
+**These pictures show the test version 1.5.9 (2026-12-11), not 2.0.**
+2.0's pictures are still to be taken. Version 2.0 changed what most of
+them show: the approved transfer design (`docs/decisions.md`, "Approved
+transfer design, as built") replaced the dark "Send to" card and its
+list with **Done**, the popups for sending and receiving, the old status
+line, the single settings list and the Mac's window with its settings on
+the same page; and encryption replaced the code, so the pictures of the
+first start and of the code (`phone-00` to `phone-04`, `mac-00` to
+`mac-03`) show screens that 2.0 no longer has (its first start is
+**Connect your devices**, with **This is my first device** and **Add to
+my devices**, and the settings have **Add a device**, **Join other
+devices** and **Start over with a new key**). The Windows window and the
+iPhone and iPad app are not pictured. Until 2.0's pictures are taken,
+these stay as the record of 1.5.9.
 
 ## Pictures to take
 
