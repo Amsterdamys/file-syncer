@@ -643,7 +643,7 @@ class _Manifest extends StatelessWidget {
 
 /// The foot of a phone's home: a problem, and under it the Activity card;
 /// with no card, one line that says whether to choose a device or that all
-/// is ready.
+/// is ready. Under a problem it never says it is ready.
 class StatusArea extends StatelessWidget {
   const StatusArea({super.key, required this.app, required this.send});
 
@@ -675,7 +675,9 @@ class StatusArea extends StatelessWidget {
         if (receipt != null) ReceiptLine(receipt, desktop: false),
         if (view != null)
           ActivityCard(view: view, s: s)
-        else if (receipt == null)
+        // A device that cannot receive does not also say it is ready; what
+        // to choose first it still says.
+        else if (receipt == null && (idle || problem == null))
           DecoratedBox(
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: p.line)),

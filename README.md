@@ -591,7 +591,8 @@ when something needs attention.
 | `Text copied`, `Text saved to receiving folder` or `Text saved to …` (a quiet line with a tick) | What was done with the last text that arrived. It shows while nothing else is going on. |
 | `No devices found` (in the **Send to** list) | Nothing with your code answered on this network. Compare the codes in the settings of both devices. A device still running a version from before there were codes isn't found either: update it. If one device is on a cable and the other on Wi-Fi, update both to version 1.2.0 or newer (see **A computer on a cable** above). |
 
-The lines of a problem of this device, in red above the card:
+The lines of a problem of this device, in red above the card. While one
+shows, the phone does not also say `Ready to send and receive.`:
 
 | It says | What it means, and what to do |
 |---|---|

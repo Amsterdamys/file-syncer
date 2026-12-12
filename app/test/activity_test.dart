@@ -8,6 +8,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
@@ -683,6 +684,42 @@ void main() {
         if (w.properties.button == true) w,
     ], isEmpty);
     handle.dispose();
+  });
+
+  testWidgets('a phone that cannot receive does not also say it is ready', (
+    tester,
+  ) async {
+    screen(tester, const Size(390, 800));
+    app.set(
+      problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
+    );
+    await app.setTargets([const SavedDevice(id: 'p8', name: 'Pixel 8')]);
+    await tester.pumpWidget(
+      host(StatusArea(app: app, send: send), phone: true),
+    );
+    expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
+    expect(find.text('Ready to send and receive.'), findsNothing);
+
+    // Once the problem is gone, it is ready again.
+    app.set();
+    await tester.pumpWidget(
+      host(StatusArea(app: app, send: send), phone: true),
+    );
+    expect(find.text('Ready to send and receive.'), findsOneWidget);
+  });
+
+  testWidgets('a computer that cannot receive says only that, and no word '
+      'of being ready', (tester) async {
+    screen(tester, const Size(900, 700));
+    app.set(
+      problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
+    );
+    await app.setTargets([const SavedDevice(id: 'p8', name: 'Pixel 8')]);
+    await tester.pumpWidget(
+      host(ActivityPane(app: app, send: send, wide: true), phone: false),
+    );
+    expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
+    expect(find.text('Ready to send and receive.'), findsNothing);
   });
 
   testWidgets('the receipt line: a live region; on a phone it stands above '
