@@ -873,6 +873,20 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 - **Counting `/dev/fd` can throw while sockets close.** Listing it while
   another descriptor is being closed fails with "Bad file descriptor";
   list again (`openDescriptors` in the tests).
+- **A test that counts the process's open files counts the other test
+  files' too.** `dart test` runs a package's test files side by side, in
+  isolates of one process. On 2026-12-12 the protocol's test "a
+  connection that is destroyed with bytes still to send to a peer that
+  never reads…" failed in every full run on a busy Mac, and passed alone
+  and with `dart test -j 1`. A test added before it had moved its count
+  by some 30 ms, onto 3 descriptors that another file held open for an
+  instant. The count went 25, then 22, before its own socket was even
+  destroyed. Found by logging the count at each step of the test in a
+  throwaway copy. `protocol/dart_test.yaml` now runs one file at a time
+  (`concurrency: 1`): 15 s instead of 12. The receiver's tests count the
+  same way (`receiver/test/helpers.dart`) and have a flake of their own
+  (`docs/open-items.md`, "Tests"); the same setting may cure it, not
+  tried.
 - **A connection closed with bytes still unread is reset, and the reset
   can overtake the answer.** A 408 to a body that kept trickling in was
   lost on the client when the receiver stopped reading first (cancelling

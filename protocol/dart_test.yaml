@@ -1,0 +1,6 @@
+# One test file at a time. `dart test` runs the files of a package side by
+# side, in isolates of one process, and tests here count that process's
+# open files (`openDescriptors` in `test/tls_socket_test.dart`): beside
+# another file, they count its sockets too, and fail when one of those
+# closes at the wrong moment.
+concurrency: 1
