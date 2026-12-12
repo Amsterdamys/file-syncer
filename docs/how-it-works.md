@@ -588,7 +588,8 @@ new travels, and `SendRunner` does not know about it.
   under its notes. A problem of the device stands above the card and
   hides nothing. `SendController.latest` keeps the last send that ended
   (files or a text); `showLatest` opens a files send's page again.
-- The send *in front* is the one the status line is about: a send on
+- The send *in front* is the one the Activity card shows as being sent,
+  whose **Stop sending** stops it (`activityOf`): a send on
   its first try, or any send from the moment its device answered, which
   the runner's `onStatus` tells (the step is what `onStage` said last).
   `running`, `active` (its page as `shown` would draw it), `progress`,
@@ -635,7 +636,8 @@ for each device, so every published version receives it.
   turn, waited for, or over. No line counts the devices: the one that
   did ("Sending 1 of 2… To iPad, device 2 of 3.") was shown by no screen
   after the design, and was removed on 2026-12-12.
-- `cancel()` (Cancel on the status line while a send is in front) and
+- `cancel()` (**Stop sending** on the Activity card while a send is in
+  front) and
   `stopShown()` (Stop sending in the popup) end every send of the group
   that is not over (`_stop`). `cancelWaiting()` ends what waits, of
   every group, and leaves the send in front alone, as before.
@@ -661,7 +663,7 @@ controllers and keep nothing themselves (`popups.dart`).
   or one send, with its phase (under way, waiting for its device, over)
   and a `FileView` for each file. A send has the popup from **Send** on.
   `closeShown` puts it away, `stopShown` stops that send, `showCurrent`
-  (a tap on the status line) shows the send in front or the oldest that
+  (a tap on the Activity card) shows the send in front or the oldest that
   waits.
 - For a send to several devices `shown` is the group as one
   (`_viewOfSeveral`): a `DeviceView` for each device (waiting its turn,
@@ -688,7 +690,7 @@ controllers and keep nothing themselves (`popups.dart`).
   the first file of the request that was last decided about starts to
   arrive, with the rows from the request's list, or a row for each file
   as it starts. `closeArrival` puts it away while the files go on,
-  `showArrival` (a tap on the status line) brings it back, **Stop** is
+  `showArrival` (a tap on the Activity card) brings it back, **Stop** is
   `cancelReceiving`. All saved: it goes after `closeAfter`. A new
   arrival takes the place of one that stayed.
 - `PopupHost` (around the home of the phone app and around the window)
@@ -696,8 +698,11 @@ controllers and keep nothing themselves (`popups.dart`).
   The routes cannot be dismissed by a tap beside them; Android's back
   button calls `closeShown` or `closeArrival`. Buttons that have just
   appeared act only after `kPopupSettle` (0.6 s).
-- The tap on the status line opens whatever was put away
-  (`canShowCurrent`, `canShowArrival`), whichever line stands there.
+- A tap on an Activity card opens that card's own page (`onOpen` in
+  `activityOf`): the files being sent, or the sends that wait
+  (`showCurrent`); the files arriving (`showArrival`); the last send
+  (`showLatest`) or the last arrival (`showLastArrival`). A text has no
+  page.
 - An arrival that is cut off by `suspend` (the app left the screen on a
   phone that does not receive in the background) is ended there, with
   the files that were saved; its popup stays.
