@@ -257,17 +257,6 @@ void main() {
         'File Syncer in its settings.',
       );
     });
-
-    test('the status line names the device and which of how many', () {
-      expect(
-        en.toDeviceOf('Sending 1 of 2…', 'PC', 2, 3),
-        'Sending 1 of 2… To PC, device 2 of 3.',
-      );
-      expect(
-        en.deviceOf('Looking for PC…', 2, 3),
-        'Looking for PC… Device 2 of 3.',
-      );
-    });
   });
 
   test('no phrase is left in English: every text of the other languages '
@@ -906,7 +895,6 @@ Map<String, String> phrases(Strings s) => {
   'nothingToSend': s.nothingToSend,
   'textSent': s.textSent('X'),
   'textNotSent': s.textNotSent,
-  'sendingText': s.sendingText,
   'textTooLong': s.textTooLong,
   'wentWrong': s.wentWrong,
   'chooseDeviceFirst': s.chooseDeviceFirst,
@@ -977,9 +965,6 @@ Map<String, String> phrases(Strings s) => {
   'sent': s.sent(3, 'X'),
   'sentFailed': s.sentFailed(3, 1),
   'stopped': s.stopped(3, 5),
-  'looking': s.looking('X'),
-  'waiting': s.waiting('X'),
-  'sendingOf': s.sendingOf(2, 5),
   'stopSending': s.stopSending,
   'stopReceiving': s.stopReceiving,
   'leaveOut': s.leaveOut('X'),
@@ -1092,8 +1077,6 @@ Map<String, String> phrases(Strings s) => {
   'notFoundCheck': s.notFoundCheck,
   'stoppedFor': s.stoppedFor('X'),
   'vpnMayHide': s.vpnMayHide,
-  'deviceOf': s.deviceOf('L', 2, 3),
-  'toDeviceOf': s.toDeviceOf('L', 'X', 2, 3),
   'fromDevice': s.fromDevice('X'),
   'textPlaceholder': s.textPlaceholder,
   'reviewFiles': s.reviewFiles,

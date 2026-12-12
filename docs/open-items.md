@@ -428,9 +428,6 @@ is waited for): each has a test now.
   says what to check (the owner's rule); it wraps. In Russian the part about those that
   have it reads "Отправлено на Pixel 8: 3." before the other
   sentences, which is the wording a send to one device has.
-- **A device named like a word of the status line** ("1") gets "Device
-  2 of 3." where "To 1, device 2 of 3." was meant: whether the line
-  names the device is told by looking for its name in it.
 - **The waiting line joins several devices with commas** ("Waiting for
   iPad, PC."), as before; the new lines say "iPad and PC".
 - **Of two devices with the same name, one of them off, the tick moves

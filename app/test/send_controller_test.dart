@@ -191,7 +191,6 @@ void main() {
       },
       runner: SendRunner(
         me: () => const Peer(id: 'me1', name: 'This phone'),
-        strings: () => en,
         find: (id) async {
           final search = finding[id];
           if (search != null) {
@@ -225,6 +224,18 @@ void main() {
       .listSync(recursive: true)
       .map((e) => e.path.substring(dir.path.length + 1))
       .toList();
+
+  /// The send in front as its page shows it: each device's name, how it
+  /// stands, and the step of the one under way. Empty when no send is in
+  /// front.
+  List<(String, DeviceStage, SendStage?)> inFront(SendController send) => [
+    for (final row in send.active?.devices ?? const <DeviceView>[])
+      (row.name, row.stage, row.step),
+  ];
+
+  /// Whether the send in front is under way to [name], at [step].
+  bool underWay(SendController send, String name, SendStage step) =>
+      inFront(send).contains((name, DeviceStage.underWay, step));
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('send_controller_test');
@@ -626,7 +637,7 @@ void main() {
       expect(send.lastSent, ('Sent 2 to Mac.', clock));
       expect(send.lastSentOk, isTrue);
       expect(send.running, isFalse);
-      expect(send.sending, isNull);
+      expect(send.active, isNull);
     });
 
     test('no files picked → nothing happens', () async {
@@ -748,7 +759,7 @@ void main() {
       // The first send's file is on its way, held there.
       await eventually(() => peer.signal != null);
       expect(send.running, isTrue);
-      expect(send.sending, 'Sending 1 of 1…');
+      expect(inFront(send), [('Mac', DeviceStage.underWay, SendStage.sending)]);
       final second = send.sendText('hello');
       // The text waits behind it, and its device is not asked meanwhile.
       await eventually(() => send.waiting != null);
@@ -872,11 +883,11 @@ void main() {
         'and the device may sleep again', () async {
       final send = await build();
       await send.search();
-      expect(send.canCancel, isFalse);
+      expect(send.active, isNull);
       peer.hold = Completer<void>();
       final sending = send.sendFiles([sized('a.bin', mb), sized('b.bin', mb)]);
       await pumpEventQueue();
-      expect(send.canCancel, isTrue);
+      expect(inFront(send), [('Mac', DeviceStage.underWay, SendStage.sending)]);
       expect(peer.signal!.cancelled, isFalse);
 
       send.cancel();
@@ -885,7 +896,7 @@ void main() {
       peer.hold!.complete();
       await sending;
       expect(send.running, isFalse);
-      expect(send.canCancel, isFalse);
+      expect(send.active, isNull);
       expect(send.progress, isNull);
       expect(send.lastSent!.$1, 'Cancelled. Nothing was sent.');
       expect(send.lastSentOk, isFalse);
@@ -987,15 +998,19 @@ void main() {
       return send;
     }
 
-    /// The lines of a send as the screen was told them, each once.
-    List<String?> linesOf(SendController send) {
-      final lines = <String?>[];
+    /// The send in front as the screen was told it, each change once: the
+    /// device it is under way to and the step, or null while no send is in
+    /// front.
+    List<(String, SendStage?)?> stepsOf(SendController send) {
+      final steps = <(String, SendStage?)?>[];
       send.addListener(() {
-        if (lines.isEmpty || lines.last != send.sending) {
-          lines.add(send.sending);
-        }
+        final row = inFront(send)
+            .where((row) => row.$2 == DeviceStage.underWay)
+            .firstOrNull;
+        final now = row == null ? null : (row.$1, row.$3);
+        if (steps.isEmpty || steps.last != now) steps.add(now);
       });
-      return lines;
+      return steps;
     }
 
     test('a device that does not answer is waited for, and the files go '
@@ -1004,8 +1019,7 @@ void main() {
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       expect(send.running, isFalse);
-      expect(send.sending, isNull);
-      expect(send.canCancel, isFalse);
+      expect(send.active, isNull);
       final waiting = send.waiting!;
       expect(waiting.targets, ['Mac']);
       expect(waiting.count, 1);
@@ -1074,17 +1088,22 @@ void main() {
     test('only the first try says it is looking: the later ones are silent '
         'until the device answers', () async {
       final send = await withMacAway();
-      final lines = linesOf(send);
+      final steps = stepsOf(send);
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
       final then = peer.tried;
       await eventually(() => peer.tried >= then + 3);
-      expect(lines, ['Looking for Mac…', null]);
+      expect(steps, [('Mac', SendStage.looking), null]);
       expect(send.running, isFalse);
 
       peer.away.clear();
       await sending;
-      expect(lines, ['Looking for Mac…', null, 'Sending 1 of 1…', null]);
+      expect(steps, [
+        ('Mac', SendStage.looking),
+        null,
+        ('Mac', SendStage.sending),
+        null,
+      ]);
     });
 
     test('when the time is up it ends as "wasn\'t found": nothing is sent, '
@@ -1157,7 +1176,7 @@ void main() {
       expect(activityOf(app, send)!.notes, ['3 sends waiting']);
       expect(send.running, isFalse);
 
-      final lines = linesOf(send);
+      final steps = stepsOf(send);
       peer.away.clear();
       await Future.wait([first, second, third]);
       expect(peer.asked.map((a) => a.$1), [
@@ -1168,12 +1187,12 @@ void main() {
       expect(peer.uploads.map((u) => u.$1).take(2), ['a.pdf', 'b.pdf']);
       expect(peer.uploads.last.$2, 'hello');
       // Once the device is there, the next send does not wait in silence.
-      expect(lines.nonNulls, [
-        'Sending 1 of 1…',
-        'Looking for Mac…',
-        'Sending 1 of 1…',
-        'Looking for Mac…',
-        'Sending text…',
+      expect(steps.nonNulls, [
+        ('Mac', SendStage.sending),
+        ('Mac', SendStage.looking),
+        ('Mac', SendStage.sending),
+        ('Mac', SendStage.looking),
+        ('Mac', SendStage.sending),
       ]);
       expect(awake, [true, false]);
     });
@@ -1188,7 +1207,7 @@ void main() {
       // From the first moment it is the send in front, not one more that
       // waits.
       expect(send.running, isTrue);
-      expect(send.sending, 'Looking for PC…');
+      expect(inFront(send), [('PC', DeviceStage.underWay, SendStage.looking)]);
       expect(send.waiting!.count, 1);
       await second;
       expect(peer.sentTo, [('pc1', 'b.pdf')]);
@@ -1341,7 +1360,7 @@ void main() {
       peer.away.add('mac1');
       final sending = send.sendFiles([named('a.pdf')]);
       await eventually(() => asked == 1);
-      expect(send.sending, 'Looking for Mac…');
+      expect(inFront(send), [('Mac', DeviceStage.underWay, SendStage.looking)]);
 
       send.cancel();
       vpn.complete(false);
@@ -1362,7 +1381,7 @@ void main() {
       await eventually(() => held == 1);
       await send.choose(device('pc1', 'PC', pc));
       final second = send.sendFiles([named('b.pdf')]);
-      expect(send.canCancel, isTrue);
+      expect(inFront(send), [('PC', DeviceStage.underWay, SendStage.looking)]);
 
       send.cancel();
       await second;
@@ -1395,9 +1414,9 @@ void main() {
       await send.choose(device('pc1', 'PC', pc));
       peer.hold = Completer<void>();
       final second = send.sendFiles([named('b.pdf')]);
-      await eventually(() => send.sending == 'Sending 1 of 1…');
+      await eventually(() => underWay(send, 'PC', SendStage.sending));
       expect(send.running, isTrue);
-      expect(send.canCancel, isTrue);
+      expect(inFront(send), [('PC', DeviceStage.underWay, SendStage.sending)]);
       expect(send.waiting!.count, 1);
 
       send.cancel();
@@ -1421,7 +1440,7 @@ void main() {
       await send.choose(device('pc1', 'PC', pc));
       peer.hold = Completer<void>();
       final second = send.sendFiles([named('b.pdf')]);
-      await eventually(() => send.sending == 'Sending 1 of 1…');
+      await eventually(() => underWay(send, 'PC', SendStage.sending));
 
       clock = clock.add(wait + const Duration(minutes: 5));
       peer.away.clear();
@@ -1520,10 +1539,10 @@ void main() {
       final search = finding['mac1'] = Completer<Uri?>();
       final first = send.sendFiles([named('a.pdf')]);
       await eventually(() => held == 1);
-      expect(send.sending, 'Looking for Mac…');
+      expect(inFront(send), [('Mac', DeviceStage.underWay, SendStage.looking)]);
       final second = send.sendFiles([named('b.pdf')]);
       await pumpEventQueue();
-      expect(send.sending, 'Looking for Mac…');
+      expect(inFront(send), [('Mac', DeviceStage.underWay, SendStage.looking)]);
       expect(send.waiting!.count, 1);
 
       finding.remove('mac1');
@@ -1778,7 +1797,7 @@ void main() {
       await send.choose(device('pc1', 'PC', pc));
       peer.hold = Completer<void>();
       final second = send.sendFiles([named('b.pdf')]);
-      await eventually(() => send.sending == 'Sending 1 of 1…');
+      await eventually(() => underWay(send, 'PC', SendStage.sending));
 
       send.dispose();
       expect(peer.signal!.cancelled, isTrue);
@@ -2436,7 +2455,7 @@ void main() {
           // The tablet answers: B travels, behind C's popup.
           peer.hold = Completer<void>();
           peer.away.remove('tab1');
-          await eventually(() => send.sending == 'Sending 1 of 1…');
+          await eventually(() => underWay(send, 'Tab', SendStage.sending));
           expect(send.shown!.target, 'PC');
 
           // C is closed: A had the popup first, and still waits.
@@ -2546,7 +2565,7 @@ void main() {
         await send.prepare([named('b.pdf')]);
         peer.hold = Completer<void>();
         peer.away.clear();
-        await eventually(() => send.sending == 'Sending 1 of 1…');
+        await eventually(() => underWay(send, 'Mac', SendStage.sending));
         // The list is still what is shown.
         expect(send.shown!.phase, SendPhase.choosing);
         expect(listed(send), [('b.pdf', 5)]);
@@ -2585,7 +2604,7 @@ void main() {
 
         peer.hold = Completer<void>();
         peer.away.clear();
-        await eventually(() => send.sending == 'Sending 1 of 1…');
+        await eventually(() => underWay(send, 'Mac', SendStage.sending));
         expect(send.shown!.target, 'PC');
         expect(send.shown!.phase, SendPhase.over);
 
@@ -2606,7 +2625,7 @@ void main() {
         // The Mac answers while the list is open, and its file travels.
         peer.hold = Completer<void>();
         peer.away.clear();
-        await eventually(() => send.sending == 'Sending 1 of 1…');
+        await eventually(() => underWay(send, 'Mac', SendStage.sending));
 
         final second = send.sendPrepared();
         final shown = send.shown!;
@@ -3028,20 +3047,37 @@ void main() {
         peer.away.add('mac1');
         final first = peer.hold = Completer<void>();
         final sending = send.sendFiles([named('a.pdf')]);
-        await eventually(() => send.sending?.contains('To PC') ?? false);
-        expect(send.sending, 'Sending 1 of 1… To PC, device 2 of 3.');
+        await eventually(() => underWay(send, 'PC', SendStage.sending));
+        // Mac was dealt with: it is waited for. The tablet waits its turn.
+        expect(inFront(send), [
+          ('Mac', DeviceStage.waiting, null),
+          ('PC', DeviceStage.underWay, SendStage.sending),
+          ('Tablet', DeviceStage.waiting, null),
+        ]);
+        expect(
+          [for (final row in send.active!.devices) row.away],
+          [true, false, false],
+        );
         final second = peer.hold = Completer<void>();
         first.complete();
-        await eventually(() => send.sending?.contains('To Tablet') ?? false);
-        expect(send.sending, 'Sending 1 of 1… To Tablet, device 3 of 3.');
+        await eventually(() => underWay(send, 'Tablet', SendStage.sending));
+        expect(inFront(send), [
+          ('Mac', DeviceStage.waiting, null),
+          ('PC', DeviceStage.sent, null),
+          ('Tablet', DeviceStage.underWay, SendStage.sending),
+        ]);
         final third = peer.hold = Completer<void>();
         second.complete();
         await eventually(() => peer.sentTo.length == 2 && !send.running);
         // Tablet and PC have it: Mac, when it comes back, is the last of
         // the three.
         peer.away.clear();
-        await eventually(() => send.sending?.contains('To Mac') ?? false);
-        expect(send.sending, 'Sending 1 of 1… To Mac, device 3 of 3.');
+        await eventually(() => underWay(send, 'Mac', SendStage.sending));
+        expect(inFront(send), [
+          ('Mac', DeviceStage.underWay, SendStage.sending),
+          ('PC', DeviceStage.sent, null),
+          ('Tablet', DeviceStage.sent, null),
+        ]);
         third.complete();
         await sending;
       });
@@ -3055,15 +3091,24 @@ void main() {
         finding['pc2'] = Completer<Uri?>();
         finding['tab3'] = Completer<Uri?>();
         final sending = send.sendFiles([named('a.pdf')]);
-        await eventually(
-          () => send.sending?.startsWith('Looking for PC') ?? false,
-        );
-        expect(send.sending, 'Looking for PC… Device 2 of 3.');
+        await eventually(() => underWay(send, 'PC', SendStage.looking));
+        expect(inFront(send), [
+          ('Mac', DeviceStage.sent, null),
+          ('PC', DeviceStage.underWay, SendStage.looking),
+          ('Tablet', DeviceStage.waiting, null),
+        ]);
         finding['pc2']!.complete(null);
-        await eventually(
-          () => send.sending?.startsWith('Looking for Tablet') ?? false,
+        await eventually(() => underWay(send, 'Tablet', SendStage.looking));
+        // PC was not found: it is waited for, and dealt with.
+        expect(inFront(send), [
+          ('Mac', DeviceStage.sent, null),
+          ('PC', DeviceStage.waiting, null),
+          ('Tablet', DeviceStage.underWay, SendStage.looking),
+        ]);
+        expect(
+          [for (final row in send.active!.devices) row.away],
+          [false, true, false],
         );
-        expect(send.sending, 'Looking for Tablet… Device 3 of 3.');
         finding['tab3']!.complete(null);
         await eventually(() => !send.running && send.waiting != null);
         send.cancelWaiting();
@@ -3135,25 +3180,33 @@ void main() {
         expect(send.lastSentOk, isFalse);
       });
 
-      test('while a device is being sent to, the status names it and '
-          'which of how many it is', () async {
+      test('while a device is being sent to, the send in front names it, '
+          'and the others wait their turn', () async {
         final send = await withThree();
         peer.hold = Completer<void>();
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => peer.signal != null);
-        expect(send.sending, 'Sending 1 of 1… To Mac, device 1 of 3.');
+        expect(inFront(send), [
+          ('Mac', DeviceStage.underWay, SendStage.sending),
+          ('PC', DeviceStage.waiting, null),
+          ('Tablet', DeviceStage.waiting, null),
+        ]);
         peer.hold!.complete();
         await sending;
-        expect(send.sending, isNull);
+        expect(send.active, isNull);
       });
 
-      test('a line that names the device already gets only the '
-          'count', () async {
+      test('while the first device is looked for, the send in front says '
+          'so, and the others wait their turn', () async {
         final send = await withThree();
         finding['mac1'] = Completer<Uri?>();
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => held == 1);
-        expect(send.sending, 'Looking for Mac… Device 1 of 3.');
+        expect(inFront(send), [
+          ('Mac', DeviceStage.underWay, SendStage.looking),
+          ('PC', DeviceStage.waiting, null),
+          ('Tablet', DeviceStage.waiting, null),
+        ]);
         finding.remove('mac1')!.complete(Uri.parse('http://192.168.1.23:8765'));
         await sending;
       });
@@ -3196,7 +3249,9 @@ void main() {
         peer.hold = Completer<void>();
         final sending = send.sendFiles([named('a.pdf')]);
         await eventually(() => peer.signal != null);
-        expect(send.sending, 'Sending 1 of 1…');
+        expect(inFront(send), [
+          ('PC', DeviceStage.underWay, SendStage.sending),
+        ]);
         peer.hold!.complete();
         await sending;
         expect(send.lastSent!.$1, 'Sent 1 to PC.');

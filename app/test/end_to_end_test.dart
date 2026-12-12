@@ -1,5 +1,3 @@
-import 'package:screensync/src/l10n.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -196,7 +194,6 @@ void main() {
     addTearDown(client.close);
     final runner = SendRunner(
       me: () => me,
-      strings: () => en,
       find: (_) async => null,
       offer:
           (
@@ -426,7 +423,6 @@ void main() {
         browse: () => const Stream.empty(),
         runner: SendRunner(
           me: () => app.settings.me,
-          strings: () => en,
           find: (_) async => null,
           offer: client.offer,
           check: client.check,
@@ -722,7 +718,10 @@ void main() {
         answer = (_) => asked.future;
         final send = await sender();
         final sending = send.sendFiles([big('film.bin', mb)]);
-        await eventually(() => send.sending == en.waiting('Mac'));
+        // Mac's row: under way, asked about there.
+        await eventually(
+          () => send.active?.devices.single.step == SendStage.asking,
+        );
 
         send.cancel();
         await sending;
@@ -886,7 +885,6 @@ void main() {
         browse: search.all,
         runner: SendRunner(
           me: () => app.settings.me,
-          strings: () => en,
           find: search.find,
           offer: client.offer,
           check: client.check,

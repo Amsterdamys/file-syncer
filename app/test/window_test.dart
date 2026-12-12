@@ -2171,7 +2171,12 @@ void main() {
             for (final key in ['action-file', 'action-text']) {
               await fit.reachable(tester, find.byKey(ValueKey(key)), size, key);
             }
-            await fit.reachable(tester, find.text(s.settings), size, 'Settings');
+            await fit.reachable(
+              tester,
+              find.text(s.settings),
+              size,
+              'Settings',
+            );
             await fit.reachable(
               tester,
               find.text('Pixel 8'),

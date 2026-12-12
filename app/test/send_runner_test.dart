@@ -150,12 +150,17 @@ void main() {
       'open File Syncer on Mac.';
 
   late Directory tmp;
-  late List<String> statuses;
+
+  /// Where the send stood each time `onStatus` was told: [stage] is what
+  /// `onStage` said last.
+  late List<SendStage> statuses;
+  SendStage? stage;
   late List<Uri> reached;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('send_runner_test');
     statuses = [];
+    stage = null;
     reached = [];
   });
   tearDown(() => tmp.deleteSync(recursive: true));
@@ -167,7 +172,6 @@ void main() {
   SendRunner runnerFor(FakeNet net, {Future<bool> Function()? vpnOn}) =>
       SendRunner(
         me: () => me,
-        strings: () => en,
         find: net.find,
         offer: net.offer,
         check: net.check,
@@ -188,7 +192,8 @@ void main() {
     files(names),
     kind: kind,
     target: to ?? target,
-    onStatus: statuses.add,
+    onStage: (now) => stage = now,
+    onStatus: () => statuses.add(stage!),
     onReached: (a) async => reached.add(a),
   );
 
@@ -208,11 +213,9 @@ void main() {
     expect(net.uploads, [(here, 'a.pdf', 'r1'), (here, 'b.pdf', 'r1')]);
     expect(net.doneCalls, [(here, 'r1')]);
     expect(reached, [here]);
-    expect(statuses, [
-      'Looking for Mac…',
-      'Sending 1 of 2…',
-      'Sending 2 of 2…',
-    ]);
+    // Looking for it, then once for each file as it is the first that is
+    // not over.
+    expect(statuses, [SendStage.looking, SendStage.sending, SendStage.sending]);
   });
 
   test('falls back to the last address', () async {
@@ -306,11 +309,7 @@ void main() {
     final result = await run(net, ['a.pdf']);
     expect(result.message(en), 'Sent 1 to Mac.');
     expect(result.ok, isTrue);
-    expect(statuses, [
-      'Looking for Mac…',
-      'Waiting for an answer on Mac…',
-      'Sending 1 of 1…',
-    ]);
+    expect(statuses, [SendStage.looking, SendStage.asking, SendStage.sending]);
   });
 
   test('onStage hears where the send stands, once each: looked for, asked '
@@ -404,14 +403,14 @@ void main() {
     expect(net.doneCalls, [(before, 'r1')]);
   });
 
-  test('text: status "Sending text…", result "Text sent"', () async {
+  test('text: told as sending, result "Text sent"', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final result = await run(net, [
       'Text 2026-11-29 12.30.05.txt',
     ], kind: OfferKind.text);
     expect(result.message(en), 'Text sent to Mac.');
     expect(result.ok, isTrue);
-    expect(statuses.last, 'Sending text…');
+    expect(statuses.last, SendStage.sending);
     expect(net.asked.single.$1, OfferKind.text);
   });
 
@@ -464,7 +463,6 @@ void main() {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
       me: () => me,
-      strings: () => en,
       find: (_) => Completer<Uri?>().future,
       offer: net.offer,
       check: net.check,
@@ -482,7 +480,6 @@ void main() {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final runner = SendRunner(
       me: () => me,
-      strings: () => en,
       find: (_) async => throw StateError('no Wi-Fi'),
       offer: net.offer,
       check: net.check,
@@ -497,10 +494,10 @@ void main() {
     expect(result.message(en), 'Sent 1 to Mac.');
   });
 
-  test('status lines and results carry the device\'s name', () async {
+  test('results carry the device\'s name', () async {
     const pc = SavedDevice(id: 'pc2', name: "Jordan's PC");
     final result = await run(FakeNet(), ['a.pdf'], to: pc);
-    expect(statuses, ["Looking for Jordan's PC…"]);
+    expect(statuses, [SendStage.looking]);
     expect(result.message(en), startsWith("Jordan's PC wasn’t found."));
   });
 
@@ -741,24 +738,25 @@ void main() {
         net.hold[name] = Completer<void>();
       }
       final seen = <SendProgress>[];
-      final lines = <String>[];
       final running = runnerFor(net).run(
         files(['a', 'b', 'c', 'd']),
         kind: OfferKind.files,
         target: target,
         onProgress: seen.add,
-        onStatus: lines.add,
+        onStage: (now) => stage = now,
+        onStatus: () => statuses.add(stage!),
       );
       await settle();
-      // Three started; two of them said how far they are.
+      // Three started; two of them said how far they are. The files were
+      // told once: the first that is not over is the first.
       expect((seen.last.index, seen.last.count), (1, 4));
       expect((seen.last.sent, seen.last.bytes), (3, 12));
-      expect(lines.last, 'Sending 1 of 4…');
+      expect(statuses, [SendStage.looking, SendStage.sending]);
 
       net.hold['b']!.complete();
       await settle();
-      // One is over: "2 of 4", and the fourth has started.
-      expect(lines.last, 'Sending 2 of 4…');
+      // One is over: "2 of 4", told again, and the fourth has started.
+      expect(statuses, hasLength(3));
       expect(seen.last.index, 2);
       expect(seen.last.sent, 3 + 2);
 
@@ -769,13 +767,14 @@ void main() {
       net.hold['d']!.complete();
       final result = await running;
       expect(result.sent, 4);
-      expect(lines.last, 'Sending 4 of 4…');
-      // It was said once each time it changed.
-      expect(lines.where((line) => line.startsWith('Sending')), [
-        'Sending 1 of 4…',
-        'Sending 2 of 4…',
-        'Sending 3 of 4…',
-        'Sending 4 of 4…',
+      // It was told once each time the first file that is not over
+      // changed: 1, 2, 3 and 4 of 4.
+      expect(statuses, [
+        SendStage.looking,
+        SendStage.sending,
+        SendStage.sending,
+        SendStage.sending,
+        SendStage.sending,
       ]);
     });
   });
@@ -790,7 +789,8 @@ void main() {
       files(names),
       kind: kind,
       target: target,
-      onStatus: statuses.add,
+      onStage: (now) => stage = now,
+      onStatus: () => statuses.add(stage!),
       cancel: cancel,
     );
 
@@ -863,7 +863,6 @@ void main() {
       final cancel = CancelSignal();
       final slow = SendRunner(
         me: () => me,
-        strings: () => en,
         find: (_) async => null,
         offer: FakeNet(offers: {before: asking}).offer,
         check: (_, _) async => OfferState.asking,
@@ -891,7 +890,6 @@ void main() {
     SendRunner waiting(Completer<OfferReply?> answer, List<String> taken) =>
         SendRunner(
           me: () => me,
-          strings: () => en,
           find: (_) async => null,
           offer: (
             base, {

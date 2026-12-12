@@ -59,8 +59,6 @@ void main() {
       'Отправлено 5 файлов. Не удалось отправить 21 файл.',
     );
     expect(ru.declined('MacBook Pro'), 'Отклонено на MacBook Pro.');
-    expect(ru.looking('MacBook Pro'), 'Ищем MacBook Pro…');
-    expect(ru.sendingOf(2, 3), 'Отправка: 2 из 3…');
     expect(ru.chooseDeviceFirst, 'Выберите устройство для отправки.');
     expect(ru.sendTo, 'Куда отправить');
     expect(ru.sendFiles, 'Отправить файл');
@@ -80,7 +78,6 @@ void main() {
       'Poslato: 2 fajla. Slanje nije uspelo: 1 fajl.',
     );
     expect(sr.declined('MacBook Pro'), 'Odbijeno na uređaju „MacBook Pro“.');
-    expect(sr.looking('MacBook Pro'), 'Tražim uređaj „MacBook Pro“…');
     expect(sr.chooseDeviceFirst, 'Izaberite uređaj za slanje.');
     expect(sr.sendTo, 'Pošalji na');
     expect(sr.sendFiles, 'Pošalji fajl');

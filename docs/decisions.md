@@ -236,7 +236,9 @@ this page disagree, this page is newer.
   - **Only the first try of a send says "Looking for X…".** The tries
     after it show nothing until the device answers; the waiting line
     stays. A new send to a device that is being waited for joins the
-    waiting ones without a line of its own.
+    waiting ones without a line of its own. *(Since 2026-12-12 no line
+    says it: the device's row says "Looking for it…", by the same
+    rule.)*
   - **Once a device is back, the sends for it go one right after the
     other,** each with its usual lines, in the order they were made.
   - **A try that shows nothing makes way for a new send to another

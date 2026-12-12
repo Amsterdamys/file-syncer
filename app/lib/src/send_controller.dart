@@ -485,7 +485,6 @@ class SendController extends ChangeNotifier {
   /// one in [_unsentText], and 0 while the box is empty.
   int _texts = 0;
   int _keptText = 0;
-  String? _sending;
 
   /// Where the send in front stands, for its row in a send to several.
   SendStage? _stage;
@@ -498,8 +497,8 @@ class SendController extends ChangeNotifier {
   /// What was sent and is not over yet, in the order it was sent.
   final _queue = <_Send>[];
 
-  /// The send the line on the screen is about: one that is being tried
-  /// for the first time, or whose device has answered.
+  /// The send in front ([active]): one that is being tried for the first
+  /// time, or whose device has answered.
   _Send? _front;
 
   /// The send that is being tried right now, and the way to stop the try.
@@ -641,39 +640,9 @@ class SendController extends ChangeNotifier {
   /// don't count.
   bool get running => _front != null;
 
-  /// The line to show for the send in front. In a send to several
-  /// devices it also names the device, and says which of how many it is:
-  /// the first that is dealt with, the second, and so on. A device that
-  /// was tried and is waited for now was dealt with, as one that is over;
-  /// when it comes back, it is the last.
-  String? get sending {
-    final line = _sending;
-    final front = _front;
-    if (line == null || front == null) return line;
-    final sends = front.group.sends;
-    if (sends.length == 1) return line;
-    final index =
-        sends
-            .where(
-              (send) =>
-                  send != front &&
-                  (send.ended || _away.containsKey(send.target.id)),
-            )
-            .length +
-        1;
-    final name = front.target.name;
-    final s = app.strings;
-    return line.contains(name)
-        ? s.deviceOf(line, index, sends.length)
-        : s.toDeviceOf(line, name, index, sends.length);
-  }
-
   /// How far the files of the send in front are, how fast they go and how
   /// long they still take; `null` when no files are going out.
   Transfer? get progress => _progress;
-
-  /// Whether there is a send in front to stop.
-  bool get canCancel => _front != null;
 
   /// Stops the send in front, wherever it stands. The file that is going
   /// out is dropped by the receiver; the files that went through stay
@@ -1439,7 +1408,6 @@ class SendController extends ChangeNotifier {
         // It is the send in front from this moment, not one more that
         // waits; a try that shows nothing makes way for it.
         _front = send;
-        _sending = app.strings.looking(send.target.name);
         _stage = SendStage.looking;
         if (_trying != null) {
           _makeWay = true;
@@ -1537,15 +1505,14 @@ class SendController extends ChangeNotifier {
     for (final row in send.rows) {
       row.reset();
     }
-    void show(String line) {
+    void show() {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
-      _sending = line;
       _stage = stage;
       _changed();
     }
 
-    if (!_away.containsKey(id)) show(app.strings.looking(send.target.name));
+    if (!_away.containsKey(id)) show();
     SendResult? result;
     try {
       result = await runner.run(
@@ -1554,7 +1521,7 @@ class SendController extends ChangeNotifier {
         target: _whereNow(send.target),
         cancel: cancel,
         onStage: (now) => stage = now,
-        onStatus: (status) {
+        onStatus: () {
           if (_front != send) {
             // Still looking, in silence.
             if (!reached) return;
@@ -1566,7 +1533,7 @@ class SendController extends ChangeNotifier {
             send.waited = false;
             _reopen(send.group);
           }
-          show(status);
+          show();
         },
         onFile: (index, stage, sent) {
           if (index < 0 || index >= send.rows.length) return;
@@ -1704,7 +1671,6 @@ class SendController extends ChangeNotifier {
 
   void _leaveFront() {
     _front = null;
-    _sending = null;
     _stage = null;
     _progress = null;
     _progressTold = null;

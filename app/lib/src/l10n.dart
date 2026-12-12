@@ -209,8 +209,6 @@ abstract class Strings {
   /// How a send ended that the user of the device named [target] stopped
   /// while its files were arriving there.
   String stoppedThere(String target, int sent, int total);
-  String looking(String target);
-  String waiting(String target);
 
   /// Ends the send a page shows; the others in the queue stay.
   String get stopSending;
@@ -307,8 +305,6 @@ abstract class Strings {
   String get chooseFiles;
   String get preparingTitle;
 
-  String sendingOf(int index, int total);
-  String get sendingText;
   String get textTooLong;
   String get wentWrong;
   String get chooseDeviceFirst;
@@ -584,10 +580,6 @@ abstract class Strings {
   String partThen(int sent, int total, String why) =>
       '$why · ${briefPart(sent, total)}';
 
-  /// The status line of such a send: when its [line] names the device
-  /// already, and when it does not.
-  String deviceOf(String line, int index, int count);
-  String toDeviceOf(String line, String target, int index, int count);
   String fromDevice(String from);
   String get textPlaceholder;
   String get send;
@@ -768,10 +760,6 @@ class _En extends Strings {
   String stoppedThere(String target, int sent, int total) =>
       'Stopped on $target. Sent $sent of $total.';
   @override
-  String looking(String target) => 'Looking for $target…';
-  @override
-  String waiting(String target) => 'Waiting for an answer on $target…';
-  @override
   String get stopSending => 'Stop sending';
   @override
   String get stopReceiving => 'Stop receiving';
@@ -844,10 +832,6 @@ class _En extends Strings {
   String get chooseFiles => 'Choose files';
   @override
   String get preparingTitle => 'Preparing files';
-  @override
-  String sendingOf(int index, int total) => 'Sending $index of $total…';
-  @override
-  String get sendingText => 'Sending text…';
   @override
   String get textTooLong =>
       'Text is too long. Shorten your draft in Send text and try '
@@ -1203,12 +1187,6 @@ class _En extends Strings {
       'Check that all the devices use the same Wi-Fi, and open File Syncer '
       'on them.';
   @override
-  String deviceOf(String line, int index, int count) =>
-      '$line Device $index of $count.';
-  @override
-  String toDeviceOf(String line, String target, int index, int count) =>
-      '$line To $target, device $index of $count.';
-  @override
   String fromDevice(String from) => 'From $from';
   @override
   String get textPlaceholder => 'Type or paste text…';
@@ -1396,10 +1374,6 @@ class _Ru extends Strings {
   String stoppedThere(String target, int sent, int total) =>
       'Остановлено на $target. Отправлено $sent из $total.';
   @override
-  String looking(String target) => 'Ищем $target…';
-  @override
-  String waiting(String target) => 'Ждём ответа на $target…';
-  @override
   String get stopSending => 'Остановить отправку';
   @override
   String get stopReceiving => 'Остановить получение';
@@ -1472,10 +1446,6 @@ class _Ru extends Strings {
   String get chooseFiles => 'Выберите файлы';
   @override
   String get preparingTitle => 'Подготовка файлов';
-  @override
-  String sendingOf(int index, int total) => 'Отправка: $index из $total…';
-  @override
-  String get sendingText => 'Отправка текста…';
   @override
   String get textTooLong =>
       'Текст слишком длинный. Откройте «Отправить текст», сократите '
@@ -1842,12 +1812,6 @@ class _Ru extends Strings {
       'Проверьте, что все устройства в одной сети Wi-Fi. Откройте на них '
       'File Syncer.';
   @override
-  String deviceOf(String line, int index, int count) =>
-      '$line Устройство $index из $count.';
-  @override
-  String toDeviceOf(String line, String target, int index, int count) =>
-      '$line На $target, устройство $index из $count.';
-  @override
   String fromDevice(String from) => 'От $from';
   @override
   String get textPlaceholder => 'Введите или вставьте текст…';
@@ -2037,11 +2001,6 @@ class _Sr extends Strings {
   String stoppedThere(String target, int sent, int total) =>
       'Zaustavljeno na uređaju „$target“. Poslato $sent od $total.';
   @override
-  String looking(String target) => 'Tražim uređaj „$target“…';
-  @override
-  String waiting(String target) => 'Čeka se odgovor na uređaju „$target“…';
-
-  @override
   String get stopSending => 'Zaustavi slanje';
   @override
   String get stopReceiving => 'Zaustavi prijem';
@@ -2114,10 +2073,6 @@ class _Sr extends Strings {
   String get chooseFiles => 'Izaberite fajlove';
   @override
   String get preparingTitle => 'Priprema fajlova';
-  @override
-  String sendingOf(int index, int total) => 'Slanje: $index od $total…';
-  @override
-  String get sendingText => 'Slanje teksta…';
   @override
   String get textTooLong =>
       'Tekst je predugačak. Otvorite „Pošalji tekst“, skratite ga i '
@@ -2484,12 +2439,6 @@ class _Sr extends Strings {
   String get notFoundCheck =>
       'Proverite da svi uređaji koriste istu Wi-Fi mrežu. Otvorite File '
       'Syncer na njima.';
-  @override
-  String deviceOf(String line, int index, int count) =>
-      '$line Uređaj $index od $count.';
-  @override
-  String toDeviceOf(String line, String target, int index, int count) =>
-      '$line Na $target, uređaj $index od $count.';
   @override
   String fromDevice(String from) => 'Sa uređaja $from';
   @override

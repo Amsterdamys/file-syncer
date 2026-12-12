@@ -2127,10 +2127,7 @@ void main() {
       expect(CircleKey.decode((await store.load()).key!), testKey);
       expect(announcer.tags.last, testKey.tag);
       // A device of the circle in the file still reaches it.
-      expect(
-        (await Phone(c.listeningPort!).offer(1, 10))['state'],
-        'accepted',
-      );
+      expect((await Phone(c.listeningPort!).offer(1, 10))['state'], 'accepted');
     });
 
     test('Start over makes a new key: a request with the old bearer gets '

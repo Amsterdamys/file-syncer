@@ -567,9 +567,11 @@ new travels, and `SendRunner` does not know about it.
   hides nothing. `SendController.latest` keeps the last send that ended
   (files or a text); `showLatest` opens a files send's page again.
 - The send *in front* is the one the status line is about: a send on
-  its first try, or any send from the moment its device answered.
-  `running`, `sending`, `progress`, `cancel()` are about it. Everything
-  else in the queue is what `waiting` counts and `cancelWaiting()` ends.
+  its first try, or any send from the moment its device answered, which
+  the runner's `onStatus` tells (the step is what `onStage` said last).
+  `running`, `active` (its page as `shown` would draw it), `progress`,
+  `cancel()` are about it. Everything else in the queue is what
+  `waiting` counts and `cancelWaiting()` ends.
 - The device is kept awake from the first send that enters the queue to
   the last that leaves it.
 
@@ -606,11 +608,11 @@ for each device, so every published version receives it.
   waited for itself is not among them, whatever another send gave it.
   `Waiting.count` counts groups: two devices of one send that are
   waited for are one send that waits.
-- `sending` names the device and which of how many it is ("Sending 1 of
-  2… To iPad, device 2 of 3."): the count is of the devices dealt with
-  so far, not the device's place in the list. A device that was tried
-  and is waited for counts as dealt with; when it comes back, it is the
-  last.
+- Where each device stands is said by its row (`DeviceView`, under "The
+  popups"): the one in front with its step, the others waiting their
+  turn, waited for, or over. No line counts the devices: the one that
+  did ("Sending 1 of 2… To iPad, device 2 of 3.") was shown by no screen
+  after the design, and was removed on 2026-12-12.
 - `cancel()` (Cancel on the status line while a send is in front) and
   `stopShown()` (Stop sending in the popup) end every send of the group
   that is not over (`_stop`). `cancelWaiting()` ends what waits, of

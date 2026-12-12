@@ -166,7 +166,6 @@ Future<void> _run({
     browse: search.all,
     runner: SendRunner(
       me: () => app.settings.me,
-      strings: () => app.strings,
       find: search.find,
       offer: client.offer,
       check: client.check,

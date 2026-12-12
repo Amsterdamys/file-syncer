@@ -209,7 +209,6 @@ Future<void> _windowsMain() async {
     browse: search.all,
     runner: SendRunner(
       me: () => controller.settings.me,
-      strings: () => controller.strings,
       find: search.find,
       offer: client.offer,
       check: client.check,

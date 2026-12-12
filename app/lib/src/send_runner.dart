@@ -110,7 +110,6 @@ class SendResult {
 class SendRunner {
   SendRunner({
     required this.me,
-    required this.strings,
     required this.find,
     required this.offer,
     required this.check,
@@ -125,9 +124,6 @@ class SendRunner {
   /// This device as it is now (its name can change), named in every
   /// request.
   final Peer Function() me;
-
-  /// The language of the lines handed to `onStatus`, as it is now.
-  final Strings Function() strings;
 
   /// Where the device with this id answers right now, or `null`.
   final Future<Uri?> Function(String id) find;
@@ -170,10 +166,11 @@ class SendRunner {
 
   /// Sends [files] to [target] as one request of [kind].
   ///
-  /// [onStatus] gets each line to show while the send is under way,
-  /// [onStage] where it stands, once each time that changes, just before
-  /// the line that says so, [onReached] the address at which [target]
-  /// itself answered, and
+  /// [onStatus] is told each time the send moves on while it is under
+  /// way: it looks for the device, it is asked about there, and the first
+  /// file that is not over changes. [onStage] hears where it stands, once
+  /// each time that changes, just before [onStatus] is told so.
+  /// [onReached] gets the address at which [target] itself answered, and
   /// [onProgress] how far the files are (not for a text, which is through
   /// before anyone could look). [onFile] hears of each file by its place
   /// in [files]: that it started, how many of its bytes are through, and
@@ -187,7 +184,7 @@ class SendRunner {
     List<File> files, {
     required OfferKind kind,
     required SavedDevice target,
-    void Function(String status)? onStatus,
+    void Function()? onStatus,
     void Function(SendStage stage)? onStage,
     Future<void> Function(Uri address)? onReached,
     void Function(SendProgress progress)? onProgress,
@@ -236,7 +233,7 @@ class SendRunner {
     }
 
     stageIs(SendStage.looking);
-    onStatus?.call(strings().looking(target.name));
+    onStatus?.call();
     Uri? found;
     try {
       // Awaited in a function of its own, so the time limit is put on a
@@ -332,7 +329,7 @@ class SendRunner {
     if (stopped()) return stop(SendEnd.cancelled);
     if (state == OfferState.asking && id != null) {
       stageIs(SendStage.asking);
-      onStatus?.call(strings().waiting(target.name));
+      onStatus?.call();
       final waited = Stopwatch()..start();
       while (state == OfferState.asking) {
         if (waited.elapsed >= askWait) return stop(SendEnd.noAnswer);
@@ -380,7 +377,7 @@ class SendRunner {
       halt.cancel();
     }
 
-    // The first file that is not over, for "Sending 2 of 5…".
+    // The first file that is not over: where the whole send stands.
     int first() => sent + failed < total ? sent + failed + 1 : total;
     int? said;
     void say() {
@@ -388,9 +385,7 @@ class SendRunner {
       if (index == said) return;
       said = index;
       stageIs(SendStage.sending);
-      onStatus?.call(
-        shows ? strings().sendingOf(index, total) : strings().sendingText,
-      );
+      onStatus?.call();
     }
 
     void tell() {

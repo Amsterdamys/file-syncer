@@ -666,7 +666,6 @@ class FakeSend extends SendController {
         browse: () => const Stream.empty(),
         runner: SendRunner(
           me: () => const Peer(id: 'mac1', name: 'Mac'),
-          strings: () => en,
           find: (_) async => null,
           offer: _noOffer,
           check: (_, _) async => null,
@@ -681,7 +680,6 @@ class FakeSend extends SendController {
   List<FoundDevice> found = const [];
   bool busySearching = false;
   bool busySending = false;
-  String? sendingLine;
   (String, DateTime)? last;
 
   /// What a search "finds" when it is started.
@@ -710,9 +708,6 @@ class FakeSend extends SendController {
   bool get running => busySending;
 
   @override
-  String? get sending => sendingLine;
-
-  @override
   (String, DateTime)? get lastSent => last;
 
   /// How far the send is, when a test says one runs.
@@ -720,9 +715,6 @@ class FakeSend extends SendController {
 
   @override
   Transfer? get progress => shownProgress;
-
-  @override
-  bool get canCancel => busySending;
 
   @override
   void cancel() => calls.add('cancel');
@@ -806,7 +798,6 @@ class FakeSend extends SendController {
     List<FoundDevice>? devices,
     bool? searching,
     bool? running,
-    String? sending,
     (String, DateTime)? lastSent,
     bool? lastSentOk,
   }) {
@@ -814,7 +805,6 @@ class FakeSend extends SendController {
     found = devices ?? found;
     busySearching = searching ?? busySearching;
     busySending = running ?? busySending;
-    sendingLine = sending;
     last = lastSent ?? last;
     notifyListeners();
   }
