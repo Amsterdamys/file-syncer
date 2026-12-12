@@ -286,6 +286,46 @@ void main() {
     await eventually(() => listener.connections == 0);
   });
 
+  test(
+    'written to after the other side reset it, a connection fails as a '
+    'closed socket does: with a SocketException, never a StateError',
+    () async {
+      // As a receiver whose user stops a transfer: it resets the connection
+      // while this side writes nothing, between two pieces of a file, and
+      // the next piece goes out once Dart's TLS has ended. Dart's TLS then
+      // fails at telling so on its stream, which it has closed, and throws a
+      // StateError, which a sender does not take for a network error.
+      final resetting = await RawServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(resetting.close);
+      resetting.listen((plain) async {
+        final tls = await RawSecureSocket.secureServer(
+          plain,
+          identity.serverContext(),
+        );
+        tls.listen((_) {}, onError: (Object _) {});
+        plain
+          ..setRawOption(resetOnClose!)
+          ..close();
+      });
+      final connecting = await startTlsConnect(
+        '127.0.0.1',
+        resetting.port,
+        context: clientContext(),
+        onBadCertificate: (_) => true,
+      );
+      final client = await connecting.socket;
+      addTearDown(client.destroy);
+      client.listen((_) {}, onError: (Object _) {});
+      await eventually(() => tlsEnded(client));
+
+      client.add([1, 2, 3]);
+      await expectLater(client.flush(), throwsA(isA<SocketException>()));
+    },
+  );
+
   group('a connection that is destroyed with bytes still to send', () {
     test('to a peer that never reads: it keeps its place, and its '
         'descriptor, until the linger ends, and then both are gone, with no '

@@ -2172,6 +2172,16 @@ window and a real Windows window with the fix.
   announces hundreds of devices with this circle's tag makes this device
   open as many connections at once, each for two seconds at most, while
   a search runs (the direct search asks at most 64 addresses at a time).
+- **A Stop on the receiving device between two writes of the sender
+  shows as stopped there since 2026-12-12, seen only in the tests on the
+  Mac.** Dart's TLS socket, written to after the other side reset the
+  connection, threw a `StateError`, which the sender took for an error
+  of its own: "Something went wrong" in about one run in thirteen of the
+  end-to-end test "Cancel on the receiving device in the middle…" (5 of
+  64). The project's TLS socket now passes it on as the
+  `SocketException` Dart meant (`docs/lessons.md`), and 60 runs after the
+  fix showed the stop every time. Not seen between two real devices,
+  where the reset comes over Wi-Fi.
 - **A Stop while a connection is still being made waits for it.** A
   send stopped while its device has taken the connection but not
   finished the TLS handshake ends at the connect limit (3 s), with

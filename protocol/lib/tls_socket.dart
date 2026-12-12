@@ -750,8 +750,20 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
     _end();
   }
 
-  int _write(List<int> data, int offset, int length) =>
-      _raw?.write(data, offset, length) ?? 0;
+  int _write(List<int> data, int offset, int length) {
+    final raw = _raw;
+    if (raw == null) return 0;
+    try {
+      return raw.write(data, offset, length);
+    } on StateError {
+      // Written to after its end, Dart's TLS socket means to say so on its
+      // stream, which it closed at that end, and that fails with a
+      // StateError. A sender does not take that for a network error: it
+      // comes when the other side resets the connection between two
+      // writes, as a receiver does when its user stops a transfer.
+      throw const SocketException('Writing to a closed socket');
+    }
+  }
 
   void _enableWriteEvent() => _raw?.writeEventsEnabled = true;
 

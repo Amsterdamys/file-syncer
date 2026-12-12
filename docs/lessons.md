@@ -844,6 +844,26 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   when it is done (`resetBeforeTaken` in `receiver/test/helpers.dart`).
   A client never meets this: dart:io has read its local port while
   connecting, and its address is the one it dialled.
+- **A TLS socket written to after the other side reset it throws a
+  `StateError`, not a `SocketException`.** A reset that reaches Dart's
+  TLS socket between two writes ends it (`_close()` in
+  `io/secure_socket.dart` closes its stream). The next write then finds
+  the socket closed and means to say "Writing to a closed socket" on
+  that stream, and `write` throws `Bad state: Cannot add event after
+  closing` instead. Dart's own `SecureSocket` passes that on as the
+  write's error, and so did `_TlsSocket`, which follows it; a reset that
+  comes while a write waits fails that write with the reset's
+  `SocketException`. The app's sender takes only network exceptions for
+  a broken upload, so a Stop on the receiving device showed "Something
+  went wrong" on the sender about once in thirteen runs of the
+  end-to-end test "Cancel on the receiving device in the middle…" (5 of
+  64 on the Mac, 2026-12-12). `_TlsSocket._write` now throws the
+  `SocketException` Dart meant (`protocol/lib/tls_socket.dart`). Found
+  by printing, in a throwaway copy, what the sender caught, with its
+  stack and the order of the socket's events. The test that makes the
+  moment at will (`protocol/test/tls_socket_test.dart`) resets the
+  connection as soon as TLS is up, waits until the client's TLS socket
+  has ended (`tlsEnded`), and writes.
 - **`HttpClientRequest.abort()` does nothing once the answer's head has
   come.** A `Future.timeout` around a request leaves the request and its
   connection open; `abort()` ends it while the answer has not begun, and
