@@ -933,6 +933,36 @@ What the design protects against, stated plainly:
   take as long as an upload, with no more than 10 s between two pieces,
   and the request stays open meanwhile. A request without the bearer is
   never read past the 10 s of its answer.
+- **Builder's call (2026-12-12, the second reading's sixth finding): an
+  announced device is listed only once it has proved that it holds the
+  circle's key.** The tag in an announcement is public: anyone on the
+  Wi-Fi hears it and can announce it too, with any name and any id.
+  Until then such a stranger was listed as one of the user's devices,
+  and one that also took the id of a real device could be the address a
+  send went to first. The send failed at TLS, so nothing reached the
+  stranger, but the list was wrong and the real device could be missed.
+  Now `Search` (`app/lib/src/direct_search.dart`) asks an announced
+  device who it is (`GET /who`) at the address it announces, through the
+  client that checks the certificate, as the direct search asks, and
+  passes it on only when the answer comes with the id it announced. A
+  send takes the first address of its device that proves itself and
+  skips the others. **The cost: one question for each announced device
+  at each address, per key.** A device that has proved itself at an
+  address is kept so while the key stays, and is asked again once it
+  changes. What the direct search finds has proved itself already and is
+  not asked again. A device that failed (no answer, a refused
+  certificate, another id) is asked again by the next search. Kept out
+  for as long as the key stays, a device that was asleep for one search
+  would stay off the list until the app is started again, and a
+  computer's app runs for weeks. A version 1 device has no TLS and can
+  prove nothing: it is listed as outdated, as before, and never sent
+  to. Adding a device is unchanged: the new device has no key to check
+  with, and sends nothing secret. The price: what is announced for an id
+  at an address where it has proved itself is believed while the key
+  stays, its name included; a stranger who later has that address and
+  announces that id is listed, and a send to it fails at TLS, as before.
+  Nothing that travels between devices changed (`GET /who` over TLS
+  existed).
 
 ## Public downloads
 

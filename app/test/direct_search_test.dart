@@ -917,10 +917,16 @@ void main() {
     });
 
     group('Search: announced and asked as the app uses them', () {
-      DirectSearch asking(Map<String, FoundDevice> answers) => DirectSearch(
+      /// A direct search in which [answers] says who answers at which
+      /// address, to its own asking and to the check of an announced device
+      /// alike. It asks the addresses in [answers], or those in [where].
+      DirectSearch asking(
+        Map<String, FoundDevice> answers, {
+        List<String>? where,
+      }) => DirectSearch(
         tag: () => tag,
         identity: () => testIdentity,
-        where: () async => [for (final a in answers.keys) ip(a)],
+        where: () async => [for (final a in where ?? answers.keys) ip(a)],
         ask: (client, base, {required tag}) async => answers[base.host],
         sendAfter: Duration.zero,
       );
@@ -937,7 +943,12 @@ void main() {
               tags.add(tag);
               return Stream.fromIterable([phone]);
             },
-            direct: asking({'192.168.1.2': mac}),
+            // The phone answers where it announces itself, which the
+            // direct search does not ask.
+            direct: asking(
+              {'192.168.1.2': mac, '192.168.1.7': phone},
+              where: ['192.168.1.2'],
+            ),
           );
           final found = await collect(
             search.all(),
@@ -957,7 +968,7 @@ void main() {
             oldTag: () => null,
             identity: () => testIdentity,
             announced: ({required tag, oldTag}) => Stream.fromIterable([phone]),
-            direct: asking({}),
+            direct: asking({'192.168.1.7': phone}, where: []),
           );
           expect(await search.find(phoneId), phone.address);
         },
@@ -1057,6 +1068,260 @@ void main() {
           expect(await search.find('0000000000000000'), isNull);
         },
       );
+    });
+
+    group('Search: an announced device is listed only once it has proved '
+        'that it holds the circle\'s key', () {
+      // The tag is public: anyone on the Wi-Fi hears it and can announce it,
+      // with any name and any id. So an announced device is asked who it is
+      // at the address it announces, through the client that checks the
+      // certificate, as the direct search asks, and is passed on only when
+      // a device of the circle answers there with the same id.
+      const ipadId = '1122334455667788';
+
+      /// A search in which [announcing] gives what is announced, the direct
+      /// search asks the addresses [where] gives (none, unless told), and
+      /// [answer] says who answers at an address: to the direct search and
+      /// to the check of an announced device alike. Each question goes into
+      /// [asked], with the client that asked it.
+      Search searchOf(
+        Stream<FoundDevice> Function() announcing, {
+        required Future<FoundDevice?> Function(Uri base) answer,
+        List<String> Function()? where,
+        List<(HttpClient, Uri)>? asked,
+        CircleIdentity Function()? circle,
+      }) {
+        final identity = circle ?? () => testIdentity;
+        return Search(
+          tag: () => tag,
+          oldTag: () => 'cccccccccccccccc',
+          identity: identity,
+          announced: ({required tag, oldTag}) => announcing(),
+          direct: DirectSearch(
+            tag: () => tag,
+            identity: identity,
+            where: () async => [for (final a in where?.call() ?? []) ip(a)],
+            ask: (client, base, {required tag}) {
+              asked?.add((client, base));
+              return answer(base);
+            },
+            sendAfter: Duration.zero,
+          ),
+          findFor: const Duration(milliseconds: 300),
+        );
+      }
+
+      /// A search in which only [announcing] is announced and nothing
+      /// answers around, with the real question and the real check of the
+      /// certificate. Each question goes into [asked].
+      Search announcedOnly(FoundDevice announcing, List<Uri> asked) => Search(
+        tag: () => tag,
+        oldTag: () => null,
+        identity: () => testIdentity,
+        announced: ({required tag, oldTag}) =>
+            Stream.fromIterable([announcing]),
+        direct: DirectSearch(
+          tag: () => tag,
+          identity: () => testIdentity,
+          where: () async => [],
+          ask: (client, base, {required tag}) {
+            asked.add(base);
+            return askWho(client, base, tag: tag);
+          },
+        ),
+      );
+
+      /// A receiver on this computer that says it is [who], of the circle
+      /// that `tag` names, and shows the certificate of [security].
+      Future<Uri> listening(SecurityContext security, Peer who) async {
+        final receiver = await Receiver.start(
+          security: security,
+          folder: () => Directory.systemTemp,
+          token: () => 't0k',
+          me: () => who,
+          tag: () => tag,
+          decide: (_) => true,
+          port: 0,
+          address: InternetAddress.loopbackIPv4,
+          log: (_) {},
+        );
+        addTearDown(receiver.close);
+        return Uri.parse('https://127.0.0.1:${receiver.port}');
+      }
+
+      test('a stranger that announces this circle\'s tag, with the id and '
+          'the name of one of the user\'s devices, is not listed: it is '
+          'asked, and its certificate does not hold the key', () async {
+        // It shows the circle's own certificate as well: anyone can have
+        // that one, since every device of the circle shows it.
+        final there = await listening(
+          strangerContext(testIdentity),
+          const Peer(id: macId, name: 'MacBook Pro'),
+        );
+        final asked = <Uri>[];
+        final search = announcedOnly(
+          device(macId, 'MacBook Pro', there),
+          asked,
+        );
+        expect(await search.all().toList(), isEmpty);
+        expect(asked, [there]);
+      });
+
+      test('a device of the user\'s that announces itself is listed, with '
+          'its name and its id, once it has answered at its address', () async {
+        final there = await listening(
+          testIdentity.serverContext(),
+          const Peer(id: phoneId, name: 'Pixel 8'),
+        );
+        final asked = <Uri>[];
+        final search = announcedOnly(device(phoneId, 'Pixel 8', there), asked);
+        final listed = await search.all().toList();
+        expect(
+          [for (final d in listed) (d.peer.id, d.peer.name, d.address)],
+          [(phoneId, 'Pixel 8', there)],
+        );
+        expect(asked, [there]);
+      });
+
+      test('a device announced at two addresses, the first of which fails '
+          'its check, is listed at the second', () async {
+        final first = at('192.168.1.7');
+        final second = at('192.168.1.8');
+        final search = searchOf(
+          () => Stream.fromIterable([
+            device(phoneId, 'Pixel 8', first),
+            device(phoneId, 'Pixel 8', second),
+          ]),
+          // A stranger is at the first: its certificate is refused, and the
+          // question brings nothing.
+          answer: (base) async =>
+              base == second ? device(phoneId, 'Pixel 8', second) : null,
+        );
+        final listed = await search.all().toList();
+        expect([for (final d in listed) d.address], [second]);
+      });
+
+      test('a send skips the candidates that fail their check, and goes to '
+          'the address where the device proves itself', () async {
+        final silent = at('192.168.1.7');
+        final someoneElse = at('192.168.1.2');
+        final itself = at('192.168.1.8');
+        final search = searchOf(
+          () => Stream.fromIterable([
+            device(phoneId, 'Pixel 8', silent),
+            device(phoneId, 'Pixel 8', someoneElse),
+            device(phoneId, 'Pixel 8', itself),
+          ]),
+          answer: (base) async => {
+            // A device of the circle answers there, but not this one.
+            someoneElse: mac,
+            itself: device(phoneId, 'Pixel 8', itself),
+          }[base],
+        );
+        expect(await search.find(phoneId), itself);
+      });
+
+      test(
+        'a check that never answers keeps only its own device out: the '
+        'others are listed as soon as their own checks have answered',
+        () async {
+          final ipad = device(ipadId, 'iPad', at('192.168.1.9'));
+          final search = searchOf(
+            () => Stream.fromIterable([mac, phone, ipad]),
+            answer: (base) async {
+              if (base == mac.address) return Completer<FoundDevice?>().future;
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+              return base == phone.address ? phone : ipad;
+            },
+          );
+          final listed = await search
+              .all()
+              .take(2)
+              .toList()
+              .timeout(const Duration(seconds: 1));
+          expect([
+            for (final d in listed) d.peer.name,
+          ], unorderedEquals(['Pixel 8', 'iPad']));
+        },
+      );
+
+      test('a device that has proved itself is not asked again while the '
+          'circle stays, a send included, and is asked again, through the '
+          'new circle\'s client, once the key has changed', () async {
+        var circle = testIdentity;
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => Stream.fromIterable([phone]),
+          answer: (base) async => base == phone.address ? phone : null,
+          asked: asked,
+          circle: () => circle,
+        );
+        expect(await search.all().toList(), [phone]);
+        expect(await search.all().toList(), [phone]);
+        expect(await search.find(phoneId), phone.address);
+        expect(asked, hasLength(1));
+
+        circle = otherIdentity;
+        expect(await search.all().toList(), [phone]);
+        expect(
+          [for (final (_, base) in asked) base],
+          [phone.address, phone.address],
+        );
+        expect(asked[1].$1, isNot(same(asked[0].$1)));
+      });
+
+      test('a device that still has version 1 is listed as outdated without '
+          'a question, and is never found for a send', () async {
+        final old = FoundDevice(
+          peer: const Peer(id: phoneId, name: 'Pixel 8'),
+          address: at('192.168.1.7'),
+          outdated: true,
+        );
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => Stream.fromIterable([old]),
+          // It has no TLS: no question could reach it.
+          answer: (base) async => null,
+          asked: asked,
+        );
+        expect(await search.all().toList(), [old]);
+        expect(await search.find(phoneId), isNull);
+        expect(asked, isEmpty);
+      });
+
+      test('a device that the direct search found is not asked a second '
+          'time: neither for what it announces in that search, there or at '
+          'another address, nor for its announcement in the next', () async {
+        var addresses = ['192.168.1.2'];
+        var searches = 0;
+        final later = StreamController<FoundDevice>();
+        final asked = <(HttpClient, Uri)>[];
+        final search = searchOf(
+          () => searches++ == 0 ? later.stream : Stream.fromIterable([mac]),
+          answer: (base) async => base == mac.address ? mac : null,
+          where: () => addresses,
+          asked: asked,
+        );
+        // Announced in the first search once the direct search has found
+        // it: where it was found, and at its address on a cable.
+        final first = await search.all().map((found) {
+          if (!later.isClosed) {
+            later
+              ..add(mac)
+              ..add(device(macId, 'MacBook Pro', at('192.168.1.3')))
+              ..close();
+          }
+          return found;
+        }).toList();
+        expect(first, [mac]);
+        expect(asked, hasLength(1));
+
+        // The next search asks no address around, and the announcement
+        // alone brings the device up.
+        addresses = [];
+        expect(await search.all().toList(), [mac]);
+        expect(asked, hasLength(1));
+      });
     });
 
     test('whereToAsk names only home addresses, and none of this '

@@ -2162,6 +2162,16 @@ window and a real Windows window with the fix.
   itself, plainly, before this code hears of it: its socket still waits
   in FIN_WAIT_2, up to the same 60 s. Not seen on Android, an iPhone or
   iPad, or Windows.
+- **An announced device is listed only once it has answered over TLS**
+  (2026-12-12), seen only in the tests on the Mac. Its check has what
+  the direct search gives an address: half a second to connect and
+  finish TLS, two seconds in all. Whether a phone that sleeps, or a
+  Wi-Fi in power saving, answers within that is not seen on a real
+  device; one that does not is missing from that search's list, and is
+  asked again by the next one. The checks are not capped: a stranger who
+  announces hundreds of devices with this circle's tag makes this device
+  open as many connections at once, each for two seconds at most, while
+  a search runs (the direct search asks at most 64 addresses at a time).
 - **A Stop while a connection is still being made waits for it.** A
   send stopped while its device has taken the connection but not
   finished the TLS handshake ends at the connect limit (3 s), with

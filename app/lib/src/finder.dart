@@ -182,19 +182,43 @@ Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) {
 ///
 /// A device that answered when asked keeps that address: what is announced
 /// for it afterwards is dropped, because an announcement may name an
-/// address that cannot be reached, and the one that answered can. The
-/// search runs until both have ended or the listener cancels.
+/// address that cannot be reached, and the one that answered can.
+///
+/// Given [proves], an announced device is passed on only once that says
+/// yes, and not when the device has answered when asked by then: anyone
+/// can announce anything (see `Search`). A device that answered when asked
+/// is not proved again. The search runs until both have ended, and the
+/// proofs under way with them, or until the listener cancels.
 Stream<FoundDevice> both(
   Stream<FoundDevice> announced,
-  Stream<FoundDevice> asked,
-) {
+  Stream<FoundDevice> asked, {
+  Future<bool> Function(FoundDevice device)? proves,
+}) {
   late final StreamController<FoundDevice> out;
   final listening = <StreamSubscription<FoundDevice>>[];
   final answered = <String>{};
+  // The two searches, and each proof under way.
   var running = 2;
 
   void ended() {
     if (--running == 0 && !out.isClosed) out.close();
+  }
+
+  void announcedOne(FoundDevice device) {
+    if (answered.contains(device.peer.id)) return;
+    final check = proves;
+    if (check == null) {
+      out.add(device);
+      return;
+    }
+    running++;
+    unawaited(
+      Future.sync(() => check(device))
+          .then((yes) {
+            if (yes && !answered.contains(device.peer.id)) out.add(device);
+          }, onError: (Object _) {})
+          .whenComplete(ended),
+    );
   }
 
   void start() {
@@ -210,13 +234,7 @@ Stream<FoundDevice> both(
         ),
       )
       ..add(
-        announced.listen(
-          (device) {
-            if (!answered.contains(device.peer.id)) out.add(device);
-          },
-          onError: (Object _) {},
-          onDone: ended,
-        ),
+        announced.listen(announcedOne, onError: (Object _) {}, onDone: ended),
       );
   }
 
