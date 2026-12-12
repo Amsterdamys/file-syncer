@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';

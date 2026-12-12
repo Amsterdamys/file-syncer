@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';

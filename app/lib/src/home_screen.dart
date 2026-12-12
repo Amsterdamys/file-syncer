@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'compose_page.dart';
 import 'activity.dart';
+import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'joiner.dart';
@@ -16,7 +17,6 @@ import 'recipients.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
 import 'updater.dart';
-import 'widgets.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
 /// things stand.
