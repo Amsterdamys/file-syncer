@@ -716,6 +716,10 @@ class SendController extends ChangeNotifier {
   void _newKey(String? key) {
     if (_searched && _searchedWith == key) return;
     _devices = const [];
+    // Until a search with this key has ended, nothing is "not found": a
+    // key that goes back (its save failed) would otherwise show what that
+    // key found as missing.
+    _searched = false;
     _changed();
     if (key == null) return;
     if (_search == null) {
@@ -1242,6 +1246,12 @@ class SendController extends ChangeNotifier {
       _search = null;
       _touched.clear();
       _changed();
+      // The key changed while this search wrote what it found, too late
+      // to cut it: it looks again, with that key.
+      final key = app.settings.key;
+      if (!_disposed && key != null && _searchedWith != key) {
+        unawaited(search());
+      }
     });
     _changed();
     return started;

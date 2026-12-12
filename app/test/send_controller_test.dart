@@ -168,7 +168,8 @@ void main() {
   /// Without [waitFor] a device that is not there is given up at once.
   /// [around] says what a search finds, in place of [onWifi]: it may
   /// depend on this device's key. [browsing] makes the search's stream
-  /// itself.
+  /// itself. A search lasts [searchFor]; a device that was not there is
+  /// tried again after [retryEvery].
   Future<SendController> build({
     Duration waitFor = Duration.zero,
     Future<bool> Function()? vpnOn,
@@ -176,6 +177,8 @@ void main() {
     DateTime Function()? now,
     List<FoundDevice> Function()? around,
     Stream<FoundDevice> Function()? browsing,
+    Duration searchFor = const Duration(milliseconds: 50),
+    Duration retryEvery = const Duration(milliseconds: 1),
   }) async {
     app = AppController(
       store: store,
@@ -192,7 +195,8 @@ void main() {
       app: app,
       browse: () {
         browses++;
-        return browsing?.call() ?? Stream.fromIterable(around?.call() ?? onWifi);
+        return browsing?.call() ??
+            Stream.fromIterable(around?.call() ?? onWifi);
       },
       runner: SendRunner(
         me: () => const Peer(id: 'me1', name: 'This phone'),
@@ -218,9 +222,9 @@ void main() {
       tempDir: temp,
       now: now ?? () => clock,
       keepAwake: awake.add,
-      searchFor: const Duration(milliseconds: 50),
+      searchFor: searchFor,
       waitFor: waitFor,
-      retryEvery: const Duration(milliseconds: 1),
+      retryEvery: retryEvery,
       closeAfter: closeAfter,
     );
     addTearDown(() async {
@@ -675,9 +679,65 @@ void main() {
         onWifi = [outdated('tab3', 'iPad')];
         await send.search();
         await eventually(() => send.waiting == null);
-        expect(send.latest?.devices.single.line(en), 'update File Syncer there');
+        expect(
+          send.latest?.devices.single.line(en),
+          'update File Syncer there',
+        );
         send.cancelWaiting();
       });
+
+      test('a send that waits for a device ends as soon as a search finds '
+          'it with version 1, not at its next try', () async {
+        onWifi = [];
+        peer.away.add('tab3');
+        final send = await build(
+          waitFor: const Duration(minutes: 10),
+          retryEvery: const Duration(hours: 1),
+        );
+        await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+        await send.search();
+        final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+        unawaited(send.sendFiles([PickedFile(picked)]));
+        await eventually(() => send.waiting != null);
+        onWifi = [outdated('tab3', 'iPad')];
+        await send.search();
+        expect(send.waiting, isNull);
+        expect(
+          send.latest?.devices.single.line(en),
+          'update File Syncer there',
+        );
+      });
+
+      test(
+        'a try under way when a search finds its device with version 1 '
+        'ends with those words when it comes back, and does not wait',
+        () async {
+          onWifi = [];
+          peer.away.add('tab3');
+          final send = await build(
+            waitFor: const Duration(minutes: 10),
+            retryEvery: const Duration(hours: 1),
+          );
+          await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+          await send.search();
+          // The try looks for the device, and is held there.
+          finding['tab3'] = Completer<Uri?>();
+          final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+          unawaited(send.sendFiles([PickedFile(picked)]));
+          await eventually(() => held == 1);
+          onWifi = [outdated('tab3', 'iPad')];
+          await send.search();
+          // The search leaves the send that is being tried to its try.
+          expect(send.running, isTrue);
+          finding['tab3']!.complete(null);
+          await eventually(() => !send.running);
+          expect(send.waiting, isNull);
+          expect(
+            send.latest?.devices.single.line(en),
+            'update File Syncer there',
+          );
+        },
+      );
     });
 
     test('a tick is saved at once, in row order', () async {
@@ -1117,6 +1177,85 @@ void main() {
         expect(row.result!.end, SendEnd.keyChanged, reason: how);
         expect(peer.uploads, isEmpty, reason: how);
       }
+    });
+
+    test('a search under way with no end in sight starts again at once when '
+        'the key changes, not when its time is up', () async {
+      final first = CircleKey.random();
+      final send = await build(
+        searchFor: const Duration(seconds: 30),
+        browsing: () {
+          // It stays open: nothing ends it but its time or a cut.
+          final around = StreamController<FoundDevice>();
+          addTearDown(around.close);
+          return around.stream;
+        },
+      );
+      await app.takeKey(first);
+      await eventually(() => browses == 1 && send.searching);
+      await app.startOver();
+      await eventually(() => browses == 2, timeout: const Duration(seconds: 2));
+      expect(send.searching, isTrue);
+    });
+
+    test('Start over while a search writes what it found: a search with the '
+        'new key follows, and the row shows what it finds', () async {
+      final first = CircleKey.random();
+      final send = await build(
+        around: () => app.settings.key == first.encode() ? onWifi : const [],
+      );
+      // The user presses Start over just as the search, which found one
+      // device and chooses it, writes that choice into the settings.
+      var pressed = false;
+      void pressStartOver() {
+        if (!pressed && app.settings.targets.isNotEmpty) {
+          pressed = true;
+          unawaited(app.startOver());
+        }
+      }
+
+      app.addListener(pressStartOver);
+      addTearDown(() => app.removeListener(pressStartOver));
+      await app.takeKey(first);
+      await eventually(() => pressed);
+      await eventually(() => browses == 2 && !send.searching);
+      expect(app.settings.key, isNot(first.encode()));
+      // The new key finds nothing here: the chosen Mac says so.
+      final row = send.recipients.single;
+      expect(
+        (row.device.id, row.chosen, row.found, row.missing),
+        ('mac1', true, false, true),
+      );
+    });
+
+    test('a new key that cannot be saved goes back, and a device found with '
+        'the key in use is not shown as not found meanwhile', () async {
+      final first = CircleKey.random();
+      final send = await build(
+        browsing: () {
+          // It stays open: the search ends when its time is up, or is cut.
+          final around = StreamController<FoundDevice>();
+          addTearDown(around.close);
+          if (app.settings.key == first.encode()) {
+            around.add(device('mac1', 'Mac'));
+          }
+          return around.stream;
+        },
+      );
+      await app.takeKey(first);
+      await eventually(() => !send.searching);
+      expect([for (final t in app.settings.targets) t.id], ['mac1']);
+      // The next save fails: a folder with something in it stands where the
+      // save puts its file first.
+      final blocker = Directory('${tmp.path}/settings.json.tmp')..createSync();
+      File('${blocker.path}/x').writeAsStringSync('x');
+      await expectLater(app.startOver(), throwsA(anything));
+      expect(app.settings.key, first.encode());
+      expect(send.recipients.single.missing, isFalse);
+      await eventually(() => !send.searching);
+      blocker.deleteSync(recursive: true);
+      final row = send.recipients.single;
+      expect((row.found, row.missing), (true, false));
     });
 
     test('a search under way when the key changes starts again with the '

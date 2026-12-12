@@ -1560,7 +1560,12 @@ that pass found.
   ticks stay. "Not found in last search" shows only once a search with
   this key has ended; until then the row has no note, and the list shows
   that it is searching. The search after the first start is no longer
-  made by the first screens only when nothing was chosen.
+  made by the first screens only when nothing was chosen. A key that
+  changes while a search writes what it found, too late to cut it, has
+  another search follow at once (`search()` looks again when it ends
+  with another key than the one it searched with). And a key that goes
+  back because it could not be saved counts as new too: no row says
+  "not found" until a search with it has ended.
 - **Builder's call: a device known to have version 1 is never sent to
   nor waited for.** With only such devices ticked, Send file and Send
   text are off and home says "Choose a recipient to start sending."; a
