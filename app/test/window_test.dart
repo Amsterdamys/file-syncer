@@ -3249,9 +3249,8 @@ void main() {
     });
 
     testWidgets('with a device chosen before, as a computer updated from '
-        'version 1 has, This is my first device starts no search', (
-      tester,
-    ) async {
+        'version 1 has, This is my first device looks for the devices at '
+        'once, with the new key', (tester) async {
       keyless();
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
@@ -3259,7 +3258,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
       expect(find.byType(DeskHome), findsOneWidget);
-      expect(send.calls, isNot(contains('search')));
+      expect(send.calls, ['search']);
     });
 
     testWidgets('Add to my devices: wrong digits say so; right ones lead to '

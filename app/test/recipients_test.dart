@@ -17,11 +17,13 @@ DeviceChoice row(
   bool found = true,
   bool chosen = false,
   bool outdated = false,
+  bool searched = true,
 }) => DeviceChoice(
   SavedDevice(id: id, name: name),
   found: found,
   chosen: chosen,
   outdated: outdated,
+  searched: searched,
 );
 
 void main() {
@@ -406,6 +408,19 @@ void main() {
       await tester.tap(find.text('Search again'));
       await tester.pump();
       expect(send.calls, ['search']);
+    });
+
+    testWidgets('before a search with this key has ended, a ticked row '
+        'that is not found yet says nothing of it, and there is no "Search '
+        'again"', (tester) async {
+      send.rows = [
+        row('p1', 'Pixel 8', found: false, chosen: true, searched: false),
+      ];
+      send.busySearching = true;
+      await pump(tester, list());
+      expect(find.text(en.notFoundInLastSearch), findsNothing);
+      expect(find.text(en.waitsForSelected), findsNothing);
+      expect(find.text('Search again'), findsNothing);
     });
 
     testWidgets('an unticked row that was not found has the search but not '

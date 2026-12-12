@@ -327,7 +327,9 @@ People who want to send to each other use the same code.
   one that is listed); the tick counts at once, there is nothing to
   confirm. Your choice is remembered. A ticked device that is not around
   right now stays in the list, marked "Not found in last search", so that
-  you can untick it. Before your first choice, when exactly one device is
+  you can untick it. When this device gets a key (the first start,
+  joining your devices, Start over), the list looks again at once with
+  it; the ticks stay. Before your first choice, when exactly one device is
   around, that one is picked for you. Two devices with the same name each
   show "ID ending" and four characters, to tell them apart. A device
   whose app was installed again is a new device to the others; when it is

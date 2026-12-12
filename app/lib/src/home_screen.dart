@@ -155,14 +155,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
           // Nothing else until the phone has its key: it reaches no
-          // device without one.
+          // device without one. The key, once there, starts a search of
+          // its own (`SendController`).
           true when !widget.app.hasKey => CircleSetup(
             app: widget.app,
             joiner: widget.joiner,
-            onDone: () {
-              // With nothing chosen yet, a lone device is chosen at once.
-              if (widget.send.target == null) widget.send.search();
-            },
           ),
           true => _home(context, s),
         },
@@ -224,7 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // search or a missing device adds a line under the card.
     final extra =
         (rows.isEmpty ? 260 * scale : 0) +
-        (send.searching || rows.any((row) => !row.found) ? 34 : 0);
+        (send.searching || rows.any((row) => row.missing) ? 34 : 0);
     final needed =
         extra +
         22 +

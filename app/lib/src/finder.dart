@@ -253,14 +253,21 @@ Stream<FoundDevice> both(
 }
 
 /// What [found] brings up within [timeout]: one entry per device (the
-/// latest), without the device whose id is [self], sorted by name.
+/// latest), without the device whose id is [self], sorted by name. When
+/// [stop] completes first, what came up until then.
 Future<List<FoundDevice>> collect(
   Stream<FoundDevice> found, {
   required String self,
   Duration timeout = const Duration(seconds: 3),
+  Future<void>? stop,
 }) async {
   final byId = <String, FoundDevice>{};
   final done = Completer<void>();
+  unawaited(
+    stop?.then((_) {
+      if (!done.isCompleted) done.complete();
+    }),
+  );
   final listening = found.listen(
     (device) {
       if (device.peer.id != self) byId[device.peer.id] = device;

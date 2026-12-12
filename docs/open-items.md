@@ -228,6 +228,11 @@ a simulator:
   home (the port taken, the folder, not findable).
 - **The Activity card read heading first** (the line in "The transfer
   design" above).
+- **A new key looks again at once:** after the first start of a device
+  updated from version 1, after joining and after Start over, the list
+  without old found states and the search starting by itself; a device
+  of version 1 that was ticked saying "update File Syncer there" once
+  that search finds it.
 - **Save leads straight to "Receiving files"**, with nothing between the
   question and that page, on Android, an iPhone or iPad and Windows (the
   question in the app), and the page opening at Save on a Mac (the

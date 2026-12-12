@@ -1544,6 +1544,14 @@ that pass found.
   comes from a layer under its words that screen readers do not see: an
   InkWell around the row makes a focusable node of its own, which
   Android would read, line and all, before the heading.
+- **Builder's call: a new key empties the list's found states and looks
+  again at once.** On the first key, on joining and on Start over: what
+  was found with no key or with the old one is not shown as found, and a
+  search with the new key starts (one under way starts again). The
+  ticks stay. "Not found in last search" shows only once a search with
+  this key has ended; until then the row has no note, and the list shows
+  that it is searching. The search after the first start is no longer
+  made by the first screens only when nothing was chosen.
 - **Builder's call: Save leads straight to "Receiving files".** With
   Ask me first, Save opens the page of the arrival at once, every file
   waiting, and the question stays under it until that page has come in

@@ -166,11 +166,16 @@ void main() {
   late int held;
 
   /// Without [waitFor] a device that is not there is given up at once.
+  /// [around] says what a search finds, in place of [onWifi]: it may
+  /// depend on this device's key. [browsing] makes the search's stream
+  /// itself.
   Future<SendController> build({
     Duration waitFor = Duration.zero,
     Future<bool> Function()? vpnOn,
     Duration closeAfter = const Duration(milliseconds: 1),
     DateTime Function()? now,
+    List<FoundDevice> Function()? around,
+    Stream<FoundDevice> Function()? browsing,
   }) async {
     app = AppController(
       store: store,
@@ -187,7 +192,7 @@ void main() {
       app: app,
       browse: () {
         browses++;
-        return Stream.fromIterable(onWifi);
+        return browsing?.call() ?? Stream.fromIterable(around?.call() ?? onWifi);
       },
       runner: SendRunner(
         me: () => const Peer(id: 'me1', name: 'This phone'),
@@ -379,6 +384,43 @@ void main() {
     ];
     List<String> targetIds() => [for (final t in app.settings.targets) t.id];
 
+    for (final (how, change) in [
+      ('Start over', (AppController app) => app.startOver()),
+      ('joining', (AppController app) => app.takeKey(CircleKey.random())),
+    ]) {
+      test('after $how no device is shown as found before a search with the '
+          'new key finds it; that search starts at once, and the ticks '
+          'stay', () async {
+        final first = CircleKey.random();
+        final send = await build(
+          around: () => app.settings.key == first.encode() ? onWifi : const [],
+        );
+        await app.takeKey(first);
+        await eventually(() => !send.searching);
+        await send.search();
+        expect(send.devices.map((d) => d.peer.id), ['mac1']);
+        // The one device found was chosen by itself.
+        expect(targetIds(), ['mac1']);
+
+        final changed = change(app);
+        // At once: nothing the old key found stands, and the new key looks.
+        // Not found by it either, before it has looked.
+        expect(send.devices, isEmpty);
+        expect(send.searching, isTrue);
+        expect(send.recipients.single.found, isFalse);
+        expect(send.recipients.single.missing, isFalse);
+        await changed;
+        await eventually(() => !send.searching);
+        // The new key finds nobody here. The tick stays, and now says so.
+        expect(send.devices, isEmpty);
+        expect(targetIds(), ['mac1']);
+        expect(
+          (send.recipients.single.chosen, send.recipients.single.missing),
+          (true, true),
+        );
+      });
+    }
+
     test('rows keep their places and newcomers go last, unticked', () async {
       onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
       final send = await build();
@@ -511,6 +553,37 @@ void main() {
         final send = await build();
         await send.search();
         expect(targetIds(), ['mac1']);
+      });
+
+      test('after an update from version 1, This is my first device looks '
+          'at once: a device of version 1 that was ticked shows as one to '
+          'update as soon as that search finds it', () async {
+        onWifi = [outdated('tab3', 'iPad')];
+        // Without a key, a search finds nobody.
+        final send = await build(around: () => app.hasKey ? onWifi : const []);
+        await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+        // The search the app makes as it starts, before the key exists.
+        await send.search();
+        expect(send.devices, isEmpty);
+        final searches = browses;
+
+        // What the row says at every change from here on: never "Not
+        // found in last search".
+        final missing = <bool>[];
+        send.addListener(() => missing.add(send.recipients.single.missing));
+        final made = app.startFirstDevice();
+        expect(send.searching, isTrue);
+        expect(send.recipients.single.missing, isFalse);
+        await made;
+        await eventually(() => !send.searching);
+        expect(browses, searches + 1);
+        final row = send.recipients.single;
+        expect(
+          (row.device.id, row.chosen, row.found, row.outdated, row.missing),
+          ('tab3', true, true, true, false),
+        );
+        expect(missing, isNotEmpty);
+        expect(missing, isNot(contains(true)));
       });
 
       test('a send to it says so on its row', () async {
@@ -966,6 +1039,29 @@ void main() {
         expect(row.result!.end, SendEnd.keyChanged, reason: how);
         expect(peer.uploads, isEmpty, reason: how);
       }
+    });
+
+    test('a search under way when the key changes starts again with the '
+        'new key: what the old key found is never listed', () async {
+      final first = CircleKey.random();
+      final send = await build(
+        browsing: () {
+          // It stays open: the search ends when its time is up.
+          final around = StreamController<FoundDevice>();
+          addTearDown(around.close);
+          if (app.settings.key == first.encode()) {
+            around.add(device('mac1', 'Mac'));
+          }
+          return around.stream;
+        },
+      );
+      await app.takeKey(first);
+      final searching = send.search();
+      await pumpEventQueue();
+      await app.startOver();
+      await searching;
+      await eventually(() => !send.searching);
+      expect(send.devices, isEmpty);
     });
 
     test('a key that stays as it was stops nothing', () async {

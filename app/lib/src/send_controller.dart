@@ -140,6 +140,7 @@ class DeviceChoice {
     required this.found,
     required this.chosen,
     this.outdated = false,
+    this.searched = true,
   });
 
   final SavedDevice device;
@@ -148,6 +149,14 @@ class DeviceChoice {
   /// because it is chosen, so that it can be unticked.
   final bool found;
   final bool chosen;
+
+  /// A search with this device's key has ended: whether it found the
+  /// device says something. Not so after a new key, until its search
+  /// ends.
+  final bool searched;
+
+  /// The last search with this key did not find it: its row says so.
+  bool get missing => searched && !found;
 
   /// The last search found it with version 1 of the app, which this one
   /// does not talk to: it cannot be ticked, and nothing is sent to it.
@@ -445,8 +454,8 @@ class SendController extends ChangeNotifier {
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
     this.closeAfter = const Duration(seconds: 2),
-  }) {
-    app.addListener(_keyChanged);
+  }) : _seenKey = app.settings.key {
+    app.addListener(_appChanged);
   }
 
   /// Holds the settings, the chosen device among them.
@@ -483,6 +492,21 @@ class SendController extends ChangeNotifier {
 
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
+
+  /// The key of this device that the app had when it last told of a
+  /// change.
+  String? _seenKey;
+
+  /// The key the search under way looks with.
+  String? _searchKey;
+
+  /// Ends the search under way early: its key is gone.
+  Completer<void>? _cut;
+
+  /// Whether a search has ended, and the key it looked with: [devices]
+  /// are what was found with that key.
+  bool _searched = false;
+  String? _searchedWith;
   String? _unsentText;
 
   /// Counts the texts that were sent; [_keptText] is the number of the
@@ -587,6 +611,7 @@ class SendController extends ChangeNotifier {
       ..._touched,
     ];
     final rows = <String, DeviceChoice>{};
+    final searched = _searched && _searchedWith == app.settings.key;
     for (final id in listed) {
       if (rows.containsKey(id)) continue;
       final foundOne = found.where((d) => d.peer.id == id).firstOrNull;
@@ -599,6 +624,7 @@ class SendController extends ChangeNotifier {
         found: foundOne != null,
         chosen: saved != null,
         outdated: foundOne?.outdated ?? false,
+        searched: searched,
       );
     }
     _order.removeWhere((id) => !rows.containsKey(id));
@@ -657,6 +683,33 @@ class SendController extends ChangeNotifier {
   void cancel() {
     final front = _front;
     if (front != null) _stop(front.group);
+  }
+
+  void _appChanged() {
+    final key = app.settings.key;
+    if (key != _seenKey) {
+      _seenKey = key;
+      _newKey(key);
+    }
+    _keyChanged();
+  }
+
+  /// This device has [key] now: its first (This is my first device), the
+  /// one it was handed (joining) or a new one (Start over). What was found
+  /// with another key, or with none, is not shown as found any more, and
+  /// a search with this one starts at once; a search under way with
+  /// another key starts again. The ticks stay.
+  void _newKey(String? key) {
+    if (_searched && _searchedWith == key) return;
+    _devices = const [];
+    _changed();
+    if (key == null) return;
+    if (_search == null) {
+      unawaited(search());
+    } else if (_searchKey != key) {
+      final cut = _cut;
+      if (cut != null && !cut.isCompleted) cut.complete();
+    }
   }
 
   /// This device's key changed (Start over, or it was added to other
@@ -1125,7 +1178,7 @@ class SendController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    app.removeListener(_keyChanged);
+    app.removeListener(_appChanged);
     _cancel?.cancel();
     for (final timer in _resting.values) {
       timer.cancel();
@@ -1181,17 +1234,28 @@ class SendController extends ChangeNotifier {
   }
 
   Future<void> _doSearch() async {
-    List<FoundDevice> found;
-    try {
-      found = await collect(
-        browse(),
-        self: app.settings.id,
-        timeout: searchFor,
-      );
-    } catch (_) {
-      found = const [];
-    }
+    var found = const <FoundDevice>[];
+    String? key;
+    // A new key while it looks: it looks again, with that key.
+    do {
+      key = _searchKey = app.settings.key;
+      final cut = _cut = Completer<void>();
+      try {
+        found = await collect(
+          browse(),
+          self: app.settings.id,
+          timeout: searchFor,
+          stop: cut.future,
+        );
+      } catch (_) {
+        found = const [];
+      }
+      if (_disposed) return;
+    } while (app.settings.key != key);
+    _cut = null;
     _devices = found;
+    _searched = true;
+    _searchedWith = key;
     // An outdated device is never chosen here: nothing is sent to it.
     final reachable = [
       for (final device in found)

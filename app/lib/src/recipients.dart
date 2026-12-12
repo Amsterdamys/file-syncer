@@ -153,8 +153,8 @@ class RecipientList extends StatelessWidget {
               ),
             ),
           );
-    final missing = rows.any((row) => !row.found);
-    final waits = rows.any((row) => row.chosen && !row.found);
+    final missing = rows.any((row) => row.missing);
+    final waits = rows.any((row) => row.chosen && row.missing);
     final under = <Widget>[
       if (searching)
         Padding(
@@ -517,7 +517,7 @@ double desktopRowHeight(
   if (choice.found && choice.outdated) {
     // "update File Syncer there", with no sign, in place of the state.
     height += 2 + _measured(context, s.outdatedHint, note, room);
-  } else if (!choice.found) {
+  } else if (choice.missing) {
     height +=
         2 +
         _measured(
@@ -729,7 +729,7 @@ class _RecipientRowState extends State<RecipientRow> {
       choice.device.name,
       if (outdated)
         s.outdatedHint
-      else if (!choice.found)
+      else if (choice.missing)
         s.notFoundInLastSearch,
       if (widget.sameName) s.sameNameId(tail),
     ].join(', ');
@@ -769,7 +769,7 @@ class _RecipientRowState extends State<RecipientRow> {
           padding: const EdgeInsets.only(top: 2),
           child: Text(s.outdatedHint, style: _rowNoteStyle(p.warning)),
         )
-      else if (!choice.found)
+      else if (choice.missing)
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(

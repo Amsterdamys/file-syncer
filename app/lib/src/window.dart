@@ -125,12 +125,6 @@ class _DesktopWindowState extends State<DesktopWindow> {
     if (text != null) await send.sendText(text, draft: draft);
   }
 
-  /// With nothing chosen yet, a lone device with the same key is chosen at
-  /// once.
-  void _hasKey() {
-    if (send.target == null) send.search();
-  }
-
   @override
   Widget build(BuildContext context) => OnFront(
     onFront: () {
@@ -165,11 +159,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
               children: [
                 if (!widget.windows) DeskBar(s: s, windows: false),
                 Expanded(
-                  child: CircleSetup(
-                    app: app,
-                    joiner: widget.joiner,
-                    onDone: _hasKey,
-                  ),
+                  // The key, once there, starts a search of its own
+                  // (`SendController`).
+                  child: CircleSetup(app: app, joiner: widget.joiner),
                 ),
               ],
             );

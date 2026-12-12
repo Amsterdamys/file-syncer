@@ -87,6 +87,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 - **Home's rows** (`recipients.dart`, `SendController.recipients`).
   - A row is a device found now or a ticked device that is not around
     ("Not found in last search", still tickable so it can be unticked).
+    That note needs a search with this device's key that has ended
+    (`DeviceChoice.missing`): a new key (the first one, joining, Start
+    over) drops every found state and starts a search at once
+    (`SendController._newKey`), and a search under way with the old key
+    starts again with the new one.
   - The order is kept in memory: a device found later goes to the end,
     and a ticked device reinstalled under the same name and a new id
     takes its old place and its tick (one row, not two).
@@ -458,7 +463,8 @@ What this protects against, and what not, is in `docs/decisions.md` under
   address. An answer always says who is answering, so a stranger at an old
   address is noticed.
 - The saved address is brought up to date without a word: by a search
-  when the app starts and each time it comes to the front
+  when the app starts, when this device's key changes, and each time it
+  comes to the front
   (`SendController.cameToFront`, told by `HomeScreen` on a phone and by
   `OnFront` around the window on a computer, when Flutter says
   `resumed`), by the search of the **Send to** box, and by every send
