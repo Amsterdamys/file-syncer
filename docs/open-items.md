@@ -46,7 +46,10 @@ anybody, on any device, emulator or simulator:
   tries with the line about strangers, and the end after five minutes;
   Done and Cancel.
 - **The screen kept on** while Add a device is open, on an Android phone,
-  an iPhone and an iPad, and let go after it.
+  an iPhone and an iPad, and let go after it; let go too while the app
+  is off the screen, with the Android phone's locks on the processor and
+  the Wi-Fi, and taken again when the app is back while Add a device is
+  still open.
 - **Start over with a new key:** its question, and the other devices no
   longer finding this one afterwards.
 - **Settings:** the three new rows on a phone and an iPad, and the three
@@ -2054,11 +2057,14 @@ window and a real Windows window with the fix.
   Try again.", which is true but not the reason. The screens do not let
   it happen: one page or box at a time, and its button is off while it
   looks.
-- **A key that cannot be saved:** joining then says "Couldn't add this
-  device", yet this run goes on with the new key, and after a restart
-  the device has its old key, or none. **This is my first device** and
-  **Start over** say nothing when saving fails, as the other settings
-  do not.
+- **A key that cannot be saved** (seen only in the tests, with a folder
+  that cannot be written to): the new device goes back to the key in
+  its file, as after a restart, and says "Couldn't add this device. Try
+  again."; a new try saves the key again. The adding device has handed
+  its key over by then and says "Added: …", and its digits no longer
+  work: Add a device has to be opened there again. **This is my first
+  device** and **Start over** say nothing when saving fails, as the
+  other settings do not.
 - **The words "not found" no longer name a code** (since 2026-12-12):
   "Check that both devices use the same Wi-Fi, and open File Syncer
   on …"; the help under an empty search says where a device is added.

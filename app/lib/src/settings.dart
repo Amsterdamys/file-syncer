@@ -148,7 +148,8 @@ class Settings {
     // Unlike the others this can be set back to `null`.
     Object? language = _keep,
     bool? background,
-    String? key,
+    // This too can be set back to `null`: a key that was not saved.
+    Object? key = _keep,
     String? code,
     bool? codeChosen,
     bool? autoUpdate,
@@ -165,7 +166,7 @@ class Settings {
     targetsChosen: targetsChosen || targets != null || target != null,
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
-    key: key ?? this.key,
+    key: identical(key, _keep) ? this.key : key as String?,
     code: code ?? this.code,
     codeChosen: codeChosen ?? this.codeChosen,
     autoUpdate: autoUpdate ?? this.autoUpdate,

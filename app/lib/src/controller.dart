@@ -576,6 +576,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> start() async {
     _settings = await store.load();
+    _savedKey = _settings.key;
     shell.onShowFolder = showFolder;
     unawaited(_setMenu());
     await _applyLoginItem();
@@ -609,13 +610,26 @@ class AppController extends ChangeNotifier {
   }
 
   /// The app is no longer on the phone's screen: a phone that doesn't
-  /// receive in the background stops receiving until [backOnScreen].
+  /// receive in the background stops receiving until [backOnScreen]. What
+  /// **Add a device** kept awake is let go meanwhile.
   Future<void> leftScreen() async {
+    _onScreen = false;
+    _tellAwake();
     if (!_settings.background) await suspend();
   }
 
-  /// The app is on the phone's screen again.
-  Future<void> backOnScreen() => resume();
+  /// The app is on the phone's screen again: **Add a device**, if it is
+  /// still open, keeps the phone awake again. Its time may have run out
+  /// meanwhile, while its countdown did not run.
+  Future<void> backOnScreen() {
+    _onScreen = true;
+    _followHost();
+    _tellAwake();
+    return resume();
+  }
+
+  /// Whether the app is on the phone's screen; a computer's always is.
+  bool _onScreen = true;
 
   /// Stops receiving and announcing until [resume]: on a phone that
   /// doesn't receive in the background, while the app is not on screen. A
@@ -972,7 +986,11 @@ class AppController extends ChangeNotifier {
     _settings = next;
     _changed();
     await store.save(next);
+    _savedKey = next.key;
   }
+
+  /// The key the settings file holds, as far as this run wrote or read it.
+  String? _savedKey;
 
   /// Lets the user pick another folder; it applies from the next request.
   Future<void> chooseFolder() async {
@@ -1009,19 +1027,37 @@ class AppController extends ChangeNotifier {
   /// Makes [key] this device's key: saved, and listened and announced with.
   /// **Add a device** closes first: it would hand over the key it was
   /// opened with.
+  ///
+  /// The new key is this device's key at once, while it is being saved:
+  /// a second tap, or a join that comes to its end meanwhile, sees it. A
+  /// key that cannot be saved is not used: this run goes back to the key in
+  /// the file, as the device would after a restart, and the error is the
+  /// caller's to tell. Trying the same key again saves it again.
   Future<void> _useKey(CircleKey key) async {
     if (_closed) return;
     final text = key.encode();
-    if (text == _settings.key) return;
+    if (text == _settings.key && text == _savedKey) return;
+    // What was announced last: Add a device, open.
+    final announced = _adding?.state == JoinHostState.open;
     _endAdding();
+    final turn = ++_keyTurns;
     try {
       await _save(_settings.copyWith(key: text));
-    } finally {
-      // Also when the file could not be written: this run goes on with the
-      // key it now has, and the error is the caller's to tell.
-      await _relisten();
+    } catch (_) {
+      // Unless another key came meanwhile, which goes on as its own.
+      if (turn == _keyTurns && !_closed) {
+        _settings = _settings.copyWith(key: _savedKey);
+        _changed();
+        if (announced) unawaited(_startAnnouncing());
+      }
+      rethrow;
     }
+    await _relisten();
   }
+
+  /// How many new keys were asked for: only the last one goes back when it
+  /// cannot be saved.
+  int _keyTurns = 0;
 
   /// **Add a device**, from its opening until [closeAdding]; `null` while
   /// it is not open.
@@ -1030,6 +1066,9 @@ class AppController extends ChangeNotifier {
   /// Opens **Add a device** with six new digits, for [kJoinOpenFor]; one
   /// that was open closes. The device announces that it is adding, and
   /// says so when it is asked. Nothing without a key.
+  ///
+  /// It is open, and [adding] is the new one, as soon as this is called;
+  /// what is waited for is the announcing.
   Future<void> openAdding() async {
     final circle = _current;
     if (_closed || circle == null) return;
@@ -1049,9 +1088,12 @@ class AppController extends ChangeNotifier {
   }
 
   /// Closes **Add a device**: its digits stop working, and the device is
-  /// announced without it.
-  void closeAdding() {
+  /// announced without it. With [only], only when that is the one open: a
+  /// box that goes away closes what it opened, and never one opened after
+  /// it.
+  void closeAdding({Adding? only}) {
     final adding = _adding;
+    if (only != null && !identical(only, adding)) return;
     if (_host == null && adding == null) return;
     // What it shows is what was announced last: open, also when its time
     // has just run out and the countdown has not come by since.
@@ -1070,14 +1112,28 @@ class AppController extends ChangeNotifier {
     _awakeForAdding(false);
   }
 
-  /// Whether the screen is kept on for **Add a device**.
+  /// Whether **Add a device** wants the phone kept awake: it is open.
   bool _addingAwake = false;
 
-  /// Keeps the screen on while **Add a device** is open ([on]), or lets it
-  /// go, telling the shell only of a change.
+  /// What the shell was told last.
+  bool _awakeTold = false;
+
+  /// Keeps the phone awake while **Add a device** is open ([on]), or lets
+  /// it go.
   void _awakeForAdding(bool on) {
-    if (_addingAwake == on) return;
     _addingAwake = on;
+    _tellAwake();
+  }
+
+  /// Tells the shell to keep the phone awake while **Add a device** is open
+  /// and the app is on the screen. Off the screen there is no screen to
+  /// keep on, and the phone's locks on the processor and the Wi-Fi would
+  /// hold it awake for a page nobody sees, until the five minutes are over.
+  /// Only a change is told.
+  void _tellAwake() {
+    final on = _addingAwake && _onScreen;
+    if (_awakeTold == on) return;
+    _awakeTold = on;
     unawaited(shell.keepAwake(on));
   }
 

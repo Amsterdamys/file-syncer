@@ -638,8 +638,9 @@ class FakeApp extends AppController {
   }
 
   @override
-  void closeAdding() {
+  void closeAdding({Adding? only}) {
     calls.add('closeAdding');
+    if (only != null && !identical(only, opened)) return;
     opened = null;
     notifyListeners();
   }

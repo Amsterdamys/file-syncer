@@ -213,15 +213,15 @@ class Palette extends ThemeExtension<Palette> {
   }
 }
 
-/// How much the system's text size may enlarge a heading. Headings are
-/// large already; grown as much as ordinary text they leave a small screen
-/// with one word to a line.
 /// The size of the big heading of a computer's page or box: 4.8 % of the
 /// window's width between 25 and 35 (`preferences.css:7`, `cqw` being the
 /// window's width).
 double deskHeadingSize(BuildContext context) =>
     (MediaQuery.sizeOf(context).width * 0.048).clamp(25.0, 35.0);
 
+/// How much the system's text size may enlarge a heading. Headings are
+/// large already; grown as much as ordinary text they leave a small screen
+/// with one word to a line.
 TextScaler headingScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
 

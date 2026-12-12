@@ -1987,6 +1987,35 @@ void main() {
       expect(CircleKey.decode((await store.load()).key!), otherKey);
     });
 
+    test('a new key that cannot be saved is not used: the device goes on '
+        'with the key it had, as after a restart; a new try saves', () async {
+      final (c, _) = await started();
+      final support = store.file.parent.path;
+      // Nothing can be written beside the settings file now.
+      await Process.run('chmod', ['555', support]);
+      addTearDown(() => Process.run('chmod', ['755', support]));
+      // What the screens were told last.
+      CircleKey? told;
+      c.addListener(() => told = c.circle);
+      // Add a device was open: it closes all the same.
+      await c.openAdding();
+
+      await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
+      expect(c.circle, testKey);
+      expect(c.tag, testKey.tag);
+      expect(c.hasKey, isTrue);
+      expect(CircleKey.decode((await store.load()).key!), testKey);
+      expect(told, testKey, reason: 'the screens hear it went back');
+      expect(c.adding, isNull);
+      await eventually(() => announcer.joinings.last == false);
+      expect(announcer.tags.last, testKey.tag);
+
+      await Process.run('chmod', ['755', support]);
+      await c.startOver();
+      expect(c.circle, isNot(testKey));
+      expect(CircleKey.decode((await store.load()).key!), c.circle);
+    });
+
     test('Start over makes a new key: a request with the old bearer gets '
         '401, and a send after both have the new key goes through', () async {
       final port = await freePort();
@@ -2279,6 +2308,74 @@ void main() {
       await c.openAdding();
       await c.close();
       expect(kept, [true, false, true, false, true, false]);
+    });
+
+    test('off the screen it lets the screen and the locks go, and takes them '
+        'again on its return while Add a device is still open', () async {
+      // The countdown does not come by on its own here.
+      final (c, _) = await started(countdownEvery: longer);
+      final kept = shell.keptAwake;
+
+      await c.openAdding();
+      expect(kept, [true]);
+      await c.leftScreen();
+      expect(kept, [true, false]);
+      await c.backOnScreen();
+      expect(kept, [true, false, true]);
+      c.closeAdding();
+      expect(kept, [true, false, true, false]);
+
+      // Closed while it was off the screen: nothing is taken on return.
+      kept.clear();
+      await c.openAdding();
+      await c.leftScreen();
+      c.closeAdding();
+      await c.backOnScreen();
+      expect(kept, [true, false]);
+
+      // Its five minutes went by while it was off the screen, where the
+      // countdown may not have run: on return it is closed, and stays off.
+      kept.clear();
+      await c.openAdding();
+      await c.leftScreen();
+      clock = clock.add(kJoinOpenFor);
+      await c.backOnScreen();
+      expect(c.adding!.state, JoinHostState.expired);
+      expect(kept, [true, false]);
+      c.closeAdding();
+
+      // Off the screen it is not taken, even when Add a device opens there.
+      kept.clear();
+      await c.leftScreen();
+      await c.openAdding();
+      expect(kept, isEmpty);
+      await c.backOnScreen();
+      expect(kept, [true]);
+      c.closeAdding();
+    });
+
+    test('it is open as soon as it is asked for, before the announcing is '
+        'through; closing one that was opened before leaves the one open '
+        'now as it is', () async {
+      final (c, _) = await started();
+      final opening = c.openAdding();
+      final first = c.adding;
+      expect(first, isNotNull);
+      expect(first!.state, JoinHostState.open);
+      await opening;
+      expect(c.adding, same(first));
+
+      // A box that goes away while another one opens closes only its own.
+      await c.openAdding();
+      final second = c.adding!;
+      c.closeAdding(only: first);
+      expect(c.adding, same(second));
+      expect(second.state, JoinHostState.open);
+      expect(announcer.joinings.last, isTrue);
+      expect(await who(c), contains('join'));
+      c.closeAdding(only: second);
+      expect(c.adding, isNull);
+      await eventually(() => announcer.joinings.last == false);
     });
 
     test('a controller started anew has nothing open', () async {

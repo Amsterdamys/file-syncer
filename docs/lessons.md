@@ -1088,6 +1088,18 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   pubspec, which the laptop's Flutter then locks otherwise: cut by
   `runes` there (never inside a sign of two halves; a family can still
   be cut), and let the tool refuse what is too long.
+- **A page or box is disposed only once it has finished going away:**
+  150 ms for a computer's box, longer for a phone's page. What leaving
+  means (stop joining, close Add a device) done in `dispose()` came too
+  late: a key that arrived meanwhile was kept after Cancel, and Add a
+  device opened again at once was closed by the old box. Do it in
+  `PopScope(onPopInvokedWithResult: (didPop, _) { if (didPop) … })`,
+  which runs as the route is popped, whatever popped it, and keep
+  `dispose()` as the fallback for a route removed without a pop
+  (`pushAndRemoveUntil`). Close only what that box opened. A test
+  catches it by acting one frame after the tap: `pump()`, not
+  `pumpAndSettle()` (`widgets_test.dart`, the join box and the adding
+  box).
 
 ## Shell and tools
 

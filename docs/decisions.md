@@ -637,11 +637,28 @@ yet (`docs/open-items.md`).
   other device…" for longer. After it the screen says that no device is
   adding, or that the device could not be added, whichever was last.
 - **Builder's call: Cancel really stops joining:** nothing more is sent,
-  and a key that comes after is not kept. One joining runs at a time: a
+  and a key that comes after is not kept. It stops as soon as the page or
+  box is left (its arrow, Cancel, the system's Back, Escape, a click
+  beside it), not once it has finished going away: a key that came in
+  those 150 ms or more was kept before (found in review, 2026-12-12).
+  On a phone the page's back arrow is its Cancel, as on the design's
+  enter-code page. One joining runs at a time: a
   second one while one runs is refused at once ("Couldn't add this
   device") and changes nothing. A joining that ends after this device got
   a key of its own (**This is my first device**, **Start over**) keeps
   nothing either. The costs are in `docs/open-items.md`.
+- **Builder's call: a key that cannot be saved is not used**
+  (2026-12-12). The device goes back to the key in its file, as it would
+  after a restart, and the screen says that it could not be added; a new
+  try saves the key again. Before, it went on with the new key until the
+  next start, and a second try said "Added" on both devices with nothing
+  in the file. While it is being saved the new key is already the
+  device's own, so that a second tap, or a joining that ends meanwhile,
+  sees it.
+- **Builder's call: Add a device closes as soon as its page or box is
+  left,** not once it has gone, and closes only the one it opened: its
+  digits add no device while it goes away, and one opened again at once
+  keeps its own digits.
 - **Builder's call: joining from a device that has devices of its own
   warns first:** "This device will leave its N devices and join the new
   ones." N counts the devices of its own that the last search found,
@@ -652,9 +669,14 @@ yet (`docs/open-items.md`).
   goes through `wakelock_plus`, which the app already uses while sending
   and receiving; that package does what the plan named:
   `FLAG_KEEP_SCREEN_ON` on Android, `isIdleTimerDisabled` on iPhone and
-  iPad. No native code of the app's own. Computers: nothing. It lets go
-  once a device was added, after three wrong tries, after five minutes
-  and when the page is left.
+  iPad. With it go the app's own locks of sending and receiving (`hold`):
+  on Android the processor and the Wi-Fi, on iPhone and iPad the short
+  while iOS gives an app that has just left the screen. No new native
+  code. Computers: nothing. It lets go once a device was added, after
+  three wrong tries, after five minutes and when the page is left, and
+  while the app is off the screen, where there is no screen to keep on
+  and the locks would only cost the battery; back on the screen it is
+  taken again if Add a device is still open.
 - **Builder's call: three wrong tries also say that they may not have
   been the user's,** since anybody on the same Wi-Fi can try digits.
 - **Builder's call: Start over with a new key asks first** ("Every other

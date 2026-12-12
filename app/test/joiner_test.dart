@@ -815,5 +815,44 @@ void main() {
       // The Mac has closed: the next typing asks it, and hears so.
       expect(await joiner.join(mac.adding!.digits), JoinResult.nobodyAdding);
     });
+
+    test('a key that cannot be saved is not used either, and a new try saves '
+        'it', () async {
+      final mac = await adding('c0ffee0000000001', 'MacBook Pro');
+      final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
+      final joiner = joinerOf(phone, announced: [found(mac)]);
+      final home = '${tmp.path}/a1b2c3d4e5f60011';
+      // Compared as keys, which print as nothing but their kind.
+      Future<CircleKey?> keyInFile() async {
+        final saved = await SettingsStore(
+          File('$home/settings.json'),
+          defaultFolder: '$home/in',
+          defaultName: () async => 'Pixel 8',
+          newId: () => 'a1b2c3d4e5f60011',
+        ).load();
+        return saved.key == null ? null : CircleKey.decode(saved.key!);
+      }
+
+      await Process.run('chmod', ['555', home]);
+      addTearDown(() => Process.run('chmod', ['755', home]));
+
+      await expectLater(
+        joiner.join(mac.adding!.digits),
+        throwsA(isA<FileSystemException>()),
+      );
+      await Process.run('chmod', ['755', home]);
+      // The Mac handed its key over; this phone could not keep it, and
+      // goes on as it was, as it would after a restart.
+      expect(mac.adding!.state, JoinHostState.added);
+      expect(phone.hasKey, isFalse);
+      expect(await keyInFile(), isNull);
+
+      // The user opens Add a device on the Mac again and types its digits.
+      await mac.openAdding();
+      expect(await joiner.join(mac.adding!.digits), JoinResult.added);
+      expect(phone.hasKey, isTrue);
+      expect(phone.circle, mac.circle);
+      expect(await keyInFile(), mac.circle);
+    });
   });
 }

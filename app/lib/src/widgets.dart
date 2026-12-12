@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -736,6 +735,9 @@ class _JoinBox extends StatefulWidget {
 class _JoinBoxState extends State<_JoinBox> {
   final _text = TextEditingController();
 
+  /// The field's focus, which it loses while it is off during a search.
+  final _focus = FocusNode();
+
   /// The button that led here: on the first start, or in the settings.
   late final String _title = widget.app.hasKey
       ? widget.app.strings.joinOther
@@ -748,17 +750,30 @@ class _JoinBoxState extends State<_JoinBox> {
   /// are changed.
   JoinResult? _result;
 
+  /// The page or box is being left: nothing more is looked for.
+  bool _leaving = false;
+
   @override
   void dispose() {
-    // Leaving stops the search: nothing comes of it.
-    if (_looking) widget.joiner.cancel();
+    // Taken down without being left the usual way.
+    _leave();
     _text.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  /// Leaving stops the search at once, while the page or box still goes
+  /// away: nothing comes of it, not even a key that comes meanwhile.
+  void _leave() {
+    if (_leaving) return;
+    _leaving = true;
+    if (_looking) widget.joiner.cancel();
   }
 
   bool get _added => _result == JoinResult.added;
 
-  bool get _canJoin => !_looking && !_added && cleanCode(_text.text) != null;
+  bool get _canJoin =>
+      !_leaving && !_looking && !_added && cleanCode(_text.text) != null;
 
   Future<void> _join() async {
     if (!_canJoin) return;
@@ -766,20 +781,33 @@ class _JoinBoxState extends State<_JoinBox> {
       _looking = true;
       _result = null;
     });
-    JoinResult result;
+    var result = JoinResult.failed;
     try {
       result = await widget.joiner.join(_text.text);
-    } on FileSystemException {
-      // The key came, but could not be kept.
+    } catch (_) {
+      // A key that came but could not be kept, or anything else that went
+      // wrong: this device was not added.
       result = JoinResult.failed;
+    } finally {
+      if (result == JoinResult.added) widget.joined.added = true;
+      // A page or box that is going away stays as it was.
+      if (mounted && !_leaving) {
+        setState(() {
+          _looking = false;
+          _result = result == JoinResult.cancelled ? null : result;
+        });
+        // Digits to type again: the field is ready for them.
+        if (result == JoinResult.noMatch || result == JoinResult.newDigits) {
+          _focusField();
+        }
+      }
     }
-    if (result == JoinResult.added) widget.joined.added = true;
-    if (!mounted) return;
-    setState(() {
-      _looking = false;
-      _result = result == JoinResult.cancelled ? null : result;
-    });
   }
+
+  /// Gives the field the focus back once it is on again, after this frame.
+  void _focusField() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && !_leaving) _focus.requestFocus();
+  });
 
   void _close() => Navigator.of(context).maybePop();
 
@@ -823,6 +851,7 @@ class _JoinBoxState extends State<_JoinBox> {
     final edge = phone ? p.line : p.muted;
     return TextField(
       controller: _text,
+      focusNode: _focus,
       autofocus: true,
       enabled: !_looking,
       keyboardType: TextInputType.number,
@@ -875,8 +904,18 @@ class _JoinBoxState extends State<_JoinBox> {
     );
   }
 
+  /// The page or box, which stops the search as soon as it is left: by
+  /// its arrow, Cancel, Done, the system's Back, Escape or a click beside
+  /// it.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope<Object?>(
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) _leave();
+    },
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) {
     final s = widget.app.strings;
     final p = Palette.of(context);
     final added = _Outcome(
@@ -1041,36 +1080,71 @@ class _AddingBox extends StatefulWidget {
 class _AddingBoxState extends State<_AddingBox> {
   AppController get _app => widget.app;
 
+  /// The **Add a device** this box opened; `null` until it has, and on a
+  /// device without a key, where nothing opens.
+  Adding? _mine;
+
+  /// The box is being left, or is gone.
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
     // Once this frame is built: opening tells the app's other screens,
     // which are not to be changed while this one is being built.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_app.openAdding());
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  void _open() {
+    if (!mounted || _leaving) return;
+    final opening = _app.openAdding();
+    // Open at once; what is waited for is the announcing.
+    _mine = _app.adding;
+    unawaited(opening);
   }
 
   @override
   void dispose() {
-    // After the screens are taken down, for the same reason.
-    scheduleMicrotask(_app.closeAdding);
+    // Taken down without being left: closed all the same, once the screens
+    // are taken down, for the same reason.
+    final mine = _mine;
+    if (!_leaving && mine != null) {
+      scheduleMicrotask(() => _app.closeAdding(only: mine));
+    }
+    _leaving = true;
     super.dispose();
+  }
+
+  /// Leaving closes what this box opened at once, while the box still goes
+  /// away: its digits add no device meanwhile. An **Add a device** opened
+  /// after it stays open.
+  void _leave() {
+    if (_leaving) return;
+    _leaving = true;
+    final mine = _mine;
+    if (mine != null) _app.closeAdding(only: mine);
   }
 
   void _close() => Navigator.of(context).maybePop();
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _app,
-    builder: (context, _) {
-      final adding = _app.adding;
-      if (adding == null) return _box(context, null);
-      return ListenableBuilder(
-        listenable: adding,
-        builder: (context, _) => _box(context, adding),
-      );
+  Widget build(BuildContext context) => PopScope<Object?>(
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) _leave();
     },
+    child: ListenableBuilder(
+      listenable: _app,
+      builder: (context, _) {
+        // While it goes away it shows what it opened, as it was then: its
+        // digits, not an empty box.
+        final adding = _leaving ? _mine : _app.adding;
+        if (adding == null) return _box(context, null);
+        return ListenableBuilder(
+          listenable: adding,
+          builder: (context, _) => _box(context, adding),
+        );
+      },
+    ),
   );
 
   /// How it ended, with the line that goes with it; `null` while it is

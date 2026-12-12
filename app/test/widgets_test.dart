@@ -410,6 +410,97 @@ void main() {
         expect(app.calls, isEmpty);
       });
 
+      testWidgets('leaving it while it looks stops the search at once: a key '
+          'that comes while the ${phone ? 'page' : 'box'} goes away is not '
+          'taken', (tester) async {
+        await open(tester);
+        final key = app.current.key;
+        await type(tester);
+        joiner.hold = Completer<void>();
+        await tester.tap(button('Join'));
+        await tester.pump();
+        // Cancel on a computer, the arrow on a phone; then one frame of
+        // the way out, while the box is still there.
+        await tester.tap(
+          phone
+              ? find.byTooltip('Back')
+              : find.widgetWithText(AppButton, 'Cancel'),
+        );
+        await tester.pump();
+        // The other device answers now, and hands its key over.
+        joiner.result = JoinResult.added;
+        joiner.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(app.calls, isEmpty, reason: 'no key taken');
+        expect(app.current.key, key, reason: 'the key it had');
+        expect(joiner.cancels, 1);
+        expect(await result, isFalse);
+      });
+
+      testWidgets('taken down while it looks without being left, it stops the '
+          'search all the same', (tester) async {
+        await open(tester);
+        await type(tester);
+        joiner.hold = Completer<void>();
+        await tester.tap(button('Join'));
+        await tester.pump();
+        // Something else takes the place of every screen.
+        final navigator = tester.state<NavigatorState>(
+          find.byType(Navigator).first,
+        );
+        unawaited(
+          navigator.pushAndRemoveUntil(
+            MaterialPageRoute<void>(builder: (_) => const Text('elsewhere')),
+            (_) => false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNothing);
+        expect(joiner.cancels, 1);
+        joiner.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(app.calls, isEmpty);
+      });
+
+      testWidgets('an error of any kind says it did not work, and the digits '
+          'can be tried again', (tester) async {
+        await open(tester);
+        await type(tester);
+        joiner.error = StateError('an error nobody thought of');
+        await tester.tap(button('Join'));
+        await tester.pumpAndSettle();
+        expect(find.text(en.joinFailed), findsOneWidget);
+        expect(find.text(en.joinLooking), findsNothing);
+        expect(on(tester, 'Join'), isTrue);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).enabled,
+          isTrue,
+        );
+        expect(app.calls, isEmpty);
+      });
+
+      testWidgets('after digits that did not match, or were tried too often, '
+          'the field has the focus again', (tester) async {
+        await open(tester);
+        bool focused() => tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus;
+        for (final end in [JoinResult.noMatch, JoinResult.newDigits]) {
+          await type(tester);
+          joiner.result = end;
+          joiner.hold = Completer<void>();
+          await tester.tap(button('Join'));
+          await tester.pump();
+          // While it looks the field is off, and loses the focus.
+          expect(focused(), isFalse, reason: '$end, looking');
+          joiner.hold!.complete();
+          joiner.hold = null;
+          await tester.pumpAndSettle();
+          expect(focused(), isTrue, reason: '$end');
+        }
+      });
+
       testWidgets('each way it can end has its words; digits that were tried '
           'too often ask for new ones', (tester) async {
         await open(tester);
@@ -627,6 +718,65 @@ void main() {
         await tester.pumpAndSettle();
         expect(app.calls, ['openAdding', 'closeAdding']);
         expect(find.byType(CodeTicket), findsNothing);
+      });
+
+      testWidgets('leaving it closes the adding it opened at once; opened '
+          'again while the last one goes away, the new one keeps its digits', (
+        tester,
+      ) async {
+        late BuildContext home;
+        await pump(
+          tester,
+          Builder(
+            builder: (context) {
+              home = context;
+              return TextButton(
+                onPressed: () => showAddingBox(context, app),
+                child: const Text('open'),
+              );
+            },
+          ),
+          phone: phone,
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final first = app.opened;
+        expect(first, isNotNull);
+        await tester.tap(button('Cancel'));
+        await tester.pump();
+        // Closed when it was left, not once it has gone: its digits take
+        // no new device while it fades.
+        expect(app.calls, ['openAdding', 'closeAdding']);
+        expect(app.opened, isNull);
+        // It goes away as it was: with its digits, not as an empty box.
+        expect(find.text('418 205'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 40));
+        // Add a device again, while the last box is still going away.
+        unawaited(showAddingBox(home, app));
+        await tester.pumpAndSettle();
+        expect(app.calls, ['openAdding', 'closeAdding', 'openAdding']);
+        expect(app.opened, isNotNull);
+        expect(app.opened, isNot(same(first)));
+        expect(find.text('418 205'), findsOneWidget);
+        expect(button('Cancel'), findsOneWidget);
+      });
+
+      testWidgets('taken down without being left, it closes what it opened '
+          'all the same', (tester) async {
+        await open(tester);
+        final navigator = tester.state<NavigatorState>(
+          find.byType(Navigator).first,
+        );
+        unawaited(
+          navigator.pushAndRemoveUntil(
+            MaterialPageRoute<void>(builder: (_) => const Text('elsewhere')),
+            (_) => false,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(CodeTicket), findsNothing);
+        expect(app.calls, ['openAdding', 'closeAdding']);
+        expect(app.opened, isNull);
       });
 
       testWidgets('leaving it any other way closes adding too', (tester) async {

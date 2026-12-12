@@ -516,6 +516,16 @@ void main() {
       expect(again.copyWith(name: 'Desk', askFirst: true).key, again.key);
     });
 
+    test('a copy can be without the key again: a key that was not saved is '
+        'taken back', () async {
+      final s = (await store.load()).copyWith(key: key.encode());
+      expect(s.copyWith(askFirst: true).hasKey, isTrue);
+      final back = s.copyWith(key: null);
+      // Checked without printing a key.
+      expect(back.hasKey, isFalse);
+      expect(back.key == null, isTrue, reason: 'no text of a key either');
+    });
+
     test('anything else under key is no key', () async {
       for (final other in <Object>[
         7,
