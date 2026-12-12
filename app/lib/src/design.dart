@@ -219,6 +219,41 @@ double deskHeadingSize(BuildContext context) =>
 TextScaler headingScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
 
+/// How wide [text] is in [style] as a [Text] here draws it: its longest
+/// word, and all of it on one line.
+({double word, double line}) textWidths(
+  BuildContext context,
+  String text,
+  TextStyle style,
+) {
+  var drawn = DefaultTextStyle.of(context).style.merge(style);
+  if (MediaQuery.boldTextOf(context)) {
+    drawn = drawn.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: drawn),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  )..layout();
+  final widths = (
+    word: painter.minIntrinsicWidth,
+    line: painter.maxIntrinsicWidth,
+  );
+  painter.dispose();
+  return widths;
+}
+
+/// Whether the longest word of [text], in [style] as a [Text] here draws
+/// it, is no wider than [room]. Where it is wider, a line would cut the
+/// word in two: what holds it must give it more room.
+bool wordsFit(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double room,
+) => textWidths(context, text, style).word <= room;
+
 /// The app's look for a light or a dark screen: the design's colours, and
 /// the system's own typeface. A computer's window has its own palette.
 ThemeData appTheme(Brightness brightness, {bool desktop = false}) {

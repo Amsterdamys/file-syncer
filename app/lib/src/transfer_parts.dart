@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'controller.dart';
@@ -42,6 +43,154 @@ String folderShown(
     return app.apple != null ? app.strings.filesFolder : phoneFolderShown(path);
   }
   return home.isEmpty ? path : shortFolder(path, home, windows: app.windows);
+}
+
+/// The buttons of the foot of a page under 600 wide: side by side, each
+/// as wide and as high as the others. Where a word of one of them would
+/// not fit its share ("Остановить отправку" at twice the text size), one
+/// under the other, each the whole width: a word is never cut over two
+/// lines.
+class _FootButtons extends MultiChildRenderObjectWidget {
+  const _FootButtons({required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFootButtons();
+}
+
+class _FootParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderFootButtons extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _FootParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _FootParentData> {
+  static const _gap = 9.0;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _FootParentData) {
+      child.parentData = _FootParentData();
+    }
+  }
+
+  List<RenderBox> get _buttons => getChildrenAsList();
+
+  /// How wide each button is side by side in [width].
+  double _share(double width) => (width - _gap * (childCount - 1)) / childCount;
+
+  /// Whether the buttons stand side by side in [width]: every one of them
+  /// holds its longest word in its share.
+  bool _beside(double width) =>
+      childCount < 2 ||
+      _buttons.every(
+        (button) =>
+            button.getMinIntrinsicWidth(double.infinity) <= _share(width),
+      );
+
+  double _height(double width, double Function(RenderBox, double) of) {
+    if (childCount == 0) return 0;
+    if (_beside(width)) {
+      final share = _share(width);
+      return _buttons.map((button) => of(button, share)).reduce(math.max);
+    }
+    return _buttons.map((button) => of(button, width)).reduce((a, b) => a + b) +
+        _gap * (childCount - 1);
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => childCount == 0
+      ? 0
+      : _buttons
+            .map((button) => button.getMinIntrinsicWidth(height))
+            .reduce(math.max);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => childCount == 0
+      ? 0
+      : _buttons
+                .map((button) => button.getMaxIntrinsicWidth(height))
+                .reduce((a, b) => a + b) +
+            _gap * (childCount - 1);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _height(width, (button, w) => button.getMinIntrinsicHeight(w));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _height(width, (button, w) => button.getMaxIntrinsicHeight(w));
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final width = constraints.maxWidth;
+    if (childCount == 0 || !width.isFinite) return constraints.smallest;
+    final height = _beside(width)
+        ? _buttons
+              .map(
+                (button) => button
+                    .getDryLayout(BoxConstraints.tightFor(width: _share(width)))
+                    .height,
+              )
+              .reduce(math.max)
+        : _buttons
+                  .map(
+                    (button) => button
+                        .getDryLayout(BoxConstraints.tightFor(width: width))
+                        .height,
+                  )
+                  .reduce((a, b) => a + b) +
+              _gap * (childCount - 1);
+    return constraints.constrain(Size(width, height));
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    if (childCount == 0 || !width.isFinite) {
+      size = constraints.smallest;
+      return;
+    }
+    if (_beside(width)) {
+      final share = _share(width);
+      // As high as the highest.
+      var height = 0.0;
+      for (final button in _buttons) {
+        button.layout(
+          BoxConstraints.tightFor(width: share),
+          parentUsesSize: true,
+        );
+        height = math.max(height, button.size.height);
+      }
+      var x = 0.0;
+      for (final button in _buttons) {
+        button.layout(
+          BoxConstraints.tightFor(width: share, height: height),
+          parentUsesSize: true,
+        );
+        (button.parentData! as _FootParentData).offset = Offset(x, 0);
+        x += share + _gap;
+      }
+      size = constraints.constrain(Size(width, height));
+      return;
+    }
+    var y = 0.0;
+    for (final button in _buttons) {
+      button.layout(
+        BoxConstraints.tightFor(width: width),
+        parentUsesSize: true,
+      );
+      (button.parentData! as _FootParentData).offset = Offset(0, y);
+      y += button.size.height + _gap;
+    }
+    size = constraints.constrain(Size(width, y - _gap));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
 
 /// The page that lists, sends or receives: a title with what it comes
@@ -138,17 +287,7 @@ class TransferScaffold extends StatelessWidget {
                     ],
                   )
                 else
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (i, action) in actions.indexed) ...[
-                          if (i > 0) const SizedBox(width: 9),
-                          Expanded(child: action),
-                        ],
-                      ],
-                    ),
-                  ),
+                  _FootButtons(children: actions),
               ],
             ),
           );
@@ -243,49 +382,69 @@ class SectionHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final titleStyle = TextStyle(
+      fontSize: 16,
+      height: 1.3,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
+      color: p.ink,
+    );
+    final trailingStyle = TextStyle(
+      fontSize: 12,
+      height: 1.4,
+      fontWeight: FontWeight.w500,
+      color: p.muted,
+    );
+    final heading = Semantics(
+      header: true,
+      child: Text(title, style: titleStyle),
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: LayoutBuilder(
-        builder: (context, box) => Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // The title takes what the trailing leaves: the trailing keeps
-            // its natural width, up to half of the row.
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.3,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: p.ink,
-                  ),
-                ),
-              ),
-            ),
-            if (trailing case final trailing?) ...[
+        builder: (context, box) {
+          final trailing = this.trailing;
+          if (trailing == null) return heading;
+          // The title takes what the trailing leaves: the trailing keeps
+          // its natural width, up to half of the row. Where a word of the
+          // title would not fit there, the trailing goes under it.
+          final besideWidth = math.min(
+            textWidths(context, trailing, trailingStyle).line,
+            box.maxWidth / 2,
+          );
+          if (!wordsFit(
+            context,
+            title,
+            titleStyle,
+            box.maxWidth - 10 - besideWidth,
+          )) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                heading,
+                const SizedBox(height: 2),
+                Text(trailing, style: trailingStyle),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: heading),
               const SizedBox(width: 10),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
                 child: Text(
                   trailing,
                   textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                    color: p.muted,
-                  ),
+                  style: trailingStyle,
                 ),
               ),
             ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -890,84 +1049,113 @@ class StatusRow extends StatelessWidget {
       RowTone.good => p.good,
       RowTone.bad => p.danger,
     };
-    final state = Text(
-      label,
-      textAlign: TextAlign.end,
-      style: TextStyle(
-        fontSize: live ? 14 : 12,
-        height: 1.35,
-        fontWeight: live ? FontWeight.w700 : FontWeight.w600,
-        color: color,
-        fontFeatures: live ? const [FontFeature.tabularFigures()] : null,
-      ),
+    final stateStyle = TextStyle(
+      fontSize: live ? 14 : 12,
+      height: 1.35,
+      fontWeight: live ? FontWeight.w700 : FontWeight.w600,
+      color: color,
+      fontFeatures: live ? const [FontFeature.tabularFigures()] : null,
     );
-    final line = LayoutBuilder(
-      builder: (context, box) => Row(
-        children: [
-          Container(
-            width: 35,
-            height: 35,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: live ? p.tint : p.soft,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: BrandMark(size: 20, color: live ? p.accent : p.muted),
-          ),
-          gap,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    Widget stateOf({required bool beside}) {
+      final state = Text(
+        label,
+        textAlign: beside ? TextAlign.end : TextAlign.start,
+        style: stateStyle,
+      );
+      return tone == RowTone.good
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.27,
-                    color: p.ink,
-                  ),
-                ),
-                if (under case final under?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(
-                      under,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.3,
-                        color: p.muted,
-                      ),
+                SymbolIcon(Symbol.check, size: 14, color: color),
+                const SizedBox(width: 3),
+                Flexible(child: state),
+              ],
+            )
+          : state;
+    }
+
+    final underStyle = TextStyle(fontSize: 12, height: 1.3, color: p.muted);
+    final line = LayoutBuilder(
+      builder: (context, box) {
+        // Beside the name in at most 0.42 of the row; under it where a
+        // word of it would not fit there, or where beside it a word of the
+        // line under the name would not fit what is left.
+        final sign = tone == RowTone.good ? 17.0 : 0.0;
+        final most = box.maxWidth * 0.42;
+        final beside =
+            wordsFit(context, label, stateStyle, most - sign) &&
+            (under == null ||
+                wordsFit(
+                  context,
+                  under!,
+                  underStyle,
+                  box.maxWidth -
+                      35 -
+                      2 * gap.width! -
+                      math.min(
+                        most,
+                        textWidths(context, label, stateStyle).line + sign,
+                      ) -
+                      (open == null ? 0 : 14 + gap.width!),
+                ));
+        return Row(
+          children: [
+            Container(
+              width: 35,
+              height: 35,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: live ? p.tint : p.soft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: BrandMark(size: 20, color: live ? p.accent : p.muted),
+            ),
+            gap,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.27,
+                      color: p.ink,
                     ),
                   ),
-              ],
+                  if (under case final under?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(under, style: underStyle),
+                    ),
+                  if (!beside)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: stateOf(beside: false),
+                    ),
+                ],
+              ),
             ),
-          ),
-          gap,
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
-            child: tone == RowTone.good
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SymbolIcon(Symbol.check, size: 14, color: color),
-                      const SizedBox(width: 3),
-                      Flexible(child: state),
-                    ],
-                  )
-                : state,
-          ),
-          if (open case final open?) ...[
-            gap,
-            SymbolIcon(
-              open ? Symbol.chevronUp : Symbol.chevronDown,
-              size: 14,
-              color: p.muted,
-            ),
+            if (beside) ...[
+              gap,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+                child: stateOf(beside: true),
+              ),
+            ],
+            if (open case final open?) ...[
+              gap,
+              SymbolIcon(
+                open ? Symbol.chevronUp : Symbol.chevronDown,
+                size: 14,
+                color: p.muted,
+              ),
+            ],
           ],
-        ],
-      ),
+        );
+      },
     );
     final head = selectable
         ? Semantics(
@@ -1168,17 +1356,31 @@ class _FileStatus extends StatelessWidget {
       _Mark.notSent => (received ? s.fileNotReceived : s.fileNotSent, p.muted),
       _Mark.failed => (received ? s.fileNotReceived : s.fileFailed, p.danger),
     };
-    final state = Text(
-      label,
-      textAlign: TextAlign.end,
-      style: TextStyle(
-        fontSize: going ? 14 : 12,
-        height: 1.35,
-        fontWeight: going ? FontWeight.w700 : FontWeight.w600,
-        color: color,
-        fontFeatures: going ? const [FontFeature.tabularFigures()] : null,
-      ),
+    final stateStyle = TextStyle(
+      fontSize: going ? 14 : 12,
+      height: 1.35,
+      fontWeight: going ? FontWeight.w700 : FontWeight.w600,
+      color: color,
+      fontFeatures: going ? const [FontFeature.tabularFigures()] : null,
     );
+    Widget stateOf({required bool beside}) {
+      final state = Text(
+        label,
+        textAlign: beside ? TextAlign.end : TextAlign.start,
+        style: stateStyle,
+      );
+      return mark == _Mark.sent
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SymbolIcon(Symbol.check, size: 13, color: color),
+                const SizedBox(width: 3),
+                Flexible(child: state),
+              ],
+            )
+          : state;
+    }
+
     final horizontal = inline ? 9.0 : (narrow ? 9.0 : 12.0);
     final vertical = inline ? 6.0 : (narrow ? 7.0 : 9.0);
     final progress = file.progress;
@@ -1193,55 +1395,65 @@ class _FileStatus extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: inline ? 48 : 61),
             child: LayoutBuilder(
-              builder: (context, box) => Row(
-                children: [
-                  FileTile(file.name, small: inline),
-                  SizedBox(width: narrow ? 7 : 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          file.name,
-                          style: TextStyle(
-                            fontSize: inline ? 14 : 15,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: inline ? -0.25 : -0.27,
-                            color: p.ink,
-                          ),
-                        ),
-                        if (!going)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Text(
-                              s.size(file.bytes),
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.3,
-                                color: p.muted,
-                              ),
+              builder: (context, box) {
+                // Beside the name in at most 0.42 of the row; under it
+                // where a word of it would not fit there.
+                final beside = wordsFit(
+                  context,
+                  label,
+                  stateStyle,
+                  box.maxWidth * 0.42 - (mark == _Mark.sent ? 16 : 0),
+                );
+                return Row(
+                  children: [
+                    FileTile(file.name, small: inline),
+                    SizedBox(width: narrow ? 7 : 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            file.name,
+                            style: TextStyle(
+                              fontSize: inline ? 14 : 15,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: inline ? -0.25 : -0.27,
+                              color: p.ink,
                             ),
                           ),
-                      ],
+                          if (!going)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                s.size(file.bytes),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  color: p.muted,
+                                ),
+                              ),
+                            ),
+                          if (!beside)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: stateOf(beside: false),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(width: narrow ? 7 : 10),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
-                    child: mark == _Mark.sent
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SymbolIcon(Symbol.check, size: 13, color: color),
-                              const SizedBox(width: 3),
-                              Flexible(child: state),
-                            ],
-                          )
-                        : state,
-                  ),
-                ],
-              ),
+                    if (beside) ...[
+                      SizedBox(width: narrow ? 7 : 10),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * 0.42,
+                        ),
+                        child: stateOf(beside: true),
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ),

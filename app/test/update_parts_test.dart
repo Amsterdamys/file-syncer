@@ -16,8 +16,11 @@ import 'package:screensync/src/updater.dart';
 import 'package:screensync/src/window.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
   late FakeUpdater updater;
@@ -324,6 +327,7 @@ void main() {
             await tester.pumpAndSettle();
             await tester.pump(kPopupSettle);
             expect(tester.takeException(), isNull, reason: '$lang $stage');
+            fit.wordsWhole(tester, '$lang $stage');
             final buttons = find.descendant(
               of: find.byType(UpdatePopup),
               matching: find.byType(button),

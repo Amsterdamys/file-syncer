@@ -12,6 +12,7 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'fit.dart' as fit;
 
 const _folder = '/var/mobile/Containers/Data/Application/NOW/Documents';
 
@@ -23,6 +24,8 @@ const _three = Incoming(
 );
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -186,6 +189,7 @@ void main() {
           unawaited(shell.chooseFiles(s));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
           for (final label in [s.photosAndVideos, s.fromFiles, s.cancel]) {
             expect(
               find.text(label).hitTestable(),
@@ -349,6 +353,7 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
           expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
           expect(find.text(s.preparingTitle), findsOneWidget);
           expect(find.text(s.preparingFiles), findsOneWidget);
           expect(find.text(s.cancel).hitTestable(), findsOneWidget);

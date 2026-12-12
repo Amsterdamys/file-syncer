@@ -16,8 +16,11 @@ import 'package:screensync/src/send_page.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
 
@@ -434,6 +437,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
           expect(find.text(longName), findsOneWidget);
           expect(find.text(longFile), findsOneWidget);
           for (final label in [s.cancel, s.send]) {
@@ -1091,11 +1095,14 @@ void main() {
     for (final scale in [1.0, 2.0]) {
       for (final (label, phone, size) in [
         ('a 320 × 568 phone', true, const Size(320, 568)),
+        // The phone of the pass on the emulator.
+        ('a 411 × 914 phone', true, const Size(411, 914)),
         ('a 420 × 540 window', false, const Size(420, 540)),
       ]) {
         testWidgets(
           'the sending page in "$code" at text ×$scale on $label: nothing '
-          'overflows and the buttons are reachable',
+          'overflows, the buttons are reachable, and no word is cut over '
+          'two lines',
           (tester) async {
             tester.platformDispatcher.textScaleFactorTestValue = scale;
             addTearDown(
@@ -1151,6 +1158,20 @@ void main() {
                 phase: SendPhase.over,
                 files: files,
               ),
+              // Everything sent to one device: each file says so.
+              going(
+                [sent(names[0])],
+                phase: SendPhase.over,
+                files: [
+                  for (final file in files)
+                    FileView(
+                      name: file.name,
+                      bytes: file.bytes,
+                      stage: FileStage.done,
+                      through: file.bytes,
+                    ),
+                ],
+              ),
             ];
             for (final view in views) {
               send.show(view);
@@ -1177,9 +1198,14 @@ void main() {
                   reason: '$code ${view.phase} $label',
                 );
               }
+              fit.wordsWhole(
+                tester,
+                '$code ×$scale $label ${view.phase}',
+                names: [...names, for (final file in files) file.name],
+              );
               // Each device's name may end in "…", but shows enough of
               // itself to be read.
-              for (final name in names) {
+              for (final name in view.targets) {
                 await tester.ensureVisible(find.text(name).first);
                 await tester.pumpAndSettle();
                 expect(
@@ -1369,6 +1395,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here');
       final paragraph = tester.renderObject<RenderParagraph>(find.text(state));
       expect(paragraph.didExceedMaxLines, isFalse);
       expect(paragraph.size.height, greaterThan(0));

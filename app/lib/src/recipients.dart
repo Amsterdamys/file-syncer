@@ -870,7 +870,9 @@ class _RecipientRowState extends State<RecipientRow> {
 }
 
 /// **Send file** and **Send text**: two cards beside each other. A null
-/// callback turns that card off.
+/// callback turns that card off. On a phone, where a word of either would
+/// not fit in half the row, they stand one under the other instead
+/// ([phoneStacks]), each as wide as the row: a word is never cut in two.
 class SendActions extends StatelessWidget {
   const SendActions({
     super.key,
@@ -884,6 +886,21 @@ class SendActions extends StatelessWidget {
   final VoidCallback? onFile;
   final VoidCallback? onText;
   final bool desktop;
+
+  /// The gap between a phone's two cards, beside each other or one under
+  /// the other.
+  static const double _phoneGap = 10;
+
+  /// Whether a phone's two cards, in a row [width] wide, stand one under
+  /// the other: a word of one would not fit in half of it.
+  static bool phoneStacks(BuildContext context, Strings s, double width) {
+    final style = _actionStyle(context, Palette.of(context), false);
+    final room = (width - _phoneGap) / 2 - 2 * _deskCardPadX;
+    return ![
+      s.sendFiles,
+      s.sendTextButton,
+    ].every((label) => wordsFit(context, label, style, room));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -910,14 +927,22 @@ class SendActions extends StatelessWidget {
           desktop: desktop,
           showArrow: !desktop || _windowWidth(context) > _noArrows,
         );
+        final file = card('action-file', Symbol.file, s.sendFiles, onFile);
+        final text = card('action-text', Symbol.text, s.sendTextButton, onText);
+        if (!desktop && phoneStacks(context, s, constraints.maxWidth)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              file,
+              const SizedBox(height: _phoneGap),
+              text,
+            ],
+          );
+        }
         final cards = [
-          Expanded(
-            child: card('action-file', Symbol.file, s.sendFiles, onFile),
-          ),
-          SizedBox(width: desktop ? _deskCardsGap : 10),
-          Expanded(
-            child: card('action-text', Symbol.text, s.sendTextButton, onText),
-          ),
+          Expanded(child: file),
+          SizedBox(width: desktop ? _deskCardsGap : _phoneGap),
+          Expanded(child: text),
         ];
         // Both cards are as high as the taller one.
         return IntrinsicHeight(

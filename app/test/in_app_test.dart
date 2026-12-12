@@ -14,6 +14,8 @@ import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'fit.dart' as fit;
+
 const offer = Incoming(
   from: 'Pixel 8',
   count: 3,
@@ -23,6 +25,8 @@ const offer = Incoming(
 
 /// The question and a received text as boxes inside a computer's window.
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late GlobalKey<NavigatorState> navigator;
   late InApp inApp;
 
@@ -231,7 +235,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(await answer, isTrue);
-    expect(find.text('Save incoming files?', skipOffstage: false), findsNothing);
+    expect(
+      find.text('Save incoming files?', skipOffstage: false),
+      findsNothing,
+    );
     expect(find.text('home'), findsOneWidget);
   });
 
@@ -556,6 +563,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'question $code');
+          fit.wordsWhole(tester, 'question $code');
           expect(find.text(s.decline).hitTestable(), findsOneWidget);
           expect(find.text(s.save).hitTestable(), findsOneWidget);
           // All of each, not only its middle, is in the window.
@@ -584,6 +592,13 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'text $code');
+          // A computer's box still cuts Copy in Russian at text ×2 in a
+          // 420 wide window (`docs/open-items.md`).
+          fit.wordsWhole(
+            tester,
+            'text $code',
+            known: phone ? const [] : [s.copy],
+          );
           // The byline is not cut away, and a phone's arrow can be hit.
           if (phone) {
             expect(

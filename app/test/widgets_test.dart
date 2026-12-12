@@ -18,6 +18,7 @@ import 'package:screensync/src/widgets.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 FoundDevice device(String id, String name) => FoundDevice(
   peer: Peer(id: id, name: name),
@@ -25,6 +26,8 @@ FoundDevice device(String id, String name) => FoundDevice(
 );
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
 
   setUp(() {
@@ -250,6 +253,7 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here');
         for (final one in [
           find.byType(TextField),
           find.widgetWithText(AppButton, s.save),

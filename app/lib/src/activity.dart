@@ -346,29 +346,41 @@ class ProblemNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final color = danger ? p.danger : p.warning;
+    final style = TextStyle(fontSize: 13, height: 1.4, color: color);
+    final sign = SymbolIcon(Symbol.alert, size: 16, color: color);
+    final words = Text(text, style: style);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: danger ? p.dangerSoft : p.warningSoft,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: SymbolIcon(Symbol.alert, size: 16, color: color),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(fontSize: 13, height: 1.4, color: color),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Where a word would not fit beside the sign, as with very large
+          // text on a small phone, the sign stands above the words, which
+          // then have the note's whole width, 10 from each side: no word
+          // is cut in two.
+          if (!wordsFit(context, text, style, box.maxWidth - 22 - 16 - 8)) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [sign, const SizedBox(height: 4), words],
               ),
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: const EdgeInsets.only(top: 1), child: sign),
+                const SizedBox(width: 8),
+                Expanded(child: words),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

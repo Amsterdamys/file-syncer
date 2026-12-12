@@ -1573,3 +1573,18 @@ that pass found.
   in the row of Start over itself, under its name, as the row of the
   version says it. It is announced, and stays while the settings are
   open. Start over given up says nothing.
+- **Builder's call: a word is never cut in two; where it would not fit,
+  the layout gives it room, never shorter words.** With very large text
+  a line used to end inside a word ("Останови|ть отправку" on a 411 ×
+  914 phone in Russian at text ×2). Now the words are measured as they
+  are drawn, and where the longest would not fit, what holds them
+  changes: the buttons at the foot of the sending and arrival pages
+  stand one under the other, each as wide as the page; a device's or a
+  file's state goes under its name; the small words at the end of a
+  section's heading go under it; Send file and Send text on a phone
+  stand one under the other; a phone's settings row puts its switch or
+  sign under its words; a problem's sign stands above its words; the
+  computer's settings put their sections one under the other, and their
+  sidebar gives way to the tabs. Names (of devices, files, folders) may
+  still break anywhere: they may have no space at all. What the computer
+  still cuts is in `docs/open-items.md`.

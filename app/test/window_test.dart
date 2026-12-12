@@ -54,7 +54,26 @@ const notFindable =
 const usual = Size(810, 620);
 const smallest = Size(420, 540);
 
+/// What a computer's window still cuts inside a word with the system's text
+/// large in a narrow window, as `docs/open-items.md` lists it ("Words cut
+/// in two on the computer"): the send cards, the count under the devices,
+/// and words of the settings' rows. Each goes from here when it is fixed.
+final knownCuts = {
+  for (final lang in Lang.values)
+    for (final s in [stringsOf(lang), stringsOf(lang, windows: true)]) ...[
+      s.sendFiles,
+      s.sendTextButton,
+      for (var count = 0; count <= 8; count++) s.selectedCount(count),
+      s.afterSaved,
+      s.saveAutomatically,
+      s.joinButton,
+      s.addDevice,
+    ],
+};
+
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
 
@@ -78,18 +97,21 @@ void main() {
   }
 
   /// The window as the app shows it: it is the whole page, drawn for a
-  /// computer.
+  /// computer. [wordFont]: the words in Roboto, so that the window decides
+  /// what fits as a computer does (`fit.inWordFont`).
   Future<void> pump(
     WidgetTester tester, {
     Size size = usual,
     Brightness brightness = Brightness.light,
+    bool wordFont = false,
   }) async {
     sized(tester, size);
+    final theme = appTheme(brightness, desktop: true);
     await tester.pumpWidget(
       Device(
         phone: false,
         child: MaterialApp(
-          theme: appTheme(brightness, desktop: true),
+          theme: wordFont ? fit.inWordFont(theme) : theme,
           home: window(),
         ),
       ),
@@ -460,6 +482,61 @@ void main() {
       expect(find.byType(DeskSettings), findsNothing);
       expect(find.text('Send to'), findsOneWidget);
     });
+
+    for (final lang in Lang.values) {
+      testWidgets('the settings\' sections in "${lang.code}", in Roboto as a '
+          'computer decides: tabs side by side at 420 × 540, one under the '
+          'other at text ×2 at 436 × 540 where a word would not fit in a '
+          'third, a sidebar at 810 × 620, which at text ×2 gives way to '
+          'tabs where a word would not fit in it; no word is cut', (
+        tester,
+      ) async {
+        app.current = app.current.copyWith(language: lang.code);
+        final s = app.strings;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        Future<List<Rect>> sections(Size size, double scale) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          await pump(tester, size: size, wordFont: true);
+          await openSettings(tester);
+          expect(tester.takeException(), isNull, reason: '$size ×$scale');
+          fit.wordsWhole(tester, '$size ×$scale', known: knownCuts);
+          return [
+            for (final name in [s.thisComputer, s.receivingGroup, s.general])
+              tester.getRect(
+                find
+                    .ancestor(
+                      of: find.text(name).first,
+                      matching: find.byType(InkWell),
+                    )
+                    .first,
+              ),
+          ];
+        }
+
+        var tabs = await sections(const Size(420, 540), 1);
+        expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
+
+        tabs = await sections(const Size(436, 540), 2);
+        // English and Russian have a word too long for a third of the row
+        // ("Receiving", "компьютер"); Serbian's fit.
+        if (lang == Lang.sr) {
+          expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
+        } else {
+          expect(tabs[1].top, greaterThan(tabs[0].bottom));
+          expect(tabs[2].top, greaterThan(tabs[1].bottom));
+          expect(tabs[0].width, tabs[1].width);
+        }
+
+        tabs = await sections(const Size(810, 620), 1);
+        expect(tabs[0].width, 165);
+        expect(tabs[1].top, greaterThan(tabs[0].bottom));
+
+        tabs = await sections(const Size(810, 620), 2);
+        if (tabs[0].width != 165) {
+          expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
+        }
+      });
+    }
 
     testWidgets('Escape leaves the settings', (tester) async {
       await pump(tester);
@@ -1533,7 +1610,10 @@ void main() {
         tester.getRect(find.text(done)).bottom,
         lessThan(tester.getRect(find.text(en.circleNote)).top),
       );
-      final row = find.ancestor(of: find.text(done), matching: find.byType(Row));
+      final row = find.ancestor(
+        of: find.text(done),
+        matching: find.byType(Row),
+      );
       expect(
         find.descendant(of: row.first, matching: find.byType(SymbolIcon)),
         findsOneWidget,
@@ -1570,8 +1650,11 @@ void main() {
               LocalizedApp(app: app, phone: false, home: window()),
             );
             await tester.pumpAndSettle();
-            void holds(String where) =>
-                expect(tester.takeException(), isNull, reason: where);
+            void holds(String where) {
+              expect(tester.takeException(), isNull, reason: where);
+              fit.wordsWhole(tester, where, known: knownCuts);
+            }
+
             Future<void> reachable(String label) => fit.reachable(
               tester,
               find.widgetWithText(AppButton, label).last,
@@ -2068,6 +2151,7 @@ void main() {
         app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
         await pumpLocalized(tester, size: smallest);
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here', known: knownCuts);
         for (final target in [
           find.text(s.stopAllWaiting),
           find.text(s.sendFiles),
@@ -2079,6 +2163,7 @@ void main() {
         await tester.tap(find.text(s.stopAllWaiting));
         expect(send.calls, contains('cancelWaiting'));
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here', known: knownCuts);
       });
     }
 
@@ -2153,7 +2238,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text(s.backToHome), findsOneWidget);
-      // The three tabs fit side by side.
+      // The three tabs stand side by side, or one under the other where a
+      // word of one would not fit in a third of the row: the test font is
+      // near twice as wide as a computer's (in Roboto they stand side by
+      // side: "the settings' tabs ..." below). In the window either way.
       final tabs = [
         for (final name in [s.thisComputer, s.receivingGroup, s.general])
           tester.getRect(
@@ -2165,9 +2253,15 @@ void main() {
                 .first,
           ),
       ];
-      expect(tabs[0].top, tabs[1].top);
-      expect(tabs[1].top, tabs[2].top);
-      expect(tabs[2].right, lessThanOrEqualTo(smallest.width));
+      if (tabs[0].top == tabs[1].top) {
+        expect(tabs[1].top, tabs[2].top);
+      } else {
+        expect(tabs[1].top, greaterThan(tabs[0].bottom));
+        expect(tabs[2].top, greaterThan(tabs[1].bottom));
+      }
+      for (final tab in tabs) {
+        expect(tab.right, lessThanOrEqualTo(smallest.width));
+      }
 
       for (final (section, labels) in [
         (
@@ -2233,6 +2327,7 @@ void main() {
               ),
             );
             expect(tester.takeException(), isNull, reason: 'overflow');
+            fit.wordsWhole(tester, 'overflow', known: knownCuts);
             for (final label in [s.sendFiles, s.sendTextButton]) {
               final words = find.descendant(
                 of: find.byType(SendActions),
@@ -2274,6 +2369,7 @@ void main() {
             );
             fit.notCutToNothing(tester, find.text('Pixel 8'), 'the device');
             expect(tester.takeException(), isNull, reason: 'after reaching');
+            fit.wordsWhole(tester, 'after reaching', known: knownCuts);
           });
         }
       }
@@ -2302,14 +2398,17 @@ void main() {
       final s = app.strings;
       await pumpLocalized(tester, size: smallest);
       expect(tester.takeException(), isNull, reason: 'home');
+      fit.wordsWhole(tester, 'home', known: knownCuts);
       app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'home with news');
+      fit.wordsWhole(tester, 'home with news', known: knownCuts);
       await tester.tap(find.text(s.settings));
       await tester.pumpAndSettle();
       for (final section in DeskSection.values) {
         await goTo(tester, section);
         expect(tester.takeException(), isNull, reason: section.name);
+        fit.wordsWhole(tester, section.name, known: knownCuts);
       }
     });
   }
@@ -2371,6 +2470,7 @@ void main() {
           // This device.
           await goTo(tester, DeskSection.device, of: pcApp);
           expect(tester.takeException(), isNull, reason: 'device');
+          fit.wordsWhole(tester, 'device', known: knownCuts);
           whole(find.text('W' * 30), 'the name');
           for (final change
               in find.widgetWithText(AppButton, s.change).evaluate()) {
@@ -2381,6 +2481,7 @@ void main() {
           }
           whole(find.text(s.circleNote), 'the note');
           expect(tester.takeException(), isNull, reason: 'device, reached');
+          fit.wordsWhole(tester, 'device, reached', known: knownCuts);
           // The name box.
           await tester.ensureVisible(
             find.widgetWithText(AppButton, s.change).first,
@@ -2389,6 +2490,7 @@ void main() {
           await tester.tap(find.widgetWithText(AppButton, s.change).first);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'the name box');
+          fit.wordsWhole(tester, 'the name box', known: knownCuts);
           expect(find.byType(Panel), findsOneWidget);
           final box = tester.getRect(find.byType(Panel));
           expect(box.left, greaterThanOrEqualTo(0));
@@ -2399,12 +2501,14 @@ void main() {
           await reachable(find.widgetWithText(AppButton, s.save), 'Save');
           await reachable(find.widgetWithText(AppButton, s.cancel), 'Cancel');
           expect(tester.takeException(), isNull, reason: 'name box, reached');
+          fit.wordsWhole(tester, 'name box, reached', known: knownCuts);
           await tester.tap(find.widgetWithText(AppButton, s.cancel));
           await tester.pumpAndSettle();
 
           // Receiving.
           await goTo(tester, DeskSection.receiving, of: pcApp);
           expect(tester.takeException(), isNull, reason: 'receiving');
+          fit.wordsWhole(tester, 'receiving', known: knownCuts);
           whole(find.textContaining('long-folder-name'), 'the folder');
           await reachable(find.widgetWithText(AppButton, s.change), 'Change');
           await reachable(
@@ -2441,10 +2545,12 @@ void main() {
             }
           }
           expect(tester.takeException(), isNull, reason: 'receiving, reached');
+          fit.wordsWhole(tester, 'receiving, reached', known: knownCuts);
 
           // General.
           await goTo(tester, DeskSection.general, of: pcApp);
           expect(tester.takeException(), isNull, reason: 'general');
+          fit.wordsWhole(tester, 'general', known: knownCuts);
           final language = find.widgetWithText(DeskSelect<String>, s.language);
           await reachable(
             find.descendant(
@@ -2487,6 +2593,7 @@ void main() {
           await reachable(find.widgetWithText(AppButton, s.quitApp), 'Quit');
           whole(find.text(s.quitNote), 'the note under Quit');
           expect(tester.takeException(), isNull, reason: 'general, reached');
+          fit.wordsWhole(tester, 'general, reached', known: knownCuts);
           await tester.tap(find.widgetWithText(AppButton, s.quitApp));
           expect(quits, 1);
         });
@@ -2529,8 +2636,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        void holds(String where) =>
-            expect(tester.takeException(), isNull, reason: where);
+        void holds(String where) {
+          expect(tester.takeException(), isNull, reason: where);
+          fit.wordsWhole(tester, where, known: knownCuts);
+        }
 
         /// [finder] takes a click, and the whole of it is in the window.
         Future<void> reachable(Finder finder, String reason) async {
@@ -3144,6 +3253,7 @@ void main() {
         await tester.pump();
         expect(pcSend.calls, contains('toggle d2'));
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here', known: knownCuts);
       });
     }
   }
@@ -3186,6 +3296,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here', known: knownCuts);
       for (final label in [
         s.settings,
         s.selectAll,
@@ -3200,6 +3311,7 @@ void main() {
         fit.notCutToNothing(tester, finder, label);
       }
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here', known: knownCuts);
     });
   }
 
@@ -3338,8 +3450,11 @@ void main() {
             LocalizedApp(app: app, phone: false, home: window()),
           );
           await tester.pumpAndSettle();
-          void holds(String where) =>
-              expect(tester.takeException(), isNull, reason: where);
+          void holds(String where) {
+            expect(tester.takeException(), isNull, reason: where);
+            fit.wordsWhole(tester, where, known: knownCuts);
+          }
+
           Future<void> reachable(String label) => fit.reachable(
             tester,
             find.widgetWithText(AppButton, label),

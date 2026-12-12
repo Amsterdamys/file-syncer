@@ -17,8 +17,11 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
 
@@ -553,6 +556,7 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here');
         expect(find.text(a.title), findsOneWidget);
         expect(find.text(a.stopLabel!), findsOneWidget);
       });

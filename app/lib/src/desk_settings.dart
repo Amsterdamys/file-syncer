@@ -92,11 +92,13 @@ class _DeskSettingsState extends State<DeskSettings> {
   }
 
   /// The design measures the window's whole width: the page is at most
-  /// [_widest] wide with its padding; the sections stand in a sidebar from
-  /// [_sidebarFrom]; at [_narrow] or less the tabs lose their signs and
-  /// the rows put their control under their name.
+  /// [_widest] wide with its padding; the sections stand in a sidebar,
+  /// [_sidebarWidth] wide, from [_sidebarFrom]; at [_narrow] or less the
+  /// tabs lose their signs and the rows put their control under their
+  /// name.
   static const double _widest = 860;
   static const double _sidebarFrom = 760;
+  static const double _sidebarWidth = 165;
   static const double _narrow = 435;
 
   @override
@@ -104,9 +106,23 @@ class _DeskSettingsState extends State<DeskSettings> {
     final p = Palette.of(context);
     final s = widget.app.strings;
     final width = MediaQuery.sizeOf(context).width;
-    final sidebar = width >= _sidebarFrom;
     final narrow = width <= _narrow;
     final pad = (width * 0.035).clamp(16.0, 36.0);
+    // A word of a section that would not fit where it stands, as with very
+    // large text, would be cut in two: then the sidebar gives way to the
+    // tabs, and the tabs stand one under the other, each as wide as the
+    // page. Each is measured as the chosen one draws it, in bold.
+    bool wordsFitIn(double room) =>
+        [s.thisComputer, s.receivingGroup, s.general].every(
+          (label) =>
+              wordsFit(context, label, _NavItem.style(p.accent, true), room),
+        );
+    final sidebar =
+        width >= _sidebarFrom && wordsFitIn(_sidebarWidth - 2 * 10 - 16 - 7);
+    final page = (width < _widest ? width : _widest) - 2 * pad;
+    final tabsStack =
+        !sidebar &&
+        !wordsFitIn((page - 2 * 3) / 3 - (narrow ? 2 * 6 : 2 * 10 + 16 + 7));
     final items = [
       for (final (section, symbol, label) in [
         (DeskSection.device, Symbol.laptop, s.thisComputer),
@@ -163,7 +179,7 @@ class _DeskSettingsState extends State<DeskSettings> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SizedBox(
-                        width: 165,
+                        width: _sidebarWidth,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: 3,
@@ -180,17 +196,23 @@ class _DeskSettingsState extends State<DeskSettings> {
                     decoration: BoxDecoration(
                       border: Border(bottom: BorderSide(color: p.line)),
                     ),
-                    // As high as the highest, when the words of one take a
-                    // second line.
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 3,
-                        children: [
-                          for (final item in items) Expanded(child: item),
-                        ],
-                      ),
-                    ),
+                    child: tabsStack
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 3,
+                            children: items,
+                          )
+                        // As high as the highest, when the words of one
+                        // take a second line.
+                        : IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 3,
+                              children: [
+                                for (final item in items) Expanded(child: item),
+                              ],
+                            ),
+                          ),
                   ),
                   const SizedBox(height: 20),
                   body,
@@ -416,6 +438,14 @@ class _NavItem extends StatefulWidget {
   final FocusNode focusNode;
   final VoidCallback onTap;
 
+  /// Its words: bold when it is the chosen one.
+  static TextStyle style(Color color, bool selected) => TextStyle(
+    fontSize: 13,
+    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    height: 1.25,
+    color: color,
+  );
+
   @override
   State<_NavItem> createState() => _NavItemState();
 }
@@ -489,14 +519,7 @@ class _NavItemState extends State<_NavItem> {
                       textAlign: showSymbol
                           ? TextAlign.start
                           : TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        height: 1.25,
-                        color: color,
-                      ),
+                      style: _NavItem.style(color, selected),
                     ),
                   ),
                 ],

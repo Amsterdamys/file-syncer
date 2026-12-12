@@ -35,25 +35,31 @@ import 'tls_helpers.dart';
 const mac = SavedDevice(id: 'mac1', name: 'MacBook Pro');
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
   late FakeJoiner joiner;
   late bool access;
   late int asked;
 
+  /// [wordFont]: the words in Roboto, so that the screen decides what fits
+  /// as a phone does (`fit.inWordFont`).
   Future<void> pump(
     WidgetTester tester, {
     Size size = const Size(390, 844),
     Brightness brightness = Brightness.light,
+    bool wordFont = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final theme = appTheme(brightness);
     await tester.pumpWidget(
       Device(
         phone: true,
         child: MaterialApp(
-          theme: appTheme(brightness),
+          theme: wordFont ? fit.inWordFont(theme) : theme,
           home: HomeScreen(
             app: app,
             send: send,
@@ -261,14 +267,65 @@ void main() {
       lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
       lastSentOk: false,
     );
+    // The test font, near twice as wide as a phone's, puts the two actions
+    // one under the other here (see the next test); nothing overflows.
     await pump(tester, size: const Size(320, 568));
+    expect(tester.takeException(), isNull);
+    // In Roboto, as on a phone, they stand beside each other, on screen.
+    await pump(tester, size: const Size(320, 568), wordFont: true);
     expect(tester.takeException(), isNull);
     expect(
       tester.getRect(find.byType(SendActions)).bottom,
       lessThanOrEqualTo(568),
     );
     expect(tester.getRect(find.byType(SendActions)).top, greaterThan(0));
-    expect(find.text(s.sendFiles), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(s.sendTextButton)).dy,
+      tester.getTopLeft(find.text(s.sendFiles)).dy,
+    );
+    fit.wordsWhole(
+      tester,
+      'Roboto ×1.3',
+      names: [for (final row in send.rows) row.device.name],
+    );
+  });
+
+  for (final (font, scale) in [('the test font', 1.0), ('Roboto', 2.0)]) {
+    testWidgets('where a word of Send file or Send text would not fit in '
+        'half the row, in Russian in $font at text ×$scale on a 411 × 914 '
+        'phone, the two stand one under the other, each as wide as the '
+        'row, and no word is cut', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: 'ru');
+      final s = app.strings;
+      await pump(
+        tester,
+        size: const Size(411, 914),
+        wordFont: font == 'Roboto',
+      );
+      expect(tester.takeException(), isNull);
+      final file = tester.getRect(find.byKey(const ValueKey('action-file')));
+      final text = tester.getRect(find.byKey(const ValueKey('action-text')));
+      expect(text.top, greaterThan(file.bottom));
+      expect(file.width, tester.getSize(find.byType(SendActions)).width);
+      expect(text.width, file.width);
+      await tester.ensureVisible(find.text(s.sendTextButton));
+      await tester.pumpAndSettle();
+      fit.wordsWhole(tester, '$font ×$scale');
+    });
+  }
+
+  testWidgets('in English the two actions stand beside each other on a '
+      '320 × 568 phone, at text ×2 too', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, size: const Size(320, 568), wordFont: true);
+    final file = tester.getRect(find.byKey(const ValueKey('action-file')));
+    final text = tester.getRect(find.byKey(const ValueKey('action-text')));
+    expect(text.top, file.top);
+    expect(text.left, greaterThan(file.right));
+    fit.wordsWhole(tester, 'English ×2');
   });
 
   testWidgets('with many devices the rows scroll inside their card and the '
@@ -364,19 +421,23 @@ void main() {
       for (final size in const [Size(390, 844), Size(320, 640)]) {
         await pump(tester, size: size);
         expect(tester.takeException(), isNull, reason: '$size');
+        fit.wordsWhole(tester, '$size');
         await tester.ensureVisible(find.text(s.sendTextButton));
         await tester.tap(find.text(s.sendTextButton));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, send text');
+        fit.wordsWhole(tester, '$size, send text');
         await tester.tap(find.text(s.cancel));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.byTooltip(s.settings));
         await tester.tap(find.byTooltip(s.settings));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, settings');
+        fit.wordsWhole(tester, '$size, settings');
         await tester.tap(find.text(s.deviceName));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, name');
+        fit.wordsWhole(tester, '$size, name');
         // The name has a page of its own: the arrow leaves it.
         await tester.tap(
           find.byTooltip(
@@ -389,6 +450,7 @@ void main() {
         await tester.tap(find.text(s.addDevice));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, adding');
+        fit.wordsWhole(tester, '$size, adding');
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -415,15 +477,53 @@ void main() {
         lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
         lastSentOk: false,
       );
-      app.set(problem: s.computerNotFindable);
+      // A phone shows its own words: a 320-wide one is an Android phone
+      // (the iPhone's words are below).
+      app.set(problem: s.phoneNotFindable);
       await pump(tester, size: const Size(320, 568));
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here');
       await tester.ensureVisible(find.text(s.stopAllWaiting));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here');
       expect(find.text(s.stopAllWaiting).hitTestable(), findsOneWidget);
       await tester.tap(find.text(s.stopAllWaiting));
       expect(send.calls, contains('cancelWaiting'));
+    });
+  }
+
+  for (final lang in [Lang.ru, Lang.sr]) {
+    testWidgets('on the narrowest iPhone, 375 × 667, at text ×2 in '
+        '"${lang.code}", the problem that names Settings › Privacy & '
+        'Security is whole: beside its sign in Roboto, under it in the '
+        'test font, where its longest word does not fit beside it', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.current = app.current.copyWith(language: lang.code);
+      final words = stringsOf(lang, apple: 'iPhone').phoneNotFindable;
+      app.set(problem: words);
+      for (final wordFont in [false, true]) {
+        await pump(tester, size: const Size(375, 667), wordFont: wordFont);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text(words));
+        await tester.pumpAndSettle();
+        final sign = tester.getRect(
+          find.descendant(
+            of: find.byType(ProblemNote),
+            matching: find.byType(SymbolIcon),
+          ),
+        );
+        final text = tester.getRect(find.text(words));
+        if (wordFont) {
+          expect(sign.right, lessThan(text.left));
+        } else {
+          expect(sign.bottom, lessThanOrEqualTo(text.top));
+        }
+        fit.wordsWhole(tester, 'Roboto: $wordFont');
+      }
     });
   }
 
@@ -1023,8 +1123,11 @@ void main() {
             access = false;
             final s = app.strings;
             await pump(tester, size: size);
-            void holds(String where) =>
-                expect(tester.takeException(), isNull, reason: where);
+            void holds(String where) {
+              expect(tester.takeException(), isNull, reason: where);
+              fit.wordsWhole(tester, where);
+            }
+
             Future<void> reachable(String label) => fit.reachable(
               tester,
               find.widgetWithText(TxButton, label),

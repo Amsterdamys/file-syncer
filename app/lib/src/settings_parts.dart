@@ -100,6 +100,7 @@ class SettingRow extends StatelessWidget {
     required this.symbol,
     required this.onTap,
     this.live = false,
+    this.valueIsName = false,
   });
 
   final String label;
@@ -111,10 +112,24 @@ class SettingRow extends StatelessWidget {
   /// done.
   final bool live;
 
+  /// [value] is a name that the user gave or chose (a device's, a folder):
+  /// it may have no space at all and break anywhere, so its words do not
+  /// send the sign under the words ([_WordsAndEnd]).
+  final bool valueIsName;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final value = this.value;
+    final labelStyle = value == null
+        ? TextStyle(fontSize: 15, color: p.ink)
+        : TextStyle(fontSize: 12, color: p.muted);
+    final valueStyle = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.3,
+      color: p.ink,
+    );
     return Semantics(
       button: true,
       liveRegion: live,
@@ -126,38 +141,24 @@ class SettingRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 51),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: value == null
-                        ? Text(
-                            label,
-                            style: TextStyle(fontSize: 15, color: p.ink),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                label,
-                                style: TextStyle(fontSize: 12, color: p.muted),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                value,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.3,
-                                  color: p.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-                  SymbolIcon(symbol, size: 16, color: p.accent),
+              child: _WordsAndEnd(
+                texts: [
+                  (label, labelStyle),
+                  if (value != null && !valueIsName) (value, valueStyle),
                 ],
+                words: value == null
+                    ? Text(label, style: labelStyle)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(label, style: labelStyle),
+                          const SizedBox(height: 2),
+                          Text(value, style: valueStyle),
+                        ],
+                      ),
+                endWidth: 16,
+                end: SymbolIcon(symbol, size: 16, color: p.accent),
               ),
             ),
           ),
@@ -183,6 +184,7 @@ class ChoiceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final style = TextStyle(fontSize: 15, height: 1.42, color: p.ink);
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: selected,
@@ -196,33 +198,23 @@ class ChoiceRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               // `.aux-row` with an `.aux-radio` at its end: 18 round, a
               // thin ring, or the accent with a check on it.
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.42,
-                        color: p.ink,
-                      ),
-                    ),
+              child: _WordsAndEnd(
+                texts: [(label, style)],
+                words: Text(label, style: style),
+                endWidth: 18,
+                end: Container(
+                  width: 18,
+                  height: 18,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? p.accent : null,
+                    border: Border.all(color: selected ? p.accent : p.muted),
                   ),
-                  const SizedBox(width: 12),
-                  Container(
-                    width: 18,
-                    height: 18,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected ? p.accent : null,
-                      border: Border.all(color: selected ? p.accent : p.muted),
-                    ),
-                    child: selected
-                        ? SymbolIcon(Symbol.check, size: 13, color: p.onAccent)
-                        : null,
-                  ),
-                ],
+                  child: selected
+                      ? SymbolIcon(Symbol.check, size: 13, color: p.onAccent)
+                      : null,
+                ),
               ),
             ),
           ),
@@ -298,6 +290,7 @@ class SwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final style = TextStyle(fontSize: 15, height: 1.42, color: p.ink);
     return Semantics(
       toggled: value,
       label: label,
@@ -308,21 +301,11 @@ class SwitchRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 51),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.42,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  _Toggle(on: value, size: const Size(38, 22), knob: 16),
-                ],
+              child: _WordsAndEnd(
+                texts: [(label, style)],
+                words: Text(label, style: style),
+                endWidth: 38,
+                end: _Toggle(on: value, size: const Size(38, 22), knob: 16),
               ),
             ),
           ),
@@ -330,6 +313,52 @@ class SwitchRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The words of a phone's row with what stands at its end (a sign, a
+/// switch): beside each other while each word of [texts] fits beside
+/// [end], which is [endWidth] wide. Else, as with very large text on a
+/// small phone, [end] goes under the words, at the row's end, and no word
+/// is cut in two.
+class _WordsAndEnd extends StatelessWidget {
+  const _WordsAndEnd({
+    required this.texts,
+    required this.words,
+    required this.endWidth,
+    required this.end,
+  });
+
+  /// What [words] says, each in its style.
+  final List<(String, TextStyle)> texts;
+  final Widget words;
+  final double endWidth;
+  final Widget end;
+
+  static const double _gap = 12;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final room = box.maxWidth - _gap - endWidth;
+      if (texts.every((text) => wordsFit(context, text.$1, text.$2, room))) {
+        return Row(
+          children: [
+            Expanded(child: words),
+            const SizedBox(width: _gap),
+            end,
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          words,
+          const SizedBox(height: 8),
+          Align(alignment: AlignmentDirectional.centerEnd, child: end),
+        ],
+      );
+    },
+  );
 }
 
 // ------------------------------------------------------------- computer

@@ -11,8 +11,11 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   const mb = 1000 * 1000;
   late FakeApp app;
   late FakeSend send;
@@ -390,12 +393,14 @@ void main() {
     for (final scale in [1.0, 2.0]) {
       for (final (phone, size) in [
         (true, const Size(320, 568)),
+        // The phone of the pass on the emulator.
+        (true, const Size(411, 914)),
         (false, const Size(420, 540)),
       ]) {
         testWidgets('holds in "$code" at x$scale on '
             '${size.width.toInt()} x ${size.height.toInt()}: nothing '
             'overflows, the buttons can be hit, the names are not cut to '
-            'nothing', (tester) async {
+            'nothing, no word is cut over two lines', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           app.current = app.current.copyWith(language: code);
@@ -480,6 +485,11 @@ void main() {
                 reason: '$reason: $label',
               );
             }
+            fit.wordsWhole(
+              tester,
+              reason,
+              names: const [longSender, longName, 'b.pdf', 'c.jpg'],
+            );
             for (final text in [longSender, longName]) {
               final found = find.text(text);
               if (found.evaluate().isEmpty) continue;

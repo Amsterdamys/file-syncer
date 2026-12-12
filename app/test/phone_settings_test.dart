@@ -24,6 +24,8 @@ FoundDevice found(String id, String name, {bool outdated = false}) =>
     );
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
   late FakeJoiner joiner;
@@ -512,6 +514,7 @@ void main() {
           'every row can be hit, the name is not cut away', (tester) async {
         await setUp320(tester);
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here');
         final rows = [
           for (final type in [SettingRow, ChoiceRow, SwitchRow])
             ...find.byType(type).evaluate().map((e) => find.byWidget(e.widget)),
@@ -521,6 +524,7 @@ void main() {
         await tester.ensureVisible(find.text(long));
         expect(tester.getSize(find.text(long)).width, greaterThan(60));
         expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, 'here');
       });
 
       testWidgets('the name page at 320 × 568 in $where', (tester) async {
@@ -574,8 +578,10 @@ void main() {
           send.found = [found('mac1', long), found('tab3', 'iPad')];
           final s = app.strings;
           await pump(tester, size: size);
-          void holds(String where) =>
-              expect(tester.takeException(), isNull, reason: where);
+          void holds(String where) {
+            expect(tester.takeException(), isNull, reason: where);
+            fit.wordsWhole(tester, where);
+          }
           Future<void> reachable(String label) => fit.reachable(
             tester,
             find.widgetWithText(TxButton, label),

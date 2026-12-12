@@ -9,8 +9,11 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   const mb = 1000 * 1000;
   late FakeApp app;
   late FakeSend send;
@@ -185,6 +188,11 @@ void main() {
         send.show(view);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$code ${view.phase}');
+        fit.wordsWhole(
+          tester,
+          '$code ${view.phase}',
+          names: [for (final file in files) file.name],
+        );
         send.show(null);
         await tester.pumpAndSettle();
       }

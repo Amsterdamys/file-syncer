@@ -8,8 +8,11 @@ import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync_protocol/protocol.dart';
+import 'fit.dart' as fit;
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late Future<String?> result;
 
   Future<void> open(
@@ -269,6 +272,7 @@ void main() {
             to: const [longName, 'Pixel 8'],
           );
           expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'here');
           expect(find.text(longName), findsOneWidget);
           // It may end in "…", but shows enough of itself to be read.
           expect(tester.getSize(find.text(longName)).width, greaterThan(40));

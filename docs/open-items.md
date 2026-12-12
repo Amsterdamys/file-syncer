@@ -154,8 +154,25 @@ widget tests. The pictures to take in that pass:
 - **A hidden arrival cannot be reopened from home while a send is on the
   wire.** The card is the send's until it ends (the design's own order).
   Until then the user cannot stop that arrival.
-- **Russian at text x2:** "Отправить" breaks inside the word on the
-  computer's send cards. The design wraps the same way.
+- **Words cut in two on the computer** with the system's text large in a
+  narrow window. The phone no longer cuts a word (`docs/decisions.md`,
+  "a word is never cut in two"); the check that found these,
+  `fit.wordsWhole` in the tests, knows them (`knownCuts` in
+  `app/test/window_test.dart`), and each goes from there when it is
+  fixed:
+  - **Send file** and **Send text** ("Отправить", Russian, at 420 × 540
+    at text ×1.5 and ×2, and at 810 × 620 at ×2; "Pošalji", Serbian, at
+    810 × 620 at ×2). The design wraps the same way. The compact home
+    reserves the cards' height from their words, so they cannot simply
+    stand one under the other there as a phone's do.
+  - The count under the devices, "Выбрано: 2", at 420 × 540 in Russian
+    at ×2, beside Select all.
+  - Settings rows at 436 to 470 wide in Russian at ×2, where the rows put
+    their control beside their name (from 436): "После сохранения",
+    "Сохранять автоматически", and the buttons "Добавить устройство" and
+    "Присоединиться".
+  - **Copy** in the box of a received text at 420 × 540 in Russian at ×2,
+    beside Close and Save as file.
 - **Not built:** the Android notification's **Open** button (the design
   draws it; it repeats the tap, builder's call 14) and a countdown on an
   approval wait (builder's call 9).
@@ -250,6 +267,15 @@ a simulator:
   home in the old language until a restart). An iPhone or iPad restarts
   apps when its language changes. Whether a Mac or Windows tells an app
   that runs is not known: not tried.
+- **No word cut in two at large text sizes:** the new layouts (buttons
+  one under the other, a state under its name, a switch or sign under
+  its words, a problem's sign above its words, the phone's Send file and
+  Send text one under the other, the computer's settings sections one
+  under the other) were measured in the tests in Roboto, the font of
+  Android, as Flutter ships it, not in the fonts of iOS, macOS or
+  Windows, which are near it. Where a word fits by a few points, as
+  "Отправить" on a 320 wide phone at text ×1.3, a real device may
+  decide the other way.
 
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 

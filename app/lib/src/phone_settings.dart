@@ -91,6 +91,7 @@ class PhoneSettings extends StatelessWidget {
               SettingRow(
                 label: s.deviceName,
                 value: settings.name,
+                valueIsName: true,
                 symbol: Symbol.edit,
                 onTap: () => changeName(context, app),
               ),
@@ -144,6 +145,7 @@ class PhoneSettings extends StatelessWidget {
               SettingRow(
                 label: s.saveTo,
                 value: ios ? s.filesFolder : phoneFolderShown(settings.folder),
+                valueIsName: !ios,
                 symbol: Symbol.folder,
                 onTap: ios ? app.showFolder : app.chooseFolder,
               ),

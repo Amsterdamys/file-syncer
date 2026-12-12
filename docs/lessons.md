@@ -700,6 +700,22 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   for it pumps a wider window and says why. A row whose two sides
   should end at its edges is built as `DeskRow` is: both sides
   `Flexible`, the row `spaceBetween`.
+- **No overflow is not enough: a word can be cut in two, and the test
+  font does not show it.** Flutter breaks a word that is longer than its
+  line anywhere, without a hyphen ("Останови|ть отправку" on the phone in
+  Russian at text ×2, found on the emulator in 2.0). Nothing overflows,
+  so no test failed. `fit.wordsWhole` in `app/test/fit.dart` lays every
+  paragraph on the screen out again in Roboto, which Flutter ships under
+  `bin/cache/artifacts/material_fonts`, at the width it was given, and
+  fails where a line ends inside a word (names may break anywhere: pass
+  them, or they are among `fit.sampleNames`). It needs
+  `setUpAll(fit.loadWordFont)`. A layout that decides by measuring its
+  words (`wordsFit` in `design.dart`) decides in the test font near
+  twice as wide as a device does, so in tests it takes the roomy layout
+  far more often: Russian "Отправить" is too long for half a 320 wide
+  phone in the test font at any size. A test that must see what a device
+  decides pumps its screen in Roboto with `fit.inWordFont(theme)`; the
+  home and window tests' `pump` take `wordFont: true` for that.
 - **A note at the end of a row needs a way down.** A row of a name and
   a short note beside it ("not found") overflowed with the system's
   text twice as large, because the note was a plain `Text` in a `Row`

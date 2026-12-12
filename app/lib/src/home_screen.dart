@@ -222,12 +222,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final extra =
         (rows.isEmpty ? 260 * scale : 0) +
         (send.searching || rows.any((row) => row.missing) ? 34 : 0);
+    // Where a word of the two actions would not fit beside the other, they
+    // stand one under the other.
+    final stacked = SendActions.phoneStacks(context, s, size.width - 2 * pad);
     final needed =
         extra +
         22 +
         (80 + 2 * (narrow ? 58 : 64)) * scale +
         14 +
-        (narrow ? 84 : 108) * scale;
+        (narrow ? 84 : 108) * scale * (stacked ? 2 : 1) +
+        (stacked ? 10 : 0);
     final whole = sideways
         ? height < _scrollsBelow
         : height < math.max(_scrollsBelow, needed + 72);
