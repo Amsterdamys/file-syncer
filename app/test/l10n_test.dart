@@ -537,15 +537,15 @@ void main() {
     test('what only these devices show: where files come from and go to', () {
       expect(en.photosAndVideos, 'Photos and videos');
       expect(en.fromFiles, 'Files');
-      expect(en.preparingFiles, 'Getting the files ready…');
+      expect(en.preparingFiles, 'Getting your selection ready…');
       expect(en.filesFolder, 'Files app › File Syncer');
       expect(ru.photosAndVideos, 'Фото и видео');
       expect(ru.fromFiles, 'Файлы');
-      expect(ru.preparingFiles, 'Подготовка файлов…');
+      expect(ru.preparingFiles, 'Готовим выбранные файлы…');
       expect(ru.filesFolder, 'Приложение «Файлы» › File Syncer');
       expect(sr.photosAndVideos, 'Fotografije i video');
       expect(sr.fromFiles, 'Fajlovi');
-      expect(sr.preparingFiles, 'Priprema fajlova…');
+      expect(sr.preparingFiles, 'Pripremamo izabrane fajlove…');
       expect(sr.filesFolder, 'Aplikacija Files › File Syncer');
       expect(en.notRead(1), "Couldn't read 1 file");
       expect(en.notRead(3), "Couldn't read 3 files");

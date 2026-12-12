@@ -584,7 +584,7 @@ when something needs attention.
 | `Sending stopped` | You stopped it here, or someone stopped it on X (`Stopped there`). The file that was on its way is removed from X; files that had arrived whole stay there. |
 | `Files saved`, under it `From X` | Files arrived and were saved. The page of the arrival says in which folder, and keeps saying it if you change the receiving folder later. |
 | `Receiving stopped` / `Receiving interrupted`, under it `From X · 1 of 3 saved` | The transfer was stopped here, or broke off: the files that came whole are in the folder, the others say `Not received`. Ask for them again. |
-| `Choose a device to start sending.` | Nothing is chosen under **Send to** yet. Tick a device. |
+| `Choose a recipient to start sending.` | Nothing is chosen under **Send to** yet. Tick a device. |
 | `Text wasn’t sent. Open Send text to try your draft again.` | The text didn't arrive. Open **Send text** again: it is still in the box. |
 | `Text is too long. Shorten your draft in Send text and try again.` | A text can be up to 1 MB. Send it as a file instead. |
 | `Something went wrong. Try again.` | An error nobody planned for; the log on the Mac may say more. |

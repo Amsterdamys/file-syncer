@@ -309,12 +309,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Photos and videos'));
         await tester.pumpAndSettle();
-        expect(find.text('Getting the files ready…'), findsNothing);
+        expect(find.text('Getting your selection ready…'), findsNothing);
 
         await sayPreparing();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Getting the files ready…'), findsOneWidget);
+        expect(find.text('Getting your selection ready…'), findsOneWidget);
         expect(find.text('Preparing files'), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
         expect(find.byType(Panel), findsNothing);
@@ -325,7 +325,7 @@ void main() {
           'failed': 0,
         });
         await tester.pumpAndSettle();
-        expect(find.text('Getting the files ready…'), findsNothing);
+        expect(find.text('Getting your selection ready…'), findsNothing);
         expect((await chosen).single.file.path, '/tmp/picked/1/film.mov');
       },
     );
@@ -376,7 +376,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tapAt(const Offset(195, 60));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Getting the files ready…'), findsOneWidget);
+      expect(find.text('Getting your selection ready…'), findsOneWidget);
 
       copied.complete({'paths': <String>[], 'failed': 0});
       await tester.pumpAndSettle();
@@ -395,7 +395,7 @@ void main() {
       await sayPreparing();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Getting the files ready…'), findsOneWidget);
+      expect(find.text('Getting your selection ready…'), findsOneWidget);
       copied.complete({'paths': <String>[], 'failed': 0});
       await tester.pumpAndSettle();
       await chosen;

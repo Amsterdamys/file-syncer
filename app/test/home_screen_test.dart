@@ -433,7 +433,7 @@ void main() {
     await pump(tester);
     expect(actions(tester).onFile, isNull);
     expect(actions(tester).onText, isNull);
-    expect(find.text('Choose a device to start sending.'), findsOneWidget);
+    expect(find.text('Choose a recipient to start sending.'), findsOneWidget);
     expect(find.byType(ActivityCard), findsNothing);
     final mark = find.descendant(
       of: find.byType(StatusArea),
@@ -445,7 +445,7 @@ void main() {
     expect(tester.widget<BrandMark>(mark).color, Palette.mobileLight.good);
     expect(
       tester
-          .widget<Text>(find.text('Choose a device to start sending.'))
+          .widget<Text>(find.text('Choose a recipient to start sending.'))
           .style!
           .color,
       Palette.mobileLight.muted,
@@ -783,7 +783,7 @@ void main() {
       key: testKey.encode(),
     );
     await pump(tester);
-    expect(find.text('Choose a device to start sending.'), findsOneWidget);
+    expect(find.text('Choose a recipient to start sending.'), findsOneWidget);
     app.current = app.current.copyWith(targets: const [mac]);
     app.set();
     await tester.pump();

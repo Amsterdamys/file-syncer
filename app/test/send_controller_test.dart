@@ -639,16 +639,16 @@ void main() {
 
   group('sending', () {
     test(
-      'no target → "Choose a device to start sending.", nothing sent',
+      'no target → "Choose a recipient to start sending.", nothing sent',
       () async {
         onWifi = [];
         final send = await build();
         final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
         await send.sendFiles([PickedFile(picked)]);
-        expect(send.lastSent!.$1, 'Choose a device to start sending.');
+        expect(send.lastSent!.$1, 'Choose a recipient to start sending.');
         await send.sendText('hello');
         expect(peer.asked, isEmpty);
-        expect(send.lastSent!.$1, 'Choose a device to start sending.');
+        expect(send.lastSent!.$1, 'Choose a recipient to start sending.');
         expect(leftIn(temp), isEmpty);
       },
     );

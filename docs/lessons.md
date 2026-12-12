@@ -318,7 +318,8 @@ Learned on 2026-12-02, all of it in the simulator; no real device yet.
 - **The photo picker shows its own spinner on its Done button** while it
   gets the picked items ready, and only then tells the app. In the
   simulator the app's own copying then took no time, so the app's sheet
-  "Getting the files ready…" was never seen on a screen, only in tests.
+  "Getting the files ready…" (since 2026-12-12 "Getting your selection
+  ready…") was never seen on a screen, only in tests.
 - **A picker pulled down does not always tell its delegate.** `Phone.swift`
   also listens to the presentation controller; that delegate must be set
   after `present`, which is what creates the controller.

@@ -839,7 +839,7 @@ class _En extends Strings {
   @override
   String get wentWrong => 'Something went wrong. Try again.';
   @override
-  String get chooseDeviceFirst => 'Choose a device to start sending.';
+  String get chooseDeviceFirst => 'Choose a recipient to start sending.';
 
   @override
   String get sendTo => 'Send to';
@@ -948,7 +948,7 @@ class _En extends Strings {
   @override
   String get fromFiles => 'Files';
   @override
-  String get preparingFiles => 'Getting the files ready…';
+  String get preparingFiles => 'Getting your selection ready…';
   @override
   String get filesFolder => 'Files app › File Syncer';
   @override
@@ -1453,7 +1453,7 @@ class _Ru extends Strings {
   @override
   String get wentWrong => 'Что-то пошло не так. Попробуйте ещё раз.';
   @override
-  String get chooseDeviceFirst => 'Выберите устройство для отправки.';
+  String get chooseDeviceFirst => 'Выберите получателя для отправки.';
 
   @override
   String get sendTo => 'Куда отправить';
@@ -1564,7 +1564,7 @@ class _Ru extends Strings {
   @override
   String get fromFiles => 'Файлы';
   @override
-  String get preparingFiles => 'Подготовка файлов…';
+  String get preparingFiles => 'Готовим выбранные файлы…';
   @override
   String get filesFolder => 'Приложение «Файлы» › File Syncer';
   @override
@@ -2080,7 +2080,7 @@ class _Sr extends Strings {
   @override
   String get wentWrong => 'Nešto nije u redu. Pokušajte ponovo.';
   @override
-  String get chooseDeviceFirst => 'Izaberite uređaj za slanje.';
+  String get chooseDeviceFirst => 'Izaberite primaoca da počnete slanje.';
 
   @override
   String get sendTo => 'Pošalji na';
@@ -2191,7 +2191,7 @@ class _Sr extends Strings {
   @override
   String get fromFiles => 'Fajlovi';
   @override
-  String get preparingFiles => 'Priprema fajlova…';
+  String get preparingFiles => 'Pripremamo izabrane fajlove…';
   @override
   String get filesFolder => 'Aplikacija Files › File Syncer';
   @override

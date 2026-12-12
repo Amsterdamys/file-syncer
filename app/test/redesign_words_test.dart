@@ -27,7 +27,7 @@ void main() {
       en.textTooLong,
       'Text is too long. Shorten your draft in Send text and try again.',
     );
-    expect(en.chooseDeviceFirst, 'Choose a device to start sending.');
+    expect(en.chooseDeviceFirst, 'Choose a recipient to start sending.');
     expect(en.sendFiles, 'Send file');
     expect(en.sendTextButton, 'Send text');
     expect(en.send, 'Send');
@@ -59,7 +59,7 @@ void main() {
       'Отправлено 5 файлов. Не удалось отправить 21 файл.',
     );
     expect(ru.declined('MacBook Pro'), 'Отклонено на MacBook Pro.');
-    expect(ru.chooseDeviceFirst, 'Выберите устройство для отправки.');
+    expect(ru.chooseDeviceFirst, 'Выберите получателя для отправки.');
     expect(ru.sendTo, 'Куда отправить');
     expect(ru.sendFiles, 'Отправить файл');
     expect(ru.sendTextButton, 'Отправить текст');
@@ -78,7 +78,7 @@ void main() {
       'Poslato: 2 fajla. Slanje nije uspelo: 1 fajl.',
     );
     expect(sr.declined('MacBook Pro'), 'Odbijeno na uređaju „MacBook Pro“.');
-    expect(sr.chooseDeviceFirst, 'Izaberite uređaj za slanje.');
+    expect(sr.chooseDeviceFirst, 'Izaberite primaoca da počnete slanje.');
     expect(sr.sendTo, 'Pošalji na');
     expect(sr.sendFiles, 'Pošalji fajl');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');

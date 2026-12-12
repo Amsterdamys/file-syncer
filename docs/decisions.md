@@ -1468,7 +1468,10 @@ the calls below say where, and why. **No device has seen the result yet**:
     added.
 15. **Existing words stay where the meaning is the same** ("Ready to send
     and receive.", "Choose a device to start sending.", "Searching your
-    Wi-Fi...", "Type or paste text...").
+    Wi-Fi...", "Type or paste text..."). *(Two of them took the design's
+    own words on 2026-12-12, after the pass on the emulator and the
+    simulator: "Choose a recipient to start sending." and, on the iPhone's
+    preparing sheet, "Getting your selection ready…".)*
 
 ### What a user sees that changed on the way
 
