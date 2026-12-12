@@ -1051,6 +1051,22 @@ void main() {
       expect(find.byType(TextField), findsNothing, reason: 'no text box');
     });
 
+    testWidgets('…and off with only a device of version 1 ticked', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      send.found = [
+        FoundDevice(
+          peer: Peer(id: phone.id, name: phone.name),
+          address: Uri.parse('https://192.168.1.24:8765'),
+          outdated: true,
+        ),
+      ];
+      await pump(tester);
+      expect(actions(tester).onFile, isNull);
+      expect(actions(tester).onText, isNull);
+    });
+
     testWidgets('…and off while a send runs', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);

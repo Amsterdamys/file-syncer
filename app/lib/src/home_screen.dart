@@ -208,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required double height,
   }) {
     final send = widget.send;
-    final canSend = send.targets.isNotEmpty && !send.running;
+    final canSend = send.sendable.isNotEmpty && !send.running;
     final size = MediaQuery.sizeOf(context);
     final sideways = size.width >= 620 && size.shortestSide < 600;
     // About what the heading, two rows and the actions need, at this

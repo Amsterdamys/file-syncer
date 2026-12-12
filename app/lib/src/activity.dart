@@ -702,7 +702,8 @@ class StatusArea extends StatelessWidget {
       desktop: false,
     );
     final problem = app.problem;
-    final idle = send.targets.isEmpty;
+    // Nothing that can be sent to is ticked.
+    final idle = send.sendable.isEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

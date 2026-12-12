@@ -393,7 +393,8 @@ class _Group {
         SendEnd.declined ||
         SendEnd.noAnswer ||
         SendEnd.cantSave ||
-        SendEnd.busy => true,
+        SendEnd.busy ||
+        SendEnd.outdated => true,
         SendEnd.cancelledThere => result.kind != OfferKind.text,
         _ => false,
       };
@@ -413,6 +414,7 @@ class _Group {
       SendEnd.busy => (s) => s.briefBusy,
       SendEnd.connectionLost => (s) => text ? s.briefNotSent : s.briefLost,
       SendEnd.cancelled || SendEnd.keyChanged => (s) => s.briefStopped,
+      SendEnd.outdated => (s) => s.outdatedHint,
       SendEnd.cancelledThere => (
         s,
       ) => text ? s.briefNotSent : s.briefStoppedThere,
@@ -585,6 +587,18 @@ class SendController extends ChangeNotifier {
 
   /// The first of them: the device, when one is chosen.
   SavedDevice? get target => app.settings.target;
+
+  /// Those of [targets] that something can be sent to: all but the ones
+  /// the last search found with version 1. **Send** is off without any.
+  List<SavedDevice> get sendable => [
+    for (final device in targets)
+      if (!_knownOutdated(device.id)) device,
+  ];
+
+  /// The last search found the device with [id] with version 1: nothing
+  /// reaches it.
+  bool _knownOutdated(String id) =>
+      devices.any((device) => device.peer.id == id && device.outdated);
 
   /// The ids of the rows of [recipients], in the order they were first
   /// listed in. In memory only.
@@ -1256,6 +1270,7 @@ class SendController extends ChangeNotifier {
     _devices = found;
     _searched = true;
     _searchedWith = key;
+    _endOutdated();
     // An outdated device is never chosen here: nothing is sent to it.
     final reachable = [
       for (final device in found)
@@ -1302,6 +1317,22 @@ class SendController extends ChangeNotifier {
       }
     }
     if (moved) await app.setTargets(fresh);
+  }
+
+  /// Ends every send whose device the last search found with version 1,
+  /// but the one that is being tried, which ends when its try comes back:
+  /// such a device is never reached, and is not waited for.
+  void _endOutdated() {
+    final ending = [
+      for (final send in _queue)
+        if (send != _trying && _knownOutdated(send.target.id)) send,
+    ];
+    if (ending.isEmpty) return;
+    // The oldest last: its line is the one that stays on the screen.
+    for (final send in ending.reversed) {
+      _finish(send, _resultOf(send, SendEnd.outdated));
+    }
+    _wakeUp();
   }
 
   static SavedDevice _saved(FoundDevice device) => SavedDevice(
@@ -1454,7 +1485,14 @@ class SendController extends ChangeNotifier {
       ...group.sends.where((send) => found.contains(send.target.id)),
       ...group.sends.where((send) => !found.contains(send.target.id)),
     ];
+    // A device the last search found with version 1 is never reached:
+    // its send ends at once, and says so. Nothing waits for it.
+    final outdated = [
+      for (final send in group.sends)
+        if (_knownOutdated(send.target.id)) send,
+    ];
     for (final send in order) {
+      if (outdated.contains(send)) continue;
       final id = send.target.id;
       // Nothing waits for this device and nothing says it is away: it
       // may be right here, and its send must not stand behind a try for
@@ -1483,12 +1521,17 @@ class SendController extends ChangeNotifier {
         }
       }
     }
-    if (!_awake) {
-      _awake = true;
-      keepAwake?.call(true);
+    if (outdated.length < group.sends.length) {
+      if (!_awake) {
+        _awake = true;
+        keepAwake?.call(true);
+      }
+      _wakeUp();
+      unawaited(_work());
     }
-    _wakeUp();
-    unawaited(_work());
+    for (final send in outdated) {
+      _finish(send, _resultOf(send, SendEnd.outdated));
+    }
     _changed();
     return group;
   }
@@ -1684,6 +1727,18 @@ class SendController extends ChangeNotifier {
       // The user stopped this try just as it found nobody: stopped is
       // stopped, the send does not go on to wait.
       _finish(send, _resultOf(send, stopped));
+      return;
+    }
+
+    if (result.end == SendEnd.notFound && _knownOutdated(id)) {
+      // A search found it with version 1 meanwhile: nothing waits for it.
+      final ending = [
+        for (final other in _queue)
+          if (other.target.id == id) other,
+      ];
+      for (final other in ending.reversed) {
+        _finish(other, _resultOf(other, SendEnd.outdated));
+      }
       return;
     }
 

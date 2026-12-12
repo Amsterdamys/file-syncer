@@ -1552,6 +1552,14 @@ that pass found.
   this key has ended; until then the row has no note, and the list shows
   that it is searching. The search after the first start is no longer
   made by the first screens only when nothing was chosen.
+- **Builder's call: a device known to have version 1 is never sent to
+  nor waited for.** With only such devices ticked, Send file and Send
+  text are off and home says "Choose a recipient to start sending."; a
+  send to several ends at once for such a device, with "update File
+  Syncer there" on its row and on the Activity card, and goes to the
+  others. A device that is not found at all is waited for as before. A
+  text sent to such a device and another one comes back into the box, as
+  any text that did not reach every device it was sent to.
 - **Builder's call: Save leads straight to "Receiving files".** With
   Ask me first, Save opens the page of the arrival at once, every file
   waiting, and the question stays under it until that page has come in

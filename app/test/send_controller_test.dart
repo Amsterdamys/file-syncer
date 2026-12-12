@@ -202,7 +202,12 @@ void main() {
             held++;
             return search.future.whenComplete(() => held--);
           }
-          return onWifi.where((d) => d.peer.id == id).firstOrNull?.address;
+          // As the real search: a device of version 1 is never found for
+          // a send.
+          return (around?.call() ?? onWifi)
+              .where((d) => d.peer.id == id && !d.outdated)
+              .firstOrNull
+              ?.address;
         },
         offer: peer.offer,
         check: peer.check,
@@ -586,18 +591,91 @@ void main() {
         expect(missing, isNot(contains(true)));
       });
 
-      test('a send to it says so on its row', () async {
+      test('a send to it alone ends at once with its words: it is not looked '
+          'for, and nothing waits for it', () async {
         onWifi = [outdated('tab3', 'iPad')];
+        // Version 1 does not answer what version 2 asks.
+        peer.away.add('tab3');
         final send = await build(waitFor: const Duration(minutes: 10));
         await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
         await send.search();
-        finding['tab3'] = Completer<Uri?>();
+        final waited = <bool>[];
+        send.addListener(() => waited.add(send.waiting != null));
         final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
         unawaited(send.sendFiles([PickedFile(picked)]));
-        await eventually(() => send.active?.devices.isNotEmpty ?? false);
-        expect(send.active!.devices.single.outdated, isTrue);
-        finding['tab3']!.complete(null);
-        send.cancel();
+        await pumpEventQueue();
+        expect(waited, isNot(contains(true)));
+        expect(send.waiting, isNull);
+        final row = send.latest?.devices.single;
+        expect(
+          (row?.stage, row?.outdated, row?.line(en)),
+          (DeviceStage.failed, true, 'update File Syncer there'),
+        );
+        expect(send.lastSent?.$1, 'iPad: update File Syncer there');
+        expect(send.lastSentOk, isFalse);
+        send.cancelWaiting();
+      });
+
+      for (final text in [false, true]) {
+        final what = text ? 'a text' : 'files';
+        test('$what to it and to a device of version 2: that device gets '
+            '${text ? 'it' : 'them'}, and it ends at once with its words on '
+            'its row and on the Activity card, never waited for', () async {
+          onWifi = [outdated('tab3', 'iPad'), device('mac1', 'MacBook Pro')];
+          // Version 1 does not answer what version 2 asks.
+          peer.away.add('tab3');
+          final send = await build(waitFor: const Duration(minutes: 10));
+          await app.setTargets([
+            const SavedDevice(id: 'tab3', name: 'iPad'),
+            const SavedDevice(id: 'mac1', name: 'MacBook Pro'),
+          ]);
+          await send.search();
+          final waited = <bool>[];
+          send.addListener(() => waited.add(send.waiting != null));
+          if (text) {
+            unawaited(send.sendText('hello'));
+          } else {
+            final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+            unawaited(send.sendFiles([PickedFile(picked)]));
+          }
+          await eventually(() => peer.sentTo.isNotEmpty);
+          await pumpEventQueue();
+          expect(peer.offered, ['mac1']);
+          expect(waited, isNot(contains(true)));
+          final rows = {
+            for (final row in send.latest?.devices ?? const <DeviceView>[])
+              row.name: row.stage,
+          };
+          expect(rows, {
+            'iPad': DeviceStage.failed,
+            'MacBook Pro': DeviceStage.sent,
+          });
+          final ipad = send.latest!.devices.first;
+          expect(ipad.line(en), 'update File Syncer there');
+          expect(
+            activityOf(app, send)?.subtitle,
+            startsWith('iPad — update File Syncer there'),
+          );
+          expect(send.lastSent?.$1, contains('iPad: update File Syncer there'));
+          send.cancelWaiting();
+        });
+      }
+
+      test('a send that waits for a device that the next search finds with '
+          'version 1 ends then, with its words', () async {
+        onWifi = [];
+        // Version 1 does not answer what version 2 asks.
+        peer.away.add('tab3');
+        final send = await build(waitFor: const Duration(minutes: 10));
+        await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+        await send.search();
+        final picked = File('${tmp.path}/a.pdf')..writeAsStringSync('pdf');
+        unawaited(send.sendFiles([PickedFile(picked)]));
+        await eventually(() => send.waiting != null);
+        onWifi = [outdated('tab3', 'iPad')];
+        await send.search();
+        await eventually(() => send.waiting == null);
+        expect(send.latest?.devices.single.line(en), 'update File Syncer there');
         send.cancelWaiting();
       });
     });

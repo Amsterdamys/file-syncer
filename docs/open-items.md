@@ -233,6 +233,9 @@ a simulator:
   without old found states and the search starting by itself; a device
   of version 1 that was ticked saying "update File Syncer there" once
   that search finds it.
+- **A device of version 1 is never sent to:** Send off with only such a
+  device ticked, and in a send to several its row and the Activity card
+  saying "update File Syncer there" at once, for files and for a text.
 - **Save leads straight to "Receiving files"**, with nothing between the
   question and that page, on Android, an iPhone or iPad and Windows (the
   question in the app), and the page opening at Save on a Mac (the

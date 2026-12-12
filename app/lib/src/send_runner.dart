@@ -31,6 +31,10 @@ enum SendEnd {
   /// or it was added to other devices): it was stopped, as Cancel stops
   /// it.
   keyChanged,
+
+  /// The last search found the device with version 1 of the app, which
+  /// this one does not talk to: nothing was sent, and nothing waits.
+  outdated,
 }
 
 /// How far a send of files is: [sent] of all the files' [bytes] are
@@ -91,6 +95,7 @@ class SendResult {
       SendEnd.connectionLost => text ? s.textNotSent : s.stopped(sent, total),
       SendEnd.cancelled => text ? s.textNotSent : s.cancelled(sent, total),
       SendEnd.keyChanged => s.stoppedNewKey(sent, total),
+      SendEnd.outdated => s.deviceLine(target, s.outdatedHint),
       SendEnd.cancelledThere =>
         text ? s.textNotSent : s.stoppedThere(target, sent, total),
       SendEnd.done =>

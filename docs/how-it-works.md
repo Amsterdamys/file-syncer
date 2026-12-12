@@ -101,8 +101,16 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
     from before can be taken off.
   - A tick calls `toggle`, which saves at once. A running send keeps the
     devices it was made with.
-  - **Send file** and **Send text** are off with no device ticked and
-    while `send.running`.
+  - **Send file** and **Send text** are off with no device ticked that
+    can be sent to (`SendController.sendable`: not one the last search
+    found with version 1) and while `send.running`; home then says
+    "Choose a recipient to start sending.".
+  - A device the last search found with version 1 is never sent to nor
+    waited for: its send ends at once (`SendEnd.outdated`, in `_enqueue`),
+    with "update File Syncer there" on its row and on the Activity card,
+    and a send that waits for a device that a search then finds so ends
+    then (`_endOutdated`, and in `_try`). A device not found at all is
+    waited for as before: it may be a device of version 2 that is off.
   - On a computer the width of the window, not of the list, decides:
     two columns from 680, roomier rows and cards from 955, compact
     (rows 49 and actions 48 high) under 680, and the arrows of the action

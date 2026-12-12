@@ -166,7 +166,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
               ],
             );
           }
-          final canSend = send.targets.isNotEmpty && !send.running;
+          final canSend = send.sendable.isNotEmpty && !send.running;
           // Windows keeps its own title: its bar is for the Settings
           // button, on home only.
           final bar = !widget.windows || !_settings;

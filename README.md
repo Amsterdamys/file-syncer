@@ -329,7 +329,10 @@ People who want to send to each other use the same code.
   right now stays in the list, marked "Not found in last search", so that
   you can untick it. When this device gets a key (the first start,
   joining your devices, Start over), the list looks again at once with
-  it; the ticks stay. Before your first choice, when exactly one device is
+  it; the ticks stay. A device of yours that still has version 1 says
+  "update File Syncer there": it cannot be ticked, nothing is sent to
+  it, and with only such a device ticked **Send file** and **Send text**
+  are off. Before your first choice, when exactly one device is
   around, that one is picked for you. Two devices with the same name each
   show "ID ending" and four characters, to tell them apart. A device
   whose app was installed again is a new device to the others; when it is

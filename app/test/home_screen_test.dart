@@ -8,6 +8,7 @@ import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
@@ -25,6 +26,7 @@ import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/widgets.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -182,6 +184,36 @@ void main() {
     await pump(tester);
     expect(actions(tester).onFile, isNull);
     expect(actions(tester).onText, isNull);
+  });
+
+  testWidgets('with only a device of version 1 ticked, both actions are off '
+      'and the line asks for a recipient; with a device of version 2 ticked '
+      'beside it they are on', (tester) async {
+    const ipad = SavedDevice(id: 'tab3', name: 'iPad');
+    app.current = app.current.copyWith(targets: const [ipad]);
+    send.found = [
+      FoundDevice(
+        peer: const Peer(id: 'tab3', name: 'iPad'),
+        address: Uri.parse('https://192.168.1.24:8765'),
+        outdated: true,
+      ),
+    ];
+    send.rows = [
+      const DeviceChoice(ipad, found: true, chosen: true, outdated: true),
+    ];
+    await pump(tester);
+    expect(actions(tester).onFile, isNull);
+    expect(actions(tester).onText, isNull);
+    expect(find.text('Choose a recipient to start sending.'), findsOneWidget);
+
+    app.current = app.current.copyWith(targets: const [ipad, mac]);
+    send.rows = [send.rows.single, row('mac1', 'MacBook Pro', chosen: true)];
+    app.set();
+    send.set();
+    await tester.pumpAndSettle();
+    expect(actions(tester).onFile, isNotNull);
+    expect(actions(tester).onText, isNotNull);
+    expect(find.text('Choose a recipient to start sending.'), findsNothing);
   });
 
   testWidgets('while a send runs the actions are off and the ticks still '
