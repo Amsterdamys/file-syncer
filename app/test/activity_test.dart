@@ -762,6 +762,20 @@ void main() {
     expect(find.text('Ready to send and receive.'), findsOneWidget);
   });
 
+  testWidgets('a phone that cannot receive, with nothing ticked, still says '
+      'to choose a recipient: it can still send', (tester) async {
+    screen(tester, const Size(390, 800));
+    app.set(
+      problem: 'Port 8765 is in use. Quit the other copy of File Syncer.',
+    );
+    await tester.pumpWidget(
+      host(StatusArea(app: app, send: send), phone: true),
+    );
+    expect(find.textContaining('Port 8765 is in use'), findsOneWidget);
+    expect(find.text('Choose a recipient to start sending.'), findsOneWidget);
+    expect(find.text('Ready to send and receive.'), findsNothing);
+  });
+
   testWidgets('a computer that cannot receive says only that, and no word '
       'of being ready', (tester) async {
     screen(tester, const Size(900, 700));

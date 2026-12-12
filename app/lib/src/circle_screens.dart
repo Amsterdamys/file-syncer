@@ -380,27 +380,18 @@ class IntroPage extends StatelessWidget {
 /// What a device shows before anything else while it has no key, as the
 /// design's setup screen: what the key is, and the two ways to have one.
 /// **This is my first device** makes a key; **Add to my devices** joins
-/// the user's devices that have one ([showJoinBox]). [onDone] is called
-/// once this device has its key.
+/// the user's devices that have one ([showJoinBox]). The key, once there,
+/// starts its own search (`SendController`).
 class CircleSetup extends StatelessWidget {
-  const CircleSetup({
-    super.key,
-    required this.app,
-    required this.joiner,
-    this.onDone,
-  });
+  const CircleSetup({super.key, required this.app, required this.joiner});
 
   final AppController app;
   final Joiner joiner;
-  final VoidCallback? onDone;
 
-  Future<void> _first() async {
-    await app.startFirstDevice();
-    if (app.hasKey) onDone?.call();
-  }
+  Future<void> _first() => app.startFirstDevice();
 
   Future<void> _join(BuildContext context) async {
-    if (await showJoinBox(context, app, joiner)) onDone?.call();
+    await showJoinBox(context, app, joiner);
   }
 
   @override

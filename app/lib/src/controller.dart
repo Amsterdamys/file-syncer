@@ -424,8 +424,9 @@ class AppController extends ChangeNotifier {
   /// long they still take; `null` when nothing is arriving.
   Transfer? get receivingProgress => _receiving == null ? null : _arriving;
 
-  /// Whether files are arriving that the user can stop.
-  bool get canCancelReceiving => _receiving != null;
+  /// Whether files are arriving that the user can stop: from the first
+  /// file, or from Save on a request that was asked about, as its page.
+  bool get canCancelReceiving => _receiving != null || incoming != null;
 
   /// What the page of an arrival shows, or `null` when there is none:
   /// from Save on a request that was asked about, or else from the first
@@ -566,9 +567,10 @@ class AppController extends ChangeNotifier {
     return _coming = _Coming(offer);
   }
 
-  /// Stops the files that are arriving. The file that is on its way in is
+  /// Stops the files that are arriving, or, between Save and the first
+  /// file, the request that was saved. The file that is on its way in is
   /// dropped; the files that arrived whole stay and are said as after any
-  /// arrival. Nothing when none is arriving.
+  /// arrival. Nothing when there is neither.
   void cancelReceiving() {
     final coming = _coming;
     // Before its first file too: the page opens at Save.

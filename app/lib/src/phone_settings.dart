@@ -36,7 +36,9 @@ class _StartOverRowState extends State<_StartOverRow> {
       label: s.startOver,
       value: _done ? s.startOverDone : null,
       symbol: Symbol.chevronRight,
-      live: true,
+      // Said when its line appears, as the version's row says what a look
+      // for updates found; nothing is said of it before.
+      live: _done,
       onTap: () async {
         if (await startOverWithNewKey(context, widget.app) && mounted) {
           setState(() => _done = true);

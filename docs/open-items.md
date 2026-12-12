@@ -276,6 +276,12 @@ a simulator:
   Windows, which are near it. Where a word fits by a few points, as
   "Отправить" on a 320 wide phone at text ×1.3, a real device may
   decide the other way.
+- **From fix round 1 of the review:** Start over pressed just as the
+  list fills, followed by a search with the new key; a new key that
+  could not be saved, with no device shown as not found; Stop receiving
+  on home's Activity card from Save, with Ask me first, and an automatic
+  update that waits from Save; the Start over row of the phone's
+  settings announced only once its line appears.
 
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 

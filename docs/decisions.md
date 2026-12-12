@@ -1587,7 +1587,13 @@ that pass found.
   waiting, and the question stays under it until that page has come in
   over it: home never shows between them. Stop receiving works on that
   page before the first file has come, and the page then says it was
-  stopped.
+  stopped. The Activity card on home offers it from Save as well, so the
+  page put away with Hide leaves it in reach, and an automatic update
+  waits from Save as it waits for files that arrive.
+- **Builder's call: a device that cannot receive still says "Choose a
+  recipient to start sending."** under its problem when nothing is
+  ticked: it can still send. Only "Ready to send and receive." goes
+  while there is a problem (a test holds it).
 - **Builder's call: Start over says what it did,** "New key made. Add
   your other devices again.", where a look for updates says what it
   found: on a computer a line with the check sign under the card of

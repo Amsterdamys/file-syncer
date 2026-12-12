@@ -911,7 +911,8 @@ one is never taken, so an old signed file cannot push an app back.
 (`updateCheckedAt` in the settings): at start, when the app comes to the
 front, and on a computer also by a timer, every half hour, because its
 app runs for days. Not while the switch is off
-(`autoUpdate`), not while files are sent, received or waiting to be sent,
+(`autoUpdate`), not while files are sent, received or waiting to be sent
+(received from Save on, with Ask me first: `canCancelReceiving`),
 and not while its pop-up is open. A check that gets no answer shows
 nothing and remembers nothing; the next occasion tries again, an hour
 later at the earliest. The settings' button (`checkNow`) asks at once,

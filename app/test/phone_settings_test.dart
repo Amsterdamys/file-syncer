@@ -239,22 +239,36 @@ void main() {
       'given up says nothing', (tester) async {
     await pump(tester);
     const done = 'New key made. Add your other devices again.';
+    final row = find.widgetWithText(SettingRow, 'Start over with a new key');
+    // Nothing is said of it before: it is no live region yet.
+    expect(
+      tester.getSemantics(row),
+      isSemantics(
+        label: 'Start over with a new key',
+        isButton: true,
+        isLiveRegion: false,
+      ),
+    );
     await tester.tap(find.text('Start over with a new key'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TxButton, 'Cancel'));
     await tester.pumpAndSettle();
     expect(find.text(done), findsNothing);
+    expect(
+      tester.getSemantics(row),
+      isSemantics(
+        label: 'Start over with a new key',
+        isButton: true,
+        isLiveRegion: false,
+      ),
+    );
 
     await tester.tap(find.text('Start over with a new key'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TxButton, 'Start over'));
     await tester.pumpAndSettle();
     expect(find.byType(PhoneSettings), findsOneWidget);
-    final row = find.widgetWithText(SettingRow, 'Start over with a new key');
-    expect(
-      find.descendant(of: row, matching: find.text(done)),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: row, matching: find.text(done)), findsOneWidget);
     // And it is said when it appears.
     expect(
       tester.getSemantics(row),
@@ -582,6 +596,7 @@ void main() {
             expect(tester.takeException(), isNull, reason: where);
             fit.wordsWhole(tester, where);
           }
+
           Future<void> reachable(String label) => fit.reachable(
             tester,
             find.widgetWithText(TxButton, label),

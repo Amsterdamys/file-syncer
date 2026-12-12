@@ -289,6 +289,29 @@ void main() {
       expect(cancelled, isTrue);
     });
 
+    test('a stop that fails stops it as one that completes, with what it '
+        'has, and no error escapes', () async {
+      var cancelled = false;
+      final source = StreamController<FoundDevice>(
+        onCancel: () => cancelled = true,
+      );
+      source.add(device('p1', 'Phone'));
+      final stop = Completer<void>();
+      final sw = Stopwatch()..start();
+      final listing = collect(
+        source.stream,
+        self: 'me',
+        timeout: const Duration(seconds: 5),
+        stop: stop.future,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      stop.completeError(StateError('the stop failed'));
+      final list = await listing;
+      expect(list.single.peer.id, 'p1');
+      expect(sw.elapsedMilliseconds, lessThan(1000));
+      expect(cancelled, isTrue);
+    });
+
     test('a search that fails gives what was found so far', () async {
       final source = StreamController<FoundDevice>();
       source

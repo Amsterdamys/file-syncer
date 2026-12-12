@@ -937,6 +937,28 @@ void main() {
       expect(await phone.state(id), 'declined');
     });
 
+    test('ask first: from Save, before the first file, the arrival can be '
+        'stopped from home as well as from its page', () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      expect(c.canCancelReceiving, isFalse);
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(c.incoming, isNotNull);
+      expect(c.canCancelReceiving, isTrue);
+      c.cancelReceiving();
+      await eventually(() => c.arrival?.over ?? false);
+      expect(c.canCancelReceiving, isFalse);
+      expect(await phone.state(id), 'declined');
+    });
+
     test('a sender that tells no names hands the question none', () async {
       final (c, phone) = await started();
       await c.setAskFirst(true);

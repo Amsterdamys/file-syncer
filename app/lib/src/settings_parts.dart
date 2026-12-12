@@ -363,10 +363,6 @@ class _WordsAndEnd extends StatelessWidget {
 
 // ------------------------------------------------------------- computer
 
-/// A group of settings in a computer's window: one card with its rows
-/// inside, lines between them. A [title] stands above the card
-/// (`.dp-page h3`); the first card of a section has none, because the
-/// section's own heading names it.
 /// A line under a card of a computer's settings that says what was just
 /// done or found (`.dp-feedback`): in [color], after [sign] when there is
 /// one. Announced when it appears or changes.
@@ -404,6 +400,10 @@ class DeskFeedback extends StatelessWidget {
   }
 }
 
+/// A group of settings in a computer's window: one card with its rows
+/// inside, lines between them. A [title] stands above the card
+/// (`.dp-page h3`); the first card of a section has none, because the
+/// section's own heading names it.
 class DeskGroup extends StatelessWidget {
   const DeskGroup({super.key, this.title, required this.children});
 
