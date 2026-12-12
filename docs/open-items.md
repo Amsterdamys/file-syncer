@@ -228,6 +228,10 @@ a simulator:
   home (the port taken, the folder, not findable).
 - **The Activity card read heading first** (the line in "The transfer
   design" above).
+- **Save leads straight to "Receiving files"**, with nothing between the
+  question and that page, on Android, an iPhone or iPad and Windows (the
+  question in the app), and the page opening at Save on a Mac (the
+  question in a panel of its own).
 - **Start over says what it did** ("New key made. Add your other devices
   again."): the line under the computer's card and the words in the
   phone's row, and whether TalkBack and VoiceOver say them when they

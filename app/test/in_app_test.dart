@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +179,61 @@ void main() {
       expect(await answer, choice == 'Save');
     });
   }
+
+  for (final phone in [true, false]) {
+    testWidgets('on ${phone ? 'a phone' : 'Windows'} Save leads straight to '
+        'the page of the files: home never shows between them, and the '
+        'question is gone once that page is there', (tester) async {
+      await pump(tester, phone: phone);
+      final answer = ask(en).then((save) {
+        // As the page of an arrival opens when Save lets the files come.
+        if (save) {
+          unawaited(
+            navigator.currentState!.push(
+              pageRoute<void>(
+                navigator.currentContext!,
+                builder: (_) => const Scaffold(body: Text('Receiving files')),
+              ),
+            ),
+          );
+        }
+        return save;
+      });
+      await tester.pumpAndSettle();
+      await tester.pump(kPopupSettle);
+      expect(find.text('home'), findsNothing);
+      await tester.tap(find.text('Save'));
+      for (var frame = 0; frame < 50; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('home'), findsNothing, reason: 'frame $frame');
+      }
+      await tester.pumpAndSettle();
+      expect(await answer, isTrue);
+      expect(find.text('home'), findsNothing);
+      expect(find.text('Receiving files'), findsOneWidget);
+      expect(
+        find.text('Save incoming files?', skipOffstage: false),
+        findsNothing,
+      );
+      // Leaving the page of the files leads home.
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('home'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Save with nothing coming after it: the question goes and '
+      'home is there', (tester) async {
+    await pump(tester, phone: true);
+    final answer = ask(en);
+    await tester.pumpAndSettle();
+    await tester.pump(kPopupSettle);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await answer, isTrue);
+    expect(find.text('Save incoming files?', skipOffstage: false), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
 
   testWidgets('Decline → false', (tester) async {
     await pump(tester);

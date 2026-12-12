@@ -365,7 +365,8 @@ People who want to send to each other use the same code.
   again.
 - **Receiving.** Files are saved under their own names; a file that is
   already there is never replaced, the new one becomes `name (2).ext`.
-  When the first file starts to arrive, a page opens on the receiving
+  When the first file starts to arrive (with **Ask me first**, at
+  **Save**, every file still waiting), a page opens on the receiving
   device with who sends, the files and a bar under each, **Stop
   receiving** and **Hide** (the app must be on the screen to see it: a
   Mac's window may be closed, a phone may be in a pocket, and the files

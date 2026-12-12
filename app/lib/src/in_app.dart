@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'design.dart';
@@ -23,6 +25,9 @@ class InApp {
   /// The route of the question that is open now, if any.
   Route<bool>? _ask;
 
+  /// Completes the [ask] of the question that is open now with its answer.
+  Completer<bool>? _answered;
+
   /// The route of the received text that is open now, if any.
   Route<TextAction>? _text;
 
@@ -41,6 +46,7 @@ class InApp {
     final state = navigator.currentState;
     if (state == null) return false;
     answer(false);
+    final answered = _answered = Completer<bool>();
     final route = _ask = pageRoute<bool>(
       state.context,
       // It stays until it is answered.
@@ -96,18 +102,57 @@ class InApp {
         ),
       ),
     );
-    final save = await state.push(route);
+    unawaited(
+      state.push(route).then((save) {
+        if (!answered.isCompleted) answered.complete(save ?? false);
+      }),
+    );
+    final save = await answered.future;
     if (identical(_ask, route)) _ask = null;
-    return save ?? false;
+    return save;
   }
 
   /// Answers the open question, wherever it lies among the boxes; nothing
   /// when none is open.
+  ///
+  /// After Save the page of the files that come takes the question's
+  /// place: the question stays until that page has come over it, and goes
+  /// then, unseen, so that home never shows between the two. When nothing
+  /// comes over it by the next frame, it goes at once.
   void answer(bool save) {
     final route = _ask;
-    if (route == null || !route.isActive) return;
+    final state = navigator.currentState;
+    if (route == null || !route.isActive || state == null) return;
     _ask = null;
-    navigator.currentState?.removeRoute(route, save);
+    final answered = _answered;
+    _answered = null;
+    // How far the page that comes over it has come.
+    final cover = route is ModalRoute<bool> ? route.secondaryAnimation : null;
+    if (!save || cover == null) {
+      state.removeRoute(route, save);
+      return;
+    }
+    answered?.complete(true);
+    var gone = false;
+    late final AnimationStatusListener covered;
+    void leave() {
+      if (gone) return;
+      gone = true;
+      cover.removeStatusListener(covered);
+      if (route.isActive) state.removeRoute(route, true);
+    }
+
+    // Over it entirely, or taken away again before it was.
+    covered = (status) {
+      if (status.isCompleted || status.isDismissed) leave();
+    };
+    cover.addStatusListener(covered);
+    // Nothing came over it, or what came does not come in over it.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (route.isCurrent || !cover.isAnimating) leave();
+      })
+      ..scheduleFrame();
   }
 
   /// Shows a [text] that arrived from the device named [from]; completes

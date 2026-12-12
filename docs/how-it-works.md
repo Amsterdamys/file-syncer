@@ -700,16 +700,21 @@ controllers and keep nothing themselves (`popups.dart`).
   well when every device got everything.
 - `AppController.arrival` is the same for the receiving side: made when
   the first file of the request that was last decided about starts to
-  arrive, with the rows from the request's list, or a row for each file
-  as it starts. `closeArrival` puts it away while the files go on,
-  `showArrival` (a tap on the Activity card) brings it back, **Stop** is
+  arrive, or at **Save** when the user was asked first, with the rows
+  from the request's list, or a row for each file as it starts.
+  `closeArrival` puts it away while the files go on, `showArrival` (a
+  tap on the Activity card) brings it back, **Stop** is
   `cancelReceiving`. All saved: it goes after `closeAfter`. A new
   arrival takes the place of one that stayed.
 - `PopupHost` (around the home of the phone app and around the window)
   listens to both controllers and pushes or removes one route for each.
   The routes cannot be dismissed by a tap beside them; Android's back
   button calls `closeShown` or `closeArrival`. Buttons that have just
-  appeared act only after `kPopupSettle` (0.6 s).
+  appeared act only after `kPopupSettle` (0.6 s). The question inside
+  the app (`InApp.ask`) stays after **Save** until the page of the
+  arrival has come in over it, and is then taken away unseen
+  (`InApp.answer`): home never shows between the two. When no page comes
+  over it by the next frame, it goes at once.
 - A tap on an Activity card opens that card's own page (`onOpen` in
   `activityOf`): the files being sent, or the sends that wait
   (`showCurrent`); the files arriving (`showArrival`); the last send

@@ -890,7 +890,35 @@ void main() {
       expect(c.arrival, isNull);
     });
 
-    test('ask first: after Save the popup opens with the first file', () async {
+    test('ask first: Save opens the page at once, every file in it '
+        'waiting, and the first file goes on there', () async {
+      final (c, phone) = await started();
+      await c.setAskFirst(true);
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      expect(c.arrival, isNull);
+      var told = 0;
+      c.addListener(() => told++);
+      shell.answer(true);
+      await pumpEventQueue();
+      expect(told, greaterThan(0));
+      expect(c.arrival?.over, isFalse);
+      expect(rows(c), [
+        ('a.bin', 1000, FileStage.waiting, 0),
+        ('b.bin', 2000, FileStage.waiting, 0),
+      ]);
+      await half(phone, 'a.bin', id, 1000, List.filled(100, 1), file: 0);
+      await eventually(() => c.arrival!.files.first.stage == FileStage.going);
+      expect(rows(c)[1], ('b.bin', 2000, FileStage.waiting, 0));
+    });
+
+    test('ask first: Stop receiving before the first file has come stops '
+        'the request, and the page says it was stopped', () async {
       final (c, phone) = await started();
       await c.setAskFirst(true);
       final id =
@@ -902,10 +930,11 @@ void main() {
               as String;
       shell.answer(true);
       await pumpEventQueue();
-      expect(c.arrival, isNull);
-      await half(phone, 'a.bin', id, 1000, List.filled(100, 1), file: 0);
-      await eventually(() => c.arrival != null);
-      expect(c.arrival!.files.first.stage, FileStage.going);
+      expect(c.arrival, isNotNull);
+      c.cancelReceiving();
+      await eventually(() => c.arrival?.over ?? false);
+      expect((c.arrival!.stopped, c.arrival!.saved), (true, 0));
+      expect(await phone.state(id), 'declined');
     });
 
     test('a sender that tells no names hands the question none', () async {

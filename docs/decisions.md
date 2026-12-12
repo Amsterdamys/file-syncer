@@ -1544,6 +1544,12 @@ that pass found.
   comes from a layer under its words that screen readers do not see: an
   InkWell around the row makes a focusable node of its own, which
   Android would read, line and all, before the heading.
+- **Builder's call: Save leads straight to "Receiving files".** With
+  Ask me first, Save opens the page of the arrival at once, every file
+  waiting, and the question stays under it until that page has come in
+  over it: home never shows between them. Stop receiving works on that
+  page before the first file has come, and the page then says it was
+  stopped.
 - **Builder's call: Start over says what it did,** "New key made. Add
   your other devices again.", where a look for updates says what it
   found: on a computer a line with the check sign under the card of

@@ -428,8 +428,9 @@ class AppController extends ChangeNotifier {
   bool get canCancelReceiving => _receiving != null;
 
   /// What the page of an arrival shows, or `null` when there is none:
-  /// from the first file of a request that starts to arrive, until it is
-  /// closed; and [lastArrival] while [showLastArrival] has it open.
+  /// from Save on a request that was asked about, or else from the first
+  /// file of a request that starts to arrive, until it is closed; and
+  /// [lastArrival] while [showLastArrival] has it open.
   Arrival? get arrival {
     final coming = _coming;
     if (coming == null || !coming.shown) return _lastOpen ? _lastArrival : null;
@@ -570,9 +571,8 @@ class AppController extends ChangeNotifier {
   /// arrival. Nothing when none is arriving.
   void cancelReceiving() {
     final coming = _coming;
-    if (coming != null && !coming.over && _receiving != null) {
-      coming.stopped = true;
-    }
+    // Before its first file too: the page opens at Save.
+    if (coming != null && !coming.over) coming.stopped = true;
     _receiver?.cancel();
   }
 
@@ -800,7 +800,13 @@ class AppController extends ChangeNotifier {
     return shell
         .ask(request, strings)
         .then((save) {
-          if (!save) _release(offer.id);
+          if (!save) {
+            _release(offer.id);
+          } else if (_comingFor(offer.id) != null) {
+            // Save leads straight to the page of the files, every one of
+            // them waiting: nothing shows between the question and it.
+            _changed();
+          }
           return save;
         })
         .whenComplete(() {
