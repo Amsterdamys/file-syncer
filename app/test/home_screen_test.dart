@@ -24,6 +24,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/widgets.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -772,6 +773,45 @@ void main() {
       tester.getRect(find.text('Port 8765 is in use.')).bottom,
       lessThan(tester.getRect(find.text('Waiting for a device')).top),
     );
+  });
+
+  testWidgets('with the system\'s language chosen, a change of the system\'s '
+      'language while the app runs is on home at once', (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('en')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    final system = FakeApp(
+      systemLanguages: () => [
+        for (final locale in tester.platformDispatcher.locales)
+          locale.languageCode,
+      ],
+    )..current = app.current.copyWith(language: null);
+    final sending = FakeSend(system);
+    addTearDown(sending.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      LocalizedApp(
+        app: system,
+        phone: true,
+        home: HomeScreen(
+          app: system,
+          send: sending,
+          joiner: FakeJoiner(system),
+          hasAccess: () async => true,
+          askAccess: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(en.sendFiles), findsOneWidget);
+
+    tester.platformDispatcher.localesTestValue = const [Locale('ru')];
+    await tester.pumpAndSettle();
+    expect(find.text(ru.sendFiles), findsOneWidget);
+    expect(find.text(en.sendFiles), findsNothing);
+    // The menus and the notification that the system shows follow too.
+    expect(system.fakeShell.menus.last, Lang.ru);
   });
 
   testWidgets('the idle line asks for a device while none is ticked, and '

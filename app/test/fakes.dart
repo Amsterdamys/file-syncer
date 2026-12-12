@@ -406,13 +406,22 @@ Future<void> eventually(
 /// An [AppController] that only shows what a test sets and remembers what
 /// the screen asked of it.
 class FakeApp extends AppController {
-  FakeApp({bool windows = false, String? apple})
-    : this._(FakeShell(), windows, apple);
+  /// [systemLanguages] as the app's own, which reads the system's.
+  FakeApp({
+    bool windows = false,
+    String? apple,
+    List<String> Function()? systemLanguages,
+  }) : this._(FakeShell(), windows, apple, systemLanguages);
 
-  FakeApp._(this.fakeShell, bool windows, String? apple)
-    : super(
+  FakeApp._(
+    this.fakeShell,
+    bool windows,
+    String? apple,
+    List<String> Function()? systemLanguages,
+  ) : super(
         windows: windows,
         apple: apple,
+        systemLanguages: systemLanguages ?? AppController.systemLanguagesNow,
         store: SettingsStore(
           File('/nowhere/settings.json'),
           defaultFolder: '/Users/me/Documents/phone-screenshots',

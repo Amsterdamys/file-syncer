@@ -226,7 +226,7 @@ class AppController extends ChangeNotifier {
     this.notFindable = computerNotFindable,
     this.notificationsOff = macNotificationsOff,
     this.keepAwake,
-    this.systemLanguages = _systemLanguages,
+    this.systemLanguages = systemLanguagesNow,
     this.now = DateTime.now,
     this.log = print,
     this.retryEvery = const Duration(seconds: 5),
@@ -281,7 +281,8 @@ class AppController extends ChangeNotifier {
   /// The system's languages, most wanted first, as language codes.
   final List<String> Function() systemLanguages;
 
-  static List<String> _systemLanguages() => [
+  /// The system's languages as they are at this moment.
+  static List<String> systemLanguagesNow() => [
     for (final locale in PlatformDispatcher.instance.locales)
       locale.languageCode,
   ];
@@ -1203,6 +1204,16 @@ class AppController extends ChangeNotifier {
   /// the system again.
   Future<void> setLanguage(String? code) async {
     await _save(_settings.copyWith(language: code));
+    await _setMenu();
+    await _setBackground();
+  }
+
+  /// The system's languages changed while the app runs. With no language
+  /// chosen in the settings, the screen, the menu and the notification
+  /// take the new one at once; a chosen one stays.
+  Future<void> systemLanguagesChanged() async {
+    if (settings.language != null) return;
+    _changed();
     await _setMenu();
     await _setBackground();
   }

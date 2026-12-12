@@ -217,6 +217,24 @@ anybody, on any device, emulator or simulator:
   over, the new device in the list at once, two devices adding at once,
   and a device of version 1 shown as one to update.
 
+## Fixes after the pass on the emulator and the simulator: built 2026-12-12, seen only in tests
+
+What the native pass of the combined 2.0 build found was fixed on
+2026-12-12 on the branch `encryption`. Each fix was seen only in the
+Flutter tests on the Mac; nobody has seen it on a device, an emulator or
+a simulator:
+
+- **No "Ready to send and receive." under a problem** on the phone's
+  home (the port taken, the folder, not findable).
+- **The Activity card read heading first** (the line in "The transfer
+  design" above).
+- **A change of the system's language while the app runs** reaches home,
+  the menu and the permanent notification at once, with "System"
+  chosen. On Android it happens with the app open (the emulator showed
+  home in the old language until a restart). An iPhone or iPad restarts
+  apps when its language changes. Whether a Mac or Windows tells an app
+  that runs is not known: not tried.
+
 ## Sending to several devices: on the owner's two phones, Mac and laptop as a test version, not published
 
 Built on 2026-12-10 on the branch `send-to-several` (not pushed, not

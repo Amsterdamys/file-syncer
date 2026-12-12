@@ -990,9 +990,13 @@ feature; nothing reads them any more.
 
 `l10n.dart` holds a class `Strings` with one table per language: English,
 Russian, Serbian in Latin script. The app follows the system's language
-unless the user picked one. Status lines are built in controllers, which
-have no widget context; that is why the texts are plain Dart and not
-Flutter's generated files.
+unless the user picked one, also when the system's language changes while
+the app runs: `LocalizedApp` (`widgets.dart`) hears it from Flutter
+(`didChangeLocales`) and tells `AppController.systemLanguagesChanged`,
+which redraws every page and puts the menu and the permanent
+notification into the new language. Status lines are built in
+controllers, which have no widget context; that is why the texts are
+plain Dart and not Flutter's generated files.
 
 ## The phone in the background
 

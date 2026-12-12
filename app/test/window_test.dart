@@ -1433,6 +1433,31 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
     });
 
+    testWidgets('with the system\'s language chosen, a change of the '
+        'system\'s language while the app runs is in the window at once', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localesTestValue = const [Locale('en')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      app = FakeApp(
+        systemLanguages: () => [
+          for (final locale in tester.platformDispatcher.locales)
+            locale.languageCode,
+        ],
+      )..current = app.current.copyWith(language: null);
+      send = FakeSend(app);
+      joiner = FakeJoiner(app);
+      await pumpLocalized(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(en.sendFiles), findsOneWidget);
+
+      tester.platformDispatcher.localesTestValue = const [Locale('sr')];
+      await tester.pumpAndSettle();
+      expect(find.text(sr.sendFiles), findsOneWidget);
+      expect(find.text(en.sendFiles), findsNothing);
+      expect(app.fakeShell.menus.last, Lang.sr);
+    });
+
     testWidgets('Start over asks first; Cancel keeps the key', (tester) async {
       final key = app.current.key;
       await pump(tester);

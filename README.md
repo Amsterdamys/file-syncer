@@ -433,8 +433,8 @@ People who want to send to each other use the same code.
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
 - **Languages.** English, Russian and Serbian (Latin script). The app
-  follows the system's language; **Language** in the settings sets another
-  one.
+  follows the system's language, also when you change it while the app
+  runs; **Language** in the settings sets another one.
 
 ## Mac
 

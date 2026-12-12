@@ -1893,6 +1893,35 @@ void main() {
       expect((await store.load()).language, isNull);
     });
 
+    test('with no choice, a change of the system\'s languages while it runs '
+        'reaches the screen, the menu and the notification at once', () async {
+      final (c, _) = await started();
+      var told = 0;
+      c.addListener(() => told++);
+      shell.menus.clear();
+      shell.backgrounds.clear();
+      system = ['ru'];
+      await c.systemLanguagesChanged();
+      expect(c.strings.lang, Lang.ru);
+      expect(told, greaterThan(0));
+      expect(shell.menus, [Lang.ru]);
+      expect(shell.backgrounds, [(true, Lang.ru)]);
+    });
+
+    test('a language chosen in the settings stays when the system\'s '
+        'changes', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, language: 'sr'),
+      );
+      shell.menus.clear();
+      shell.backgrounds.clear();
+      system = ['ru'];
+      await c.systemLanguagesChanged();
+      expect(c.strings.lang, Lang.sr);
+      expect(shell.menus, isEmpty);
+      expect(shell.backgrounds, isEmpty);
+    });
+
     test('the menu is put into the language at start', () async {
       system = ['ru'];
       await started();

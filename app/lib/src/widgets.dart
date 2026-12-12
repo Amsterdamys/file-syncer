@@ -281,7 +281,10 @@ Future<void> chooseLanguage(AppController app, String key) =>
 /// brings itself ("Paste", "Back") are in it too, and in the design's
 /// colours for light and dark. [phone] says which kind of device the parts
 /// are drawn for; left out, the system the app runs on decides.
-class LocalizedApp extends StatelessWidget {
+///
+/// A change of the system's languages while the app runs reaches [app]
+/// at once: with no language chosen, every page follows it.
+class LocalizedApp extends StatefulWidget {
   const LocalizedApp({
     super.key,
     required this.app,
@@ -296,13 +299,38 @@ class LocalizedApp extends StatelessWidget {
   final bool? phone;
 
   @override
+  State<LocalizedApp> createState() => _LocalizedAppState();
+}
+
+class _LocalizedAppState extends State<LocalizedApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    unawaited(widget.app.systemLanguagesChanged());
+  }
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
+    listenable: widget.app,
     builder: (context, _) {
+      final app = widget.app;
+      final phone = widget.phone;
       final material = MaterialApp(
         title: 'File Syncer',
         debugShowCheckedModeBanner: false,
-        navigatorKey: navigatorKey,
+        navigatorKey: widget.navigatorKey,
         locale: localeOf(app.strings.lang),
         supportedLocales: [for (final lang in Lang.values) localeOf(lang)],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -328,7 +356,7 @@ class LocalizedApp extends StatelessWidget {
             child: child!,
           );
         },
-        home: home,
+        home: widget.home,
       );
       return switch (phone) {
         final phone? => Device(phone: phone, child: material),
