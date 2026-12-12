@@ -2401,8 +2401,14 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
   alone before looking for a cause. The receiver's tests count this
   process's open files, as the protocol's did when another test file
   beside them made one fail in every full run (`docs/lessons.md`, "A
-  test that counts the process's open files…"). The protocol has run
-  one file at a time since then; for the receiver that was not tried.
+  test that counts the process's open files…"). Since 2026-12-12 the
+  receiver's tests also run one file at a time
+  (`receiver/dart_test.yaml`): in 20 full runs each way, taken in turns
+  on the Mac while other test runs came and went beside them, "one that
+  its stranger resets…" failed in 6 of 20 with the files side by side
+  (27 to 29 s each) and in none of 20 one at a time (39 to 41 s); no
+  other test failed in either. It is gone as far as 20 runs show, not
+  proven gone.
 - Swift and Kotlin have no automated tests.
 
 ## Leftovers on the owner's Mac

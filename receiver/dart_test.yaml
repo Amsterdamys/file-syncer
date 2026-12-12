@@ -1,0 +1,8 @@
+# One test file at a time, as in the protocol package. `dart test` runs the
+# files of a package side by side, in isolates of one process, and tests
+# here count that process's open files (`openDescriptors` in
+# `test/helpers.dart`): beside another file, they count its sockets too.
+# "One that its stranger resets…" in `receiver_connections_test.dart`
+# failed in 6 of 20 full runs that way, and in none of 20 one file at a
+# time (2026-12-12).
+concurrency: 1

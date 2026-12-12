@@ -885,9 +885,10 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   destroyed. Found by logging the count at each step of the test in a
   throwaway copy. `protocol/dart_test.yaml` now runs one file at a time
   (`concurrency: 1`): 15 s instead of 12. The receiver's tests count the
-  same way (`receiver/test/helpers.dart`) and have a flake of their own
-  (`docs/open-items.md`, "Tests"); the same setting may cure it, not
-  tried.
+  same way (`receiver/test/helpers.dart`), and one of them, "one that
+  its stranger resets…", failed in 6 of 20 full runs side by side and in
+  none of 20 one file at a time: `receiver/dart_test.yaml` has the same
+  setting since 2026-12-12 (about 40 s instead of 28).
 - **A connection closed with bytes still unread is reset, and the reset
   can overtake the answer.** A 408 to a body that kept trickling in was
   lost on the client when the receiver stopped reading first (cancelling
