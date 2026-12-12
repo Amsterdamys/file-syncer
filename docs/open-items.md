@@ -2636,3 +2636,10 @@ Recorded on 2026-11-29 and not looked at again since; some may be gone.
 
 From an early experiment, to delete by hand: the app "SS Spike" in
 Applications, and its test file and log. The owner was told which.
+
+## Backups and the key
+
+Android `allowBackup="false"` with data-extraction rules, and the iOS
+exclusion of the Application Support folder from backup, were built and (iOS)
+looked at in the simulator, but not seen on a real device: no backup or
+restore was tried.

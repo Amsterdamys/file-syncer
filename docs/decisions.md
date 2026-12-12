@@ -1066,6 +1066,8 @@ token and a code that were not secrets, is in git history):
     from the `cryptography` package the spec named (builder's call):
     pointycastle carries the P-256 curve that SPAKE2 needs anyway.
 
+- **The key stays out of backups.** `settings.json` holds the circle's key, so on Android `allowBackup` is off and the data-extraction rules exclude everything from cloud backup and phone-to-phone transfer, and on iOS the Application Support folder is marked excluded from backup at start (received files are in `Documents` and stay backed up). Otherwise a restored phone would be a second device with the same id and key.
+
 ## Public downloads
 
 - **Owner's rule (2026-12-02): the apps are published for anybody to
