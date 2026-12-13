@@ -1,6 +1,6 @@
 # The tutorial video inside the app: design
 
-Asked by the owner on 2026-12-13. Status: waiting for the owner's approval.
+Asked by the owner on 2026-12-13. Status: approved by the owner on 2026-12-13 ("Yes, alright"), with the sound button added.
 
 ## Why
 
@@ -66,6 +66,9 @@ wants it offered at the first start and always one click away.
   - close, play/pause, a time bar, time as `0:27 / 1:15`, a captions
     switch (off at first), a **Steps** list of the manifest's chapters
     that jumps to each;
+  - a sound button in the same bar: **the film starts with the sound
+    off** (the owner's wish; the sound is only music), one press turns
+    it on, and the choice holds until the app is closed;
   - on Android and iPhone the page turns the screen to landscape and
     hides the system bars, and puts both back when it closes, however
     it closes; on an iPad and on a computer nothing is turned;
