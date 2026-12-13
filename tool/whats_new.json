@@ -83,5 +83,28 @@
       "Dugme za pridruživanje svuda ima isto ime: „Pridruži se drugim uređajima“",
       "„Dodaj uređaj“ pokazuje koliko još važe cifre i gde je dugme na drugom uređaju"
     ]
+  },
+  "2.1.2": {
+    "en": [
+      "Send a whole folder: it arrives with the same folders and files inside",
+      "A file whose connection broke off is sent again; one hiccup no longer ends the whole send",
+      "Files over 200 MB go one by one, and the speed no longer flickers",
+      "Windows: closing the window leaves an icon next to the clock; Quit is in its menu",
+      "Windows installer: Serbian, a choice of folder, and a desktop icon"
+    ],
+    "ru": [
+      "Отправка папки целиком: она приходит с теми же папками и файлами внутри",
+      "Файл, передача которого оборвалась, отправляется заново; один сбой больше не прерывает всю отправку",
+      "Файлы больше 200 МБ идут по одному, а скорость больше не мигает",
+      "Windows: после закрытия окна значок остаётся рядом с часами; «Завершить» есть в его меню",
+      "Установщик Windows: сербский язык, выбор папки и значок на рабочем столе"
+    ],
+    "sr": [
+      "Slanje cele fascikle: stiže sa istim fasciklama i fajlovima u njima",
+      "Fajl čiji je prenos prekinut šalje se ponovo; jedan zastoj više ne prekida celo slanje",
+      "Fajlovi veći od 200 MB idu jedan po jedan, a brzina više ne treperi",
+      "Windows: kada zatvorite prozor, ikonica ostaje pored sata; „Izađi“ je u njenom meniju",
+      "Windows instalacija: srpski jezik, izbor fascikle i ikonica na radnoj površini"
+    ]
   }
 }

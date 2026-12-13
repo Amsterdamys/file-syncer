@@ -33,6 +33,23 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
+## 2.1.2: folders, the icon next to the clock, the installer: not tried
+
+Built on 2026-12-13 (`docs/decisions.md`). What nobody has seen:
+
+- **Sending a folder** from a real Mac, Windows PC or Android phone: the
+  Mac's chooser taking a folder (one line of Swift), Android's folder
+  chooser giving a path that can be read, the question "What do you want
+  to send?". Tests send a folder from a temporary folder to a real
+  receiver.
+- **A folder with very many files** is listed before the popup shows,
+  with nothing on the screen meanwhile; each file is one row.
+- **Folders from an iPhone or iPad** cannot be chosen.
+- **What an earlier run left half-written inside a received folder** is
+  looked for in every folder under the receiving folder at the start.
+- **Showing a received folder** in Finder or Explorer (the folder is
+  named, not its files): not tried.
+
 ## A big send ended with "Connection lost": cause not found
 
 Seen by the owner on 2026-12-13 with 2.1.x: eight videos, 12.2 GB, from

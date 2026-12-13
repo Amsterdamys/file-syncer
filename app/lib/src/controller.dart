@@ -1012,7 +1012,9 @@ class AppController extends ChangeNotifier {
     final from = batch.from.name;
     _changed();
     if (_settings.showOnReceive) {
-      unawaited(shell.showInFinder(batch.folder.path, names));
+      // Of a folder that arrived as a folder, the folder itself is shown.
+      final shown = <String>{for (final name in names) name.split('/').first};
+      unawaited(shell.showInFinder(batch.folder.path, [...shown]));
     }
     final where = batch.folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
     unawaited(

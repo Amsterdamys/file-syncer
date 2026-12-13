@@ -1808,3 +1808,51 @@ gives the file its row in the list back. A receiver of 2.1.1 or older
 keeps it for ten seconds only: a file is sent again to it when the
 network is back within that time. Nothing new travels. Not built:
 going on where the file stopped.
+
+## Folders are sent as folders (2026-12-13)
+
+The owner's wish: choose a whole folder on the phone, on Windows or on
+the Mac, and have it appear "in the same form" on the other device.
+
+- **Only files travel, each with the folder it lies in.** The sender
+  lists the folder's files (`filesUnder` in `shell.dart`) and sends them
+  as any files; each upload carries the new header `x-folder` with the
+  folder from the sent folder's own name down (`Trip/day 1`, written as
+  one URL component). A receiver of 2.1.1 or older does not know the
+  header and saves the files beside each other: nothing breaks, the
+  folders are lost. So all devices should have 2.1.2 for this.
+- **The folder gets a name nothing has yet, once for the whole
+  request.** With a `Trip` already in the receiving folder the new one
+  is `Trip (2)`: rule 8, nothing that is there is added to or replaced.
+- **A folder that could leave the receiving folder is not taken:** a
+  part that is empty, hidden, `.` or `..`, or holds a separator, or more
+  than 24 parts. The file is then saved beside the others.
+- **Left behind by the sender:** hidden files and folders (no device
+  saves hidden files), links, what cannot be read, and folders with no
+  file in them.
+- **Where it is chosen.** The Mac's chooser takes files and folders at
+  once. Windows and Android choose them in different dialogs, so **Send
+  file** first asks "What do you want to send?": Files, or A folder. On
+  Android the folder must have a path the app can read (not a cloud
+  folder). Not from an iPhone or iPad yet.
+- **Showing what arrived** shows the folder, not each file in it.
+
+## Windows: an icon next to the clock, and the installer asks (2026-12-13)
+
+The owner's report after installing on another Windows PC: the window
+"cannot be closed", it is always on the taskbar; the installer has no
+Serbian, no choice of folder, no desktop icon. This ends "window only"
+(2026-12-01) in one point:
+
+- **The close button hides the window.** Its taskbar button goes; an
+  icon stays in the notification area. A click opens the window, the
+  right button gives **Open File Syncer** and **Quit**, in the app's
+  language (the Dart side says the words over the channel: `tray`).
+  Started at login (`--minimized`) the app shows the icon only. If the
+  icon could not be made, closing minimises as before. C++ in the
+  runner, no plugin, as the other Windows parts.
+- **The installer:** Serbian (Inno Setup ships none; its unofficial
+  translation is `tool/windows/SerbianLatin.isl`), the folder page on a
+  first install (`DisableDirPage=auto`: over an installed copy it goes
+  where the app is), and a ticked **desktop icon** box. The app updating
+  itself never adds the desktop icon.

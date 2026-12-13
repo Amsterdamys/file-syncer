@@ -277,14 +277,17 @@ changed in five places):
 - `main.cpp`: one copy only (a mutex named for the session). A second
   start restores and raises the first copy's window and ends; started with
   `--quit` it asks the first copy to quit instead; with `--minimized`
-  (start at login) the window comes up minimised. Its content is created
+  (start at login) no window comes up, only the icon next to the clock. Its content is created
   at 810 x 620 and may not get smaller than 420 x 540, at the screen's
   scaling (`win32_window.cpp` adds the frame and the title bar).
 - `flutter_window.cpp`: the close button, Alt+F4 and the taskbar's "Close
-  window" only minimise, until the app itself asked to quit. Answers the
-  channel `screensync/window`: `show` (restore, bring forward, flash the
-  taskbar button when Windows will not hand over the keyboard), `quit`
-  and `reveal` (a folder and file names: show them in Explorer).
+  window" only hide the window, until the app itself asked to quit; an
+  icon in the notification area (`Shell_NotifyIcon`) brings it back and
+  has a menu (open, quit), put back when Explorer starts again. Answers
+  the channel `screensync/window`: `show` (restore, bring forward, flash
+  the taskbar button when Windows will not hand over the keyboard),
+  `quit`, `tray` (the words of the icon's menu) and `reveal` (a folder
+  and file names: show them in Explorer).
   Tells Dart `quit` on the same channel when another copy asked for it.
 - `reveal.cpp`: shows arrived files in Explorer, on a thread of its own.
   It looks for an Explorer window that already shows the folder
@@ -675,7 +678,16 @@ device".)
    <the file's place in the list>`, and `Content-Length`. The answer
    `200 saved` comes only once the file is in place. An upload outside an
    accepted request gets `409 no offer`. Up to `atOnce` uploads of one
-   request run at the same time, each on its own connection.
+   request run at the same time, each on its own connection; a file
+   over 200 MB goes alone (the sender's choice, 2.1.2). Since 2.1.2 a
+   file of a folder that was sent as a folder also carries `x-folder:
+   <the folder it lies in, from the sent folder's name down, as one URL
+   component>`: the receiver saves it there, under a top folder name
+   that nothing has yet; a receiver that does not know the header saves
+   the file beside the others. An upload whose connection broke off is
+   sent again from its start while `GET /offer/<id>` says `accepted`
+   (asked every second for up to 40 seconds, three times a file); the
+   receiver keeps the request open for 30 seconds after such a break.
 5. **Finish.** `POST /offer/<id>/done`.
 
 **Devices from before the list (version 1.0.0) on either side** (between

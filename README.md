@@ -18,6 +18,9 @@ was tried only in Apple's simulator so far;
 
 - **Send file**: pick any files, look at the list, tap **Send**; they land
   in the other device's folder. Both devices show each file on its way.
+- **Send a folder**: pick a whole folder the same way (on Windows and
+  Android **Send file** first asks: files or a folder). Its files go one
+  by one and arrive in the same folders. Not from an iPhone or iPad yet.
 - **Send text**: type or paste a text (a link, a note); the other device
   shows it with **Copy** and **Save as file**.
 - **To one device or to several**: tick the devices under **Send to**,
@@ -553,10 +556,11 @@ is not what the app is made for.
 - **The window** is the Mac's, with **This PC** and **Show in Explorer**.
   The question about incoming files and a received text appear inside
   the window: the question as a page, the text in a box. There are no
-  Windows notifications and no tray icon.
-- **In the background:** closing the window minimises it to the taskbar
-  and the app keeps running. **Quit** is a card in **General** of the
-  Settings page. Ctrl+, opens Settings. Starting File Syncer a second
+  Windows notifications.
+- **In the background:** closing the window takes it off the taskbar and
+  the app keeps running: its icon stays next to the clock. A click on
+  the icon opens the window; the right mouse button gives **Quit**, which
+  is also a card in **General** of the Settings page. Ctrl+, opens Settings. Starting File Syncer a second
   time brings the running window back.
 - **Received files** go to the folder shown in the window; at first that
   is `Downloads\File Syncer`. A name that Windows cannot store is
