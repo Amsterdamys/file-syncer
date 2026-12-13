@@ -656,6 +656,27 @@ abstract class Strings {
   /// Android may ask the user first, and closes the app either way.
   String get updateInstalling;
   String get updateFailed;
+
+  /// The tutorial: the button of the first start, the row of the
+  /// settings, and the name of the film and of its button on home.
+  String get watchTutorial;
+  String get tutorialRow;
+  String get tutorialTitle;
+
+  /// The list of the film's parts. Their names come with the film.
+  String get tutorialSteps;
+
+  /// What the player's buttons do, for a screen reader and a pointer.
+  String get tutorialSoundOn;
+  String get tutorialSoundOff;
+  String get tutorialCaptionsOn;
+  String get tutorialCaptionsOff;
+  String get tutorialPosition;
+  String get play;
+  String get pause;
+
+  /// The device has no way to play the film.
+  String get tutorialFailed;
 }
 
 class _En extends Strings {
@@ -1264,6 +1285,30 @@ class _En extends Strings {
   @override
   String get updateFailed =>
       'The update didn’t work. File Syncer will offer it again tomorrow.';
+  @override
+  String get watchTutorial => 'Watch how it works · 1 min';
+  @override
+  String get tutorialRow => 'How to use File Syncer (video)';
+  @override
+  String get tutorialTitle => 'How to use File Syncer';
+  @override
+  String get tutorialSteps => 'Steps';
+  @override
+  String get tutorialSoundOn => 'Turn sound on';
+  @override
+  String get tutorialSoundOff => 'Turn sound off';
+  @override
+  String get tutorialCaptionsOn => 'Show captions';
+  @override
+  String get tutorialCaptionsOff => 'Hide captions';
+  @override
+  String get tutorialPosition => 'Position in the video';
+  @override
+  String get play => 'Play';
+  @override
+  String get pause => 'Pause';
+  @override
+  String get tutorialFailed => 'This video can’t be played on this device.';
 }
 
 class _Ru extends Strings {
@@ -1892,6 +1937,31 @@ class _Ru extends Strings {
   @override
   String get updateFailed =>
       'Обновить не удалось. File Syncer предложит обновление завтра ещё раз.';
+  @override
+  String get watchTutorial => 'Посмотреть, как это работает · 1 мин';
+  @override
+  String get tutorialRow => 'Как пользоваться File Syncer (видео)';
+  @override
+  String get tutorialTitle => 'Как пользоваться File Syncer';
+  @override
+  String get tutorialSteps => 'Шаги';
+  @override
+  String get tutorialSoundOn => 'Включить звук';
+  @override
+  String get tutorialSoundOff => 'Выключить звук';
+  @override
+  String get tutorialCaptionsOn => 'Показать субтитры';
+  @override
+  String get tutorialCaptionsOff => 'Скрыть субтитры';
+  @override
+  String get tutorialPosition => 'Место в видео';
+  @override
+  String get play => 'Воспроизвести';
+  @override
+  String get pause => 'Пауза';
+  @override
+  String get tutorialFailed =>
+      'Это видео не воспроизводится на этом устройстве.';
 }
 
 class _Sr extends Strings {
@@ -2524,6 +2594,31 @@ class _Sr extends Strings {
   @override
   String get updateFailed =>
       'Ažuriranje nije uspelo. File Syncer će ga sutra ponovo ponuditi.';
+  @override
+  String get watchTutorial => 'Pogledaj kako radi · 1 min';
+  @override
+  String get tutorialRow => 'Kako se koristi File Syncer (video)';
+  @override
+  String get tutorialTitle => 'Kako se koristi File Syncer';
+  @override
+  String get tutorialSteps => 'Koraci';
+  @override
+  String get tutorialSoundOn => 'Uključi zvuk';
+  @override
+  String get tutorialSoundOff => 'Isključi zvuk';
+  @override
+  String get tutorialCaptionsOn => 'Prikaži titlove';
+  @override
+  String get tutorialCaptionsOff => 'Sakrij titlove';
+  @override
+  String get tutorialPosition => 'Mesto u videu';
+  @override
+  String get play => 'Pusti';
+  @override
+  String get pause => 'Pauziraj';
+  @override
+  String get tutorialFailed =>
+      'Ovaj video ne može da se pusti na ovom uređaju.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

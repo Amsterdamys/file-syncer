@@ -277,6 +277,24 @@ void main() {
     }
   });
 
+  test('the tutorial\'s words, as the owner reads them', () {
+    expect(en.watchTutorial, 'Watch how it works · 1 min');
+    expect(en.tutorialRow, 'How to use File Syncer (video)');
+    expect(en.tutorialTitle, 'How to use File Syncer');
+    expect(en.tutorialSteps, 'Steps');
+    expect(en.tutorialFailed, 'This video can’t be played on this device.');
+    expect(ru.tutorialSteps, 'Шаги');
+    expect(sr.tutorialSteps, 'Koraci');
+    for (final s in [en, ru, sr]) {
+      // The app's name is the same everywhere, and the length is said.
+      expect(s.tutorialTitle, contains('File Syncer'));
+      expect(s.tutorialRow, startsWith(s.tutorialTitle));
+      expect(s.watchTutorial, contains(' · 1 '));
+      expect(s.tutorialSoundOn, isNot(s.tutorialSoundOff));
+      expect(s.tutorialCaptionsOn, isNot(s.tutorialCaptionsOff));
+    }
+  });
+
   group('an update', () {
     test('in English', () {
       expect(en.version('1.2.0'), 'Version 1.2.0');
@@ -887,6 +905,18 @@ void main() {
 
 /// Every phrase of [s], with sample values put in.
 Map<String, String> phrases(Strings s) => {
+  'watchTutorial': s.watchTutorial,
+  'tutorialRow': s.tutorialRow,
+  'tutorialTitle': s.tutorialTitle,
+  'tutorialSteps': s.tutorialSteps,
+  'tutorialSoundOn': s.tutorialSoundOn,
+  'tutorialSoundOff': s.tutorialSoundOff,
+  'tutorialCaptionsOn': s.tutorialCaptionsOn,
+  'tutorialCaptionsOff': s.tutorialCaptionsOff,
+  'tutorialPosition': s.tutorialPosition,
+  'tutorialFailed': s.tutorialFailed,
+  'play': s.play,
+  'pause': s.pause,
   'ready': s.ready,
   'cantSave': s.cantSave,
   'computerNotFindable': s.computerNotFindable,

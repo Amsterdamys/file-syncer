@@ -27,6 +27,16 @@ void main() {
     expect(boundsOf(Symbol.film), const Rect.fromLTWH(3, 4, 18, 16));
   });
 
+  test('the tutorial\'s symbols: help, and what a film is played with', () {
+    expect(boundsOf(Symbol.help), const Rect.fromLTWH(3, 3, 18, 18));
+    expect(boundsOf(Symbol.captions), const Rect.fromLTWH(3, 5, 18, 14));
+    expect(boundsOf(Symbol.pause), const Rect.fromLTRB(6.5, 5, 17.5, 19));
+    expect(boundsOf(Symbol.play), const Rect.fromLTRB(7, 4.5, 19, 19.5));
+    // The speaker is the same with its sound on and off.
+    expect(boundsOf(Symbol.sound).left, boundsOf(Symbol.soundOff).left);
+    expect(boundsOf(Symbol.list).left, lessThan(6));
+  });
+
   testWidgets('every symbol paints, at the size asked for', (tester) async {
     await tester.pumpWidget(
       Directionality(

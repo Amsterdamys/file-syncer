@@ -37,6 +37,13 @@ enum Symbol {
   minus,
   refresh,
   activity,
+  help,
+  play,
+  pause,
+  sound,
+  soundOff,
+  captions,
+  list,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -236,6 +243,33 @@ const Map<Symbol, List<_Piece>> _pieces = {
   Symbol.minus: [_Piece.path('M5 12h14')],
   Symbol.refresh: [_Piece.path('M20 10a8 8 0 1 0-.5 6m.5-6v-6m0 6h-6')],
   Symbol.activity: [_Piece.path('M2 12h5l3-7 4 14 2.8-7H22')],
+  Symbol.help: [
+    _Piece.oval(12, 12, 9, 9),
+    _Piece.path('M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.3-2.8 3.7m0 3h.01'),
+  ],
+  Symbol.play: [_Piece.path('M7 4.5v15l12-7.5Z')],
+  Symbol.pause: [
+    _Piece.rect(6.5, 5, 3.5, 14, 1),
+    _Piece.rect(14, 5, 3.5, 14, 1),
+  ],
+  Symbol.sound: [
+    _Piece.path('M3.5 9.5H7l4.5-4v13l-4.5-4H3.5Z'),
+    _Piece.path('M15 9a4.2 4.2 0 0 1 0 6m2.6-8.6a8 8 0 0 1 0 11.2'),
+  ],
+  Symbol.soundOff: [
+    _Piece.path('M3.5 9.5H7l4.5-4v13l-4.5-4H3.5Z'),
+    _Piece.path('m15.5 9.5 5 5m0-5-5 5'),
+  ],
+  Symbol.captions: [
+    _Piece.rect(3, 5, 18, 14, 2.5),
+    _Piece.path('M7 10.5h4m3 0h3M7 14.5h2m3 0h5'),
+  ],
+  Symbol.list: [
+    _Piece.path(
+      'M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01m-.01 5.5h.01'
+      'm-.01 5.5h.01',
+    ),
+  ],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.

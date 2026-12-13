@@ -5,7 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:screensync/src/announcer.dart';
+import 'package:flutter/widgets.dart';
 import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/film_player.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/peer_client.dart';
@@ -14,6 +16,7 @@ import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/tutorial.dart';
 import 'package:screensync/src/updater.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -985,4 +988,76 @@ class FakeJoiner implements Joiner {
 
   @override
   int get digitsHeld => 0;
+}
+
+/// A film player that plays nothing and records what it is asked.
+class FakePlayer extends FilmPlayer {
+  final calls = <String>[];
+
+  /// The film it was given to play.
+  Film? film;
+
+  /// Whether this device cannot play the film.
+  bool failing = false;
+  bool closed = false;
+  bool _playing = false;
+  Duration _at = Duration.zero;
+  String? _words;
+
+  @override
+  Future<void> open(Film film) async {
+    calls.add('open');
+    if (failing) throw StateError('no decoder');
+    this.film = film;
+  }
+
+  @override
+  bool get playing => _playing;
+
+  @override
+  Duration get position => _at;
+
+  @override
+  String? get caption => _words;
+
+  /// The film has come to [at], and says [words] there.
+  void reach(Duration at, {String? words, bool? playing}) {
+    _at = at;
+    _words = words;
+    _playing = playing ?? _playing;
+    notifyListeners();
+  }
+
+  @override
+  Widget view() => const SizedBox.expand(key: ValueKey('film'));
+
+  @override
+  Future<void> play() async {
+    calls.add('play');
+    _playing = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> pause() async {
+    calls.add('pause');
+    _playing = false;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> seek(Duration to) async {
+    calls.add('seek ${to.inMilliseconds}');
+    _at = to;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setSound(bool on) async => calls.add('sound $on');
+
+  @override
+  void dispose() {
+    closed = true;
+    super.dispose();
+  }
 }
