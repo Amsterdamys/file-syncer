@@ -69,5 +69,19 @@
       "Uređaj koji ste upravo dodali sam se pojavljuje na listi",
       "Završeno primanje nestaje sa glavnog ekrana posle nekoliko sekundi"
     ]
+  },
+  "2.1.1": {
+    "en": [
+      "The button for joining has one name everywhere: Join other devices",
+      "Add a device shows how long the digits still work and where the button is on the other device"
+    ],
+    "ru": [
+      "У кнопки присоединения теперь одно название везде: «Присоединиться к другим устройствам»",
+      "«Добавить устройство» показывает, сколько ещё действуют цифры и где кнопка на другом устройстве"
+    ],
+    "sr": [
+      "Dugme za pridruživanje svuda ima isto ime: „Pridruži se drugim uređajima“",
+      "„Dodaj uređaj“ pokazuje koliko još važe cifre i gde je dugme na drugom uređaju"
+    ]
   }
 }

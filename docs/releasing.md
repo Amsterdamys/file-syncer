@@ -8,7 +8,8 @@ apps update themselves), on 2026-12-09 (1.4.0) and on 2026-12-10
 (2.0.0: encryption, sending to several, the new design; every device
 must be updated and added again), and once more that day (2.1.0, build
 9: the tutorial inside the app, Check connection, the pull down to
-search; nothing to add again).
+search; nothing to add again) and a third time (2.1.1, build 10: one
+name for joining, **Join other devices**).
 
 ## What is published
 
