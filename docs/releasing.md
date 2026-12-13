@@ -6,7 +6,9 @@ people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
 apps update themselves), on 2026-12-09 (1.4.0) and on 2026-12-10
 (1.5.0, the first with lines of what is new) and on 2026-12-13
 (2.0.0: encryption, sending to several, the new design; every device
-must be updated and added again).
+must be updated and added again), and once more that day (2.1.0, build
+9: the tutorial inside the app, Check connection, the pull down to
+search; nothing to add again).
 
 ## What is published
 

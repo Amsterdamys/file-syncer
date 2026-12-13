@@ -4,10 +4,14 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Check connection: built 2026-12-13, seen only in tests
+## Check connection: published in 2.1.0 on 2026-12-13
 
-Built on the branch `tutorial` (not published, not installed anywhere).
-Nobody has seen the page on a device, an emulator or a simulator.
+It went to the owner's Mac, Xiaomi, HONOR and laptop as the test
+version 2.0.9 (build 8) on 2026-12-13. The owner tried that version
+and said "Everything works nice"; which parts of the page they went
+through was not reported. The builder saw the page only in tests, and
+on the laptop that a device which is not set up listens and announces
+itself.
 
 Not seen, and the first things to try on the real devices:
 
@@ -49,9 +53,9 @@ Left out of what was asked:
   network that drops announcements two devices of 2.x with a version 1
   device near them could, in theory, draw different pictures.
 
-## The tutorial inside the app, and three small changes: built 2026-12-13, test version 2.0.9
+## The tutorial inside the app, and four small changes: published in 2.1.0 on 2026-12-13
 
-Built on the branch `tutorial` (not published): the 75-second tutorial
+Published in 2.1.0: the 75-second tutorial
 plays inside the app (first start, the "?" button of the main screen,
 the settings), a result of receiving that went well leaves the main
 screen after 3 seconds, the phone searches again on a pull down, and
@@ -65,17 +69,23 @@ playing with the sound off, the steps list and a jump to step 3, the
 "?" button, the pull down starting a search. Android shows its own
 "Viewing full screen" hint over the film once.
 
-Installed as the test version 2.0.9 (build 8) on the owner's Mac and
-Xiaomi on 2026-12-13; the builder saw the version on each and nothing
-else there.
+After that the pull down was rebuilt (the whole page moves down, stays
+down with its sign while the search runs, then goes up), and a search
+now starts by itself when **Add a device** is closed: both seen only
+in tests by the builder.
+
+Installed as the test version 2.0.9 (build 8) on the owner's Mac,
+Xiaomi, HONOR and laptop on 2026-12-13; the builder saw the version on
+each, and on the laptop the film opening from the first start's card
+and playing with captions. The owner used it and said "Everything
+works nice".
 
 Not seen by anyone yet:
 
 - Captions on any device; the sound button's effect (the emulator has
   no sound).
-- The film on Windows (`video_player_win` 3.3.2 was never built on the
-  laptop's Flutter 3.50; the laptop was off), on the Mac, on an iPhone
-  or iPad (rotation, the bars coming back).
+- The film on an iPhone or iPad (rotation, the bars coming back); on
+  the Mac the builder did not look.
 - A result leaving after 3 seconds on a real device. The 3 seconds run
   also while the app is not on screen: a result that came in the
   background is gone before anybody looks, and the notification is then
