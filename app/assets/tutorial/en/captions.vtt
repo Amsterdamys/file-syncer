@@ -1,0 +1,90 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.560
+[Upbeat piano music]
+[A man photographs a cat.]
+
+00:00:03.560 --> 00:00:06.500
+Send a photo from Android to Windows
+with File Syncer.
+
+00:00:06.500 --> 00:00:10.600
+Before you start, connect your phone
+and PC to the same Wi-Fi network.
+
+00:00:10.600 --> 00:00:13.000
+Both show “Home Wi-Fi” in this example.
+
+00:00:13.000 --> 00:00:17.250
+Step 1. Run the Windows EXE from GitHub.
+Allow home network access if asked.
+
+00:00:17.250 --> 00:00:20.550
+On Android, open the APK
+to install File Syncer.
+
+00:00:20.550 --> 00:00:22.500
+Open File Syncer on your phone.
+
+00:00:22.500 --> 00:00:25.500
+Tap “Allow file access”.
+Turn it on in Android settings.
+
+00:00:25.500 --> 00:00:28.500
+Step 2. Start on your phone or PC.
+We’ll use the PC.
+
+00:00:28.500 --> 00:00:31.800
+On just one device, choose
+“This is my first device”.
+
+00:00:31.800 --> 00:00:34.500
+Open Settings in File Syncer.
+
+00:00:34.500 --> 00:00:37.600
+Under This PC, click “Add a device”.
+
+00:00:37.600 --> 00:00:39.500
+Leave the code window open.
+
+00:00:39.500 --> 00:00:42.500
+Step 3. On the other device, pick
+“Add to my devices”.
+
+00:00:42.500 --> 00:00:46.000
+On your phone, enter the six digits
+shown on your PC.
+
+00:00:46.000 --> 00:00:48.670
+Tap Join on your phone.
+
+00:00:48.670 --> 00:00:51.500
+Once connected, tap Done
+on both devices.
+
+00:00:51.500 --> 00:00:55.000
+Step 4. On your phone, select your PC
+under “Send to”.
+
+00:00:55.000 --> 00:00:57.600
+Tap “Send file”.
+
+00:00:57.600 --> 00:01:01.500
+Choose the cat photo from Recent files.
+
+00:01:01.500 --> 00:01:04.000
+Step 5. Check the recipient and photo.
+
+00:01:04.000 --> 00:01:06.000 line:16%
+Tap Send.
+
+00:01:06.000 --> 00:01:08.250
+[The photo transfers over Wi-Fi.]
+
+00:01:08.250 --> 00:01:12.000
+On your PC, the default folder is
+Downloads › File Syncer.
+
+00:01:12.000 --> 00:01:15.000
+For your next photo, repeat steps 4 and 5.
+[Music ends]

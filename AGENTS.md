@@ -35,6 +35,7 @@ reaches strangers with the next release: `docs/releasing.md`.
 | `docs/open-items.md` | What is not built, not verified, or known to be imperfect. Read before promising that something works. |
 | `docs/releasing.md` | How a version is published, and the three keys that must never change or be lost. Read before building anything that is given to people. |
 | [Design handoff](designs/README.md) | The approved [mobile](designs/mobile/GUIDE.md) and [desktop](designs/desktop/GUIDE.md) designs, [implementation checklist](designs/FEATURES.md) and [markable screens](designs/review/index.html). |
+| [File Syncer video skill](.agents/skills/file-syncer-video/SKILL.md) | Use `$file-syncer-video` when reviewing, changing, translating or exporting the animated tutorial. It covers the approved direction, source files, render commands and playback checks. |
 | `docs/superpowers/` | The original designs and plans. History: later decisions in `docs/decisions.md` win over them. |
 
 ## Layout
@@ -71,6 +72,11 @@ reaches strangers with the next release: `docs/releasing.md`.
   `designs/screenshots/` holds pictures of the apps as they are (taken
   2026-12-11): `mobile/` the phone, `desktop/` the Mac, with a page that
   says what each shows and how it was taken.
+- [`designs/video/`](designs/video/README.md) holds the editable tutorial,
+  Full HD masters and offline player. [`app/assets/tutorial/`](app/assets/tutorial/manifest.json)
+  holds the smaller playback copies. When changing a demonstrated flow, flag
+  any affected steps in the handoff. Check the target app revision before
+  updating the film. Packaging and native playback are separate tasks.
 
 The app was first called "Screenshot Sync". Package names, bundle ids and
 file names still say `screensync`. That is on purpose: see rule 4.

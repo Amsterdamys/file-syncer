@@ -1,0 +1,17 @@
+{
+  "name": "file-syncer-walkthrough",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "preview": "node workflow.mjs preview",
+    "captions": "node workflow.mjs captions",
+    "rebuild": "node workflow.mjs rebuild",
+    "assets": "node workflow.mjs assets",
+    "check": "node workflow.mjs check",
+    "check:player": "node check-player.cjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.0.9"
+  }
+}

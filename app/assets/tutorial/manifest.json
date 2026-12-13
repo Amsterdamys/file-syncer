@@ -1,0 +1,176 @@
+{
+  "en": {
+    "locale": "en",
+    "video": "en/tutorial.mp4",
+    "poster": "en/poster.jpg",
+    "captions": "en/captions.vtt",
+    "durationMs": 75000,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "videoCodec": "H.264 High 3.1",
+    "audioCodec": "AAC-LC",
+    "sampleRateHz": 48000,
+    "channels": 2,
+    "bytes": 3823581,
+    "sha256": "1a4fe361afb16f762b0a62fbbe2872c8c3a4f4de5412d508a9ee800b17982ec3",
+    "chapters": [
+      {
+        "startMs": 0,
+        "endMs": 6500,
+        "title": "From phone to PC"
+      },
+      {
+        "startMs": 6500,
+        "endMs": 13000,
+        "title": "Before you start • Same Wi-Fi"
+      },
+      {
+        "startMs": 13000,
+        "endMs": 25500,
+        "title": "Step 1 • Install File Syncer"
+      },
+      {
+        "startMs": 25500,
+        "endMs": 39500,
+        "title": "Step 2 • Set up your first device"
+      },
+      {
+        "startMs": 39500,
+        "endMs": 51500,
+        "title": "Step 3 • Pair the other device"
+      },
+      {
+        "startMs": 51500,
+        "endMs": 61500,
+        "title": "Step 4 • Choose a photo"
+      },
+      {
+        "startMs": 61500,
+        "endMs": 72000,
+        "title": "Step 5 • Send the photo"
+      },
+      {
+        "startMs": 72000,
+        "endMs": 75000,
+        "title": "Next time"
+      }
+    ]
+  },
+  "ru": {
+    "locale": "ru",
+    "video": "ru/tutorial.mp4",
+    "poster": "ru/poster.jpg",
+    "captions": "ru/captions.vtt",
+    "durationMs": 75000,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "videoCodec": "H.264 High 3.1",
+    "audioCodec": "AAC-LC",
+    "sampleRateHz": 48000,
+    "channels": 2,
+    "bytes": 3990025,
+    "sha256": "ef65292f9aade0ae52e2319155ebf9f5a4adb8afbfc4062a57dee16ffc186ecd",
+    "chapters": [
+      {
+        "startMs": 0,
+        "endMs": 6500,
+        "title": "С телефона на ПК"
+      },
+      {
+        "startMs": 6500,
+        "endMs": 13000,
+        "title": "Перед началом • Одна сеть Wi-Fi"
+      },
+      {
+        "startMs": 13000,
+        "endMs": 25500,
+        "title": "Шаг 1 • Установите File Syncer"
+      },
+      {
+        "startMs": 25500,
+        "endMs": 39500,
+        "title": "Шаг 2 • Настройте первое устройство"
+      },
+      {
+        "startMs": 39500,
+        "endMs": 51500,
+        "title": "Шаг 3 • Подключите второе устройство"
+      },
+      {
+        "startMs": 51500,
+        "endMs": 61500,
+        "title": "Шаг 4 • Выберите фото"
+      },
+      {
+        "startMs": 61500,
+        "endMs": 72000,
+        "title": "Шаг 5 • Отправьте фото"
+      },
+      {
+        "startMs": 72000,
+        "endMs": 75000,
+        "title": "В следующий раз"
+      }
+    ]
+  },
+  "sr": {
+    "locale": "sr-Latn",
+    "video": "sr-Latn/tutorial.mp4",
+    "poster": "sr-Latn/poster.jpg",
+    "captions": "sr-Latn/captions.vtt",
+    "durationMs": 75000,
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "videoCodec": "H.264 High 3.1",
+    "audioCodec": "AAC-LC",
+    "sampleRateHz": 48000,
+    "channels": 2,
+    "bytes": 3933349,
+    "sha256": "e9fe3bb31c0b0dcaf31fb659234abaf190a4358cd03d540ae1a3e2bc9d671128",
+    "chapters": [
+      {
+        "startMs": 0,
+        "endMs": 6500,
+        "title": "Sa telefona na računar"
+      },
+      {
+        "startMs": 6500,
+        "endMs": 13000,
+        "title": "Pre početka • Ista Wi-Fi mreža"
+      },
+      {
+        "startMs": 13000,
+        "endMs": 25500,
+        "title": "Korak 1 • Instalirajte File Syncer"
+      },
+      {
+        "startMs": 25500,
+        "endMs": 39500,
+        "title": "Korak 2 • Podesite prvi uređaj"
+      },
+      {
+        "startMs": 39500,
+        "endMs": 51500,
+        "title": "Korak 3 • Povežite drugi uređaj"
+      },
+      {
+        "startMs": 51500,
+        "endMs": 61500,
+        "title": "Korak 4 • Izaberite fotografiju"
+      },
+      {
+        "startMs": 61500,
+        "endMs": 72000,
+        "title": "Korak 5 • Pošaljite fotografiju"
+      },
+      {
+        "startMs": 72000,
+        "endMs": 75000,
+        "title": "Sledeći put"
+      }
+    ]
+  }
+}

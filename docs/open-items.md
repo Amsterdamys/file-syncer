@@ -4,6 +4,16 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Tutorial playback in the app · 2026-12-13
+
+The [tutorial](../designs/video/README.md) illustrates v2.0.0. Check the steps
+against the target app before shipping it. The [English, Russian and Serbian
+Latin exports](../app/assets/tutorial/manifest.json) passed media checks, and
+the offline review player passed in Chrome on macOS. The files are outside
+the Flutter asset list. App integration and native checks of language selection,
+playback, captions and chapter navigation are still pending on Android, iOS,
+macOS and Windows.
+
 ## 2.0.0: published 2026-12-13 after the owner's test of 1.9.9
 
 The test version 1.9.9 (build 7, the code of 2.0.0) was put on the

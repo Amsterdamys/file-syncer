@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Send a photo from Android to Windows · File Syncer</title>
+<link rel="icon" href="../redesign/assets/app-icon-1024.png">
+<style>
+  :root {
+    --ink: #201c3a;
+    --violet: #5144bd;
+    --sub: #625d76;
+    --line: #dfdbe5;
+    --wash: #efecff;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #fffaef;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0 }
+  main { max-width: 1430px; margin: auto; padding: clamp(16px, 3vw, 44px) }
+  header, .bar, .toolbar, .buttons, .link, label, .primary, .secondary {
+    display: flex; align-items: center; gap: 10px;
+  }
+  header, .bar, .toolbar { justify-content: space-between; flex-wrap: wrap }
+  .bar { margin: 32px 0 23px; gap: 16px }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 730; letter-spacing: -.04em }
+  small { margin-left: auto; font-size: 14px; color: var(--sub) }
+  select {
+    min-height: 42px; padding: 7px 9px; margin-left: 6px;
+    color: var(--ink); background: #fff; border: 1px solid var(--line);
+    border-radius: 11px; font: inherit; font-size: 14px; font-weight: 550; cursor: pointer;
+  }
+  h1, h2 { margin: 0; line-height: 1.12; letter-spacing: -.04em }
+  h1 { font-size: clamp(27px, 3vw, 42px) }
+  h2 { font-size: 21px; padding: 10px 12px 17px }
+  button {
+    appearance: none; border: 0; background: none; color: inherit;
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 11px;
+    min-height: 44px; padding: 9px 14px;
+  }
+  button:focus-visible, input:focus-visible, select:focus-visible, video:focus-visible { outline: 3px solid #9185fc; outline-offset: 3px }
+  button:hover { background: #f5f3fb }
+  .link { padding-inline: 10px; color: var(--violet); font-size: 15px }
+  .link:hover { background: var(--wash) }
+  svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linejoin: round; stroke-linecap: round }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 25%); align-items: start; gap: clamp(16px, 2.5vw, 38px) }
+  video { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 18px; background: var(--ink); box-shadow: 0 0 0 1px #201c3a1a, 0 8px 25px #201c3a0a }
+  .toolbar { margin-top: 20px; gap: 14px }
+  .secondary { background: #fff; border: 1px solid var(--line) }
+  .secondary:hover { background: var(--wash) }
+  .primary { background: var(--violet); color: white }
+  .primary:hover { background: #3f329f }
+  .primary, .secondary { font-size: 15px; justify-content: center }
+  label { min-height: 44px; font-size: 15px; font-weight: 550; cursor: pointer }
+  input { margin: 0; accent-color: var(--violet); width: 20px; height: 20px; cursor: pointer }
+  #status { margin: 12px 0 0; min-height: 24px; color: var(--violet); font-size: 15px }
+  nav { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 12px }
+  nav button { display: grid; grid-template-columns: 29px minmax(0, 1fr) 38px; overflow-wrap: anywhere; gap: 10px; text-align: left; align-items: center; width: 100%; padding: 11px 10px; font-size: 15px }
+  nav button[aria-current] { color: var(--violet); background: var(--wash) }
+  nav button span { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 50%; color: var(--sub) }
+  nav button b { font-weight: inherit }
+  nav button .num { background: #f3f2f7 }
+  nav button[aria-current] span { background: var(--violet); color: white }
+  nav time { font-size: 13px; text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; font-weight: 450 }
+  hr { height: 1px; border: 0; background: var(--line); margin: 8px 10px }
+  @media(max-width: 900px) {
+    .layout { grid-template-columns: 1fr }
+    .bar { margin: 22px 0 16px; gap: 4px }
+    .link { padding-left: 0; text-align: left; text-wrap: balance }
+    .toolbar { margin-top: 12px; gap: 6px 12px }
+    #status:empty { display: none }
+  }
+  @media(max-width: 540px) {
+    .buttons { flex: 1 0 100%; justify-content: space-between }
+    .buttons button { flex: 1; padding-inline: 8px; gap: 6px }
+    label { order: 1 }
+    .brand { font-size: 19px }
+    header { row-gap: 2px }
+    select { margin-left: 0; max-width: 48% }
+    small { order: 1; flex-basis: 100%; font-size: 13px }
+    .brand img { width: 30px; height: 30px }
+    video { border-radius: 11px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="../redesign/assets/app-icon-1024.png" width="36" height="36" alt="">File Syncer</div>
+    <small>5 steps · 1 min 15 sec</small>
+    <select id="language" aria-label="Video language">
+      <option lang="en" value="en">English</option>
+      <option lang="ru" value="ru">Русский</option>
+      <option lang="sr-Latn" value="sr-Latn">Srpski (latinica)</option>
+    </select>
+  </header>
+  <div class="bar">
+    <h1>Send a photo from Android to Windows</h1>
+    <button class="link" id="skip"><span>Already paired? Start at step 4</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+    </button>
+  </div>
+  <div class="layout">
+    <section aria-label="Walkthrough">
+      <video controls playsinline preload="none" aria-label="From phone to PC" poster="File-Syncer-poster.png" src="File-Syncer.mp4">
+        <track kind="captions" srclang="en" label="English">
+        <a href="File-Syncer.mp4">Open the video</a>
+      </video>
+      <div class="toolbar">
+        <label><input type="checkbox" id="pause" checked><span>Pause after each step</span></label>
+        <div class="buttons">
+          <button class="secondary" id="replay">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6m-6 0a9 9 0 1 1 2 8"/></svg><span>Replay</span>
+          </button>
+          <button class="primary" id="next"><span>Wi-Fi check</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+    <nav aria-label="Chapters">
+      <h2>Chapters</h2>
+      <button data-start="0" aria-current="step"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8Z"/></svg></span><b>Introduction</b><time>0:00</time></button>
+      <button data-start="6.5"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-4 8 0m-4 4h.1"/></svg></span><b>Check the Wi-Fi</b><time>0:06</time></button>
+      <hr>
+      <button data-start="13"><span class="num">1</span><b>Install File Syncer</b><time>0:13</time></button>
+      <button data-start="25.5"><span class="num">2</span><b>Set up your first device</b><time>0:25</time></button>
+      <button data-start="39.5"><span class="num">3</span><b>Pair the other device</b><time>0:39</time></button>
+      <button data-start="51.5"><span class="num">4</span><b>Choose a photo</b><time>0:51</time></button>
+      <button data-start="61.5"><span class="num">5</span><b>Send and find it</b><time>1:01</time></button>
+      <hr>
+      <button data-start="72"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></span><b>Recap</b><time>1:12</time></button>
+    </nav>
+  </div>
+</main>
+<script type="text/vtt" id="offline-captions">WEBVTT
+
+00:00:00.000 --> 00:00:03.560
+[Upbeat piano music]
+[A man photographs a cat.]
+
+00:00:03.560 --> 00:00:06.500
+Send a photo from Android to Windows
+with File Syncer.
+
+00:00:06.500 --> 00:00:10.600
+Before you start, connect your phone
+and PC to the same Wi-Fi network.
+
+00:00:10.600 --> 00:00:13.000
+Both show “Home Wi-Fi” in this example.
+
+00:00:13.000 --> 00:00:17.250
+Step 1. Run the Windows EXE from GitHub.
+Allow home network access if asked.
+
+00:00:17.250 --> 00:00:20.550
+On Android, open the APK
+to install File Syncer.
+
+00:00:20.550 --> 00:00:22.500
+Open File Syncer on your phone.
+
+00:00:22.500 --> 00:00:25.500
+Tap “Allow file access”.
+Turn it on in Android settings.
+
+00:00:25.500 --> 00:00:28.500
+Step 2. Start on your phone or PC.
+We’ll use the PC.
+
+00:00:28.500 --> 00:00:31.800
+On just one device, choose
+“This is my first device”.
+
+00:00:31.800 --> 00:00:34.500
+Open Settings in File Syncer.
+
+00:00:34.500 --> 00:00:37.600
+Under This PC, click “Add a device”.
+
+00:00:37.600 --> 00:00:39.500
+Leave the code window open.
+
+00:00:39.500 --> 00:00:42.500
+Step 3. On the other device, pick
+“Add to my devices”.
+
+00:00:42.500 --> 00:00:46.000
+On your phone, enter the six digits
+shown on your PC.
+
+00:00:46.000 --> 00:00:48.670
+Tap Join on your phone.
+
+00:00:48.670 --> 00:00:51.500
+Once connected, tap Done
+on both devices.
+
+00:00:51.500 --> 00:00:55.000
+Step 4. On your phone, select your PC
+under “Send to”.
+
+00:00:55.000 --> 00:00:57.600
+Tap “Send file”.
+
+00:00:57.600 --> 00:01:01.500
+Choose the cat photo from Recent files.
+
+00:01:01.500 --> 00:01:04.000
+Step 5. Check the recipient and photo.
+
+00:01:04.000 --> 00:01:06.000 line:16%
+Tap Send.
+
+00:01:06.000 --> 00:01:08.250
+[The photo transfers over Wi-Fi.]
+
+00:01:08.250 --> 00:01:12.000
+On your PC, the default folder is
+Downloads › File Syncer.
+
+00:01:12.000 --> 00:01:15.000
+For your next photo, repeat steps 4 and 5.
+[Music ends]
+</script>
+<script type="text/vtt" id="offline-captions-ru">WEBVTT
+
+00:00:00.000 --> 00:00:03.560
+[Бодрая мелодия на фортепиано]
+[Мужчина фотографирует кота.]
+
+00:00:03.560 --> 00:00:06.500
+Отправим фото с Android на Windows
+через File Syncer.
+
+00:00:06.500 --> 00:00:10.600
+Сначала подключите телефон и компьютер
+к одной сети Wi-Fi.
+
+00:00:10.600 --> 00:00:13.000
+У обоих выбрана сеть «Домашний Wi-Fi».
+
+00:00:13.000 --> 00:00:17.250
+Шаг 1. На ПК запустите EXE с GitHub.
+По запросу разрешите доступ к сети.
+
+00:00:17.250 --> 00:00:20.550
+На Android откройте APK,
+чтобы установить File Syncer.
+
+00:00:20.550 --> 00:00:22.500
+Откройте File Syncer на телефоне.
+
+00:00:22.500 --> 00:00:25.500
+Нажмите «Разрешить доступ к файлам»
+и подтвердите в Android.
+
+00:00:25.500 --> 00:00:28.500
+Шаг 2. Начните с телефона или ПК.
+В примере — с ПК.
+
+00:00:28.500 --> 00:00:31.800
+Только на одном устройстве выберите
+«Это моё первое устройство».
+
+00:00:31.800 --> 00:00:34.500
+Откройте «Настройки» в File Syncer.
+
+00:00:34.500 --> 00:00:37.600
+В разделе «Этот компьютер» нажмите
+«Добавить устройство».
+
+00:00:37.600 --> 00:00:39.500
+Не закрывайте окно с кодом.
+
+00:00:39.500 --> 00:00:42.500
+Шаг 3. На втором устройстве —
+«Добавить к моим устройствам».
+
+00:00:42.500 --> 00:00:46.000
+Введите на телефоне шесть цифр
+с экрана компьютера.
+
+00:00:46.000 --> 00:00:48.670
+На телефоне нажмите «Присоединиться».
+
+00:00:48.670 --> 00:00:51.500
+После подключения — «Готово»
+на обоих устройствах.
+
+00:00:51.500 --> 00:00:55.000
+Шаг 4. На телефоне выберите ПК
+в разделе «Куда отправить».
+
+00:00:55.000 --> 00:00:57.600
+Нажмите «Отправить файл».
+
+00:00:57.600 --> 00:01:01.500
+В разделе «Недавние» выберите фото кота.
+
+00:01:01.500 --> 00:01:04.000
+Шаг 5. Проверьте получателя и фото.
+
+00:01:04.000 --> 00:01:06.000 line:16%
+Нажмите «Отправить».
+
+00:01:06.000 --> 00:01:08.250
+[Фото передаётся по Wi-Fi.]
+
+00:01:08.250 --> 00:01:12.000
+На ПК фото по умолчанию сохраняется
+в папке «Загрузки › File Syncer».
+
+00:01:12.000 --> 00:01:15.000
+В следующий раз повторите шаги 4 и 5.
+[Музыка стихает.]
+</script>
+<script type="text/vtt" id="offline-captions-sr-Latn">WEBVTT
+
+00:00:00.000 --> 00:00:03.560
+[Vesela melodija na klaviru]
+[Muškarac fotografiše mačku.]
+
+00:00:03.560 --> 00:00:06.500
+Pošaljite sliku sa Androida na Windows
+uz File Syncer.
+
+00:00:06.500 --> 00:00:10.600
+Prvo povežite telefon i računar
+na istu Wi-Fi mrežu.
+
+00:00:10.600 --> 00:00:13.000
+Oba uređaja koriste mrežu „Kućni Wi-Fi“.
+
+00:00:13.000 --> 00:00:17.250
+Korak 1. Pokrenite EXE sa GitHub-a.
+Po potrebi dozvolite pristup mreži.
+
+00:00:17.250 --> 00:00:20.550
+Na Androidu otvorite APK
+da biste instalirali File Syncer.
+
+00:00:20.550 --> 00:00:22.500
+Otvorite File Syncer na telefonu.
+
+00:00:22.500 --> 00:00:25.500
+Dodirnite „Dozvoli pristup fajlovima“
+i potvrdite u Androidu.
+
+00:00:25.500 --> 00:00:28.500
+Korak 2. Telefon ili računar?
+Mi počinjemo na računaru.
+
+00:00:28.500 --> 00:00:31.800
+Samo na jednom uređaju izaberite
+„Ovo je moj prvi uređaj“.
+
+00:00:31.800 --> 00:00:34.500
+U aplikaciji File Syncer
+otvorite „Podešavanja“.
+
+00:00:34.500 --> 00:00:37.600
+U odeljku „Ovaj računar“ kliknite na
+„Dodaj uređaj“.
+
+00:00:37.600 --> 00:00:39.500
+Ne zatvarajte prozor sa kodom.
+
+00:00:39.500 --> 00:00:42.500
+Korak 3. Na drugom uređaju izaberite
+„Dodaj mojim uređajima“.
+
+00:00:42.500 --> 00:00:46.000
+Na telefonu unesite šest cifara
+sa ekrana računara.
+
+00:00:46.000 --> 00:00:48.670
+Na telefonu dodirnite „Pridruži se“.
+
+00:00:48.670 --> 00:00:51.500
+Kad se povežu, izaberite „Gotovo“
+na oba uređaja.
+
+00:00:51.500 --> 00:00:55.000
+Korak 4. Na telefonu izaberite računar
+u odeljku „Pošalji na“.
+
+00:00:55.000 --> 00:00:57.600
+Dodirnite „Pošalji fajl“.
+
+00:00:57.600 --> 00:01:01.500
+U odeljku „Nedavno“ izaberite
+fotografiju mačke.
+
+00:01:01.500 --> 00:01:04.000
+Korak 5. Proverite primaoca i fotografiju.
+
+00:01:04.000 --> 00:01:06.000 line:16%
+Dodirnite „Pošalji“.
+
+00:01:06.000 --> 00:01:08.250
+[Slika se šalje preko Wi-Fi mreže.]
+
+00:01:08.250 --> 00:01:12.000
+Na računaru je podrazumevana fascikla
+„Preuzimanja › File Syncer“.
+
+00:01:12.000 --> 00:01:15.000
+Sledeći put ponovite korake 4 i 5.
+[Muzika utihne.]
+</script>
+<script>
+  const messages = {
+    en: {
+      language: 'Video language', duration: '5 steps · 1 min 15 sec',
+      title: 'Send a photo from Android to Windows', walkthrough: 'Walkthrough', open: 'Open the video',
+      skip: 'Already paired? Start at step 4', pause: 'Pause after each step', replay: 'Replay',
+      chapters: 'Chapters',
+      names: ['Introduction', 'Check the Wi-Fi', 'Install File Syncer', 'Set up your first device',
+              'Pair the other device', 'Choose a photo', 'Send and find it', 'Recap'],
+      wifi: 'Wi-Fi check', step: 'Step', restart: 'Start over',
+      stopped: n => 'Paused. Continue with step ' + n + ' when ready.',
+      play: 'Press Play to continue.', end: 'For your next photo, repeat steps 4 and 5.'
+    },
+    ru: {
+      language: 'Язык видео', duration: '5 шагов · 1 мин 15 с',
+      title: 'Как отправить фото с Android на Windows', walkthrough: 'Видеоинструкция', open: 'Открыть видео',
+      skip: 'Уже подключены? Перейти к шагу 4', pause: 'Пауза после каждого шага', replay: 'Повторить',
+      chapters: 'Разделы',
+      names: ['Введение', 'Проверьте Wi-Fi', 'Установите File Syncer', 'Настройте первое устройство',
+              'Подключите второе устройство', 'Выберите фото', 'Отправьте фото', 'Итоги'],
+      wifi: 'Проверка Wi-Fi', step: 'Шаг', restart: 'Сначала',
+      stopped: n => 'Пауза. Когда будете готовы, перейдите к шагу ' + n + '.',
+      play: 'Нажмите кнопку воспроизведения, чтобы продолжить.', end: 'Чтобы отправить ещё одно фото, повторите шаги 4 и 5.'
+    },
+    'sr-Latn': {
+      language: 'Jezik videa', duration: '5 koraka · 1 min 15 s',
+      title: 'Kako poslati fotografiju sa Androida na Windows', walkthrough: 'Video-uputstvo', open: 'Otvori video',
+      skip: 'Već povezani? Pređite na 4. korak', pause: 'Pauza posle svakog koraka', replay: 'Ponovi',
+      chapters: 'Poglavlja',
+      names: ['Uvod', 'Proverite Wi-Fi', 'Instalirajte File Syncer', 'Podesite prvi uređaj',
+              'Povežite drugi uređaj', 'Izaberite fotografiju', 'Pošaljite fotografiju', 'Pregled'],
+      wifi: 'Provera Wi-Fi mreže', step: 'Korak', restart: 'Ispočetka',
+      stopped: n => 'Pauza. Kada budete spremni, pređite na ' + n + '. korak.',
+      play: 'Pritisnite dugme za reprodukciju da biste nastavili.', end: 'Za sledeću fotografiju ponovite korake 4 i 5.'
+    }
+  };
+  const language = document.querySelector('#language');
+  const video = document.querySelector('video');
+  const chapters = [...document.querySelectorAll('nav button')];
+  const start = chapters.map(button => +button.dataset.start);
+  const pause = document.querySelector('#pause');
+  const statusText = document.querySelector('#status');
+  const nextLabel = document.querySelector('#next span');
+  let words, current = 0, stopAt = 2, held = false, timer = 0;
+
+  function labelNext() {
+    nextLabel.textContent = current === 0 ? words.wifi : current <= 5 ? words.step + ' ' + current :
+      current === 6 ? words.names[7] : words.restart;
+  }
+  function play() {
+    video.play().catch(error => {
+      if (error.name !== 'AbortError') statusText.textContent = words.play;
+    });
+  }
+  function setLanguage(lang) {
+    const time = video.currentTime, playing = !video.paused && !video.ended;
+    const speed = video.playbackRate, previous = video.querySelector('track');
+    const captionMode = previous.track.mode;
+    const file = lang === 'en' ? 'File-Syncer' : 'File-Syncer.' + lang;
+    words = messages[lang];
+    language.value = lang;
+    language.setAttribute('aria-label', words.language);
+    document.documentElement.lang = lang;
+    document.title = words.title + ' · File Syncer';
+    document.querySelector('header small').textContent = words.duration;
+    document.querySelector('h1').textContent = words.title;
+    document.querySelector('#skip span').textContent = words.skip;
+    document.querySelector('section').setAttribute('aria-label', words.walkthrough);
+    document.querySelector('label span').textContent = words.pause;
+    document.querySelector('#replay span').textContent = words.replay;
+    document.querySelector('nav').setAttribute('aria-label', words.chapters);
+    document.querySelector('h2').textContent = words.chapters;
+    chapters.forEach((button, i) => button.querySelector('b').textContent = words.names[i]);
+    labelNext();
+    statusText.textContent = held ? words.stopped(stopAt - 1) : video.ended ? words.end : '';
+    video.setAttribute('aria-label', words.title);
+    video.querySelector('a').textContent = words.open;
+    video.querySelector('a').href = file + '.mp4';
+    video.poster = file + '-poster.png';
+    video.src = file + '.mp4';
+
+    // Local files cannot always load a separate caption file. The same VTT
+    // text is embedded here so a double-click works without a web server.
+    const track = document.createElement('track');
+    track.kind = 'captions';
+    track.srclang = lang;
+    track.label = language.selectedOptions[0].textContent;
+    const offline = document.getElementById('offline-captions' + (lang === 'en' ? '' : '-' + lang));
+    track.src = location.protocol === 'file:'
+      ? URL.createObjectURL(new Blob([offline.textContent], {type:'text/vtt'}))
+      : 'File-Syncer.' + lang + '.vtt';
+    previous.replaceWith(track);
+    if (previous.src.startsWith('blob:')) URL.revokeObjectURL(previous.src);
+    video.preload = 'metadata';
+    video.load();
+    track.track.mode = captionMode;
+    // Set the initial playback position before loading finishes. Calling play
+    // in the selection event also preserves the user's playback gesture.
+    if (time > 0) video.currentTime = time;
+    video.playbackRate = speed;
+    if (playing) play();
+  }
+
+  function chapterAt(t) {
+    return start.reduce((index, at, i) => t >= at ? i : index, 0);
+  }
+  function highlight(i) {
+    if (i === current) return;
+    chapters[current].removeAttribute('aria-current');
+    current = i;
+    chapters[i].setAttribute('aria-current', 'step');
+    labelNext();
+  }
+  function position(i) {
+    held = false;
+    statusText.textContent = '';
+    stopAt = Math.max(2, i + 1);
+    highlight(i);
+  }
+  function jump(i) {
+    position(i);
+    video.currentTime = start[i];
+    play();
+    if (video.getBoundingClientRect().bottom < 80) video.scrollIntoView({block: 'start'});
+  }
+  chapters.forEach((button, i) => button.addEventListener('click', () => jump(i)));
+  document.querySelector('#next').addEventListener('click', () => jump((current + 1) % start.length));
+  document.querySelector('#replay').addEventListener('click', () => jump(current));
+  document.querySelector('#skip').addEventListener('click', () => jump(5));
+
+  // Hold the last readable frame. Intro leads into Wi-Fi, and step 5 into recap.
+  function update() {
+    if (video.seeking || video.paused || !video.readyState) return;
+    const t = video.currentTime;
+    if (pause.checked && stopAt <= 6 && t >= start[stopAt] - 0.06) {
+      held = true;
+      video.pause();
+      highlight(stopAt - 1);
+      if (t >= start[stopAt]) video.currentTime = start[stopAt] - 0.06;
+      statusText.textContent = words.stopped(stopAt - 1);
+      return;
+    }
+    const i = chapterAt(t);
+    if (current !== i) position(i);
+  }
+  function watch() {
+    update();
+    if (!video.paused) timer = requestAnimationFrame(watch);
+  }
+  video.addEventListener('play', () => {
+    cancelAnimationFrame(timer);
+    if (held) {
+      position(stopAt);
+      video.currentTime = start[current];
+    }
+    watch();
+  });
+  video.addEventListener('pause', () => cancelAnimationFrame(timer));
+  video.addEventListener('timeupdate', update);
+  video.addEventListener('seeked', () => {
+    if (held && Math.abs(start[stopAt] - video.currentTime) < 0.1) return;
+    if (video.currentTime === video.duration) return;
+    position(chapterAt(video.currentTime));
+  });
+  video.addEventListener('ended', () => {
+    highlight(chapters.length - 1);
+    statusText.textContent = words.end;
+  });
+  language.addEventListener('change', () => setLanguage(language.value));
+  const requested = new URLSearchParams(location.search).get('lang');
+  setLanguage(requested === 'ru' ? 'ru' : requested === 'sr' || requested === 'sr-Latn' ? 'sr-Latn' : 'en');
+</script>
+</body>
+</html>

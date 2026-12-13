@@ -1,0 +1,4 @@
+interface:
+  display_name: "File Syncer Video"
+  short_description: "Update, localize and verify the File Syncer tutorial"
+  default_prompt: "Use $file-syncer-video to update the tutorial for the latest requested app changes and verify the localized playback files."
