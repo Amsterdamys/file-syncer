@@ -1702,6 +1702,7 @@ void main() {
             whole(s.addingText);
             whole(s.addingOpenFor(kJoinOpenFor));
             whole(s.addingWaiting);
+            whole(s.addingAlready);
             await reachable(s.cancel);
             for (final (state, words) in [
               (JoinHostState.added, s.addedName(long)),

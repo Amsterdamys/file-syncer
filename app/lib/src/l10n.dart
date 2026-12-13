@@ -430,6 +430,10 @@ abstract class Strings {
   String get addingText;
   String addingOpenFor(Duration left);
   String get addingWaiting;
+
+  /// Under the digits: what the button is called on a device that is
+  /// already set up, where "Add to my devices" is not shown.
+  String get addingAlready;
   String addedName(String name);
   String get addingTooMany;
   String get addingExpired;
@@ -1070,9 +1074,14 @@ class _En extends Strings {
   String get addingText =>
       'On the new device, choose "Add to my devices" and type:';
   @override
-  String addingOpenFor(Duration left) => 'Open for ${clock(left)}';
+  String addingOpenFor(Duration left) => 'These digits work for ${clock(left)}';
   @override
   String get addingWaiting => 'Waiting for the new device…';
+  @override
+  String get addingAlready =>
+      'Is File Syncer already set up there? Then choose "Join other '
+      'devices" in its settings (on a computer: "Other devices" › '
+      '"Join").';
   @override
   String addedName(String name) => 'Added: $name';
   @override
@@ -1087,7 +1096,7 @@ class _En extends Strings {
   @override
   String get joinText =>
       'Type the six digits that "Add a device" shows on one of your '
-      'devices.';
+      'devices. The digits work for five minutes.';
   @override
   String get joinLooking => 'Looking for your other device…';
   @override
@@ -1839,9 +1848,14 @@ class _Ru extends Strings {
       'На новом устройстве выберите «Добавить к моим устройствам» и '
       'введите:';
   @override
-  String addingOpenFor(Duration left) => 'Открыто ещё ${clock(left)}';
+  String addingOpenFor(Duration left) => 'Цифры действуют ещё ${clock(left)}';
   @override
   String get addingWaiting => 'Ждём новое устройство…';
+  @override
+  String get addingAlready =>
+      'File Syncer там уже настроен? Тогда выберите в его настройках '
+      '«Присоединиться к другим устройствам» (на компьютере: «Другие '
+      'устройства» › «Присоединиться»).';
   @override
   String addedName(String name) => 'Добавлено: $name';
   @override
@@ -1858,7 +1872,7 @@ class _Ru extends Strings {
   @override
   String get joinText =>
       'Введите шесть цифр, которые показывает «Добавить устройство» на '
-      'одном из ваших устройств.';
+      'одном из ваших устройств. Цифры действуют пять минут.';
   @override
   String get joinLooking => 'Ищем ваше другое устройство…';
   @override
@@ -2618,9 +2632,14 @@ class _Sr extends Strings {
   String get addingText =>
       'Na novom uređaju izaberite „Dodaj mojim uređajima“ i unesite:';
   @override
-  String addingOpenFor(Duration left) => 'Otvoreno još ${clock(left)}';
+  String addingOpenFor(Duration left) => 'Cifre važe još ${clock(left)}';
   @override
   String get addingWaiting => 'Čeka se novi uređaj…';
+  @override
+  String get addingAlready =>
+      'File Syncer je tamo već podešen? Onda u njegovim podešavanjima '
+      'izaberite „Pridruži se drugim uređajima“ (na računaru: „Drugi '
+      'uređaji“ › „Pridruži se“).';
   @override
   String addedName(String name) => 'Dodato: $name';
   @override
@@ -2636,7 +2655,7 @@ class _Sr extends Strings {
   @override
   String get joinText =>
       'Unesite šest cifara koje „Dodaj uređaj“ prikazuje na jednom od vaših '
-      'uređaja.';
+      'uređaja. Cifre važe pet minuta.';
   @override
   String get joinLooking => 'Traži se vaš drugi uređaj…';
   @override

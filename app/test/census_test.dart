@@ -66,13 +66,15 @@ void main() {
   });
 
   group('an announcement as a sighting', () {
-    Sighting? from(Map<String, String> attributes, {String name = '00000000000000a1'}) =>
-        sightingFrom(
-          name: name,
-          attributes: attributes,
-          hostAddresses: const ['fe80::1', '192.168.1.23'],
-          port: 8765,
-        );
+    Sighting? from(
+      Map<String, String> attributes, {
+      String name = '00000000000000a1',
+    }) => sightingFrom(
+      name: name,
+      attributes: attributes,
+      hostAddresses: const ['fe80::1', '192.168.1.23'],
+      port: 8765,
+    );
 
     test('a device of version 2 in a circle', () {
       final s = from({'name': 'Pixel%208', 'v': '2', 'circle': mine})!;
@@ -117,7 +119,10 @@ void main() {
         'v': '2',
         'circle': mine,
       }, base)!;
-      expect((s.id, s.name, s.tag, s.setUp), ('00000000000000a1', 'Pixel 8', mine, true));
+      expect(
+        (s.id, s.name, s.tag, s.setUp),
+        ('00000000000000a1', 'Pixel 8', mine, true),
+      );
       expect((s.host, s.announced), ('192.168.1.40', false));
       final bare = sightingFromAnswer({
         'who': {'id': '00000000000000a2', 'name': 'iPad'},

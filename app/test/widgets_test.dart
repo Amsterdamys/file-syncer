@@ -643,12 +643,13 @@ void main() {
         expect(find.byType(phone ? AuxPage : Panel), findsOneWidget);
         expect(find.text('Add a device'), findsOneWidget);
         expect(find.text(en.addingText), findsOneWidget);
+        expect(find.text(en.addingAlready), findsOneWidget);
         expect(
           tester.widget<CodeTicket>(find.byType(CodeTicket)).code,
           '418205',
         );
         expect(find.text('418 205'), findsOneWidget);
-        expect(find.text('Open for 5:00'), findsOneWidget);
+        expect(find.text('These digits work for 5:00'), findsOneWidget);
         expect(find.text('Waiting for the new device…'), findsOneWidget);
         expect(button('Cancel'), findsOneWidget);
         expect(button('Done'), findsNothing);
@@ -658,7 +659,7 @@ void main() {
           lessThanOrEqualTo(tester.getTopLeft(find.byType(CodeTicket)).dy),
         );
         expect(
-          tester.getTopLeft(find.text('Open for 5:00')).dy,
+          tester.getTopLeft(find.text('These digits work for 5:00')).dy,
           greaterThanOrEqualTo(
             tester.getBottomLeft(find.byType(CodeTicket)).dy,
           ),
@@ -666,10 +667,10 @@ void main() {
 
         app.opened!.update(left: const Duration(minutes: 4, seconds: 52));
         await tester.pump();
-        expect(find.text('Open for 4:52'), findsOneWidget);
+        expect(find.text('These digits work for 4:52'), findsOneWidget);
         app.opened!.update(left: const Duration(seconds: 9));
         await tester.pump();
-        expect(find.text('Open for 0:09'), findsOneWidget);
+        expect(find.text('These digits work for 0:09'), findsOneWidget);
 
         app.opened!.update(
           state: JoinHostState.added,

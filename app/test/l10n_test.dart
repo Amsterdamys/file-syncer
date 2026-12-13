@@ -827,11 +827,23 @@ void main() {
         'On the new device, choose "Add to my devices" and type:',
       );
       expect(
-        en.addingOpenFor(const Duration(minutes: 4, seconds: 52)),
-        'Open for 4:52',
+        en.addingAlready,
+        'Is File Syncer already set up there? Then choose "Join other '
+        'devices" in its settings (on a computer: "Other devices" › '
+        '"Join").',
       );
-      expect(en.addingOpenFor(const Duration(seconds: 9)), 'Open for 0:09');
-      expect(en.addingOpenFor(const Duration(minutes: 5)), 'Open for 5:00');
+      expect(
+        en.addingOpenFor(const Duration(minutes: 4, seconds: 52)),
+        'These digits work for 4:52',
+      );
+      expect(
+        en.addingOpenFor(const Duration(seconds: 9)),
+        'These digits work for 0:09',
+      );
+      expect(
+        en.addingOpenFor(const Duration(minutes: 5)),
+        'These digits work for 5:00',
+      );
       expect(en.addingWaiting, 'Waiting for the new device…');
       expect(en.addedName('Pixel 8'), 'Added: Pixel 8');
       expect(
@@ -845,7 +857,7 @@ void main() {
       expect(
         en.joinText,
         'Type the six digits that "Add a device" shows on one of your '
-        'devices.',
+        'devices. The digits work for five minutes.',
       );
       expect(en.joinLooking, 'Looking for your other device…');
       expect(
@@ -1077,6 +1089,7 @@ Map<String, String> phrases(Strings s) => {
   'addingText': s.addingText,
   'addingOpenFor': s.addingOpenFor(const Duration(minutes: 4, seconds: 52)),
   'addingWaiting': s.addingWaiting,
+  'addingAlready': s.addingAlready,
   'addedName': s.addedName('X'),
   'addingTooMany': s.addingTooMany,
   'addingExpired': s.addingExpired,

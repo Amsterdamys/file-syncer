@@ -12,6 +12,7 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
+
 import 'fit.dart' as fit;
 
 const _folder = '/var/mobile/Containers/Data/Application/NOW/Documents';

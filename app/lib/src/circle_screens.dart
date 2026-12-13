@@ -977,6 +977,7 @@ class _AddingBoxState extends State<_AddingBox> {
             _Spaced(CodeTicket(adding.digits)),
             _Spaced(_left(context, adding), top: 9),
             _auxText(context, s.addingWaiting),
+            _Spaced(note(s.addingAlready), bottom: 14),
           ],
           if (ending case (final outcome, final line)) ...[
             _Spaced(outcome, top: 9, bottom: line == null ? 14 : 8),
@@ -1013,6 +1014,7 @@ class _AddingBoxState extends State<_AddingBox> {
               spacing: 9,
               children: [_left(context, adding), _DeskText(s.addingWaiting)],
             ),
+            note(s.addingAlready),
           ],
           if (ending case (final outcome, final line)) ...[
             outcome,
