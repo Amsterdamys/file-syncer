@@ -8,11 +8,11 @@ Open the [interactive desktop design](index.html) on macOS or Windows. Start wit
 
 | Observed in the December 11 captures | Approved desktop design |
 | --- | --- |
-| The names of three recipients share a line inside an illustrated banner. The checkboxes are in a separate chooser. [Multi-device home](../screenshots/desktop/mac-12-window-several.png) · [Device chooser](../screenshots/desktop/mac-11-choose-several.png) | Put discovered devices directly under **Send to**. Make the whole row selectable. A checked box and the selected count show exactly where the next send will go. |
-| The device code, receive directory, startup, language and update settings occupy most of the main window. An offline wait at its foot covers the last setting. [Waiting on home](../screenshots/desktop/mac-21-waiting-status.png) · [Russian home](../screenshots/desktop/mac-28-window-russian.png) | Move setup and preferences into Settings. Give transfer activity its own space on home. Keep the folder visible at the decision where it matters, such as saving incoming files. |
-| Three device rows precede a separate list of the files currently transferring. On a partial result, some receivers have confirmed delivery while another reports an error. [Active batch](../screenshots/desktop/mac-16-sending-to-several.png) · [Partial result](../screenshots/desktop/mac-18-several-over.png) | Associate file progress with a specific receiver. Each recipient has its own status. Show confirmed counts when exact filenames for a failed peer are unavailable. |
+| The names of three recipients share a line inside an illustrated banner. The checkboxes are in a separate chooser. | Put discovered devices directly under **Send to**. Make the whole row selectable. A checked box and the selected count show exactly where the next send will go. |
+| The device code, receive directory, startup, language and update settings occupy most of the main window. An offline wait at its foot covers the last setting. | Move setup and preferences into Settings. Give transfer activity its own space on home. Keep the folder visible at the decision where it matters, such as saving incoming files. |
+| Three device rows precede a separate list of the files currently transferring. On a partial result, some receivers have confirmed delivery while another reports an error. | Associate file progress with a specific receiver. Each recipient has its own status. Show confirmed counts when exact filenames for a failed peer are unavailable. |
 
-The source folder contains 35 Mac captures, including the native incoming panels. Windows shares the Flutter desktop layout and has its own window behaviors. The approved Windows layouts use its implemented window behaviors. [Capture inventory and method](../screenshots/README.md) · [Windows shell](../../app/lib/src/window_shell.dart)
+The December 11 set held 35 Mac captures, including the native incoming panels. It is kept in the repository’s history; pictures of the app as built have taken its place. Windows shares the Flutter desktop layout and has its own window behaviors. The approved Windows layouts use its implemented window behaviors. [Pictures of the app as built](../screenshots/README.md) · [Windows shell](../../app/lib/src/window_shell.dart)
 
 ## Window layout
 
@@ -39,7 +39,7 @@ The native Mac and Windows apps currently start at 460 × 760 and request a mini
 | After saving | Respect the setting to notify or reveal the files in Finder. | Reveal in Explorer by default. Respect a saved choice to keep the result in the window. |
 | Closing and quitting | Closing hides the main window. The menu bar remains the way back. | Closing minimizes the window. Preserve an explicit Quit action. A second launch brings the existing window forward. |
 
-The title-bar chrome, folder dialogs, clipboard, system update actions, and sample transfers in the reviewer are simulations. The centered Mac receiver panel illustrates its layout. Native activation, file writes and clipboard access must be verified in the app. [Desktop decisions](../../docs/decisions.md) · [Mac receiving panels](../screenshots/desktop/mac-25-received-text.png) · [Known issues and test coverage](../../docs/open-items.md)
+The title-bar chrome, folder dialogs, clipboard, system update actions, and sample transfers in the reviewer are simulations. The centered Mac receiver panel illustrates its layout. Native activation, file writes and clipboard access must be verified in the app. [Desktop decisions](../../docs/decisions.md) · · [Known issues and test coverage](../../docs/open-items.md)
 
 ## Implementation and verification
 

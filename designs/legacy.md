@@ -22,8 +22,8 @@ checkout and extract it at the project root to preserve repository links.
 For offline review, extract it anywhere and open `designs/redesign/index.html`.
 The prototype simulates transfers and system dialogs. Native implementation
 and device checks are tracked in the repository’s [open items](../docs/open-items.md).
-[Pictures of the apps as they are](screenshots/) were taken on 11 December 2026,
-with sending to several devices: the phone in `screenshots/mobile/`, the Mac in
+[Pictures of the apps as they are](screenshots/) were taken on 13 December 2026
+from version 2.1.0: the phone in `screenshots/mobile/`, the Mac in
 `screenshots/desktop/`. The page there says what each shows and how it was
 taken.
 

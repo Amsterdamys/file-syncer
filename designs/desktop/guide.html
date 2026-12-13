@@ -14,19 +14,19 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>The names of three recipients share a line inside an illustrated banner. The checkboxes are in a separate chooser. <a href="../screenshots/desktop/mac-12-window-several.png">Multi-device home</a> · <a href="../screenshots/desktop/mac-11-choose-several.png">Device chooser</a></td>
+<td>The names of three recipients share a line inside an illustrated banner. The checkboxes are in a separate chooser.</td>
 <td>Put discovered devices directly under <strong>Send to</strong>. Make the whole row selectable. A checked box and the selected count show exactly where the next send will go.</td>
 </tr>
 <tr>
-<td>The device code, receive directory, startup, language and update settings occupy most of the main window. An offline wait at its foot covers the last setting. <a href="../screenshots/desktop/mac-21-waiting-status.png">Waiting on home</a> · <a href="../screenshots/desktop/mac-28-window-russian.png">Russian home</a></td>
+<td>The device code, receive directory, startup, language and update settings occupy most of the main window. An offline wait at its foot covers the last setting.</td>
 <td>Move setup and preferences into Settings. Give transfer activity its own space on home. Keep the folder visible at the decision where it matters, such as saving incoming files.</td>
 </tr>
 <tr>
-<td>Three device rows precede a separate list of the files currently transferring. On a partial result, some receivers have confirmed delivery while another reports an error. <a href="../screenshots/desktop/mac-16-sending-to-several.png">Active batch</a> · <a href="../screenshots/desktop/mac-18-several-over.png">Partial result</a></td>
+<td>Three device rows precede a separate list of the files currently transferring. On a partial result, some receivers have confirmed delivery while another reports an error.</td>
 <td>Associate file progress with a specific receiver. Each recipient has its own status. Show confirmed counts when exact filenames for a failed peer are unavailable.</td>
 </tr>
 </tbody></table></div>
-<p>The source folder contains 35 Mac captures, including the native incoming panels. Windows shares the Flutter desktop layout and has its own window behaviors. The approved Windows layouts use its implemented window behaviors. <a href="../screenshots/README.md">Capture inventory and method</a> · <a href="../../app/lib/src/window_shell.dart">Windows shell</a></p>
+<p>The December 11 set held 35 Mac captures, including the native incoming panels. It is kept in the repository’s history; pictures of the app as built have taken its place. Windows shares the Flutter desktop layout and has its own window behaviors. The approved Windows layouts use its implemented window behaviors. <a href="../screenshots/README.md">Pictures of the app as built</a> · <a href="../../app/lib/src/window_shell.dart">Windows shell</a></p>
 <h2>Window layout</h2>
 <ul>
 <li><strong>Compact, 420 × 540 in the reviewer.</strong> Place recipients and both sending actions first. Stack Activity underneath. Let lists and long content scroll. Pin the action footer in transfer details so <strong>Hide</strong>, <strong>Stop</strong>, and <strong>Close</strong> stay reachable.</li>
@@ -68,7 +68,7 @@
 <td>Closing minimizes the window. Preserve an explicit Quit action. A second launch brings the existing window forward.</td>
 </tr>
 </tbody></table></div>
-<p>The title-bar chrome, folder dialogs, clipboard, system update actions, and sample transfers in the reviewer are simulations. The centered Mac receiver panel illustrates its layout. Native activation, file writes and clipboard access must be verified in the app. <a href="../../docs/decisions.md">Desktop decisions</a> · <a href="../screenshots/desktop/mac-25-received-text.png">Mac receiving panels</a> · <a href="../../docs/open-items.md">Known issues and test coverage</a></p>
+<p>The title-bar chrome, folder dialogs, clipboard, system update actions, and sample transfers in the reviewer are simulations. The centered Mac receiver panel illustrates its layout. Native activation, file writes and clipboard access must be verified in the app. <a href="../../docs/decisions.md">Desktop decisions</a> · · <a href="../../docs/open-items.md">Known issues and test coverage</a></p>
 <h2>Implementation and verification</h2>
 <ul>
 <li>Split the shared desktop window into Send and Settings. Keep the discovery, transfer, receiving and update controllers alive across navigation. Preserve their foreground hooks. Save the chosen recipient IDs immediately after a checkbox changes. A review or running batch owns its snapshot. The home Activity example uses one most recent result and creates no persistent history. <a href="../../app/lib/src/window.dart">Desktop window</a> · <a href="../../app/lib/src/send_controller.dart">Sending</a> · <a href="../../app/lib/src/popups.dart">Popup host</a></li>

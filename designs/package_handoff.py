@@ -39,7 +39,7 @@ SOURCES = {
 SCREEN_NAMES = {
     "mobile": re.compile(r"screens/(?:android|iphone|ipad)-[a-z0-9-]+\.png"),
     "desktop": re.compile(r"screens/(?:mac|windows)-[a-z0-9-]+\.png"),
-    "screenshots": re.compile(r"(?:mobile/phone|desktop/mac)-[0-9]{2}-[a-z0-9-]+\.png"),
+    "screenshots": re.compile(r"(?:mobile/android|desktop/mac)-[a-z0-9-]+\.png"),
 }
 
 

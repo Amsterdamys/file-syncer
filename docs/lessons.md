@@ -1734,7 +1734,8 @@ with a temporary home (above), the light-mode arguments, the window brought
 forward, then `screencapture -l <window id>`; or, for anything that needs
 a click, a throwaway build that presses and draws itself (below). Never
 the owner's own names, folder, key or digits. What `designs/screenshots/` needed
-on 2026-12-11 (its page lists every picture and how it was taken):
+on 2026-12-11, for the pictures of 1.5.9 that are now in the history
+(what 2.1.0's needed two days later is at the end of this recipe):
 
 - **What needs a click in the Mac window: press and draw it from
   inside.** A throwaway `main` (outside the repository) starts the app
@@ -1822,6 +1823,46 @@ on 2026-12-11 (its page lists every picture and how it was taken):
 - **`pgrep -fl dns-sd` prints the announcements' values,** the owner's
   own device among them. List only the ids you started, or cut the
   values off before printing.
+
+What the pictures of 2.1.0 needed on 2026-12-13, when most of them
+were painted ("Look at a screen without a device") because the disk had
+no room for a throwaway Mac build and no devices were played:
+
+- **Paint with the system's fonts, and the pictures look like the
+  app.** Load them by the names Flutter asks for: `Roboto` (Flutter's
+  own copies) for the phone, `.AppleSystemUIFont` from
+  `/System/Library/Fonts/SFNS.ttf` for the Mac, with
+  `debugDefaultTargetPlatformOverride = TargetPlatform.macOS` for the
+  length of the test. The phone at the emulator's size: 1080 x 2400 at
+  2.625, with 132 and 65 pixels of padding at the top and the foot.
+- **A test has no emoji font and falls back on none.** The fruit of
+  Check connection is drawn only when the theme's text names a
+  fallback: load `NotoColorEmoji.ttf` (pulled from the emulator's
+  `/system/fonts`) or the Mac's `Apple Color Emoji.ttc` under a name,
+  and build the app with `textTheme.apply(fontFamilyFallback: [...])`,
+  in a copy of `LocalizedApp`'s few lines.
+- **A text whose style names no font is painted as blocks,** whatever
+  is loaded: the test's own font cannot be replaced. One text is so,
+  **Cancel** at the top of Send text. Before the picture, give such a
+  `RenderParagraph` a span with the font's name (walk the render tree,
+  set its `text`).
+- **The status bar of a painted phone picture:** cut the top 140 and
+  the last 70 pixels out of a capture, make the page's colour in them
+  transparent (`magick … -fuzz 1.5% -transparent <colour>`), and lay
+  them on each painted picture; one pair for light, one for dark.
+- **Check connection is never captured on the build Mac's network.**
+  The emulator's app reaches the Mac's port 8765 through the host's
+  address, so the owner's Mac would be listed by name. Paint it, with
+  a `ConnectionCheck` that hears what the test says.
+- **`xcrun pngcrush -reduce` writes files that do not open** (seen
+  with these pictures: "bad adaptive filter value"). Use `-rem alla`
+  alone, and decode every result (`magick <file> null:`).
+- **Find the emulator by its name before every use,** and again after
+  a pause: on this day `emulator-5584` was another session's AVD, and
+  taps meant for File Syncer landed in its app.
+- **`designs/package_handoff.py` takes the pictures from the `<img>`
+  tags of the pictures' page,** by the pattern of their names: keep
+  both in step when the names change.
 
 ### A widget test that reads an asset twice gets the first test's copy
 

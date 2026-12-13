@@ -4,6 +4,35 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The pictures of 2.1.0 are mostly painted (2026-12-13)
+
+`designs/screenshots/` holds 52 pictures of the phone and 43 of the Mac
+since 2026-12-13; its page says of each how it was made. Left behind:
+
+- **No transfer and no list of found devices is a real capture.** 19
+  phone pictures are captures from the emulator (first start, the
+  digits, the film, the empty main screen, the settings); everything
+  with other devices in it, all of sending and receiving, Check
+  connection and every Mac picture is painted from a widget test with
+  fakes. The disk of the build Mac was nearly full that day, and no
+  devices were played with the new key.
+- **The Mac pictures have no title bar,** and the Mac's two native
+  panels (the question, a text), its film page and **Start over** are
+  not pictured. They need a throwaway copy of the Mac app
+  (`docs/lessons.md`, "Take pictures for `designs/`").
+- **Not pictured on the phone:** the notifications, the pull down's
+  turning sign, the page after a device was added, **Start over**.
+- **`designs/file-syncer-design-handoff.zip` still holds the pictures
+  of 1.5.9** and their old page. It was not packed again:
+  `python3 designs/package_handoff.py --check` already failed before
+  the pictures changed ("Archived bytes differ from README.md"). The
+  script now takes the new names; pack it again when the handoff is
+  next published. Its check of the links stops before that at
+  `designs/FEATURES.md`, which points at `app/lib/src/text.dart`, a
+  file that is not there (seen 2026-12-13, not looked into).
+- **The design guides no longer link the captures of 1.5.9** that they
+  compare the design with: those are in the history only.
+
 ## Check connection: published in 2.1.0 on 2026-12-13
 
 It went to the owner's Mac, Xiaomi, HONOR and laptop as the test
@@ -227,9 +256,10 @@ and encryption as **2.0**, one release, so one pass on the combined build
 emulator `fs_redesign`, the iOS simulator, a throwaway copy of the Mac app
 (the owner asked first: a copy silences the installed app) and the Windows
 laptop (with the owner's go). Until then everything below was seen only in
-widget tests. The pictures to take in that pass:
-[`designs/screenshots/README.md`](../designs/screenshots/README.md),
-"Pictures to take". The tests on that branch were 22, 129 and 1752
+widget tests. The pictures were taken on 2026-12-13, most of them
+painted and not captured:
+[`designs/screenshots/README.md`](../designs/screenshots/README.md).
+The tests on that branch were 22, 129 and 1752
 (2026-12-12).
 
 **Not seen, on the Android emulator or any phone**
@@ -617,7 +647,7 @@ app without the real phone"):
   and saved this one as `name (2)`.
 
 **Seen again in the emulator on 2026-12-11,** while taking the pictures
-in `designs/screenshots/` (the same test version, installed new; three
+in `designs/screenshots/` then (now in the history; the same test version, installed new; three
 played devices, one made slow and one that answers only after 30
 seconds, as if asked first): in one send to all three, the first had the
 files, the second's row showed the bar, and the third "Waits its turn".
@@ -631,7 +661,7 @@ there." with **Cancel**) and got the file when it was started. A text
 to the three: "Text sent to iPad, MacBook Pro and Windows laptop."
 
 **Seen in the Mac window on 2026-12-11,** while taking the pictures in
-`designs/screenshots/desktop/` (a throwaway copy of the same test
+`designs/screenshots/desktop/` then (now in the history; a throwaway copy of the same test
 version, pressed from inside it by a script, not by a real click; the
 Mac's own file chooser was replaced by three sample files; the same
 three played devices): the list while searching, with nothing found,
@@ -1275,9 +1305,9 @@ Known and left:
   Announcing the kind is a small addition for the day the wire changes
   anyway, such as with the Windows app.
 - **The README's two pictures are the design's,** not captures of the
-  built apps; they differ in the small sign before "Send to". Captures of
-  the built apps are in `designs/screenshots/` since 2026-12-11 (`mobile/`
-  and `desktop/`).
+  built apps; they differ in the small sign before "Send to". Pictures of
+  the built apps are in `designs/screenshots/` (`mobile/` and `desktop/`;
+  since 2026-12-13 those of 2.1.0).
 - **The card names the chosen devices in the list's order at the last
   Done,** and the list puts a device that is not found last. Ticked
   while one was off, the card goes on saying "iPad, Windows laptop,
