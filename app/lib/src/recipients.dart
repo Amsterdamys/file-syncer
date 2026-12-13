@@ -32,8 +32,8 @@ int _selectable(List<DeviceChoice> rows) =>
 const double _narrow = 345;
 
 /// The devices to send to, as home shows them: a heading, a count, one
-/// row for each device with a box to tick, and what to do when there is
-/// none or one was not found. Ticks apply at once ([SendController.toggle]).
+/// row for each device with a box to tick, another search under them,
+/// and what to do when there is none or one was not found. Ticks apply at once ([SendController.toggle]).
 ///
 /// On a phone it is a card whose rows scroll when the height it is given
 /// is bounded; on a computer ([desktop]) it is a box under a heading with
@@ -153,7 +153,6 @@ class RecipientList extends StatelessWidget {
               ),
             ),
           );
-    final missing = rows.any((row) => row.missing);
     final waits = rows.any((row) => row.chosen && row.missing);
     final under = <Widget>[
       if (searching)
@@ -177,20 +176,23 @@ class RecipientList extends StatelessWidget {
         ),
       if (rows.isEmpty && !searching)
         Padding(padding: const EdgeInsets.only(top: 14), child: _empty(p)),
-      if (missing)
+      // Another search is always at hand under the devices; with none,
+      // the empty card has its own.
+      if (rows.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Row(
+          // The link at the end of the line, after what is waited for
+          // when something is; under it where the two do not fit.
+          child: Wrap(
+            alignment: waits ? WrapAlignment.spaceBetween : WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
-              Expanded(
-                child: waits
-                    ? Text(
-                        s.waitsForSelected,
-                        style: TextStyle(fontSize: 13, color: p.muted),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              const SizedBox(width: 8),
+              if (waits)
+                Text(
+                  s.waitsForSelected,
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
               AppButton(
                 label: s.searchAgain,
                 kind: AppButtonKind.link,

@@ -10,6 +10,7 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
 
 import 'fakes.dart';
+import 'fit.dart' as fit;
 
 DeviceChoice row(
   String id,
@@ -27,6 +28,8 @@ DeviceChoice row(
 );
 
 void main() {
+  setUpAll(fit.loadWordFont);
+
   late FakeApp app;
   late FakeSend send;
 
@@ -410,9 +413,80 @@ void main() {
       expect(send.calls, ['search']);
     });
 
+    testWidgets('with every device found, Search again still stands under '
+        'the list, alone on its line, and searches', (tester) async {
+      send.rows = [row('p1', 'Pixel 8', chosen: true), row('m', 'MacBook')];
+      await pump(tester, list());
+      expect(find.text(en.waitsForSelected), findsNothing);
+      expect(button(tester, 'Search again').kind, AppButtonKind.link);
+      final card = tester.getRect(
+        find.byKey(const ValueKey('recipients-card')),
+      );
+      final link = tester.getRect(
+        find.widgetWithText(AppButton, 'Search again'),
+      );
+      expect(link.top, greaterThanOrEqualTo(card.bottom));
+      expect(link.right, card.right);
+      await tester.tap(find.text('Search again'));
+      await tester.pump();
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('while a search runs, Search again is there and off', (
+      tester,
+    ) async {
+      send.rows = [row('p1', 'Pixel 8', chosen: true)];
+      send.set(searching: true);
+      await pump(tester, list());
+      expect(button(tester, 'Search again').onPressed, isNull);
+      send.set(searching: false);
+      await tester.pump();
+      expect(button(tester, 'Search again').onPressed, isNotNull);
+    });
+
+    testWidgets('with no device there is one Search again, the empty '
+        'card\'s own; and none while the first search runs', (tester) async {
+      await pump(tester, list());
+      expect(find.text('Search again'), findsOneWidget);
+      expect(button(tester, 'Search again').kind, AppButtonKind.primary);
+      send.set(searching: true);
+      await tester.pump();
+      expect(find.text('Search again'), findsNothing);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('in ${lang.code} at text ×2 on a 320 wide phone, Search '
+          'again and the waiting beside it keep their words whole and the '
+          'link takes its tap', (tester) async {
+        final s = stringsOf(lang);
+        const size = Size(320, 568);
+        for (final waits in [false, true]) {
+          send.rows = [
+            row('p1', 'Pixel 8', found: !waits, chosen: true),
+            row('m', 'MacBook Pro'),
+          ];
+          send.set();
+          await pump(tester, list(strings: s), size: size, textScale: 2);
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(s.waitsForSelected),
+            waits ? findsOneWidget : findsNothing,
+          );
+          fit.wordsWhole(tester, '${lang.code} ×2, waits: $waits');
+          await fit.reachable(
+            tester,
+            find.widgetWithText(AppButton, s.searchAgain),
+            size,
+            'Search again',
+          );
+        }
+      });
+    }
+
     testWidgets('before a search with this key has ended, a ticked row '
-        'that is not found yet says nothing of it, and there is no "Search '
-        'again"', (tester) async {
+        'that is not found yet says nothing of it, and "Search again" is '
+        'off', (tester) async {
       send.rows = [
         row('p1', 'Pixel 8', found: false, chosen: true, searched: false),
       ];
@@ -420,7 +494,7 @@ void main() {
       await pump(tester, list());
       expect(find.text(en.notFoundInLastSearch), findsNothing);
       expect(find.text(en.waitsForSelected), findsNothing);
-      expect(find.text('Search again'), findsNothing);
+      expect(button(tester, 'Search again').onPressed, isNull);
     });
 
     testWidgets('an unticked row that was not found has the search but not '

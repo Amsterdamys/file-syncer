@@ -906,6 +906,92 @@ void main() {
     expect(find.byType(ComposePage), findsNothing);
   });
 
+  group('pulling down searches again', () {
+    Future<void> pull(WidgetTester tester, Finder from) async {
+      await tester.drag(from, const Offset(0, 300));
+      // The indicator comes down, then lets go and turns.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('on a page that fits its screen: the search starts on '
+        'release, and the sign stays until it has ended', (tester) async {
+      await pump(tester);
+      expect(find.byType(RefreshIndicator), findsOneWidget);
+      send.calls.clear();
+      send.searchHold = Completer<void>();
+      await pull(tester, find.text('Send to'));
+      expect(send.calls, ['search']);
+      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      send.searchHold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(send.calls, ['search']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('from the list of devices too, and from the foot', (
+      tester,
+    ) async {
+      send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
+      await pump(tester);
+      send.calls.clear();
+      await pull(tester, find.text('MacBook Pro'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+      await pull(tester, find.text('Ready to send and receive.'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search', 'search']);
+    });
+
+    testWidgets('on a page that scrolls as a whole (a small phone with '
+        'large text), from its top', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
+      await pump(tester, size: const Size(320, 568));
+      // The page itself scrolls here, and is longer than the screen.
+      expect(
+        tester.getSize(find.byType(SingleChildScrollView).first).height,
+        lessThan(
+          tester
+              .getSize(
+                find
+                    .descendant(
+                      of: find.byType(SingleChildScrollView).first,
+                      matching: find.byType(Column),
+                    )
+                    .first,
+              )
+              .height,
+        ),
+      );
+      send.calls.clear();
+      await pull(tester, find.text('Send to'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with no device found, on the empty card', (tester) async {
+      await pump(tester);
+      send.calls.clear();
+      await pull(tester, find.text('No devices found'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('a small pull that is let go searches nothing', (tester) async {
+      await pump(tester);
+      send.calls.clear();
+      await tester.drag(find.text('Send to'), const Offset(0, 30));
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+    });
+  });
+
   testWidgets('the gear opens the settings, and Back returns', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Settings'));

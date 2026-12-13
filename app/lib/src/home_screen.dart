@@ -230,10 +230,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final narrow = size.width < 345;
     final rows = send.recipients;
     // With no rows the card is the empty one, as tall as a few rows; a
-    // search or a missing device adds a line under the card.
-    final extra =
-        (rows.isEmpty ? 260 * scale : 0) +
-        (send.searching || rows.any((row) => row.missing) ? 34 : 0);
+    // search adds a line under the card, and so does the link to search
+    // again, which stands under any rows.
+    final extra = (rows.isEmpty ? 260 * scale : 34) + (send.searching ? 34 : 0);
     // Where a word of the two actions would not fit beside the other, they
     // stand one under the other.
     final stacked = SendActions.phoneStacks(context, s, size.width - 2 * pad);
@@ -278,19 +277,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           );
     final status = StatusArea(app: widget.app, send: send);
+    final p = Palette.of(context);
+    // Pulled down, the page searches again, and says so until the search
+    // has ended. The pull may start anywhere: on the page itself, or on
+    // what scrolls inside it (the devices, the status) once that is at
+    // its top.
+    Widget pulls(Widget page) => RefreshIndicator(
+      color: p.accent,
+      backgroundColor: p.surface,
+      notificationPredicate: (notification) =>
+          notification.metrics.axis == Axis.vertical,
+      onRefresh: send.search,
+      child: page,
+    );
     if (whole) {
-      return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(pad, 22, pad, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            top,
-            const SizedBox(height: 18),
-            Padding(padding: const EdgeInsets.only(top: 12), child: status),
-          ],
+      return pulls(
+        SingleChildScrollView(
+          // A page shorter than the screen can be pulled too.
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(pad, 22, pad, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              const SizedBox(height: 18),
+              Padding(padding: const EdgeInsets.only(top: 12), child: status),
+            ],
+          ),
         ),
       );
     }
+    // The page fills the screen and does not scroll: it stands in a
+    // scroll view of exactly its height, for the pull alone.
+    return pulls(
+      SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: SizedBox(
+          height: height,
+          child: _fitted(pad, height, needed, top, status),
+        ),
+      ),
+    );
+  }
+
+  /// The body of a screen that has room for it: the devices and the
+  /// actions at the top, the status at the foot.
+  Widget _fitted(
+    double pad,
+    double height,
+    double needed,
+    Widget top,
+    Widget status,
+  ) {
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
       child: Column(

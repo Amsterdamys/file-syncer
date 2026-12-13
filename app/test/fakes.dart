@@ -830,9 +830,13 @@ class FakeSend extends SendController {
     notifyListeners();
   }
 
+  /// A search does not end before this does, when a test sets it.
+  Completer<void>? searchHold;
+
   @override
   Future<void> search() async {
     calls.add('search');
+    await searchHold?.future;
     if (searchFinds != null) set(devices: searchFinds);
   }
 
