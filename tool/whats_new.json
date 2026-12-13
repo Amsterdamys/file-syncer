@@ -50,18 +50,21 @@
   "2.1.0": {
     "en": [
       "A one-minute video inside the app shows how to connect your devices and send a file",
+      "Check connection finds out why two devices do not see each other",
       "Pull down on the phone to search for your devices again",
       "A device you have just added appears in the list by itself",
       "A finished receiving leaves the main screen after a few seconds"
     ],
     "ru": [
       "Минутное видео внутри приложения показывает, как связать устройства и отправить файл",
+      "Проверка связи выясняет, почему два устройства не видят друг друга",
       "Потяните экран телефона вниз, чтобы снова искать устройства",
       "Только что добавленное устройство само появляется в списке",
       "Завершённое получение уходит с главного экрана через несколько секунд"
     ],
     "sr": [
       "Jednominutni video u aplikaciji pokazuje kako da povežete uređaje i pošaljete fajl",
+      "Provera veze otkriva zašto se dva uređaja međusobno ne vide",
       "Povucite ekran telefona nadole da ponovo potražite uređaje",
       "Uređaj koji ste upravo dodali sam se pojavljuje na listi",
       "Završeno primanje nestaje sa glavnog ekrana posle nekoliko sekundi"
