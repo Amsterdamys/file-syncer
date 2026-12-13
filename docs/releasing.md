@@ -4,7 +4,9 @@ How the ready-made apps get to people, and what must never change once
 people have them. First done on 2026-12-02 (1.0.0), again on 2026-12-04
 (1.1.0), twice on 2026-12-07 (1.2.0, then 1.3.0, the first whose
 apps update themselves), on 2026-12-09 (1.4.0) and on 2026-12-10
-(1.5.0, the first with lines of what is new).
+(1.5.0, the first with lines of what is new) and on 2026-12-13
+(2.0.0: encryption, sending to several, the new design; every device
+must be updated and added again).
 
 ## What is published
 
@@ -230,7 +232,9 @@ release's 6. It was built twice under that number, the second time with
 more code; that is allowed too. For 1.6.0 the test version is 1.5.9,
 build 6 (the same number as the published 1.5.0), on the two phones,
 the Mac and the laptop since 2026-12-10; the release must be 1.6.0+7 or
-higher.
+higher. No 1.6.0 came: it all went out as 2.0.0, build 8, after the
+test version 1.9.9, build 7 (2026-12-12, on the Mac, the HONOR and the
+laptop).
 
 Nothing is changed in the code or the pubspec for it; the version is
 given to the build:

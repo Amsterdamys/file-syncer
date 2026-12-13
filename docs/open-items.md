@@ -4,6 +4,30 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## 2.0.0: published 2026-12-13 after the owner's test of 1.9.9
+
+The test version 1.9.9 (build 7, the code of 2.0.0) was put on the
+owner's Mac, HONOR and laptop on 2026-12-12 and 2026-12-13: the phone
+with `adb install -r`, the Mac by copying the app, the laptop with its
+test installer. The builder saw each say 1.9.9 and the laptop show the
+first start's card. The owner then set them up and used them, and said
+on 2026-12-13: "Everything works as expected." Which steps they went
+through (a wrong try, Start over, a large file both ways) was not
+reported, and the builder watched none of them.
+
+Not seen before publishing 2.0.0 (build 8):
+
+- The published APK was not installed in the emulator, and the
+  published Windows installer was not run before the release: both are
+  the same code and scripts as the 1.9.9 files that were installed. The
+  certificate of the APK is the one of 1.5.0's, its number is 8.
+- The Xiaomi had no test version (not reachable over adb that day), and
+  the iPad none either.
+- A device of 1.5.0 taking the update to 2.0.0 by itself, with the line
+  that says every device must be updated and added again.
+- What `docs/open-items.md` lists below as unseen on Windows (the closes,
+  the settings save under Defender, the fit at 150 %).
+
 ## 2.0 on the emulator and the simulator: the native passes of 2026-12-12
 
 Version 2.0 is three things released together: sending to several
