@@ -33,3 +33,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/tutorial/manifest.json
+    - assets/tutorial/en/
+    - assets/tutorial/ru/
+    - assets/tutorial/sr-Latn/
