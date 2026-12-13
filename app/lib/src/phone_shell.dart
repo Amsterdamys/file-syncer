@@ -316,6 +316,25 @@ class PhoneShell implements Shell {
       phoneChannel.invokeMethod<void>('copy', {'text': text});
 
   @override
+  bool get folderApart => true;
+
+  /// The system's folder chooser. A folder the phone cannot read by a
+  /// path (one in a cloud) gives no files.
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
+    final picked = await phoneChannel.invokeMapMethod<String, Object?>(
+      'pickFolder',
+      {'docId': null},
+    );
+    if (picked == null) return null;
+    final path = pickedFolder(
+      authority: picked['authority'] as String? ?? '',
+      docId: picked['docId'] as String? ?? '',
+    );
+    return path == null ? const [] : filesUnder(Directory(path));
+  }
+
+  @override
   Future<List<PickedFile>> chooseFiles(Strings s) async {
     final picked =
         await phoneChannel.invokeListMethod<Map<Object?, Object?>>(

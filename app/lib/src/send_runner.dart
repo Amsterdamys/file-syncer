@@ -178,6 +178,7 @@ class SendRunner {
     String id, {
     int? index,
     int sharing,
+    String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   })
@@ -207,6 +208,8 @@ class SendRunner {
   /// before anyone could look). [onFile] hears of each file by its place
   /// in [files]: that it started, how many of its bytes are through, and
   /// how it ended; one that was stopped with the send is `waiting` again.
+  /// [folderOf] says the folder a file lies in when it was picked with a
+  /// folder (`Trip/day 1`): the receiver saves it there.
   ///
   /// [cancel] stops the send wherever it stands: while it looks for the
   /// device, while the other device asks its user (the request is then
@@ -221,6 +224,7 @@ class SendRunner {
     Future<void> Function(Uri address)? onReached,
     void Function(SendProgress progress)? onProgress,
     void Function(int index, FileStage stage, int sent)? onFile,
+    String? Function(File file)? folderOf,
     CancelSignal? cancel,
   }) async {
     final total = files.length;
@@ -465,6 +469,7 @@ class SendRunner {
             id,
             index: shows ? i : null,
             sharing: atOnce,
+            folder: shows ? folderOf?.call(files[i]) : null,
             onProgress: shows
                 ? (ofThisFile) {
                     if (!going.containsKey(i)) return;

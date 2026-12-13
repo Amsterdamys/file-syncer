@@ -167,6 +167,51 @@ void main() {
     },
   );
 
+  test('a folder is sent file by file and arrives as it was: the same '
+      'folders, the same files in them', () async {
+    final trip = Directory('${src.path}/Trip')..createSync();
+    File('${trip.path}/a.txt').writeAsBytesSync([1]);
+    Directory('${trip.path}/day 1').createSync();
+    File('${trip.path}/day 1/b.txt').writeAsBytesSync([2, 2]);
+    // Hidden things stay behind.
+    File('${trip.path}/.DS_Store').writeAsBytesSync([9]);
+    Directory('${trip.path}/.git').createSync();
+    File('${trip.path}/.git/config').writeAsBytesSync([9]);
+    final alone = File('${src.path}/alone.txt')..writeAsBytesSync([3]);
+    final picked = [...filesUnder(trip), PickedFile(alone)];
+    expect(
+      [for (final one in picked) (fileName(one.file), one.folder)],
+      [('a.txt', 'Trip'), ('b.txt', 'Trip/day 1'), ('alone.txt', null)],
+    );
+    final client = clientOf('t0k');
+    addTearDown(client.close);
+    final runner = SendRunner(
+      me: () => me,
+      find: (_) async => null,
+      offer: client.offer,
+      check: client.check,
+      done: client.done,
+      upload: client.upload,
+    );
+    final folders = {for (final one in picked) one.file.path: one.folder};
+    final result = await runner.run(
+      [for (final one in picked) one.file],
+      kind: OfferKind.files,
+      target: SavedDevice(id: 'mac1', name: 'Mac', address: base()),
+      folderOf: (file) => folders[file.path],
+    );
+    expect((result.end, result.sent, result.failed), (SendEnd.done, 3, 0));
+    final arrived =
+        dest
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((f) => f.path.substring(dest.path.length + 1))
+            .toList()
+          ..sort();
+    expect(arrived, ['Trip/a.txt', 'Trip/day 1/b.txt', 'alone.txt']);
+    expect(File('${dest.path}/Trip/day 1/b.txt').readAsBytesSync(), [2, 2]);
+  });
+
   test('a file that grew after it was offered is refused as one failed '
       'file, though its body takes longer to come than an answer may '
       'take, and the next file of the send arrives', () async {

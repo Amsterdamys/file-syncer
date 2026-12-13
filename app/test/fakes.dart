@@ -74,6 +74,18 @@ class FakeShell implements Shell {
   List<PickedFile> nextFiles = const [];
 
   @override
+  bool folderApart = false;
+
+  /// What [chooseFolderToSend] answers.
+  List<PickedFile>? folderPicked;
+
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
+    calls.add('chooseFolderToSend');
+    return folderPicked;
+  }
+
+  @override
   Future<List<PickedFile>> chooseFiles(Strings s) async {
     calls.add('chooseFiles');
     return nextFiles;
@@ -694,8 +706,16 @@ class FakeSend extends SendController {
           offer: _noOffer,
           check: (_, _) async => null,
           done: (_, _) async {},
-          upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
-              UploadOutcome.failed,
+          upload: (
+            _,
+            _,
+            _, {
+            index,
+            sharing = 1,
+            folder,
+            onProgress,
+            cancel,
+          }) async => UploadOutcome.failed,
         ),
         tempDir: Directory.systemTemp,
       );
@@ -766,6 +786,9 @@ class FakeSend extends SendController {
     calls.add('prepare ${picked.length}');
     prepared = picked;
   }
+
+  @override
+  void nothingInFolder() => calls.add('nothingInFolder');
 
   @override
   void leaveOut(int index) => calls.add('leaveOut $index');

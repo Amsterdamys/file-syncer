@@ -400,7 +400,7 @@ void main() {
     expect(calls.single.method, 'chooseFiles');
     expect(calls.single.arguments, {
       'prompt': 'Send',
-      'message': 'Choose the files to send',
+      'message': 'Choose the files or folders to send',
     });
     expect(picked.map((f) => (f.file.path, f.temporary)), [
       ('/Users/me/a.pdf', false),

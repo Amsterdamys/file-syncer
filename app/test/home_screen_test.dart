@@ -648,6 +648,50 @@ void main() {
     expect(send.calls.where((call) => call.startsWith('sendFiles')), isEmpty);
   });
 
+  testWidgets('where files and a folder are chosen apart, Send file asks '
+      'which: a folder lists its files with where they lie', (tester) async {
+    app.fakeShell
+      ..folderApart = true
+      ..folderPicked = [
+        PickedFile(File('/sdcard/Trip/a.jpg'), folder: 'Trip'),
+        PickedFile(File('/sdcard/Trip/day 1/b.jpg'), folder: 'Trip/day 1'),
+      ];
+    await pump(tester);
+    await tester.tap(find.text('Send file'));
+    await tester.pumpAndSettle();
+    expect(find.text('What do you want to send?'), findsOneWidget);
+    expect(app.fakeShell.calls, isNot(contains('chooseFiles')));
+    await tester.tap(find.text('A folder'));
+    await tester.pumpAndSettle();
+    expect(find.text('What do you want to send?'), findsNothing);
+    expect(app.fakeShell.calls, contains('chooseFolderToSend'));
+    expect(send.calls, contains('prepare 2'));
+    expect(send.prepared.map((f) => f.folder), ['Trip', 'Trip/day 1']);
+  });
+
+  testWidgets('the question answered with Files opens the file chooser; '
+      'a folder with nothing to send is said, and nothing is listed', (
+    tester,
+  ) async {
+    app.fakeShell
+      ..folderApart = true
+      ..nextFiles = [PickedFile(File('/sdcard/Download/a.pdf'))]
+      ..folderPicked = [];
+    await pump(tester);
+    await tester.tap(find.text('Send file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Files'));
+    await tester.pumpAndSettle();
+    expect(app.fakeShell.calls, contains('chooseFiles'));
+    expect(send.calls, contains('prepare 1'));
+    send.calls.clear();
+    await tester.tap(find.text('Send file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A folder'));
+    await tester.pumpAndSettle();
+    expect(send.calls, ['nothingInFolder']);
+  });
+
   testWidgets('nothing picked: no list', (tester) async {
     app.fakeShell.nextFiles = [];
     await pump(tester);

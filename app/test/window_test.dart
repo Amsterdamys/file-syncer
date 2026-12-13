@@ -1239,6 +1239,31 @@ void main() {
       ]);
     });
 
+    testWidgets('on Windows, Send file first asks: files or a folder; the '
+        'folder is listed with where its files lie, Cancel lists nothing', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      app.fakeShell
+        ..folderApart = true
+        ..folderPicked = [PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip')];
+      await pump(tester);
+      await tester.tap(find.text('Send file'));
+      await tester.pumpAndSettle();
+      expect(find.text('What do you want to send?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.calls, isEmpty);
+      expect(send.calls, isEmpty);
+      await tester.tap(find.text('Send file'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A folder'));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.calls, ['chooseFolderToSend']);
+      expect(send.calls, ['prepare 1']);
+      expect(send.prepared.single.folder, 'Trip');
+    });
+
     testWidgets('the popup of a send comes up in the window', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);

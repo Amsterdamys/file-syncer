@@ -19,6 +19,7 @@ import 'recipients.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
 import 'updater.dart';
+import 'widgets.dart';
 import 'tutorial_page.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
@@ -96,8 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// The chosen files are listed in a popup; nothing is sent before the
   /// user says so there.
   Future<void> _sendFiles() async {
-    final picked = await widget.app.shell.chooseFiles(widget.app.strings);
-    if (picked.isNotEmpty) await widget.send.prepare(picked);
+    await chooseWhatToSend(context, widget.app, widget.send);
   }
 
   Future<void> _sendText() async {

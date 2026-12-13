@@ -129,6 +129,7 @@ class FakePeer {
     String id, {
     int? index,
     int sharing = 1,
+    String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {

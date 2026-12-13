@@ -473,12 +473,15 @@ class PeerClient {
   /// [index] is the file's place in the list of its request, which the
   /// receiver is told. [sharing] is how many files of the request go at
   /// the same time, this one among them: the answer may then take longer.
+  /// [folder] is the folder the file lies in when it was picked with a
+  /// folder, from that folder's own name down (`Trip/day 1`).
   Future<UploadOutcome> upload(
     Uri base,
     File file,
     String offerId, {
     int? index,
     int sharing = 1,
+    String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {
@@ -493,6 +496,7 @@ class PeerClient {
         length,
         index,
         sharing,
+        folder,
         onProgress,
         cancel,
       );
@@ -516,6 +520,7 @@ class PeerClient {
     int length,
     int? index,
     int sharing,
+    String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   ) async {
@@ -560,6 +565,9 @@ class PeerClient {
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
       if (index != null) request.headers.set(kFileHeader, '$index');
+      if (folder != null && folder.isNotEmpty) {
+        request.headers.set(kFolderHeader, Uri.encodeComponent(folder));
+      }
       request.contentLength = length;
       var sent = 0;
       await for (final chunk in file.openRead()) {

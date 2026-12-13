@@ -9,6 +9,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'parts.dart';
+import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer_parts.dart';
@@ -364,4 +365,57 @@ class _LocalizedAppState extends State<LocalizedApp>
       };
     },
   );
+}
+
+/// Lets the user choose what to send and lists it for them ([SendController
+/// .prepare]): nothing is sent before they say so there.
+///
+/// Where the system chooses files and a folder in different dialogs
+/// ([Shell.folderApart]: Windows, Android), the user is first asked which
+/// of the two; elsewhere the one chooser takes both, or only files.
+Future<void> chooseWhatToSend(
+  BuildContext context,
+  AppController app,
+  SendController send,
+) async {
+  final shell = app.shell;
+  final s = app.strings;
+  var folder = false;
+  if (shell.folderApart) {
+    final what = await showPanel<bool>(
+      context,
+      builder: (context) => Panel(
+        title: s.sendWhatTitle,
+        symbol: Symbol.file,
+        cancelLabel: s.cancel,
+        actions: [
+          AppButton(
+            key: const ValueKey('send-what-files'),
+            label: s.sendWhatFiles,
+            kind: AppButtonKind.primary,
+            symbol: Symbol.file,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          AppButton(
+            key: const ValueKey('send-what-folder'),
+            label: s.sendWhatFolder,
+            symbol: Symbol.folder,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ],
+        child: const SizedBox.shrink(),
+      ),
+    );
+    if (what == null) return;
+    folder = what;
+  }
+  if (!folder) {
+    final picked = await shell.chooseFiles(s);
+    if (picked.isNotEmpty) await send.prepare(picked);
+    return;
+  }
+  final picked = await shell.chooseFolderToSend(s);
+  if (picked == null) return;
+  if (picked.isEmpty) return send.nothingInFolder();
+  await send.prepare(picked);
 }

@@ -363,6 +363,16 @@ abstract class Strings {
   String get chooseFilesPrompt;
   String get chooseFilesMessage;
 
+  /// The question before files or a folder are chosen, where the system
+  /// chooses the two in different dialogs, and its two answers.
+  String get sendWhatTitle;
+  String get sendWhatFiles;
+  String get sendWhatFolder;
+
+  /// Said when the folder that was chosen to be sent has no file in it
+  /// that can be sent.
+  String get folderNothing;
+
   /// A computer's home: what it says about transfers, the way back from
   /// Settings, and what stands there before the first transfer.
   String get activity;
@@ -1003,7 +1013,15 @@ class _En extends Strings {
   @override
   String get chooseFilesPrompt => 'Send';
   @override
-  String get chooseFilesMessage => 'Choose the files to send';
+  String get chooseFilesMessage => 'Choose the files or folders to send';
+  @override
+  String get sendWhatTitle => 'What do you want to send?';
+  @override
+  String get sendWhatFiles => 'Files';
+  @override
+  String get sendWhatFolder => 'A folder';
+  @override
+  String get folderNothing => 'No files to send were found in that folder.';
 
   @override
   String get settings => 'Settings';
@@ -1777,7 +1795,15 @@ class _Ru extends Strings {
   @override
   String get chooseFilesPrompt => 'Отправить';
   @override
-  String get chooseFilesMessage => 'Выберите файлы для отправки';
+  String get chooseFilesMessage => 'Выберите файлы или папки для отправки';
+  @override
+  String get sendWhatTitle => 'Что отправить?';
+  @override
+  String get sendWhatFiles => 'Файлы';
+  @override
+  String get sendWhatFolder => 'Папку';
+  @override
+  String get folderNothing => 'В этой папке не нашлось файлов для отправки.';
 
   @override
   String get settings => 'Настройки';
@@ -2562,7 +2588,15 @@ class _Sr extends Strings {
   @override
   String get chooseFilesPrompt => 'Pošalji';
   @override
-  String get chooseFilesMessage => 'Izaberite fajlove za slanje';
+  String get chooseFilesMessage => 'Izaberite fajlove ili fascikle za slanje';
+  @override
+  String get sendWhatTitle => 'Šta želite da pošaljete?';
+  @override
+  String get sendWhatFiles => 'Fajlove';
+  @override
+  String get sendWhatFolder => 'Fasciklu';
+  @override
+  String get folderNothing => 'U toj fascikli nema fajlova za slanje.';
 
   @override
   String get settings => 'Podešavanja';

@@ -188,6 +188,21 @@ class WindowShell implements Shell {
     }
   }
 
+  @override
+  bool get folderApart => true;
+
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
+    try {
+      final path = await _picker.getDirectoryPathWithOptions(
+        FileDialogOptions(confirmButtonText: s.chooseFilesPrompt),
+      );
+      return path == null ? null : filesUnder(Directory(path));
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// Shows [names] of [folder] selected in Explorer; with no names, just
   /// opens the folder. Windows itself is asked first ([WindowControl.reveal]):
   /// started as a program, Explorer opens one more window every time and

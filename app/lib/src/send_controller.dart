@@ -1027,11 +1027,29 @@ class SendController extends ChangeNotifier {
     );
   }
 
+  /// The folder each file lies in that was picked with a folder, by the
+  /// file's path: a send says it to the other device with the file.
+  final _folders = <String, String>{};
+
+  /// Keeps where the files of [picked] lie; one picked alone lies nowhere,
+  /// whatever it was picked with before.
+  void _noteFolders(List<PickedFile> picked) {
+    for (final one in picked) {
+      final folder = one.folder;
+      if (folder == null) {
+        _folders.remove(one.file.path);
+      } else {
+        _folders[one.file.path] = folder;
+      }
+    }
+  }
+
   /// Lists [picked] for the devices that are chosen, for the user to
   /// look at: nothing is sent before [sendPrepared]. A list that is
   /// already shown gives way to this one.
   Future<void> prepare(List<PickedFile> picked) async {
     if (picked.isEmpty) return;
+    _noteFolders(picked);
     final chosen = targets;
     if (chosen.isEmpty || _disposed) {
       _deleteCopies(picked);
@@ -1412,6 +1430,7 @@ class SendController extends ChangeNotifier {
   Future<void> sendFiles(List<PickedFile> files) async {
     try {
       if (files.isEmpty) return;
+      _noteFolders(files);
       await _send([for (final f in files) f.file], OfferKind.files);
     } finally {
       for (final picked in files.where((f) => f.temporary)) {
@@ -1479,6 +1498,9 @@ class SendController extends ChangeNotifier {
   }
 
   void _noTarget() => _ended((s) => s.chooseDeviceFirst);
+
+  /// Says that the folder which was chosen holds nothing to send.
+  void nothingInFolder() => _ended((s) => s.folderNothing);
 
   void _ended(String Function(Strings s) line) {
     _lastSent = (line, now());
@@ -1689,6 +1711,7 @@ class SendController extends ChangeNotifier {
         kind: send.kind,
         target: _whereNow(send.target),
         cancel: cancel,
+        folderOf: (file) => _folders[file.path],
         onStage: (now) => stage = now,
         onStatus: () {
           if (_front != send) {

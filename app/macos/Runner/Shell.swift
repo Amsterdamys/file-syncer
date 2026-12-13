@@ -130,10 +130,11 @@ final class Shell: NSObject {
 
   // MARK: File chooser
 
-  /// The files to send: any kind, any number. An empty list when cancelled.
+  /// The files to send: any kind, any number, and folders, whose files the
+  /// Dart side then lists. An empty list when cancelled.
   private func chooseFiles(prompt: String, message: String, _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
-    panel.canChooseDirectories = false
+    panel.canChooseDirectories = true
     panel.canChooseFiles = true
     panel.allowsMultipleSelection = true
     panel.prompt = prompt

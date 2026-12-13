@@ -83,6 +83,13 @@ class IosShell implements Shell {
   /// Asks where the files are, in the photo library or in the Files app,
   /// then lets iOS show its picker for that place.
   @override
+  bool get folderApart => false;
+
+  /// Folders are not sent from an iPhone or iPad yet.
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async => null;
+
+  @override
   Future<List<PickedFile>> chooseFiles(Strings s) async {
     final context = navigator.currentContext;
     if (context == null || !context.mounted) return const [];

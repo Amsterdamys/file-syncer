@@ -106,9 +106,8 @@ class _DesktopWindowState extends State<DesktopWindow> {
 
   /// The chosen files are listed in a popup; nothing is sent before the
   /// user says so there.
-  Future<void> _sendFiles() async {
-    final picked = await app.shell.chooseFiles(app.strings);
-    if (picked.isNotEmpty) await send.prepare(picked);
+  Future<void> _sendFiles(BuildContext context) async {
+    await chooseWhatToSend(context, app, send);
   }
 
   Future<void> _sendText(BuildContext context) async {
@@ -224,7 +223,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         : DeskHome(
                             app: app,
                             send: send,
-                            onSendFiles: canSend ? _sendFiles : null,
+                            onSendFiles: canSend
+                                ? () => _sendFiles(context)
+                                : null,
                             onSendText: canSend
                                 ? () => _sendText(context)
                                 : null,

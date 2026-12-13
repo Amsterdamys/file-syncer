@@ -109,6 +109,7 @@ class FakeNet {
     String id, {
     int? index,
     int sharing = 1,
+    String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
   }) async {
@@ -991,8 +992,16 @@ void main() {
         offer: FakeNet(offers: {before: asking}).offer,
         check: (_, _) async => OfferState.asking,
         done: (base, id) async => reached.add(base),
-        upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
-            saved,
+        upload: (
+          _,
+          _,
+          _, {
+          index,
+          sharing = 1,
+          folder,
+          onProgress,
+          cancel,
+        }) async => saved,
         askWait: const Duration(seconds: 30),
         pollEvery: const Duration(seconds: 10),
       );
@@ -1027,8 +1036,16 @@ void main() {
           }) => answer.future,
           check: (_, _) async => OfferState.asking,
           done: (base, id) async => taken.add(id),
-          upload: (_, _, _, {index, sharing = 1, onProgress, cancel}) async =>
-              saved,
+          upload: (
+            _,
+            _,
+            _, {
+            index,
+            sharing = 1,
+            folder,
+            onProgress,
+            cancel,
+          }) async => saved,
         );
 
     test('while the request to send waits for the device\'s first answer: '

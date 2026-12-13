@@ -10,10 +10,60 @@ import 'l10n.dart';
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
 class PickedFile {
-  const PickedFile(this.file, {this.temporary = false});
+  const PickedFile(this.file, {this.temporary = false, this.folder});
 
   final File file;
   final bool temporary;
+
+  /// The folder the file lies in, when it was picked with a folder: from
+  /// that folder's own name down, its parts joined with `/` (`Trip/day
+  /// 1`). The other device saves the file in the same folder.
+  final String? folder;
+}
+
+/// The files of [folder] and of every folder inside it, each with the
+/// folder it lies in ([PickedFile.folder]), sorted by where they lie.
+///
+/// Left out: what is hidden (a name that starts with a dot, and all that
+/// lies in such a folder), since no device saves hidden files; links; and
+/// what cannot be read. A folder with no file in it is not sent: only
+/// files travel.
+List<PickedFile> filesUnder(Directory folder) {
+  // The last part of a path, whichever way its separators lean.
+  String last(String path) {
+    final slash = path.lastIndexOf('/');
+    final backslash = path.lastIndexOf(r'\');
+    return path.substring((slash > backslash ? slash : backslash) + 1);
+  }
+
+  var path = folder.absolute.path;
+  while (path.length > 1 && (path.endsWith('/') || path.endsWith(r'\'))) {
+    path = path.substring(0, path.length - 1);
+  }
+  final top = last(path);
+  if (top.isEmpty || top.startsWith('.')) return const [];
+  final found = <PickedFile>[];
+  void walk(Directory dir, String under) {
+    final List<FileSystemEntity> entries;
+    try {
+      entries = dir.listSync(followLinks: false);
+    } on FileSystemException {
+      return;
+    }
+    entries.sort((a, b) => a.path.compareTo(b.path));
+    for (final entry in entries) {
+      final name = last(entry.path);
+      if (name.isEmpty || name.startsWith('.')) continue;
+      if (entry is File) {
+        found.add(PickedFile(entry, folder: under));
+      } else if (entry is Directory) {
+        walk(entry, '$under/$name');
+      }
+    }
+  }
+
+  walk(Directory(path), top);
+  return found;
 }
 
 /// What the user did with a text that was shown to them.
@@ -67,6 +117,16 @@ abstract class Shell {
   /// Lets the user pick the files to send, any number of them; empty when
   /// cancelled.
   Future<List<PickedFile>> chooseFiles(Strings s);
+
+  /// Whether a folder to send is chosen in a dialog of its own here
+  /// ([chooseFolderToSend]); where it is not, [chooseFiles] takes folders
+  /// too, or folders cannot be sent from this device.
+  bool get folderApart;
+
+  /// The files of a folder the user chooses to send, each with the folder
+  /// it lies in ([filesUnder]); `null` when nothing was chosen, empty when
+  /// the folder holds nothing that can be sent.
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s);
 
   /// Opens [folder] in Finder with [names] selected; with no names, just
   /// opens the folder.
@@ -203,10 +263,21 @@ class ChannelShell implements Shell {
       'prompt': s.chooseFilesPrompt,
       'message': s.chooseFilesMessage,
     });
+    // The Mac's chooser takes files and folders at once.
     return [
-      for (final path in paths ?? const <String>[]) PickedFile(File(path)),
+      for (final path in paths ?? const <String>[])
+        if (FileSystemEntity.isDirectorySync(path))
+          ...filesUnder(Directory(path))
+        else
+          PickedFile(File(path)),
     ];
   }
+
+  @override
+  bool get folderApart => false;
+
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async => null;
 
   @override
   Future<void> showInFinder(String folder, List<String> names) => _channel
