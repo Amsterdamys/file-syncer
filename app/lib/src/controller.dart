@@ -52,6 +52,11 @@ class Arrival {
   final String? folder;
 }
 
+/// How long Activity shows a result of receiving that went well (files
+/// that were all saved, what was done with a text) before it lets go of
+/// it by itself.
+const kResultStays = Duration(seconds: 3);
+
 /// What was done with the last text that arrived, for Activity.
 class TextReceipt {
   const TextReceipt({
@@ -234,12 +239,17 @@ class AppController extends ChangeNotifier {
     this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
     this.closeAfter = const Duration(seconds: 2),
+    this.resultStays = kResultStays,
     this.countdownEvery = const Duration(seconds: 1),
   }) : _settings = Settings(folder: store.defaultFolder);
 
   /// How long the popup of an arrival that went well stays before it
   /// closes by itself.
   final Duration closeAfter;
+
+  /// How long a result of receiving that went well stays in Activity
+  /// ([kResultStays]).
+  final Duration resultStays;
 
   /// How often **Add a device** counts down, and settles a handshake that
   /// ran out of time.
@@ -351,6 +361,12 @@ class AppController extends ChangeNotifier {
   Arrival? _lastArrival;
   bool _lastOpen = false;
   TextReceipt? _textReceipt;
+
+  /// What takes a result that went well out of Activity: the last
+  /// arrival's, and the receipt of a text.
+  Timer? _arrivalGoing;
+  Timer? _receiptGoing;
+  DateTime? _resultsGone;
 
   Settings get settings => _settings;
 
@@ -464,7 +480,10 @@ class AppController extends ChangeNotifier {
       return;
     }
     coming.shown = false;
-    if (coming.over) _dropArrival();
+    if (coming.over) {
+      _dropArrival();
+      _arrivalInActivity();
+    }
     _changed();
   }
 
@@ -510,8 +529,31 @@ class AppController extends ChangeNotifier {
   }
 
   /// What was done with the last text that was shown, once its page or
-  /// box was answered; `null` before any.
+  /// box was answered; `null` before any, and again [resultStays] after
+  /// it was said.
   TextReceipt? get textReceipt => _textReceipt;
+
+  /// Results that ended at this moment or before have been shown long
+  /// enough: Activity says nothing of them any more. It is when the last
+  /// arrival that went well ended, from [resultStays] after its page was
+  /// gone; `null` before any. An arrival that did not all come never
+  /// sets it: it stays until something newer ends.
+  DateTime? get resultsGoneAt => _resultsGone;
+
+  /// The last arrival is Activity's from now on: one that went well goes
+  /// from there after [resultStays].
+  void _arrivalInActivity() {
+    _arrivalGoing?.cancel();
+    _arrivalGoing = null;
+    final last = _lastArrival;
+    if (last == null || !last.ok) return;
+    _arrivalGoing = Timer(resultStays, () {
+      _arrivalGoing = null;
+      if (_closed || !identical(_lastArrival, last)) return;
+      _resultsGone = last.ended ?? now();
+      _changed();
+    });
+  }
 
   /// The arrival is over with [saved] files in the folder. A file that
   /// was still on its way did not come. A popup that was put away is
@@ -538,11 +580,13 @@ class AppController extends ChangeNotifier {
     if (!coming.shown) {
       // Closed while it arrived: its end is Activity's.
       _dropArrival();
+      _arrivalInActivity();
     } else if (coming.ok) {
       _closingArrival?.cancel();
       _closingArrival = Timer(closeAfter, () {
         if (_coming != coming) return;
         _dropArrival();
+        _arrivalInActivity();
         _changed();
       });
     }
@@ -957,6 +1001,17 @@ class AppController extends ChangeNotifier {
             folder: folder,
           )
         : null;
+    _receiptGoing?.cancel();
+    _receiptGoing = null;
+    final receipt = _textReceipt;
+    if (receipt != null) {
+      _receiptGoing = Timer(resultStays, () {
+        _receiptGoing = null;
+        if (_closed || !identical(_textReceipt, receipt)) return;
+        _textReceipt = null;
+        _changed();
+      });
+    }
     _changed();
   }
 
@@ -1301,6 +1356,8 @@ class AppController extends ChangeNotifier {
     _release(_active);
     _retry?.cancel();
     _closingArrival?.cancel();
+    _arrivalGoing?.cancel();
+    _receiptGoing?.cancel();
     _endAdding();
     await announcer.stop();
     await _events?.cancel();

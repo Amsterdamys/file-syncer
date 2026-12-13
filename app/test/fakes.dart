@@ -510,6 +510,12 @@ class FakeApp extends AppController {
   @override
   void showLastArrival() => calls.add('showLastArrival');
 
+  /// Up to when results have been shown long enough, when a test says so.
+  DateTime? gone;
+
+  @override
+  DateTime? get resultsGoneAt => gone;
+
   /// What was done with the last text, when a test says so.
   TextReceipt? receipt;
 

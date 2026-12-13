@@ -27,6 +27,7 @@ void main() {
   late List<String> system;
   late bool windows;
   late Duration closeAfter;
+  late Duration resultStays;
   AppController? controller;
 
   AppController build({
@@ -36,6 +37,7 @@ void main() {
     windows: windows,
     progressEvery: Duration.zero,
     closeAfter: closeAfter,
+    resultStays: resultStays,
     store: store,
     shell: shell,
     loginItem: loginItem,
@@ -93,6 +95,8 @@ void main() {
     system = ['en'];
     windows = false;
     closeAfter = const Duration(milliseconds: 80);
+    // Long enough for a test not to see a result go, unless it asks.
+    resultStays = const Duration(seconds: 30);
     clock = DateTime(2026, 11, 28, 14, 9);
   });
 
@@ -1139,6 +1143,89 @@ void main() {
       expect(c.arrival!.folder, folder.path);
     });
 
+    group('a result that was shown long enough', () {
+      Future<void> wait(Duration time) => Future<void>.delayed(time);
+
+      /// Two files arrive whole; [whole] false: the second is cut off.
+      Future<AppController> arrived({bool whole = true}) async {
+        final (c, phone) = await started();
+        final id =
+            (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+                as String;
+        await phone.put('a.bin', [1], id, file: 0);
+        if (whole) {
+          await phone.put('b.bin', [2], id, file: 1);
+          await phone.done(id);
+        } else {
+          await eventually(() => c.arrival != null);
+          c.cancelReceiving();
+        }
+        await eventually(() => c.lastArrival != null);
+        return c;
+      }
+
+      test('the default is three seconds', () {
+        expect(kResultStays, const Duration(seconds: 3));
+        resultStays = kResultStays;
+        expect(build().resultStays, kResultStays);
+      });
+
+      test('an arrival that went well is gone from Activity that long after '
+          'its page closed by itself, and the screen is told', () async {
+        resultStays = const Duration(milliseconds: 150);
+        final c = await arrived();
+        expect(c.lastArrival!.ok, isTrue);
+        // Its page is still up: the time has not started.
+        expect(c.arrival, isNotNull);
+        expect(c.resultsGoneAt, isNull);
+        await eventually(() => c.arrival == null);
+        expect(c.resultsGoneAt, isNull);
+        var told = 0;
+        c.addListener(() => told++);
+        await wait(const Duration(milliseconds: 60));
+        expect(c.resultsGoneAt, isNull);
+        await eventually(() => c.resultsGoneAt != null);
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
+        expect(told, 1);
+        // It is still the last arrival; only Activity lets go of it.
+        expect(c.lastArrival!.saved, 2);
+      });
+
+      test('closed by the user, it goes that long after the close', () async {
+        closeAfter = const Duration(seconds: 30);
+        resultStays = const Duration(milliseconds: 100);
+        final c = await arrived();
+        await wait(const Duration(milliseconds: 250));
+        expect(c.resultsGoneAt, isNull, reason: 'its page is open');
+        c.closeArrival();
+        expect(c.resultsGoneAt, isNull);
+        await eventually(() => c.resultsGoneAt != null);
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
+      });
+
+      test('an arrival that did not all come stays', () async {
+        resultStays = const Duration(milliseconds: 40);
+        final c = await arrived(whole: false);
+        expect(c.lastArrival!.ok, isFalse);
+        c.closeArrival();
+        await wait(const Duration(milliseconds: 200));
+        expect(c.resultsGoneAt, isNull);
+      });
+
+      test('nothing is told after the app closed', () async {
+        resultStays = const Duration(milliseconds: 60);
+        closeAfter = const Duration(milliseconds: 10);
+        final c = await arrived();
+        await eventually(() => c.arrival == null);
+        await c.close();
+        var told = 0;
+        c.addListener(() => told++);
+        await wait(const Duration(milliseconds: 200));
+        expect(told, 0);
+        expect(c.resultsGoneAt, isNull);
+      });
+    });
+
     test(
       'the last arrival stays after its page closed and opens again',
       () async {
@@ -1469,6 +1556,20 @@ void main() {
         ('Phone', true, null),
       );
       expect(receipt.at, clock);
+    });
+
+    test('the receipt of a text goes by itself after a while, and the '
+        'screen is told', () async {
+      resultStays = const Duration(milliseconds: 120);
+      final (c, _) = await withText('first');
+      shell.clickText(TextAction.copy);
+      await eventually(() => c.textReceipt != null);
+      var told = 0;
+      c.addListener(() => told++);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(c.textReceipt, isNotNull);
+      await eventually(() => c.textReceipt == null);
+      expect(told, 1);
     });
 
     test('a saved text leaves a receipt with its folder', () async {

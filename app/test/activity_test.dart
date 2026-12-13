@@ -235,6 +235,38 @@ void main() {
     expect(activityOf(app, send)!.files, isNotNull);
   });
 
+  test('an arrival that went well and was shown long enough is no card any '
+      'more, and no older result comes back in its place; a newer one is '
+      'shown', () {
+    final at = DateTime(2026, 11, 29, 14);
+    app.lastEnded = ended(at: at);
+    send.latestView = view(
+      [row('iPad', DeviceStage.failed)],
+      phase: SendPhase.over,
+      ok: false,
+      ended: DateTime(2026, 11, 29, 13),
+    );
+    expect(activityOf(app, send)!.title, 'Files saved');
+    app.gone = at;
+    expect(activityOf(app, send), isNull);
+    // A line without a send behind it, from before, stays away too.
+    send.latestView = null;
+    send.set(lastSent: ('Text sent to iPad', DateTime(2026, 11, 29, 13, 30)));
+    expect(activityOf(app, send), isNull);
+    // What ends after it is news again.
+    send.set(lastSent: ('Text sent to iPad', DateTime(2026, 11, 29, 14, 1)));
+    expect(activityOf(app, send)!.title, 'Text sent to iPad');
+    send.latestView = view(
+      [row('iPad', DeviceStage.sent)],
+      phase: SendPhase.over,
+      ok: true,
+      ended: DateTime(2026, 11, 29, 14, 2),
+    );
+    expect(activityOf(app, send)!.title, 'Files sent');
+    app.lastEnded = ended(ok: false, saved: 1, at: DateTime(2026, 11, 29, 15));
+    expect(activityOf(app, send)!.title, 'Receiving interrupted');
+  });
+
   test('the newest of the last send and the last arrival is shown', () {
     send.latestView = view(
       [row('iPad', DeviceStage.sent)],
@@ -621,7 +653,12 @@ void main() {
     screen(tester, const Size(390, 800));
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
-      host(ActivityCard(view: waitingView(onOpen: () {}), s: en)),
+      host(
+        ActivityCard(
+          view: waitingView(onOpen: () {}),
+          s: en,
+        ),
+      ),
     );
     final heading = tester.getSemantics(find.text('Waiting for a device'));
     expect(
@@ -653,10 +690,13 @@ void main() {
     }
     final order = tester.semantics.simulatedAccessibilityTraversal().toList();
     expect(order.indexOf(heading), lessThan(order.indexOf(line)));
-    expect([
-      for (final node in order)
-        if (node.flagsCollection.isLiveRegion) node,
-    ], [heading]);
+    expect(
+      [
+        for (final node in order)
+          if (node.flagsCollection.isLiveRegion) node,
+      ],
+      [heading],
+    );
     handle.dispose();
   });
 
@@ -685,7 +725,10 @@ void main() {
         isLiveRegion: true,
       ),
     );
-    expect(tester.getSemantics(find.text('From Pixel 8')).label, 'From Pixel 8');
+    expect(
+      tester.getSemantics(find.text('From Pixel 8')).label,
+      'From Pixel 8',
+    );
     app.set();
     app.lastEnded = ended();
     await show(activityOf(app, send)!);
@@ -699,7 +742,10 @@ void main() {
         isLiveRegion: true,
       ),
     );
-    expect(tester.getSemantics(find.text('From Pixel 8')).label, 'From Pixel 8');
+    expect(
+      tester.getSemantics(find.text('From Pixel 8')).label,
+      'From Pixel 8',
+    );
     app.lastEnded = ended(ok: false, saved: 1);
     await show(activityOf(app, send)!);
     expect(
@@ -712,7 +758,10 @@ void main() {
         isLiveRegion: true,
       ),
     );
-    expect(tester.getSemantics(find.text('From Pixel 8 · 1 of 3 saved')).label, 'From Pixel 8 · 1 of 3 saved');
+    expect(
+      tester.getSemantics(find.text('From Pixel 8 · 1 of 3 saved')).label,
+      'From Pixel 8 · 1 of 3 saved',
+    );
     // Nothing to open (the page is shown already): no button, and the
     // heading alone is the live region.
     final view = activityOf(app, send)!;

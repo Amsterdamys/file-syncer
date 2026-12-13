@@ -100,10 +100,21 @@ class ActivityView {
   );
 }
 
+/// Whether a result that ended [at] is still news: there is one, and it
+/// is newer than what was shown long enough (`resultsGoneAt`: an arrival
+/// that went well, a while after it ended, and with it every result from
+/// before it, so that no older one comes back in its place).
+bool _isNews(AppController app, DateTime? at) {
+  if (at == null) return false;
+  final gone = app.resultsGoneAt;
+  return gone == null || at.isAfter(gone);
+}
+
 /// What Activity says about transfers: the first that applies of the send
 /// that runs, the files that arrive, the sends that wait, and then the
 /// newest of the last send, the last line that has no send behind it, and
-/// the last arrival; `null` when there is nothing yet. What was done with
+/// the last arrival; `null` when there is nothing yet, or nothing newer
+/// than an arrival that went well and was shown long enough. What was done with
 /// a text is not a card: see [receiptOf].
 ///
 /// A problem of the device (`app.problem`) is not part of it: it stands
@@ -192,9 +203,9 @@ ActivityView? activityOf(AppController app, SendController send) {
   final line = send.lastSent;
   final arrived = app.lastArrival;
   final times = _resultTimes(app, send);
-  final latestAt = times.latest;
-  final lineAt = times.line;
-  final arrivedAt = times.arrived;
+  final latestAt = _isNews(app, times.latest) ? times.latest : null;
+  final lineAt = _isNews(app, times.line) ? times.line : null;
+  final arrivedAt = _isNews(app, times.arrived) ? times.arrived : null;
   DateTime? newest;
   for (final at in [latestAt, lineAt, arrivedAt]) {
     if (at != null && (newest == null || at.isAfter(newest))) newest = at;

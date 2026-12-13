@@ -707,6 +707,29 @@ void main() {
     expect(find.byType(ArrivalPage), findsNothing);
   });
 
+  testWidgets('files that were saved are said in the card, and once that '
+      'was shown long enough the phone says it is ready again', (tester) async {
+    final at = DateTime(2026, 11, 29, 14);
+    app.lastEnded = Arrival(
+      from: 'MacBook Pro',
+      count: 1,
+      bytes: 1200000,
+      over: true,
+      ok: true,
+      saved: 1,
+      ended: at,
+      files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+    );
+    await pump(tester);
+    expect(find.text('Files saved'), findsOneWidget);
+    expect(find.text('Ready to send and receive.'), findsNothing);
+    app.gone = at;
+    app.set();
+    await tester.pump();
+    expect(find.byType(ActivityCard), findsNothing);
+    expect(find.text('Ready to send and receive.'), findsOneWidget);
+  });
+
   testWidgets('a problem does not hide the arrival: its card still opens the '
       'popup of the files that arrive', (tester) async {
     await pump(tester);

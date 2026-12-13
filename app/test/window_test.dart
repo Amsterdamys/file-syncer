@@ -1899,6 +1899,29 @@ void main() {
     );
   });
 
+  testWidgets('files that were saved are said in Activity, and once that was '
+      'shown long enough it has no transfers to say again', (tester) async {
+    final at = DateTime(2026, 11, 29, 14);
+    app.lastEnded = Arrival(
+      from: 'MacBook Pro',
+      count: 1,
+      bytes: 1200000,
+      over: true,
+      ok: true,
+      saved: 1,
+      ended: at,
+      files: const [FileView(name: 'a.pdf', bytes: 1200000)],
+    );
+    await pump(tester);
+    expect(find.text('Files saved'), findsOneWidget);
+    expect(find.text('No transfers yet'), findsNothing);
+    app.gone = at;
+    app.set();
+    await tester.pump();
+    expect(find.byType(ActivityCard), findsNothing);
+    expect(find.text('No transfers yet'), findsOneWidget);
+  });
+
   group('the tutorial', () {
     const help = 'How to use File Syncer';
 
