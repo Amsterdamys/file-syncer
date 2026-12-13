@@ -12,6 +12,7 @@ import 'symbols.dart';
 import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
+import 'tutorial_page.dart';
 
 /// The parts of a computer's Settings page.
 enum DeskSection { device, receiving, general }
@@ -351,6 +352,22 @@ class _DeskSettingsState extends State<DeskSettings> {
                 label: s.startAtLogin,
                 value: settings.startAtLogin,
                 onChanged: app.setStartAtLogin,
+              ),
+              // A row that is its button: the words are too long to
+              // share a line with one.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 57),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppButton(
+                      label: s.tutorialRow,
+                      symbol: Symbol.play,
+                      onPressed: () => TutorialPage.open(context, app),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

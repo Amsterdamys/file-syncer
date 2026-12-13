@@ -26,6 +26,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/tutorial_page.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
@@ -33,6 +34,7 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
+import 'tls_helpers.dart';
 
 const phone = SavedDevice(id: 'p1', name: 'Pixel 8');
 
@@ -1897,6 +1899,127 @@ void main() {
     );
   });
 
+  group('the tutorial', () {
+    const help = 'How to use File Syncer';
+
+    Finder button(String label) => find.widgetWithText(AppButton, label);
+
+    testWidgets('the ? in the bar, before Settings, opens it, and nothing '
+        'plays or turns', (tester) async {
+      final player = fakeFilm();
+      await pump(tester);
+      final mark = find.descendant(
+        of: find.byType(DeskBar),
+        matching: find.byTooltip(help),
+      );
+      expect(mark, findsOneWidget);
+      expect(
+        tester
+            .widget<SymbolIcon>(
+              find.descendant(of: mark, matching: find.byType(SymbolIcon)),
+            )
+            .symbol,
+        Symbol.help,
+      );
+      final settings = tester.getRect(button('Settings'));
+      final box = tester.getRect(mark);
+      expect(box.right, lessThanOrEqualTo(settings.left));
+      expect(box.center.dy, settings.center.dy);
+      await tester.tap(mark);
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.calls, ['open']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsNothing);
+      expect(find.text('Send file'), findsOneWidget);
+    });
+
+    testWidgets('a Mac keeps the ? in its bar in Settings too', (tester) async {
+      await pump(tester);
+      await openSettings(tester);
+      expect(
+        find.descendant(
+          of: find.byType(DeskBar),
+          matching: find.byTooltip(help),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the first start\'s card offers it, before the two ways', (
+      tester,
+    ) async {
+      final player = fakeFilm();
+      keyless();
+      await pump(tester);
+      await tester.tap(button('Watch how it works · 1 min'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.calls, ['open']);
+      expect(app.calls, isEmpty);
+    });
+
+    testWidgets('General has a row for it: a button with its words', (
+      tester,
+    ) async {
+      final player = fakeFilm();
+      await pump(tester);
+      await openSettings(tester, DeskSection.general);
+      final play = find.descendant(
+        of: find.byType(DeskGroup).first,
+        matching: button('How to use File Syncer (video)'),
+      );
+      expect(play, findsOneWidget);
+      expect(tester.widget<AppButton>(play).symbol, Symbol.play);
+      // Under the language and the login switch, at the start of its row.
+      expect(
+        tester.getRect(play).top,
+        greaterThan(tester.getRect(find.text('Start at login')).bottom),
+      );
+      expect(
+        tester.getRect(play).left,
+        tester.getRect(find.text('Start at login')).left,
+      );
+      await click(tester, play);
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.calls, ['open']);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('in ${lang.code} at text ×2 in a 420 × 540 window: the '
+          'card of the first start, the bar and the row keep their words '
+          'whole and take their clicks', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const size = Size(420, 540);
+        keyless(language: lang.code);
+        final s = app.strings;
+        await pump(tester, size: size, wordFont: true);
+        expect(tester.takeException(), isNull);
+        await fit.reachable(tester, button(s.watchTutorial), size, 'watch');
+        fit.wordsWhole(tester, 'the first start', known: knownCuts);
+
+        app.current = app.current.copyWith(key: testKey.encode());
+        app.set();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await fit.reachable(
+          tester,
+          find.byTooltip(s.tutorialTitle),
+          size,
+          'help',
+        );
+        await fit.reachable(tester, button(s.settings), size, 'Settings');
+        await openSettings(tester, DeskSection.general);
+        expect(tester.takeException(), isNull);
+        await fit.reachable(tester, button(s.tutorialRow), size, 'the row');
+        fit.wordsWhole(tester, 'General', known: knownCuts);
+      });
+    }
+  });
+
   group('general', () {
     testWidgets('the Start at login switch calls setStartAtLogin', (
       tester,
@@ -3330,9 +3453,11 @@ void main() {
       await pump(tester);
       expect(find.text('Connect your devices'), findsOneWidget);
       expect(find.text(en.circleSetupText), findsOneWidget);
-      expect(find.byType(AppButton), findsNWidgets(2));
+      expect(find.byType(AppButton), findsNWidgets(3));
       expect(button('This is my first device'), findsOneWidget);
       expect(button('Add to my devices'), findsOneWidget);
+      expect(button('Watch how it works · 1 min'), findsOneWidget);
+      expect(find.byTooltip('How to use File Syncer'), findsNothing);
       // Under the bar with the app's mark and name, which has no Settings
       // yet; nothing to send with.
       expect(find.byType(DeskBar), findsOneWidget);

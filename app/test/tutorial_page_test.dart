@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/popups.dart';
+import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/tutorial_page.dart';
 
@@ -388,6 +391,63 @@ void main() {
     expect(find.byType(TutorialPage), findsOneWidget);
     expect(player.calls.last, 'pause');
     expect(playButton, findsOneWidget);
+  });
+
+  testWidgets('the question about arriving files comes over the film, which '
+      'waits, and is there again once it is answered', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    final inApp = InApp(navigator);
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      Device(
+        phone: true,
+        child: MaterialApp(
+          theme: appTheme(Brightness.light),
+          navigatorKey: navigator,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showPage<void>(
+                context,
+                builder: (_) => TutorialPage(app: app, player: player),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(start);
+    await tester.pump();
+    expect(player.playing, isTrue);
+
+    final answer = inApp.ask(
+      const Incoming(
+        from: 'MacBook Pro',
+        count: 1,
+        bytes: 1200000,
+        folder: 'x',
+      ),
+      en,
+      folder: 'Download/File Syncer',
+    );
+    await tester.pump();
+    expect(player.playing, isFalse);
+    expect(player.calls.last, 'pause');
+    await tester.pumpAndSettle();
+    // The question is what is seen and tapped, not the film.
+    expect(find.text('Decline').hitTestable(), findsOneWidget);
+    expect(playButton.hitTestable(), findsNothing);
+    await tester.pump(kPopupSettle);
+    await tester.tap(find.text('Decline'));
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
+    expect(find.byType(TutorialPage), findsOneWidget);
+    expect(playButton.hitTestable(), findsOneWidget);
+    expect(player.playing, isFalse);
   });
 
   testWidgets('a film this device cannot play says so in one line, with a '

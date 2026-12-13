@@ -14,13 +14,15 @@ import 'symbols.dart';
 /// The bar at the top of a computer's window, 44 high with a line under
 /// it. On a Mac it holds the app's mark and name, and **Settings** at the
 /// end when [onSettings] is set. On Windows, which keeps its own title,
-/// it holds **Settings** alone.
+/// it holds **Settings** alone. Before **Settings** stands a **?** that
+/// opens the tutorial, when [onHelp] is set.
 class DeskBar extends StatelessWidget {
   const DeskBar({
     super.key,
     required this.s,
     required this.windows,
     this.onSettings,
+    this.onHelp,
     this.settingsFocus,
   });
 
@@ -29,6 +31,9 @@ class DeskBar extends StatelessWidget {
 
   /// Opens the Settings page; without it the button is not there.
   final VoidCallback? onSettings;
+
+  /// Opens the tutorial; without it the **?** is not there.
+  final VoidCallback? onHelp;
 
   /// Lets the window put the focus on the button when Settings is left.
   final FocusNode? settingsFocus;
@@ -47,23 +52,54 @@ class DeskBar extends StatelessWidget {
           padding: const EdgeInsets.only(left: 28, right: 15),
           child: Row(
             children: [
-              if (!windows) ...[
-                BrandMark(size: 20, color: p.accent),
-                const SizedBox(width: 8),
+              if (!windows)
                 Expanded(
-                  child: Text(
-                    'File Syncer',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
+                  // Where the buttons leave no room even for the mark
+                  // (very large text in a narrow window), it goes too.
+                  child: LayoutBuilder(
+                    builder: (context, box) => box.maxWidth < 28
+                        ? const SizedBox.shrink()
+                        : Row(
+                            children: [
+                              BrandMark(size: 20, color: p.accent),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'File Syncer',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                )
+              else
+                const Spacer(),
+              if (onHelp != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 2),
+                  child: IconButton(
+                    tooltip: s.tutorialTitle,
+                    onPressed: onHelp,
+                    icon: SymbolIcon(Symbol.help, size: 16, color: p.ink),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size(32, 32),
+                      minimumSize: const Size(32, 32),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
                     ),
                   ),
                 ),
-              ] else
-                const Spacer(),
               if (onSettings != null)
                 AppButton(
                   label: s.settings,

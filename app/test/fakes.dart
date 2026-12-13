@@ -5,7 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:screensync/src/announcer.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart' show addTearDown;
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/film_player.dart';
 import 'package:screensync/src/finder.dart';
@@ -17,6 +19,7 @@ import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/tutorial.dart';
+import 'package:screensync/src/tutorial_page.dart';
 import 'package:screensync/src/updater.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -1060,4 +1063,16 @@ class FakePlayer extends FilmPlayer {
     closed = true;
     super.dispose();
   }
+}
+
+/// For the length of a test, the tutorial's page plays its film with the
+/// [FakePlayer] given back, wherever it is opened from.
+FakePlayer fakeFilm() {
+  // What an earlier test read of the assets was read in its own time.
+  rootBundle.clear();
+  final player = FakePlayer();
+  final before = TutorialPage.newPlayer;
+  TutorialPage.newPlayer = () => player;
+  addTearDown(() => TutorialPage.newPlayer = before);
+  return player;
 }

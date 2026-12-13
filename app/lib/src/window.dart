@@ -12,6 +12,7 @@ import 'popups.dart';
 import 'send_controller.dart';
 import 'updater.dart';
 import 'widgets.dart';
+import 'tutorial_page.dart';
 
 /// The app's one window on a computer: a home for sending (the devices
 /// with their ticks, the two actions and Activity) and, apart, the
@@ -191,6 +192,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
                       s: s,
                       windows: widget.windows,
                       onSettings: _settings ? null : _openSettings,
+                      onHelp: () => TutorialPage.open(context, app),
                       settingsFocus: _settingsButton,
                     ),
                   Expanded(

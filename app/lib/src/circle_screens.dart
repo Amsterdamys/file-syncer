@@ -15,6 +15,7 @@ import 'settings_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer_parts.dart';
+import 'tutorial_page.dart';
 import 'widgets.dart';
 
 /// Keeps a code being typed in two groups of three digits, "483 920", and
@@ -309,12 +310,20 @@ class IntroAction {
     this.label, {
     required this.onPressed,
     this.primary = false,
+    this.quiet = false,
     this.symbol,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool primary;
+
+  /// A lesser thing, beside what the screen is for: without a frame.
+  final bool quiet;
+
+  AppButtonKind get _kind => primary
+      ? AppButtonKind.primary
+      : (quiet ? AppButtonKind.quiet : AppButtonKind.base);
   final Symbol? symbol;
 }
 
@@ -354,7 +363,7 @@ class IntroPage extends StatelessWidget {
       for (final action in actions)
         _auxButton(
           action.label,
-          kind: action.primary ? AppButtonKind.primary : AppButtonKind.base,
+          kind: action._kind,
           symbol: action.symbol,
           onPressed: action.onPressed,
         ),
@@ -369,7 +378,7 @@ class IntroPage extends StatelessWidget {
       for (final action in actions.reversed)
         AppButton(
           label: action.label,
-          kind: action.primary ? AppButtonKind.primary : AppButtonKind.base,
+          kind: action._kind,
           symbol: action.symbol,
           onPressed: action.onPressed,
         ),
@@ -381,7 +390,8 @@ class IntroPage extends StatelessWidget {
 /// design's setup screen: what the key is, and the two ways to have one.
 /// **This is my first device** makes a key; **Add to my devices** joins
 /// the user's devices that have one ([showJoinBox]). The key, once there,
-/// starts its own search (`SendController`).
+/// starts its own search (`SendController`). Under the two, a lesser
+/// button opens the tutorial's film.
 class CircleSetup extends StatelessWidget {
   const CircleSetup({super.key, required this.app, required this.joiner});
 
@@ -414,6 +424,13 @@ class CircleSetup extends StatelessWidget {
           onPressed: _first,
         ),
         IntroAction(s.addToMine, onPressed: () => _join(context)),
+        // Not a third way: the film that shows the two.
+        IntroAction(
+          s.watchTutorial,
+          quiet: true,
+          symbol: Symbol.play,
+          onPressed: () => TutorialPage.open(context, app),
+        ),
       ],
     );
   }

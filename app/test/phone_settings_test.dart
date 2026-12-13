@@ -9,6 +9,7 @@ import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/tutorial_page.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
@@ -129,6 +130,7 @@ void main() {
       en.phoneNoteBackground,
       'Preferences',
       'Language',
+      'How to use File Syncer (video)',
       'Updates',
       'Version 1.2.0',
       en.autoUpdate,
@@ -421,6 +423,29 @@ void main() {
     expect(style.color, Palette.mobileLight.danger);
   });
 
+  testWidgets('the tutorial is a row under the language, and opens the film '
+      'without playing it', (tester) async {
+    final player = fakeFilm();
+    await pump(tester);
+    final row = find.widgetWithText(
+      SettingRow,
+      'How to use File Syncer (video)',
+    );
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(SettingsGroup).at(2), matching: row),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(TutorialPage), findsOneWidget);
+    expect(player.calls, ['open']);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsOneWidget);
+  });
+
   testWidgets('the language is a row with a page of its own', (tester) async {
     await pump(tester);
     await show(tester, find.text('Language'));
@@ -543,7 +568,7 @@ void main() {
                   .evaluate()
                   .map((e) => find.byWidget(e.widget)),
           ];
-          expect(rows.length, 11);
+          expect(rows.length, 12);
           await allHit(tester, rows);
           await tester.ensureVisible(find.text(long));
           expect(tester.getSize(find.text(long)).width, greaterThan(60));

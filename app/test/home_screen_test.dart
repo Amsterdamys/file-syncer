@@ -12,6 +12,7 @@ import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/arrival_page.dart';
@@ -25,6 +26,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/tutorial_page.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -893,6 +895,135 @@ void main() {
     expect(find.text('Send file'), findsOneWidget);
   });
 
+  group('the tutorial', () {
+    const help = 'How to use File Syncer';
+    const watch = 'Watch how it works · 1 min';
+
+    void keyless({String? language}) => app.current = Settings(
+      id: 'p1',
+      name: 'Pixel 8',
+      folder: '/storage/emulated/0/Download/File Syncer',
+      language: language,
+    );
+
+    testWidgets('the ? beside the gear opens it, and nothing plays', (
+      tester,
+    ) async {
+      final player = fakeFilm();
+      await pump(tester);
+      final button = find.byTooltip(help);
+      expect(button, findsOneWidget);
+      expect(
+        tester
+            .widget<MastheadButton>(
+              find.ancestor(of: button, matching: find.byType(MastheadButton)),
+            )
+            .symbol,
+        Symbol.help,
+      );
+      // Before the gear, on its line, a little apart.
+      final gear = tester.getRect(find.byTooltip('Settings'));
+      final mark = tester.getRect(button);
+      expect(mark.size, gear.size);
+      expect(mark.top, gear.top);
+      expect(gear.left - mark.right, 8);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.calls, ['open']);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsNothing);
+      expect(find.text('Send file'), findsOneWidget);
+    });
+
+    testWidgets('files that arrive while the film plays: their page comes '
+        'over it, and the film waits', (tester) async {
+      final player = fakeFilm();
+      await pump(tester);
+      await tester.tap(find.byTooltip(help));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('tutorial-start')));
+      await tester.pump();
+      expect(player.playing, isTrue);
+      app.show(
+        const Arrival(
+          from: 'MacBook Pro',
+          count: 1,
+          bytes: 1200000,
+          files: [FileView(name: 'a.pdf', bytes: 1200000)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ArrivalPage), findsOneWidget);
+      expect(find.text('Receiving files').hitTestable(), findsOneWidget);
+      expect(player.playing, isFalse);
+      expect(player.calls.last, 'pause');
+      // The page goes: the film is there again, and still waits.
+      app.show(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.playing, isFalse);
+    });
+
+    testWidgets('the first start offers it under the two ways', (tester) async {
+      final player = fakeFilm();
+      keyless();
+      await pump(tester);
+      expect(find.byTooltip(help), findsNothing);
+      final first = tester.getRect(find.text('This is my first device'));
+      final add = tester.getRect(find.text('Add to my devices'));
+      final film = tester.getRect(find.text(watch));
+      expect(add.top, greaterThan(first.bottom));
+      expect(film.top, greaterThan(add.bottom));
+      await tester.tap(find.text(watch));
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialPage), findsOneWidget);
+      expect(player.calls, ['open']);
+      expect(app.calls, isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Connect your devices'), findsOneWidget);
+    });
+
+    for (final lang in Lang.values) {
+      testWidgets('at 320 × 568 in ${lang.code} at text ×2 the first '
+          'start\'s button keeps its words whole, and the two buttons of '
+          'home stay in reach', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const size = Size(320, 568);
+        keyless(language: lang.code);
+        final s = app.strings;
+        await pump(tester, size: size, wordFont: true);
+        expect(tester.takeException(), isNull);
+        await fit.reachable(tester, find.text(s.watchTutorial), size, 'watch');
+        fit.whole(tester, find.text(s.watchTutorial), 'watch');
+        fit.wordsWhole(tester, 'the first start, ${lang.code} ×2');
+
+        app.current = app.current.copyWith(key: testKey.encode());
+        app.set();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await fit.reachable(
+          tester,
+          find.byTooltip(s.tutorialTitle),
+          size,
+          'help',
+        );
+        await fit.reachable(tester, find.byTooltip(s.settings), size, 'gear');
+        // The app's name is whole beside them.
+        fit.whole(tester, find.text('File Syncer'), 'the name');
+        expect(
+          tester.getRect(find.text('File Syncer')).right,
+          lessThanOrEqualTo(
+            tester.getRect(find.byTooltip(s.tutorialTitle)).left,
+          ),
+        );
+      });
+    }
+  });
+
   testWidgets('without file access the screen says why it is needed and '
       'offers to allow it; the rest shows once it is given', (tester) async {
     access = false;
@@ -1068,9 +1199,14 @@ void main() {
       await pump(tester);
       expect(find.text('Connect your devices'), findsOneWidget);
       expect(find.text(en.circleSetupText), findsOneWidget);
-      expect(find.byType(TxButton), findsNWidgets(2));
+      expect(find.byType(TxButton), findsNWidgets(3));
       expect(button('This is my first device'), findsOneWidget);
       expect(button('Add to my devices'), findsOneWidget);
+      // And, lesser than the two, the film that shows them.
+      expect(
+        tester.widget<TxButton>(button('Watch how it works · 1 min')).kind,
+        AppButtonKind.quiet,
+      );
       // Nothing to go back to, no settings, nothing to send with.
       expect(find.byType(IconButton), findsNothing);
       expect(find.byType(AppButton), findsNothing);

@@ -17,6 +17,7 @@ import 'recipients.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
 import 'updater.dart';
+import 'tutorial_page.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
 /// things stand.
@@ -175,10 +176,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           Masthead(
             inset: pad,
-            trailing: MastheadButton(
-              symbol: Symbol.settings,
-              label: s.settings,
-              onPressed: _openSettings,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                MastheadButton(
+                  symbol: Symbol.help,
+                  label: s.tutorialTitle,
+                  onPressed: () => TutorialPage.open(context, widget.app),
+                ),
+                MastheadButton(
+                  symbol: Symbol.settings,
+                  label: s.settings,
+                  onPressed: _openSettings,
+                ),
+              ],
             ),
           ),
           Expanded(

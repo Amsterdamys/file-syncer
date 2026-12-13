@@ -14,6 +14,7 @@ import 'symbols.dart';
 import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
+import 'tutorial_page.dart';
 
 /// **Start over with a new key**, which says in its row, once it made a
 /// new key, what to do next.
@@ -173,6 +174,11 @@ class PhoneSettings extends StatelessWidget {
                 value: languageChoices(s)[languageChoice(app)]!,
                 symbol: Symbol.chevronRight,
                 onTap: () => showLanguagePage(context, app),
+              ),
+              SettingRow(
+                label: s.tutorialRow,
+                symbol: Symbol.chevronRight,
+                onTap: () => TutorialPage.open(context, app),
               ),
             ],
           ),
