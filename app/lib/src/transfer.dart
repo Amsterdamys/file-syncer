@@ -66,7 +66,8 @@ class Transfer {
 /// Only the last [window] counts, so the speed follows the network as it is
 /// now; and nothing is said before [settle] has passed, because the first
 /// numbers jump about. Counts come several times a second while a transfer
-/// moves: a gap longer than [settle] between two of them is a pause, after
+/// moves. A short gap between two of them counts as slowness, and the
+/// speed stays on the screen; a gap longer than [window] is a pause, after
 /// which the reckoning starts again.
 class Pace {
   Pace({
@@ -84,9 +85,11 @@ class Pace {
     if (_marks.isNotEmpty) {
       final (before, then) = _marks.last;
       // A file that did not go through takes its bytes back, and after a
-      // pause the time in which nothing moved must not count as slowness:
-      // in both cases the reckoning starts again.
-      if (done < before || when.difference(then) > settle) _marks.clear();
+      // long pause the time in which nothing moved must not count as
+      // slowness: in both cases the reckoning starts again. A shorter
+      // pause does count: a transfer that goes in bursts would otherwise
+      // show its speed and take it away again every few seconds.
+      if (done < before || when.difference(then) > window) _marks.clear();
     }
     _marks.add((done, when));
     // The newest mark that is a whole window old stays as the far end.

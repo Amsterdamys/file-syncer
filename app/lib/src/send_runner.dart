@@ -125,7 +125,17 @@ class SendRunner {
     this.findTimeout = const Duration(seconds: 5),
     this.vpnOn,
     this.unreached,
+    this.aloneOver = kAloneOver,
   });
+
+  /// A file bigger than this goes alone, also to a device that takes
+  /// several at once: big files that share the Wi-Fi and the other
+  /// device's disk each go slower, and one of them standing still for too
+  /// long ends the whole send.
+  static const int kAloneOver = 200 * 1024 * 1024;
+
+  /// The size above which a file goes alone ([kAloneOver]).
+  final int aloneOver;
 
   /// Told that the device with this id did not answer as itself at an
   /// address: nothing answered there, another device did, or the request
@@ -380,6 +390,10 @@ class SendRunner {
     // The files that are going, each with how much of it is through.
     final going = <int, int>{};
     var next = 0;
+    // Whether a file that goes alone is going, and what completes when a
+    // file is over: those that wait for their turn then look again.
+    var bigGoing = false;
+    var freed = Completer<void>();
     // What ended the whole send, once something has.
     SendEnd? ended;
     // Stops every upload that is going: when the user stops the send, and
@@ -416,7 +430,15 @@ class SendRunner {
     Future<void> worker() async {
       while (ended == null && next < total) {
         if (stopped()) return end(SendEnd.cancelled);
+        if (going.isNotEmpty && (bigGoing || sizes[next] > aloneOver)) {
+          // A big file goes alone: it waits for those that are going,
+          // and the files after it wait for it.
+          await freed.future;
+          continue;
+        }
         final i = next++;
+        final big = sizes[i] > aloneOver;
+        if (big) bigGoing = true;
         say();
         going[i] = 0;
         if (shows) onFile?.call(i, FileStage.going, 0);
@@ -438,6 +460,10 @@ class SendRunner {
           cancel: halt,
         );
         going.remove(i);
+        if (big) bigGoing = false;
+        final turn = freed;
+        freed = Completer<void>();
+        turn.complete();
         if (outcome == UploadOutcome.saved) {
           sent++;
           through += sizes[i];

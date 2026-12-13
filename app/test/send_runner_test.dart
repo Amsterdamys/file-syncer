@@ -173,6 +173,7 @@ void main() {
     FakeNet net, {
     Future<bool> Function()? vpnOn,
     void Function(String id, Uri address)? unreached,
+    int? aloneOver,
   }) => SendRunner(
     me: () => me,
     find: net.find,
@@ -184,6 +185,7 @@ void main() {
     pollEvery: const Duration(milliseconds: 10),
     vpnOn: vpnOn,
     unreached: unreached,
+    aloneOver: aloneOver ?? SendRunner.kAloneOver,
   );
 
   Future<SendResult> run(
@@ -638,6 +640,45 @@ void main() {
       expect(net.ended, five);
       expect(net.shares, everyElement(1));
       expect(result.sent, 5);
+    });
+
+    test('a big file goes alone: nothing goes with it, the small ones '
+        'before and after it go together, and the order is kept', () async {
+      final net = FakeNet(offers: {before: takesThree});
+      final all = [
+        ...files(['a', 'b']),
+        File('${tmp.path}/BIG')..writeAsBytesSync(List.filled(10, 1)),
+        ...files(['c', 'd', 'e']),
+      ];
+      for (final name in ['a', 'b', 'BIG', 'c', 'd', 'e']) {
+        net.hold[name] = Completer<void>();
+      }
+      final running = runnerFor(
+        net,
+        aloneOver: 5,
+      ).run(all, kind: OfferKind.files, target: target);
+      await settle();
+      expect(net.uploads.map((u) => u.$2), ['a', 'b']);
+      net.hold['a']!.complete();
+      await settle();
+      expect(net.uploads.map((u) => u.$2), ['a', 'b'], reason: 'b still goes');
+      net.hold['b']!.complete();
+      await settle();
+      expect(net.uploads.map((u) => u.$2), ['a', 'b', 'BIG']);
+      expect(net.going, 1);
+      net.hold['BIG']!.complete();
+      await settle();
+      expect(net.going, 3);
+      for (final name in ['c', 'd', 'e']) {
+        net.hold[name]!.complete();
+      }
+      final result = await running;
+      expect(net.uploads.map((u) => u.$2), ['a', 'b', 'BIG', 'c', 'd', 'e']);
+      expect((result.end, result.sent, result.failed), (SendEnd.done, 6, 0));
+    });
+
+    test('files over 200 MB are the big ones', () {
+      expect(SendRunner.kAloneOver, 200 * 1024 * 1024);
     });
 
     test('fewer files than it takes: no more uploads than files', () async {

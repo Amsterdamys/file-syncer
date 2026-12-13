@@ -1778,3 +1778,18 @@ this and called it a bug. Now both places say **Join other devices**
 digits names that one button and says where it is found, and its
 countdown reads "These digits work for 4:52". The tutorial film still
 shows the old name on the first start.
+
+## Big files go one by one (2026-12-13)
+
+The owner's rule, after a send of eight videos of about 1.7 GB each
+from a phone to a laptop ended with "Connection lost" at about a sixth:
+a file over 200 MB goes alone, also to a device that takes three at
+once. The files before it finish first and those after it wait; small
+files still go three at a time. The sender decides this, so nothing
+changes in what travels.
+
+The same day the speed stopped vanishing: a pause between two counts
+restarts the reckoning only when it is longer than the five seconds the
+speed is taken over (before: two seconds). A shorter pause counts as
+slowness. A transfer that came in bursts showed its speed for a second
+and took it away again.

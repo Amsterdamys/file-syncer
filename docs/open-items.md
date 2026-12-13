@@ -33,6 +33,19 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
+## A big send ended with "Connection lost": cause not found
+
+Seen by the owner on 2026-12-13 with 2.1.x: eight videos, 12.2 GB, from
+an Android phone to somebody else's Windows laptop, three at once, all
+at about 16 % four minutes before it ended; nothing was saved. No log
+could be read. What the code says: one file whose connection takes or
+gives nothing for ten seconds (`stallTimeout` in `peer_client.dart`,
+`idleTimeout` in the receiver) ends the whole send, nothing is tried
+again, and what arrived of a file is deleted. Since then big files go
+one by one (`docs/decisions.md`); not built: trying a file again, going
+on where it stopped, a longer limit. Not tried with big files by the
+builder, and not published.
+
 ## One name for joining: published in 2.1.1 on 2026-12-13
 
 Published as 2.1.1 (build 10). Before that it was on the owner's Mac,

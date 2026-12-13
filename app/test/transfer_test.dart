@@ -69,6 +69,21 @@ void main() {
       expect(pace.speed, 30 * mb);
     });
 
+    test('a short pause does not take the speed away: it counts as '
+        'slowness, as that is how fast it really went', () {
+      final pace = Pace();
+      for (var s = 0; s <= 10; s++) {
+        pace.at(s * 30 * mb, at(s));
+      }
+      // Three seconds in which nothing moved, again and again.
+      pace.at(300 * mb + 30 * mb, at(13));
+      expect(pace.speed, isNotNull);
+      expect(pace.speed, lessThan(30 * mb));
+      pace.at(300 * mb + 60 * mb, at(16));
+      expect(pace.speed, isNotNull);
+      expect(pace.left(1000 * mb), isNotNull);
+    });
+
     test('two counts in the same instant give no speed, whatever the '
         'settings', () {
       final pace = Pace(settle: Duration.zero)
