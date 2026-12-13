@@ -1527,8 +1527,14 @@ Mac, over the app, never after an uninstall (`docs/lessons.md`, "Put the
 app on a real iPhone or iPad"); whether Xcode then gets a new seven days
 by itself was not seen yet. The owner was told on the day and before,
 and said on 2026-12-09: "iPad just ignored for now". So it was not
-installed again: the app there no longer opens, and still has 1.2.0.
-Leave it until the owner asks.
+installed again, and the app there no longer opened.
+
+**Installed again on 2026-12-13, at the owner's word: 2.1.0, over the
+app.** The device says 2.1.0. The permission it was signed with was
+given on 2026-12-10 and ends on **2026-12-17, about 10:08 UTC**: the
+app stops opening then. Starting it from the Mac was refused
+("RequestDenied"); the builder did not see it run, and the iPad is not
+added to the owner's devices yet.
 
 **Seen with the real iPad on 2026-12-02,** from the Mac; nobody but the
 owner saw its screen:
