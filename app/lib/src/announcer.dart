@@ -13,12 +13,13 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 abstract class Announcer {
   /// Announces this device as [me] on [port], with [tag] telling which
   /// circle it is in, and, while [joining], that Add a device is open on
-  /// it; an announcement that is already running is replaced.
+  /// it; without a [tag], as a device that is not set up. An announcement
+  /// that is already running is replaced.
   /// [onState] gets `true` once the device is findable and `false` when it
   /// stops being so.
   Future<void> start({
     required Peer me,
-    required String tag,
+    required String? tag,
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
@@ -30,11 +31,13 @@ abstract class Announcer {
 
 /// What a device announces: its name, the version, its circle's [tag] and,
 /// only while Add a device is open ([joining]), `join`. Never the code.
-Map<String, String> announcement(Peer me, String tag, bool joining) => {
+/// A device that has no key yet (no [tag]) says that it is not set up, in
+/// place of a circle; there is nothing to add to it.
+Map<String, String> announcement(Peer me, String? tag, bool joining) => {
   kNameKey: encodeName(me.name),
   kVersionKey: kVersion,
-  kCircleKey: tag,
-  if (joining) kJoinKey: '1',
+  if (tag == null) kSetUpKey: kNotSetUp else kCircleKey: tag,
+  if (tag != null && joining) kJoinKey: '1',
 };
 
 /// Announces through a `dns-sd` child process (macOS). The child is started
@@ -64,7 +67,7 @@ class DnsSdAnnouncer implements Announcer {
   @override
   Future<void> start({
     required Peer me,
-    required String tag,
+    required String? tag,
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
@@ -80,7 +83,7 @@ class DnsSdAnnouncer implements Announcer {
   Future<void> _launch(
     int mine,
     Peer me,
-    String tag,
+    String? tag,
     bool joining,
     int port,
     void Function(bool findable) onState,
@@ -155,7 +158,7 @@ class BonsoirAnnouncer implements Announcer {
   @override
   Future<void> start({
     required Peer me,
-    required String tag,
+    required String? tag,
     required bool joining,
     required int port,
     required void Function(bool findable) onState,

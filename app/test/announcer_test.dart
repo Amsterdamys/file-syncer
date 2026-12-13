@@ -74,6 +74,18 @@ void main() {
     expect(dnsSd.calls.single.txt.containsKey('code'), isFalse);
   });
 
+  test('a device without a key announces that it is not set up: its name '
+      'and the version, no circle and no adding', () async {
+    expect(announcement(me, null, false), {
+      'name': "Jordan's%20Mac%20%C3%BC",
+      'v': '2',
+      'setup': '0',
+    });
+    // Nothing can be added to a device that has no key.
+    expect(announcement(me, null, true).containsKey('join'), isFalse);
+    expect(announcement(me, 'tag1', false).containsKey('setup'), isFalse);
+  });
+
   test('join 1 only while joining', () async {
     expect(announcement(me, 'tag1', false).containsKey('join'), isFalse);
     expect(announcement(me, 'tag1', true)['join'], '1');

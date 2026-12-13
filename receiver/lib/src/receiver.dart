@@ -345,7 +345,12 @@ class Receiver {
     this._windowsNames,
     this._progressEvery,
     this._tally,
+    this._setUp,
   );
+
+  /// Whether this device has its key. One that has none only says who it
+  /// is, and that it is not set up; everything else is not there.
+  final bool _setUp;
 
   final HttpServer _server;
 
@@ -394,6 +399,7 @@ class Receiver {
     required Peer Function() me,
     required FutureOr<bool> Function(Offer offer) decide,
     required SecurityContext security,
+    bool setUp = true,
     String Function()? tag,
     bool Function()? joining,
     JoinHost? Function()? join,
@@ -412,7 +418,7 @@ class Receiver {
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
-    unawaited(_removeStaleParts(folder(), DateTime.now()));
+    if (setUp) unawaited(_removeStaleParts(folder(), DateTime.now()));
     final tally = _Tally(log, tallyEvery);
     // anyIPv6 is dual-stack: it accepts IPv4 connections too.
     // Only TLS, with the circle's certificate: there is no plain mode.
@@ -447,6 +453,7 @@ class Receiver {
       windowsNames ?? Platform.isWindows,
       progressEvery,
       tally,
+      setUp,
     );
     server.listen(
       (request) {
@@ -635,6 +642,17 @@ class Receiver {
       return _reply(request, 400, 'bad path');
     }
     final method = request.method;
+    if (!_setUp) {
+      // No key yet: who it is, and nothing else, whatever is asked and
+      // whoever asks.
+      if (method == 'GET' &&
+          segments.length == 1 &&
+          segments[0] == kWhoSegment) {
+        return _replyJson(request, {kVersionKey: kVersion, kSetUpKey: false});
+      }
+      _tally.notFound();
+      return _reply(request, 404, 'not found');
+    }
     final tag = _tag;
     if (tag != null &&
         method == 'GET' &&

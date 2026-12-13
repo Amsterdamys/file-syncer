@@ -251,8 +251,8 @@ class FakeDnsSd {
 class FakeAnnouncer implements Announcer {
   final starts = <(Peer, int)>[];
 
-  /// The tag of each announcement.
-  final tags = <String>[];
+  /// The tag of each announcement; `null` for "not set up".
+  final tags = <String?>[];
 
   /// Whether each announcement said that Add a device is open.
   final joinings = <bool>[];
@@ -266,7 +266,7 @@ class FakeAnnouncer implements Announcer {
   @override
   Future<void> start({
     required Peer me,
-    required String tag,
+    required String? tag,
     required bool joining,
     required int port,
     required void Function(bool findable) onState,

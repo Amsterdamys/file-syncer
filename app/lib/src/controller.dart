@@ -426,7 +426,17 @@ class AppController extends ChangeNotifier {
   }
 
   /// The port the receiver listens on, or `null` while it can't.
-  int? get listeningPort => _receiver?.port;
+  int? get listeningPort => _listeningAs == null ? null : _receiver?.port;
+
+  /// The port on which this device answers who it is: [listeningPort], or,
+  /// while it has no key, the port on which it says only that it is not
+  /// set up.
+  int? get answeringPort => _receiver?.port;
+
+  /// The certificate of a device that has no key: of a key that is made
+  /// for it alone and that nobody else ever has. Made when it is first
+  /// needed.
+  late final CircleIdentity _nobody = CircleIdentity.of(CircleKey.random());
 
   /// What keeps this device from receiving, and what to do about it.
   String? get problem {
@@ -761,11 +771,12 @@ class AppController extends ChangeNotifier {
   }
 
   /// Listens with the circle's certificate, and announces. Without a key
-  /// it does nothing: no device could reach this one.
+  /// no device could reach this one: it only says that it is not set up
+  /// ([_listenBare]).
   Future<void> _listen() async {
     if (_closed || _suspended || _receiver != null) return;
     final circle = _current;
-    if (circle == null) return;
+    if (circle == null) return _listenBare();
     try {
       final receiver = await Receiver.start(
         security: circle.identity.serverContext(),
@@ -803,18 +814,53 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// A device without a key: it answers who it is and that it is not set
+  /// up, and announces the same, so that **Check connection** on another
+  /// device can say why this one is not in its list. It takes nothing: no
+  /// request, no file, no adding. A port that is taken is tried again,
+  /// and is no problem to tell the user of, who has nothing to receive
+  /// yet.
+  Future<void> _listenBare() async {
+    try {
+      final receiver = await Receiver.start(
+        setUp: false,
+        security: _nobody.serverContext(),
+        folder: () => Directory(_settings.folder),
+        token: () => '',
+        me: () => _settings.me,
+        decide: (_) => false,
+        port: port,
+        address: address,
+        log: log,
+      );
+      if (_closed || _suspended || _current != null) {
+        await receiver.close();
+        return;
+      }
+      _receiver = receiver;
+      _listeningAs = null;
+      await _startAnnouncing();
+    } on SocketException catch (e) {
+      log('cannot answer on port $port: ${e.message}');
+      _retry = Timer(retryEvery, () => _inTurn(_listen));
+    }
+  }
+
   /// Announces this device under its current id and name, in the circle it
-  /// listens in, and whether **Add a device** is open.
+  /// listens in, and whether **Add a device** is open; or, without a key,
+  /// as not set up.
   Future<void> _startAnnouncing() async {
     final receiver = _receiver;
     final circle = _listeningAs;
-    if (_closed || _suspended || receiver == null || circle == null) return;
+    if (_closed || _suspended || receiver == null) return;
     await announcer.start(
       me: _settings.me,
-      tag: circle.tag,
-      joining: _addingOpen(),
+      tag: circle?.tag,
+      joining: circle != null && _addingOpen(),
       port: receiver.port,
       onState: (findable) {
+        // Nobody looks for a device that is not set up.
+        if (circle == null) return;
         if (_closed || _notFindable == !findable) return;
         _notFindable = !findable;
         _changed();

@@ -52,6 +52,32 @@ void main() {
   });
 
   group('foundFrom', () {
+    test('a device that announces it is not set up is nobody\'s: not of '
+        'this circle, not an old one, not one that adds (as version 2.0.0 '
+        'reads it too)', () {
+      const bare = {'name': 'Pixel%208', 'v': '2', 'setup': '0'};
+      expect(
+        foundFrom(
+          name: '0123456789abcdef',
+          attributes: bare,
+          hostAddresses: const ['192.168.1.23'],
+          port: 8765,
+          tag: 'tag1',
+          oldTag: 'old1',
+        ),
+        isNull,
+      );
+      expect(
+        joiningFrom(
+          name: '0123456789abcdef',
+          attributes: bare,
+          hostAddresses: const ['192.168.1.23'],
+          port: 8765,
+        ),
+        isNull,
+      );
+    });
+
     test('the id is the service\'s name, the display name is decoded', () {
       final found = foundFrom(
         name: 'fedcba9876543210',

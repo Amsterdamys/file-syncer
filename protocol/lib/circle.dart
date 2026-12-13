@@ -13,6 +13,15 @@ const kVersion = '2';
 const kCircleKey = 'circle';
 const kJoinKey = 'join';
 
+/// What a device that has no key yet announces in place of its circle's
+/// tag: `setup` with [kNotSetUp] in its announcement, `false` in its answer
+/// to "who is there?". It is there so that **Check connection** on another
+/// device can say "not set up yet"; such a device accepts nothing. A
+/// device that is set up never says it. Devices of 2.0.0 look for their
+/// own tag, or for `join`, and so pass such a device by.
+const kSetUpKey = 'setup';
+const kNotSetUp = '0';
+
 /// The order n of the NIST P-256 curve.
 final BigInt p256Order = BigInt.parse(
     'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',

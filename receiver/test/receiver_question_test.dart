@@ -98,6 +98,75 @@ void main() {
     expect((await wire.send('GET', '/offer/x', [], token: null)).$1, 401);
   });
 
+  group('a device that is not set up', () {
+    late Receiver bare;
+    late Wire to;
+
+    setUp(() async {
+      bare = await Receiver.start(
+        setUp: false,
+        security: testIdentity.serverContext(),
+        folder: () => Directory('${tmp.path}/never'),
+        token: () => 't0k',
+        me: () => me,
+        tag: () => tag,
+        joining: () => true,
+        decide: (o) {
+          asked.add(o);
+          return true;
+        },
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      bare.events.listen(events.add);
+      to = Wire(bare.port);
+    });
+    tearDown(() => bare.close());
+
+    test('says who it is and that it is not set up, and names no circle '
+        'and no adding', () async {
+      final (status, body) = await to.send('GET', '/who', [], token: null);
+      expect(status, 200);
+      expect(jsonDecode(body), {
+        'who': {'id': '0123456789abcdef', 'name': 'MacBook Pro'},
+        'v': '2',
+        'setup': false,
+      });
+    });
+
+    test('takes nothing: no request, no file, no adding, even with the '
+        'token, and its folder is never made', () async {
+      final offer = utf8.encode(
+        jsonEncode({
+          'count': 1,
+          'bytes': 3,
+          'kind': 'files',
+          'from': {'id': 'fedcba9876543210', 'name': 'Pixel 8'},
+        }),
+      );
+      for (final (method, path, body) in [
+        ('POST', '/offer', offer),
+        ('GET', '/offer/x', <int>[]),
+        ('PUT', '/upload/a.txt', [1, 2, 3]),
+        ('POST', '/offer/x/done', <int>[]),
+        ('POST', '/join/start', utf8.encode('{}')),
+        ('POST', '/join/finish', utf8.encode('{}')),
+      ]) {
+        for (final token in ['t0k', null]) {
+          expect(
+            (await to.send(method, path, body, token: token)).$1,
+            404,
+            reason: '$method $path with ${token ?? 'no token'}',
+          );
+        }
+      }
+      expect(asked, isEmpty);
+      expect(events, isEmpty);
+      expect(Directory('${tmp.path}/never').existsSync(), isFalse);
+    });
+  });
+
   test(
     'a receiver that was given no tag does not answer the question',
     () async {

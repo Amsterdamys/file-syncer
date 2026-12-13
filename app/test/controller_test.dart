@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:screensync/src/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/direct_search.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/settings.dart';
@@ -2108,27 +2109,86 @@ void main() {
       return port;
     }
 
-    test('without a key nothing listens or announces', () async {
+    test('without a key the device says only that it is not set up: it '
+        'announces that, answers who it is, and takes nothing', () async {
       keyless();
-      final port = await freePort();
-      final c = build(port: port);
+      final c = build();
       await c.start();
       expect(c.hasKey, isFalse);
       expect((c.circle, c.identity, c.tag), (null, null, null));
       expect(c.access?.bearer, isNull);
+      // It does not receive, and says so; it only answers.
       expect(c.listeningPort, isNull);
-      expect(announcer.starts, isEmpty);
-      await expectLater(
-        Socket.connect(InternetAddress.loopbackIPv4, port),
-        throwsA(isA<SocketException>()),
+      expect(c.problem, isNull);
+      final port = c.answeringPort!;
+      expect(announcer.tags, [null]);
+      expect(announcer.joinings, [false]);
+      expect(announcer.starts.single.$2, port);
+
+      // Whoever asks, with whatever certificate it takes.
+      final http = anyCertificateClient();
+      addTearDown(() => http.close(force: true));
+      Future<(int, String)> ask(String method, String path) async {
+        final request = await http.openUrl(
+          method,
+          Uri.parse('https://127.0.0.1:$port$path'),
+        );
+        request.headers.set('authorization', 'Bearer ${testKey.bearer}');
+        final response = await request.close();
+        return (response.statusCode, await utf8.decodeStream(response));
+      }
+
+      final (status, body) = await ask('GET', '/who');
+      expect(status, 200);
+      expect(jsonDecode(body), {
+        'who': {'id': 'mac1', 'name': "Jordan's MacBook Pro"},
+        'v': '2',
+        'setup': false,
+      });
+      expect((await ask('POST', '/offer')).$1, 404);
+      expect((await ask('PUT', '/upload/a.txt')).$1, 404);
+      expect((await ask('POST', '/join/start')).$1, 404);
+      expect(shell.asks, isEmpty);
+      expect(folder.existsSync(), isFalse);
+      // The search of a device that is set up does not take it for one of
+      // its own: its certificate holds no key anyone has.
+      expect(
+        await askWho(
+          circleClient(testIdentity),
+          Uri.parse('https://127.0.0.1:$port'),
+          tag: testKey.tag,
+        ),
+        isNull,
       );
-      // Nor once it is back on the screen; and there is nothing to add to.
+
+      // The same once it is back on the screen; there is nothing to add to.
       await c.suspend();
+      expect(c.answeringPort, isNull);
       await c.resume();
       await c.openAdding();
       expect(c.adding, isNull);
       expect(c.listeningPort, isNull);
-      expect(announcer.starts, isEmpty);
+      expect(announcer.tags, [null, null]);
+      expect(announcer.joinings, [false, false]);
+    });
+
+    test('once it has its key, the device stops saying it is not set up: it '
+        'listens and announces in its circle, on the same port', () async {
+      keyless();
+      final port = await freePort();
+      final c = build(port: port);
+      await c.start();
+      expect(c.answeringPort, port);
+      await c.startFirstDevice();
+      final key = CircleKey.decode((await store.load()).key!)!;
+      expect(c.listeningPort, port);
+      expect(announcer.tags, [null, key.tag]);
+      final phone = Phone(
+        port,
+        identity: CircleIdentity.of(key),
+        token: key.bearer,
+      );
+      expect((await phone.offer(1, 10))['state'], 'accepted');
     });
 
     test('This is my first device makes a key and listens over TLS', () async {
@@ -2145,8 +2205,8 @@ void main() {
       final key = CircleKey.decode((await store.load()).key!)!;
       expect(c.circle, key);
       expect((c.access?.bearer, c.tag), (key.bearer, key.tag));
-      expect(announcer.tags, [key.tag]);
-      expect(announcer.joinings, [false]);
+      expect(announcer.tags, [null, key.tag]);
+      expect(announcer.joinings, [false, false]);
       final port = c.listeningPort!;
       final phone = Phone(
         port,
@@ -2169,7 +2229,7 @@ void main() {
       // A second tap keeps the key.
       await c.startFirstDevice();
       expect(c.circle, key);
-      expect(announcer.starts, hasLength(1));
+      expect(announcer.tags, [null, key.tag]);
     });
 
     test('requests need the circle\'s bearer: another circle\'s, or the '
@@ -2274,7 +2334,10 @@ void main() {
       expect((await store.load()).key, isNull);
       expect(told.last, isFalse, reason: 'the screens hear it went back');
       expect(c.listeningPort, isNull);
-      expect(announcer.starts, isEmpty);
+      // Never in the circle of the key that was not saved; and it says
+      // again that it is not set up.
+      expect(announcer.tags, everyElement(isNull));
+      expect(c.answeringPort, isNotNull);
 
       await Process.run('chmod', ['755', support]);
       await c.startFirstDevice();
