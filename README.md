@@ -160,6 +160,11 @@ update, and more: each device is added again, once (below).
 
 ## Connecting your devices
 
+**A one-minute video inside the app shows these steps** (from version
+2.1): **Watch how it works** on the first start, the **?** button of the
+main screen, or **How to use File Syncer (video)** in the settings. It
+plays without the internet and starts with the sound off.
+
 Your devices share a key that only they know. Only devices with the same
 key see each other, and what they send each other is encrypted. The key
 is never shown, and you never type it: six digits stand in for it, once,

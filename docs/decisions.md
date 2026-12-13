@@ -1682,3 +1682,31 @@ that pass found.
   sidebar gives way to the tabs. Names (of devices, files, folders) may
   still break anywhere: they may have no space at all. What the computer
   still cuts is in `docs/open-items.md`.
+
+## The tutorial film, and results that leave (2026-12-13)
+
+- **The film lives inside the app** (the owner: "The video lives inside
+  our app"): it plays with no internet, as the app promises. It was
+  exported smaller for that (three films, 11.7 MB), and the owner
+  agreed to the size "if it will look the same".
+- **It never starts by itself and starts with the sound off** (the
+  owner's wish; the sound is only music). The sound button's choice
+  holds until the app is closed. On a phone the page turns to
+  landscape and puts the screen back when it closes.
+- **Played with `video_player`** and `video_player_win`: each system's
+  own decoder. A player that brings its own decoder would add about
+  25 MB to every app.
+- **No mention of a film after an update yet.** The owner: later, when
+  there are films about single features. The update question is shown
+  by the old app, which cannot hold the new film.
+- **A result of receiving that went well leaves the main screen after
+  3 seconds** (the owner: an old "file saved" still stood there after a
+  later text). Results that ended before it do not come back in its
+  place. A receiving that failed stays: the builder's call, so that it
+  cannot be missed.
+- **Pull down to search again on the phone, and Search again always
+  under the devices** (the owner's wish).
+- **Chapter titles come from the film's manifest**
+  (`app/assets/tutorial/manifest.json`), in the three languages: one
+  more kind of text outside `l10n.dart`, since they belong to the film.
+

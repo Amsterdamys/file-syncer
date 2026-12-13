@@ -97,8 +97,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-12: protocol 101 tests, receiver 163,
-app 2086. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-13: protocol 101 tests, receiver 163,
+app 2167. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -155,7 +155,9 @@ the owner data.
    One kind of text cannot stand there: the few lines of what is new in
    a version, which the apps of the version *before* show. They are in
    `tool/whats_new.json`, in the same three languages
-   (`docs/releasing.md`).
+   (`docs/releasing.md`). The titles of the tutorial film's steps are the
+   other exception: they come with the film
+   (`app/assets/tutorial/manifest.json`).
 8. **Received files are never hidden and never replaced.** No hidden
    folders for the user's files. A second file of the same name becomes
    `name (2).ext`.

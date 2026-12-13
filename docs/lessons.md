@@ -1822,3 +1822,10 @@ on 2026-12-11 (its page lists every picture and how it was taken):
 - **`pgrep -fl dns-sd` prints the announcements' values,** the owner's
   own device among them. List only the ids you started, or cut the
   values off before printing.
+
+### A widget test that reads an asset twice gets the first test's copy
+
+`rootBundle` caches what it loaded. A test that opens the tutorial page
+after another test loaded the manifest never finishes loading: call
+`rootBundle.clear()` first (`fakeFilm()` in `app/test/fakes.dart` does).
+

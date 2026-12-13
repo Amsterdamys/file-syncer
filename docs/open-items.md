@@ -4,15 +4,44 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Tutorial playback in the app · 2026-12-13
+## The tutorial inside the app, and three small changes: built 2026-12-13, test version 2.0.9
 
-The [tutorial](../designs/video/README.md) illustrates v2.0.0. Check the steps
-against the target app before shipping it. The [English, Russian and Serbian
-Latin exports](../app/assets/tutorial/manifest.json) passed media checks, and
-the offline review player passed in Chrome on macOS. The files are outside
-the Flutter asset list. App integration and native checks of language selection,
-playback, captions and chapter navigation are still pending on Android, iOS,
-macOS and Windows.
+Built on the branch `tutorial` (not published): the 75-second tutorial
+plays inside the app (first start, the "?" button of the main screen,
+the settings), a result of receiving that went well leaves the main
+screen after 3 seconds, the phone searches again on a pull down, and
+**Search again** is always under the phone's devices. The films are
+11.7 MB together (exported at CRF 28, music at 96 kbit/s); the Android
+file grew from 58 MB to 74 MB.
+
+Seen in the Android emulator (API 35): the button on the first start,
+the screen turning to landscape and back upright on closing, the film
+playing with the sound off, the steps list and a jump to step 3, the
+"?" button, the pull down starting a search. Android shows its own
+"Viewing full screen" hint over the film once.
+
+Installed as the test version 2.0.9 (build 8) on the owner's Mac and
+Xiaomi on 2026-12-13; the builder saw the version on each and nothing
+else there.
+
+Not seen by anyone yet:
+
+- Captions on any device; the sound button's effect (the emulator has
+  no sound).
+- The film on Windows (`video_player_win` 3.3.2 was never built on the
+  laptop's Flutter 3.50; the laptop was off), on the Mac, on an iPhone
+  or iPad (rotation, the bars coming back).
+- A result leaving after 3 seconds on a real device. The 3 seconds run
+  also while the app is not on screen: a result that came in the
+  background is gone before anybody looks, and the notification is then
+  the only trace.
+- A playback error after the film opened is not shown; only a film that
+  cannot be opened gives the line.
+- The computer has no second **Search again**: its always-visible
+  refresh button beside "Send to" does this.
+- `VideoFilmPlayer` (the plugin's wrapper) has no test.
+- The film illustrates 2.0.0: check its steps when a shown screen
+  changes (`designs/video/README.md`).
 
 ## 2.0.0: published 2026-12-13 after the owner's test of 1.9.9
 
