@@ -1129,7 +1129,7 @@ void main() {
       await pump(tester);
       expect(find.byTooltip(help), findsNothing);
       final first = tester.getRect(find.text('This is my first device'));
-      final add = tester.getRect(find.text('Add to my devices'));
+      final add = tester.getRect(find.text('Join other devices'));
       final film = tester.getRect(find.text(watch));
       expect(add.top, greaterThan(first.bottom));
       expect(film.top, greaterThan(add.bottom));
@@ -1358,7 +1358,7 @@ void main() {
       expect(find.text(en.circleSetupText), findsOneWidget);
       expect(find.byType(TxButton), findsNWidgets(3));
       expect(button('This is my first device'), findsOneWidget);
-      expect(button('Add to my devices'), findsOneWidget);
+      expect(button('Join other devices'), findsOneWidget);
       // And, lesser than the two, the film that shows them.
       expect(
         tester.widget<TxButton>(button('Watch how it works · 1 min')).kind,
@@ -1409,7 +1409,7 @@ void main() {
         'the main screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('Add to my devices'));
+      await tester.tap(button('Join other devices'));
       await tester.pumpAndSettle();
       expect(find.text(en.joinText), findsOneWidget);
       expect(find.text('Send file'), findsNothing);

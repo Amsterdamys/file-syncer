@@ -626,7 +626,7 @@ this page disagree, this page is newer.
   `docs/how-it-works.md`). So a device of another build can be added to
   a circle like any other (follows from the code; not tried).
 - **A new device asks at its first start** (**This is my first device**
-  / **Add to my devices**) and shows nothing else until answered, as the
+  / **Join other devices**) and shows nothing else until answered, as the
   code's first start did. It shows again whenever the device has no key
   (builder's call: the spec tied it to `codeChosen`, which is kept only
   for the version 1 hint).
@@ -1766,3 +1766,15 @@ What the building of it decided:
   letters and digits in a row and anything that looks like six digits,
   because a device may be named anything. The price: a device name of
   that shape shows as `[hidden]`.
+
+## One name for joining: "Join other devices" (2026-12-13)
+
+Up to 2.1.0 the same action had two names: **Add to my devices** on the
+first start and **Join other devices** in the settings of a device that
+was already set up. The page of **Add a device** told the user to choose
+the first, which a device that is set up does not show; the owner met
+this and called it a bug. Now both places say **Join other devices**
+(`addToMine` and `joinOther` hold the same words), the page with the
+digits names that one button and says where it is found, and its
+countdown reads "These digits work for 4:52". The tutorial film still
+shows the old name on the first start.

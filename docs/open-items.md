@@ -33,6 +33,20 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
+## After 2.1.0: one name for joining, not published
+
+On `main` since 2026-12-13, installed on the owner's Mac, two phones
+and laptop as 2.1.0 build 9 again (the same numbers as the published
+one): **Join other devices** on the first start too, the new lines of
+**Add a device**. Seen only in tests by the builder.
+
+- The pictures of the first start, the joining page and **Add a
+  device** in `designs/screenshots/` and the tutorial film show the old
+  name **Add to my devices**.
+- The message "No device is adding right now" does not say that the
+  network can be the cause, and **Check connection** cannot be opened
+  from that page.
+
 ## Check connection: published in 2.1.0 on 2026-12-13
 
 It went to the owner's Mac, Xiaomi, HONOR and laptop as the test

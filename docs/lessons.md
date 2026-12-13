@@ -1310,7 +1310,7 @@ Afterwards: stop the copy, check for a leftover `dns-sd -R` process, delete
 the build copy and the temporary home, and open the installed app again:
 `open "/Applications/File Syncer.app"`. A copy with a temporary home starts
 as a new device without a key and shows the first start (**This is my
-first device**, **Add to my devices**; since 2.0, not published).
+first device**, **Join other devices**; since 2.0, not published).
 
 To start the copy as a device that is set up, write
 `Library/Application Support/dev.screensync.mac/settings.json` into the

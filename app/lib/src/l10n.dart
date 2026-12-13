@@ -432,7 +432,7 @@ abstract class Strings {
   String get addingWaiting;
 
   /// Under the digits: what the button is called on a device that is
-  /// already set up, where "Add to my devices" is not shown.
+  /// already set up or not: where the button is found.
   String get addingAlready;
   String addedName(String name);
   String get addingTooMany;
@@ -1063,7 +1063,7 @@ class _En extends Strings {
   @override
   String get firstDevice => 'This is my first device';
   @override
-  String get addToMine => 'Add to my devices';
+  String get addToMine => 'Join other devices';
   @override
   String get circleSetupText =>
       'Your devices share a key that only they know. Start on your first '
@@ -1072,15 +1072,15 @@ class _En extends Strings {
   String get addDevice => 'Add a device';
   @override
   String get addingText =>
-      'On the new device, choose "Add to my devices" and type:';
+      'On the new device, choose "Join other devices" and type:';
   @override
   String addingOpenFor(Duration left) => 'These digits work for ${clock(left)}';
   @override
   String get addingWaiting => 'Waiting for the new device…';
   @override
   String get addingAlready =>
-      'Is File Syncer already set up there? Then choose "Join other '
-      'devices" in its settings (on a computer: "Other devices" › '
+      'It is on the first screen of a new device, and in the settings '
+      'of one that is already set up (on a computer: "Other devices" › '
       '"Join").';
   @override
   String addedName(String name) => 'Added: $name';
@@ -1836,7 +1836,7 @@ class _Ru extends Strings {
   @override
   String get firstDevice => 'Это моё первое устройство';
   @override
-  String get addToMine => 'Добавить к моим устройствам';
+  String get addToMine => 'Присоединиться к другим устройствам';
   @override
   String get circleSetupText =>
       'У ваших устройств общий ключ, который знают только они. Начните с '
@@ -1845,17 +1845,17 @@ class _Ru extends Strings {
   String get addDevice => 'Добавить устройство';
   @override
   String get addingText =>
-      'На новом устройстве выберите «Добавить к моим устройствам» и '
-      'введите:';
+      'На новом устройстве выберите «Присоединиться к другим '
+      'устройствам» и введите:';
   @override
   String addingOpenFor(Duration left) => 'Цифры действуют ещё ${clock(left)}';
   @override
   String get addingWaiting => 'Ждём новое устройство…';
   @override
   String get addingAlready =>
-      'File Syncer там уже настроен? Тогда выберите в его настройках '
-      '«Присоединиться к другим устройствам» (на компьютере: «Другие '
-      'устройства» › «Присоединиться»).';
+      'Эта кнопка есть на первом экране нового устройства и в '
+      'настройках уже настроенного (на компьютере: «Другие устройства» › '
+      '«Присоединиться»).';
   @override
   String addedName(String name) => 'Добавлено: $name';
   @override
@@ -2621,7 +2621,7 @@ class _Sr extends Strings {
   @override
   String get firstDevice => 'Ovo je moj prvi uređaj';
   @override
-  String get addToMine => 'Dodaj mojim uređajima';
+  String get addToMine => 'Pridruži se drugim uređajima';
   @override
   String get circleSetupText =>
       'Vaši uređaji dele ključ koji znaju samo oni. Počnite na prvom '
@@ -2630,16 +2630,16 @@ class _Sr extends Strings {
   String get addDevice => 'Dodaj uređaj';
   @override
   String get addingText =>
-      'Na novom uređaju izaberite „Dodaj mojim uređajima“ i unesite:';
+      'Na novom uređaju izaberite „Pridruži se drugim uređajima“ i '
+      'unesite:';
   @override
   String addingOpenFor(Duration left) => 'Cifre važe još ${clock(left)}';
   @override
   String get addingWaiting => 'Čeka se novi uređaj…';
   @override
   String get addingAlready =>
-      'File Syncer je tamo već podešen? Onda u njegovim podešavanjima '
-      'izaberite „Pridruži se drugim uređajima“ (na računaru: „Drugi '
-      'uređaji“ › „Pridruži se“).';
+      'Ovo dugme je na prvom ekranu novog uređaja i u podešavanjima već '
+      'podešenog (na računaru: „Drugi uređaji“ › „Pridruži se“).';
   @override
   String addedName(String name) => 'Dodato: $name';
   @override

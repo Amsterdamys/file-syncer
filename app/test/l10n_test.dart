@@ -815,7 +815,7 @@ void main() {
     test('in English, as the owner reads them', () {
       expect(en.codeSetupTitle, 'Connect your devices');
       expect(en.firstDevice, 'This is my first device');
-      expect(en.addToMine, 'Add to my devices');
+      expect(en.addToMine, 'Join other devices');
       expect(
         en.circleSetupText,
         'Your devices share a key that only they know. Start on your first '
@@ -824,12 +824,12 @@ void main() {
       expect(en.addDevice, 'Add a device');
       expect(
         en.addingText,
-        'On the new device, choose "Add to my devices" and type:',
+        'On the new device, choose "Join other devices" and type:',
       );
       expect(
         en.addingAlready,
-        'Is File Syncer already set up there? Then choose "Join other '
-        'devices" in its settings (on a computer: "Other devices" › '
+        'It is on the first screen of a new device, and in the settings '
+        'of one that is already set up (on a computer: "Other devices" › '
         '"Join").',
       );
       expect(

@@ -331,8 +331,8 @@ void main() {
         );
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
-        expect(find.text('Add to my devices'), findsOneWidget);
-        expect(find.text('Join other devices'), findsNothing);
+        // The first start and the settings name it the same since 2.1.1.
+        expect(find.text('Join other devices'), findsOneWidget);
       });
 
       testWidgets('Join is on only with six digits, which stand in two '

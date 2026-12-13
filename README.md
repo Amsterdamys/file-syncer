@@ -183,7 +183,7 @@ when a device is added.
 
 - **This is my first device** makes a new key at once. There is nothing
   to show or remember.
-- **Add to my devices** asks for the six digits that a device of yours
+- **Join other devices** asks for the six digits that a device of yours
   shows under **Add a device**, and joins your devices with them.
 
 **Add a device** is in the settings: on a phone behind the gear, on a
@@ -204,8 +204,8 @@ once.
 - While **Add a device** is open, the device stays awake, so that the new
   one finds it.
 
-**Join other devices** (on a computer: **Other devices › Join**) is
-**Add to my devices** for a device that is already in: it leaves its
+**Join other devices** is also in the settings of a device that is
+already in (on a computer: **Other devices › Join**): it leaves its
 devices and joins the ones whose digits you type. When it has others, it
 says so first: "This device will leave its 2 devices and join the new
 ones." So type the digits on the device that is to join, never on the
@@ -290,7 +290,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 Open File Syncer on the phone:
 
 1. Tap **Allow file access** and turn the access on.
-2. Choose **Add to my devices**. On the Mac open **Settings › This Mac ›
+2. Choose **Join other devices**. On the Mac open **Settings › This Mac ›
    Add a device**, and type the six digits it shows on the phone.
 3. Allow notifications when asked.
 
@@ -322,7 +322,7 @@ needed.
   but can send nothing to it. Then allow File Syncer under Windows
   Security → Firewall & network protection → Allow an app through
   firewall.
-- Choose **Add to my devices** and type the six digits that **Add a
+- Choose **Join other devices** and type the six digits that **Add a
   device** shows on the Mac.
 
 ### 5. An iPhone or iPad
@@ -360,7 +360,7 @@ You need a Mac with Xcode and the project set up as in steps 1 and 2.
    your own Apple ID. Then open File Syncer.
 6. **The first start asks whether File Syncer may find devices on your
    local network. Choose Allow**; without it nothing is found.
-7. Choose **Add to my devices** and type the six digits that **Add a
+7. Choose **Join other devices** and type the six digits that **Add a
    device** shows on the Mac.
 
 With a free Apple ID the app stops opening after seven days and has to be
@@ -394,7 +394,7 @@ is not what the app is made for.
 
 - **Your devices.** They share a key that only they know; only devices
   with the same key see each other. A new device asks at its first start:
-  **This is my first device** on your first device, **Add to my devices**
+  **This is my first device** on your first device, **Join other devices**
   on the others. The settings have **Add a device**, **Join other
   devices** and **Start over with a new key**: see
   [Connecting your devices](#connecting-your-devices).

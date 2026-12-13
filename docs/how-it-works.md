@@ -59,7 +59,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
-| `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Add to my devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
+| `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Join other devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
 | `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the list with its heading, count and refresh), `RecipientRow` (a row with its own box; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**Send file** and **Send text**). |
 | `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
 | `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
@@ -353,7 +353,8 @@ Since 2.0 (version 2.0.0, a hard cut: it does not talk to version 1):
   bytes, one per person's devices (the "circle"), kept in the settings
   under `key` as base64url without padding. **This is my first device**
   and **Start over with a new key** make one (`Random.secure()`);
-  **Add to my devices** and **Join other devices** receive one from a
+  **Join other devices** (on the first start and in the settings; the
+  first start's was called **Join other devices** up to 2.1.0) receives one from a
   device that has it (see "Adding a device"). It never travels otherwise,
   and it is never shown, logged or put in test output.
 - **What is made from it**, each with HKDF-SHA256 (`hkdfSha256`, empty
@@ -398,7 +399,7 @@ Since 2.0 (version 2.0.0, a hard cut: it does not talk to version 1):
 
 A device that has no key (the first start, or settings from version 1)
 neither listens nor announces, and shows only the first start: **This
-is my first device** and **Add to my devices**. The first start comes
+is my first device** and **Join other devices**. The first start comes
 back because there is no key, not because `codeChosen` is false
 (builder's call; the spec had the second). `codeChosen` and `code` stay in
 the settings for the hint alone.
@@ -551,8 +552,8 @@ it by.
 
 Two devices take part (since 2.0): the **host**, a device with the key
 and **Add a device** open, and the **new device**, which has no key yet
-(**Add to my devices** on the first start) or another one (**Join other
-devices**). They run SPAKE2 (RFC 9382, on P-256: `spake2.dart`,
+(**Join other devices** on the first start) or another one (the same
+button in its settings). They run SPAKE2 (RFC 9382, on P-256: `spake2.dart`,
 `join.dart`) with the six digits as the password. The key goes over only
 after both have proved that they know the digits; listening gives no way
 to the digits or the key.

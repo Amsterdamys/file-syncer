@@ -2833,7 +2833,7 @@ void main() {
         // The first screen; joining has a test of its own below.
         holds('the first screen');
         await reachable(find.text(s.firstDevice), 'This is my first device');
-        await reachable(find.text(s.addToMine), 'Add to my devices');
+        await reachable(find.text(s.addToMine), 'Join other devices');
         await tester.tap(find.text(s.firstDevice));
         await tester.pumpAndSettle();
         expect(find.byType(DeskHome), findsOneWidget);
@@ -3504,7 +3504,7 @@ void main() {
       expect(find.text(en.circleSetupText), findsOneWidget);
       expect(find.byType(AppButton), findsNWidgets(3));
       expect(button('This is my first device'), findsOneWidget);
-      expect(button('Add to my devices'), findsOneWidget);
+      expect(button('Join other devices'), findsOneWidget);
       expect(button('Watch how it works · 1 min'), findsOneWidget);
       expect(find.byTooltip('How to use File Syncer'), findsNothing);
       // Under the bar with the app's mark and name, which has no Settings
@@ -3530,7 +3530,7 @@ void main() {
       // After the other in reading order: beside it, or under it where the
       // two do not fit side by side, at the end of the row.
       final first = tester.getRect(button('This is my first device'));
-      final add = tester.getRect(button('Add to my devices'));
+      final add = tester.getRect(button('Join other devices'));
       expect(
         first.top > add.top || (first.top == add.top && first.left > add.left),
         isTrue,
@@ -3572,7 +3572,7 @@ void main() {
         'the main screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('Add to my devices'));
+      await tester.tap(button('Join other devices'));
       await tester.pumpAndSettle();
       expect(find.byType(Panel), findsOneWidget);
       expect(find.text(en.joinText), findsOneWidget);
