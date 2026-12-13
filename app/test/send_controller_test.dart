@@ -218,6 +218,9 @@ void main() {
         done: peer.done,
         upload: peer.upload,
         vpnOn: vpnOn,
+        // A broken file is not sent again here: these tests are about
+        // what the controller does with a send that was lost.
+        retries: 0,
       ),
       tempDir: temp,
       now: now ?? () => clock,

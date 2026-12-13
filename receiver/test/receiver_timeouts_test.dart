@@ -139,6 +139,68 @@ void main() {
     ));
   });
 
+  test('after a file that broke off the request stays open longer, and '
+      'the same file sent again takes its row and is saved', () async {
+    await receiver.close();
+    receiver = await Receiver.start(
+      security: testIdentity.serverContext(),
+      folder: () => dest,
+      token: () => 't0k',
+      me: () => const Peer(id: 'mac1', name: 'Mac'),
+      decide: (o) => answer(o),
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      idleTimeout: idle,
+      pollTimeout: poll,
+      brokenWait: idle * 6,
+      log: logged.add,
+    );
+    receiver.events.listen(events.add);
+    wire = Wire(receiver.port);
+    final id =
+        (await wire.offer(
+              1,
+              1000,
+              files: [
+                {'name': 'film.mp4', 'bytes': 1000},
+              ],
+            )).$2!['id']
+            as String;
+    final socket = await SecureSocket.connect(
+      InternetAddress.loopbackIPv4,
+      receiver.port,
+      onBadCertificate: (_) => true,
+    );
+    addTearDown(socket.destroy);
+    socket.listen((_) {}, onError: (Object _) {});
+    socket.write(
+      'PUT /upload/film.mp4 HTTP/1.1\r\n'
+      'Host: 127.0.0.1\r\n'
+      'Authorization: Bearer t0k\r\n'
+      'x-offer: $id\r\n'
+      'x-file: 0\r\n'
+      'Content-Length: 1000\r\n'
+      '\r\n',
+    );
+    socket.add(List.filled(500, 7));
+    await socket.flush();
+    await eventually(() => events.whereType<FileDropped>().isNotEmpty);
+    expect(events.whereType<FileDropped>().single.row, 0);
+    // Longer than an accepted request lives without traffic.
+    await Future<void>.delayed(idle * 2);
+    expect(await state(id), 'accepted');
+    final again = await wire.send(
+      'PUT',
+      '/upload/film.mp4',
+      List.filled(1000, 7),
+      offerId: id,
+      file: '0',
+    );
+    expect(again, (200, 'saved'));
+    expect(events.whereType<FileArriving>().last.row, 0);
+    expect(File('${dest.path}/film.mp4').lengthSync(), 1000);
+  });
+
   test('a transfer that stalled has its connection closed, and it is '
       'written down as stalled, not as an error of the disk', () async {
     final id = (await wire.offer(1, 1000)).$2!['id'] as String;

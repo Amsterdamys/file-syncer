@@ -186,6 +186,7 @@ void main() {
     vpnOn: vpnOn,
     unreached: unreached,
     aloneOver: aloneOver ?? SendRunner.kAloneOver,
+    retryWait: const Duration(milliseconds: 80),
   );
 
   Future<SendResult> run(
@@ -675,6 +676,53 @@ void main() {
       final result = await running;
       expect(net.uploads.map((u) => u.$2), ['a', 'b', 'BIG', 'c', 'd', 'e']);
       expect((result.end, result.sent, result.failed), (SendEnd.done, 6, 0));
+    });
+
+    test('a file whose connection broke off goes again while the request '
+        'stands, and the send ends well', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: [saved, networkError, saved, saved],
+        checks: [OfferState.accepted],
+      );
+      final result = await run(net, ['a', 'b', 'c']);
+      expect(net.uploads.map((u) => u.$2), ['a', 'b', 'b', 'c']);
+      expect((result.end, result.sent, result.failed), (SendEnd.done, 3, 0));
+    });
+
+    test('the other device does not answer for a moment after the break: '
+        'it is asked again, and the file goes when it answers', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: [networkError, saved],
+        checks: [null, null, OfferState.accepted],
+      );
+      final result = await run(net, ['a']);
+      expect(net.uploads, hasLength(2));
+      expect(result.end, SendEnd.done);
+    });
+
+    test('a file is sent again three times, not for ever', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: List.filled(9, networkError),
+        checks: List.filled(9, OfferState.accepted),
+      );
+      final result = await run(net, ['a', 'b']);
+      expect(net.uploads.map((u) => u.$2), ['a', 'a', 'a', 'a']);
+      expect(result.end, SendEnd.connectionLost);
+    });
+
+    test('the request is over there after the break: nothing is sent '
+        'again', () async {
+      final net = FakeNet(
+        offers: {before: yes},
+        outcomes: [networkError],
+        checks: [OfferState.gone],
+      );
+      final result = await run(net, ['a', 'b']);
+      expect(net.uploads, hasLength(1));
+      expect(result.end, SendEnd.connectionLost);
     });
 
     test('files over 200 MB are the big ones', () {

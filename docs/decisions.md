@@ -1793,3 +1793,18 @@ restarts the reckoning only when it is longer than the five seconds the
 speed is taken over (before: two seconds). A shorter pause counts as
 slowness. A transfer that came in bursts showed its speed for a second
 and took it away again.
+
+## A file that broke off is sent again (2026-12-13)
+
+The owner's call, for the same release as "big files go one by one".
+When a file's connection breaks off (nothing moves for ten seconds, or
+the connection is cut), the sender asks every second, for up to 40
+seconds, how the request stands on the other device. While it is
+"accepted" the file goes again from its start, up to three times; when
+the request is over there, or the time is up, the send ends with
+"connection lost" as before. The receiver keeps an accepted request
+open for 30 seconds after a file broke off (ten without that), and
+gives the file its row in the list back. A receiver of 2.1.1 or older
+keeps it for ten seconds only: a file is sent again to it when the
+network is back within that time. Nothing new travels. Not built:
+going on where the file stopped.

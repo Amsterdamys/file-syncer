@@ -42,9 +42,10 @@ could be read. What the code says: one file whose connection takes or
 gives nothing for ten seconds (`stallTimeout` in `peer_client.dart`,
 `idleTimeout` in the receiver) ends the whole send, nothing is tried
 again, and what arrived of a file is deleted. Since then big files go
-one by one (`docs/decisions.md`); not built: trying a file again, going
-on where it stopped, a longer limit. Not tried with big files by the
-builder, and not published.
+one by one, and a file that broke off is sent again while the request
+stands (`docs/decisions.md`); not built: going on where it stopped.
+Seen only in tests: no big file was sent, and no network was cut, by
+the builder.
 
 ## One name for joining: published in 2.1.1 on 2026-12-13
 

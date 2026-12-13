@@ -126,7 +126,17 @@ class SendRunner {
     this.vpnOn,
     this.unreached,
     this.aloneOver = kAloneOver,
+    this.retries = 3,
+    this.retryWait = const Duration(seconds: 40),
   });
+
+  /// How many times a file whose connection broke off is sent again, from
+  /// its start, while the other device still holds the request open.
+  final int retries;
+
+  /// How long the other device is asked whether the request still stands,
+  /// after a file's connection broke off, before the send is given up.
+  final Duration retryWait;
 
   /// A file bigger than this goes alone, also to a device that takes
   /// several at once: big files that share the Wi-Fi and the other
@@ -443,22 +453,54 @@ class SendRunner {
         going[i] = 0;
         if (shows) onFile?.call(i, FileStage.going, 0);
         tell();
-        final outcome = await upload(
-          at,
-          files[i],
-          id,
-          index: shows ? i : null,
-          sharing: atOnce,
-          onProgress: shows
-              ? (ofThisFile) {
-                  if (!going.containsKey(i)) return;
-                  going[i] = ofThisFile;
-                  onFile?.call(i, FileStage.going, ofThisFile);
-                  tell();
-                }
-              : null,
-          cancel: halt,
-        );
+        var outcome = UploadOutcome.failed;
+        // How the request stands there, when a broken connection made
+        // this file ask.
+        OfferState? asked;
+        for (var again = 0; ; again++) {
+          asked = null;
+          outcome = await upload(
+            at,
+            files[i],
+            id,
+            index: shows ? i : null,
+            sharing: atOnce,
+            onProgress: shows
+                ? (ofThisFile) {
+                    if (!going.containsKey(i)) return;
+                    going[i] = ofThisFile;
+                    onFile?.call(i, FileStage.going, ofThisFile);
+                    tell();
+                  }
+                : null,
+            cancel: halt,
+          );
+          if (outcome != UploadOutcome.networkError ||
+              ended != null ||
+              again >= retries) {
+            break;
+          }
+          // The connection broke off in the middle: the Wi-Fi stood still
+          // for a moment, or the other device's disk did. While the
+          // request stands there, the file goes again from its start.
+          going[i] = 0;
+          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          tell();
+          final waited = Stopwatch()..start();
+          while (ended == null && waited.elapsed < retryWait) {
+            await Future<void>.delayed(pollEvery);
+            if (ended != null || halt.cancelled) break;
+            asked = await check(at, id);
+            if (asked == OfferState.accepted ||
+                asked == OfferState.declined ||
+                asked == OfferState.gone) {
+              break;
+            }
+          }
+          if (ended != null || halt.cancelled) break;
+          if (asked != OfferState.accepted) break;
+          if (shows) onFile?.call(i, FileStage.going, 0);
+        }
         going.remove(i);
         if (big) bigGoing = false;
         final turn = freed;
@@ -483,7 +525,7 @@ class SendRunner {
         // why: "declined" is only said after "accepted" when the user of
         // the other device stopped the transfer; "gone" means the request
         // is over there, and no file after this one would be taken.
-        final there = await check(at, id);
+        final there = asked ?? await check(at, id);
         if (ended != null) {
           if (shows) onFile?.call(i, FileStage.waiting, 0);
           return;

@@ -169,6 +169,10 @@ class _Open {
   /// The places in the request's list that an upload has taken, and how
   /// many uploads got a row of their own after the list.
   final Set<int> rows = {};
+
+  /// Whether the last file that ended broke off in the middle, with
+  /// nothing arriving since.
+  bool broken = false;
   int extra = 0;
 
   /// The row of an upload of the file [name] that says it is the file
@@ -341,6 +345,7 @@ class Receiver {
     this._decide,
     this.idleTimeout,
     this.pollTimeout,
+    this.brokenWait,
     this._log,
     this._windowsNames,
     this._progressEvery,
@@ -373,6 +378,11 @@ class Receiver {
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
   final Duration pollTimeout;
+
+  /// How long an accepted request stays open after a file of it broke
+  /// off: the sender sends that file again when it reaches this device
+  /// again (since 2.1.2), which can take longer than [idleTimeout].
+  final Duration brokenWait;
   final void Function(String line) _log;
 
   /// Whether files are saved under names Windows can store.
@@ -407,6 +417,7 @@ class Receiver {
     InternetAddress? address,
     Duration idleTimeout = const Duration(seconds: 10),
     Duration pollTimeout = const Duration(seconds: 5),
+    Duration brokenWait = const Duration(seconds: 30),
     void Function(String line) log = print,
     bool? windowsNames,
     Duration progressEvery = const Duration(milliseconds: 250),
@@ -449,6 +460,7 @@ class Receiver {
       decide,
       idleTimeout,
       pollTimeout,
+      brokenWait,
       log,
       windowsNames ?? Platform.isWindows,
       progressEvery,
@@ -595,7 +607,12 @@ class Receiver {
     if (!identical(open, _open)) return;
     if (open.state == kStateAccepted) {
       if (open.inFlight > 0 || open.draining > 0) return;
-      open.silence = Timer(idleTimeout, () => _end(open));
+      // After a file that broke off, the sender is given longer: it
+      // comes back with that file when the network does.
+      final wait = open.broken && brokenWait > idleTimeout
+          ? brokenWait
+          : idleTimeout;
+      open.silence = Timer(wait, () => _end(open));
     } else {
       open.silence = Timer(pollTimeout, () => _end(open));
     }
@@ -987,6 +1004,7 @@ class Receiver {
     }
     _halves++;
     open
+      ..broken = false
       ..inFlight += 1
       ..bytes += expected
       ..writing.add(name);
@@ -1091,6 +1109,8 @@ class Receiver {
       if (part.existsSync()) part.deleteSync();
       final stalled = e is TimeoutException;
       final stopped = e is _Stopped;
+      // The sender may send this file again: its row is free for that.
+      open.broken = !stopped;
       _log(
         stopped
             ? '409 stopped here: $where'
@@ -1128,6 +1148,7 @@ class Receiver {
           ..inFlight -= 1
           ..bytes -= expected
           ..received -= arrived;
+        open.rows.remove(row);
         _emit(FileDropped(open.offer.id, row));
       }
       if (open.tellWhenStill && open.inFlight == 0) {
