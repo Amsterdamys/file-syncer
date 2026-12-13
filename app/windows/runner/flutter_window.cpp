@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <shellapi.h>
 
 #include <optional>
 #include <string>
@@ -8,8 +9,26 @@
 #include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
 #include "reveal.h"
 #include "utils.h"
+
+namespace {
+
+// What the icon next to the clock sends this window.
+constexpr UINT kTrayMessage = WM_APP + 1;
+constexpr UINT kTrayIconId = 1;
+constexpr UINT kTrayOpen = 1;
+constexpr UINT kTrayQuit = 2;
+
+// Sent to every window when Explorer starts again: the icons next to the
+// clock are gone then and must be put back.
+UINT TaskbarCreatedMessage() {
+  static const UINT message = ::RegisterWindowMessageW(L"TaskbarCreated");
+  return message;
+}
+
+}  // namespace
 
 UINT QuitRequestMessage() {
   static const UINT message =
@@ -50,6 +69,24 @@ bool FlutterWindow::OnCreate() {
                  result) {
         if (call.method_name() == "show") {
           BringForward();
+          result->Success();
+        } else if (call.method_name() == "tray") {
+          const auto* arguments =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (arguments != nullptr) {
+            auto found = arguments->find(flutter::EncodableValue("open"));
+            if (found != arguments->end()) {
+              if (const auto* text = std::get_if<std::string>(&found->second)) {
+                tray_open_ = Utf16FromUtf8(*text);
+              }
+            }
+            found = arguments->find(flutter::EncodableValue("quit"));
+            if (found != arguments->end()) {
+              if (const auto* text = std::get_if<std::string>(&found->second)) {
+                tray_quit_ = Utf16FromUtf8(*text);
+              }
+            }
+          }
           result->Success();
         } else if (call.method_name() == "reveal") {
           const auto* arguments =
@@ -99,7 +136,74 @@ bool FlutterWindow::OnCreate() {
   // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
 
+  AddTrayIcon();
+
   return true;
+}
+
+void FlutterWindow::AddTrayIcon() {
+  HWND window = GetHandle();
+  if (window == nullptr) {
+    return;
+  }
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = window;
+  data.uID = kTrayIconId;
+  data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+  data.uCallbackMessage = kTrayMessage;
+  data.hIcon = static_cast<HICON>(::LoadImageW(
+      ::GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON,
+      ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON),
+      LR_DEFAULTCOLOR | LR_SHARED));
+  ::wcsncpy_s(data.szTip, L"File Syncer", _TRUNCATE);
+  tray_added_ = ::Shell_NotifyIconW(NIM_ADD, &data) != FALSE;
+}
+
+void FlutterWindow::RemoveTrayIcon() {
+  if (!tray_added_) {
+    return;
+  }
+  NOTIFYICONDATAW data = {};
+  data.cbSize = sizeof(data);
+  data.hWnd = GetHandle();
+  data.uID = kTrayIconId;
+  ::Shell_NotifyIconW(NIM_DELETE, &data);
+  tray_added_ = false;
+}
+
+void FlutterWindow::ShowTrayMenu() {
+  HWND window = GetHandle();
+  if (window == nullptr || tray_open_.empty() || tray_quit_.empty()) {
+    // No words yet: the click opens the window instead.
+    BringForward();
+    return;
+  }
+  HMENU menu = ::CreatePopupMenu();
+  if (menu == nullptr) {
+    return;
+  }
+  ::AppendMenuW(menu, MF_STRING, kTrayOpen, tray_open_.c_str());
+  ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+  ::AppendMenuW(menu, MF_STRING, kTrayQuit, tray_quit_.c_str());
+  ::SetMenuDefaultItem(menu, kTrayOpen, FALSE);
+  POINT at = {};
+  ::GetCursorPos(&at);
+  // Without this the menu does not close on a click elsewhere.
+  ::SetForegroundWindow(window);
+  const UINT chosen = static_cast<UINT>(::TrackPopupMenu(
+      menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, 0,
+      window, nullptr));
+  ::DestroyMenu(menu);
+  ::PostMessage(window, WM_NULL, 0, 0);
+  if (chosen == kTrayOpen) {
+    BringForward();
+  } else if (chosen == kTrayQuit) {
+    // As the app's own Quit: it stops announcing itself first.
+    if (window_channel_) {
+      window_channel_->InvokeMethod("quit", nullptr);
+    }
+  }
 }
 
 void FlutterWindow::BringForward() {
@@ -124,6 +228,7 @@ void FlutterWindow::BringForward() {
 }
 
 void FlutterWindow::OnDestroy() {
+  RemoveTrayIcon();
   window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -137,9 +242,32 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   // The close button, Alt+F4 and the taskbar's "Close window" all arrive
-  // here. Until the app itself asked to quit they only minimise.
+  // here. Until the app itself asked to quit they only hide the window:
+  // its taskbar button goes, the icon next to the clock stays. Without
+  // that icon there would be no way back, so then it minimises.
   if (message == WM_CLOSE && !quitting_) {
-    ::ShowWindow(hwnd, SW_MINIMIZE);
+    ::ShowWindow(hwnd, tray_added_ ? SW_HIDE : SW_MINIMIZE);
+    return 0;
+  }
+
+  if (message == kTrayMessage) {
+    switch (LOWORD(lparam)) {
+      case WM_LBUTTONUP:
+      case WM_LBUTTONDBLCLK:
+        BringForward();
+        break;
+      case WM_RBUTTONUP:
+      case WM_CONTEXTMENU:
+        ShowTrayMenu();
+        break;
+    }
+    return 0;
+  }
+
+  // Explorer started again: its icons are gone.
+  if (message == TaskbarCreatedMessage() && message != 0) {
+    tray_added_ = false;
+    AddTrayIcon();
     return 0;
   }
 

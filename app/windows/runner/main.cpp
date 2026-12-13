@@ -30,7 +30,8 @@ HWND FirstCopyWindow() {
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // "--quit" asks a running copy to quit and starts nothing; "--minimized"
-  // is how the app is started at login.
+  // is how the app is started at login: with no window, only its icon
+  // next to the clock.
   const bool quit_requested = std::wcsstr(command_line, L"--quit") != nullptr;
   const bool start_minimized =
       std::wcsstr(command_line, L"--minimized") != nullptr;
@@ -79,7 +80,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Size size(810, 620);
   window.SetMinimumSize(Win32Window::Size(420, 540));
   if (start_minimized) {
-    window.SetShowCommand(SW_SHOWMINNOACTIVE);
+    window.SetShowCommand(SW_HIDE);
   }
   if (!window.Create(L"File Syncer", origin, size)) {
     return EXIT_FAILURE;

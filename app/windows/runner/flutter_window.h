@@ -7,6 +7,7 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -16,9 +17,11 @@ UINT QuitRequestMessage();
 
 // File Syncer's one window, hosting its Flutter view.
 //
-// Its close button only minimises it: the app receives for as long as it
-// runs, and a closed window would leave an app nobody can find. The way out
-// is the app's own Quit, which comes in over the channel "screensync/window".
+// Its close button hides it: the app receives for as long as it runs, so
+// closing takes the window and its taskbar button away and leaves an icon
+// next to the clock (the notification area). A click on that icon brings
+// the window back; its menu has "open" and "quit". The way out is the
+// app's own Quit, which comes in over the channel "screensync/window".
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
@@ -52,6 +55,18 @@ class FlutterWindow : public Win32Window {
 
   // Set once the app itself asked to quit: from then on closing closes.
   bool quitting_ = false;
+
+  // Puts the icon next to the clock, or takes it away.
+  void AddTrayIcon();
+  void RemoveTrayIcon();
+  // The icon's menu, at the pointer.
+  void ShowTrayMenu();
+
+  bool tray_added_ = false;
+  // The words of the icon's menu, in the app's language: the Dart side
+  // says them ("tray"). Until it has, the icon has no menu.
+  std::wstring tray_open_;
+  std::wstring tray_quit_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

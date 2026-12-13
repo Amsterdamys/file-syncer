@@ -347,7 +347,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-
 /// The pull that searches again: the whole [child] comes down with the
 /// finger, as a web page does, stays down a little under the turning sign
 /// while the search runs, and goes back when it has ended.
@@ -426,17 +425,14 @@ class _PullToSearchState extends State<PullToSearch> {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final down = _dragging
-        ? _pulled
-        : (_searching ? PullToSearch.held : 0.0);
+    final down = _dragging ? _pulled : (_searching ? PullToSearch.held : 0.0);
     return NotificationListener<ScrollNotification>(
       onNotification: _seen,
       child: ScrollConfiguration(
         // The same on every system: the page moves, not its parts.
-        behavior: ScrollConfiguration.of(context).copyWith(
-          overscroll: false,
-          physics: const ClampingScrollPhysics(),
-        ),
+        behavior: ScrollConfiguration.of(
+          context,
+        ).copyWith(overscroll: false, physics: const ClampingScrollPhysics()),
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: down),
           duration: _dragging

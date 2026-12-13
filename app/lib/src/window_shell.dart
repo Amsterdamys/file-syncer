@@ -82,6 +82,19 @@ class ChannelWindow implements WindowControl {
     }
   }
 
+  /// Gives the icon next to the clock the words of its menu: [open]
+  /// brings the window back, [quit] ends the program. Told at the start
+  /// and when the language changes.
+  Future<void> tray({required String open, required String quit}) async {
+    try {
+      await _channel.invokeMethod<void>('tray', {'open': open, 'quit': quit});
+    } on PlatformException {
+      // The icon then opens the window on a click, and has no menu.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
+
   @override
   Future<void> quit() async {
     try {

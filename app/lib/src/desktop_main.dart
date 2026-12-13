@@ -140,7 +140,8 @@ Directory _downloads() => Directory(
 
 /// On Windows the question and a received text are boxes inside the
 /// window, so the shell needs the app's navigator; the window's close
-/// button only minimises it, so the window offers Quit itself.
+/// button only hides it (its icon stays next to the clock), so the window
+/// offers Quit itself.
 Future<void> _windowsMain() async {
   final places = windowsPlaces((name) => Platform.environment[name]);
   final log = _logTo(File(places.log));
@@ -157,6 +158,18 @@ Future<void> _windowsMain() async {
     log: log,
   );
   window.onQuitAsked = () => quitApp(controller, window);
+  // The menu of the icon next to the clock speaks the app's language.
+  (String, String)? told;
+  void tellTray() {
+    final s = controller.strings;
+    final words = (s.menuOpen, s.menuQuit);
+    if (words == told) return;
+    told = words;
+    unawaited(window.tray(open: words.$1, quit: words.$2));
+  }
+
+  controller.addListener(tellTray);
+  tellTray();
   final (send, joiner) = _sender(controller);
   await _run(
     DesktopApp(

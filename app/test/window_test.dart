@@ -3770,7 +3770,8 @@ void main() {
       expect(quit, findsOneWidget);
       expect(tester.widget<AppButton>(quit).kind, AppButtonKind.danger);
       final note = find.text(
-        'Closing the window minimizes File Syncer. Quit to stop receiving.',
+        'Closing the window keeps File Syncer running: its icon stays next '
+        'to the clock. Quit to stop receiving.',
       );
       expect(note, findsOneWidget);
       expect(

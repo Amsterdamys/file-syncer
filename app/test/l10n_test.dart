@@ -445,17 +445,19 @@ void main() {
         expect(sr.receivingFolder, 'Prijemna fascikla');
         expect(
           en.quitNote,
-          'Closing the window minimizes File Syncer. Quit to stop receiving.',
+          'Closing the window keeps File Syncer running: its icon stays next '
+          'to the clock. Quit to stop receiving.',
         );
         expect(
           ru.quitNote,
-          'Закрытие окна сворачивает File Syncer. '
-          'Чтобы прекратить приём, выйдите из приложения.',
+          'После закрытия окна File Syncer работает дальше: его значок '
+          'остаётся рядом с часами. Чтобы прекратить приём, выйдите из '
+          'приложения.',
         );
         expect(
           sr.quitNote,
-          'Zatvaranjem prozora File Syncer se umanjuje. '
-          'Izađite iz aplikacije da zaustavite prijem.',
+          'Kada zatvorite prozor, File Syncer radi dalje: njegova ikonica '
+          'ostaje pored sata. Izađite iz aplikacije da zaustavite prijem.',
         );
       }
     });

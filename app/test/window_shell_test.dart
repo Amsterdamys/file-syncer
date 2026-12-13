@@ -339,6 +339,23 @@ void main() {
       ]);
     });
 
+    test('the icon next to the clock is given the words of its menu, and '
+        'nothing is thrown when Windows does not answer', () async {
+      final asked = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        asked.add(call.method);
+        asked.add(call.arguments);
+        return null;
+      });
+      await real.tray(open: 'Otvori File Syncer', quit: 'Izađi');
+      expect(asked, [
+        'tray',
+        {'open': 'Otvori File Syncer', 'quit': 'Izađi'},
+      ]);
+      messenger.setMockMethodCallHandler(channel, null);
+      await real.tray(open: 'Open File Syncer', quit: 'Quit');
+    });
+
     test('showing files with nothing answering, or an answer that is an '
         'error: not shown, and nothing is thrown', () async {
       // The handler of this group answers nothing.

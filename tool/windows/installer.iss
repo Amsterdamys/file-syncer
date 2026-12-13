@@ -1,9 +1,10 @@
 ; The installer of File Syncer for Windows, for Inno Setup 6.
 ; tool\package_windows.ps1 runs it and gives AppVersion and RuntimeDir.
 ;
-; It installs for the current user only, into the same folder that
+; It installs for the current user only, and offers the folder that
 ; tool\install_windows.ps1 uses, so no administrator rights are needed and
-; a copy installed by that script is updated in place.
+; a copy installed by that script is updated in place. A first install
+; asks where to put the app; a later one goes where the app already is.
 
 #ifndef AppVersion
   #error AppVersion is not given: run tool\package_windows.ps1
@@ -27,7 +28,12 @@ AppPublisher={#AppName}
 AppPublisherURL=https://github.com/Amsterdamys/file-syncer
 AppSupportURL=https://github.com/Amsterdamys/file-syncer
 DefaultDirName={localappdata}\Programs\{#AppName}
-DisableDirPage=yes
+; "auto": the folder is asked on a first install only. Over an installed
+; copy the page is left out, so that no second copy is made elsewhere.
+DisableDirPage=auto
+; The offered folder is the user's own, so the warning about a folder
+; that exists already would come at every install over install_windows.ps1.
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -42,12 +48,20 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ; The app is asked to quit in its own way (see [Code]): its close button
-; only minimises, so the usual "close the application" would not end it.
+; only hides the window, so the usual "close the application" would not
+; end it.
 CloseApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+; Inno Setup does not ship Serbian: the file beside this one is its
+; unofficial translation (jrsoftware/issrc, Files\Languages\Unofficial).
+Name: "sr"; MessagesFile: "SerbianLatin.isl"
+
+[Tasks]
+; Ticked unless the user unticks it; a later install remembers the choice.
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "..\..\app\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -59,6 +73,9 @@ Source: "{#RuntimeDir}\vcruntime140_1.dll"; DestDir: "{app}"; Flags: ignoreversi
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
+; Not when the app updates itself: an update must not put an icon on the
+; desktop of somebody who never saw the question.
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not StartedByTheApp
 
 [Registry]
 ; "Start at login" is the app's own switch and writes this value. Taking

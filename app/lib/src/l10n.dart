@@ -992,7 +992,8 @@ class _En extends Strings {
   String get receivingFolder => 'Receiving folder';
   @override
   String get quitNote =>
-      'Closing the window minimizes File Syncer. Quit to stop receiving.';
+      'Closing the window keeps File Syncer running: its icon stays next '
+      'to the clock. Quit to stop receiving.';
   @override
   String get quitApp => 'Quit File Syncer';
   @override
@@ -1764,8 +1765,9 @@ class _Ru extends Strings {
   String get receivingFolder => 'Папка для полученных файлов';
   @override
   String get quitNote =>
-      'Закрытие окна сворачивает File Syncer. '
-      'Чтобы прекратить приём, выйдите из приложения.';
+      'После закрытия окна File Syncer работает дальше: его значок '
+      'остаётся рядом с часами. Чтобы прекратить приём, выйдите из '
+      'приложения.';
   @override
   String get quitApp => 'Выйти из File Syncer';
   @override
@@ -2549,8 +2551,8 @@ class _Sr extends Strings {
   String get receivingFolder => 'Prijemna fascikla';
   @override
   String get quitNote =>
-      'Zatvaranjem prozora File Syncer se umanjuje. '
-      'Izađite iz aplikacije da zaustavite prijem.';
+      'Kada zatvorite prozor, File Syncer radi dalje: njegova ikonica '
+      'ostaje pored sata. Izađite iz aplikacije da zaustavite prijem.';
   @override
   String get quitApp => 'Izađi iz aplikacije File Syncer';
   @override
