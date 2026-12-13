@@ -15,6 +15,7 @@ import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 import 'tutorial_page.dart';
+import 'connection_page.dart';
 
 /// **Start over with a new key**, which says in its row, once it made a
 /// new key, what to do next.
@@ -180,6 +181,12 @@ class PhoneSettings extends StatelessWidget {
                 symbol: Symbol.chevronRight,
                 onTap: () => TutorialPage.open(context, app),
               ),
+              if (send.connection != null)
+                SettingRow(
+                  label: s.checkConnection,
+                  symbol: Symbol.chevronRight,
+                  onTap: () => ConnectionPage.open(context, app, send),
+                ),
             ],
           ),
           if (updater case final updater?)

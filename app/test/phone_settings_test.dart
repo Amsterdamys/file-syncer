@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
+import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/l10n.dart';
@@ -34,7 +35,7 @@ void main() {
 
   setUp(() {
     app = FakeApp()..current = FakeApp().current.copyWith(name: 'Pixel 8');
-    send = FakeSend(app);
+    send = FakeSend(app, connection: quietTools());
     joiner = FakeJoiner(app);
     updater = FakeUpdater();
   });
@@ -423,6 +424,24 @@ void main() {
     expect(style.color, Palette.mobileLight.danger);
   });
 
+  testWidgets('Check connection is a row under the tutorial, and opens its '
+      'page', (tester) async {
+    await pump(tester);
+    final row = find.widgetWithText(SettingRow, 'Check connection');
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(SettingsGroup).at(2), matching: row),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(ConnectionPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PhoneSettings), findsOneWidget);
+  });
+
   testWidgets('the tutorial is a row under the language, and opens the film '
       'without playing it', (tester) async {
     final player = fakeFilm();
@@ -568,7 +587,7 @@ void main() {
                   .evaluate()
                   .map((e) => find.byWidget(e.widget)),
           ];
-          expect(rows.length, 12);
+          expect(rows.length, 13);
           await allHit(tester, rows);
           await tester.ensureVisible(find.text(long));
           expect(tester.getSize(find.text(long)).width, greaterThan(60));

@@ -467,7 +467,7 @@ void main() {
         for (final MapEntry(:key, :value) in theirs.entries) {
           expect(value, isNot(contains('Mac')), reason: '$lang $key');
           expect(value, isNot(contains('Finder')), reason: '$lang $key');
-          if (lang == Lang.en) continue;
+          if (lang == Lang.en || sameInAll.contains(key)) continue;
           expect(value, isNot(english[key]), reason: '$lang $key');
         }
       }
@@ -907,6 +907,60 @@ void main() {
 Map<String, String> phrases(Strings s) => {
   'watchTutorial': s.watchTutorial,
   'tutorialRow': s.tutorialRow,
+  'checkConnection': s.checkConnection,
+  'checkAgain': s.checkAgain,
+  'checkLooking': s.checkLooking,
+  'checkVpnOn': s.checkVpnOn,
+  'checkVpnSeemsOn': s.checkVpnSeemsOn,
+  'checkVpnContinue': s.checkVpnContinue,
+  'checkVpnOff': s.checkVpnOff,
+  'checkThisDevice': s.checkThisDevice,
+  'checkHasAddress': s.checkHasAddress,
+  'checkNoAddress': s.checkNoAddress,
+  'checkNoAddressHelp': s.checkNoAddressHelp,
+  'checkSetUp': s.checkSetUp,
+  'checkNotSetUp': s.checkNotSetUp,
+  'checkNotSetUpHelp': s.checkNotSetUpHelp,
+  'checkNotListening': s.checkNotListening,
+  'checkNotListeningHelp': s.checkNotListeningHelp,
+  'checkHears': s.checkHears,
+  'checkHearsNone': s.checkHearsNone,
+  'checkHearsNoneHelp': s.checkHearsNoneHelp,
+  'checkHearsNoneApple': s.checkHearsNoneApple,
+  'checkHearsNoneWindows': s.checkHearsNoneWindows,
+  'checkStillListening': s.checkStillListening,
+  'checkPictures': s.checkPictures,
+  'checkPicturesHelp': s.checkPicturesHelp,
+  'checkMatch': s.checkMatch,
+  'checkDiffer': s.checkDiffer,
+  'checkMatched': s.checkMatched,
+  'checkMatchedMore': s.checkMatchedMore,
+  'checkDiffered': s.checkDiffered,
+  'checkCauseNetworks': s.checkCauseNetworks,
+  'checkCauseIsolation': s.checkCauseIsolation,
+  'checkCauseFirewall': s.checkCauseFirewall,
+  'checkCauseAsleep': s.checkCauseAsleep,
+  'checkOnNetwork': s.checkOnNetwork,
+  'checkNobody': s.checkNobody,
+  'checkYours': s.checkYours,
+  'checkNotAdded': s.checkNotAdded,
+  'checkKindNotSetUp': s.checkKindNotSetUp,
+  'checkVersion1': s.checkVersion1,
+  'copyReport': s.copyReport,
+  'reportNote': s.reportNote,
+  'reportCopied': s.reportCopied,
+  'fruitApple': s.fruitApple,
+  'fruitBanana': s.fruitBanana,
+  'fruitGrapes': s.fruitGrapes,
+  'fruitOrange': s.fruitOrange,
+  'fruitLemon': s.fruitLemon,
+  'fruitWatermelon': s.fruitWatermelon,
+  'fruitStrawberry': s.fruitStrawberry,
+  'fruitCherries': s.fruitCherries,
+  'fruitPineapple': s.fruitPineapple,
+  'fruitKiwi': s.fruitKiwi,
+  'fruitPear': s.fruitPear,
+  'fruitPeach': s.fruitPeach,
   'tutorialTitle': s.tutorialTitle,
   'tutorialSteps': s.tutorialSteps,
   'tutorialSoundOn': s.tutorialSoundOn,
@@ -1177,4 +1231,7 @@ Map<String, String> phrases(Strings s) => {
 };
 
 /// Phrases that may read the same in two languages.
-const sameInAll = <String>{};
+const sameInAll = <String>{
+  // A banana is a banana in Serbian.
+  'fruitBanana',
+};

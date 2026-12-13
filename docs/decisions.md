@@ -1713,3 +1713,56 @@ that pass found.
   (`app/assets/tutorial/manifest.json`), in the three languages: one
   more kind of text outside `l10n.dart`, since they belong to the film.
 
+
+## Check connection (2026-12-13)
+
+The design is `docs/superpowers/specs/2026-12-13-check-connection-design.md`.
+What the building of it decided:
+
+- **A device without a key is no longer silent.** It announces itself
+  with `setup=0` in place of the circle's tag, and answers `GET /who`
+  with `"setup": false`, so that another device can say "not set up
+  yet". It shows a certificate made from a key it throws away, and
+  everything but that question is a 404: it takes no request, no file
+  and no adding. Devices of 2.0.0 pass it by: their list wants their own
+  circle's tag (or a version 1 code tag), their joining list wants
+  `join=1`, and their asking refuses the certificate. Nothing else that
+  travels between devices changed.
+- **The page has its own, read-only hearing** (`census.dart`): every
+  File Syncer, whatever its key, by its announcement or by its answer
+  when each address is asked. "Yours" there is what the device says of
+  itself (the public tag), which is enough to read and never enough to
+  send: the list of devices to send to still lists only what proved
+  that it holds the key, and nothing of the census feeds it.
+- **Heard means announced or answered, either.** So two devices that
+  reach each other at all hear each other on a network that drops
+  announcements, and both draw the same pictures. Each counts itself by
+  its own id without hearing itself. A device of version 1 has no
+  answer to give over TLS: it is heard only by its announcement.
+- **The pictures**: the ids of everyone heard and one's own, each once,
+  sorted, joined by a line break, SHA-256; the first three bytes, each
+  modulo 12, pick out of twelve fruits (all of them emoji that Android
+  7, Windows 10 and every Apple system have). Only ids go in, which
+  anyone on the network hears: nothing of the key.
+- **"Still listening"** until nobody new came for 3 seconds
+  (`kCheckSettles`), 15 seconds at most (`kCheckWaitsAtMost`); the
+  answer buttons wait for that.
+- **The VPN is certain only on Android**, where a tunnel interface with
+  an address exists only while a VPN is on; no permission and no Kotlin
+  was added for it. On iPhone, iPad and Mac (a `utun`, `ipsec` or `ppp`
+  interface that carries an IPv4 address) and on Windows (an adapter
+  whose name says VPN, WireGuard, OpenVPN, TAP and the like) it is a
+  guess, and there "The VPN is off: continue" lets the user go on.
+- **The report is in English whatever the app's language**: it is read
+  by those who make the app. First a summary of "name: value" lines to
+  read in ten seconds, then who was heard and how, the saved devices
+  that were not heard ("name — not heard"), then the events of the last
+  hour, oldest first, 200 at most ("N older events left out").
+- **Nothing secret can reach the report, two ways.** The event log
+  (`events.dart`) has one method for each kind of event, which takes
+  names, addresses, counts and fixed words: there is no way to hand it
+  a file name, a text, the digits or the key. And every line of the
+  report goes through `EventLog.scrub`, which strikes out 24 or more
+  letters and digits in a row and anything that looks like six digits,
+  because a device may be named anything. The price: a device name of
+  that shape shows as `[hidden]`.

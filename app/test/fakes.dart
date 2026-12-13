@@ -8,6 +8,9 @@ import 'package:screensync/src/announcer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
+import 'package:screensync/src/census.dart';
+import 'package:screensync/src/connection_check.dart';
+import 'package:screensync/src/vpn.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/film_player.dart';
 import 'package:screensync/src/finder.dart';
@@ -681,7 +684,7 @@ Future<OfferReply?> _noOffer(
 /// A [SendController] that only shows what a test sets and remembers what
 /// the screen asked of it.
 class FakeSend extends SendController {
-  FakeSend(FakeApp app)
+  FakeSend(FakeApp app, {super.connection})
     : super(
         app: app,
         browse: () => const Stream.empty(),
@@ -1086,3 +1089,17 @@ FakePlayer fakeFilm() {
   addTearDown(() => TutorialPage.newPlayer = before);
   return player;
 }
+
+/// What **Check connection** works with, on a network where nothing is
+/// heard, no VPN is on and the device has one Wi-Fi address.
+CheckTools quietTools() => CheckTools(
+  census: Census(
+    announced: () => const Stream.empty(),
+    where: () async => const [],
+    ask: (_) async => null,
+  ),
+  vpn: () async => const VpnState(false, how: 'no tunnel'),
+  addresses: () async => const [
+    LocalAddress('192.168.1.23', 'wlan0', NetKind.wifi),
+  ],
+);

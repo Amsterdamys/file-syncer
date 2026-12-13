@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/circle_screens.dart';
+import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
@@ -242,7 +243,7 @@ void main() {
   setUp(() {
     app = FakeApp();
     app.current = app.current.copyWith(name: 'MacBook Pro');
-    send = FakeSend(app);
+    send = FakeSend(app, connection: quietTools());
     joiner = FakeJoiner(app);
   });
 
@@ -1981,6 +1982,30 @@ void main() {
       expect(find.byType(TutorialPage), findsOneWidget);
       expect(player.calls, ['open']);
       expect(app.calls, isEmpty);
+    });
+
+    testWidgets('General has Check connection under it, which opens its '
+        'page', (tester) async {
+      await pump(tester);
+      await openSettings(tester, DeskSection.general);
+      final check = find.descendant(
+        of: find.byType(DeskGroup).first,
+        matching: button('Check connection'),
+      );
+      expect(check, findsOneWidget);
+      expect(
+        tester.getRect(check).top,
+        greaterThan(
+          tester.getRect(button('How to use File Syncer (video)')).bottom,
+        ),
+      );
+      await tester.ensureVisible(check);
+      await click(tester, check);
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionPage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionPage), findsNothing);
     });
 
     testWidgets('General has a row for it: a button with its words', (

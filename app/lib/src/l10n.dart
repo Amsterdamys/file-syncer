@@ -661,6 +661,62 @@ abstract class Strings {
   /// settings, and the name of the film and of its button on home.
   String get watchTutorial;
   String get tutorialRow;
+
+  // Check connection.
+  String get checkConnection;
+  String get checkAgain;
+  String get checkLooking;
+  String get checkVpnOn;
+  String get checkVpnSeemsOn;
+  String get checkVpnContinue;
+  String get checkVpnOff;
+  String get checkThisDevice;
+  String get checkHasAddress;
+  String get checkNoAddress;
+  String get checkNoAddressHelp;
+  String get checkSetUp;
+  String get checkNotSetUp;
+  String get checkNotSetUpHelp;
+  String get checkNotListening;
+  String get checkNotListeningHelp;
+  String get checkHears;
+  String get checkHearsNone;
+  String get checkHearsNoneHelp;
+  String get checkHearsNoneApple;
+  String get checkHearsNoneWindows;
+  String get checkStillListening;
+  String get checkPictures;
+  String get checkPicturesHelp;
+  String get checkMatch;
+  String get checkDiffer;
+  String get checkMatched;
+  String get checkMatchedMore;
+  String get checkDiffered;
+  String get checkCauseNetworks;
+  String get checkCauseIsolation;
+  String get checkCauseFirewall;
+  String get checkCauseAsleep;
+  String get checkOnNetwork;
+  String get checkNobody;
+  String get checkYours;
+  String get checkNotAdded;
+  String get checkKindNotSetUp;
+  String get checkVersion1;
+  String get copyReport;
+  String get reportNote;
+  String get reportCopied;
+  String get fruitApple;
+  String get fruitBanana;
+  String get fruitGrapes;
+  String get fruitOrange;
+  String get fruitLemon;
+  String get fruitWatermelon;
+  String get fruitStrawberry;
+  String get fruitCherries;
+  String get fruitPineapple;
+  String get fruitKiwi;
+  String get fruitPear;
+  String get fruitPeach;
   String get tutorialTitle;
 
   /// The list of the film's parts. Their names come with the film.
@@ -1289,6 +1345,132 @@ class _En extends Strings {
   String get watchTutorial => 'Watch how it works · 1 min';
   @override
   String get tutorialRow => 'How to use File Syncer (video)';
+
+  @override
+  String get checkConnection => 'Check connection';
+  @override
+  String get checkAgain => 'Check again';
+  @override
+  String get checkLooking => 'Checking…';
+  @override
+  String get checkVpnOn =>
+      'A VPN is on. Turn the VPN off on this device, then check again.';
+  @override
+  String get checkVpnSeemsOn =>
+      'A VPN seems to be on. Turn the VPN off on this device, then check again.';
+  @override
+  String get checkVpnContinue => 'The VPN is off: continue';
+  @override
+  String get checkVpnOff => 'No VPN is on';
+  @override
+  String get checkThisDevice => 'This device';
+  @override
+  String get checkHasAddress => 'Connected to Wi-Fi or cable';
+  @override
+  String get checkNoAddress => 'Not connected to Wi-Fi or cable';
+  @override
+  String get checkNoAddressHelp =>
+      'Connect this device to the same Wi-Fi as the other one. Mobile data alone is not enough.';
+  @override
+  String get checkSetUp => 'Set up and ready to receive';
+  @override
+  String get checkNotSetUp => 'Not set up yet';
+  @override
+  String get checkNotSetUpHelp =>
+      'Set up File Syncer on this device first. Until then other devices cannot send to it.';
+  @override
+  String get checkNotListening => 'Cannot receive right now';
+  @override
+  String get checkNotListeningHelp =>
+      'Close File Syncer and open it again. If it does not help, restart this device.';
+  @override
+  String get checkHears => 'Hears other devices with File Syncer';
+  @override
+  String get checkHearsNone => 'Hears no other device with File Syncer';
+  @override
+  String get checkHearsNoneHelp =>
+      'Open File Syncer on the other device and keep it on the screen, on the same Wi-Fi.';
+  @override
+  String get checkHearsNoneApple =>
+      'Also check that File Syncer may find devices on the local network: Settings, Privacy & Security, Local Network.';
+  @override
+  String get checkHearsNoneWindows =>
+      'Also check Windows Firewall: File Syncer must be allowed on private networks.';
+  @override
+  String get checkStillListening => 'Still listening…';
+  @override
+  String get checkPictures => 'The same network?';
+  @override
+  String get checkPicturesHelp =>
+      'Open Check connection on the other device too, and compare the three pictures.';
+  @override
+  String get checkMatch => 'They match';
+  @override
+  String get checkDiffer => 'They differ';
+  @override
+  String get checkMatched =>
+      'These devices are on the same network and hear each other.';
+  @override
+  String get checkMatchedMore =>
+      'If one is still missing in the app, the list below says why.';
+  @override
+  String get checkDiffered =>
+      'These devices do not hear each other. The likely causes, most likely first:';
+  @override
+  String get checkCauseNetworks =>
+      'They are on different Wi-Fi networks. A guest network is a different one, and two routers can hand out the same addresses.';
+  @override
+  String get checkCauseIsolation =>
+      'The router keeps devices apart. In its settings this is called “client isolation” or “AP isolation”.';
+  @override
+  String get checkCauseFirewall =>
+      'A firewall on the computer blocks File Syncer.';
+  @override
+  String get checkCauseAsleep =>
+      'File Syncer is closed or asleep on the other device.';
+  @override
+  String get checkOnNetwork => 'On this network';
+  @override
+  String get checkNobody => 'No other device with File Syncer is heard.';
+  @override
+  String get checkYours => 'Yours';
+  @override
+  String get checkNotAdded => 'Not added to your devices';
+  @override
+  String get checkKindNotSetUp => 'Not set up yet';
+  @override
+  String get checkVersion1 => 'Version 1: update File Syncer there';
+  @override
+  String get copyReport => 'Copy report';
+  @override
+  String get reportNote =>
+      'The report holds the names of devices and their addresses on this network. It holds no key, no file names and no text you sent.';
+  @override
+  String get reportCopied => 'Report copied';
+  @override
+  String get fruitApple => 'apple';
+  @override
+  String get fruitBanana => 'banana';
+  @override
+  String get fruitGrapes => 'grapes';
+  @override
+  String get fruitOrange => 'orange';
+  @override
+  String get fruitLemon => 'lemon';
+  @override
+  String get fruitWatermelon => 'watermelon';
+  @override
+  String get fruitStrawberry => 'strawberry';
+  @override
+  String get fruitCherries => 'cherries';
+  @override
+  String get fruitPineapple => 'pineapple';
+  @override
+  String get fruitKiwi => 'kiwi';
+  @override
+  String get fruitPear => 'pear';
+  @override
+  String get fruitPeach => 'peach';
   @override
   String get tutorialTitle => 'How to use File Syncer';
   @override
@@ -1941,6 +2123,131 @@ class _Ru extends Strings {
   String get watchTutorial => 'Посмотреть, как это работает · 1 мин';
   @override
   String get tutorialRow => 'Как пользоваться File Syncer (видео)';
+
+  @override
+  String get checkConnection => 'Проверить связь';
+  @override
+  String get checkAgain => 'Проверить снова';
+  @override
+  String get checkLooking => 'Проверяю…';
+  @override
+  String get checkVpnOn =>
+      'Включён VPN. Выключите VPN на этом устройстве и проверьте снова.';
+  @override
+  String get checkVpnSeemsOn =>
+      'Похоже, включён VPN. Выключите VPN на этом устройстве и проверьте снова.';
+  @override
+  String get checkVpnContinue => 'VPN выключен: продолжить';
+  @override
+  String get checkVpnOff => 'VPN не включён';
+  @override
+  String get checkThisDevice => 'Это устройство';
+  @override
+  String get checkHasAddress => 'Подключено к Wi-Fi или кабелю';
+  @override
+  String get checkNoAddress => 'Нет подключения к Wi-Fi или кабелю';
+  @override
+  String get checkNoAddressHelp =>
+      'Подключите это устройство к тому же Wi-Fi, что и другое. Одного мобильного интернета мало.';
+  @override
+  String get checkSetUp => 'Настроено и готово принимать';
+  @override
+  String get checkNotSetUp => 'Ещё не настроено';
+  @override
+  String get checkNotSetUpHelp =>
+      'Сначала настройте File Syncer на этом устройстве. До этого другие устройства не могут ему отправлять.';
+  @override
+  String get checkNotListening => 'Сейчас не может принимать';
+  @override
+  String get checkNotListeningHelp =>
+      'Закройте File Syncer и откройте снова. Если не помогло, перезагрузите это устройство.';
+  @override
+  String get checkHears => 'Слышит другие устройства с File Syncer';
+  @override
+  String get checkHearsNone => 'Не слышит других устройств с File Syncer';
+  @override
+  String get checkHearsNoneHelp =>
+      'Откройте File Syncer на другом устройстве и держите его на экране, в той же сети Wi-Fi.';
+  @override
+  String get checkHearsNoneApple =>
+      'Проверьте также, что File Syncer может искать устройства в локальной сети: Настройки, Конфиденциальность и безопасность, Локальная сеть.';
+  @override
+  String get checkHearsNoneWindows =>
+      'Проверьте также брандмауэр Windows: File Syncer должен быть разрешён в частных сетях.';
+  @override
+  String get checkStillListening => 'Ещё слушаю…';
+  @override
+  String get checkPictures => 'Та же сеть?';
+  @override
+  String get checkPicturesHelp =>
+      'Откройте «Проверить связь» и на другом устройстве и сравните три картинки.';
+  @override
+  String get checkMatch => 'Совпадают';
+  @override
+  String get checkDiffer => 'Отличаются';
+  @override
+  String get checkMatched => 'Эти устройства в одной сети и слышат друг друга.';
+  @override
+  String get checkMatchedMore =>
+      'Если какого-то всё ещё нет в приложении, список ниже говорит почему.';
+  @override
+  String get checkDiffered =>
+      'Эти устройства не слышат друг друга. Возможные причины, от самой вероятной:';
+  @override
+  String get checkCauseNetworks =>
+      'Они в разных сетях Wi-Fi. Гостевая сеть тоже другая, а два роутера могут выдавать одинаковые адреса.';
+  @override
+  String get checkCauseIsolation =>
+      'Роутер разделяет устройства. В его настройках это называется «изоляция клиентов» или «AP isolation».';
+  @override
+  String get checkCauseFirewall =>
+      'Брандмауэр на компьютере блокирует File Syncer.';
+  @override
+  String get checkCauseAsleep =>
+      'File Syncer закрыт или спит на другом устройстве.';
+  @override
+  String get checkOnNetwork => 'В этой сети';
+  @override
+  String get checkNobody => 'Других устройств с File Syncer не слышно.';
+  @override
+  String get checkYours => 'Ваше';
+  @override
+  String get checkNotAdded => 'Не добавлено в ваши устройства';
+  @override
+  String get checkKindNotSetUp => 'Ещё не настроено';
+  @override
+  String get checkVersion1 => 'Версия 1: обновите там File Syncer';
+  @override
+  String get copyReport => 'Скопировать отчёт';
+  @override
+  String get reportNote =>
+      'В отчёте есть названия устройств и их адреса в этой сети. В нём нет ключа, названий файлов и отправленного текста.';
+  @override
+  String get reportCopied => 'Отчёт скопирован';
+  @override
+  String get fruitApple => 'яблоко';
+  @override
+  String get fruitBanana => 'банан';
+  @override
+  String get fruitGrapes => 'виноград';
+  @override
+  String get fruitOrange => 'апельсин';
+  @override
+  String get fruitLemon => 'лимон';
+  @override
+  String get fruitWatermelon => 'арбуз';
+  @override
+  String get fruitStrawberry => 'клубника';
+  @override
+  String get fruitCherries => 'вишня';
+  @override
+  String get fruitPineapple => 'ананас';
+  @override
+  String get fruitKiwi => 'киви';
+  @override
+  String get fruitPear => 'груша';
+  @override
+  String get fruitPeach => 'персик';
   @override
   String get tutorialTitle => 'Как пользоваться File Syncer';
   @override
@@ -2598,6 +2905,133 @@ class _Sr extends Strings {
   String get watchTutorial => 'Pogledaj kako radi · 1 min';
   @override
   String get tutorialRow => 'Kako se koristi File Syncer (video)';
+
+  @override
+  String get checkConnection => 'Proveri vezu';
+  @override
+  String get checkAgain => 'Proveri ponovo';
+  @override
+  String get checkLooking => 'Proveravam…';
+  @override
+  String get checkVpnOn =>
+      'VPN je uključen. Isključite VPN na ovom uređaju, pa proverite ponovo.';
+  @override
+  String get checkVpnSeemsOn =>
+      'Izgleda da je VPN uključen. Isključite VPN na ovom uređaju, pa proverite ponovo.';
+  @override
+  String get checkVpnContinue => 'VPN je isključen: nastavi';
+  @override
+  String get checkVpnOff => 'VPN nije uključen';
+  @override
+  String get checkThisDevice => 'Ovaj uređaj';
+  @override
+  String get checkHasAddress => 'Povezan na Wi-Fi ili kabl';
+  @override
+  String get checkNoAddress => 'Nije povezan na Wi-Fi ili kabl';
+  @override
+  String get checkNoAddressHelp =>
+      'Povežite ovaj uređaj na isti Wi-Fi kao i drugi. Samo mobilni internet nije dovoljan.';
+  @override
+  String get checkSetUp => 'Podešen i spreman za prijem';
+  @override
+  String get checkNotSetUp => 'Još nije podešen';
+  @override
+  String get checkNotSetUpHelp =>
+      'Prvo podesite File Syncer na ovom uređaju. Do tada mu drugi uređaji ne mogu slati.';
+  @override
+  String get checkNotListening => 'Trenutno ne može da prima';
+  @override
+  String get checkNotListeningHelp =>
+      'Zatvorite File Syncer i otvorite ga ponovo. Ako ne pomogne, ponovo pokrenite ovaj uređaj.';
+  @override
+  String get checkHears => 'Čuje druge uređaje sa File Syncer-om';
+  @override
+  String get checkHearsNone => 'Ne čuje druge uređaje sa File Syncer-om';
+  @override
+  String get checkHearsNoneHelp =>
+      'Otvorite File Syncer na drugom uređaju i držite ga na ekranu, na istom Wi-Fi-ju.';
+  @override
+  String get checkHearsNoneApple =>
+      'Proverite i da File Syncer sme da traži uređaje u lokalnoj mreži: Podešavanja, Privatnost i bezbednost, Lokalna mreža.';
+  @override
+  String get checkHearsNoneWindows =>
+      'Proverite i Windows zaštitni zid: File Syncer mora biti dozvoljen na privatnim mrežama.';
+  @override
+  String get checkStillListening => 'Još slušam…';
+  @override
+  String get checkPictures => 'Ista mreža?';
+  @override
+  String get checkPicturesHelp =>
+      'Otvorite „Proveri vezu“ i na drugom uređaju i uporedite tri slike.';
+  @override
+  String get checkMatch => 'Iste su';
+  @override
+  String get checkDiffer => 'Razlikuju se';
+  @override
+  String get checkMatched =>
+      'Ovi uređaji su na istoj mreži i čuju jedan drugog.';
+  @override
+  String get checkMatchedMore =>
+      'Ako nekog i dalje nema u aplikaciji, spisak ispod kaže zašto.';
+  @override
+  String get checkDiffered =>
+      'Ovi uređaji se ne čuju. Mogući uzroci, od najverovatnijeg:';
+  @override
+  String get checkCauseNetworks =>
+      'Na različitim su Wi-Fi mrežama. I mreža za goste je druga mreža, a dva rutera mogu da dele iste adrese.';
+  @override
+  String get checkCauseIsolation =>
+      'Ruter razdvaja uređaje. U njegovim podešavanjima to se zove „izolacija klijenata“ ili „AP isolation“.';
+  @override
+  String get checkCauseFirewall =>
+      'Zaštitni zid na računaru blokira File Syncer.';
+  @override
+  String get checkCauseAsleep =>
+      'File Syncer je zatvoren ili spava na drugom uređaju.';
+  @override
+  String get checkOnNetwork => 'Na ovoj mreži';
+  @override
+  String get checkNobody =>
+      'Ne čuje se nijedan drugi uređaj sa File Syncer-om.';
+  @override
+  String get checkYours => 'Vaš';
+  @override
+  String get checkNotAdded => 'Nije dodat među vaše uređaje';
+  @override
+  String get checkKindNotSetUp => 'Još nije podešen';
+  @override
+  String get checkVersion1 => 'Verzija 1: ažurirajte tamo File Syncer';
+  @override
+  String get copyReport => 'Kopiraj izveštaj';
+  @override
+  String get reportNote =>
+      'Izveštaj sadrži nazive uređaja i njihove adrese na ovoj mreži. Ne sadrži ključ, nazive fajlova ni poslati tekst.';
+  @override
+  String get reportCopied => 'Izveštaj je kopiran';
+  @override
+  String get fruitApple => 'jabuka';
+  @override
+  String get fruitBanana => 'banana';
+  @override
+  String get fruitGrapes => 'grožđe';
+  @override
+  String get fruitOrange => 'pomorandža';
+  @override
+  String get fruitLemon => 'limun';
+  @override
+  String get fruitWatermelon => 'lubenica';
+  @override
+  String get fruitStrawberry => 'jagoda';
+  @override
+  String get fruitCherries => 'trešnje';
+  @override
+  String get fruitPineapple => 'ananas';
+  @override
+  String get fruitKiwi => 'kivi';
+  @override
+  String get fruitPear => 'kruška';
+  @override
+  String get fruitPeach => 'breskva';
   @override
   String get tutorialTitle => 'Kako se koristi File Syncer';
   @override

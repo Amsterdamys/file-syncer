@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
@@ -378,6 +379,53 @@ void main() {
       await tester.pump();
       expect(button(tester, 'Select all').onPressed, isNotNull);
     });
+
+    for (final desktop in [false, true]) {
+      final where = desktop ? 'computer' : 'phone';
+      testWidgets('no rows ($where): Check connection is at hand, and opens '
+          'its page', (tester) async {
+        send = FakeSend(app, connection: quietTools());
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final link = find.widgetWithText(AppButton, en.checkConnection);
+        expect(link, findsOneWidget);
+        expect(tester.widget<AppButton>(link).kind, AppButtonKind.link);
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+        expect(find.byType(ConnectionPage), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ConnectionPage), findsNothing);
+      });
+
+      testWidgets('with devices listed ($where) there is no such link', (
+        tester,
+      ) async {
+        send = FakeSend(app, connection: quietTools())
+          ..rows = [row('mac1', 'MacBook Pro')];
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        expect(find.text(en.checkConnection), findsNothing);
+      });
+    }
+
+    for (final lang in Lang.values) {
+      testWidgets('the empty card with its link at 320 wide in ${lang.code} '
+          'at text ×2: no word is cut, both take their tap', (tester) async {
+        send = FakeSend(app, connection: quietTools());
+        final s = stringsOf(lang);
+        const size = Size(320, 568);
+        await pump(tester, list(strings: s), size: size, textScale: 2);
+        expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, '${lang.code} ×2');
+        await fit.reachable(tester, find.text(s.searchAgain), size, 'search');
+        await fit.reachable(
+          tester,
+          find.text(s.checkConnection),
+          size,
+          'check',
+        );
+      });
+    }
 
     testWidgets('no rows: the empty card offers another search', (
       tester,

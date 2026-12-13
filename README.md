@@ -25,7 +25,16 @@ was tried only in Apple's simulator so far;
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
-- **Your devices share a key that only they know.** They see only each
+- ****If two devices do not see each other** (from version 2.1): open
+**Check connection** on both, from the settings or under **No devices
+found**. It looks for a VPN first, then checks the device, and shows
+three pictures to compare on the two devices: the same pictures mean
+the same network. It also lists every File Syncer it hears, with why
+one may be missing (not added, not set up, version 1). **Copy report**
+copies what it saw as text, to send to us: device names and local
+addresses, never the key, file names or what you sent.
+
+Your devices share a key that only they know.** They see only each
   other, and what they send each other is encrypted. Several people on
   one network each see only their own devices.
 - **English, Russian and Serbian.**

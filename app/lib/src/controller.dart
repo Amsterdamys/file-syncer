@@ -337,6 +337,9 @@ class AppController extends ChangeNotifier {
   String? _active;
 
   bool _portBusy = false;
+
+  /// The port it listens on is taken by another app.
+  bool get portTaken => _portBusy;
   bool _folderBad = false;
   bool _notFindable = false;
   bool _notificationsOff = false;

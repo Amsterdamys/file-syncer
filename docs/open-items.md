@@ -4,6 +4,51 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Check connection: built 2026-12-13, seen only in tests
+
+Built on the branch `tutorial` (not published, not installed anywhere).
+Nobody has seen the page on a device, an emulator or a simulator.
+
+Not seen, and the first things to try on the real devices:
+
+- **The VPN reading on each system.** It is read from the network
+  interfaces in Dart, with no native code. Never tried: whether an
+  iPhone, an iPad or a Mac shows a `utun` interface *with an IPv4
+  address* when no VPN is on (iCloud Private Relay, a hotspot, a work
+  profile): that would be a false "seems on", which the user can pass.
+  Whether every Android VPN shows as `tun`/`ppp`/`wg`/`ipsec`/`tap`
+  (the page gives no way round there). Whether Windows VPNs are caught
+  by their adapter's name.
+- **A device without a key now listens on 8765 and announces itself**
+  from its first start. So the iPhone's, iPad's and Mac's question
+  about the local network and the Windows firewall's question may now
+  come on the first screens, before the device is set up. Not seen.
+- **The fruit emoji** on Android 7 to 9 and on Windows 10: chosen from
+  the old sets, not looked at.
+- **The kind of network of an address** (wifi, cable, mobile) is read
+  from the interface's name. A Mac's `en0` is said as "wifi or cable";
+  a Windows adapter with a name in another language than English or
+  Russian too.
+- **The real hearing**: the sweep asks every address of the home
+  network (as the search does) with a client that takes any
+  certificate. Its speed on a /16 network was not measured.
+
+Left out of what was asked:
+
+- **The count of other addresses that answer** ("and 4 other devices
+  without File Syncer"): not cheap (a second sweep of another kind),
+  left out as the design allows.
+- **In the report**: the prefix length of an address (Dart does not
+  give it), the app's version of a heard device (a device announces
+  only the protocol's version; the report says "protocol 2"), and the
+  system's version in a tidy form (it is what Dart's
+  `Platform.operatingSystemVersion` says).
+- **The local network permission on iPhone and Mac** cannot be read by
+  the app; the page says where to look when nothing is heard.
+- A device of version 1 is heard only by its announcement, so on a
+  network that drops announcements two devices of 2.x with a version 1
+  device near them could, in theory, draw different pictures.
+
 ## The tutorial inside the app, and three small changes: built 2026-12-13, test version 2.0.9
 
 Built on the branch `tutorial` (not published): the 75-second tutorial

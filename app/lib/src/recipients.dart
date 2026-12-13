@@ -1,3 +1,5 @@
+import 'connection_page.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -175,7 +177,10 @@ class RecipientList extends StatelessWidget {
           ),
         ),
       if (rows.isEmpty && !searching)
-        Padding(padding: const EdgeInsets.only(top: 14), child: _empty(p)),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: _empty(context, p),
+        ),
       // Another search is always at hand under the devices; with none,
       // the empty card has its own.
       if (rows.isNotEmpty)
@@ -220,7 +225,7 @@ class RecipientList extends StatelessWidget {
   }
 
   /// The empty card of a phone: what to check, and another search.
-  Widget _empty(Palette p) => Material(
+  Widget _empty(BuildContext context, Palette p) => Material(
     color: p.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
@@ -263,9 +268,20 @@ class RecipientList extends StatelessWidget {
             symbol: Symbol.search,
             onPressed: send.search,
           ),
+          if (send.connection != null) ...[
+            const SizedBox(height: 10),
+            _checkLink(context),
+          ],
         ],
       ),
     ),
+  );
+
+  /// The way to **Check connection**, where no device was found.
+  Widget _checkLink(BuildContext context) => AppButton(
+    label: s.checkConnection,
+    kind: AppButtonKind.link,
+    onPressed: () => ConnectionPage.open(context, send.app, send),
   );
 
   Widget _computer(BuildContext context, List<DeviceChoice> rows) {
@@ -317,6 +333,10 @@ class RecipientList extends StatelessWidget {
               s.noDevicesHelp,
               style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
             ),
+            if (send.connection != null) ...[
+              const SizedBox(height: 8),
+              _checkLink(context),
+            ],
           ],
         ),
       );

@@ -13,6 +13,7 @@ import 'update_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 import 'tutorial_page.dart';
+import 'connection_page.dart';
 
 /// The parts of a computer's Settings page.
 enum DeskSection { device, receiving, general }
@@ -369,6 +370,22 @@ class _DeskSettingsState extends State<DeskSettings> {
                   ),
                 ),
               ),
+              if (widget.send.connection != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 57),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AppButton(
+                        label: s.checkConnection,
+                        symbol: Symbol.wifi,
+                        onPressed: () =>
+                            ConnectionPage.open(context, app, widget.send),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
           if (updater != null)

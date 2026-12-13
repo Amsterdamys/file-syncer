@@ -68,7 +68,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the six digits of **Add a device** (`CodeTicket`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `activity.dart` | What the home shows about transfers: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |
-| `vpn.dart` | Notices a VPN by its network interface name. |
+| `vpn.dart` | Notices a VPN by its network interface name; for **Check connection**, whether that is certain (`VpnState`), and this device's addresses with the kind of network each is on (`localAddresses`, `NetKind`). |
+| `census.dart` | **Check connection**'s own hearing: every File Syncer on the network whatever its key (`Census.hear`: announcements, and `askAnyone` at each address), what each is to this device (`kindOf`), and the three fruits (`fruitsOf`). Read-only: nothing here feeds the list of devices to send to. |
+| `events.dart` | The last hour of what happened with the network, in memory only (`EventLog`, held by `AppController.events`): searches, checks, sends and arrivals by count and size, the VPN, addresses, listening, **Add a device**, the key. One method for each kind, and `scrub` over every line: no key, digits, file name or text gets in. |
+| `connection_check.dart`, `connection_page.dart` | **Check connection**: the model (`ConnectionCheck`: the VPN first, then this device, who is heard, the pictures, the user's answer, and `report`) and the page that draws it. Opened from both settings and from "No devices found". |
 | `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
 
 ### The design as built: pages, home and the window
@@ -533,6 +536,16 @@ What this protects against, and what not, is in `docs/decisions.md` under
 - A send that waits takes the address its device is saved at, at every
   try (`_whereNow`), as long as that device is still one of the chosen:
   a search or a new choice made meanwhile lets it go.
+
+### A device that is not set up
+
+A device without a key listens on the port all the same
+(`AppController._listenBare`, `Receiver.start(setUp: false)`). It
+announces `setup=0` in place of `circle`, and answers `GET /who` with
+`{"v": "2", "setup": false, "who": {…}}` behind a certificate made from
+a key nobody keeps. Every other request is a 404. Only **Check
+connection** reads this (`census.dart`); the searches for sending pass
+it by.
 
 ## Adding a device
 
