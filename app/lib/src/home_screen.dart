@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import 'compose_page.dart';
 import 'activity.dart';
@@ -277,19 +278,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           );
     final status = StatusArea(app: widget.app, send: send);
-    final p = Palette.of(context);
     // Pulled down, the page searches again, and says so until the search
     // has ended. The pull may start anywhere: on the page itself, or on
     // what scrolls inside it (the devices, the status) once that is at
     // its top.
-    Widget pulls(Widget page) => RefreshIndicator(
-      color: p.accent,
-      backgroundColor: p.surface,
-      notificationPredicate: (notification) =>
-          notification.metrics.axis == Axis.vertical,
-      onRefresh: send.search,
-      child: page,
-    );
+    Widget pulls(Widget page) =>
+        PullToSearch(onSearch: send.search, child: page);
     if (whole) {
       return pulls(
         SingleChildScrollView(
@@ -347,6 +341,111 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// The pull that searches again: the whole [child] comes down with the
+/// finger, as a web page does, stays down a little under the turning sign
+/// while the search runs, and goes back when it has ended.
+///
+/// The pull may start on the page or on anything that scrolls inside it
+/// once that is at its top; nothing inside stretches or glows by itself.
+class PullToSearch extends StatefulWidget {
+  const PullToSearch({super.key, required this.onSearch, required this.child});
+
+  final Future<void> Function() onSearch;
+  final Widget child;
+
+  /// How far the page stays down while the search runs.
+  static const double held = 64;
+
+  /// How far it can be pulled at most.
+  static const double most = 160;
+
+  @override
+  State<PullToSearch> createState() => _PullToSearchState();
+}
+
+class _PullToSearchState extends State<PullToSearch> {
+  /// How far the finger has pulled past the top.
+  double _pull = 0;
+  bool _dragging = false;
+  bool _searching = false;
+
+  bool _seen(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    var pull = _pull;
+    var dragging = _dragging;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.extentBefore == 0) {
+      pull -= n.overscroll;
+      dragging = true;
+    } else if (n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        pull > 0 &&
+        (n.scrollDelta ?? 0) > 0) {
+      pull = math.max(0, pull - n.scrollDelta!);
+    } else if (n is ScrollEndNotification ||
+        (n is UserScrollNotification && n.direction == ScrollDirection.idle)) {
+      pull = 0;
+      dragging = false;
+    }
+    if (pull != _pull || dragging != _dragging) {
+      setState(() {
+        _pull = pull;
+        _dragging = dragging;
+      });
+    }
+    return false;
+  }
+
+  Future<void> _search() async {
+    setState(() => _searching = true);
+    try {
+      await widget.onSearch();
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final down = _dragging
+        ? math.min(PullToSearch.most, _pull * 0.6)
+        : (_searching ? PullToSearch.held : 0.0);
+    return RefreshIndicator(
+      color: p.accent,
+      backgroundColor: p.surface,
+      displacement: 12,
+      notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+      onRefresh: _search,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _seen,
+        child: ScrollConfiguration(
+          // The same on every system: the page moves, not its parts.
+          behavior: ScrollConfiguration.of(context).copyWith(
+            overscroll: false,
+            physics: const ClampingScrollPhysics(),
+          ),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: down),
+            duration: _dragging
+                ? Duration.zero
+                : const Duration(milliseconds: 320),
+            curve: Curves.easeOutBack,
+            builder: (context, at, child) => Transform.translate(
+              offset: Offset(0, math.max(0, at)),
+              child: child,
+            ),
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }

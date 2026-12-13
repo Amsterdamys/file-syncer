@@ -1179,6 +1179,32 @@ void main() {
       }
     });
 
+    test('closing Add a device searches again by itself, so that the device '
+        'just added is listed; one that closes during a search is followed '
+        'by another search', () async {
+      final send = await build();
+      await app.startFirstDevice();
+      await send.search();
+      await eventually(() => !send.searching);
+      final before = browses;
+
+      await app.openAdding();
+      await pumpEventQueue();
+      expect(browses, before, reason: 'opening searches nothing');
+      app.closeAdding();
+      await eventually(() => browses == before + 1);
+      await eventually(() => !send.searching);
+
+      // Closed while a search runs: that search may have looked before the
+      // device joined, so one more follows it.
+      await app.openAdding();
+      final running = send.search();
+      await eventually(() => browses == before + 2);
+      app.closeAdding();
+      await running;
+      await eventually(() => browses == before + 3);
+    });
+
     test('a search under way with no end in sight starts again at once when '
         'the key changes, not when its time is up', () async {
       final first = CircleKey.random();

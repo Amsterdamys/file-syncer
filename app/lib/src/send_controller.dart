@@ -706,7 +706,25 @@ class SendController extends ChangeNotifier {
       _newKey(key);
     }
     _keyChanged();
+    // Add a device was closed: the device that was just added is on the
+    // network now, so the list looks for it by itself. A search that is
+    // under way may have looked before it joined; another follows it.
+    final adding = app.adding != null;
+    if (_wasAdding && !adding && key != null && !_disposed) {
+      if (_search == null) {
+        unawaited(search());
+      } else {
+        _searchOnceMore = true;
+      }
+    }
+    _wasAdding = adding;
   }
+
+  /// Whether **Add a device** was open at the app's last change.
+  bool _wasAdding = false;
+
+  /// Whether the search under way is followed by one more.
+  bool _searchOnceMore = false;
 
   /// This device has [key] now: its first (This is my first device), the
   /// one it was handed (joining) or a new one (Start over). What was found
@@ -1249,7 +1267,9 @@ class SendController extends ChangeNotifier {
       // The key changed while this search wrote what it found, too late
       // to cut it: it looks again, with that key.
       final key = app.settings.key;
-      if (!_disposed && key != null && _searchedWith != key) {
+      final more = _searchOnceMore;
+      _searchOnceMore = false;
+      if (!_disposed && key != null && (more || _searchedWith != key)) {
         unawaited(search());
       }
     });

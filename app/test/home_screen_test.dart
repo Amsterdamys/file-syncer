@@ -983,6 +983,48 @@ void main() {
       expect(send.calls, ['search']);
     });
 
+    testWidgets('the whole page comes down with the finger, stays down a '
+        'little while the search runs, and goes back when it has ended', (
+      tester,
+    ) async {
+      send.rows = [row('mac1', 'MacBook Pro', chosen: true)];
+      await pump(tester);
+      send.calls.clear();
+      send.searchHold = Completer<void>();
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      final heading = top('Send to');
+      final device = top('MacBook Pro');
+      final foot = top('Ready to send and receive.');
+
+      // Pulled from the list of devices: everything moves, not the list.
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('MacBook Pro')),
+      );
+      await finger.moveBy(const Offset(0, 40));
+      await finger.moveBy(const Offset(0, 200));
+      await tester.pump();
+      final moved = top('Send to') - heading;
+      expect(moved, greaterThan(40));
+      expect(top('MacBook Pro') - device, moved);
+      expect(top('Ready to send and receive.') - foot, moved);
+
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(send.calls, ['search']);
+      final held = top('Send to') - heading;
+      expect(held, greaterThan(20));
+      expect(held, lessThan(moved));
+
+      send.searchHold!.complete();
+      await tester.pumpAndSettle();
+      expect(top('Send to'), heading);
+      expect(top('MacBook Pro'), device);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a small pull that is let go searches nothing', (tester) async {
       await pump(tester);
       send.calls.clear();

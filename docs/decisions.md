@@ -1706,6 +1706,9 @@ that pass found.
   cannot be missed.
 - **Pull down to search again on the phone, and Search again always
   under the devices** (the owner's wish).
+- **Closing Add a device searches again by itself** (the owner: the
+  device just added "is not showing anywhere"). A search that was under
+  way is followed by one more, since it may have looked too early.
 - **Chapter titles come from the film's manifest**
   (`app/assets/tutorial/manifest.json`), in the three languages: one
   more kind of text outside `l10n.dart`, since they belong to the film.
