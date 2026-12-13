@@ -8,6 +8,7 @@ import 'package:screensync_protocol/token.dart';
 import 'announcer.dart';
 import 'awake.dart';
 import 'computer.dart';
+import 'connection_check.dart';
 import 'controller.dart';
 import 'direct_search.dart';
 import 'joiner.dart';
@@ -205,6 +206,7 @@ Future<void> _windowsMain() async {
     identity: () => controller.identity,
     // The devices the user has chosen are checked first.
     saved: () => {for (final device in controller.settings.targets) device.id},
+    events: controller.events,
   );
   final send = SendController(
     app: controller,
@@ -221,6 +223,7 @@ Future<void> _windowsMain() async {
     ),
     tempDir: Directory.systemTemp,
     keepAwake: keepAwake,
+    connection: CheckTools(),
   );
   final joiner = Joiner(
     app: controller,

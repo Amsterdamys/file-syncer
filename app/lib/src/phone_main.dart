@@ -8,6 +8,7 @@ import 'package:screensync_protocol/token.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'announcer.dart';
+import 'connection_check.dart';
 import 'controller.dart';
 import 'direct_search.dart';
 import 'home_screen.dart';
@@ -162,6 +163,7 @@ Future<void> _run({
     identity: () => app.identity,
     // The devices the user has chosen are checked first.
     saved: () => {for (final device in app.settings.targets) device.id},
+    events: app.events,
   );
   final send = SendController(
     app: app,
@@ -178,6 +180,7 @@ Future<void> _run({
     ),
     tempDir: temp,
     keepAwake: awake.sending,
+    connection: CheckTools(),
   );
   final joiner = Joiner(
     app: app,

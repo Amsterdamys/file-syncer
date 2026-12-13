@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'connection_check.dart';
 import 'controller.dart';
 import 'finder.dart';
 import 'l10n.dart';
@@ -456,12 +457,18 @@ class SendController extends ChangeNotifier {
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
     this.closeAfter = const Duration(seconds: 2),
+    this.connection,
   }) : _seenKey = app.settings.key {
     app.addListener(_appChanged);
   }
 
   /// Holds the settings, the chosen device among them.
   final AppController app;
+
+  /// What **Check connection** works with; without it the app offers no
+  /// such page. Each search also writes down, through it, this device's
+  /// addresses and whether a VPN is on, when they changed.
+  final CheckTools? connection;
 
   /// Starts a search for devices on the Wi-Fi.
   final Stream<FoundDevice> Function() browse;
@@ -1277,9 +1284,28 @@ class SendController extends ChangeNotifier {
     return started;
   }
 
+  /// Writes down the device's addresses and the VPN as they are now, for
+  /// the report of **Check connection**; each only when it changed.
+  Future<void> _noteNetwork() async {
+    final tools = connection;
+    if (tools == null) return;
+    try {
+      final addresses = await tools.addresses();
+      final vpn = await tools.vpn();
+      if (_disposed) return;
+      app.events
+        ..addresses(addresses)
+        ..vpn(vpn);
+    } on Object {
+      // A device that cannot say has nothing to write down.
+    }
+  }
+
   Future<void> _doSearch() async {
     var found = const <FoundDevice>[];
     String? key;
+    final began = now();
+    app.events.searchStarted();
     // A new key while it looks: it looks again, with that key.
     do {
       key = _searchKey = app.settings.key;
@@ -1297,6 +1323,8 @@ class SendController extends ChangeNotifier {
       if (_disposed) return;
     } while (app.settings.key != key);
     _cut = null;
+    app.events.searchEnded(found, took: now().difference(began));
+    unawaited(_noteNetwork());
     _devices = found;
     _searched = true;
     _searchedWith = key;
@@ -1842,6 +1870,18 @@ class SendController extends ChangeNotifier {
       _away.remove(id);
       _resting.remove(id)?.cancel();
     }
+    // Who, how it ended and how much: never the files' names or the text.
+    final files = send.kind == OfferKind.files;
+    app.events.sendEnded(
+      send.target.name,
+      result?.end.name ?? 'failed',
+      text: !files,
+      files: files ? send.rows.length : null,
+      bytes: files
+          ? send.rows.fold<int>(0, (sum, row) => sum + row.bytes)
+          : null,
+      vpn: result?.vpn ?? false,
+    );
     send
       ..ended = true
       ..result = result

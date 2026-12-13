@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'announcer.dart';
+import 'events.dart';
 import 'l10n.dart';
 import 'login_item.dart';
 import 'peer_client.dart' show CircleAccess;
@@ -433,6 +434,16 @@ class AppController extends ChangeNotifier {
   /// set up.
   int? get answeringPort => _receiver?.port;
 
+  /// What happened with the network in the last hour, for the report of
+  /// **Check connection**. Kept in memory only.
+  late final EventLog events = EventLog(now: now);
+
+  /// When the app started, as far as this controller knows.
+  late final DateTime _began = now();
+
+  /// How long the app has been running.
+  Duration get running => now().difference(_began);
+
   /// The certificate of a device that has no key: of a key that is made
   /// for it alone and that nobody else ever has. Made when it is first
   /// needed.
@@ -587,6 +598,13 @@ class AppController extends ChangeNotifier {
           saved == coming.offer.count &&
           coming.rows.values.every((r) => r.stage == FileStage.done);
     _lastArrival = _viewOf(coming);
+    events.arrivalEnded(
+      coming.offer.from.name,
+      saved: saved,
+      count: coming.offer.count,
+      bytes: coming.offer.bytes,
+      how: coming.ok ? 'saved' : (coming.stopped ? 'stopped' : 'interrupted'),
+    );
     if (!coming.shown) {
       // Closed while it arrived: its end is Activity's.
       _dropArrival();
@@ -640,6 +658,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    _began;
     _settings = await store.load();
     _savedKey = _settings.key;
     shell.onShowFolder = showFolder;
@@ -725,6 +744,7 @@ class AppController extends ChangeNotifier {
     final receiver = _receiver;
     _receiver = null;
     _listeningAs = null;
+    if (receiver != null) events.stoppedListening();
     await receiver?.close();
     await _events?.cancel();
     _events = null;
@@ -803,11 +823,13 @@ class AppController extends ChangeNotifier {
       _listeningAs = circle;
       _events = receiver.events.listen(_onEvent);
       _portBusy = false;
+      events.listening(receiver.port);
       log('listening on port ${receiver.port}, saving to ${_settings.folder}');
       _changed();
       await _startAnnouncing();
     } on SocketException catch (e) {
       log('cannot listen on port $port: ${e.message}');
+      if (!_portBusy) events.portBusy(port);
       _portBusy = true;
       _changed();
       _retry = Timer(retryEvery, () => _inTurn(_listen));
@@ -839,6 +861,7 @@ class AppController extends ChangeNotifier {
       }
       _receiver = receiver;
       _listeningAs = null;
+      events.notSetUp(receiver.port);
       await _startAnnouncing();
     } on SocketException catch (e) {
       log('cannot answer on port $port: ${e.message}');
@@ -1160,6 +1183,7 @@ class AppController extends ChangeNotifier {
     if (text == _settings.key && text == _savedKey) return;
     // What was announced last: Add a device, open.
     final announced = _adding?.state == JoinHostState.open;
+    final first = _savedKey == null;
     _endAdding();
     final turn = ++_keyTurns;
     try {
@@ -1177,6 +1201,7 @@ class AppController extends ChangeNotifier {
       }
       rethrow;
     }
+    events.keyChanged(first: first);
     await _relisten();
   }
 
@@ -1207,6 +1232,7 @@ class AppController extends ChangeNotifier {
     );
     _adding = Adding(digits: host.digits, left: _leftUntil(host.closesAt));
     _awakeForAdding(true);
+    events.addingOpened();
     _countdown = Timer.periodic(countdownEvery, (_) => _followHost());
     _changed();
     await _startAnnouncing();
@@ -1224,6 +1250,7 @@ class AppController extends ChangeNotifier {
     // has just run out and the countdown has not come by since.
     final announced = adding?.state == JoinHostState.open;
     _endAdding();
+    if (announced) events.addingClosed();
     _changed();
     if (announced) unawaited(_startAnnouncing());
   }
@@ -1297,6 +1324,11 @@ class AppController extends ChangeNotifier {
     _countdown = null;
     _awakeForAdding(false);
     if (was == JoinHostState.open) {
+      if (host.added != null) {
+        events.deviceAdded();
+      } else {
+        events.addingClosed();
+      }
       _changed();
       unawaited(_startAnnouncing());
     }

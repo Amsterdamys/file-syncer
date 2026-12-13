@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:screensync_protocol/protocol.dart';
 
+import 'census.dart' show Sighting, sightingFromAnswer;
+import 'events.dart';
 import 'finder.dart';
 import 'peer_client.dart';
 import 'vpn.dart';
@@ -143,6 +145,33 @@ Future<FoundDevice?> _who(
   Duration timeout,
   bool Function(Map<dynamic, dynamic> json) accepts, {
   bool refusals = false,
+}) => _answerOf(client, base, timeout, (json) {
+  if (!accepts(json)) return null;
+  final peer = Peer.fromJson(json[kWhoKey]);
+  if (peer == null || !isDeviceId(peer.id)) return null;
+  return FoundDevice(peer: peer, address: base);
+}, refusals: refusals);
+
+/// Asks whatever listens at [base] who it is, for **Check connection**:
+/// the device there as it describes itself, whatever its circle and
+/// whether it is set up; `null` for anything else and for no answer.
+/// [client] takes any certificate (`anyCertificateClient`), and nothing
+/// but the question is sent.
+Future<Sighting?> askAnyone(
+  HttpClient client,
+  Uri base, {
+  Duration timeout = const Duration(seconds: 2),
+}) =>
+    _answerOf(client, base, timeout, (json) => sightingFromAnswer(json, base));
+
+/// The answer to `GET /who` at [base], as [read] reads its JSON; `null`
+/// when [read] gives none, or no answer came in [timeout].
+Future<T?> _answerOf<T>(
+  HttpClient client,
+  Uri base,
+  Duration timeout,
+  T? Function(Map<dynamic, dynamic> json) read, {
+  bool refusals = false,
 }) async {
   // At [timeout] the asking is given up wherever it stands, and its
   // connection is closed with it: a stranger that takes the question and
@@ -168,10 +197,8 @@ Future<FoundDevice?> _who(
         final text = await _text(response, givenUp.future);
         if (response.statusCode != 200 || text == null) return null;
         final json = jsonDecode(text);
-        if (json is! Map || !accepts(json)) return null;
-        final peer = Peer.fromJson(json[kWhoKey]);
-        if (peer == null || !isDeviceId(peer.id)) return null;
-        return FoundDevice(peer: peer, address: base);
+        if (json is! Map) return null;
+        return read(json);
       }(),
       givenUp.future.then((_) {
         // Before the answer has begun; after, the reading ends it.
@@ -445,6 +472,7 @@ class Search {
     this.findFor = const Duration(seconds: 3),
     this.saved = _noneSaved,
     this.checksAtOnce = 16,
+    this.events,
   }) : direct = direct ?? DirectSearch(tag: tag, identity: identity);
 
   static Set<String> _noneSaved() => const {};
@@ -480,6 +508,11 @@ class Search {
   /// searches together.
   final int checksAtOnce;
 
+  /// Where a search writes down how it heard its devices and how each
+  /// check went, for the report of **Check connection**. Only read from
+  /// what happens here: nothing it holds decides anything.
+  final EventLog? events;
+
   /// The circle that [_proved] and [_proving] are of: both are dropped when
   /// [identity] gives another one.
   CircleIdentity? _provedFor;
@@ -504,17 +537,43 @@ class Search {
     final asking = tag();
     if (asking == null) return const Stream.empty();
     final searching = _Searching();
+    final log = events;
+    if (log == null) {
+      return _until(
+        searching,
+        both(
+          announced(tag: asking, oldTag: oldTag()),
+          _remembered(direct.all()),
+          proves: _checking(
+            asking,
+            searching,
+            first: (id) => saved().contains(id),
+          ),
+        ),
+      );
+    }
+    // The same search, counted: each device once for each way it came.
+    final byAir = <String>{};
+    final byAsking = <String>{};
     return _until(
       searching,
       both(
-        announced(tag: asking, oldTag: oldTag()),
-        _remembered(direct.all()),
+        announced(tag: asking, oldTag: oldTag()).map((device) {
+          byAir.add(device.peer.id);
+          return device;
+        }),
+        _remembered(direct.all()).map((device) {
+          byAsking.add(device.peer.id);
+          return device;
+        }),
         proves: _checking(
           asking,
           searching,
           first: (id) => saved().contains(id),
         ),
       ),
+      over: () =>
+          log.searchHeard(announced: byAir.length, answered: byAsking.length),
     );
   }
 
@@ -576,22 +635,31 @@ class Search {
 
   /// [found], until its listener leaves or it ends: then [searching] is
   /// over, and its checks that still wait for their turn are not asked.
-  Stream<FoundDevice> _until(_Searching searching, Stream<FoundDevice> found) {
+  Stream<FoundDevice> _until(
+    _Searching searching,
+    Stream<FoundDevice> found, {
+    void Function()? over,
+  }) {
     late final StreamController<FoundDevice> out;
     StreamSubscription<FoundDevice>? listening;
+    void end() {
+      if (!searching.over) over?.call();
+      searching.over = true;
+    }
+
     out = StreamController<FoundDevice>(
       onListen: () {
         listening = found.listen(
           out.add,
           onError: out.addError,
           onDone: () {
-            searching.over = true;
+            end();
             out.close();
           },
         );
       },
       onCancel: () {
-        searching.over = true;
+        end();
         return listening?.cancel();
       },
     );
@@ -711,20 +779,26 @@ class Search {
     final (id, address) = check.pair;
     String? name;
     var someoneElse = false;
+    var outcome = CheckOutcome.noAnswer;
     try {
       final answer = await direct.askChecked(address, tag: check.tag);
       if (answer != null) {
         if (answer.peer.id == id) {
           name = answer.peer.name;
+          outcome = CheckOutcome.proved;
         } else {
           someoneElse = true;
+          outcome = CheckOutcome.otherDevice;
         }
       }
     } on HandshakeException {
       someoneElse = true;
+      outcome = CheckOutcome.refused;
     } catch (_) {
       // A question that cannot be asked is one that brings no answer.
+      outcome = CheckOutcome.failed;
     }
+    events?.checked(id, address.host, outcome);
     _underWay--;
     if (identical(identity(), check.circle)) {
       _sameCircle();

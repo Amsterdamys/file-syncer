@@ -864,6 +864,41 @@ void main() {
       },
     );
 
+    test('what the searches and the sends did is written down for Check '
+        'connection: who and how much, never a file\'s name, the text or the '
+        'key', () async {
+      final send = await build();
+      await send.search();
+      final a = File('${tmp.path}/secret-plan.pdf')..writeAsStringSync('A');
+      await send.sendFiles([PickedFile(a)]);
+      await send.sendText('the secret text 418205');
+      for (var i = 0; i < 50 && send.running; i++) {
+        await pumpEventQueue();
+      }
+      onWifi = [];
+      await send.search();
+      final lines = [for (final e in app.events.recent) e.text];
+      expect(lines.where((l) => l == 'Search started'), hasLength(2));
+      expect(lines.where((l) => l.startsWith('Search ended')), [
+        'Search ended in 0.0 s: 1 found: Mac (192.168.1.23)',
+        'Search ended in 0.0 s: 0 found',
+      ]);
+      expect(lines, contains('No longer found: Mac'));
+      expect(lines, contains('Send to Mac: done (1 files, 0.0 MB)'));
+      expect(lines, contains('Send to Mac: done (a text)'));
+      final all = lines.join('\n');
+      for (final secret in [
+        'secret-plan',
+        'the secret text',
+        '418205',
+        // The key, when this device has one.
+        ?(await store.load()).key,
+        ?app.access?.bearer,
+      ]) {
+        expect(all, isNot(contains(secret)), reason: secret);
+      }
+    });
+
     test('sendFiles sends kind files to the target', () async {
       final send = await build();
       await send.search();

@@ -2109,6 +2109,67 @@ void main() {
       return port;
     }
 
+    test('what the device did with its network is written down for Check '
+        'connection: listening, adding, the key, arrivals; never a file\'s '
+        'name, the digits or the key', () async {
+      keyless();
+      final c = build();
+      await c.start();
+      final bare = c.answeringPort!;
+      await c.startFirstDevice();
+      final port = c.listeningPort!;
+      await c.openAdding();
+      final digits = c.adding!.digits;
+      c.closeAdding();
+      final key = CircleKey.decode((await store.load()).key!)!;
+      final phone = Phone(
+        port,
+        identity: CircleIdentity.of(key),
+        token: key.bearer,
+      );
+      final id =
+          (await phone.offer(1, 3, files: {'secret-plan.pdf': 3}))['id']
+              as String;
+      await phone.put('secret-plan.pdf', [1, 2, 3], id, file: 0);
+      await phone.done(id);
+      await eventually(() => c.lastArrival != null);
+      await c.startOver();
+      final lines = [for (final e in c.events.recent) e.text];
+      expect(lines, [
+        'Not set up: answering on port $bare, accepting nothing',
+        'Key: this device was set up',
+        'Stopped listening',
+        'Listening on port $port',
+        'Add a device: opened',
+        'Add a device: closed',
+        'Arrival from Phone: saved, 1 of 1 files saved, 0.0 MB',
+        'Key: changed',
+        'Stopped listening',
+        'Listening on port ${c.listeningPort}',
+      ]);
+      final all = lines.join('\n');
+      for (final secret in [
+        'secret-plan',
+        digits,
+        key.encode(),
+        key.bearer,
+        (await store.load()).key!,
+      ]) {
+        expect(all, isNot(contains(secret)), reason: secret);
+      }
+    });
+
+    test('a port that is taken is written down', () async {
+      final taken = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(taken.close);
+      final c = build(port: taken.port);
+      await c.start();
+      expect(
+        [for (final e in c.events.recent) e.text],
+        ['Cannot listen: port ${taken.port} is taken'],
+      );
+    });
+
     test('without a key the device says only that it is not set up: it '
         'announces that, answers who it is, and takes nothing', () async {
       keyless();

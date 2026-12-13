@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/direct_search.dart';
+import 'package:screensync/src/events.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -1221,6 +1222,47 @@ void main() {
         addTearDown(receiver.close);
         return Uri.parse('https://127.0.0.1:${receiver.port}');
       }
+
+      test('with a log, a search writes down how many it heard each way '
+          'and how each check of an announced device went; what it lists '
+          'is the same', () async {
+        final log = EventLog();
+        final proved = at('192.168.1.2');
+        final silent = at('192.168.1.3');
+        final search = Search(
+          tag: () => tag,
+          oldTag: () => null,
+          identity: () => testIdentity,
+          events: log,
+          announced: ({required tag, oldTag}) => Stream.fromIterable([
+            device(macId, 'MacBook Pro', proved),
+            device(ipadId, 'iPad', silent),
+          ]),
+          direct: DirectSearch(
+            tag: () => tag,
+            identity: () => testIdentity,
+            where: () async => [ip('192.168.1.2')],
+            ask: (client, base, {required tag}) async {
+              if (base.host == '192.168.1.3') {
+                throw const HandshakeException('not this circle');
+              }
+              return device(macId, 'MacBook Pro', base);
+            },
+            sendAfter: Duration.zero,
+          ),
+        );
+        final found = await search.all().toList();
+        expect({for (final d in found) d.peer.id}, {macId});
+        final lines = [for (final e in log.recent) e.text];
+        expect(
+          lines,
+          contains(
+            'Check of $ipadId at 192.168.1.3: certificate refused or '
+            'no TLS',
+          ),
+        );
+        expect(lines.last, 'Search heard: 2 announced, 1 answered directly');
+      });
 
       test('a stranger that announces this circle\'s tag, with the id and '
           'the name of one of the user\'s devices, is not listed: it is '

@@ -1,0 +1,224 @@
+/// What happened with the network in the last hour, in the app's memory
+/// only, for the report of **Check connection**.
+///
+/// It can hold a device's name and its local address, and nothing else of
+/// the user's: no key, no digits, no file name, no text that was sent.
+/// That is kept two ways. Each kind of event has its own method, which
+/// takes names, addresses, counts and fixed words, so that nothing else
+/// has a way in. And every line is passed through [EventLog.scrub], which
+/// strikes out what looks like a key or like six digits, wherever it
+/// stands: a device may be named anything.
+library;
+
+import 'census.dart';
+import 'finder.dart';
+import 'vpn.dart';
+
+/// One line of the log.
+class Event {
+  const Event(this.at, this.text);
+
+  final DateTime at;
+  final String text;
+}
+
+class EventLog {
+  EventLog({
+    this.now = DateTime.now,
+    this.keep = const Duration(hours: 1),
+    this.most = 200,
+  });
+
+  final DateTime Function() now;
+
+  /// How long an event is kept.
+  final Duration keep;
+
+  /// How many events are kept at most; the oldest go first.
+  final int most;
+
+  final _events = <Event>[];
+  int _leftOut = 0;
+
+  /// What the last search found, to say what the next one no longer does.
+  Map<String, String> _lastFound = const {};
+  String? _lastVpn;
+  String? _lastAddresses;
+  final _heard = <String>{};
+
+  static final _long = RegExp(r'[A-Za-z0-9_\-]{24,}');
+  static final _sixDigits = RegExp(r'(?<!\d)\d{3} ?\d{3}(?!\d)');
+  static final _space = RegExp(r'\s+');
+
+  /// [text] on one line, without anything that looks like a key or a
+  /// bearer (24 or more letters and digits in a row) or like the six
+  /// digits of **Add a device** (also as "418 205").
+  static String scrub(String text) => text
+      .replaceAll(_space, ' ')
+      .replaceAll(_long, '[hidden]')
+      .replaceAll(_sixDigits, '[hidden]');
+
+  void _add(String text) {
+    _drop();
+    _events.add(Event(now(), scrub(text)));
+    while (_events.length > most) {
+      _events.removeAt(0);
+      _leftOut++;
+    }
+  }
+
+  void _drop() {
+    final from = now().subtract(keep);
+    _events.removeWhere((event) => event.at.isBefore(from));
+  }
+
+  /// The events of the last [keep], oldest first.
+  List<Event> get recent {
+    _drop();
+    return List.unmodifiable(_events);
+  }
+
+  /// How many events went because there were more than [most].
+  int get leftOut => _leftOut;
+
+  static String _megabytes(int bytes) =>
+      '${(bytes / 1000000).toStringAsFixed(1)} MB';
+
+  void searchStarted() => _add('Search started');
+
+  /// A search for this device's own devices ended with [found], after
+  /// [took].
+  void searchEnded(Iterable<FoundDevice> found, {Duration? took}) {
+    final now = {
+      for (final device in found)
+        device.peer.id:
+            '${device.peer.name} (${device.address.host})'
+            '${device.outdated ? ', version 1' : ''}',
+    };
+    final time = took == null
+        ? ''
+        : ' in ${(took.inMilliseconds / 1000).toStringAsFixed(1)} s';
+    _add(
+      'Search ended$time: ${now.length} found'
+      '${now.isEmpty ? '' : ': ${now.values.join(', ')}'}',
+    );
+    for (final MapEntry(:key, :value) in _lastFound.entries) {
+      if (!now.containsKey(key)) {
+        _add('No longer found: ${value.split(' (').first}');
+      }
+    }
+    _lastFound = now;
+  }
+
+  /// How a search heard its devices: so many by their announcement, so
+  /// many by their answer when asked.
+  void searchHeard({required int announced, required int answered}) =>
+      _add('Search heard: $announced announced, $answered answered directly');
+
+  /// An announced device was asked to prove that it holds the key, at
+  /// [host]; [outcome] is one of a few fixed words.
+  void checked(String id, String host, CheckOutcome outcome) =>
+      _add('Check of $id at $host: ${outcome.words}');
+
+  /// A send to [device] ended [how] (the name of how it ended): of so
+  /// many files and bytes, or of a text. Never what was sent.
+  void sendEnded(
+    String device,
+    String how, {
+    int? files,
+    int? bytes,
+    bool text = false,
+    bool vpn = false,
+  }) => _add(
+    'Send to $device: $how'
+    '${text ? ' (a text)' : ''}'
+    '${files != null && bytes != null ? ' ($files files, ${_megabytes(bytes)})' : ''}'
+    '${vpn ? ' (a VPN seemed on)' : ''}',
+  );
+
+  /// Files from [device] stopped arriving: [saved] of [count] were saved.
+  void arrivalEnded(
+    String device, {
+    required int saved,
+    required int count,
+    required int bytes,
+    required String how,
+  }) => _add(
+    'Arrival from $device: $how, $saved of $count files saved, '
+    '${_megabytes(bytes)}',
+  );
+
+  /// The VPN as it is now; written down only when it changed.
+  void vpn(VpnState state) {
+    final words = vpnWords(state);
+    if (words == _lastVpn) return;
+    _lastVpn = words;
+    _add('VPN: $words');
+  }
+
+  /// This device's addresses as they are now; written down only when
+  /// they changed.
+  void addresses(Iterable<LocalAddress> addresses) {
+    final words = addresses.isEmpty
+        ? 'none'
+        : [
+            for (final a in addresses)
+              '${a.address} (${a.kind.words}, ${a.interface})',
+          ].join(', ');
+    if (words == _lastAddresses) return;
+    _lastAddresses = words;
+    _add('Addresses: $words');
+  }
+
+  void listening(int port) => _add('Listening on port $port');
+
+  void notSetUp(int port) =>
+      _add('Not set up: answering on port $port, accepting nothing');
+
+  void portBusy(int port) => _add('Cannot listen: port $port is taken');
+
+  void stoppedListening() => _add('Stopped listening');
+
+  void addingOpened() => _add('Add a device: opened');
+
+  void addingClosed() => _add('Add a device: closed');
+
+  void deviceAdded() => _add('Add a device: a device was added');
+
+  /// This device has another key than before ([first]: its first one).
+  void keyChanged({required bool first}) =>
+      _add(first ? 'Key: this device was set up' : 'Key: changed');
+
+  /// A device that **Check connection** heard; once for each way it is.
+  void heard(Heard device) {
+    final line =
+        'Heard: ${device.name} (${device.host ?? 'no address'}), '
+        '${device.kind.words}, ${device.how}';
+    if (!_heard.add('${device.id}\n$line')) return;
+    _add(line);
+  }
+
+  /// A check of the connection starts: what it hears is written down
+  /// anew.
+  void checkStarted() {
+    _heard.clear();
+    _add('Check connection: started');
+  }
+}
+
+/// How a check of an announced device went.
+enum CheckOutcome {
+  proved('proved'),
+  refused('certificate refused or no TLS'),
+  otherDevice('another device answers there'),
+  noAnswer('no answer'),
+  failed('could not be asked');
+
+  const CheckOutcome(this.words);
+
+  final String words;
+}
+
+/// [state] as the report says it.
+String vpnWords(VpnState state) =>
+    state.on ? (state.certain ? 'on' : 'seems on (a guess)') : 'off';

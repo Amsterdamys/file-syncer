@@ -134,8 +134,16 @@ Stream<FoundDevice> browseJoining() => _browse(
   ),
 );
 
-Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) {
-  late final StreamController<FoundDevice> out;
+Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) =>
+    browseWith((service) => pick(service));
+
+/// Everything that announces itself as File Syncer on the Wi-Fi, each
+/// resolved service as [pick] reads it (what it gives `null` for is
+/// dropped). Runs until the listener cancels; never throws.
+Stream<T> browseWith<T extends Object>(
+  T? Function(BonsoirService service) pick,
+) {
+  late final StreamController<T> out;
   BonsoirDiscovery? discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? events;
   var cancelled = false;
@@ -172,7 +180,7 @@ Stream<FoundDevice> _browse(FoundDevice? Function(BonsoirService) pick) {
     }
   }
 
-  out = StreamController<FoundDevice>(onListen: start, onCancel: stop);
+  out = StreamController<T>(onListen: start, onCancel: stop);
   return out.stream;
 }
 
