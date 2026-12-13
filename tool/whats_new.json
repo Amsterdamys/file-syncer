@@ -1,8 +1,14 @@
 {
   "1.4.0": {
-    "en": ["On Android, copy a text right from its notification"],
-    "ru": ["На Android текст можно скопировать прямо из уведомления"],
-    "sr": ["Na Androidu tekst možete kopirati pravo iz obaveštenja"]
+    "en": [
+      "On Android, copy a text right from its notification"
+    ],
+    "ru": [
+      "На Android текст можно скопировать прямо из уведомления"
+    ],
+    "sr": [
+      "Na Androidu tekst možete kopirati pravo iz obaveštenja"
+    ]
   },
   "1.5.0": {
     "en": [
@@ -16,6 +22,29 @@
     "sr": [
       "Pitanje o novoj verziji sada pokazuje šta je u njoj novo",
       "Aplikacija traži novu verziju na svaka dva sata, a ne jednom dnevno"
+    ]
+  },
+  "2.0.0": {
+    "en": [
+      "Update every device to 2.0.0, then add each one again once: versions 1 and 2 cannot talk to each other",
+      "Everything sent between your devices is now encrypted",
+      "Send to several devices at once",
+      "A new design on the phone and on the computer",
+      "A device is added with six digits; there is no shared code any more"
+    ],
+    "ru": [
+      "Обновите все устройства до 2.0.0 и добавьте каждое заново один раз: версии 1 и 2 не видят друг друга",
+      "Всё, что передаётся между вашими устройствами, теперь шифруется",
+      "Отправка сразу на несколько устройств",
+      "Новый дизайн на телефоне и на компьютере",
+      "Устройство добавляется шестью цифрами; общего кода больше нет"
+    ],
+    "sr": [
+      "Ažurirajte sve uređaje na 2.0.0 i dodajte svaki ponovo jednom: verzije 1 i 2 se međusobno ne vide",
+      "Sve što se šalje između vaših uređaja sada je šifrovano",
+      "Slanje na više uređaja odjednom",
+      "Novi dizajn na telefonu i na računaru",
+      "Uređaj se dodaje pomoću šest cifara; zajedničkog koda više nema"
     ]
   }
 }
