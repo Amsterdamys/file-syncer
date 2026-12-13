@@ -917,17 +917,17 @@ void main() {
     testWidgets('on a page that fits its screen: the search starts on '
         'release, and the sign stays until it has ended', (tester) async {
       await pump(tester);
-      expect(find.byType(RefreshIndicator), findsOneWidget);
+      expect(find.byType(PullToSearch), findsOneWidget);
       send.calls.clear();
       send.searchHold = Completer<void>();
       await pull(tester, find.text('Send to'));
       expect(send.calls, ['search']);
-      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('pull-sign')), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
-      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('pull-sign')), findsOneWidget);
       send.searchHold!.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('pull-sign')), findsNothing);
       expect(send.calls, ['search']);
       expect(tester.takeException(), isNull);
     });
@@ -1009,14 +1009,20 @@ void main() {
       expect(top('Ready to send and receive.') - foot, moved);
 
       await finger.up();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
       expect(send.calls, ['search']);
-      final held = top('Send to') - heading;
-      expect(held, greaterThan(20));
-      expect(held, lessThan(moved));
+      // It goes from where it was let go to where it waits, and at no
+      // moment higher than that: never to the top and down again.
+      var last = moved;
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        final now = top('Send to') - heading;
+        expect(now, lessThanOrEqualTo(last + 0.01));
+        expect(now, greaterThanOrEqualTo(PullToSearch.held - 0.01));
+        last = now;
+      }
+      expect(last, closeTo(PullToSearch.held, 0.01));
+      expect(find.byKey(const ValueKey('pull-sign')), findsOneWidget);
+      expect(send.calls, ['search']);
 
       send.searchHold!.complete();
       await tester.pumpAndSettle();

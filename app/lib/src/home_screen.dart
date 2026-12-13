@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -375,10 +376,14 @@ class _PullToSearchState extends State<PullToSearch> {
   bool _dragging = false;
   bool _searching = false;
 
+  /// How far down the page stands for a pull of [_pull].
+  double get _pulled => math.min(PullToSearch.most, _pull * 0.6);
+
   bool _seen(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
     var pull = _pull;
     var dragging = _dragging;
+    var search = false;
     if (n is OverscrollNotification &&
         n.dragDetails != null &&
         n.overscroll < 0 &&
@@ -392,20 +397,25 @@ class _PullToSearchState extends State<PullToSearch> {
       pull = math.max(0, pull - n.scrollDelta!);
     } else if (n is ScrollEndNotification ||
         (n is UserScrollNotification && n.direction == ScrollDirection.idle)) {
+      // Let go far enough down: the search starts in this same moment, so
+      // the page goes straight to where it waits and never to the top
+      // first.
+      search = dragging && _pulled >= PullToSearch.held && !_searching;
       pull = 0;
       dragging = false;
     }
-    if (pull != _pull || dragging != _dragging) {
+    if (pull != _pull || dragging != _dragging || search) {
       setState(() {
         _pull = pull;
         _dragging = dragging;
+        if (search) _searching = true;
       });
+      if (search) unawaited(_search());
     }
     return false;
   }
 
   Future<void> _search() async {
-    setState(() => _searching = true);
     try {
       await widget.onSearch();
     } finally {
@@ -417,34 +427,58 @@ class _PullToSearchState extends State<PullToSearch> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final down = _dragging
-        ? math.min(PullToSearch.most, _pull * 0.6)
+        ? _pulled
         : (_searching ? PullToSearch.held : 0.0);
-    return RefreshIndicator(
-      color: p.accent,
-      backgroundColor: p.surface,
-      displacement: 12,
-      notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-      onRefresh: _search,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _seen,
-        child: ScrollConfiguration(
-          // The same on every system: the page moves, not its parts.
-          behavior: ScrollConfiguration.of(context).copyWith(
-            overscroll: false,
-            physics: const ClampingScrollPhysics(),
-          ),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: down),
-            duration: _dragging
-                ? Duration.zero
-                : const Duration(milliseconds: 320),
-            curve: Curves.easeOutBack,
-            builder: (context, at, child) => Transform.translate(
-              offset: Offset(0, math.max(0, at)),
-              child: child,
-            ),
-            child: widget.child,
-          ),
+    return NotificationListener<ScrollNotification>(
+      onNotification: _seen,
+      child: ScrollConfiguration(
+        // The same on every system: the page moves, not its parts.
+        behavior: ScrollConfiguration.of(context).copyWith(
+          overscroll: false,
+          physics: const ClampingScrollPhysics(),
+        ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: down),
+          duration: _dragging
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, at, child) {
+            final shown = math.max(0.0, at);
+            return Stack(
+              children: [
+                // The sign stands in the room the page leaves: it fills
+                // as the page is pulled, and turns while the search runs.
+                if (shown > 6)
+                  Positioned(
+                    top: (shown - 28) / 2,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Opacity(
+                        opacity: math.min(1, shown / PullToSearch.held),
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: ExcludeSemantics(
+                            child: CircularProgressIndicator(
+                              key: const ValueKey('pull-sign'),
+                              strokeWidth: 3,
+                              color: p.accent,
+                              value: _searching && !_dragging
+                                  ? null
+                                  : math.min(1, shown / PullToSearch.held),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Transform.translate(offset: Offset(0, shown), child: child),
+              ],
+            );
+          },
+          child: widget.child,
         ),
       ),
     );
