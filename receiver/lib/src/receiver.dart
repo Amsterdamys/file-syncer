@@ -159,6 +159,10 @@ class _Open {
   /// Names being written right now, so two files can't take the same one.
   final Set<String> writing = {};
 
+  /// The folders of this request that were sent as folders: the name each
+  /// was sent with, and the name it got here, which nothing had yet.
+  final Map<String, String> tops = {};
+
   /// Whether a file that is being written has [name], capitals aside:
   /// most disks take `Photo.jpg` and `photo.jpg` for one file.
   bool isWriting(String name) {
@@ -578,7 +582,9 @@ class Receiver {
     final before = started.subtract(const Duration(seconds: 2));
     try {
       if (!await folder.exists()) return;
-      await for (final entity in folder.list(followLinks: false)) {
+      // Also in the folders that were received as folders.
+      final all = folder.list(recursive: true, followLinks: false);
+      await for (final entity in all) {
         if (entity is! File || !entity.path.endsWith(_partSuffix)) continue;
         try {
           if ((await entity.lastModified()).isBefore(before)) {
@@ -975,6 +981,35 @@ class Receiver {
     // if there is none of that name. Several files arrive at once, and
     // two that shared a half file would end as one file with the wrong
     // content.
+    // A file of a folder the user sent goes into that folder, inside the
+    // receiving folder. The folder itself gets a name nothing has yet,
+    // once for the whole request: nothing that is there is added to.
+    var into = folder;
+    var prefix = '';
+    final under = _folderOf(request);
+    if (under != null) {
+      try {
+        folder.createSync(recursive: true);
+      } on FileSystemException {
+        // Said below, as for any file.
+      }
+      final top = open.tops.putIfAbsent(
+        under.first,
+        () => freeName(
+          under.first,
+          (candidate) =>
+              open.tops.values.any(
+                (other) => other.toLowerCase() == candidate.toLowerCase(),
+              ) ||
+              open.isWriting(candidate) ||
+              FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+                  FileSystemEntityType.notFound,
+        ),
+      );
+      final inside = [top, ...under.skip(1)].join('/');
+      prefix = '$inside/';
+      into = Directory('${folder.path}/$inside');
+    }
     final taken = <String>{};
     late String name;
     late File part;
@@ -983,13 +1018,17 @@ class Receiver {
         _windowsNames ? windowsFileName(asked) : asked,
         (candidate) =>
             taken.contains(candidate) ||
-            open.isWriting(candidate) ||
-            FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+            open.isWriting('$prefix$candidate') ||
+            (prefix.isEmpty &&
+                open.tops.values.any(
+                  (other) => other.toLowerCase() == candidate.toLowerCase(),
+                )) ||
+            FileSystemEntity.typeSync('${into.path}/$candidate') !=
                 FileSystemEntityType.notFound,
       );
-      part = File('${folder.path}/$name$_partSuffix');
+      part = File('${into.path}/$name$_partSuffix');
       try {
-        folder.createSync(recursive: true);
+        into.createSync(recursive: true);
         part.createSync(exclusive: true);
         break;
       } on PathExistsException {
@@ -1002,12 +1041,14 @@ class Receiver {
         break;
       }
     }
+    // The file as the receiving folder knows it: with its folder, if any.
+    final known = '$prefix$name';
     _halves++;
     open
       ..broken = false
       ..inFlight += 1
       ..bytes += expected
-      ..writing.add(name);
+      ..writing.add(known);
     _heard(open);
 
     final row = open.rowOf(place, asked);
@@ -1035,7 +1076,7 @@ class Receiver {
     told(always: true);
     _arriving(open, always: true);
     try {
-      folder.createSync(recursive: true);
+      into.createSync(recursive: true);
       final sink = part.openWrite();
       // What comes in goes through a stream of this method's own, so that
       // it can be counted and, when the user stops the transfer, ended at
@@ -1083,7 +1124,7 @@ class Receiver {
         await reject(400, 'size mismatch');
         return;
       }
-      final file = part.renameSync('${folder.path}/$name');
+      final file = part.renameSync('${into.path}/$name');
       final takenAt = int.tryParse(request.headers.value(kTakenAtHeader) ?? '');
       if (takenAt != null) {
         file.setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(takenAt));
@@ -1091,8 +1132,8 @@ class Receiver {
       saved = true;
       open
         ..inFlight -= 1
-        ..names.add(name);
-      _log('saved $name ($received bytes)');
+        ..names.add(known);
+      _log('saved $known ($received bytes)');
       if (identical(_open, open)) {
         _emit(
           FileSaved(
@@ -1142,7 +1183,7 @@ class Receiver {
       }
     } finally {
       _halves--;
-      open.writing.remove(name);
+      open.writing.remove(known);
       if (!saved) {
         open
           ..inFlight -= 1
@@ -1157,6 +1198,23 @@ class Receiver {
       }
       _heard(open);
     }
+  }
+
+  /// The folder [request] names for its file, as parts that can each be a
+  /// folder here; `null` when it names none, or one that cannot be used
+  /// (the file is then saved beside the others).
+  List<String>? _folderOf(HttpRequest request) {
+    final said = request.headers[kFolderHeader];
+    if (said == null || said.length != 1) return null;
+    final String raw;
+    try {
+      raw = Uri.decodeComponent(said.single);
+    } on ArgumentError {
+      return null;
+    }
+    final parts = safeFolderPath(raw, deepest: kMaxFolderDepth);
+    if (parts == null) return null;
+    return _windowsNames ? [for (final p in parts) windowsFileName(p)] : parts;
   }
 
   /// Says no to an upload that belongs to no accepted request: the request

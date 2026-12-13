@@ -163,6 +163,7 @@ class Wire {
     bool chunked = false,
     String offerId = '',
     String? file,
+    String? folder,
   }) async {
     final client = _client();
     try {
@@ -176,6 +177,7 @@ class Wire {
       if (takenAt != null) req.headers.set('x-taken-at', '$takenAt');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
       if (file != null) req.headers.set('x-file', file);
+      if (folder != null) req.headers.set('x-folder', folder);
       if (!chunked) req.contentLength = body.length;
       req.add(body);
       final res = await req.close();

@@ -201,6 +201,17 @@ const int kUploadsAtOnce = 3;
 /// counted from 0.
 const String kFileHeader = 'x-file';
 
+/// The header of an upload that belongs to a folder the user sent: the
+/// folder the file lies in, from the sent folder's own name down, its
+/// parts joined with `/` and written as one URL component
+/// (`Trip%2Fday%201`). Since 2.1.2. A receiver that does not know it saves
+/// the file beside the others; one that does, saves it in that folder
+/// inside its receiving folder.
+const String kFolderHeader = 'x-folder';
+
+/// The deepest folder that is taken, counted in parts.
+const int kMaxFolderDepth = 24;
+
 /// The longest request to send that is read, in bytes. (Before requests
 /// listed their files it was 4096: a device from then answers a longer
 /// one with "400".)

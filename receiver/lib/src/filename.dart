@@ -12,6 +12,22 @@ String? safeFileName(String raw) {
   return raw;
 }
 
+/// The parts of the folder an upload names ([raw]: parts joined with `/`),
+/// when each can be a folder inside the destination folder; otherwise
+/// `null`, and the file is then saved beside the others.
+///
+/// Each part must pass [safeFileName], so no part is hidden, `.` or `..`,
+/// and none holds a separator of its own; at most [deepest] parts.
+List<String>? safeFolderPath(String raw, {int deepest = 24}) {
+  if (raw.isEmpty) return null;
+  final parts = raw.split('/');
+  if (parts.length > deepest) return null;
+  for (final part in parts) {
+    if (safeFileName(part) == null) return null;
+  }
+  return parts;
+}
+
 /// The names Windows keeps for its devices, whatever follows the first dot.
 final RegExp _reserved = RegExp(
   r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])$',

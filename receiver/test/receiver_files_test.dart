@@ -591,4 +591,83 @@ void main() {
       }
     });
   });
+  group('a folder that was sent as a folder', () {
+    List<String> everything() => dest.existsSync()
+        ? (dest
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((e) => e.path.substring(dest.path.length + 1))
+              .toList()
+            ..sort())
+        : [];
+
+    test('its files are saved in it, as they lay in it, and are named '
+        'with their folder when the request is over', () async {
+      final id = (await wire.offer(3, 6)).$2!['id'] as String;
+      Future<(int, String)> put(String name, String? folder) => wire.send(
+        'PUT',
+        '/upload/$name',
+        [1, 2],
+        offerId: id,
+        folder: folder,
+      );
+      expect(await put('a.jpg', 'Trip'), (200, 'saved'));
+      expect(await put('b.jpg', Uri.encodeComponent('Trip/day 1')), (
+        200,
+        'saved',
+      ));
+      expect(await put('c.jpg', null), (200, 'saved'));
+      expect(everything(), ['Trip/a.jpg', 'Trip/day 1/b.jpg', 'c.jpg']);
+      await wire.done(id);
+      await eventually(() => events.whereType<BatchFinished>().isNotEmpty);
+      expect(events.whereType<BatchFinished>().single.names, [
+        'Trip/a.jpg',
+        'Trip/day 1/b.jpg',
+        'c.jpg',
+      ]);
+    });
+
+    test('a folder of that name is there already: the new one gets a name '
+        'of its own, once for the whole request, and nothing is added to '
+        'the old one', () async {
+      Directory('${dest.path}/Trip').createSync(recursive: true);
+      File('${dest.path}/Trip/a.jpg').writeAsBytesSync([9]);
+      final id = (await wire.offer(2, 4)).$2!['id'] as String;
+      for (final name in ['a.jpg', 'b.jpg']) {
+        expect(
+          await wire.send(
+            'PUT',
+            '/upload/$name',
+            [1, 2],
+            offerId: id,
+            folder: 'Trip',
+          ),
+          (200, 'saved'),
+        );
+      }
+      expect(everything(), ['Trip (2)/a.jpg', 'Trip (2)/b.jpg', 'Trip/a.jpg']);
+      expect(File('${dest.path}/Trip/a.jpg').readAsBytesSync(), [9]);
+    });
+
+    test('a folder that could leave the receiving folder, or be hidden, is '
+        'not taken: the file is saved beside the others', () async {
+      final bad = ['..', 'a/../b', '.hidden', 'a//b', '/a', r'a\b', ''];
+      final id = (await wire.offer(bad.length, bad.length)).$2!['id'] as String;
+      for (var i = 0; i < bad.length; i++) {
+        expect(
+          await wire.send(
+            'PUT',
+            '/upload/f$i.txt',
+            [1],
+            offerId: id,
+            folder: Uri.encodeComponent(bad[i]),
+          ),
+          (200, 'saved'),
+          reason: bad[i],
+        );
+      }
+      expect(everything(), [for (var i = 0; i < bad.length; i++) 'f$i.txt']);
+      expect(tmp.listSync(), hasLength(1));
+    });
+  });
 }
