@@ -29,8 +29,9 @@ abstract class Announcer {
   Future<void> stop();
 }
 
-/// What a device announces: its name, the version, its circle's [tag] and,
-/// only while Add another device is open ([joining]), `join`. Never the code.
+/// What a device announces: its name, the version, its circle's [tag],
+/// that it keeps the folders of what it is sent (`folders`) and, only
+/// while Add another device is open ([joining]), `join`. Never the code.
 /// A device that has no key yet (no [tag]) says that it is not set up, in
 /// place of a circle; there is nothing to add to it.
 Map<String, String> announcement(Peer me, String? tag, bool joining) => {
@@ -38,6 +39,9 @@ Map<String, String> announcement(Peer me, String? tag, bool joining) => {
   kVersionKey: kVersion,
   if (tag == null) kSetUpKey: kNotSetUp else kCircleKey: tag,
   if (tag != null && joining) kJoinKey: '1',
+  // It saves a file in the folder it comes with. A device that cannot
+  // take files says nothing of it.
+  if (tag != null) kFoldersKey: kKeepsFolders,
 };
 
 /// Announces through a `dns-sd` child process (macOS). The child is started

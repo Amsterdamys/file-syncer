@@ -686,6 +686,8 @@ class Receiver {
         kVersionKey: kVersion,
         kCircleKey: tag(),
         if (_joining?.call() ?? false) kJoinKey: true,
+        // It saves a file in the folder it comes with.
+        kFoldersKey: true,
       });
     }
     if (method == 'POST' &&
@@ -909,10 +911,12 @@ class Receiver {
         // taken all the same.
         files: kind == OfferKind.text
             ? const []
-            : OfferFile.listFrom(
-                body is Map ? body[kFilesKey] : null,
-                count: count,
-                bytes: bytes,
+            : _listed(
+                OfferFile.listFrom(
+                  body is Map ? body[kFilesKey] : null,
+                  count: count,
+                  bytes: bytes,
+                ),
               ),
       ),
       folder,
@@ -1198,6 +1202,21 @@ class Receiver {
       }
       _heard(open);
     }
+  }
+
+  /// [files] as the sender listed them, each with its folder only when
+  /// that could be a folder here (as an upload's is checked): one that
+  /// could not is left out, and its file is listed by its name alone, as
+  /// it would be saved.
+  static List<OfferFile> _listed(List<OfferFile> files) {
+    if (files.every((file) => file.folder == null)) return files;
+    return List.unmodifiable([
+      for (final file in files)
+        file.folder == null ||
+                safeFolderPath(file.folder!, deepest: kMaxFolderDepth) != null
+            ? file
+            : OfferFile(file.name, file.bytes),
+    ]);
   }
 
   /// The folder [request] names for its file, as parts that can each be a

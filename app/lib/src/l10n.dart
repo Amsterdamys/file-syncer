@@ -926,6 +926,9 @@ abstract class Strings {
 
   /// In the question about sending again: the files that can no longer be read here, which are not sent.
   String resendLost(String names);
+
+  /// On the review of a folder: the devices that have not said that they keep folders may save the files beside each other.
+  String mayLoseFolders(String names);
 }
 
 class _En extends Strings {
@@ -1954,6 +1957,9 @@ class _En extends Strings {
 
   @override
   String resendLost(String names) => 'Can’t be read on this device any more: $names. Choose again to send.';
+
+  @override
+  String mayLoseFolders(String names) => '$names may save these files without their folders. Update File Syncer there to keep them.';
 }
 
 class _Ru extends Strings {
@@ -3019,6 +3025,9 @@ class _Ru extends Strings {
 
   @override
   String resendLost(String names) => 'Больше не читается на этом устройстве: $names. Выберите заново, чтобы отправить.';
+
+  @override
+  String mayLoseFolders(String names) => '$names: файлы могут сохраниться без папок. Обновите там File Syncer, чтобы папки сохранились.';
 }
 
 class _Sr extends Strings {
@@ -4077,6 +4086,9 @@ class _Sr extends Strings {
 
   @override
   String resendLost(String names) => 'Više ne može da se pročita na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
+
+  @override
+  String mayLoseFolders(String names) => '$names: fajlovi će možda biti sačuvani bez fascikli. Ažurirajte File Syncer tamo da bi fascikle ostale.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

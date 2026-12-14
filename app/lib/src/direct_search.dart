@@ -149,7 +149,11 @@ Future<FoundDevice?> _who(
   if (!accepts(json)) return null;
   final peer = Peer.fromJson(json[kWhoKey]);
   if (peer == null || !isDeviceId(peer.id)) return null;
-  return FoundDevice(peer: peer, address: base);
+  return FoundDevice(
+    peer: peer,
+    address: base,
+    folders: json[kFoldersKey] == true,
+  );
 }, refusals: refusals);
 
 /// Asks whatever listens at [base] who it is, for **Check connection**:
@@ -698,6 +702,7 @@ class Search {
           : FoundDevice(
               peer: Peer(id: id, name: name),
               address: device.address,
+              folders: device.folders,
             );
     };
   }

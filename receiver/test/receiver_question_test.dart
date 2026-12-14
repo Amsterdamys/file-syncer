@@ -62,6 +62,7 @@ void main() {
       'who': {'id': '0123456789abcdef', 'name': 'MacBook Pro'},
       'v': '2',
       'circle': 'a1b2c3d4e5f60718',
+      'folders': true,
     });
   });
 
@@ -79,6 +80,7 @@ void main() {
       'who': {'id': '0123456789abcdef', 'name': 'Büro Mac'},
       'v': '2',
       'circle': 'ffffffffffffffff',
+      'folders': true,
     });
   });
 

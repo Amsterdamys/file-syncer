@@ -75,11 +75,13 @@ void main() {
     List<String> targets = const ['MacBook Pro', 'iPad', 'Windows laptop'],
     List<FileView> files = sampleFiles,
     PickSource source = PickSource.files,
+    List<String> mayLoseFolders = const [],
   }) => SendView(
     targets: targets,
     phase: SendPhase.choosing,
     files: files,
     source: source,
+    mayLoseFolders: mayLoseFolders,
   );
 
   Future<void> show(WidgetTester tester, SendView view) async {
@@ -189,6 +191,49 @@ void main() {
     expect(find.text('3.0 MB'), findsOneWidget);
     expect(find.text('4 files'), findsOneWidget);
     expect(find.text('88.0 MB per device'), findsOneWidget);
+  });
+
+  testWidgets('a folder for a device that has not said that it keeps '
+      'folders: the review says that it may save the files without them; '
+      'for devices that said so, nothing', (tester) async {
+    await pump(tester);
+    await show(tester, review(files: trip, source: PickSource.folder));
+    expect(find.byKey(const ValueKey('folders-note')), findsNothing);
+    await show(
+      tester,
+      review(
+        files: trip,
+        source: PickSource.folder,
+        mayLoseFolders: const ['iPad'],
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('folders-note'))).data,
+      'iPad may save these files without their folders. Update File Syncer '
+      'there to keep them.',
+    );
+    await show(
+      tester,
+      review(
+        files: trip,
+        source: PickSource.folder,
+        mayLoseFolders: const ['iPad', 'Windows laptop'],
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('folders-note'))).data,
+      startsWith('iPad and Windows laptop may save these files'),
+    );
+    expect(
+      ru.mayLoseFolders('iPad'),
+      'iPad: файлы могут сохраниться без папок. Обновите там File Syncer, '
+      'чтобы папки сохранились.',
+    );
+    expect(
+      sr.mayLoseFolders('iPad'),
+      'iPad: fajlovi će možda biti sačuvani bez fascikli. Ažurirajte File '
+      'Syncer tamo da bi fascikle ostale.',
+    );
   });
 
   testWidgets('a folder with files from outside it: "Folder and separate '
@@ -375,6 +420,7 @@ void main() {
             tester,
             review(
               targets: const [longName, 'Pixel 8', 'iPad', 'Windows laptop'],
+              mayLoseFolders: const [longName, 'Windows laptop'],
               files: const [
                 FileView(name: longFile, bytes: 4100000, folder: longFolder),
                 FileView(name: 'a.pdf', bytes: 5, folder: 'Trip'),
@@ -393,6 +439,11 @@ void main() {
             'the names',
           );
           fit.notCutToNothing(tester, find.text(longFile), 'the file');
+          fit.whole(
+            tester,
+            find.byKey(const ValueKey('folders-note')),
+            'the note about folders',
+          );
           for (final label in [s.cancel, s.sendToCount(4)]) {
             expect(button(label).hitTestable(), findsOneWidget, reason: label);
             expect(

@@ -835,6 +835,177 @@ class FileRows extends StatelessWidget {
   }
 }
 
+/// One file's row of a list of files: its picture, its name and a line
+/// under it.
+Widget _fileRow(Palette p, String name, String under, {double indent = 0}) =>
+    Padding(
+      padding: EdgeInsets.fromLTRB(11 + indent, 8, 13, 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 41),
+        child: Row(
+          children: [
+            FileThumb(name),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      height: 1.28,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.34,
+                      color: p.ink,
+                    ),
+                  ),
+                  Text(
+                    under,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      color: p.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// The row of a folder in a [FileTree]: the picture of a folder, where it
+/// lies ([name]: `Trip/Day 1`) and how many files it has ([count]).
+class FileTreeFolder extends StatelessWidget {
+  const FileTreeFolder({super.key, required this.name, required this.count});
+
+  final String name;
+  final String count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(11, 9, 13, 9),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 41,
+              child: ExcludeSemantics(
+                child: SymbolIcon(Symbol.folder, size: 28, color: p.fileInk),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.28,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      color: p.ink,
+                    ),
+                  ),
+                  Text(
+                    count,
+                    style: TextStyle(fontSize: 13, height: 1.4, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The files of a question whose sender said where each lies, as a tree
+/// in one card: each folder a row ([FileTreeFolder]) with its files under
+/// it, further in; the folders in the order their first file comes in,
+/// and a file that lies in no folder where it comes. [counts] says how
+/// many files a folder has in all, when not all of them are in [files]. A
+/// [more] stands as the last row: "and 3 more".
+class FileTree extends StatelessWidget {
+  const FileTree({
+    super.key,
+    required this.files,
+    required this.s,
+    this.counts = const {},
+    this.more,
+  });
+
+  final List<FileView> files;
+  final Strings s;
+  final Map<String, int> counts;
+  final String? more;
+
+  /// How far a file stands in under its folder.
+  static const double indent = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    // The files of each folder together, where the folder's first file
+    // comes; a file in no folder is a group of its own.
+    final groups = <(String?, List<FileView>)>[];
+    final at = <String, int>{};
+    for (final file in files) {
+      final folder = file.folder;
+      if (folder == null) {
+        groups.add((null, [file]));
+      } else if (at[folder] case final place?) {
+        groups[place].$2.add(file);
+      } else {
+        at[folder] = groups.length;
+        groups.add((folder, [file]));
+      }
+    }
+    var row = 0;
+    return TxRows(
+      rows: [
+        for (final (folder, inside) in groups) ...[
+          if (folder != null)
+            FileTreeFolder(
+              key: ValueKey('folder-row-$folder'),
+              name: folder,
+              count: s.files(counts[folder] ?? inside.length),
+            ),
+          for (final file in inside)
+            KeyedSubtree(
+              key: ValueKey('file-row-${row++}'),
+              child: _fileRow(
+                p,
+                file.name,
+                s.size(file.bytes),
+                indent: folder == null ? 0 : indent,
+              ),
+            ),
+        ],
+        if (more case final more?)
+          Padding(
+            key: const ValueKey('file-rows-more'),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                more,
+                style: TextStyle(fontSize: 14, height: 1.36, color: p.muted),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// The folder that was chosen, over the list of its files (`.path`): the
 /// picture of a folder, its [name] and what it is ("Folder").
 class FolderHead extends StatelessWidget {

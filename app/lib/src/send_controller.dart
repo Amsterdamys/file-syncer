@@ -243,7 +243,14 @@ class SendView {
     this.text,
     this.resending = false,
     this.canResend = false,
+    this.mayLoseFolders = const [],
   });
+
+  /// Of a list with a file that lies in a folder: the names of the
+  /// devices it is for that have not said that they keep folders. A
+  /// version from before 2.1.2 saves such files beside each other; 2.1.2
+  /// keeps folders but does not say so, so this is "may", never "will".
+  final List<String> mayLoseFolders;
 
   /// What was missing is being sent again ([SendController.resend]), and
   /// that is not over.
@@ -751,6 +758,12 @@ class SendController extends ChangeNotifier {
   /// The last known device of every id that was listed.
   final _known = <String, SavedDevice>{};
 
+  /// The ids of the devices that said, in a search of this run of the
+  /// app, that they keep the folders of what they are sent
+  /// ([FoundDevice.folders]). In memory only: after a start a device is
+  /// not known to until a search has found it.
+  final _keepsFolders = <String>{};
+
   /// The rows of the list on the home screen: what the last search
   /// found, each chosen device it did not find, each device of the
   /// circle that was reached at some time (`AppController.knownDevices`),
@@ -914,6 +927,7 @@ class SendController extends ChangeNotifier {
     _devices = const [];
     _touched.clear();
     _known.clear();
+    _keepsFolders.clear();
     // Until a search with this key has ended, nothing is "not found": a
     // key that goes back (its save failed) would otherwise show what that
     // key found as missing.
@@ -1073,6 +1087,12 @@ class SendController extends ChangeNotifier {
         ],
         phase: SendPhase.choosing,
         source: draft.source,
+        mayLoseFolders: draft.files.any((picked) => picked.folder != null)
+            ? [
+                for (final device in draft.targets)
+                  if (!_keepsFolders.contains(device.id)) device.name,
+              ]
+            : const [],
       );
     }
     final group = _shown;
@@ -1793,6 +1813,10 @@ class SendController extends ChangeNotifier {
     app.events.searchEnded(found, took: now().difference(began));
     unawaited(_noteNetwork());
     _devices = found;
+    _keepsFolders.addAll([
+      for (final device in found)
+        if (device.folders) device.peer.id,
+    ]);
     _searched = true;
     _searchedWith = key;
     _endOutdated();

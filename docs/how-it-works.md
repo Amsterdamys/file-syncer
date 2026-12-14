@@ -447,7 +447,16 @@ What this protects against, and what not, is in `docs/decisions.md` under
   ignored (`isDeviceId`).
 - TXT attributes (`announcement` in `announcer.dart`): `name` (the
   device's name, percent-encoded, see `encodeName`), `v` (`2`), `circle`
-  (the tag), and `join` (`1`) only while **Add another device** is open on it.
+  (the tag), `join` (`1`) only while **Add another device** is open on
+  it, and, since the version after 2.1.2, `folders` (`1`,
+  `kFoldersKey`): the device saves a file in the folder it comes with.
+  The answer to `GET /who` says the same as `"folders": true`. A device
+  from before reads the keys it knows and passes this one by. A device
+  that says nothing of it is "not known": 2.1.2 keeps folders without
+  saying so, older ones do not keep them. `FoundDevice.folders` carries
+  it; the sending side remembers, while the app runs, which devices
+  said so (`SendController._keepsFolders`), and the review of a folder
+  names the chosen devices that did not (`SendView.mayLoseFolders`).
   Version 1 announced `name` and `code` (its tag of the code) and no `v`.
 - The Mac announces through a child process: `dns-sd -R …`. The phone
   announces through the `bonsoir` package. Both browse through `bonsoir`.
@@ -686,7 +695,18 @@ device".)
    `files` (since 2026-12-03, for files only) lists them in the order of
    their places, from 0. The receiver uses the list only when it has
    exactly `count` entries with usable names whose sizes add up to
-   `bytes`; otherwise it goes on as if there were none. The body may be
+   `bytes`; otherwise it goes on as if there were none. An entry of a
+   file that was sent with a folder also has `"folder": "Trip/Day 1"`
+   (since the version after 2.1.2; `kOfferFolderKey`): the same words as
+   the upload's `x-folder`, not URL-encoded. The question shows the
+   folders from it; nothing is saved by it (the upload's header decides
+   where a file goes). A receiver from before reads `name` and `bytes`
+   and passes any other key by, so it shows plain names as ever; a
+   receiver of today shows plain names for a sender from before. A
+   folder that could not be a folder on the receiver (`safeFolderPath`,
+   at most `kMaxFolderDepth` parts) is dropped from the list, and its
+   file stays in it. When the folders make the request longer than
+   `kMaxOfferBytes`, the sender lists names and sizes alone. The body may be
    at most 256 KB (`kMaxOfferBytes`); the sender leaves the list out
    when the body would be bigger.
 2. **Answer.** `200` with JSON `{"state": …, "id": …, "who": {"id": …, "name": …}, "atOnce": 3}`.

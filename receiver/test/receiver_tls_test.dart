@@ -132,6 +132,7 @@ void main() {
     expect(jsonDecode(body), {
       'v': '2',
       'circle': key.tag,
+      'folders': true,
       'who': hostPeer.toJson(),
     });
     joining = true;
@@ -140,6 +141,7 @@ void main() {
       'v': '2',
       'circle': key.tag,
       'join': true,
+      'folders': true,
       'who': hostPeer.toJson(),
     });
   });

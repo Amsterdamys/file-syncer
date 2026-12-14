@@ -306,8 +306,9 @@ class PeerClient {
   /// is meant for. `null` when no usable answer came within [timeout]:
   /// nothing there, nothing said, or something that isn't File Syncer.
   ///
-  /// [files] is the list of the files, for the device to show. It goes
-  /// along when the request stays within [kMaxOfferBytes]. A device from
+  /// [files] is the list of the files, for the device to show, each with
+  /// the folder it lies in. It goes along when the request stays within
+  /// [kMaxOfferBytes]: without the folders when they make it too long. A device from
   /// before requests listed their files ignores it in a short request
   /// and refuses a long one with "400": it is then asked once more,
   /// without the list.
@@ -322,17 +323,30 @@ class PeerClient {
     Duration timeout = const Duration(seconds: 5),
   }) async {
     final url = _at(base, [kOfferSegment]);
-    List<int> body({required bool listed}) => utf8.encode(
+    List<int> body({required bool listed, bool folders = true}) => utf8.encode(
       jsonEncode({
         kCountKey: count,
         kBytesKey: bytes,
         kKindKey: kind.name,
         kFromKey: from.toJson(),
         kToKey: ?to,
-        if (listed) kFilesKey: [for (final file in files) file.toJson()],
+        if (listed)
+          kFilesKey: [
+            for (final file in files)
+              folders
+                  ? file.toJson()
+                  : OfferFile(file.name, file.bytes).toJson(),
+          ],
       }),
     );
     var request = files.isEmpty ? null : body(listed: true);
+    // Too long with the folders: the names and sizes alone, which is what
+    // the list is for first.
+    if (request != null &&
+        request.length > kMaxOfferBytes &&
+        files.any((file) => file.folder != null)) {
+      request = body(listed: true, folders: false);
+    }
     if (request != null && request.length > kMaxOfferBytes) request = null;
     final listed = request != null;
     var (status, json) = await _exchange(

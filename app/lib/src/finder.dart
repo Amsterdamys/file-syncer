@@ -10,7 +10,14 @@ class FoundDevice {
     required this.peer,
     required this.address,
     this.outdated = false,
+    this.folders = false,
   });
+
+  /// It said that it saves a file in the folder it comes with
+  /// (`kFoldersKey`, in its announcement or in its answer to "who is
+  /// there?"). A device that did not say so may keep folders (2.1.2
+  /// does) or not: `false` is "not known".
+  final bool folders;
 
   final Peer peer;
 
@@ -101,6 +108,7 @@ FoundDevice? _found(
     peer: Peer(id: name, name: decodeName(attributes[kNameKey]) ?? name),
     address: address,
     outdated: outdated,
+    folders: attributes[kFoldersKey] == kKeepsFolders,
   );
 }
 

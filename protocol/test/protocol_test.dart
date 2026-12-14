@@ -175,6 +175,51 @@ void main() {
       expect(back, hasLength(2));
     });
 
+    test('a file that lies in a folder says so, one that does not says '
+        'nothing of it: a device from before folders reads the same two '
+        'keys as ever', () {
+      const files = [
+        OfferFile('a.jpg', 10, folder: 'Trip/Day 1'),
+        OfferFile('b.mp4', 20),
+      ];
+      final json = [for (final file in files) file.toJson()];
+      expect(json, [
+        {'name': 'a.jpg', 'bytes': 10, 'folder': 'Trip/Day 1'},
+        {'name': 'b.mp4', 'bytes': 20},
+      ]);
+      expect(kOfferFolderKey, 'folder');
+      final back = read(json);
+      expect([for (final f in back) f.folder], ['Trip/Day 1', null]);
+      expect([for (final f in back) f.name], ['a.jpg', 'b.mp4']);
+    });
+
+    test('a list from before folders has none', () {
+      expect([for (final f in read(two)) f.folder], [null, null]);
+    });
+
+    test('a folder that is no usable text is no folder; the file is still '
+        'listed', () {
+      for (final bad in [
+        7,
+        '',
+        true,
+        ['Trip'],
+        'x' * 5000,
+      ]) {
+        final back = read([
+          {'name': 'a.jpg', 'bytes': 10, 'folder': bad},
+          {'name': 'b.mp4', 'bytes': 20},
+        ]);
+        expect(back, hasLength(2), reason: '$bad');
+        expect(back.first.folder, isNull, reason: '$bad');
+      }
+    });
+
+    test('a device says that it keeps folders with one more key', () {
+      expect(kFoldersKey, 'folders');
+      expect(kKeepsFolders, '1');
+    });
+
     test('a list that does not fit the request is no list', () {
       expect(read(null), isEmpty);
       expect(read('a.jpg'), isEmpty);

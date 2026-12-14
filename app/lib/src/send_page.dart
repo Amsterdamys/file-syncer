@@ -442,6 +442,15 @@ class _SendPageState extends State<SendPage> {
       onBack: send.closeShown,
       body: [
         Envelope(label: s.composeTo, names: view.targets),
+        if (view.mayLoseFolders.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 15),
+            child: Text(
+              s.mayLoseFolders(s.names(view.mayLoseFolders)),
+              key: const ValueKey('folders-note'),
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
+            ),
+          ),
         if (send.running)
           Padding(
             padding: const EdgeInsets.only(bottom: 15),

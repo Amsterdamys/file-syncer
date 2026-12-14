@@ -6,7 +6,9 @@ leave something behind.
 
 ## Tide, the last step: built, seen only in tests (2026-12-14)
 
-Resend (`docs/decisions.md`, "Manual resend").
+Resend (`docs/decisions.md`, "Manual resend"), and the folders in the
+question and in the review ("The offer carries folders; a device says
+it keeps folders").
 
 - **Nothing of it was seen on a device, an emulator or a simulator.**
   Only unit and widget tests, at 396x840, 420x540, 810x620 and
@@ -23,6 +25,19 @@ Resend (`docs/decisions.md`, "Manual resend").
   whether it has a file whose connection broke (it counts as missing).
   A file found unreadable keeps "Needs attention" until the result is
   closed, even when the file comes back.
+- **Folders, not seen:** the tree in the question on a real device,
+  from a real folder; a 2.1.2 or 2.1.1 device receiving a request with
+  folders in its list, and announcing beside a device that says
+  `folders` (both hold in tests against today's code, and the published
+  code was read, not run); the note on the review.
+- **Folders, imperfect:** which devices keep folders is remembered
+  only while the app runs, so a device that is off since the app
+  started gets the note "may save these files without their folders"
+  although it may be up to date; so does every 2.1.2 device, which
+  keeps folders and cannot say so. The question shows the folder's name
+  as it was sent, not the "Trip (2)" it may become. A folder with no
+  file left under the cap shows no row. The notification about the
+  question still says only how many files.
 - **Copies after a crash.** Copies made for sending are deleted when
   their result goes or the app closes in order. If the app is killed
   while it holds some, they stay in the system's cache folder

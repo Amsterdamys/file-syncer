@@ -68,6 +68,8 @@ void main() {
       'name': "Jordan's%20Mac%20%C3%BC",
       'v': '2',
       'circle': 'tag1',
+      // It keeps the folders of the files it is sent.
+      'folders': '1',
     });
     await start();
     expect(dnsSd.calls.single.txt, announcement(me, 'tag1', false));

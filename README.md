@@ -452,7 +452,12 @@ is not what the app is made for.
   picked a folder, and the devices they go to: the round cross beside a
   file takes it out, **Cancel** drops the list, **Send** (or "Send to 2
   devices") sends it. With every file taken out the page says "Nothing
-  selected" and offers **Choose more files**. The same page then shows
+  selected" and offers **Choose more files**. For a folder, a line names
+  the devices that have not said they keep folders ("iPad may save
+  these files without their folders. Update File Syncer there to keep
+  them."): versions before 2.1.2 save such files beside each other;
+  2.1.2 keeps the folders but cannot say so, and is named too. The same
+  page then shows
   the send: each device with a bar
   for its files, the percentage, how much is through and the time left
   ("55% · 2.1 MB of 3.8 MB · about 1 min left"), a check when a file has
@@ -519,7 +524,10 @@ is not what the app is made for.
   and names the files with their sizes and the folder they go to. The
   question is a page inside the app on every system (a computer brings
   its window forward for it); a long list shows its first files and
-  "and 12 more". Only **Save** or **Decline** answers it. After **Save**
+  "and 12 more". When a folder is sent, the question shows the folders
+  with their files under them (when the sending device has the version
+  after 2.1.2; an older one lists plain names). Only **Save** or
+  **Decline** answers it. After **Save**
   the page
   with the bars opens. A text is never asked about, because it is only
   shown.

@@ -217,21 +217,52 @@ const int kMaxFolderDepth = 24;
 /// one with "400".)
 const int kMaxOfferBytes = 256 * 1024;
 
+/// JSON key, in one file of a request's list ([kFilesKey]), of the folder
+/// the file lies in when it was sent with a folder: from the sent
+/// folder's own name down, its parts joined with `/` (`Trip/Day 1`), as
+/// the upload says it in [kFolderHeader]. Since the version after 2.1.2,
+/// for the question to show the folders before anything is saved. A file
+/// that lies in no folder has no such key, and a device from before
+/// reads the name and the size and passes this by.
+const String kOfferFolderKey = 'folder';
+
+/// What a device says, in its announcement (as a TXT attribute with the
+/// value [kKeepsFolders]) and in its answer to "who is there?" (as
+/// `true`), when it saves a file that comes with [kFolderHeader] in that
+/// folder. Since the version after 2.1.2. A device that says nothing may
+/// keep folders (2.1.2 does) or not (older ones): it is not known. A
+/// device from before passes the key by.
+const String kFoldersKey = 'folders';
+const String kKeepsFolders = '1';
+
 /// One file of a request, as its sender names it before it sends.
 class OfferFile {
-  const OfferFile(this.name, this.bytes);
+  const OfferFile(this.name, this.bytes, {this.folder});
 
   final String name;
   final int bytes;
 
+  /// The folder it lies in, as the sender says it ([kOfferFolderKey]);
+  /// `null` for a file that lies in none. Whether its parts can be folders
+  /// on this device is for whoever shows or saves it to check.
+  final String? folder;
+
   /// The longest name that is read.
   static const int maxName = 1024;
 
-  Map<String, Object> toJson() => {kNameKey: name, kBytesKey: bytes};
+  /// The longest folder that is read; a longer one is no folder.
+  static const int maxFolder = 4096;
+
+  Map<String, Object> toJson() => {
+    kNameKey: name,
+    kBytesKey: bytes,
+    if (folder case final folder?) kOfferFolderKey: folder,
+  };
 
   /// The files in [json] when it lists exactly [count] of them, each with
   /// a name and a size, whose sizes add up to [bytes]. Anything else is
-  /// no list: empty.
+  /// no list: empty. A folder that is no text, or too long, is left out,
+  /// and its file stays; any other key of an entry is passed by.
   static List<OfferFile> listFrom(
     Object? json, {
     required int count,
@@ -249,7 +280,19 @@ class OfferFile {
       }
       if (size is! int || size < 0) return const [];
       sum += size;
-      files.add(OfferFile(name, size));
+      final folder = entry[kOfferFolderKey];
+      files.add(
+        OfferFile(
+          name,
+          size,
+          folder:
+              folder is String &&
+                  folder.isNotEmpty &&
+                  folder.length <= maxFolder
+              ? folder
+              : null,
+        ),
+      );
     }
     return sum == bytes ? List.unmodifiable(files) : const [];
   }

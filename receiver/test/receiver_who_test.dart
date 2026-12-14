@@ -115,6 +115,68 @@ void main() {
     expect((asked.single.count, asked.single.bytes), (3, 4200000));
   });
 
+  group('the folders of the files a request lists', () {
+    test('are handed to decide with the files', () async {
+      await wire.offer(
+        3,
+        60,
+        files: [
+          {'name': 'a.jpg', 'bytes': 10, 'folder': 'Trip/Day 1'},
+          {'name': 'a.jpg', 'bytes': 20, 'folder': 'Trip/Day 2'},
+          {'name': 'notes.txt', 'bytes': 30},
+        ],
+      );
+      expect(
+        [for (final f in asked.single.files) (f.folder, f.name, f.bytes)],
+        [
+          ('Trip/Day 1', 'a.jpg', 10),
+          ('Trip/Day 2', 'a.jpg', 20),
+          (null, 'notes.txt', 30),
+        ],
+      );
+    });
+
+    test('a request from before folders lists plain names', () async {
+      await wire.offer(
+        2,
+        30,
+        files: [
+          {'name': 'a.jpg', 'bytes': 10},
+          {'name': 'b.mp4', 'bytes': 20},
+        ],
+      );
+      expect([for (final f in asked.single.files) f.name], ['a.jpg', 'b.mp4']);
+      expect([for (final f in asked.single.files) f.folder], [null, null]);
+    });
+
+    test('a folder that could not be a folder here is not shown as one: '
+        'the file is listed by its name alone, and the request is '
+        'taken', () async {
+      final deep = List.filled(kMaxFolderDepth + 1, 'd').join('/');
+      final bad = ['../up', '.hidden/x', 'a//b', '/root', r'a\b/c', deep, 7];
+      final (status, _) = await wire.offer(
+        bad.length + 1,
+        (bad.length + 1) * 10,
+        files: [
+          for (final folder in bad)
+            {'name': 'a.jpg', 'bytes': 10, 'folder': folder},
+          {
+            'name': 'ok.jpg',
+            'bytes': 10,
+            'folder': List.filled(kMaxFolderDepth, 'd').join('/'),
+          },
+        ],
+      );
+      expect(status, 200);
+      final files = asked.single.files;
+      expect(files, hasLength(bad.length + 1));
+      for (final (i, _) in bad.indexed) {
+        expect(files[i].folder, isNull, reason: '${bad[i]}');
+      }
+      expect(files.last.folder, isNotNull);
+    });
+  });
+
   test('every answer says who is answering', () async {
     const who = {'id': 'mac1', 'name': 'Mac'};
     final (_, offer) = await wire.offer(1, 10);

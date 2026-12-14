@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/announcer.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -90,6 +91,32 @@ void main() {
         const Peer(id: 'fedcba9876543210', name: "Jordan's Phone ü"),
       );
       expect(found.address, Uri.parse('https://192.168.0.20:8765'));
+    });
+
+    test('a device that announces that it keeps folders is known to; one '
+        'that says nothing of it (2.1.2 and older) is not', () {
+      FoundDevice read(Map<String, String> attributes) => foundFrom(
+        name: '0123456789abcdef',
+        attributes: attributes,
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+        tag: 'tag1',
+      )!;
+      const old = {'name': 'Pixel%208', 'v': '2', 'circle': 'tag1'};
+      expect(read(old).folders, isFalse);
+      expect(read({...old, 'folders': '1'}).folders, isTrue);
+      // Anything else is not a yes.
+      expect(read({...old, 'folders': '0'}).folders, isFalse);
+      expect(read({...old, 'folders': ''}).folders, isFalse);
+      // What a device of today announces is read by the rules of 2.1.2
+      // (`v`, `circle`, `name`, `join`): the new key changes none of them.
+      final now = announcement(
+        const Peer(id: '0123456789abcdef', name: 'Pixel 8'),
+        'tag1',
+        false,
+      );
+      expect({...now}..remove('folders'), old);
+      expect(read(now).folders, isTrue);
     });
 
     test('without the attribute the id stands in for the name', () {

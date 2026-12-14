@@ -496,6 +496,82 @@ void main() {
       expect(seen.requests, 1);
     });
 
+    test('with the folder of each file that lies in one', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      await ask(
+        stubBase(),
+        list: const [
+          OfferFile('a.jpg', 10, folder: 'Trip/Day 1'),
+          OfferFile('b.mp4', 20),
+        ],
+      );
+      expect((jsonDecode(utf8.decode(seen.body)) as Map)['files'], [
+        {'name': 'a.jpg', 'bytes': 10, 'folder': 'Trip/Day 1'},
+        {'name': 'b.mp4', 'bytes': 20},
+      ]);
+    });
+
+    test('a list whose folders would make the request longer than 256 kB '
+        'goes without the folders, in one request', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      final many = [
+        for (var i = 0; i < 2000; i++)
+          OfferFile('photo-$i.jpeg', 1, folder: 'Trip/${'d' * 150}'),
+      ];
+      await ask(stubBase(), list: many, count: 2000, bytes: 2000);
+      expect(seen.requests, 1);
+      expect(seen.body.length, lessThanOrEqualTo(kMaxOfferBytes));
+      final listed = (jsonDecode(utf8.decode(seen.body)) as Map)['files'];
+      expect(listed, hasLength(2000));
+      expect((listed as List).first, {'name': 'photo-0.jpeg', 'bytes': 1});
+    });
+
+    test('a receiver of today, asked by a sender from before folders, '
+        'takes the request and lists plain names; asked by one of today, '
+        'it lists the folders', () async {
+      final offers = <Offer>[];
+      final receiver = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => Directory('${tmp.path}/in'),
+        token: () => 't0k',
+        me: () => const Peer(id: 'mac1', name: 'Mac'),
+        decide: (offer) {
+          offers.add(offer);
+          return false;
+        },
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      final base = Uri.parse('https://127.0.0.1:${receiver.port}');
+      final tls = client;
+      await tls.offer(
+        base,
+        count: 2,
+        bytes: 30,
+        kind: OfferKind.files,
+        from: me,
+        files: files,
+      );
+      await tls.offer(
+        base,
+        count: 2,
+        bytes: 30,
+        kind: OfferKind.files,
+        from: me,
+        files: const [
+          OfferFile('a.jpg', 10, folder: 'Trip/Day 1'),
+          OfferFile('b.mp4', 20, folder: 'Trip'),
+        ],
+      );
+      expect([for (final f in offers[0].files) f.folder], [null, null]);
+      expect(
+        [for (final f in offers[1].files) f.folder],
+        ['Trip/Day 1', 'Trip'],
+      );
+    });
+
     test('without a list the request is as it always was', () async {
       reply({'id': 'abc123', 'state': 'accepted'});
       await ask(stubBase(), list: const []);

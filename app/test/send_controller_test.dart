@@ -4210,6 +4210,40 @@ void main() {
     });
 
     group('the popup', () {
+      test('the list of a folder names the devices that have not said '
+          'that they keep folders: those that did, now or earlier in this '
+          'run, are not named', () async {
+        FoundDevice keeps(String id, String name, String host) => FoundDevice(
+          peer: Peer(id: id, name: name),
+          address: Uri.parse('http://$host:8765'),
+          folders: true,
+        );
+        onWifi = [
+          keeps('mac1', 'Mac', '192.168.1.23'),
+          device('pc2', 'PC', pcHost),
+          keeps('tab3', 'Tablet', tabHost),
+        ];
+        final send = await build();
+        await send.search();
+        await send.selectAll();
+        final inFolder = PickedFile(
+          File('${tmp.path}/in.pdf')..writeAsStringSync('x'),
+          folder: 'Trip/Day 1',
+        );
+        await send.prepare([inFolder, named('a.pdf')]);
+        expect(send.shown!.mayLoseFolders, ['PC']);
+        // Without a folder there is nothing to lose.
+        await send.prepare([named('a.pdf')]);
+        expect(send.shown!.mayLoseFolders, isEmpty);
+        // The tablet is off now: what it said is still known. The Mac
+        // announces as a version from before: it said so once, and no
+        // version takes that back.
+        onWifi = [device('mac1', 'Mac'), device('pc2', 'PC', pcHost)];
+        await send.search();
+        await send.prepare([inFolder]);
+        expect(send.shown!.mayLoseFolders, ['PC']);
+      });
+
       test('the list before sending names every chosen device', () async {
         final send = await withThree();
         await send.prepare([named('a.pdf')]);

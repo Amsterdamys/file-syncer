@@ -209,7 +209,8 @@ class SendRunner {
   /// in [files]: that it started, how many of its bytes are through, and
   /// how it ended; one that was stopped with the send is `waiting` again.
   /// [folderOf] says the folder a file lies in when it was picked with a
-  /// folder (`Trip/day 1`): the receiver saves it there.
+  /// folder (`Trip/day 1`): the receiver saves it there, and the request
+  /// lists it with the file, for the other device's question to show.
   ///
   /// [cancel] stops the send wherever it stands: while it looks for the
   /// device, while the other device asks its user (the request is then
@@ -305,7 +306,11 @@ class SendRunner {
         ? const <OfferFile>[]
         : [
             for (var i = 0; i < total; i++)
-              OfferFile(fileName(files[i]), sizes[i]),
+              OfferFile(
+                fileName(files[i]),
+                sizes[i],
+                folder: folderOf?.call(files[i]),
+              ),
           ];
 
     // The first answer from the chosen device decides. An answer from any

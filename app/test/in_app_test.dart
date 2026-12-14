@@ -249,6 +249,136 @@ void main() {
     await answer;
   });
 
+  group('a sender that says where each file lies', () {
+    const tree = Incoming(
+      from: 'iPad',
+      count: 5,
+      bytes: 112000000,
+      folder: 'x',
+      files: [
+        OfferFile('Beach.jpg', 18000000, folder: 'Trip/Day 1'),
+        OfferFile('Sunset.mov', 63000000, folder: 'Trip/Day 1'),
+        OfferFile('Route.pdf', 4000000, folder: 'Trip'),
+        OfferFile('City.jpg', 24000000, folder: 'Trip/Day 2'),
+        OfferFile('Notes.txt', 3000000),
+      ],
+    );
+
+    /// What the rows of the list say, from the top: a folder as
+    /// "[name | count]", a file by its name.
+    List<String> rows(WidgetTester tester) {
+      final tops = <(double, String)>[];
+      for (final element in find.byType(FileTreeFolder).evaluate()) {
+        final row = element.widget as FileTreeFolder;
+        tops.add((
+          tester.getTopLeft(find.byWidget(row)).dy,
+          '[${row.name} | ${row.count}]',
+        ));
+      }
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(FileTree),
+                matching: find.byType(FileThumb),
+              )
+              .evaluate()) {
+        final thumb = element.widget as FileThumb;
+        tops.add((tester.getTopLeft(find.byWidget(thumb)).dy, thumb.name));
+      }
+      tops.sort((a, b) => a.$1.compareTo(b.$1));
+      return [for (final (_, said) in tops) said];
+    }
+
+    for (final phone in [true, false]) {
+      testWidgets('on ${phone ? 'a phone' : 'a computer'}: each folder is '
+          'a row with its files under it, in the order they come in', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          phone: phone,
+          size: phone ? const Size(396, 840) : const Size(810, 760),
+        );
+        final answer = inApp.ask(tree, en, folder: 'Downloads');
+        await tester.pumpAndSettle();
+        expect(find.byType(FileRows), findsNothing);
+        expect(rows(tester), [
+          '[Trip/Day 1 | 2 files]',
+          'Beach.jpg',
+          'Sunset.mov',
+          '[Trip | 1 file]',
+          'Route.pdf',
+          '[Trip/Day 2 | 1 file]',
+          'City.jpg',
+          'Notes.txt',
+        ]);
+        // A file under a folder stands further in than one in none.
+        expect(
+          tester.getTopLeft(find.text('Beach.jpg')).dx,
+          greaterThan(tester.getTopLeft(find.text('Notes.txt')).dx),
+        );
+        expect(find.text('5 files'), findsOneWidget);
+        expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
+        inApp.answer(false);
+        await tester.pumpAndSettle();
+        await answer;
+      });
+    }
+
+    testWidgets('a long one shows the first files with their folders, and '
+        'counts the rest; a folder says how many files it has in all', (
+      tester,
+    ) async {
+      await pump(tester, phone: true, size: const Size(396, 840));
+      final answer = inApp.ask(
+        Incoming(
+          from: 'iPad',
+          count: 40,
+          bytes: 40,
+          folder: 'x',
+          files: [
+            for (var i = 1; i <= 4; i++)
+              OfferFile('a$i.jpg', 1, folder: 'Trip/Day 1'),
+            for (var i = 1; i <= 36; i++)
+              OfferFile('b$i.jpg', 1, folder: 'Trip/Day 2'),
+          ],
+        ),
+        en,
+        folder: 'Downloads',
+      );
+      await tester.pumpAndSettle();
+      expect(rows(tester), [
+        '[Trip/Day 1 | 4 files]',
+        'a1.jpg',
+        'a2.jpg',
+        'a3.jpg',
+        'a4.jpg',
+        '[Trip/Day 2 | 36 files]',
+        'b1.jpg',
+        'b2.jpg',
+      ]);
+      expect(find.text('and 34 more'), findsOneWidget);
+      expect(find.text('Save').hitTestable(), findsOneWidget);
+      inApp.answer(false);
+      await tester.pumpAndSettle();
+      await answer;
+    });
+
+    testWidgets('a sender from before folders: plain names, as ever', (
+      tester,
+    ) async {
+      await pump(tester, phone: true, size: const Size(396, 840));
+      final answer = inApp.ask(offerOf(3), en, folder: 'Downloads');
+      await tester.pumpAndSettle();
+      expect(find.byType(FileRows), findsOneWidget);
+      expect(find.byType(FileTree), findsNothing);
+      expect(find.byType(FileTreeFolder), findsNothing);
+      inApp.answer(false);
+      await tester.pumpAndSettle();
+      await answer;
+    });
+  });
+
   testWidgets('a tall window lists more of a long offer than a low one', (
     tester,
   ) async {
@@ -600,7 +730,7 @@ void main() {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await pump(tester, phone: phone, size: size);
-          final answer = inApp.ask(
+          var answer = inApp.ask(
             const Incoming(
               from: longSender,
               count: 2,
@@ -613,10 +743,37 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'question $code');
+          inApp.answer(false);
+          await tester.pumpAndSettle();
+          await answer;
+
+          // The same with the folders the files lie in.
+          const longFolder = 'Trip/A folder with quite a long name inside';
+          answer = inApp.ask(
+            const Incoming(
+              from: longSender,
+              count: 2,
+              bytes: 4200000,
+              folder: 'x',
+              files: [
+                OfferFile(longFile, 4100000, folder: longFolder),
+                OfferFile('a.pdf', 5, folder: 'Trip'),
+              ],
+            ),
+            s,
+            folder: r'Download/File Syncer/Очень длинная папка',
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'tree $code');
+          expect(find.byType(FileTreeFolder), findsNWidgets(2));
+          fit.notCutToNothing(tester, find.text(longFolder), longFolder);
           fit.wordsWhole(
             tester,
             'question $code',
-            names: const ['Download/File Syncer/Очень длинная папка'],
+            names: const [
+              'Download/File Syncer/Очень длинная папка',
+              'Trip/A folder with quite a long name inside',
+            ],
           );
           // All of each, not only its middle, is in the window.
           for (final label in [s.decline, s.save]) {

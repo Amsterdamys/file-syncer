@@ -633,6 +633,26 @@ void main() {
       expect(net.offerCalls.single.$3, 13);
     });
 
+    test('each listed file says the folder it lies in, when it was picked '
+        'with a folder', () async {
+      final net = FakeNet(offers: {before: yes});
+      final picked = files(['a', 'b', 'c']);
+      await runnerFor(net).run(
+        picked,
+        kind: OfferKind.files,
+        target: target,
+        folderOf: (file) => switch (picked.indexOf(file)) {
+          0 => 'Trip/Day 1',
+          1 => 'Trip',
+          _ => null,
+        },
+      );
+      expect(
+        [for (final f in net.listed.single) (f.folder, f.name)],
+        [('Trip/Day 1', 'a'), ('Trip', 'b'), (null, 'c')],
+      );
+    });
+
     test('a device that says nothing about it (version 1.0.0) gets one '
         'file at a time, in order', () async {
       final net = FakeNet(offers: {before: yes});

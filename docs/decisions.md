@@ -2465,3 +2465,50 @@ send again what did not arrive after all that.
   **Text**, as before.
 - **Also after Stop and after "Timed out"**: whatever is missing can be
   sent again, as in the design's prototype.
+
+## The offer carries folders; a device says it keeps folders (2026-12-14)
+
+Two additions to what travels, for the design "Tide" (sections
+`receive-files` and `files`). The owner was told before (rule 5). Both
+are additions that a device from before passes by, in both directions;
+there is still no version negotiation, and the protocol version stays
+`2`.
+
+- **Each file of a request's list may say its folder**: `"folder":
+  "Trip/Day 1"` beside `name` and `bytes`. With it the question
+  ("Save incoming files?") shows each folder as a row with its files
+  under it, further in, in the order they come in; the same cap, with
+  "and N more"; a folder's row counts all its files, shown or not.
+  - *A receiver from before* reads `name` and `bytes` of each entry and
+    nothing else (the code of `v2.1.1` and `v2.1.2` was read for this,
+    and a test holds it for today's): it shows plain names.
+  - *A sender from before* lists no folders: today's receiver shows
+    plain names, as before.
+  - The folder in the list is only shown. Where a file is saved is
+    still decided by its upload's `x-folder`, checked as before.
+  - A folder that could not be a folder on the receiving device is
+    dropped from what is shown; its file is listed by name.
+  - The folder is shown as the sender says it. If the receiving folder
+    already has a "Trip", the files go to "Trip (2)": the question does
+    not know that yet, the page after it says where they went.
+- **A device says that it keeps folders**: `folders=1` in its
+  announcement, `"folders": true` in its answer to "who is there?".
+  - *Why there, and not in the answer to a request:* the sender needs
+    it on the review, before **Send**; the answer to a request comes
+    after. The announcement and the "who" answer are what a search
+    reads anyway, every few seconds, of every device, and a device from
+    before ignores keys it does not know in both (`foundFrom`, `_who`
+    and **Check connection** each read named keys only).
+  - *2.1.2 keeps folders and does not say so; 2.1.1 and older do not
+    keep them.* Nothing tells these apart. So a device that says
+    nothing is "not known", and the review says "NAME may save these
+    files without their folders. Update File Syncer there to keep
+    them.", only when a file of the list lies in a folder, and never
+    for a device that said it keeps them.
+  - *Remembered while the app runs*, by device id, and forgotten with a
+    new key. A device that has not been found since the app started is
+    "not known" again, and gets the note. Not written to the database:
+    the note is a hint, and a wrong "may" costs a line of text.
+  - The announcement is not proof (anyone on the network can announce a
+    device's id with any attribute). That is enough for a hint; nothing
+    is decided by it but whether a line is shown.

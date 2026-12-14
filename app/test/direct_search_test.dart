@@ -272,6 +272,31 @@ void main() {
       expect(found.outdated, isFalse);
     });
 
+    test('the answer says whether the device keeps folders; one from '
+        'before (2.1.2 and older) says nothing, and is not known to', () async {
+      // The receiver of today.
+      expect(
+        (await askWho(client, await receiver(), tag: tag))!.folders,
+        isTrue,
+      );
+      const old = {
+        'v': '2',
+        'circle': tag,
+        'who': {'id': macId, 'name': 'MacBook Pro'},
+      };
+      final before = await askWho(client, await saying(old), tag: tag);
+      expect(before!.peer.name, 'MacBook Pro');
+      expect(before.folders, isFalse);
+      for (final said in ['1', 1, false]) {
+        final found = await askWho(
+          client,
+          await saying({...old, 'folders': said}),
+          tag: tag,
+        );
+        expect(found!.folders, isFalse, reason: '$said');
+      }
+    });
+
     test(
       'it does not find another circle, nor a plain HTTP listener',
       () async {
@@ -1460,6 +1485,23 @@ void main() {
             reason: 'search ${round + 1}',
           );
         }
+      });
+
+      test('a device listed under the name it gives itself still keeps '
+          'folders when its announcement said so', () async {
+        final search = searchOf(
+          () => Stream.fromIterable([
+            FoundDevice(
+              peer: const Peer(id: phoneId, name: "Jordan's MacBook Pro"),
+              address: phone.address,
+              folders: true,
+            ),
+          ]),
+          answer: (base) async => base == phone.address ? phone : null,
+        );
+        final listed = await search.all().toList();
+        expect(listed.single.peer.name, 'Pixel 8');
+        expect(listed.single.folders, isTrue);
       });
 
       test('a device that has proved itself and is then announced under '
