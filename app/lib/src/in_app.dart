@@ -10,6 +10,7 @@ import 'shell.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
 import 'transfer.dart';
+import 'transfer_parts.dart';
 
 /// The question about incoming files and a received text, shown inside the
 /// app, each as a whole page, on every system.
@@ -195,8 +196,35 @@ class OfferPage extends StatelessWidget {
           bytes: file.bytes,
           folder: file.folder,
           index: i,
+          copy: file.copy,
         ),
     ]);
+    // The sender checked first: the question says what is new, what
+    // comes once more as a copy, and what stays out.
+    final checked = request.checked;
+    final quiet = TextStyle(fontSize: 13.5, height: 1.4, color: p.muted);
+    Widget line(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: p.ink,
+              ),
+            ),
+          ),
+          if (value.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Text(value, style: TextStyle(fontSize: 14, color: p.muted)),
+          ],
+        ],
+      ),
+    );
     // What the sender sends and did not list by name.
     final rest = request.count - request.files.length;
     final more = rest > 0 && rows.isNotEmpty;
@@ -205,13 +233,31 @@ class OfferPage extends StatelessWidget {
       child: Steady(
         mark: request,
         builder: (context, late) => TidePage(
-          title: s.askTitle,
+          title: checked
+              ? s.saveChecked(request.newCount, request.copies)
+              : s.askTitle,
           body: [
             Envelope(label: s.fromHeading, names: [request.from]),
-            CountLine(
-              count: s.files(request.count),
-              total: s.size(request.bytes),
-            ),
+            if (checked)
+              Padding(
+                key: const ValueKey('offer-plan'),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TxRows(
+                  rows: [
+                    if (request.newCount > 0)
+                      line(s.newFilesTitle, s.size(request.newBytes)),
+                    if (request.copies > 0)
+                      line(s.numberedCopies, s.size(request.copyBytes)),
+                    if (request.skipped > 0)
+                      line(s.alreadyHereSkipped(request.skipped), ''),
+                  ],
+                ),
+              )
+            else
+              CountLine(
+                count: s.files(request.count),
+                total: s.size(request.bytes),
+              ),
           ],
           list: rows.isEmpty
               ? null
@@ -232,7 +278,10 @@ class OfferPage extends StatelessWidget {
                     return FileRow(
                       place: row.place,
                       name: file.name,
-                      detail: s.size(file.bytes),
+                      detail: [
+                        s.size(file.bytes),
+                        if (file.copy) s.copyMark,
+                      ].join(' · '),
                       indent: row.inside ? OfferRow.indent : 0,
                     );
                   },
@@ -240,10 +289,21 @@ class OfferPage extends StatelessWidget {
           after: [
             Padding(
               padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 15),
-              child: Text(
-                s.saveToFolder(folder),
-                key: const ValueKey('offer-folder'),
-                style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (checked && (request.copies > 0 || request.skipped > 0))
+                    Text(
+                      s.originalsUnchanged,
+                      key: const ValueKey('offer-originals'),
+                      style: quiet.copyWith(color: p.ink),
+                    ),
+                  Text(
+                    s.saveToFolder(folder),
+                    key: const ValueKey('offer-folder'),
+                    style: quiet,
+                  ),
+                ],
               ),
             ),
           ],
@@ -253,7 +313,7 @@ class OfferPage extends StatelessWidget {
               onPressed: late(() => onAnswer(false)),
             ),
             TideAction(
-              label: s.save,
+              label: checked ? s.accept : s.save,
               primary: true,
               symbol: Symbol.download,
               onPressed: late(() => onAnswer(true)),

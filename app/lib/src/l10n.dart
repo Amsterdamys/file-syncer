@@ -366,6 +366,36 @@ abstract class Strings {
   String reviewCount(int count);
   String includeFile(String name);
 
+  // A send that was checked, as it goes and as it ended.
+
+  /// The files that were left out because the device has them: the
+  /// heading of their group, and the word on each.
+  String skippedGroup(int count, String name);
+  String get fileSkipped;
+
+  /// On a file that goes once more as a copy.
+  String get copyMark;
+  String get briefNothingToSend;
+  String sentCount(int count);
+  String skippedCount(int count);
+  String copiesSaved(int count);
+  String get checkingDuplicates;
+
+  /// Every device said no.
+  String get transferDeclined;
+  String get nothingSentOrCopied;
+
+  // The receiving side of a checked send.
+
+  /// "Save 3 new files and 5 copies?", or one of the two alone.
+  String saveChecked(int fresh, int copies);
+  String get numberedCopies;
+  String alreadyHereSkipped(int count);
+  String get originalsUnchanged;
+  String get accept;
+  String savedOnly(int count);
+  String skippedHere(int count);
+
   /// The page that lists the files before they are sent.
   String get reviewFiles;
   String get perDevice;
@@ -1395,6 +1425,46 @@ class _En extends Strings {
   String reviewCount(int count) => 'Review ${files(count)}';
   @override
   String includeFile(String name) => 'Include $name';
+
+  @override
+  String skippedGroup(int count, String name) =>
+      'Skipped · $count — already on $name';
+  @override
+  String get fileSkipped => 'Skipped';
+  @override
+  String get copyMark => 'Copy';
+  @override
+  String get briefNothingToSend => 'Nothing to send';
+  @override
+  String sentCount(int count) => '$count sent';
+  @override
+  String skippedCount(int count) => '$count skipped';
+  @override
+  String copiesSaved(int count) => '${copiesCount(count)} saved';
+  @override
+  String get checkingDuplicates => 'Checking for duplicates…';
+  @override
+  String get transferDeclined => 'Transfer declined';
+  @override
+  String get nothingSentOrCopied => 'Nothing was sent or copied.';
+  @override
+  String saveChecked(int fresh, int copies) => fresh > 0 && copies > 0
+      ? 'Save ${newFiles(fresh)} and ${copiesCount(copies)}?'
+      : copies > 0
+      ? 'Save ${copiesCount(copies)}?'
+      : 'Save ${newFiles(fresh)}?';
+  @override
+  String get numberedCopies => 'Numbered copies';
+  @override
+  String alreadyHereSkipped(int count) => 'Already here · skipped $count';
+  @override
+  String get originalsUnchanged => 'Your original files will stay unchanged.';
+  @override
+  String get accept => 'Accept';
+  @override
+  String savedOnly(int count) => '$count saved';
+  @override
+  String skippedHere(int count) => '$count already here — skipped';
 
   @override
   String get reviewFiles => 'Review files';
@@ -2668,6 +2738,48 @@ class _Ru extends Strings {
   String reviewCount(int count) => 'Проверить ${files(count)}';
   @override
   String includeFile(String name) => 'Отправлять $name';
+
+  @override
+  String skippedGroup(int count, String name) =>
+      'Пропущено · $count — уже есть на $name';
+  @override
+  String get fileSkipped => 'Пропущен';
+  @override
+  String get copyMark => 'Копия';
+  @override
+  String get briefNothingToSend => 'Нечего отправлять';
+  @override
+  String sentCount(int count) => 'Отправлено: $count';
+  @override
+  String skippedCount(int count) => 'Пропущено: $count';
+  @override
+  String copiesSaved(int count) =>
+      '$count ${_slavic(count, 'копия сохранена', 'копии сохранены', 'копий сохранено')}';
+  @override
+  String get checkingDuplicates => 'Проверяем дубликаты…';
+  @override
+  String get transferDeclined => 'Передача отклонена';
+  @override
+  String get nothingSentOrCopied => 'Ничего не отправлено и не скопировано.';
+  @override
+  String saveChecked(int fresh, int copies) => fresh > 0 && copies > 0
+      ? 'Сохранить ${newFiles(fresh)} и ${_copiesToSend(copies)}?'
+      : copies > 0
+      ? 'Сохранить ${_copiesToSend(copies)}?'
+      : 'Сохранить ${newFiles(fresh)}?';
+  @override
+  String get numberedCopies => 'Копии с номером';
+  @override
+  String alreadyHereSkipped(int count) => 'Уже здесь · пропущено $count';
+  @override
+  String get originalsUnchanged =>
+      'Ваши исходные файлы останутся без изменений.';
+  @override
+  String get accept => 'Принять';
+  @override
+  String savedOnly(int count) => 'Сохранено: $count';
+  @override
+  String skippedHere(int count) => 'Уже здесь: $count — пропущено';
 
   @override
   String get reviewFiles => 'Проверьте файлы';
@@ -3977,6 +4089,48 @@ class _Sr extends Strings {
   String reviewCount(int count) => 'Pregledaj ${files(count)}';
   @override
   String includeFile(String name) => 'Uključi $name';
+
+  @override
+  String skippedGroup(int count, String name) =>
+      'Preskočeno · $count — već na $name';
+  @override
+  String get fileSkipped => 'Preskočen';
+  @override
+  String get copyMark => 'Kopija';
+  @override
+  String get briefNothingToSend => 'Nema šta da se šalje';
+  @override
+  String sentCount(int count) => 'Poslato: $count';
+  @override
+  String skippedCount(int count) => 'Preskočeno: $count';
+  @override
+  String copiesSaved(int count) =>
+      '$count ${_slavic(count, 'kopija sačuvana', 'kopije sačuvane', 'kopija sačuvano')}';
+  @override
+  String get checkingDuplicates => 'Proveravamo duplikate…';
+  @override
+  String get transferDeclined => 'Prenos odbijen';
+  @override
+  String get nothingSentOrCopied => 'Ništa nije poslato ni kopirano.';
+  @override
+  String saveChecked(int fresh, int copies) => fresh > 0 && copies > 0
+      ? 'Sačuvati ${newFiles(fresh)} i ${_copiesToSend(copies)}?'
+      : copies > 0
+      ? 'Sačuvati ${_copiesToSend(copies)}?'
+      : 'Sačuvati ${newFiles(fresh)}?';
+  @override
+  String get numberedCopies => 'Kopije s brojem';
+  @override
+  String alreadyHereSkipped(int count) => 'Već ovde · preskočeno $count';
+  @override
+  String get originalsUnchanged =>
+      'Vaši originalni fajlovi ostaće nepromenjeni.';
+  @override
+  String get accept => 'Prihvati';
+  @override
+  String savedOnly(int count) => 'Sačuvano: $count';
+  @override
+  String skippedHere(int count) => 'Već ovde: $count — preskočeno';
 
   @override
   String get reviewFiles => 'Pregled fajlova';

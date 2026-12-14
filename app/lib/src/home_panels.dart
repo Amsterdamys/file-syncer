@@ -68,13 +68,17 @@ bool _isNews(AppController app, DateTime? at) {
 }
 
 /// How many files of [view] are on no device they were meant for, counted
-/// once for each such device; for a text, one for each device.
+/// once for each such device; for a text, one for each device. A file
+/// that was left out because the device has it is on it.
 int unsentCount(SendView view) {
   var count = 0;
   for (final row in view.devices) {
     if (row.stage != DeviceStage.failed) continue;
     final result = row.result;
-    final missing = result == null ? 0 : result.total - result.sent;
+    // What the check found there counts as there.
+    final missing = result == null
+        ? 0
+        : result.total - result.sent - result.skipped;
     count += missing < 1 ? 1 : missing;
   }
   return count < 1 ? 1 : count;

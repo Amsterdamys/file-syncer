@@ -104,7 +104,17 @@ class DeviceView {
     this.files = const [],
     this.resending = false,
     this.nothingToSend = false,
+    this.checking = false,
   });
+
+  /// It was not there when the list was reviewed, and is being asked
+  /// now, at the start of its send, which files it already has.
+  final bool checking;
+
+  /// How many of its files are to travel: all but those that were left
+  /// out because it has them.
+  int get plannedCount =>
+      files.where((file) => file.stage != FileStage.skipped).length;
 
   /// The check found every file on it already, and no copy was asked
   /// for: nothing was sent to it and it was asked nothing.
@@ -138,14 +148,23 @@ class DeviceView {
   /// some other way.
   bool get over => stage == DeviceStage.sent || stage == DeviceStage.failed;
 
-  /// All its files together, and what of them is on the device: the
+  /// All its files that travel together (what was left out because the
+  /// device has it is no part of it), and what of them is on the device: the
   /// files that are there whole and what is through of those on their
   /// way.
-  int get bytes => files.fold(0, (all, file) => all + file.bytes);
+  int get bytes => files.fold(
+    0,
+    (all, file) => all + (file.stage == FileStage.skipped ? 0 : file.bytes),
+  );
   int get through => files.fold(
     0,
     (all, file) =>
-        all + (file.stage == FileStage.done ? file.bytes : file.through),
+        all +
+        (file.stage == FileStage.skipped
+            ? 0
+            : file.stage == FileStage.done
+            ? file.bytes
+            : file.through),
   );
 
   /// How many of its files are on the device, whole.
@@ -627,10 +646,18 @@ class _Group {
     // Stopped before anything went anywhere: as one send that was.
     if (stopped.length == sends.length) return sends.first.message(s);
     return [
-      if (got.isNotEmpty)
-        kind == OfferKind.text
-            ? s.textSent(s.names(got))
-            : s.sent(sends.first.files.length, s.names(got)),
+      if (got.isEmpty)
+        ...const <String>[]
+      else if (kind == OfferKind.text)
+        s.textSent(s.names(got))
+      else if (sends.every((send) => (send.result?.skipped ?? 0) == 0))
+        s.sent(sends.first.files.length, s.names(got))
+      else
+      // What was left out differs by device: each says its own.
+      ...[
+        for (final send in sends)
+          if (send.ok) send.message(s),
+      ],
       ...named,
       for (final MapEntry(key: line, value: names) in unnamed.entries)
         s.deviceLine(s.names(names), line),
@@ -788,6 +815,9 @@ class SendController extends ChangeNotifier {
 
   /// Where the send in front stands, for its row in a send to several.
   SendStage? _stage;
+
+  /// The send whose device is being asked what it has, at its start.
+  _Send? _checkingAtStart;
   Transfer? _progress;
   DateTime? _progressTold;
   (String Function(Strings s), DateTime)? _lastSent;
@@ -1407,6 +1437,7 @@ class SendController extends ChangeNotifier {
         progress: _progress,
         outdated: outdated,
         resending: resending,
+        checking: identical(_checkingAtStart, send),
       );
     }
     final away = _away[id];
@@ -2678,23 +2709,30 @@ class SendController extends ChangeNotifier {
         plan: plan,
         checkFirst: checksNow && net != null
             ? (base) async {
-                final found = await checkDevice(
-                  net: net,
-                  base: base,
-                  deviceId: id,
-                  sources: [
-                    for (final row in send.rows)
-                      CheckSource(
-                        row.index,
-                        send.files[row.index],
-                        row.name,
-                        row.bytes,
-                        folder: row.folder,
-                      ),
-                  ],
-                  digests: _digests,
-                  cancelled: () => cancel.cancelled || _disposed,
-                );
+                _checkingAtStart = send;
+                if (_front == send) _changed();
+                final DeviceFindings? found;
+                try {
+                  found = await checkDevice(
+                    net: net,
+                    base: base,
+                    deviceId: id,
+                    sources: [
+                      for (final row in send.rows)
+                        CheckSource(
+                          row.index,
+                          send.files[row.index],
+                          row.name,
+                          row.bytes,
+                          folder: row.folder,
+                        ),
+                    ],
+                    digests: _digests,
+                    cancelled: () => cancel.cancelled || _disposed,
+                  );
+                } finally {
+                  _checkingAtStart = null;
+                }
                 if (found == null || !found.reached) {
                   return const StartCheck(reached: false);
                 }

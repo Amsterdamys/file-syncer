@@ -50,6 +50,14 @@ String sendHeading(SendView view, Strings s) {
     for (final row in rows)
       if (row.stage == DeviceStage.failed) row,
   ];
+  // Every device said no, and has nothing.
+  if (rows.isNotEmpty &&
+      rows.every(
+        (row) =>
+            row.result?.end == SendEnd.declined && (row.result?.sent ?? 0) == 0,
+      )) {
+    return s.transferDeclined;
+  }
   // Every device that has not got it did not come back in time.
   if (failed.isNotEmpty && failed.every(_timedOut)) return s.timedOut;
   return s.deliveryIncomplete;
@@ -105,8 +113,11 @@ TileView deviceTile(DeviceView row, Strings s, {required bool text}) {
   }
   switch (row.stage) {
     case DeviceStage.sent:
+      // It had everything: nothing went, and nothing is wrong.
+      if (row.nothingToSend) return tile(s.briefNothingToSend, TileTone.good);
       return tile(s.deviceSent, TileTone.good);
     case DeviceStage.underWay:
+      if (row.checking) return tile(s.checkingNow);
       if (row.step == SendStage.looking) return tile(s.deviceLooking);
       if (row.step == SendStage.asking) return tile(s.needsApproval);
       if (text) return tile(s.sendingNow);
@@ -135,18 +146,46 @@ TileView deviceTile(DeviceView row, Strings s, {required bool text}) {
 HeroView deviceHero(DeviceView row, Strings s, {required bool text}) {
   final name = row.name;
   final to = s.toDevice(name);
-  final total = row.files.length;
+  // What was to travel: not what was left out because it is there.
+  final total = row.plannedCount;
   if (row.outdated && row.stage != DeviceStage.sent) {
     return HeroView(tone: HeroTone.held, title: to, info: s.outdatedHint);
   }
   switch (row.stage) {
     case DeviceStage.sent:
+      if (row.nothingToSend) {
+        return HeroView(
+          tone: HeroTone.good,
+          title: to,
+          info: s.alreadyThere(row.skippedCount, name),
+        );
+      }
+      final (fresh, copied, skipped) = (
+        row.newSentCount,
+        row.copiedCount,
+        row.skippedCount,
+      );
       return HeroView(
         tone: HeroTone.good,
         title: s.deliveredTo(name),
-        info: text ? s.textKind : s.briefPart(row.sentCount, total),
+        info: text
+            ? s.textKind
+            : copied == 0 && skipped == 0
+            ? s.briefPart(row.sentCount, total)
+            : [
+                if (fresh > 0) s.sentCount(fresh),
+                if (copied > 0) s.copiesSaved(copied),
+                if (skipped > 0) s.skippedCount(skipped),
+              ].join(' · '),
       );
     case DeviceStage.underWay:
+      if (row.checking) {
+        return HeroView(
+          tone: HeroTone.moving,
+          title: to,
+          info: s.checkingDuplicates,
+        );
+      }
       if (row.step == SendStage.looking) {
         return HeroView(
           tone: HeroTone.moving,
@@ -227,6 +266,7 @@ HeroView deviceHero(DeviceView row, Strings s, {required bool text}) {
         SendEnd.declined ||
         SendEnd.noAnswer ||
         SendEnd.cantSave ||
+        SendEnd.stale ||
         SendEnd.outdated => result!.message(s),
         SendEnd.cancelledThere => text ? null : s.briefStoppedThere,
         SendEnd.connectionLost => s.briefLost,
@@ -238,7 +278,11 @@ HeroView deviceHero(DeviceView row, Strings s, {required bool text}) {
         tone: HeroTone.held,
         title: to,
         info: text ? (why ?? row.line(s)) : counts,
-        notes: [if (!text && why != null) why],
+        notes: [
+          if (!text && why != null) why,
+          if (!text && result?.end == SendEnd.declined && row.sentCount == 0)
+            s.nothingSentOrCopied,
+        ],
       );
   }
 }
@@ -264,17 +308,42 @@ QueueView fileGroupsOf(
   String? resendWord,
   String Function(FileView file)? resendLabel,
   void Function(FileView file)? onResend,
+  String Function(int count)? skippedTitle,
 }) {
   final heap = {for (final mode in FileMode.values) mode: <FileLineView>[]};
+  // What was left out because it is on the other device already.
+  final skipped = <FileLineView>[];
   int? goingBytes;
   for (final file in files) {
+    if (file.stage == FileStage.skipped && skippedTitle != null) {
+      skipped.add(
+        FileLineView(
+          index: file.index,
+          name: file.name,
+          size: s.size(file.bytes),
+          mode: FileMode.done,
+          state: s.fileSkipped,
+        ),
+      );
+      continue;
+    }
     final mode = modeOf(file);
     if (mode == FileMode.active) goingBytes = file.bytes;
+    // The name it has on the other device, where that is another than
+    // its own, or it is a copy.
+    final saved = switch (file.savedAs?.split('/').last) {
+      final name? when mode == FileMode.done =>
+        file.copy || name != file.name ? name : null,
+      _ => null,
+    };
     heap[mode]!.add(
       FileLineView(
         index: file.index,
         name: file.name,
-        size: s.size(file.bytes),
+        size: [
+          s.size(file.bytes),
+          if (saved != null) s.savedAs(saved) else if (file.copy) s.copyMark,
+        ].join(' · '),
         mode: mode,
         state: switch (mode) {
           FileMode.active => s.percent(file.through, file.bytes),
@@ -329,6 +398,12 @@ QueueView fileGroupsOf(
         ),
       if (done.isNotEmpty)
         FileGroupView(id: 'done', title: doneTitle(done.length), lines: done),
+      if (skipped.isNotEmpty)
+        FileGroupView(
+          id: 'skipped',
+          title: skippedTitle!(skipped.length),
+          lines: skipped,
+        ),
     ],
     goTo: s.goTo,
     more: s.moreFiles,
@@ -642,6 +717,7 @@ class SendDetailState extends State<SendDetail> {
             lostWord: s.needsAttention,
             // Once the whole try is over, and not before.
             resendWord: view.canResend ? s.resend : null,
+            skippedTitle: (count) => s.skippedGroup(count, looked.name),
             resendLabel: (file) => s.resendFileTo(file.name, looked.name),
             onResend: view.canResend
                 ? (file) => _resend(device: looked.id, index: file.index)

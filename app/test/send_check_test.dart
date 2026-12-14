@@ -565,6 +565,37 @@ void main() {
       expect(view.ok, isTrue);
     });
 
+    test('the last line says for each device what was sent and what was '
+        'already there', () async {
+      add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)));
+      add(FakeDevice('pad1', 'iPad', having(trip, 2)));
+      final send = await build();
+      await send.prepare(pick(trip));
+      await reviewed(send);
+      expect(send.confirmChecked(), Confirmed.sent);
+      final view = await over(send);
+      expect(
+        send.lastSent!.$1,
+        'Sent 3 to MacBook Pro. 5 already there. '
+        'Sent 6 to iPad. 2 already there.',
+      );
+      // What travels is counted without what was left out.
+      final mac = view.devices.first;
+      expect(mac.plannedCount, 3);
+      expect(mac.bytes, 12);
+    });
+
+    test('with nothing skipped anywhere the last line is as it was', () async {
+      add(FakeDevice('mac1', 'MacBook Pro'));
+      add(FakeDevice('pad1', 'iPad'));
+      final send = await build();
+      await send.prepare(pick(trip));
+      await reviewed(send);
+      expect(send.confirmChecked(), Confirmed.sent);
+      await over(send);
+      expect(send.lastSent!.$1, 'Sent 8 to MacBook Pro and iPad.');
+    });
+
     test('a device from before gets everything, with no plan', () async {
       final old = add(
         FakeDevice('pix1', 'Pixel 7', having(trip, 5)),
@@ -685,6 +716,28 @@ void main() {
         expect(send.lastSent!.$1, 'Sent 3 to MacBook Pro. 5 already there.');
       },
     );
+
+    test('and came back before Send says that it is being checked while '
+        'it is asked, at the start of its send', () async {
+      final mac = add(
+        FakeDevice('mac1', 'MacBook Pro', having(trip, 5)),
+        found: false,
+      );
+      final send = await build();
+      await send.prepare(pick(trip));
+      final check = await reviewed(send);
+      expect(check.of('mac1')!.state, DeviceCheckState.offline);
+      arrive('mac1');
+      mac.hold = Completer<void>();
+      expect(send.confirmChecked(), Confirmed.sent);
+      await eventually(() => send.shown?.devices.single.checking ?? false);
+      expect(send.shown!.devices.single.stage, DeviceStage.underWay);
+      mac.hold!.complete();
+      mac.hold = null;
+      final view = await over(send);
+      expect(view.devices.single.checking, isFalse);
+      expect(view.devices.single.skippedCount, 5);
+    });
 
     test('that has everything gets nothing, and is not asked to take '
         'anything', () async {

@@ -53,12 +53,23 @@ HeroView arrivalHero(
     );
   }
   final counts = s.savedCount(arrival.saved, arrival.count);
+  // What the sender left out because it is here already.
+  final skipped = arrival.checked && arrival.skipped > 0
+      ? s.skippedHere(arrival.skipped)
+      : null;
   if (arrival.ok) {
+    final (fresh, copied) = (arrival.savedNew, arrival.copied);
     return HeroView(
       tone: HeroTone.good,
       title: from,
-      info: counts,
-      notes: [if (where != null) s.savedIn(where)],
+      // Of a send that was checked: the new files and the copies apart.
+      info: arrival.checked && (copied > 0 || skipped != null)
+          ? [
+              if (fresh > 0) s.savedOnly(fresh),
+              if (copied > 0) s.copiesSaved(copied),
+            ].join(' · ')
+          : counts,
+      notes: [?skipped, if (where != null) s.savedIn(where)],
     );
   }
   return HeroView(
@@ -66,6 +77,7 @@ HeroView arrivalHero(
     title: from,
     info: counts,
     notes: [
+      ?skipped,
       if (arrival.saved > 0) ...[
         if (where != null) s.savedIn(where),
         s.receivedKept,
