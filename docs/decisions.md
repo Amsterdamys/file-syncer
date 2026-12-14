@@ -3185,3 +3185,114 @@ MacBook Pro" or "Save 8 copies".
 - **The arrival's result**, for a checked send: "3 saved · 5 copies
   saved" and "5 already here — skipped"; each copy stands under the
   name it was saved with.
+
+## Sharing into File Syncer on Android (2026-12-14)
+
+The owner: "When I share a file on the phone, there are apps where I can
+share it and I would like our app to be on the list and when we click on
+it, it would be selected as if we selected it through the file browser
+and then we just pick up the devices where we send and we send it. So
+everything that can be shared should be shared."
+
+### What was decided
+
+- **File Syncer is in Android's share sheet for anything**: one thing or
+  many, of any kind, and text (a link is text). It has the app's name
+  and icon.
+- **Shared files are picked files.** They take the road of the Files
+  card: sent from where they are when the phone can read them there,
+  else copied into the app's cache at once and cleared away like every
+  copy made for sending. The review, the check for duplicates, the
+  queue and the wait are the same.
+- **Nothing is sent without Send.** A share only brings the user to the
+  review (files) or to the box for texts (a text, already in it).
+- **No device ticked: Home holds the share.** In place of the cards a
+  panel says what is held ("3 files ready to send", or the name of the
+  one file, with the size; "Text ready to send" with the text's first
+  line), says to choose the devices, and has **Review** (on once a
+  device that can be sent to is ticked) and **Cancel** (lets go of it
+  and deletes the copies). With a device ticked already, the review or
+  the box for texts opens at once.
+- **No Direct Share** (a target per device in the share sheet): an idea
+  for later, in `docs/open-items.md`.
+
+### The activity arrangement, and why
+
+A second activity, `ShareActivity`, is what the share sheet starts. It
+has no screen (`Theme.NoDisplay`), reads what was shared, starts
+`MainActivity` in the app's own task with it, and ends in the same
+moment.
+
+- **Why not the filters on `MainActivity`.** It is `singleTop`: the
+  share sheet would start a second `MainActivity` inside the sharing
+  app's task. The app has one Flutter engine for the whole process
+  (`Engine.kt`), and an engine has one screen: the first screen would
+  lose it, and Back would walk through File Syncer inside another app.
+  `singleTask` on `MainActivity` would cure that, but changes how the
+  app's one screen is started for everybody, the pickers and the
+  notifications included, for the sake of one new way in.
+- **What the arrangement gives.** A share while the app is closed starts
+  it; a share while it is open brings its task forward as it is (the
+  same process, the same pages, a transfer goes on) and tells it
+  (`onNewIntent`). Back from Home goes to the app that shared. The
+  recent apps show the app once.
+- **The share travels in the launcher's own intent.** `ShareActivity`
+  starts `MainActivity` with `MAIN` and `LAUNCHER`, as the launcher
+  does, and puts the share into extras. A task made by any other intent
+  is another entry in the recent apps for Android than the one the
+  launcher made (seen on the emulator: two entries for File Syncer in
+  `dumpsys activity recents`, with a first build that used an action of
+  its own).
+- **The leave to read goes along.** What the sharing app lets the app
+  read, it lets `ShareActivity` read, for as long as that lives. The
+  intent to `MainActivity` names the same addresses in its `ClipData`
+  with `FLAG_GRANT_READ_URI_PERMISSION`, so the leave lasts as long as
+  the app's screen; the copies are made at once all the same.
+- **Not shared twice.** `MainActivity` takes a share from the intent it
+  was made with only when it is made anew (no saved state) and not from
+  the recent apps; the phone's part hands it to Dart once
+  (`takeShare`).
+
+### Builder's calls
+
+- **A share is taken only when the app has started.** Android may tell
+  Dart of a share before the settings are read; taken then, it found no
+  key and no ticked device (seen on the emulator). The app asks for
+  what waits once it has started, and listens from then on
+  (`SendController.listenForShared`).
+- **Before the device is set up, a share is held.** Copies are made at
+  once; the panel is on Home when the setup is done. Nothing is said
+  on the setup pages about it.
+- **A share while a list is reviewed does not touch the list.** It is
+  held on Home, and can be reviewed when the list was sent or given
+  up. No question is asked. The same while a send is under way (the
+  cards are off then too): the panel says "Another send is under way.
+  You can review when it is over."
+- **A second share takes the place of what is held**; the first one's
+  copies are deleted. Adding to it would need a way to take single
+  things out again on Home.
+- **A text beside files is dropped**: apps that send both mean the text
+  as a caption. A text alone is a text. The subject line an app adds
+  (`EXTRA_SUBJECT`, a page's title) is not used: a link stays a link.
+- **A shared text opens the box for texts with it and is then let go.**
+  Leaving the box gives it up, as for a typed text. A text that was not
+  sent before and waits in the box stays where it is. A text shared
+  while the box is open with other words is held on Home.
+- **What cannot be read is said**: "Couldn't read 2 files", with what
+  to do; the rest goes on. With nothing readable, nothing is held.
+- **Copying shows "Preparing files" only when it takes longer than 400
+  ms**, with **Cancel**, which gives the whole share up and deletes
+  what was copied. The page is the one of iPhone and iPad
+  (`preparingRoute`).
+- **What another app names is not trusted.** A path counts only under
+  `/storage/` (the phone's shared storage); anything else is read
+  through the app that shared it. Addresses of the app's own providers
+  and files outside the shared storage are refused: an app could
+  otherwise have the user send the app's own settings, with the key.
+  A copy's name is made harmless (no way out of its folder, not hidden,
+  not too long).
+- **Held things do not outlive the app.** They are gone when the phone
+  ends the app's process; the copies are cleared at the next start, as
+  for a review.
+- **The words** of the panel and of the note are the builder's, in
+  three languages; a designer has not drawn the panel.

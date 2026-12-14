@@ -679,6 +679,22 @@ is not what the app is made for.
   page; a tap applies it and returns) and the app's version with **Check
   for updates** (tap it to look for a newer one) and **Check
   automatically**. On a tablet the settings are no wider than 620.
+- **Share from any app.** File Syncer is in Android's share sheet. In
+  the gallery, a file manager, a browser or a messenger, choose
+  **Share** and then **File Syncer**: photos, videos, documents, any
+  files, one or many; and text or a link.
+  - With a device already ticked, the files open in **Review before
+    sending**, as if you had chosen them with **Files**; a text opens in
+    **Send text**, already written. Press **Send**: nothing goes before
+    that.
+  - With no device ticked, Home holds them: "3 files ready to send".
+    Tick where they should go and press **Review**. **Cancel** lets go
+    of them.
+  - Shared while you are reviewing other files, or while a send is
+    running, they wait on Home in the same way, and your list is not
+    touched.
+  - If the other app does not let File Syncer read something, the app
+    says how many files it could not read and goes on with the rest.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,

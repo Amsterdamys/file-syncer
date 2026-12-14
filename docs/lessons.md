@@ -302,6 +302,51 @@ and the bearer are, and no command here may print them.
   of the two helped is not known. With the phone on a cable, `adb
   install -r` names the real reason (`INSTALL_FAILED_…`).
 
+- **An app's one task is known to Android by the intent that made it.**
+  A task that an activity of the app made with another intent than the
+  launcher's (a share passed on with an action of its own) was a second
+  File Syncer in the recent apps once the first had no screen left: the
+  recent apps fold entries only when action, categories and component
+  are the same (`Intent.filterEquals`; extras and flags do not count).
+  Start the app's screen with `MAIN` and `LAUNCHER`, as the launcher
+  does, and carry what is new in extras. Seen with `adb shell dumpsys
+  activity recents`.
+- **Leave to read a shared address can be passed on.** The leave a
+  sharing app gives ends with the activity that was handed the intent.
+  That activity can start another with the same addresses in the
+  `ClipData` and `FLAG_GRANT_READ_URI_PERMISSION`: Android gives the
+  leave on, because the giver holds it (seen on the emulator: a picture
+  that could not be read without leave was read after it was passed on
+  so). Without holding it, `startActivity` is said to throw
+  `SecurityException` (read in Android's source, not seen): the app
+  catches it and starts without the flag.
+- **`am start --grant-read-uri-permission` gives leave only for the
+  intent's own address (`-d`)**, not for one in an extra: a real app's
+  `startActivity` copies `EXTRA_STREAM` into the `ClipData`, `am` does
+  not. To play a share with leave from the shell, name the address
+  twice: `-d <uri> --eu android.intent.extra.STREAM <uri>`. `am` has no
+  way to put several addresses into one extra: several things are
+  shared from the emulator's Files app (long press, taps, the share
+  sign), with `adb shell uiautomator dump` to find where to tap.
+- **Android tells Dart things before Dart is ready for them.** A call
+  on a method channel made while the Dart side has no handler yet is
+  kept by Flutter and handed over when the handler is set. For a share
+  that started the app this was, by all signs, before the settings were
+  read: the share was held as if no device were ticked, though one was.
+  Ask for what waits when the app is ready, and take it once.
+- **Leave to read an address seems to open the file's path too**
+  (Android 15, emulator): with all-files access taken away, a picture
+  shared with leave was listed with its size and no copy was made of
+  it, so it was read by its path in the shared storage; without leave
+  neither the path nor the address could be read.
+- **Taking all-files access away with `appops` seems to end the app's
+  process**: the app was as after a new start afterwards, and what it
+  had held was gone.
+- **A stream with no path, to see a copy being made:** a contact as a
+  card, `content://com.android.contacts/contacts/as_vcard/<lookup>`
+  (make a contact with `content insert`, read `lookup` with `content
+  query`). Pictures and downloads all have paths.
+
 - **Android's per-app language** (Settings › Apps › File Syncer ›
   Language, or `adb shell cmd locale set-app-locales
   dev.screensync.screensync --locales ru`) is how the native pass

@@ -301,6 +301,33 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
   folder's provider and id, and Dart turns those into a path,
   `pickedFolder`), the phone's own name, telling the gallery about new
   files.
+- `ShareActivity.kt`: the app's entry in Android's share sheet
+  (`ACTION_SEND` and `ACTION_SEND_MULTIPLE`, `*/*`). No screen. It reads
+  the addresses (`EXTRA_STREAM`, `ClipData`) and the text
+  (`EXTRA_TEXT`), starts `MainActivity` with the launcher's intent
+  (`MAIN`, `LAUNCHER`, `FLAG_ACTIVITY_NEW_TASK`), the share in the
+  extras `dev.screensync.screensync.share.uris` and `….share.text`, and
+  the addresses again in the `ClipData` with
+  `FLAG_GRANT_READ_URI_PERMISSION`; then it ends. `MainActivity` takes
+  the share in `onCreate` (only when made anew) and `onNewIntent`,
+  keeps it in `Engine` and tells Dart `shared`. Why so:
+  `docs/decisions.md`, "Sharing into File Syncer on Android".
+  - Channel `screensync/phone`: `shared` (to Dart, nothing with it);
+    `takeShare` (from Dart; answers once with `items`, each as
+    `pickFiles` describes a document, `unreadable`, how many it refused,
+    and `text`; nothing when no share waits); `cancelCopy` (ends the
+    copy `copyToCache` is making, which then fails).
+  - In Dart: `PhoneShell.takeShared` turns the items into files
+    (`_fileOf`, the road of `pickFiles`; a path only under `/storage/`)
+    and gives a `Shared` (`shell.dart`: files, or a text).
+    `SendController.listenForShared`, called when the app has started,
+    takes what waits and listens (`Shell.onShared`); `share` lists the
+    files for review (`prepare`), or asks for the box for texts
+    (`sharedText`, which `HomeScreen` takes and opens the composer
+    with), or holds the share (`held`, a `Held`): `HomeScreen` then
+    draws `SharedPanel` (`shared_panel.dart`) in place of `SendActions`,
+    with `reviewHeld` and `dropHeld` behind its buttons. The other
+    shells answer nothing.
 - `Update.kt`: hands a downloaded newer version to Android
   (`installUpdate` on the same channel): a `PackageInstaller` session,
   which Android answers with its own question to the user, or without

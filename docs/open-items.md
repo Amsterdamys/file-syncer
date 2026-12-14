@@ -4,6 +4,61 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Sharing into File Syncer on Android: seen on the emulator, on no real phone (2026-12-14)
+
+`docs/decisions.md`, "Sharing into File Syncer on Android".
+
+- **Seen on the emulator** (Android 15, a debug build, sample pictures
+  and texts, shares played with `adb shell am start` and, once, the real
+  share sheet of the emulator's Files app with three pictures chosen):
+  File Syncer is offered for `SEND` and `SEND_MULTIPLE` of pictures,
+  video, a zip, plain text and `*/*`, with its name and icon; a share
+  with the app closed starts it (before the setup: the first-start page,
+  and the panel on Home once the device is set up; after it: Home with
+  the panel, or the review when a device is ticked); a share with the
+  app open or in the background comes to the same process and the same
+  task, with the review that was open still open and the new share held
+  behind it; one picture, three pictures ("3 files ready to send, 4.2
+  MB"), a zip, a text and a link (in **Send text**, the subject left
+  out); a contact's card, which has no path, was copied to
+  `cache/picked/<number>/Sample Contact.vcf` and the copy was gone after
+  **Cancel** on the panel, after **Cancel** of the review, and after a
+  second share took its place (the empty folder stays until the next
+  start); a picture without leave to read gave "Couldn't read 1 file",
+  the same picture with leave was listed; the panel sideways and in the
+  dark look; Back from Home went to the app that was in front before
+  (Settings, the Files app); the recent apps had the app once; with the
+  screen swiped away and the app still receiving, a share opened the
+  screen on the same process.
+- **The ticked device of those runs was made up** for looking, in a
+  build that was not kept: a "MacBook Pro" that was never there. **No
+  shared file was sent to any device.** **Send** of a review that came
+  from a share is the same code as after **Files**, but nobody pressed
+  it.
+- **Not seen at all:** a real phone; the apps people share from (the
+  gallery apps of Xiaomi, HONOR and Samsung, Google Photos, messengers,
+  browsers, a cloud's app whose files are not on the phone), each of
+  which may name its files in its own way, send a text beside a picture
+  or give no leave to read; "Preparing files" and its **Cancel** on a
+  phone (only in tests: no big stream without a path was at hand); a
+  share of a hundred photos; a share while the phone is locked or the
+  app frozen by the phone's power saving; Android older than 15; a
+  screen reader on the panel.
+- **The panel is not designed.** It is made of the app's parts
+  (`shared_panel.dart`); its words are the builder's. A designer is to
+  draw it, and the handoff in `designs/latest/` does not have it.
+- **A held share is gone when Android ends the app's process**, and so
+  is a list under review: nothing is written down.
+- **Ideas, not built:** Direct Share (each device of the user as a
+  target of its own in the share sheet, sending without Home); adding a
+  second share to what is held instead of replacing it; a word on the
+  setup pages that a share is waiting.
+- **Not built on the other systems:** sharing into the app on iPhone
+  and iPad (a share extension), on the Mac (a share menu entry, a drop
+  on the Dock icon) and on Windows ("Send to", "Share"). Their shells
+  answer nothing (`Shell.takeShared`).
+- **The tutorial film** does not show sharing from another app.
+
 ## The check for duplicates: built with its pages, seen only in tests (2026-12-14)
 
 What travels, the receiving side, the sending model and the pages
