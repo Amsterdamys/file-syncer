@@ -4,6 +4,27 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The test build with all of Tide and V03 is on four devices (2026-12-14)
+
+Test version 2.2.0 (inner build 11) on the Windows laptop, the Mac and
+two Android phones.
+
+- **Seen on the laptop (Windows 10):** the app builds with everything in
+  it, starts, shows the violet Home with the gradient, the moon button,
+  the four cards and the tiles of two devices found.
+- **A running app does not notice that another device now says its
+  type.** The laptop's app was started while the other devices still ran
+  the build before; after they were updated and announced `type`, its
+  tiles kept the neutral picture. After the laptop's app was started
+  again the Mac had the monitor and the phone the phone. Not looked at:
+  whether **Search again** would have done it, and whether a type changed
+  in Settings → Setup → Device type reaches a running app on another
+  device (the same road). To do: see why a new announcement of a device
+  already found is not read again (Windows first; unknown for the
+  others).
+- Everything else of stages 2 and 3 and of V03 is unseen on real
+  devices until the owner tries it.
+
 ## V03 Soft Colors, the last step: sorting and dates in the review, lists that scroll alone, the files that move kept in sight: built, seen only in tests (2026-12-14)
 
 `docs/decisions.md`, "V03: sorting the review, and lists that scroll
