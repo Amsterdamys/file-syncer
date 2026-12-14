@@ -334,16 +334,22 @@ void main() {
       expect(en.checkingForUpdate, 'Checking…');
       expect(en.upToDate, 'You have the latest version');
       expect(en.cantCheckUpdate, 'Can’t check right now');
-      expect(en.updateTitle, 'Update File Syncer?');
       expect(en.updatingTitle, 'Updating File Syncer');
+      expect(en.updateAvailable, 'Update available');
+      expect(en.updateFromTo('2.1.0', '2.1.2'), 'File Syncer 2.1.0 → 2.1.2');
+      expect(en.whatsNewIn('2.1.2'), 'What’s new in 2.1.2');
+      expect(en.alsoIncludedIn('2.1.1'), 'Also included in 2.1.1');
       expect(
-        en.updateText('1.3.0', '1.2.0'),
-        'Version 1.3.0 is available. You have 1.2.0.',
+        en.updateOpensPage,
+        'The download page opens in your browser. Replace the app in '
+        'Applications, then open File Syncer again.',
       );
-      expect(en.updateOpensPage, 'The download page opens in your browser.');
-      expect(en.updateNow, 'Update');
-      expect(en.notNow, 'Not now');
-      expect(en.download, 'Download');
+      expect(en.updateNow, 'Update now');
+      expect(en.openDownloadPage, 'Open download page');
+      expect(en.later, 'Later');
+      expect(en.readyToInstall, 'Ready to install');
+      expect(en.upToDateTitle, 'You’re up to date');
+      expect(en.versionInstalled('2.1.2'), 'File Syncer 2.1.2 is installed.');
       expect(en.updateWaiting, 'Waiting for the transfer to finish…');
       expect(
         en.updateFailed,
@@ -355,8 +361,11 @@ void main() {
         'version in the settings', () {
       for (final lang in Lang.values) {
         final s = stringsOf(lang);
-        expect(s.updateText('1.3.0', '1.2.0'), contains('1.3.0'));
-        expect(s.updateText('1.3.0', '1.2.0'), contains('1.2.0'));
+        expect(s.updateFromTo('1.2.0', '1.3.0'), contains('1.3.0'));
+        expect(s.updateFromTo('1.2.0', '1.3.0'), contains('1.2.0'));
+        expect(s.whatsNewIn('1.3.0'), contains('1.3.0'));
+        expect(s.alsoIncludedIn('1.2.1'), contains('1.2.1'));
+        expect(s.versionInstalled('1.3.0'), contains('1.3.0'));
         expect(s.version('1.2.0'), contains('1.2.0'));
       }
     });
@@ -1355,13 +1364,30 @@ Map<String, String> phrases(Strings s) => {
   'upToDate': s.upToDate,
   'cantCheckUpdate': s.cantCheckUpdate,
   'autoUpdate': s.autoUpdate,
-  'updateTitle': s.updateTitle,
   'updatingTitle': s.updatingTitle,
-  'updateText': s.updateText('1.3.0', '1.2.0'),
   'updateOpensPage': s.updateOpensPage,
   'updateNow': s.updateNow,
-  'notNow': s.notNow,
-  'download': s.download,
+  'updateAvailable': s.updateAvailable,
+  'whatsNewIn': s.whatsNewIn('1.3.0'),
+  'alsoIncludedIn': s.alsoIncludedIn('1.2.1'),
+  'openDownloadPage': s.openDownloadPage,
+  'later': s.later,
+  'dismissUpdate': s.dismissUpdate,
+  'readyToInstall': s.readyToInstall,
+  'upToDateTitle': s.upToDateTitle,
+  'versionInstalled': s.versionInstalled('1.3.0'),
+  'resend': s.resend,
+  'resendAllUnsent': s.resendAllUnsent,
+  'resendOneTitle': s.resendOneTitle,
+  'resendAllTitle': s.resendAllTitle,
+  'resendText': s.resendText,
+  'resendFileTo': s.resendFileTo('Beach.jpg', 'iPad'),
+  'resendingTitle': s.resendingTitle,
+  'resendingPercent': s.resendingPercent('40%'),
+  'resendingTo': s.resendingTo('iPad'),
+  'needsAttention': s.needsAttention,
+  'resendLost': s.resendLost('Beach.jpg'),
+  'mayLoseFolders': s.mayLoseFolders('iPad'),
   'updateWaiting': s.updateWaiting,
   'updateInstalling': s.updateInstalling,
   'updateFailed': s.updateFailed,

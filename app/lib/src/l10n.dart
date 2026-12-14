@@ -659,25 +659,14 @@ abstract class Strings {
   /// The switch for the check the app makes by itself, every two hours.
   String get autoUpdate;
 
-  /// The question, and the heading once it was answered with yes.
-  String get updateTitle;
   String get updatingTitle;
-
-  /// "Version 1.3.0 is available. You have 1.2.0."
-  String updateText(String next, String current);
-
-  /// The heading over the few lines that say what the newer version
-  /// brings. The lines themselves come with the version, in the signed
-  /// file that names it, and are written in `tool/whats_new.json`.
-  String get updateNews;
 
   /// Where the app can't install by itself (a Mac): what **Yes** does.
   String get updateOpensPage;
 
-  /// Yes and no; on a Mac yes is [download].
+  /// Yes, where the app installs the update itself; elsewhere yes is
+  /// [openDownloadPage]. No is [later].
   String get updateNow;
-  String get notNow;
-  String get download;
 
   /// The file is there, and files are still being sent or received.
   String get updateWaiting;
@@ -929,6 +918,66 @@ abstract class Strings {
 
   /// On the review of a folder: the devices that have not said that they keep folders may save the files beside each other.
   String mayLoseFolders(String names);
+
+  /// The heading of the offer of an update.
+  String get updateAvailable;
+
+  /// Under that heading: the version that runs and the one that is offered.
+  String updateFromTo(String current, String next);
+
+  /// Over the lines of what the offered version brings.
+  String whatsNewIn(String number);
+
+  /// The row of a version the user skipped: it opens that version's lines.
+  String alsoIncludedIn(String number);
+
+  /// The button of the offer where the app cannot install by itself (a Mac).
+  String get openDownloadPage;
+
+  /// Puts the offer of an update away.
+  String get later;
+
+  /// What a screen reader says of the cross of the offer.
+  String get dismissUpdate;
+
+  /// The heading once the file of an update is handed to the system.
+  String get readyToInstall;
+
+  /// The heading at the first start after an update.
+  String get upToDateTitle;
+
+  /// Under that heading.
+  String versionInstalled(String number);
+
+  /// What the bar of the short guide says, which the question mark opens.
+  String get help;
+
+  /// The first step of the guide.
+  String get helpConnectTitle;
+
+  /// Under it: where the two buttons of adding a device are.
+  String get helpConnectText;
+
+  /// The second step of the guide.
+  String get helpChooseTitle;
+
+  /// Under it.
+  String get helpChooseText;
+
+  /// The third step of the guide.
+  String get helpPickTitle;
+
+  /// Under it: the cards this device has ([cards], as [names] joins them), and what Media is where there is such a card.
+  String helpPickText(String cards, {required bool media});
+
+  /// The fourth step of the guide.
+  String get helpReviewTitle;
+
+  /// Under it; a computer is clicked, a phone tapped.
+  String helpReviewText({required bool desktop});
+
+  /// The link of the guide that opens Add another device.
+  String get setUpAnother;
 }
 
 class _En extends Strings {
@@ -1561,22 +1610,13 @@ class _En extends Strings {
   @override
   String get autoUpdate => 'Check automatically';
   @override
-  String get updateTitle => 'Update File Syncer?';
-  @override
   String get updatingTitle => 'Updating File Syncer';
   @override
-  String updateText(String next, String current) =>
-      'Version $next is available. You have $current.';
+  String get updateOpensPage =>
+      'The download page opens in your browser. Replace the app in '
+      'Applications, then open File Syncer again.';
   @override
-  String get updateNews => 'What is new';
-  @override
-  String get updateOpensPage => 'The download page opens in your browser.';
-  @override
-  String get updateNow => 'Update';
-  @override
-  String get notNow => 'Not now';
-  @override
-  String get download => 'Download';
+  String get updateNow => 'Update now';
   @override
   String get updateWaiting => 'Waiting for the transfer to finish…';
   @override
@@ -1938,7 +1978,8 @@ class _En extends Strings {
   String get resendAllTitle => 'Resend all unsent files?';
 
   @override
-  String get resendText => 'Only these files will be sent. Delivered copies stay as they are.';
+  String get resendText =>
+      'Only these files will be sent. Delivered copies stay as they are.';
 
   @override
   String resendFileTo(String file, String device) => 'Resend $file to $device';
@@ -1956,10 +1997,78 @@ class _En extends Strings {
   String get needsAttention => 'Needs attention';
 
   @override
-  String resendLost(String names) => 'Can’t be read on this device any more: $names. Choose again to send.';
+  String resendLost(String names) =>
+      'Can’t be read on this device any more: $names. Choose again to send.';
 
   @override
-  String mayLoseFolders(String names) => '$names may save these files without their folders. Update File Syncer there to keep them.';
+  String mayLoseFolders(String names) =>
+      '$names may save these files without their folders. Update File Syncer there to keep them.';
+
+  @override
+  String get updateAvailable => 'Update available';
+
+  @override
+  String updateFromTo(String current, String next) =>
+      'File Syncer $current → $next';
+
+  @override
+  String whatsNewIn(String number) => 'What’s new in $number';
+
+  @override
+  String alsoIncludedIn(String number) => 'Also included in $number';
+
+  @override
+  String get openDownloadPage => 'Open download page';
+
+  @override
+  String get later => 'Later';
+
+  @override
+  String get dismissUpdate => 'Dismiss update';
+
+  @override
+  String get readyToInstall => 'Ready to install';
+
+  @override
+  String get upToDateTitle => 'You’re up to date';
+
+  @override
+  String versionInstalled(String number) => 'File Syncer $number is installed.';
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get helpConnectTitle => 'Connect your devices';
+
+  @override
+  String get helpConnectText =>
+      'Use the same Wi-Fi. Open $settings → $tabSetup on both devices. Choose $addDevice on the first and $joinMine on the new one.';
+
+  @override
+  String get helpChooseTitle => 'Choose who gets a copy';
+
+  @override
+  String get helpChooseText =>
+      'Under $sendTo, select one or more devices. A green dot means a device is online.';
+
+  @override
+  String get helpPickTitle => 'Pick what to send';
+
+  @override
+  String helpPickText(String cards, {required bool media}) =>
+      'Choose $cards.${media ? ' $sendMedia opens photos and videos.' : ''}';
+
+  @override
+  String get helpReviewTitle => 'Review and send';
+
+  @override
+  String helpReviewText({required bool desktop}) => desktop
+      ? 'Check the names, then click ${sendToCount(1)}. Click $hide to keep working. Click the progress bar on Home to return.'
+      : 'Check the names, then tap ${sendToCount(1)}. Tap $hide to keep working. Tap the progress bar on Home to return.';
+
+  @override
+  String get setUpAnother => 'Set up another device';
 }
 
 class _Ru extends Strings {
@@ -2620,22 +2729,13 @@ class _Ru extends Strings {
   @override
   String get autoUpdate => 'Проверять автоматически';
   @override
-  String get updateTitle => 'Обновить File Syncer?';
-  @override
   String get updatingTitle => 'Обновление File Syncer';
   @override
-  String updateText(String next, String current) =>
-      'Доступна версия $next. У вас $current.';
+  String get updateOpensPage =>
+      'Страница загрузки откроется в браузере. Замените приложение в папке '
+      '«Программы» и снова откройте File Syncer.';
   @override
-  String get updateNews => 'Что нового';
-  @override
-  String get updateOpensPage => 'Страница загрузки откроется в браузере.';
-  @override
-  String get updateNow => 'Обновить';
-  @override
-  String get notNow => 'Не сейчас';
-  @override
-  String get download => 'Скачать';
+  String get updateNow => 'Обновить сейчас';
   @override
   String get updateWaiting => 'Ждём окончания передачи…';
   @override
@@ -3006,10 +3106,12 @@ class _Ru extends Strings {
   String get resendAllTitle => 'Отправить снова все неотправленные файлы?';
 
   @override
-  String get resendText => 'Будут отправлены только эти файлы. Доставленные копии останутся как есть.';
+  String get resendText =>
+      'Будут отправлены только эти файлы. Доставленные копии останутся как есть.';
 
   @override
-  String resendFileTo(String file, String device) => 'Отправить снова: $file на $device';
+  String resendFileTo(String file, String device) =>
+      'Отправить снова: $file на $device';
 
   @override
   String get resendingTitle => 'Повторная отправка';
@@ -3024,10 +3126,77 @@ class _Ru extends Strings {
   String get needsAttention => 'Требует внимания';
 
   @override
-  String resendLost(String names) => 'Больше не читается на этом устройстве: $names. Выберите заново, чтобы отправить.';
+  String resendLost(String names) =>
+      'Больше не читается на этом устройстве: $names. Выберите заново, чтобы отправить.';
 
   @override
-  String mayLoseFolders(String names) => '$names: файлы могут сохраниться без папок. Обновите там File Syncer, чтобы папки сохранились.';
+  String mayLoseFolders(String names) =>
+      '$names: файлы могут сохраниться без папок. Обновите там File Syncer, чтобы папки сохранились.';
+
+  @override
+  String get updateAvailable => 'Доступно обновление';
+
+  @override
+  String updateFromTo(String current, String next) =>
+      'File Syncer $current → $next';
+
+  @override
+  String whatsNewIn(String number) => 'Что нового в $number';
+
+  @override
+  String alsoIncludedIn(String number) => 'Также войдёт из $number';
+
+  @override
+  String get openDownloadPage => 'Открыть страницу загрузки';
+
+  @override
+  String get later => 'Позже';
+
+  @override
+  String get dismissUpdate => 'Скрыть обновление';
+
+  @override
+  String get readyToInstall => 'Готово к установке';
+
+  @override
+  String get upToDateTitle => 'Приложение обновлено';
+
+  @override
+  String versionInstalled(String number) => 'Установлен File Syncer $number.';
+
+  @override
+  String get help => 'Справка';
+
+  @override
+  String get helpConnectTitle => 'Подключите свои устройства';
+
+  @override
+  String get helpConnectText =>
+      'Подключите оба устройства к одной сети Wi-Fi. Откройте «$settings» → «$tabSetup» на обоих. На первом выберите «$addDevice», на новом «$joinMine».';
+
+  @override
+  String get helpChooseTitle => 'Выберите, кому отправить';
+
+  @override
+  String get helpChooseText =>
+      'В разделе «$sendTo» отметьте одно или несколько устройств. Зелёная точка означает, что устройство в сети.';
+
+  @override
+  String get helpPickTitle => 'Выберите, что отправить';
+
+  @override
+  String helpPickText(String cards, {required bool media}) =>
+      'Выберите: $cards.${media ? ' «$sendMedia» открывает фото и видео.' : ''}';
+
+  @override
+  String get helpReviewTitle => 'Проверьте и отправьте';
+
+  @override
+  String helpReviewText({required bool desktop}) =>
+      'Проверьте названия и нажмите «${sendToCount(1)}». Нажмите «$hide», чтобы продолжить работу. Чтобы вернуться, нажмите на полосу передачи на главном экране.';
+
+  @override
+  String get setUpAnother => 'Настроить ещё одно устройство';
 }
 
 class _Sr extends Strings {
@@ -3680,23 +3849,13 @@ class _Sr extends Strings {
   @override
   String get autoUpdate => 'Proveravaj automatski';
   @override
-  String get updateTitle => 'Ažurirati File Syncer?';
-  @override
   String get updatingTitle => 'Ažuriranje aplikacije File Syncer';
   @override
-  String updateText(String next, String current) =>
-      'Dostupna je verzija $next. Imate $current.';
-  @override
-  String get updateNews => 'Šta je novo';
-  @override
   String get updateOpensPage =>
-      'Stranica za preuzimanje otvoriće se u pregledaču.';
+      'Stranica za preuzimanje otvoriće se u pregledaču. Zamenite '
+      'aplikaciju u fascikli Aplikacije, pa ponovo otvorite File Syncer.';
   @override
-  String get updateNow => 'Ažuriraj';
-  @override
-  String get notNow => 'Ne sada';
-  @override
-  String get download => 'Preuzmi';
+  String get updateNow => 'Ažuriraj sada';
   @override
   String get updateWaiting => 'Čeka se kraj prenosa…';
   @override
@@ -4067,10 +4226,12 @@ class _Sr extends Strings {
   String get resendAllTitle => 'Poslati ponovo sve neposlate fajlove?';
 
   @override
-  String get resendText => 'Biće poslati samo ovi fajlovi. Isporučene kopije ostaju kakve jesu.';
+  String get resendText =>
+      'Biće poslati samo ovi fajlovi. Isporučene kopije ostaju kakve jesu.';
 
   @override
-  String resendFileTo(String file, String device) => 'Pošalji ponovo: $file na $device';
+  String resendFileTo(String file, String device) =>
+      'Pošalji ponovo: $file na $device';
 
   @override
   String get resendingTitle => 'Ponovno slanje';
@@ -4085,10 +4246,78 @@ class _Sr extends Strings {
   String get needsAttention => 'Potrebna pažnja';
 
   @override
-  String resendLost(String names) => 'Više ne može da se pročita na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
+  String resendLost(String names) =>
+      'Više ne može da se pročita na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
 
   @override
-  String mayLoseFolders(String names) => '$names: fajlovi će možda biti sačuvani bez fascikli. Ažurirajte File Syncer tamo da bi fascikle ostale.';
+  String mayLoseFolders(String names) =>
+      '$names: fajlovi će možda biti sačuvani bez fascikli. Ažurirajte File Syncer tamo da bi fascikle ostale.';
+
+  @override
+  String get updateAvailable => 'Dostupno ažuriranje';
+
+  @override
+  String updateFromTo(String current, String next) =>
+      'File Syncer $current → $next';
+
+  @override
+  String whatsNewIn(String number) => 'Šta je novo u $number';
+
+  @override
+  String alsoIncludedIn(String number) => 'Uključeno i iz $number';
+
+  @override
+  String get openDownloadPage => 'Otvori stranicu za preuzimanje';
+
+  @override
+  String get later => 'Kasnije';
+
+  @override
+  String get dismissUpdate => 'Zatvori ažuriranje';
+
+  @override
+  String get readyToInstall => 'Spremno za instalaciju';
+
+  @override
+  String get upToDateTitle => 'Aplikacija je ažurirana';
+
+  @override
+  String versionInstalled(String number) =>
+      'File Syncer $number je instaliran.';
+
+  @override
+  String get help => 'Pomoć';
+
+  @override
+  String get helpConnectTitle => 'Povežite svoje uređaje';
+
+  @override
+  String get helpConnectText =>
+      'Povežite oba uređaja na isti Wi-Fi. Otvorite $settings → $tabSetup na oba. Na prvom izaberite „$addDevice“, a na novom „$joinMine“.';
+
+  @override
+  String get helpChooseTitle => 'Izaberite ko dobija kopiju';
+
+  @override
+  String get helpChooseText =>
+      'U delu „$sendTo“ izaberite jedan ili više uređaja. Zelena tačka znači da je uređaj na mreži.';
+
+  @override
+  String get helpPickTitle => 'Izaberite šta šaljete';
+
+  @override
+  String helpPickText(String cards, {required bool media}) =>
+      'Izaberite: $cards.${media ? ' „$sendMedia“ otvara fotografije i video-snimke.' : ''}';
+
+  @override
+  String get helpReviewTitle => 'Pregledajte i pošaljite';
+
+  @override
+  String helpReviewText({required bool desktop}) =>
+      'Proverite nazive, pa pritisnite „${sendToCount(1)}“. Pritisnite „$hide“ da nastavite rad. Za povratak pritisnite traku prenosa na početnom ekranu.';
+
+  @override
+  String get setUpAnother => 'Podesi još jedan uređaj';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

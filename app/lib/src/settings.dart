@@ -58,6 +58,7 @@ class Settings {
     this.autoUpdate = true,
     this.updateCheckedAt,
     this.updateOffered,
+    this.updateTarget,
   });
 
   /// What tells this device apart from the others; made once by
@@ -125,6 +126,12 @@ class Settings {
   /// again the same day; a newer one is.
   final (int, DateTime)? updateOffered;
 
+  /// The version an update was begun to from inside this app, by its
+  /// number, until the next start has looked at it: the app that starts
+  /// as that version says that it was updated. `null` when none was
+  /// begun.
+  final int? updateTarget;
+
   static const Object _keep = Object();
 
   /// This device as the others see it.
@@ -150,6 +157,8 @@ class Settings {
     bool? autoUpdate,
     DateTime? updateCheckedAt,
     (int, DateTime)? updateOffered,
+    // This too can be set back to `null`.
+    Object? updateTarget = _keep,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -166,6 +175,9 @@ class Settings {
     autoUpdate: autoUpdate ?? this.autoUpdate,
     updateCheckedAt: updateCheckedAt ?? this.updateCheckedAt,
     updateOffered: updateOffered ?? this.updateOffered,
+    updateTarget: identical(updateTarget, _keep)
+        ? this.updateTarget
+        : updateTarget as int?,
   );
 }
 
@@ -261,6 +273,7 @@ class SettingsStore {
     final checkedAt = map['updateCheckedAt'];
     final offeredBuild = map['updateOfferedBuild'];
     final offeredAt = map['updateOfferedAt'];
+    final targetBuild = map['updateTargetBuild'];
     final offeredMoment = offeredAt is String
         ? DateTime.tryParse(offeredAt)
         : null;
@@ -290,6 +303,7 @@ class SettingsStore {
       updateOffered: offeredBuild is int && offeredMoment != null
           ? (offeredBuild, offeredMoment)
           : null,
+      updateTarget: targetBuild is int ? targetBuild : null,
     );
     if (!hasId || !hasName) {
       try {
@@ -337,6 +351,7 @@ class SettingsStore {
         'updateOfferedBuild': number,
         'updateOfferedAt': at.toUtc().toIso8601String(),
       },
+      'updateTargetBuild': ?s.updateTarget,
     });
     final written = _saving.then((_) => _write(text));
     // A save that failed holds up none after it.

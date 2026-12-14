@@ -640,6 +640,30 @@ void main() {
       expect(json['updateOfferedAt'], '2026-12-10T09:15:05.000Z');
     });
 
+    test('the version an update was begun to is remembered at the next '
+        'start, and can be forgotten', () async {
+      final first = await store.load();
+      expect(first.updateTarget, isNull);
+      await store.save(first.copyWith(updateTarget: 12));
+      final loaded = await store.load();
+      expect(loaded.updateTarget, 12);
+      final json = jsonDecode(await store.file.readAsString()) as Map;
+      expect(json['updateTargetBuild'], 12);
+      await store.save(loaded.copyWith(updateTarget: null));
+      expect((await store.load()).updateTarget, isNull);
+      expect(
+        (jsonDecode(await store.file.readAsString()) as Map).containsKey(
+          'updateTargetBuild',
+        ),
+        isFalse,
+      );
+      // Anything else than a whole number is nothing.
+      await store.file.writeAsString(
+        jsonEncode({'id': 'a1', 'name': 'Mac', 'updateTargetBuild': 'twelve'}),
+      );
+      expect((await store.load()).updateTarget, isNull);
+    });
+
     test('a version without its moment, a moment without its version, or '
         'nonsense for either: the app asked about nothing', () async {
       await store.file.parent.create(recursive: true);

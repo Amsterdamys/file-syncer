@@ -6,9 +6,10 @@ leave something behind.
 
 ## Tide, the last step: built, seen only in tests (2026-12-14)
 
-Resend (`docs/decisions.md`, "Manual resend"), and the folders in the
+Resend (`docs/decisions.md`, "Manual resend"), the folders in the
 question and in the review ("The offer carries folders; a device says
-it keeps folders").
+it keeps folders"), the page of an update and the short guide ("Tide:
+the update offer and help").
 
 - **Nothing of it was seen on a device, an emulator or a simulator.**
   Only unit and widget tests, at 396x840, 420x540, 810x620 and
@@ -38,6 +39,22 @@ it keeps folders").
   as it was sent, not the "Trip (2)" it may become. A folder with no
   file left under the cap shows no row. The notification about the
   question still says only how many files.
+- **The update page, not seen:** on any device; a real update from a
+  version with this page (the first one that can show "You're up to
+  date" is the version after the next: the version that begins the
+  update must already write the number down); a Mac whose app was
+  replaced by hand; Windows, where the app restarts by itself, showing
+  the page in a window that was closed to the tray (it is not brought
+  forward for it, by intent).
+- **The update page, left out:** it is a page of its own, not a part of
+  Settings › App as the design draws it. **Check for updates** in the
+  settings still starts an update at once when there is one, without
+  the offer first. The stage the design calls "Get the Mac update" is
+  not a page: on a Mac the sentence stands under the news, and **Open
+  download page** opens the browser at once.
+- **The guide, not seen** on any device. Its second step says "a green
+  dot means a device is online", the design's words: check them against
+  Home on a real device. The film it leads to still shows 2.1.0.
 - **Copies after a crash.** Copies made for sending are deleted when
   their result goes or the app closes in order. If the app is killed
   while it holds some, they stay in the system's cache folder

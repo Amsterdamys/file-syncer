@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import 'compose_page.dart';
+import 'help_page.dart';
 import 'home_panels.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
@@ -20,7 +21,6 @@ import 'send_controller.dart';
 import 'symbols.dart';
 import 'updater.dart';
 import 'widgets.dart';
-import 'tutorial_page.dart';
 
 /// The phone's one screen: where to send, the two things to send, and how
 /// things stand.
@@ -185,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 MastheadButton(
                   symbol: Symbol.help,
                   label: s.tutorialTitle,
-                  onPressed: () => TutorialPage.open(context, widget.app),
+                  onPressed: () => HelpPage.open(context, widget.app),
                 ),
                 MastheadButton(
                   symbol: Symbol.settings,

@@ -2512,3 +2512,65 @@ there is still no version negotiation, and the protocol version stays
   - The announcement is not proof (anyone on the network can announce a
     device's id with any attribute). That is enough for a hint; nothing
     is decided by it but whether a line is shown.
+
+## Tide: the update offer and help (2026-12-14)
+
+The last pages of the design "Tide" (`designs/latest/`, sections
+`updates` and `help`).
+
+### The update offer
+
+- **A page in the frame, on a computer too.** "Update available", under
+  it "File Syncer 2.1.0 → 2.1.2", a cross at the right; a card "What's
+  new in 2.1.2" with the newest version's lines; under them one closed
+  row for each skipped version, "Also included in 2.1.1", which opens
+  that version's lines, the newest first; **Update now** (Windows,
+  Android) or **Open download page** (Mac) with the sentence about
+  replacing the app in Applications; **Later**. Before, the skipped
+  versions' lines stood open under their numbers, and a computer had a
+  box.
+- **The design shows the offer inside Settings › App.** It is built as a
+  page of its own over whatever is on the screen, with the bar's arrow
+  back, because the offer also comes by itself while the user is
+  elsewhere. The settings' rows stay as they were: **Check for
+  updates**, **Check automatically**, and the line with the result.
+- **The updater's rules are unchanged**: it asks again for the newest
+  version at **Update now**, forgets the last look before installing,
+  takes skipped versions by their names; **Check for updates** in the
+  settings still starts the update at once when there is one, without
+  showing the offer first (the design's preview shows the offer there).
+- **The stages after yes keep their words**, in the same frame:
+  "Updating File Syncer" with the bar and **Cancel**, the wait for a
+  transfer, "Ready to install" with what the system does next (the
+  existing sentence for Windows and for Android), and the failure with
+  **Close**.
+- **"You're up to date" is said only when it is so.** The design's
+  preview shows it after a pretended install. The app says it once, at
+  its first start as the version an update was begun to from inside it
+  (the number is written down just before the file is handed over, or
+  the Mac's download page is opened, and compared at the next start).
+  A start as the old version says nothing. It does not bring a hidden
+  window forward. On a Mac the user replaces the app by hand: if the
+  old app is started once more before that, the number is forgotten and
+  nothing is said later.
+- **The first button says "Update now"** where it said "Update"; "Not
+  now" became **Later**, "Download" **Open download page**.
+
+### Help
+
+- **The question mark opens a short guide first**, not the film: "How
+  to use File Syncer", four numbered steps, **Watch how it works**,
+  which opens the film, and **Set up another device**, which opens
+  **Add another device** (not on a device that has no key yet). The
+  first start's **Watch how it works** still opens the film directly.
+- **The steps are the design's, with the app's own names.** The design
+  says "Choose Files, Text, Media or Folders"; the third step names the
+  cards the device has, in their order: a computer "Files, Folder and
+  Text", an Android phone "Files, Folder, Media and Text", an iPhone or
+  iPad "Files, Media and Text"; "Media opens photos and videos" only
+  where there is such a card. A computer is "clicked", a phone
+  "tapped". The names of buttons inside the sentences are taken from
+  the buttons' own texts, in each language.
+- **The film is unchanged**: it never starts by itself, is silent at
+  first, has its chapters, and turns the phone back when it is left. It
+  still shows the interface of 2.1.0.

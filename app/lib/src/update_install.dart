@@ -123,6 +123,8 @@ Updater makeUpdater({
     saveChecked: app.setUpdateChecked,
     offered: () => app.settings.updateOffered,
     saveOffered: app.setUpdateOffered,
+    target: () => app.settings.updateTarget,
+    saveTarget: app.setUpdateTarget,
     busy: () => send.running || send.waiting != null || app.canCancelReceiving,
     bringForward: bringForward,
     clear: () => clearDownloads(downloads),

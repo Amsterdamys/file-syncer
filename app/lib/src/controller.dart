@@ -1543,6 +1543,11 @@ class AppController extends ChangeNotifier {
   Future<void> setUpdateOffered(int number, DateTime at) =>
       _save(_settings.copyWith(updateOffered: (number, at)));
 
+  /// Remembers the version, by its [number], that an update was begun to
+  /// from inside the app; `null` forgets it.
+  Future<void> setUpdateTarget(int? number) =>
+      _save(_settings.copyWith(updateTarget: number));
+
   /// Whether the app starts when the user logs in. `false` when it was
   /// to be turned on and the system refused: then it is off, in the
   /// settings too, so that the switch says what is so.

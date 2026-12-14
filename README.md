@@ -130,16 +130,20 @@ Tested on Android 13 (a Xiaomi phone) and Android 15 (an emulator).
 
 ### Updating
 
-From version 1.3.0 the apps look for a newer version themselves and ask
-**Update File Syncer?** when there is one. Up to version 1.4.0 they look
-once a day. From version 1.5.0 they look every two hours while the app
-runs (a phone: when it is opened), and the question also lists, in a few
-lines, what the newer version brings.
+From version 1.3.0 the apps look for a newer version themselves and
+show **Update available** when there is one (before the version after
+2.1.2 the page was a question, **Update File Syncer?**, with **Update**
+and **Not now**). Up to version 1.4.0 they look once a day. From version
+1.5.0 they look every two hours while the app runs (a phone: when it is
+opened). The page names the version you have and the new one
+(`File Syncer 2.1.0 → 2.1.2`) and lists what the new version brings
+under **What's new in 2.1.2**; for each version you skipped there is a
+row, **Also included in 2.1.1**, that opens that version's lines.
 
-- **Windows:** **Update** downloads the new version, installs it and
+- **Windows:** **Update now** downloads the new version, installs it and
   starts File Syncer again. There is nothing else to do. The window
   comes up for the question by itself, also when it was closed.
-- **Android:** **Update** downloads the new version and hands it to
+- **Android:** **Update now** downloads the new version and hands it to
   Android. The first time, Android says that File Syncer isn't allowed to
   install apps: tap **Settings** there, turn **Allow from this source**
   on, and tap **Update** when Android asks. Later Android asks only that
@@ -147,12 +151,16 @@ lines, what the newer version brings.
   while it replaces it: open File Syncer again afterwards. On many
   phones receiving in the background starts again by itself; on some
   (seen on a Xiaomi) only when the app is opened.
-- **Mac:** **Download** opens the download page. Replace the app in
-  Applications with the new one.
+- **Mac:** **Open download page** opens the download page in your
+  browser. Replace the app in Applications with the new one, then open
+  File Syncer again.
 - **iPhone and iPad:** build the new version from the code.
 
-**Not now** closes the question about that version until the next day;
-a version that comes out meanwhile is asked about when the app finds it.
+**Later**, the cross and the arrow close the page about that version
+until the next day; a version that comes out meanwhile is offered when
+the app finds it. The first time File Syncer starts as the new version
+after an update that was begun from inside it, it says **You're up to
+date** with the version, once.
 In the settings, **Check for updates** looks at once, whenever you
 like, and the switch **Check automatically** turns the app's
 own looking off. With no internet nothing happens, and the app tries
@@ -177,9 +185,12 @@ update, and more: each device is added again, once (below).
 ## Connecting your devices
 
 **A one-minute video inside the app shows these steps** (from version
-2.1): **Watch how it works** on the first start, or the **?** button of
-the main screen. It plays without the internet and starts with the sound
-off.
+2.1): **Watch how it works** on the first start, or in the short guide
+that the **?** button of the main screen opens. The guide ("How to use
+File Syncer") says the four steps in a few lines (connect your devices,
+choose who gets a copy, pick what to send, review and send) and has
+**Set up another device**, which opens **Add another device**. The video
+plays without the internet and starts with the sound off.
 
 Your devices share a key that only they know. Only devices with the same
 key see each other, and what they send each other is encrypted. The key

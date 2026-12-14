@@ -23,6 +23,10 @@ enum UpdateStage {
 
   /// It did not work.
   failed,
+
+  /// The app that runs is the version an update was begun to: it says so
+  /// once, at its first start.
+  updated,
 }
 
 /// What the pop-up of an update shows: the version that is offered, what
@@ -102,6 +106,8 @@ class Updater extends ChangeNotifier {
     required this.saveChecked,
     required this.offered,
     required this.saveOffered,
+    this.target = _none,
+    this.saveTarget,
     this.busy = _never,
     this.bringForward,
     this.clear,
@@ -144,6 +150,16 @@ class Updater extends ChangeNotifier {
   /// when; `null` when it never did. And the way to remember the next.
   final (int, DateTime)? Function() offered;
   final Future<void> Function(int number, DateTime at) saveOffered;
+
+  /// The version an update was begun to from inside the app, by its
+  /// number, and the way to remember it (`null` forgets it). It is
+  /// written just before the file is handed to the system, or the page
+  /// is opened; the next start reads it, forgets it, and says "up to
+  /// date" only when the app that runs is that version or a newer one.
+  final int? Function() target;
+  final Future<void> Function(int? number)? saveTarget;
+
+  static int? _none() => null;
 
   /// Whether files are being sent or received. The app does not come
   /// with its question then, and does not install: both end a transfer.
@@ -234,13 +250,35 @@ class Updater extends ChangeNotifier {
     _changed();
   }
 
-  /// Clears away what an earlier run left, checks, and on a computer
-  /// keeps checking.
+  /// Remembers that an update to the version with [number] is begun, or
+  /// with `null` that none is.
+  Future<void> _aim(int? number) async {
+    if (number == null && target() == null) return;
+    try {
+      await saveTarget?.call(number);
+    } catch (e) {
+      log('update: $e');
+    }
+  }
+
+  /// Clears away what an earlier run left, says once that the app was
+  /// updated when this is its first start as the version an update was
+  /// begun to, checks, and on a computer keeps checking.
   Future<void> start() async {
     try {
       await clear?.call();
     } catch (e) {
       log('update: $e');
+    }
+    final aimed = target();
+    if (aimed != null) {
+      await _aim(null);
+      // Only what is so: the app that runs is that version. An update
+      // that was not installed after all says nothing.
+      if (build >= aimed && !_closed && _view == null) {
+        _view = UpdateView(stage: UpdateStage.updated, version: version);
+        _changed();
+      }
     }
     final tick = this.tick;
     if (tick != null && !_closed) {
@@ -394,6 +432,7 @@ class Updater extends ChangeNotifier {
     if (install == null) {
       dismiss();
       await _forgetChecked();
+      await _aim(info.build);
       try {
         await openPage?.call();
       } catch (e) {
@@ -457,6 +496,7 @@ class Updater extends ChangeNotifier {
     }
     _show(UpdateStage.installing);
     await _forgetChecked();
+    await _aim(info.build);
     bool ok;
     try {
       ok = await install(got);
@@ -464,6 +504,7 @@ class Updater extends ChangeNotifier {
       log('update: $e');
       ok = false;
     }
+    if (!ok) await _aim(null);
     if (stopped()) return;
     if (!ok) _show(UpdateStage.failed);
   }
@@ -502,6 +543,8 @@ class Updater extends ChangeNotifier {
   /// done.
   void installEnded({required bool aborted}) {
     if (_view?.stage != UpdateStage.installing) return;
+    // The app was not replaced: its next start has nothing to say.
+    unawaited(_aim(null));
     if (aborted) {
       dismiss();
     } else {

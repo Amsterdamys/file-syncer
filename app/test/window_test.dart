@@ -32,6 +32,7 @@ import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/help_page.dart';
 import 'package:screensync/src/tutorial_page.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
@@ -1292,8 +1293,9 @@ void main() {
   group('the tutorial', () {
     const help = 'How to use File Syncer';
 
-    testWidgets('the ? in the bar, before Settings, opens it, and nothing '
-        'plays or turns', (tester) async {
+    testWidgets('the ? in the bar, before Settings, opens the short guide, '
+        'and nothing plays or turns; Watch how it works there opens the '
+        'film', (tester) async {
       final player = fakeFilm();
       await pump(tester);
       final mark = find.descendant(
@@ -1317,11 +1319,21 @@ void main() {
       expect(box.center.dy, settings.center.dy);
       await tester.tap(mark);
       await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsOneWidget);
+      expect(player.calls, isEmpty);
+      await tester.ensureVisible(find.byKey(const ValueKey('help-watch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-watch')));
+      await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsOneWidget);
       expect(player.calls, ['open']);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
+      expect(find.byType(HelpPage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
       expect(find.text('Files'), findsOneWidget);
     });
 

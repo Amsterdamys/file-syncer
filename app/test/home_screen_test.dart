@@ -10,6 +10,7 @@ import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/help_page.dart';
 import 'package:screensync/src/home_screen.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
@@ -1337,9 +1338,8 @@ void main() {
       language: language,
     );
 
-    testWidgets('the ? beside the gear opens it, and nothing plays', (
-      tester,
-    ) async {
+    testWidgets('the ? beside the gear opens the short guide, and nothing '
+        'plays; Watch how it works there opens the film', (tester) async {
       final player = fakeFilm();
       await pump(tester);
       final button = find.byTooltip(help);
@@ -1360,11 +1360,23 @@ void main() {
       expect(gear.left - mark.right, 8);
       await tester.tap(button);
       await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsOneWidget);
+      expect(find.byType(TutorialPage), findsNothing);
+      expect(player.calls, isEmpty);
+      await tester.ensureVisible(find.byKey(const ValueKey('help-watch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-watch')));
+      await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsOneWidget);
       expect(player.calls, ['open']);
+      // Back from the film is the guide, back from the guide is home.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
+      expect(find.byType(HelpPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
       expect(find.text('Files'), findsOneWidget);
     });
 
@@ -1373,6 +1385,10 @@ void main() {
       final player = fakeFilm();
       await pump(tester);
       await tester.tap(find.byTooltip(help));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('help-watch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('help-watch')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('tutorial-start')));
       await tester.pump();

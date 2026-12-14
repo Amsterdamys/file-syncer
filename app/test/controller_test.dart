@@ -839,8 +839,11 @@ void main() {
       final where = arrival.folder!;
       expect(where, startsWith('${folder.path}/Trip'));
       expect(Directory(where).existsSync(), isTrue);
-      expect(File('$where/b.bin').existsSync() ||
-          File('$where/Day 2/b.bin').existsSync(), isTrue);
+      expect(
+        File('$where/b.bin').existsSync() ||
+            File('$where/Day 2/b.bin').existsSync(),
+        isTrue,
+      );
       await c.showSaved();
       expect(shell.shown.last.$1, folder.path);
       expect(shell.shown.last.$2, [where.substring(folder.path.length + 1)]);
@@ -3241,6 +3244,19 @@ void main() {
         isTrue,
       );
     });
+
+    test(
+      'the version an update was begun to is saved, and forgotten',
+      () async {
+        final (c, _) = await started();
+        await c.setUpdateTarget(12);
+        expect(c.settings.updateTarget, 12);
+        expect((await store.load()).updateTarget, 12);
+        await c.setUpdateTarget(null);
+        expect(c.settings.updateTarget, isNull);
+        expect((await store.load()).updateTarget, isNull);
+      },
+    );
 
     test('the version it asked about, and when, are saved', () async {
       final (c, _) = await started();

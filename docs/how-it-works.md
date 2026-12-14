@@ -47,7 +47,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `update_source.dart` (`UpdateSource`) | The one part of the app that talks to the internet: `latest` (the newest version, believed only with a fitting signature) and `download` (a file that is kept only with the signed size and SHA-256). Whatever goes wrong comes out as `null`. |
 | `updater.dart` (`Updater`) | The rules of updating: the check the app makes by itself, at most once a day (`check`), the settings' button (`checkNow`), **Yes** (`accept`), **No** and Cancel (`dismiss`), what the pop-up shows (`shown`) and what the settings say (`note`). Everything from outside is handed in. |
 | `update_install.dart` | What an update needs from each system: starting the Windows installer (`installOnWindows`), handing the file to Android (`installOnAndroid`), opening the download page on a Mac (`openOnMac`); and `makeUpdater`, the updater as the app puts it together. |
-| `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the words of a check's result (`updateNoteText`); the row itself is in `settings_page.dart`. |
+| `update_parts.dart` | The page of an update (`UpdatePopup`: the offer with what is new and a row for each skipped version, the stages after yes, and "You're up to date" after an update) and the words of a check's result (`updateNoteText`); the row itself is in `settings_page.dart`. |
+| `help_page.dart` (`HelpPage`) | The short guide the question mark opens: four numbered steps, **Watch how it works** (opens `TutorialPage`) and **Set up another device** (opens **Add another device**, only on a device that has its key). The third step names the cards this device has (`Shell.sendsFolders`, `sendsMedia`). The first start's link still opens the film itself. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
@@ -1188,16 +1189,33 @@ hours (`Updater.again`) says nothing and leaves the window where it is;
 one that finds a higher number asks at once. The settings' button takes
 the version whatever was asked, and writes it down too.
 
-**The pop-up** (`UpdatePopup`, drawn from `Updater.shown`, put on the
-screen by `PopupHost`). On Windows the window is shown first
-(`bringForward`), as for a question about incoming files. Under the
-sentence with the two versions the question lists what is new
+**The page** (`UpdatePopup`, drawn from `Updater.shown`, put on the
+screen by `PopupHost` as a page in the frame of "Tide", on a phone and
+in a computer's window; until 2026-12-14 a computer had a box). On
+Windows the window is shown first (`bringForward`), as for a question
+about incoming files. Under "Update available" and the two versions
+("File Syncer 2.1.0 → 2.1.2") a card lists what is new
 (`UpdateView.news`, the lines of the reader's language picked by
-`newsFor`: that language, else English, else no list). The app reads
-the lines forgivingly (`readNews` in `update_info.dart`): whatever is
-wrong with them, the update is still offered. **Not now**
-closes it; that version is asked about again the next day, a newer one
-when it is found. **Update**:
+`newsFor`: that language, else English, else no list) under "What's new
+in 2.1.2", and has one closed row for each skipped version that says
+something (`UpdateView.earlier`, the newest first): "Also included in
+2.1.1" opens that version's lines. The app reads the lines forgivingly
+(`readNews` in `update_info.dart`): whatever is wrong with them, the
+update is still offered. **Later**, the cross, the bar's arrow, Escape
+and Android's Back close it (`dismiss`); that version is asked about
+again the next day, a newer one when it is found.
+
+**After an update** the app says "You're up to date" once
+(`UpdateStage.updated`). Just before the file is handed to the system,
+or the download page is opened on a Mac, the updater writes the
+version's number down (`saveTarget`; `updateTargetBuild` in the
+settings file). `start` reads it, forgets it, and shows the page only
+when the app that runs has that number or a higher one. An update that
+failed, or that the user refused in the system's own question, takes
+the number away again; a start as the old version says nothing.
+
+**Update now** (on a Mac **Open download page**, which only opens the
+page):
 
 1. The file is fetched from `releases/download/v<version>/<name>`, the
    release the signed file names, into a folder of its own, and kept

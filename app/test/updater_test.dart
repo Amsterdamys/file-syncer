@@ -39,6 +39,11 @@ void main() {
   late (int, DateTime)? offered;
   late bool rememberThrows;
 
+  /// The version an update of this app was begun to, by its number, as
+  /// the settings keep it; and each thing that was saved for it.
+  late int? target;
+  late List<int?> targets;
+
   /// What the place of the versions answers; `null` is no answer.
   late UpdateInfo? published;
   late bool askThrows;
@@ -100,6 +105,8 @@ void main() {
   Updater updater({
     String system = 'windows',
     bool canInstall = true,
+    String version = '1.2.0',
+    int build = 3,
     Duration? tick,
     Duration pause = const Duration(milliseconds: 10),
   }) => made = Updater(
@@ -119,11 +126,16 @@ void main() {
       if (rememberThrows) throw const FileSystemException('disk full');
       offered = (number, at);
     },
+    target: () => target,
+    saveTarget: (build) async {
+      targets.add(build);
+      target = build;
+    },
     busy: () => busy,
     bringForward: () async => forwards++,
     clear: () async => cleared++,
-    version: '1.2.0',
-    build: 3,
+    version: version,
+    build: build,
     tick: tick,
     pause: pause,
     progressEvery: Duration.zero,
@@ -139,6 +151,8 @@ void main() {
     saved = [];
     offered = null;
     rememberThrows = false;
+    target = null;
+    targets = [];
     published = _version('1.3.0', 4);
     askThrows = false;
     asks = 0;
@@ -894,6 +908,114 @@ void main() {
       expect(asks, 1);
       expect(u.shown?.stage, UpdateStage.offered);
       expect(downloads, 0);
+    });
+  });
+
+  group('after an update', () {
+    test('the version it goes to is remembered before the file is handed '
+        'to the system', () async {
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(u.shown!.stage, UpdateStage.installing);
+      expect(target, 4);
+      expect(installed, hasLength(1));
+    });
+
+    test('on a Mac too, before the page opens', () async {
+      published = _version('1.3.0', 4, system: 'macos');
+      final u = updater(system: 'macos', canInstall: false);
+      await u.check();
+      await u.accept();
+      expect(pages, 1);
+      expect(target, 4);
+    });
+
+    test('the first start as that version says so, once', () async {
+      target = 4;
+      published = _version('1.3.0', 4);
+      final u = updater(version: '1.3.0', build: 4);
+      await u.start();
+      expect(u.shown!.stage, UpdateStage.updated);
+      expect(u.shown!.version, '1.3.0');
+      expect(target, isNull);
+      // It does not bring a hidden window forward for it.
+      expect(forwards, 0);
+      u.dismiss();
+      expect(u.shown, isNull);
+      // The next start says nothing.
+      made!.dispose();
+      final next = updater(version: '1.3.0', build: 4);
+      await next.start();
+      expect(next.shown, isNull);
+    });
+
+    test('a start as a newer version than that says so too', () async {
+      target = 4;
+      published = _version('1.4.0', 5);
+      final u = updater(version: '1.4.0', build: 5);
+      await u.start();
+      expect(u.shown!.stage, UpdateStage.updated);
+      expect(u.shown!.version, '1.4.0');
+    });
+
+    test('a start as the old version says nothing, and forgets it: the '
+        'update was not installed', () async {
+      target = 4;
+      published = _version('1.2.0', 3);
+      final u = updater();
+      await u.start();
+      expect(u.shown, isNull);
+      expect(target, isNull);
+    });
+
+    test('a start with no update begun says nothing', () async {
+      published = _version('1.2.0', 3);
+      final u = updater();
+      await u.start();
+      expect(u.shown, isNull);
+      expect(targets, isEmpty);
+    });
+
+    test('an update that did not work is forgotten', () async {
+      installs = false;
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(u.shown!.stage, UpdateStage.failed);
+      expect(target, isNull);
+    });
+
+    test('an update the user refused in the system is forgotten', () async {
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(target, 4);
+      u.installEnded(aborted: true);
+      await pumpEventQueue();
+      expect(target, isNull);
+    });
+
+    test('an update that is stopped before the file is handed over was '
+        'never remembered', () async {
+      holdDownload = Completer<void>();
+      final u = updater();
+      await u.check();
+      final going = u.accept();
+      await pumpEventQueue();
+      u.dismiss();
+      holdDownload!.complete();
+      await going;
+      expect(targets, isEmpty);
+    });
+
+    test('while it says so, the app does not come with a question', () async {
+      target = 4;
+      published = _version('1.4.0', 5);
+      final u = updater(version: '1.3.0', build: 4);
+      await u.start();
+      expect(u.shown!.stage, UpdateStage.updated);
+      expect(asks, 0);
     });
   });
 

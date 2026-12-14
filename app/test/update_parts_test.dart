@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_screen.dart';
@@ -8,7 +9,6 @@ import 'package:screensync/src/phone_settings.dart';
 import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/settings.dart';
-import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/update_info.dart';
@@ -53,6 +53,7 @@ void main() {
     bool phone = true,
     Size? screen,
     Brightness brightness = Brightness.light,
+    bool wordFont = false,
   }) async {
     size(
       tester,
@@ -62,7 +63,9 @@ void main() {
       Device(
         phone: phone,
         child: MaterialApp(
-          theme: appTheme(brightness),
+          theme: wordFont
+              ? fit.inWordFont(appTheme(brightness))
+              : appTheme(brightness),
           home: PopupHost(
             app: app,
             send: send,
@@ -108,456 +111,429 @@ void main() {
   Finder inPopup(Finder what) =>
       find.descendant(of: find.byType(UpdatePopup), matching: what);
 
-  for (final phone in [true, false]) {
-    final where = phone ? 'a phone' : 'a computer';
-    // The page of a phone has the design's buttons, a computer's box its own.
-    final Type button = phone ? TxButton : AppButton;
+  const yes = ValueKey('update-yes');
+  const later = ValueKey('update-later');
+  const cross = ValueKey('update-close');
 
-    group('on $where, the pop-up of an update', () {
-      testWidgets('asks: which version there is, which one this is, and '
-          'yes or no', (tester) async {
-        await pump(tester, phone: phone);
+  /// The lines of news that stand on the page now, from the top.
+  List<String> lines(WidgetTester tester, List<String> known) {
+    final shown = [
+      for (final line in known)
+        if (find.text(line).evaluate().isNotEmpty)
+          (tester.getTopLeft(find.text(line)).dy, line),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, line) in shown) line];
+  }
+
+  /// The versions between this app's and the offered one, newest first.
+  List<VersionNews> skippedVersions(int count) => [
+    for (var i = count; i >= 1; i--)
+      VersionNews('1.2.$i', {
+        'en': ['Line A of 1.2.$i', 'Line B of 1.2.$i'],
+        'ru': ['Строка А версии 1.2.$i'],
+      }),
+  ];
+
+  for (final (where, phone, screen) in [
+    ('a phone', true, const Size(396, 840)),
+    ('a small window', false, const Size(420, 540)),
+    ('a standard window', false, const Size(810, 620)),
+    ('a wide window', false, const Size(1190, 735)),
+  ]) {
+    group('on $where, the offer of an update', () {
+      testWidgets('is a page in the frame: "Update available", the version '
+          'that runs and the one offered, Update now, Later and the cross', (
+        tester,
+      ) async {
+        await pump(tester, phone: phone, screen: screen);
         expect(find.byType(UpdatePopup), findsNothing);
-
         updater.show(view(UpdateStage.offered));
         await tester.pumpAndSettle();
         expect(find.byType(UpdatePopup), findsOneWidget);
-        expect(find.text('Update File Syncer?'), findsOneWidget);
-        expect(
-          find.text('Version 1.3.0 is available. You have 1.2.0.'),
-          findsOneWidget,
-        );
-        expect(find.widgetWithText(button, 'Update'), findsOneWidget);
-        expect(find.widgetWithText(button, 'Not now'), findsOneWidget);
-        expect(find.text(en.updateOpensPage), findsNothing);
+        // A page over home, not a box in front of it.
+        expect(find.text('home').hitTestable(), findsNothing);
+        expect(inPopup(find.byType(Masthead)), findsOneWidget);
+        expect(find.text('Update available'), findsOneWidget);
+        expect(find.text('File Syncer 1.2.0 → 1.3.0'), findsOneWidget);
+        expect(find.widgetWithText(TxButton, 'Update now'), findsOneWidget);
+        expect(find.widgetWithText(TxButton, 'Later'), findsOneWidget);
+        expect(find.byTooltip('Dismiss update'), findsOneWidget);
+        expect(find.byKey(const ValueKey('update-replace')), findsNothing);
         expect(inPopup(find.byType(TransferBar)), findsNothing);
-        // The version says nothing of what is new: no heading for it.
-        expect(find.text('What is new'), findsNothing);
+        // The version says nothing of what is new: no card for it.
+        expect(find.byKey(const ValueKey('update-news')), findsNothing);
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('with versions the user skipped, lists every '
-          'version\'s lines under its number, the newest first', (
+      testWidgets('with no version skipped: a card "What\'s new in 1.3.0" '
+          'with its lines, and no row to open', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        expect(find.text('What’s new in 1.3.0'), findsOneWidget);
+        expect(lines(tester, news['en']!), news['en']);
+        expect(find.textContaining('Also included'), findsNothing);
+      });
+
+      testWidgets('with one version skipped: its row "Also included in '
+          '1.2.1" is closed; a tap opens its lines, another closes them', (
         tester,
       ) async {
-        await pump(tester, phone: phone);
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(
+          view(UpdateStage.offered, news: news, earlier: skippedVersions(1)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('What’s new in 1.3.0'), findsOneWidget);
+        expect(lines(tester, news['en']!), news['en']);
+        final row = find.byKey(const ValueKey('update-more-1.2.1'));
+        expect(row, findsOneWidget);
+        expect(find.text('Also included in 1.2.1'), findsOneWidget);
+        expect(find.text('Line A of 1.2.1'), findsNothing);
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(find.text('Line A of 1.2.1'), findsOneWidget);
+        expect(find.text('Line B of 1.2.1'), findsOneWidget);
+        // The newest version's lines stay above.
+        expect(
+          tester.getTopLeft(find.text(news['en']!.last)).dy,
+          lessThan(tester.getTopLeft(find.text('Line A of 1.2.1')).dy),
+        );
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(find.text('Line A of 1.2.1'), findsNothing);
+        expect(updater.calls, isEmpty);
+      });
+
+      testWidgets('with three versions skipped: three rows, the newest '
+          'first, each opening its own lines', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(
+          view(UpdateStage.offered, news: news, earlier: skippedVersions(3)),
+        );
+        await tester.pumpAndSettle();
+        final tops = [
+          for (final number in ['1.2.3', '1.2.2', '1.2.1'])
+            tester.getTopLeft(find.text('Also included in $number')).dy,
+        ];
+        expect(tops, [...tops]..sort());
+        expect(find.textContaining('Line A of'), findsNothing);
+        final second = find.byKey(const ValueKey('update-more-1.2.2'));
+        await tester.ensureVisible(second);
+        await tester.tap(second);
+        await tester.pumpAndSettle();
+        expect(find.text('Line A of 1.2.2'), findsOneWidget);
+        expect(find.text('Line A of 1.2.3'), findsNothing);
+        expect(find.text('Line A of 1.2.1'), findsNothing);
+        final third = find.byKey(const ValueKey('update-more-1.2.1'));
+        await tester.ensureVisible(third);
+        await tester.tap(third);
+        await tester.pumpAndSettle();
+        // Both are open now, each under its own row.
+        expect(find.text('Line A of 1.2.2'), findsOneWidget);
+        expect(find.text('Line A of 1.2.1'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Line A of 1.2.2')).dy,
+          lessThan(tester.getTopLeft(find.text('Also included in 1.2.1')).dy),
+        );
+        // Yes is still in reach, under all of it.
+        await fit.reachable(tester, find.byKey(yes), screen, 'Update now');
+      });
+
+      testWidgets('a skipped version that says nothing has no row; with '
+          'nothing new in the newest, the skipped rows stand alone', (
+        tester,
+      ) async {
+        await pump(tester, phone: phone, screen: screen);
         updater.show(
           view(
             UpdateStage.offered,
-            news: news,
-            earlier: [
-              const VersionNews('1.2.5', {
-                'en': ['Send a folder'],
-              }),
-              // Nothing in the reader's language or English: left out.
-              const VersionNews('1.2.4', {
-                'ru': ['Только по-русски'],
-              }),
-              VersionNews('1.2.3', most()),
-              VersionNews('1.2.2', most()),
-              VersionNews('1.2.1', most()),
-            ],
+            earlier: [...skippedVersions(1), const VersionNews('1.2.0.1', {})],
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('What is new'), findsOneWidget);
-        // A computer's box names the version at its top as well.
-        expect(inPopup(find.text('Version 1.3.0')), findsWidgets);
-        expect(inPopup(find.text('Version 1.2.5')), findsOneWidget);
-        expect(inPopup(find.text('Version 1.2.4')), findsNothing);
-        expect(find.text('Faster search'), findsOneWidget);
-        expect(find.text('Send a folder'), findsOneWidget);
-        expect(
-          tester.getTopLeft(find.text('Version 1.3.0').last).dy,
-          lessThan(tester.getTopLeft(find.text('Version 1.2.5')).dy),
-        );
-        // Much text: it scrolls, nothing is pushed out of its box.
-        expect(tester.takeException(), isNull);
-        await tester.scrollUntilVisible(
-          find.text('Version 1.2.1'),
-          120,
-          scrollable: inPopup(find.byType(Scrollable)).last,
-        );
-        expect(tester.takeException(), isNull);
+        expect(find.textContaining('What’s new'), findsNothing);
+        expect(find.text('Also included in 1.2.1'), findsOneWidget);
+        expect(find.textContaining('1.2.0.1'), findsNothing);
       });
 
-      testWidgets('lists what is new in the version, under the two '
-          'versions', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered, news: news));
-        await tester.pumpAndSettle();
-        expect(inPopup(find.text('What is new')), findsOneWidget);
-        expect(
-          inPopup(find.text('Copy a text from its notification')),
-          findsOneWidget,
-        );
-        expect(inPopup(find.text('Faster search')), findsOneWidget);
-        expect(find.text('Быстрый поиск'), findsNothing);
-        // In the order they were written, after the sentence.
-        final sentence = tester.getTopLeft(
-          find.text('Version 1.3.0 is available. You have 1.2.0.'),
-        );
-        final heading = tester.getTopLeft(find.text('What is new'));
-        final first = tester.getTopLeft(
-          find.text('Copy a text from its notification'),
-        );
-        final second = tester.getTopLeft(find.text('Faster search'));
-        expect(heading.dy, greaterThan(sentence.dy));
-        expect(first.dy, greaterThan(heading.dy));
-        expect(second.dy, greaterThan(first.dy));
-        // The question is still asked.
-        expect(find.widgetWithText(button, 'Update'), findsOneWidget);
-        expect(find.widgetWithText(button, 'Not now'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('lists it in the language of the app', (tester) async {
-        app.current = app.current.copyWith(language: 'ru');
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered, news: news));
-        await tester.pumpAndSettle();
-        expect(inPopup(find.text('Что нового')), findsOneWidget);
-        expect(
-          inPopup(find.text('Копирование текста из уведомления')),
-          findsOneWidget,
-        );
-        expect(inPopup(find.text('Быстрый поиск')), findsOneWidget);
-        expect(find.text('Faster search'), findsNothing);
-      });
-
-      testWidgets('in a language the version has no lines in, lists it in '
-          'English under the app\'s own heading', (tester) async {
-        app.current = app.current.copyWith(language: 'sr');
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered, news: news));
-        await tester.pumpAndSettle();
-        expect(inPopup(find.text('Šta je novo')), findsOneWidget);
-        expect(inPopup(find.text('Faster search')), findsOneWidget);
-        expect(find.text('Быстрый поиск'), findsNothing);
-      });
-
-      testWidgets('the list is for the question alone: gone once the '
-          'update is under way', (tester) async {
-        await pump(tester, phone: phone);
-        for (final stage in UpdateStage.values) {
-          if (stage == UpdateStage.offered) continue;
-          updater.show(view(stage, received: 5000000, news: news));
-          await tester.pumpAndSettle();
-          expect(find.text('What is new'), findsNothing, reason: '$stage');
-          expect(find.text('Faster search'), findsNothing, reason: '$stage');
-        }
-      });
-
-      testWidgets('with as much as a version may say, in every language, '
-          'nothing runs over and the answer can still be given', (
+      testWidgets('Update now is yes; Later and the cross are no', (
         tester,
       ) async {
-        for (final lang in Lang.values) {
-          app.current = app.current.copyWith(language: lang.code);
-          await pump(
-            tester,
-            phone: phone,
-            screen: phone ? const Size(320, 568) : const Size(460, 720),
-          );
-          final lines = most();
-          updater.show(view(UpdateStage.offered, news: lines));
-          await tester.pumpAndSettle();
-          await tester.pump(kPopupSettle);
-          expect(tester.takeException(), isNull, reason: lang.code);
-          for (final line in lines[lang.code]!) {
-            expect(inPopup(find.text(line)), findsOneWidget, reason: line);
-          }
-          final no = find.widgetWithText(button, app.strings.notNow);
-          await tester.ensureVisible(no);
-          await tester.pumpAndSettle();
-          await tester.tap(no);
-          await tester.pump();
-          expect(updater.calls, ['dismiss'], reason: lang.code);
-          expect(tester.takeException(), isNull, reason: lang.code);
-          updater.calls.clear();
-          updater.show(null);
-          await tester.pumpAndSettle();
-        }
-      });
-
-      testWidgets('the update offer is a page on a phone and a box on a '
-          'computer', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered));
-        await tester.pumpAndSettle();
-        expect(
-          inPopup(find.byType(Panel)),
-          phone ? findsNothing : findsOneWidget,
-        );
-        expect(find.byType(AuxPage), phone ? findsOneWidget : findsNothing);
-        if (phone) {
-          // As the design's `android-update.png`: the way back and the
-          // app's name, the title, the two buttons one under the other.
-          expect(find.text('File Syncer'), findsOneWidget);
-          expect(find.byTooltip('Back'), findsOneWidget);
-          final yes = tester.getRect(find.widgetWithText(TxButton, 'Update'));
-          final no = tester.getRect(find.widgetWithText(TxButton, 'Not now'));
-          expect(no.top, greaterThan(yes.bottom));
-          expect(yes.left, no.left);
-          expect(
-            tester
-                .widget<TxButton>(find.widgetWithText(TxButton, 'Not now'))
-                .kind,
-            AppButtonKind.quiet,
-          );
-        }
-      });
-
-      // The page's arrow is only on a phone.
-      if (phone) {
-        testWidgets('the arrow of the page is Not now', (tester) async {
-          await pump(tester, phone: phone);
-          updater.show(view(UpdateStage.offered));
-          await tester.pumpAndSettle();
-          await tester.pump(kPopupSettle);
-          await tester.tap(find.byTooltip('Back'));
-          await tester.pump();
-          expect(updater.calls, ['dismiss']);
-        });
-
-        testWidgets('a tap on the arrow just after the offer opened does '
-            'nothing, as one on Not now does', (tester) async {
-          await pump(tester, phone: phone);
-          updater.show(view(UpdateStage.offered));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byTooltip('Back'));
-          await tester.pump();
-          expect(updater.calls, isEmpty);
-          await tester.pump(kPopupSettle);
-          await tester.tap(find.byTooltip('Back'));
-          await tester.pump();
-          expect(updater.calls, ['dismiss']);
-        });
-
-        testWidgets('the sentence is the design\'s `.aux>p`, and the gaps are '
-            'the design\'s', (tester) async {
-          await pump(tester, phone: phone);
-          updater.show(view(UpdateStage.offered, news: news));
-          await tester.pumpAndSettle();
-          final sentence = find.text(
-            'Version 1.3.0 is available. You have 1.2.0.',
-          );
-          final style = tester.widget<Text>(sentence).style!;
-          expect(style.fontSize, 14);
-          expect(style.height, 1.5);
-          expect(style.color, Palette.mobileLight.muted);
-          final title = tester.getRect(find.text('Update File Syncer?'));
-          expect(tester.getRect(sentence).top - title.bottom, 24);
-          final heading = tester.getRect(find.text('What is new'));
-          expect(heading.top - tester.getRect(sentence).bottom, 14);
-          final box = tester.getRect(
-            find.descendant(
-              of: find.byType(AuxPage),
-              matching: find.byType(SettingsGroup),
-            ),
-          );
-          final update = tester.getRect(
-            find.widgetWithText(TxButton, 'Update'),
-          );
-          expect(update.top - box.bottom, 21);
-        });
-      }
-
-      for (final lang in Lang.values) {
-        testWidgets('at ${phone ? '320 × 568' : '420 × 540'} in "${lang.code}" '
-            'with the text twice as large: every stage fits and its buttons '
-            'can be hit', (tester) async {
-          app.current = app.current.copyWith(language: lang.code);
-          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          await pump(
-            tester,
-            phone: phone,
-            screen: phone ? const Size(320, 568) : const Size(420, 540),
-          );
-          for (final stage in UpdateStage.values) {
-            updater.show(view(stage, received: 5000000, news: most()));
-            await tester.pumpAndSettle();
-            await tester.pump(kPopupSettle);
-            expect(tester.takeException(), isNull, reason: '$lang $stage');
-            fit.wordsWhole(tester, '$lang $stage');
-            final buttons = find.descendant(
-              of: find.byType(UpdatePopup),
-              matching: find.byType(button),
-            );
-            expect(buttons, findsWidgets, reason: '$stage');
-            for (final e in buttons.evaluate()) {
-              final one = find.byWidget(e.widget);
-              await tester.ensureVisible(one);
-              await tester.pump();
-              expect(one.hitTestable(), findsOneWidget, reason: '$lang $stage');
-            }
-          }
-        });
-      }
-
-      testWidgets('Update is yes, Not now is no', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered));
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(view(UpdateStage.offered, news: news));
         await tester.pumpAndSettle();
         await tester.pump(kPopupSettle);
-        await tester.tap(find.text('Update'));
-        await tester.pump();
-        await tester.tap(find.text('Not now'));
-        await tester.pump();
+        await tester.tap(find.byKey(yes));
+        expect(updater.calls, ['accept']);
+        await tester.ensureVisible(find.byKey(later));
+        await tester.tap(find.byKey(later));
         expect(updater.calls, ['accept', 'dismiss']);
+        await tester.ensureVisible(find.byKey(cross));
+        await tester.tap(find.byKey(cross));
+        expect(updater.calls, ['accept', 'dismiss', 'dismiss']);
+        // The arrow of the bar too.
+        await tester.tap(inPopup(find.byType(BarButton)));
+        expect(updater.calls, ['accept', 'dismiss', 'dismiss', 'dismiss']);
       });
 
       testWidgets('it opens by itself: a tap that was on its way to what '
-          'stood there does nothing', (tester) async {
-        await pump(tester, phone: phone);
+          'stood there a moment ago does nothing', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
         updater.show(view(UpdateStage.offered));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Update'));
-        await tester.tap(find.text('Not now'));
-        await tester.pump();
+        for (final key in [yes, later, cross]) {
+          await tester.tap(find.byKey(key));
+        }
+        await tester.tap(inPopup(find.byType(BarButton)));
         expect(updater.calls, isEmpty);
-      });
-
-      testWidgets('a tap beside it does not close it', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered));
-        await tester.pumpAndSettle();
         await tester.pump(kPopupSettle);
-        await tester.tapAt(const Offset(5, 5));
-        await tester.pumpAndSettle();
-        expect(find.byType(UpdatePopup), findsOneWidget);
-        expect(updater.calls, isEmpty);
+        await tester.tap(find.byKey(later));
+        expect(updater.calls, ['dismiss']);
       });
 
-      testWidgets('where the app can\'t install by itself, yes is Download '
-          'and the pop-up says that the page opens', (tester) async {
+      testWidgets('lists what is new in the language of the app, and in '
+          'English where the version has none in it', (tester) async {
+        app.current = app.current.copyWith(language: 'ru');
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(
+          view(UpdateStage.offered, news: news, earlier: skippedVersions(1)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Доступно обновление'), findsOneWidget);
+        expect(find.text('Что нового в 1.3.0'), findsOneWidget);
+        expect(lines(tester, news['ru']!), news['ru']);
+        expect(find.text(news['en']!.first), findsNothing);
+        updater.show(null);
+        await tester.pumpAndSettle();
+        app.current = app.current.copyWith(language: 'sr');
+        app.notifyListeners();
+        updater.show(view(UpdateStage.offered, news: news));
+        await tester.pumpAndSettle();
+        expect(find.text('Šta je novo u 1.3.0'), findsOneWidget);
+        expect(lines(tester, news['en']!), news['en']);
+      });
+
+      testWidgets('where the app can\'t install by itself, yes is Open '
+          'download page, and it says what to do there', (tester) async {
         updater.dispose();
         updater = FakeUpdater(canInstall: false);
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered));
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(view(UpdateStage.offered, news: news));
         await tester.pumpAndSettle();
+        expect(
+          find.widgetWithText(TxButton, 'Open download page'),
+          findsOneWidget,
+        );
+        expect(find.text('Update now'), findsNothing);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('update-replace')))
+              .data,
+          'The download page opens in your browser. Replace the app in '
+          'Applications, then open File Syncer again.',
+        );
+        // Under what is new, over the button.
+        expect(
+          tester.getTopLeft(find.byKey(const ValueKey('update-replace'))).dy,
+          greaterThan(tester.getTopLeft(find.text(news['en']!.last)).dy),
+        );
         await tester.pump(kPopupSettle);
-        expect(find.widgetWithText(button, 'Update'), findsNothing);
-        expect(find.text(en.updateOpensPage), findsOneWidget);
-        await tester.tap(find.widgetWithText(button, 'Download'));
-        await tester.pump();
+        await tester.ensureVisible(find.byKey(yes));
+        await tester.tap(find.byKey(yes));
         expect(updater.calls, ['accept']);
       });
 
-      testWidgets('there too it lists what is new, above the word that '
-          'the page opens', (tester) async {
-        updater.dispose();
-        updater = FakeUpdater(canInstall: false);
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.offered, news: news));
-        await tester.pumpAndSettle();
-        final last = tester.getTopLeft(find.text('Faster search'));
-        final note = tester.getTopLeft(find.text(en.updateOpensPage));
-        expect(note.dy, greaterThan(last.dy));
-        expect(tester.takeException(), isNull);
-      });
-
       testWidgets('while the file comes, shows how far it is, and Cancel '
-          'stops it', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.downloading, received: 4502712));
+          'stops it; the list of news is gone', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(
+          view(UpdateStage.downloading, received: 5628389, news: news),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Updating File Syncer'), findsOneWidget);
-        expect(find.text('Update File Syncer?'), findsNothing);
-        expect(
-          tester
-              .widget<TransferBar>(inPopup(find.byType(TransferBar)))
-              .fraction,
-          closeTo(0.4, 0.001),
+        expect(find.text('File Syncer 1.2.0 → 1.3.0'), findsOneWidget);
+        expect(find.textContaining('What’s new'), findsNothing);
+        final bar = tester.widget<TransferBar>(
+          inPopup(find.byType(TransferBar)),
         );
-        expect(find.text('40% · 4.5 MB of 11.3 MB'), findsOneWidget);
-        expect(find.widgetWithText(button, 'Update'), findsNothing);
+        expect(bar.fraction, closeTo(0.5, 0.001));
+        expect(find.text('50% · 5.6 MB of 11.3 MB'), findsOneWidget);
+        expect(find.byKey(yes), findsNothing);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(button, 'Cancel'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('update-cancel')));
         expect(updater.calls, ['dismiss']);
       });
 
       testWidgets('while it waits for a transfer, says so, and can be '
           'cancelled', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.waiting, received: 11256778));
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(view(UpdateStage.waiting));
         await tester.pumpAndSettle();
-        expect(
-          find.text('Waiting for the transfer to finish…'),
-          findsOneWidget,
-        );
+        expect(find.text(en.updateWaiting), findsOneWidget);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(button, 'Cancel'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('update-cancel')));
         expect(updater.calls, ['dismiss']);
       });
 
-      testWidgets('once the file is handed over, says what comes next, '
-          'and has only Close', (tester) async {
-        await pump(tester, phone: phone);
-        updater.show(view(UpdateStage.installing, received: 11256778));
+      testWidgets('once the file is handed over: "Ready to install", what '
+          'comes next, and Close', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(view(UpdateStage.installing));
         await tester.pumpAndSettle();
-        expect(find.text(app.strings.updateInstalling), findsOneWidget);
-        expect(find.widgetWithText(button, 'Cancel'), findsNothing);
-        expect(inPopup(find.byType(button)), findsOneWidget);
-        await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(button, 'Close'));
-        await tester.pump();
-        expect(updater.calls, ['dismiss']);
+        expect(find.text('Ready to install'), findsOneWidget);
+        expect(find.text(en.updateInstalling), findsOneWidget);
+        expect(find.widgetWithText(TxButton, 'Close'), findsOneWidget);
+        expect(find.byKey(const ValueKey('update-cancel')), findsNothing);
       });
 
       testWidgets('when it did not work, says so in the colour of a '
-          'problem, and has only Close', (tester) async {
-        await pump(tester, phone: phone);
+          'failure, with Close', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
         updater.show(view(UpdateStage.failed));
         await tester.pumpAndSettle();
-        final words = tester.widget<Text>(find.text(en.updateFailed));
+        final said = tester.widget<Text>(find.text(en.updateFailed));
         final context = tester.element(find.byType(UpdatePopup));
-        expect(words.style!.color, Palette.of(context).danger);
-        expect(inPopup(find.byType(button)), findsOneWidget);
-        expect(find.widgetWithText(button, 'Close'), findsOneWidget);
+        expect(said.style!.color, Palette.of(context).danger);
+        expect(find.widgetWithText(TxButton, 'Close'), findsOneWidget);
       });
 
-      testWidgets('the buttons that take the place of others wait a '
-          'moment too: a second tap on Update does not cancel', (tester) async {
-        await pump(tester, phone: phone);
+      testWidgets('after an update: "You\'re up to date" with the version '
+          'that runs, and Done', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
+        updater.show(
+          const UpdateView(stage: UpdateStage.updated, version: '1.3.0'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('You’re up to date'), findsOneWidget);
+        expect(find.text('File Syncer 1.3.0 is installed.'), findsOneWidget);
+        expect(find.textContaining('→'), findsNothing);
+        await tester.pump(kPopupSettle);
+        await tester.tap(find.widgetWithText(TxButton, 'Done'));
+        expect(updater.calls, ['dismiss']);
+        expect(ru.upToDateTitle, 'Приложение обновлено');
+        expect(
+          sr.versionInstalled('1.3.0'),
+          'File Syncer 1.3.0 je instaliran.',
+        );
+      });
+
+      testWidgets('the buttons that take the place of others wait a moment '
+          'too', (tester) async {
+        await pump(tester, phone: phone, screen: screen);
         updater.show(view(UpdateStage.offered));
         await tester.pumpAndSettle();
         await tester.pump(kPopupSettle);
         updater.show(view(UpdateStage.downloading));
         await tester.pump();
-        await tester.tap(find.widgetWithText(button, 'Cancel'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('update-cancel')));
         expect(updater.calls, isEmpty);
         await tester.pump(kPopupSettle);
-        await tester.tap(find.widgetWithText(button, 'Cancel'));
-        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('update-cancel')));
         expect(updater.calls, ['dismiss']);
       });
 
       testWidgets('goes when there is nothing more to show', (tester) async {
-        await pump(tester, phone: phone);
+        await pump(tester, phone: phone, screen: screen);
         updater.show(view(UpdateStage.offered));
         await tester.pumpAndSettle();
         updater.show(null);
         await tester.pumpAndSettle();
         expect(find.byType(UpdatePopup), findsNothing);
-        expect(find.text('home'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        expect(find.text('home').hitTestable(), findsOneWidget);
       });
 
+      for (final lang in Lang.values) {
+        testWidgets('in "${lang.code}" with the text twice as large: every '
+            'stage fits, with as much as versions may say and three skipped '
+            'ones open, and its buttons can be hit', (tester) async {
+          app.current = app.current.copyWith(language: lang.code);
+          tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          for (final canInstall in [true, false]) {
+            if (!canInstall) {
+              updater.show(null);
+              await tester.pumpAndSettle();
+              updater.dispose();
+              updater = FakeUpdater(canInstall: false);
+            }
+            await pump(tester, phone: phone, screen: screen, wordFont: true);
+            for (final stage in UpdateStage.values) {
+              updater.show(
+                view(
+                  stage,
+                  received: 5000000,
+                  news: most(),
+                  earlier: [
+                    for (var i = 3; i >= 1; i--) VersionNews('1.2.$i', most()),
+                  ],
+                ),
+              );
+              await tester.pumpAndSettle();
+              await tester.pump(kPopupSettle);
+              final what = '$where ${lang.code} $stage $canInstall';
+              if (stage == UpdateStage.offered) {
+                for (final number in ['1.2.3', '1.2.2', '1.2.1']) {
+                  final row = find.byKey(ValueKey('update-more-$number'));
+                  await tester.ensureVisible(row);
+                  await tester.tap(row);
+                  await tester.pumpAndSettle();
+                }
+              }
+              expect(tester.takeException(), isNull, reason: what);
+              fit.wordsWhole(tester, what);
+              fit.whole(
+                tester,
+                find.byKey(const ValueKey('update-title')),
+                '$what: the heading',
+              );
+              final buttons = inPopup(find.byType(TxButton));
+              expect(buttons, findsWidgets, reason: what);
+              for (final e in buttons.evaluate()) {
+                await fit.reachable(
+                  tester,
+                  find.byWidget(e.widget),
+                  screen,
+                  what,
+                );
+              }
+              if (stage == UpdateStage.offered) {
+                await fit.reachable(tester, find.byKey(cross), screen, what);
+              }
+            }
+          }
+        });
+      }
+
       testWidgets('in the dark too', (tester) async {
-        await pump(tester, phone: phone, brightness: Brightness.dark);
+        await pump(
+          tester,
+          phone: phone,
+          screen: screen,
+          brightness: Brightness.dark,
+        );
         for (final stage in UpdateStage.values) {
-          updater.show(view(stage, received: 5000000));
+          updater.show(view(stage, news: news, earlier: skippedVersions(2)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: '$stage');
         }
       });
     });
   }
+
+  testWidgets('Escape puts the offer away in a computer\'s window', (
+    tester,
+  ) async {
+    await pump(tester, phone: false);
+    updater.show(view(UpdateStage.offered));
+    await tester.pumpAndSettle();
+    await tester.pump(kPopupSettle);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(updater.calls, ['dismiss']);
+  });
 
   testWidgets('on a PC, what is said once the file is handed over is that '
       'the app restarts by itself', (tester) async {
@@ -591,13 +567,13 @@ void main() {
     expect(find.byType(UpdatePopup), findsOneWidget);
   });
 
-  testWidgets('the pop-up on a small phone, in every language and at every '
+  testWidgets('the page on a small phone, in every language and at every '
       'stage: nothing runs over', (tester) async {
     for (final lang in Lang.values) {
       app.current = app.current.copyWith(language: lang.code);
       await pump(tester, screen: const Size(320, 568));
       for (final stage in UpdateStage.values) {
-        updater.show(view(stage, received: 5000000));
+        updater.show(view(stage, received: 5000000, news: most()));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '${lang.code} $stage');
         expect(find.byType(UpdatePopup), findsOneWidget);
