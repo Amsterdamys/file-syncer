@@ -106,5 +106,28 @@
       "Windows: kada zatvorite prozor, ikonica ostaje pored sata; „Izađi“ je u njenom meniju",
       "Windows instalacija: srpski jezik, izbor fascikle i ikonica na radnoj površini"
     ]
+  },
+  "2.2.0": {
+    "en": [
+      "A new look, light and dark, with a button to switch",
+      "Every device has its picture, and stays in the list when it is offline",
+      "Files the other device already has are skipped before sending, or sent as copies if you choose",
+      "Phones: a button for photos and videos; on Android, share to File Syncer from other apps",
+      "Each device shows its own progress, and files that did not arrive can be sent again"
+    ],
+    "ru": [
+      "Новый вид, светлый и тёмный, с кнопкой переключения",
+      "У каждого устройства своя картинка, и оно остаётся в списке, когда не в сети",
+      "Файлы, которые уже есть на другом устройстве, пропускаются или отправляются как копии, если вы так выберете",
+      "Телефоны: кнопка для фото и видео; на Android можно поделиться в File Syncer из других приложений",
+      "У каждого устройства свой ход передачи, а недошедшие файлы можно отправить снова"
+    ],
+    "sr": [
+      "Novi izgled, svetao i taman, sa dugmetom za promenu",
+      "Svaki uređaj ima svoju sliku i ostaje na listi i kada nije na mreži",
+      "Fajlovi koje drugi uređaj već ima preskaču se pre slanja ili se šalju kao kopije, ako tako izaberete",
+      "Telefoni: dugme za fotografije i video; na Androidu možete deliti u File Syncer iz drugih aplikacija",
+      "Svaki uređaj pokazuje svoj napredak, a fajlovi koji nisu stigli mogu se poslati ponovo"
+    ]
   }
 }
