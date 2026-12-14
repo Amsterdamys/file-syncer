@@ -628,7 +628,7 @@ void main() {
       );
       await tester.pump();
       // The update rows are in App, on the Settings page.
-      await tester.tap(find.text(app.strings.settings));
+      await tester.tap(find.byKey(const ValueKey('bar-settings')));
       await tester.pumpAndSettle();
       await tester.tap(appTab);
       await tester.pumpAndSettle();

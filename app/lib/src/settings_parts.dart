@@ -44,7 +44,7 @@ class SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return DecoratedBox(
-      decoration: Tide.shadowOf(Tide.cardRadius),
+      decoration: Tide.shadowOf(p, Tide.cardRadius),
       child: Material(
         color: p.surface,
         shape: RoundedRectangleBorder(

@@ -28,7 +28,8 @@ void main() {
     );
     expect(en.chooseDeviceFirst, 'Choose a recipient to start sending.');
     expect(en.sendFiles, 'Files');
-    expect(en.sendFolder, 'Folder');
+    expect(en.sendFolder, 'Folders');
+    expect(en.folderKind, 'Folder');
     expect(en.sendMedia, 'Media');
     expect(en.whatToSend, 'What to send');
     expect(en.nextSend, 'Next send');
@@ -61,7 +62,8 @@ void main() {
     expect(ru.chooseDeviceFirst, 'Выберите получателя для отправки.');
     expect(ru.sendTo, 'Куда отправить');
     expect(ru.sendFiles, 'Файлы');
-    expect(ru.sendFolder, 'Папка');
+    expect(ru.sendFolder, 'Папки');
+    expect(ru.folderKind, 'Папка');
     expect(ru.sendMedia, 'Медиа');
     expect(ru.sendTextButton, 'Текст');
     expect(ru.askTitle, 'Сохранить файлы?');
@@ -80,7 +82,8 @@ void main() {
     expect(sr.chooseDeviceFirst, 'Izaberite primaoca da počnete slanje.');
     expect(sr.sendTo, 'Pošalji na');
     expect(sr.sendFiles, 'Fajlovi');
-    expect(sr.sendFolder, 'Fascikla');
+    expect(sr.sendFolder, 'Fascikle');
+    expect(sr.folderKind, 'Fascikla');
     expect(sr.sendMedia, 'Mediji');
     expect(sr.sendTextButton, 'Tekst');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');

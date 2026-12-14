@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'design.dart';
+import 'l10n.dart';
+import 'settings.dart';
 import 'symbols.dart';
 
 // What the settings of the design "Tide" and the pages they open are made
@@ -97,10 +99,14 @@ class Segmented<T> extends StatelessWidget {
           : Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  p.accent.withValues(alpha: 0.07),
-                  p.soft,
-                ),
+                // On a dark screen the control is a card, and what is
+                // chosen in it is raised (`tones.css`).
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? p.surface
+                    : Color.alphaBlend(
+                        p.accent.withValues(alpha: 0.07),
+                        p.soft,
+                      ),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: body,
@@ -135,10 +141,16 @@ class _Segment extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: radius,
-          boxShadow: selected && !inCard ? Tide.cardShadow : null,
+          boxShadow: selected && !inCard ? p.shade : null,
         ),
         child: Material(
-          color: selected ? (inCard ? p.tint : p.surface) : Colors.transparent,
+          color: !selected
+              ? Colors.transparent
+              : inCard
+              ? p.tint
+              : (Theme.of(context).brightness == Brightness.dark
+                    ? p.soft
+                    : p.surface),
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -151,8 +163,224 @@ class _Segment extends StatelessWidget {
                 child: Text(
                   words,
                   textAlign: TextAlign.center,
-                  style: Segmented._style(selected ? p.accent : p.muted),
+                  style: Segmented._style(selected ? p.glyph : p.muted),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// **Appearance**, the first thing of Settings → App: the three looks to
+/// choose from, each a tile with its sign and its name, and under them
+/// what the chosen one does. The chosen tile has a tick, also where two
+/// of them look the same. Side by side; where a name would be cut in two,
+/// as in very large letters, one under the other.
+class AppearanceChoice extends StatelessWidget {
+  const AppearanceChoice({
+    super.key,
+    required this.s,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Strings s;
+  final Appearance value;
+  final ValueChanged<Appearance> onChanged;
+
+  static const double _gap = 10;
+  static const double _padX = 8;
+
+  static TextStyle _style(Color color) => TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
+    height: 1.2,
+    color: color,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final looks = {
+      Appearance.system: (Symbol.contrast, s.appearanceSystem),
+      Appearance.light: (Symbol.sun, s.appearanceLight),
+      Appearance.dark: (Symbol.moon, s.appearanceDark),
+    };
+    final note = switch (value) {
+      Appearance.system => s.appearanceSystemNote,
+      Appearance.light => s.appearanceLightNote,
+      Appearance.dark => s.appearanceDarkNote,
+    };
+    Widget tile(Appearance look, {required bool beside}) => _LookTile(
+      key: ValueKey('appearance-${look.name}'),
+      symbol: looks[look]!.$1,
+      words: looks[look]!.$2,
+      chosen: look == value,
+      beside: beside,
+      style: _style,
+      onTap: () => onChanged(look),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          label: s.appearance,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final room = (box.maxWidth - 2 * _gap) / 3 - 2 * _padX;
+              final beside = looks.values.every(
+                (look) => wordsFit(context, look.$2, _style(p.ink), room),
+              );
+              if (!beside) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: _gap,
+                  children: [
+                    for (final look in looks.keys) tile(look, beside: false),
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: _gap,
+                  children: [
+                    for (final look in looks.keys)
+                      Expanded(child: tile(look, beside: true)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Padding(
+            key: const ValueKey('appearance-note'),
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              note,
+              style: TextStyle(fontSize: 14.5, height: 1.4, color: p.muted),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One look of [AppearanceChoice]. [beside], it stands in a row of three,
+/// its sign over its name; else it is a row of its own, the sign before
+/// the name.
+class _LookTile extends StatefulWidget {
+  const _LookTile({
+    super.key,
+    required this.symbol,
+    required this.words,
+    required this.chosen,
+    required this.beside,
+    required this.style,
+    required this.onTap,
+  });
+
+  final Symbol symbol;
+  final String words;
+  final bool chosen;
+  final bool beside;
+  final TextStyle Function(Color color) style;
+  final VoidCallback onTap;
+
+  @override
+  State<_LookTile> createState() => _LookTileState();
+}
+
+class _LookTileState extends State<_LookTile> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final chosen = widget.chosen;
+    final ring =
+        _focused &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final sign = SymbolIcon(widget.symbol, size: 23, color: p.glyph);
+    final words = Text(
+      widget.words,
+      textAlign: widget.beside ? TextAlign.center : TextAlign.start,
+      style: widget.style(chosen ? p.glyph : p.ink),
+    );
+    final tick = Container(
+      key: const ValueKey('appearance-tick'),
+      width: 17,
+      height: 17,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: p.selection, shape: BoxShape.circle),
+      child: SymbolIcon(Symbol.check, size: 12, color: p.onAccent),
+    );
+    return Semantics(
+      button: true,
+      selected: chosen,
+      inMutuallyExclusiveGroup: true,
+      label: widget.words,
+      child: CustomPaint(
+        painter: SoftPainter(
+          fill: chosen ? p.chosen : [p.surface, p.surface],
+          degrees: 40,
+          radius: Tide.deviceRadius,
+          border: ring ? p.ink : (chosen ? p.selection : p.line),
+          borderWidth: ring || chosen ? 2 : 1,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Tide.deviceRadius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: ExcludeSemantics(
+              child: Stack(
+                children: [
+                  Container(
+                    constraints: BoxConstraints(
+                      minHeight: widget.beside ? 76 : 52,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: widget.beside ? AppearanceChoice._padX : 16,
+                      vertical: 12,
+                    ),
+                    child: widget.beside
+                        ? Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(child: sign),
+                              const SizedBox(height: 8),
+                              words,
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              sign,
+                              const SizedBox(width: 12),
+                              Expanded(child: words),
+                              // The tick's room.
+                              const SizedBox(width: 22),
+                            ],
+                          ),
+                  ),
+                  if (chosen)
+                    PositionedDirectional(top: 8, end: 8, child: tick),
+                ],
               ),
             ),
           ),

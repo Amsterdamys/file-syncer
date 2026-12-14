@@ -288,6 +288,10 @@ abstract class Strings {
   String get chooseMoreFiles;
   String get folderAndFiles;
 
+  /// Under the name of a folder that is about to be sent: what it is.
+  /// The card that sends folders is [sendFolder].
+  String get folderKind;
+
   /// What the files come to, beside their count: "200 MB per device".
   String sizePerDevice(int bytes) => '${size(bytes)} $perDevice';
 
@@ -337,6 +341,20 @@ abstract class Strings {
   String get askMeFirst;
   String get language;
   String get systemDefault;
+
+  /// Settings → App: the look of the app, its three choices, and under
+  /// them what the chosen one does.
+  String get appearance;
+  String get appearanceSystem;
+  String get appearanceLight;
+  String get appearanceDark;
+  String get appearanceSystemNote;
+  String get appearanceLightNote;
+  String get appearanceDarkNote;
+
+  /// The top bar's button that changes the look: what a tap does.
+  String get switchToDark;
+  String get switchToLight;
 
   // The pop-ups.
   String get save;
@@ -1080,6 +1098,8 @@ class _En extends Strings {
   @override
   String get folderAndFiles => 'Folder and separate files';
   @override
+  String get folderKind => 'Folder';
+  @override
   String sendToCount(int devices) =>
       devices <= 1 ? 'Send' : 'Send to $devices devices';
   @override
@@ -1124,7 +1144,7 @@ class _En extends Strings {
   @override
   String get sendFiles => 'Files';
   @override
-  String get sendFolder => 'Folder';
+  String get sendFolder => 'Folders';
   @override
   String get sendMedia => 'Media';
   @override
@@ -1143,6 +1163,26 @@ class _En extends Strings {
   String get language => 'Language';
   @override
   String get systemDefault => 'System default';
+
+  @override
+  String get appearance => 'Appearance';
+  @override
+  String get appearanceSystem => 'System';
+  @override
+  String get appearanceLight => 'Light';
+  @override
+  String get appearanceDark => 'Dark';
+  @override
+  String get appearanceSystemNote =>
+      'Matches this device’s light or dark mode.';
+  @override
+  String get appearanceLightNote => 'Always use light mode on this device.';
+  @override
+  String get appearanceDarkNote => 'Always use dark mode on this device.';
+  @override
+  String get switchToDark => 'Switch to dark mode';
+  @override
+  String get switchToLight => 'Switch to light mode';
 
   @override
   String get save => 'Save';
@@ -2117,6 +2157,8 @@ class _Ru extends Strings {
   @override
   String get folderAndFiles => 'Папка и отдельные файлы';
   @override
+  String get folderKind => 'Папка';
+  @override
   String sendToCount(int devices) => devices <= 1
       ? 'Отправить'
       : 'Отправить на $devices '
@@ -2165,7 +2207,7 @@ class _Ru extends Strings {
   @override
   String get sendFiles => 'Файлы';
   @override
-  String get sendFolder => 'Папка';
+  String get sendFolder => 'Папки';
   @override
   String get sendMedia => 'Медиа';
   @override
@@ -2184,6 +2226,28 @@ class _Ru extends Strings {
   String get language => 'Язык';
   @override
   String get systemDefault => 'Как в системе';
+
+  @override
+  String get appearance => 'Оформление';
+  @override
+  String get appearanceSystem => 'Авто';
+  @override
+  String get appearanceLight => 'Светлое';
+  @override
+  String get appearanceDark => 'Тёмное';
+  @override
+  String get appearanceSystemNote =>
+      'Как в системе этого устройства: светлое или тёмное.';
+  @override
+  String get appearanceLightNote =>
+      'На этом устройстве всегда светлое оформление.';
+  @override
+  String get appearanceDarkNote =>
+      'На этом устройстве всегда тёмное оформление.';
+  @override
+  String get switchToDark => 'Включить тёмное оформление';
+  @override
+  String get switchToLight => 'Включить светлое оформление';
 
   @override
   String get save => 'Сохранить';
@@ -3183,6 +3247,8 @@ class _Sr extends Strings {
   @override
   String get folderAndFiles => 'Fascikla i zasebni fajlovi';
   @override
+  String get folderKind => 'Fascikla';
+  @override
   String sendToCount(int devices) => devices <= 1
       ? 'Pošalji'
       : 'Pošalji na $devices '
@@ -3231,7 +3297,7 @@ class _Sr extends Strings {
   @override
   String get sendFiles => 'Fajlovi';
   @override
-  String get sendFolder => 'Fascikla';
+  String get sendFolder => 'Fascikle';
   @override
   String get sendMedia => 'Mediji';
   @override
@@ -3250,6 +3316,26 @@ class _Sr extends Strings {
   String get language => 'Jezik';
   @override
   String get systemDefault => 'Kao u sistemu';
+
+  @override
+  String get appearance => 'Izgled';
+  @override
+  String get appearanceSystem => 'Sistem';
+  @override
+  String get appearanceLight => 'Svetlo';
+  @override
+  String get appearanceDark => 'Tamno';
+  @override
+  String get appearanceSystemNote =>
+      'Prati svetli ili tamni režim ovog uređaja.';
+  @override
+  String get appearanceLightNote => 'Na ovom uređaju uvek svetli režim.';
+  @override
+  String get appearanceDarkNote => 'Na ovom uređaju uvek tamni režim.';
+  @override
+  String get switchToDark => 'Uključi tamni režim';
+  @override
+  String get switchToLight => 'Uključi svetli režim';
 
   @override
   String get save => 'Sačuvaj';

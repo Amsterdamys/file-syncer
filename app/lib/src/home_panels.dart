@@ -458,18 +458,15 @@ class _HomePanelState extends State<HomePanel> {
     final phone = Device.phoneOf(context);
     final light = Theme.of(context).brightness == Brightness.light;
     final (Color tone, Color on) = switch (view.tone) {
-      PanelTone.outgoing => (p.outgoing, p.onOutgoing),
-      PanelTone.incoming => (p.incoming, p.onIncoming),
-      // The design's own amber on a light screen; on a dark one the
-      // warning colour, with dark words.
-      PanelTone.held =>
-        light
-            ? (const Color(0xFF875012), const Color(0xFFFFFFFF))
-            : (p.warning, const Color(0xFF2A1A05)),
-      PanelTone.good =>
-        light
-            ? (p.good, const Color(0xFFFFFFFF))
-            : (p.good, const Color(0xFF05261C)),
+      PanelTone.outgoing => (p.outgoingPanel, p.onPanel),
+      PanelTone.incoming => (p.incomingPanel, p.onPanel),
+      PanelTone.held => (p.heldPanel, p.onPanel),
+      // Not in the design: the colour of what went well, with words that
+      // can be read on it.
+      PanelTone.good => (
+        p.good,
+        light ? const Color(0xFFFFFFFF) : const Color(0xFF05261C),
+      ),
     };
     final open = view.onOpen;
     final ring =

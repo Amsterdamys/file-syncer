@@ -1070,7 +1070,7 @@ class _RecipientTileState extends State<RecipientTile> {
         ? p.accent
         : (_hover && !off ? Color.lerp(p.accent, p.surface, 0.34)! : p.line);
     final tile = DecoratedBox(
-      decoration: Tide.shadowOf(Tide.deviceRadius),
+      decoration: Tide.shadowOf(p, Tide.deviceRadius),
       child: Material(
         color: fill,
         shape: RoundedRectangleBorder(
@@ -1156,16 +1156,16 @@ class _RecipientTileState extends State<RecipientTile> {
   }
 }
 
-/// **What to send**: a card for each thing this device can send. Files
-/// and Text are everywhere; [folder] and [media] say whether the system
-/// has a chooser of its own for a folder and for photos and videos. A
-/// card without its callback is there and off.
+/// **What to send**: a card for each thing this device can send, in the
+/// order of the design "V03 Soft Colors": Files, Text, Media, Folders.
+/// Files and Text are everywhere; [folder] and [media] say whether the
+/// system has a chooser of its own for a folder and for photos and
+/// videos. A card without its callback is there and off.
 ///
-/// The design "Tide" draws two cards; the owner asked for these four on
-/// 2026-12-14 and a design is to follow (`docs/decisions.md`). Until
-/// then: four stand two by two (in a row in a computer's small window,
-/// while their words fit), three in a row; where a word would not fit
-/// there are fewer in a row, down to one.
+/// Four stand two by two (in a row in a computer's small window, while
+/// their words fit), three in a row; where a word would not fit there
+/// are fewer in a row, down to one. Under Home's panels ([panels] of
+/// them) a phone's cards are lower.
 class SendActions extends StatelessWidget {
   const SendActions({
     super.key,
@@ -1178,7 +1178,11 @@ class SendActions extends StatelessWidget {
     this.media = false,
     this.desktop = false,
     this.heading = true,
+    this.panels = 0,
   });
+
+  /// How many panels Home has above: with them the cards are lower.
+  final int panels;
 
   final Strings s;
   final VoidCallback? onFile;
@@ -1200,17 +1204,20 @@ class SendActions extends StatelessWidget {
   static const double _widest = 438;
   static const double _sideCompact = 112;
 
-  static double _gap(BuildContext context, bool desktop) =>
-      desktop && _windowWidth(context) >= kDeskWide ? 12 : 14;
+  static double _gap(BuildContext context, bool desktop) {
+    if (!desktop) return 12;
+    final window = _windowWidth(context);
+    return window >= kDeskBroad ? 14 : (window >= kDeskWide ? 12 : 8);
+  }
 
   static TextStyle _labelStyle(BuildContext context, bool desktop) {
     final window = _windowWidth(context);
     return TextStyle(
       fontSize: desktop
-          ? (window >= kDeskBroad ? 18 : (window >= kDeskWide ? 16 : 15))
-          : 16,
+          ? (window >= kDeskBroad ? 20 : (window >= kDeskWide ? 17 : 15))
+          : 17,
       fontWeight: FontWeight.w600,
-      letterSpacing: -0.42,
+      letterSpacing: -0.38,
       height: 1.2,
     );
   }
@@ -1261,19 +1268,12 @@ class SendActions extends StatelessWidget {
       ),
     );
     final kinds = [
-      ('action-file', SendArtKind.files, s.sendFiles, true, onFile),
-      if (folder)
-        (
-          'action-folder',
-          SendArtKind.filesAndFolders,
-          s.sendFolder,
-          true,
-          onFolder,
-        ),
-      if (media)
-        ('action-media', SendArtKind.media, s.sendMedia, false, onMedia),
-      ('action-text', SendArtKind.text, s.sendTextButton, false, onText),
+      ('action-file', ActionKind.files, s.sendFiles, onFile),
+      ('action-text', ActionKind.text, s.sendTextButton, onText),
+      if (media) ('action-media', ActionKind.media, s.sendMedia, onMedia),
+      if (folder) ('action-folder', ActionKind.folders, s.sendFolder, onFolder),
     ];
+    final broad = desktop && window >= kDeskBroad;
     final cards = LayoutBuilder(
       builder: (context, box) {
         final gap = _gap(context, desktop);
@@ -1292,36 +1292,43 @@ class SendActions extends StatelessWidget {
         // lower, so that the devices keep their room; in a computer's
         // wide window, where there is room, it stays a square.
         final double height;
-        if (rows == 1) {
-          height = side;
-        } else if (cols == 1) {
+        final double art;
+        var artGap = 7.0;
+        if (cols == 1) {
+          // One under the other: low rows.
           height = narrow || compact ? 64 : 72;
-        } else if (desktop && !compact) {
-          height = math.min(side, 150);
+          art = (height * 0.36).clamp(24.0, 34.0).toDouble();
+          artGap = 6;
+        } else if (compact) {
+          // A computer's small window: a row of four (`.four .action`).
+          height = math.min(side, panels > 0 ? 88 : 102);
+          art = (height * 0.42).clamp(24.0, 43.0).toDouble();
+        } else if (desktop) {
+          height = math.min(side, broad ? 160 : 136);
+          art = (height * 0.42).clamp(24.0, broad ? 68.0 : 54.0).toDouble();
+          artGap = broad ? 12 : 10;
+        } else if (rows == 1) {
+          // A phone with two or three cards: as high as wide, to a point.
+          height = math.min(side, 112);
+          art = (height * 0.48).clamp(24.0, 54.0).toDouble();
         } else {
-          height = compact ? 70 : (narrow ? 76 : 86);
+          // A phone's two rows: lower under Home's panels.
+          height = panels > 1 ? 88 : (panels == 1 ? 103 : (narrow ? 96 : 112));
+          art = panels > 1 ? 42 : (panels == 1 ? 47 : (narrow ? 46 : 54));
+          if (panels > 0) artGap = 4;
         }
-        final art = rows == 1 || (desktop && !compact && cols > 1)
-            ? (math.min(side, height) * 0.39).clamp(24.0, 80.0).toDouble()
-            : (height * 0.36).clamp(24.0, 34.0).toDouble();
-        Widget card((String, SendArtKind, String, bool, VoidCallback?) kind) =>
+        Widget card((String, ActionKind, String, VoidCallback?) kind) =>
             _ActionCard(
               key: ValueKey(kind.$1),
               picture: kind.$2,
               label: kind.$3,
-              // Files and Folder in the colour of files, Media and Text in
-              // the colour of text.
-              fill: kind.$4 ? p.fileCard : p.textCard,
-              ink: kind.$4 ? p.fileInk : p.textInk,
-              onTap: kind.$5,
+              onTap: kind.$4,
               height: height,
               art: art,
-              gap: rows > 1 && !(desktop && !compact)
-                  ? 6
-                  : (compact ? 8 : (desktop && window >= kDeskBroad ? 15 : 11)),
-              radius: compact || rows > 1
+              gap: artGap,
+              radius: compact || cols == 1 || panels > 1
                   ? Tide.actionRadiusCompact
-                  : Tide.actionRadius,
+                  : (broad ? Tide.actionRadiusBroad : Tide.actionRadius),
               style: _labelStyle(context, desktop),
             );
         final grid = Column(
@@ -1372,21 +1379,22 @@ class SendActions extends StatelessWidget {
 const double _cardPadX = 10;
 
 /// What takes most of the colour out of a card that is off, as the
-/// design's `saturate(.6)`.
+/// design's `saturate(.62)`.
 const ColorFilter _paler = ColorFilter.matrix(<double>[
-  0.6851, 0.2861, 0.0289, 0, 0, //
-  0.0851, 0.8861, 0.0289, 0, 0, //
-  0.0851, 0.2861, 0.6289, 0, 0, //
+  0.7009, 0.2717, 0.0274, 0, 0, //
+  0.0809, 0.8917, 0.0274, 0, 0, //
+  0.0809, 0.2717, 0.6474, 0, 0, //
   0, 0, 0, 1, 0,
 ]);
 
+/// One card of **What to send**: its picture over its name, on the
+/// design's quiet surface (from white into a breath of violet, at 42
+/// degrees) with a thin violet rim. Off, it is paler and takes no tap.
 class _ActionCard extends StatefulWidget {
   const _ActionCard({
     super.key,
     required this.picture,
     required this.label,
-    required this.fill,
-    required this.ink,
     required this.onTap,
     required this.height,
     required this.art,
@@ -1395,12 +1403,8 @@ class _ActionCard extends StatefulWidget {
     required this.style,
   });
 
-  final SendArtKind picture;
+  final ActionKind picture;
   final String label;
-
-  /// The card's own colour, and that of what is drawn and written on it.
-  final Color fill;
-  final Color ink;
   final VoidCallback? onTap;
 
   /// The least it is high.
@@ -1421,7 +1425,7 @@ class _ActionCardState extends State<_ActionCard> {
 
   @override
   Widget build(BuildContext context) {
-    final ink = widget.ink;
+    final p = Palette.of(context);
     final onTap = widget.onTap;
     final ring =
         _focused &&
@@ -1430,45 +1434,46 @@ class _ActionCardState extends State<_ActionCard> {
       button: true,
       enabled: onTap != null,
       label: widget.label,
-      child: Material(
-        color: widget.fill,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(widget.radius),
-          side: ring
-              ? BorderSide(color: ink, width: 2.5)
-              : BorderSide(color: ink.withValues(alpha: 0.09)),
+      child: CustomPaint(
+        painter: SoftPainter(
+          fill: p.action,
+          radius: widget.radius,
+          rim: ring ? null : p.actionRim,
+          border: ring ? p.accent : null,
+          borderWidth: 2.5,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          onFocusChange: (focused) => setState(() => _focused = focused),
-          child: ExcludeSemantics(
-            child: Container(
-              constraints: BoxConstraints(minHeight: widget.height),
-              padding: const EdgeInsets.symmetric(
-                horizontal: _cardPadX,
-                vertical: 10,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: SendArt(
-                      widget.picture,
-                      size: widget.art,
-                      color: ink,
+        child: Material(
+          type: MaterialType.transparency,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: p.ink.withValues(alpha: 0.04),
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: ExcludeSemantics(
+              child: Container(
+                constraints: BoxConstraints(minHeight: widget.height),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _cardPadX,
+                  vertical: 10,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: ActionArt(widget.picture, size: widget.art)),
+                    SizedBox(height: widget.gap),
+                    // The words wrap with no limit; the card grows to
+                    // hold them.
+                    Text(
+                      widget.label,
+                      textAlign: TextAlign.center,
+                      style: widget.style.copyWith(color: p.actionLabel),
                     ),
-                  ),
-                  SizedBox(height: widget.gap),
-                  // The words wrap with no limit; the card grows to hold
-                  // them.
-                  Text(
-                    widget.label,
-                    textAlign: TextAlign.center,
-                    style: widget.style.copyWith(color: ink),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1477,7 +1482,7 @@ class _ActionCardState extends State<_ActionCard> {
     );
     if (onTap != null) return card;
     return Opacity(
-      opacity: 0.58,
+      opacity: 0.67,
       child: ColorFiltered(colorFilter: _paler, child: card),
     );
   }

@@ -3222,6 +3222,37 @@ void main() {
     );
   });
 
+  group('the look of the app', () {
+    test('a choice is saved, told to who listens and given to the window; '
+        'the same choice again does nothing', () async {
+      final (c, _) = await started();
+      expect(c.settings.appearance, Appearance.system);
+      // What the window has at the start: the stored choice.
+      expect(shell.appearances, [Appearance.system]);
+      var told = 0;
+      c.addListener(() => told++);
+      await c.setAppearance(Appearance.dark);
+      expect(c.settings.appearance, Appearance.dark);
+      expect((await store.load()).appearance, Appearance.dark);
+      expect(told, 1);
+      expect(shell.appearances.last, Appearance.dark);
+      await c.setAppearance(Appearance.dark);
+      expect(told, 1);
+      expect(shell.appearances, hasLength(2));
+      await c.setAppearance(Appearance.system);
+      expect((await store.load()).appearance, Appearance.system);
+      expect(shell.appearances.last, Appearance.system);
+    });
+
+    test('a window that cannot take it does not stop the choice', () async {
+      final (c, _) = await started();
+      shell.appearanceFails = true;
+      await c.setAppearance(Appearance.light);
+      expect(c.settings.appearance, Appearance.light);
+      expect((await store.load()).appearance, Appearance.light);
+    });
+  });
+
   group('looking for a newer version', () {
     test('the switch is saved', () async {
       final (c, _) = await started();

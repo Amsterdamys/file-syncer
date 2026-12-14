@@ -176,72 +176,80 @@ class _DesktopWindowState extends State<DesktopWindow> {
             child: Focus(
               autofocus: true,
               skipTraversal: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Over Settings the bar holds the way back and their
-                  // name, on every system.
-                  if (_settings)
-                    DeskBar(
-                      s: s,
-                      windows: widget.windows,
-                      title: s.settings,
-                      onBack: _closeSettings,
-                    )
-                  else
-                    DeskBar(
-                      s: s,
-                      windows: widget.windows,
-                      onSettings: _openSettings,
-                      onHelp: () => HelpPage.open(context, app),
-                      settingsFocus: _settingsButton,
-                    ),
-                  Expanded(
-                    child: _settings
-                        ? CallbackShortcuts(
-                            bindings: {
-                              const SingleActivator(LogicalKeyboardKey.escape):
-                                  _closeSettings,
-                            },
-                            // A scope of its own: what is focused on the page
-                            // stays here, under the shortcut, and not with
-                            // the route above it. It takes the keyboard when
-                            // Settings open, so that Escape leaves them.
-                            child: FocusScope(
-                              node: _settingsScope,
-                              child: DeskSettings(
-                                app: app,
-                                send: send,
-                                joiner: widget.joiner,
-                                home: widget.home,
-                                windows: widget.windows,
-                                updater: widget.updater,
-                                onQuit: widget.onQuit,
+              // Home stands on the design's wash, which goes on under
+              // its bar; Settings on the plain page.
+              child: PageGround(
+                wash: !_settings,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Over Settings the bar holds the way back and their
+                    // name, on every system.
+                    if (_settings)
+                      DeskBar(
+                        s: s,
+                        windows: widget.windows,
+                        title: s.settings,
+                        onBack: _closeSettings,
+                      )
+                    else
+                      DeskBar(
+                        s: s,
+                        windows: widget.windows,
+                        app: app,
+                        clear: true,
+                        onSettings: _openSettings,
+                        onHelp: () => HelpPage.open(context, app),
+                        settingsFocus: _settingsButton,
+                      ),
+                    Expanded(
+                      child: _settings
+                          ? CallbackShortcuts(
+                              bindings: {
+                                const SingleActivator(
+                                  LogicalKeyboardKey.escape,
+                                ): _closeSettings,
+                              },
+                              // A scope of its own: what is focused on the page
+                              // stays here, under the shortcut, and not with
+                              // the route above it. It takes the keyboard when
+                              // Settings open, so that Escape leaves them.
+                              child: FocusScope(
+                                node: _settingsScope,
+                                child: DeskSettings(
+                                  app: app,
+                                  send: send,
+                                  joiner: widget.joiner,
+                                  home: widget.home,
+                                  windows: widget.windows,
+                                  updater: widget.updater,
+                                  onQuit: widget.onQuit,
+                                ),
                               ),
+                            )
+                          : DeskHome(
+                              app: app,
+                              send: send,
+                              // What is chosen is listed on a page;
+                              // nothing is sent before the user says so
+                              // there.
+                              onSendFiles: canSend
+                                  ? () => chooseFilesToSend(app, send)
+                                  : null,
+                              onSendFolder: canSend
+                                  ? () => chooseFolderToSend(app, send)
+                                  : null,
+                              onSendMedia: canSend
+                                  ? () => chooseMediaToSend(app, send)
+                                  : null,
+                              onSendText: canSend
+                                  ? () => _sendText(context)
+                                  : null,
+                              onAddDevice: () => showAddDevice(context, app),
                             ),
-                          )
-                        : DeskHome(
-                            app: app,
-                            send: send,
-                            // What is chosen is listed on a page;
-                            // nothing is sent before the user says so
-                            // there.
-                            onSendFiles: canSend
-                                ? () => chooseFilesToSend(app, send)
-                                : null,
-                            onSendFolder: canSend
-                                ? () => chooseFolderToSend(app, send)
-                                : null,
-                            onSendMedia: canSend
-                                ? () => chooseMediaToSend(app, send)
-                                : null,
-                            onSendText: canSend
-                                ? () => _sendText(context)
-                                : null,
-                            onAddDevice: () => showAddDevice(context, app),
-                          ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );

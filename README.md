@@ -18,13 +18,14 @@ was tried only in Apple's simulator so far;
 
 - **Files**: pick any files, look at the list, tap **Send**; they land
   in the other device's folder. Both devices show each file on its way.
-- **Folder**: pick a whole folder the same way. Its files go one
-  by one and arrive in the same folders. Not from an iPhone or iPad yet.
-- **Media** (on a phone or tablet): pick photos and videos from the
-  system's photo picker; they are sent like files.
 - **Text**: type a text (a link, a note), or press **Paste** to put in
   what you copied (the clipboard is read only when you press it); the
   other device shows it with **Copy** and **Save as file**.
+- **Media** (on a phone or tablet): pick photos and videos from the
+  system's photo picker; they are sent like files.
+- **Folders**: pick a whole folder the same way as files. Its files go
+  one by one and arrive in the same folders. Not from an iPhone or iPad
+  yet.
 - **To one device or to several**: tick the devices under **Send to**,
   and each of them gets what you send, one after another.
 - **Every device sends and receives.** The Mac receives from its menu bar
@@ -457,7 +458,7 @@ is not what the app is made for.
   not over; what a device already has stays there. At the end one line
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
   found."
-- **Files, Folder, Media.** Nothing is sent when you pick files, a
+- **Files, Media, Folders.** Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review
   files", lists them with their sizes, the folder each lies in when you
   picked a folder, and the devices they go to: the round cross beside a
@@ -552,6 +553,13 @@ is not what the app is made for.
   empty, for the next one. A text sent to several devices is back in the
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
+- **Light and dark.** The app follows the system's light or dark mode.
+  **Settings → App → Appearance** has **System**, **Light** and **Dark**:
+  Light and Dark stay whatever the system does, also after a restart.
+  The moon or the sun in the top bar, before the question mark, is the
+  short way: the moon switches to dark, the sun to light, and what you
+  were doing stays as it was. The choice is this device's own; your other
+  devices keep theirs.
 - **Languages.** English, Russian and Serbian (Latin script). The app
   follows the system's language, also when you change it while the app
   runs; **Language** in the settings sets another one.
@@ -559,8 +567,8 @@ is not what the app is made for.
 ## Mac
 
 - **The window:** home is for sending: the devices with a box each,
-  **Files**, **Folder** and **Text** (beside them in a wide window, under
-  them in a narrow one), and above them a panel for whatever runs. **Settings** (the button in the
+  **Files**, **Text** and **Folders** (beside them in a wide window, in
+  a row under them in a small one), and above them a panel for whatever runs. **Settings** (the button in the
   bar, or ⌘, ) has its own page with three sections. **Setup**: this
   Mac's name with **Rename**, **Add another device**, **Join my
   devices**, **Check connection** and **Encryption & recovery** (with

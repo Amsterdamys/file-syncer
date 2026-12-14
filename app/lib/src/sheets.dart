@@ -41,7 +41,7 @@ Route<T> panelRoute<T>(
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       elevation: 0,
-      modalBarrierColor: const Color(0x780C1725),
+      modalBarrierColor: veilOf(context),
       // Held sideways, a sheet is not as wide as the screen.
       constraints: const BoxConstraints(maxWidth: 565),
       builder: (context) => Padding(
@@ -57,7 +57,7 @@ Route<T> panelRoute<T>(
   return DialogRoute<T>(
     context: context,
     barrierDismissible: dismissible,
-    barrierColor: const Color(0x45121E2D),
+    barrierColor: veilOf(context),
     builder: (context) => Center(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -630,7 +630,7 @@ class IconAction extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Tide.barButtonRadius),
-        boxShadow: Tide.cardShadow,
+        boxShadow: p.shade,
       ),
       child: button,
     );

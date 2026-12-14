@@ -214,7 +214,7 @@ class _Step extends StatelessWidget {
       button: true,
       label: '$title. $hint',
       child: DecoratedBox(
-        decoration: Tide.shadowOf(Tide.cardRadius),
+        decoration: Tide.shadowOf(p, Tide.cardRadius),
         child: Material(
           color: p.surface,
           shape: RoundedRectangleBorder(
@@ -1228,7 +1228,7 @@ class _RecoveryPageState extends State<RecoveryPage> {
               key: const ValueKey('reset-confirm'),
               label: s.resetEncryption,
               kind: AppButtonKind.primary,
-              back: p.danger,
+              back: dangerFillOf(context),
               front: Colors.white,
               onPressed: _busy ? null : _reset,
             ),

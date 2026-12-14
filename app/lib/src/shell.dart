@@ -8,6 +8,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'file_names.dart';
 import 'in_app.dart';
 import 'l10n.dart';
+import 'settings.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
@@ -170,6 +171,11 @@ abstract class Shell {
   /// without one.
   Future<void> setMenu(Strings s);
 
+  /// Gives the frame of the window, which the system draws, the look the
+  /// user chose: on a Mac its title bar, its menus and its dialogs. Nothing
+  /// where Flutter draws all there is, or where it is not built.
+  Future<void> setAppearance(Appearance appearance);
+
   /// On a phone: keeps the app receiving while it is not on screen ([on]),
   /// or stops doing so; [s] is the language of what the system shows about
   /// it. Nothing on a computer, which receives all the time anyway.
@@ -254,6 +260,10 @@ class ChannelShell implements Shell {
 
   /// The menu bar icon's three lines, and the app menu's Settings…; the
   /// rest of the app menu stays in English.
+  @override
+  Future<void> setAppearance(Appearance appearance) => _channel
+      .invokeMethod<void>('setAppearance', {'appearance': appearance.name});
+
   @override
   Future<void> setMenu(Strings s) => _channel.invokeMethod<void>('setMenu', {
     'open': s.menuOpen,

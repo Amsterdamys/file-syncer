@@ -164,7 +164,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             app: widget.app,
             joiner: widget.joiner,
           ),
-          true => _home(context, s),
+          // Home alone stands on the design's wash.
+          true => PageGround(child: _home(context, s)),
         },
       );
     },
@@ -182,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               spacing: 8,
               children: [
+                AppearanceButton(app: widget.app),
                 MastheadButton(
                   symbol: Symbol.help,
                   label: s.tutorialTitle,
@@ -245,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       s: s,
       folder: shell.sendsFolders,
       media: shell.sendsMedia,
+      panels: panelCount,
       onFile: canSend ? _sendFiles : null,
       onFolder: canSend ? _sendFolder : null,
       onMedia: canSend ? _sendMedia : null,

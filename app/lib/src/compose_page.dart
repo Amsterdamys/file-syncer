@@ -128,7 +128,7 @@ class _ComposePageState extends State<ComposePage> {
         border: Border.all(color: _focus.hasFocus ? p.textInk : p.line),
         boxShadow: _focus.hasFocus
             ? [BoxShadow(color: p.textCard, spreadRadius: 3)]
-            : Tide.cardShadow,
+            : p.shade,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

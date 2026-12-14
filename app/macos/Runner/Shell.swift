@@ -64,6 +64,15 @@ final class Shell: NSObject {
         settings: args["settings"] as? String ?? "Settings…",
         quit: args["quit"] as? String ?? "Quit")
       result(nil)
+    case "setAppearance":
+      // The title bar, the menus and the system's dialogs take the look
+      // chosen in the app; "system", or anything else, follows macOS.
+      switch args["appearance"] as? String {
+      case "light": NSApp.appearance = NSAppearance(named: .aqua)
+      case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+      default: NSApp.appearance = nil
+      }
+      result(nil)
     case "showInFinder":
       Shell.reveal(folder: args["folder"] as? String ?? "",
                    names: args["names"] as? [String] ?? [])
@@ -162,10 +171,12 @@ final class Shell: NSObject {
 }
 
 /// The colour of the window's title bar (`MainFlutterWindow`), which
-/// stands over the app's own bar: its light and its dark value. Used
-/// while drawing, it follows the system's light or dark setting.
+/// stands over the app's own bar: its light and its dark value, the
+/// colours of the app's page (`Palette.paper`). Used while drawing, it
+/// follows the look the app has: the system's, or the one chosen in the
+/// settings (`setAppearance`).
 enum Tint {
-  static let bar = pair(0xFFFFFF, 0x252630)
+  static let bar = pair(0xFAF9FD, 0x151421)
 
   private static func pair(_ light: Int, _ dark: Int) -> NSColor {
     return NSColor(name: nil) { appearance in

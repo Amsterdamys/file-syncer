@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'design.dart';
 import 'in_app.dart';
 import 'l10n.dart';
+import 'settings.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
@@ -244,6 +245,9 @@ class PhoneShell implements Shell {
 
   @override
   Future<void> setMenu(Strings s) async {}
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {}
 
   /// Hears `true` while **Add another device** is open, and `false` once it is
   /// not: the app keeps the screen on in one place, with what else keeps

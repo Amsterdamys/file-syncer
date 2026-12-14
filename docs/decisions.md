@@ -1897,6 +1897,11 @@ shown.
 
 ## Tide: the look (2026-12-14)
 
+*The colours, the dark theme and the action cards of this section were
+replaced the same day by "V03 Soft Colors: colours, themes and the four
+cards", at the end of this file. The shapes, the buttons and the bars
+stand.*
+
 The owner approved the design "Tide" on 2026-12-14 (`designs/latest/`:
 `FEATURES.md`, `styles.json`, the prototype's CSS and the pictures in
 `boards/`). The app is rebuilt to it in steps. The first step is the
@@ -2575,3 +2580,112 @@ The last pages of the design "Tide" (`designs/latest/`, sections
 - **The film is unchanged**: it never starts by itself, is silent at
   first, has its chapters, and turns the phone back when it is left. It
   still shows the interface of 2.1.0.
+
+## V03 Soft Colors: colours, themes and the four cards (2026-12-14)
+
+The design "V03 Soft Colors" (`designs/latest/` in the main checkout:
+`CHANGES.md`, `styles.json`, `styles-dark.json`, the prototype's
+`tones.css`, the pictures in `screens/`) replaces the colours of "Tide",
+adds a designed dark theme and a choice between the two, and draws four
+cards on Home. This step builds those three things. The device
+illustrations, the grid of recipients, the device type, the media gallery
+and the sorting of a review are later steps.
+
+### What the design decides
+
+- **The colours.** `Palette.light` and `Palette.dark` hold the values of
+  the two style files: the violet accent `#5B3BB3` (dark `#C2ABFF`), ink
+  `#2A224F` (`#F7F5FF`), the page `#FAF9FD` (`#151421`), cards white
+  (`#222131`), the tint `#F3EFFF` (`#382D55`), lines `#E8E4F4`
+  (`#413D55`), green `#007A58` (`#68E1B4`), red `#BE363D` (`#FF989F`),
+  amber `#A35409` (`#FFCA87`). **The hand-made dark palette of "Tide" is
+  gone**: the dark one is the design's now.
+- **Home stands on a wash, the other pages on the plain page.** Light:
+  lilac `#CAB7FF` from the lower left corner through `#F3EFFF` into
+  white, at 36 degrees; dark: `#3C2A62` through `#201B33` into `#151421`.
+  The prototype gives it to the frame that shows Home and to no other
+  (`tones.css`: `:has(.v-home)`), and every picture agrees: Settings,
+  the review, a transfer, the first start are flat. One widget draws it,
+  `PageGround`; in a computer's window it lies under the bar too, which
+  is clear over Home.
+- **Sending and receiving.** In lists: the accent, and the deep violet
+  `#392977` (dark: `#B5C1FF`). The big panels are another pair on a dark
+  screen, with white words: `#6947BB` and `#494D91`; a transfer that
+  waits `#875012` (`#7D4A1D`). So the palette has `outgoingPanel`,
+  `incomingPanel`, `heldPanel`, `onPanel` beside `outgoing` / `incoming`.
+- **The look is this device's choice**: System (the default, follows the
+  system at once), Light, Dark. It is stored in this device's settings
+  (`appearance`) and travels nowhere; joining other devices or resetting
+  the encryption does not touch it.
+- **Settings → App starts with Appearance**: three tiles, the chosen one
+  with a tick, also where System and Light look the same, and a line
+  under them that says what the chosen one does.
+- **A moon or a sun stands before Help** on Home's bar, on a phone and
+  in a computer's window: it shows what a tap does and sets that look as
+  a fixed choice, also from System. System comes back in the settings.
+- **Four cards: Files, Text, Media, Folders**, read across and then
+  down; two by two, in one row in a computer's small window. Each has its
+  picture in soft colours (blue pages, lilac bubbles, a landscape with a
+  play badge, a butter-yellow folder) on one quiet surface with a thin
+  violet rim. The card is called "Folders", in the plural.
+
+### Builder's calls
+
+- **The pictures are drawn in code** (`ActionArt` in `art.dart`) from the
+  design's eight SVG files, shape for shape and colour for colour: they
+  are a handful of paths each, the app already draws its symbols that
+  way, and no package had to be added. Nothing is shipped as an asset.
+- **A card that is off** is at 67 % with most of its colour taken out,
+  as the prototype's (`opacity:.67`, `saturate(.62)`).
+- **A phone's cards under Home's panels are lower** (103 under one, 88
+  under two), as the prototype's; with one card under the other (very
+  large letters) they are the low rows of before.
+- **A computer's small window has the gear alone**, without the word
+  "Settings", as the design's picture of it: with the third button the
+  word would not fit in Serbian at large text. From 760 wide on the word
+  is there. The gear says "Settings" to a screen reader and when pointed
+  at.
+- **The app's name beside three buttons** on a 320-wide phone with very
+  large letters is drawn a little smaller, whole, where it nearly fits
+  (down to 70 %); below that it is cut short as before.
+- **Under the name of a folder in the review stands "Folder"**, in the
+  singular: a text of its own now (`folderKind`), since the card became
+  "Folders".
+- **The short guide names the cards in the new order.**
+- **Russian calls System "Авто"** on its tile: "Системное" would not
+  stand beside the other two. The line under the tiles says what it
+  means.
+- **The symbol of a top bar's button is violet** (`glyph`), the word
+  "Settings" beside the gear too.
+- **On a dark screen the control with segments is a card** and its
+  chosen segment is raised, as `tones.css` has it.
+- **The Mac's title bar follows the chosen look**: the app tells macOS
+  (`NSApp.appearance`), so the menus and the system's dialogs follow as
+  well. The title bar has the colour of the page of each look
+  (`Tint.bar`), which is not quite the top of Home's wash under it. On
+  Windows the title bar is the system's and follows the system only.
+- **Two colours outside the style files**: white words on the button
+  that resets the encryption stand on `#982C44` on a dark screen
+  (`tones.css`, `.ps-danger`; the palette's red there is a pale one for
+  words), and the small PDF badge is dark red with pale letters there.
+- **The veil over a window under a box or a sheet** is the design's in
+  each look (`#18213C` at 32 %, `#080615` at 65 %).
+- **The class of shapes keeps its name `Tide`.** Its numbers are still
+  that design's, but for the cards (21, 17 in a small window, 24 in a
+  broad one); renaming it would touch every screen for nothing.
+- **The tiles of the devices are untouched**: they wear the new palette
+  and wait for the step that draws them with their pictures. The
+  design's `selection` colour (`#B89AFF` on a dark screen) is in the
+  palette and used by the Appearance tiles; the devices' tiles still use
+  the accent.
+
+### Checked how
+
+Palette tests ask 4.5 : 1 of every pair of text and ground in both
+looks, the cards' words at both ends of their surface, a chosen tile at
+both ends of its fill, and Home's wash: ink at its darkest corner, the
+quieter words and the links from two fifths of the way to its middle
+colour (nothing but a card stands in the corner itself). Green words on
+the wash are not tested: there are none until the count of devices
+online is built, and the design has a darker green for it (`#006747`).
+

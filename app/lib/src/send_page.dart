@@ -477,7 +477,7 @@ class _SendPageState extends State<SendPage> {
               name: head,
               kind: files.any((file) => file.folder == null)
                   ? s.folderAndFiles
-                  : s.sendFolder,
+                  : s.folderKind,
             ),
           CountLine(
             count: s.files(files.length),

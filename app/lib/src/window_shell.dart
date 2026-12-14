@@ -9,6 +9,7 @@ import 'file_names.dart';
 import 'in_app.dart';
 import 'l10n.dart';
 import 'login_item.dart';
+import 'settings.dart';
 import 'shell.dart';
 
 /// What only Windows itself can do with the app's window. The runner
@@ -277,6 +278,9 @@ class WindowShell implements Shell {
 
   @override
   Future<void> setMenu(Strings s) async {}
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {}
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}

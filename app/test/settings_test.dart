@@ -745,4 +745,46 @@ void main() {
       expect(s.copyWith(name: 'B').updateCheckedAt, at);
     });
   });
+
+  group('the look of the app (Appearance)', () {
+    test('a new device follows the system', () async {
+      expect((await store.load()).appearance, Appearance.system);
+      expect(const Settings(folder: '/x').appearance, Appearance.system);
+    });
+
+    test('Light and Dark are stored and read back; System is the absence '
+        'of a choice', () async {
+      final first = await store.load();
+      for (final choice in [Appearance.dark, Appearance.light]) {
+        await store.save(first.copyWith(appearance: choice));
+        expect((await store.load()).appearance, choice);
+        final json = jsonDecode(await store.file.readAsString()) as Map;
+        expect(json['appearance'], choice.name);
+      }
+      await store.save(first.copyWith(appearance: Appearance.system));
+      expect((await store.load()).appearance, Appearance.system);
+      final json = jsonDecode(await store.file.readAsString()) as Map;
+      expect(json.containsKey('appearance'), isFalse);
+    });
+
+    test(
+      'nonsense, or a look this version does not know: the system\'s',
+      () async {
+        await store.file.parent.create(recursive: true);
+        for (final value in ['"sepia"', '7', 'null', '""']) {
+          await store.file.writeAsString(
+            '{"id":"a1","name":"PC","folder":"/x","appearance":$value}',
+          );
+          expect((await store.load()).appearance, Appearance.system);
+        }
+      },
+    );
+
+    test('other changes keep it', () {
+      const s = Settings(folder: '/x', appearance: Appearance.dark);
+      expect(s.copyWith(name: 'B').appearance, Appearance.dark);
+      expect(s.copyWith(key: null).appearance, Appearance.dark);
+      expect(s.copyWith(targets: const []).appearance, Appearance.dark);
+    });
+  });
 }

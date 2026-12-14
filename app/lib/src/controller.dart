@@ -753,6 +753,7 @@ class AppController extends ChangeNotifier {
     _savedKey = _settings.key;
     shell.onShowFolder = showFolder;
     unawaited(_setMenu());
+    unawaited(_setAppearance());
     await _applyLoginItem();
     await _setBackground();
     unawaited(shell.allowNotifications().then(_notificationsAllowed));
@@ -1528,6 +1529,24 @@ class AppController extends ChangeNotifier {
   /// Whether Finder opens with the new files selected after they arrive.
   Future<void> setShowOnReceive(bool value) =>
       _save(_settings.copyWith(showOnReceive: value));
+
+  /// Which look this device shows: the system's, or one that stays. It is
+  /// saved here alone; the frame of the window takes it too, where the
+  /// system draws one.
+  Future<void> setAppearance(Appearance appearance) async {
+    if (appearance == _settings.appearance) return;
+    await _save(_settings.copyWith(appearance: appearance));
+    await _setAppearance();
+  }
+
+  Future<void> _setAppearance() async {
+    try {
+      await shell.setAppearance(_settings.appearance);
+    } catch (e) {
+      // The window keeps the frame it has; what is inside it has the look.
+      log('appearance: $e');
+    }
+  }
 
   /// Whether the app looks by itself for a newer version.
   Future<void> setAutoUpdate(bool value) =>

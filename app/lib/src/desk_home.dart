@@ -30,7 +30,17 @@ class DeskBar extends StatelessWidget {
     this.settingsFocus,
     this.title,
     this.onBack,
+    this.app,
+    this.clear = false,
   });
+
+  /// With it, and with Help, the bar has the button that changes the look
+  /// of the app, before Help.
+  final AppController? app;
+
+  /// Whether the bar lets what is under it show through: over Home, whose
+  /// ground goes on under the bar.
+  final bool clear;
 
   /// With [onBack], the bar of a page inside the window: the way back in
   /// its square button and [title] ("Settings") in place of the app's
@@ -59,7 +69,7 @@ class DeskBar extends StatelessWidget {
       height: kDeskBarHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: p.bar,
+          color: clear ? null : p.bar,
           border: Border(bottom: BorderSide(color: p.line)),
         ),
         child: Padding(
@@ -89,6 +99,12 @@ class DeskBar extends StatelessWidget {
               ] else
                 // On every system, Windows too: the app's icon and its name.
                 const Expanded(child: BarBrand()),
+              if (onHelp != null) ...[
+                if (app case final app?) ...[
+                  AppearanceButton(app: app),
+                  const SizedBox(width: 6),
+                ],
+              ],
               if (onHelp != null)
                 BarButton(
                   symbol: Symbol.help,
@@ -99,9 +115,12 @@ class DeskBar extends StatelessWidget {
                 const SizedBox(width: 6),
               if (onSettings != null)
                 BarButton(
+                  key: const ValueKey('bar-settings'),
                   symbol: Symbol.settings,
                   label: s.settings,
-                  showLabel: true,
+                  // A small window has the gear alone, as the design's:
+                  // three buttons with a word would not fit in it.
+                  showLabel: MediaQuery.sizeOf(context).width >= kDeskWide,
                   focusNode: settingsFocus,
                   onPressed: onSettings,
                 ),
@@ -178,6 +197,7 @@ class DeskHome extends StatelessWidget {
             heading: wide,
             folder: app.shell.sendsFolders,
             media: app.shell.sendsMedia,
+            panels: panelCount,
             onFile: onSendFiles,
             onFolder: onSendFolder,
             onMedia: onSendMedia,

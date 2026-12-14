@@ -23,6 +23,14 @@ enum Way { out, incoming }
   Way.incoming => (p.incoming, p.onIncoming),
 };
 
+/// The colour of the big panel of a transfer that goes this [way], and of
+/// what is written on it. On a dark screen it is deeper than the colour
+/// of the lists ([flowColors]).
+(Color panel, Color on) panelColors(Palette p, Way way) => switch (way) {
+  Way.out => (p.outgoingPanel, p.onPanel),
+  Way.incoming => (p.incomingPanel, p.onPanel),
+};
+
 /// How long a bar or a fill takes to reach its new place; no time at all
 /// where the system asks for less motion.
 Duration barMotion(BuildContext context) =>
@@ -399,7 +407,7 @@ class TransferHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final (tone, onTone) = flowColors(p, way);
+    final (tone, onTone) = panelColors(p, way);
     final (Color back, Color ink, Color? line) = switch (view.tone) {
       HeroTone.moving => (tone, onTone, null),
       HeroTone.held => (p.warningTile, p.warningTileInk, p.warningTileLine),
@@ -461,7 +469,7 @@ class TransferHero extends StatelessWidget {
         color: back,
         borderRadius: BorderRadius.circular(Tide.cardRadius),
         border: line == null ? null : Border.all(color: line),
-        boxShadow: Tide.cardShadow,
+        boxShadow: p.shade,
       ),
       child: DefaultTextStyle.merge(
         style: TextStyle(color: ink),
@@ -1356,7 +1364,7 @@ Future<bool> confirmStop(
 }) async {
   final yes = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x780C1725),
+    barrierColor: veilOf(context),
     builder: (context) {
       final p = Palette.of(context);
       return Dialog(
@@ -1444,7 +1452,7 @@ Future<bool> confirmResend(
 }) async {
   final yes = await showDialog<bool>(
     context: context,
-    barrierColor: const Color(0x780C1725),
+    barrierColor: veilOf(context),
     builder: (context) {
       final p = Palette.of(context);
       return Dialog(

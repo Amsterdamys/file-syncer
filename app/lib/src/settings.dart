@@ -40,6 +40,21 @@ class SavedDevice {
   }
 }
 
+/// Which of the app's two looks this device shows: the one the system
+/// has ([system], the default, followed at once when it changes), or one
+/// that stays through the system's changes and restarts. It is this
+/// device's own choice: no other device learns it.
+enum Appearance {
+  system,
+  light,
+  dark;
+
+  /// The choice that was stored as [name]: [system] for none, and for a
+  /// name this version does not know.
+  static Appearance named(Object? name) =>
+      values.firstWhere((value) => value.name == name, orElse: () => system);
+}
+
 /// What the app remembers between starts.
 class Settings {
   const Settings({
@@ -59,6 +74,7 @@ class Settings {
     this.updateCheckedAt,
     this.updateOffered,
     this.updateTarget,
+    this.appearance = Appearance.system,
   });
 
   /// What tells this device apart from the others; made once by
@@ -132,6 +148,9 @@ class Settings {
   /// begun.
   final int? updateTarget;
 
+  /// The look the user chose for this device.
+  final Appearance appearance;
+
   static const Object _keep = Object();
 
   /// This device as the others see it.
@@ -159,6 +178,7 @@ class Settings {
     (int, DateTime)? updateOffered,
     // This too can be set back to `null`.
     Object? updateTarget = _keep,
+    Appearance? appearance,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -178,6 +198,7 @@ class Settings {
     updateTarget: identical(updateTarget, _keep)
         ? this.updateTarget
         : updateTarget as int?,
+    appearance: appearance ?? this.appearance,
   );
 }
 
@@ -304,6 +325,7 @@ class SettingsStore {
           ? (offeredBuild, offeredMoment)
           : null,
       updateTarget: targetBuild is int ? targetBuild : null,
+      appearance: Appearance.named(map['appearance']),
     );
     if (!hasId || !hasName) {
       try {
@@ -352,6 +374,8 @@ class SettingsStore {
         'updateOfferedAt': at.toUtc().toIso8601String(),
       },
       'updateTargetBuild': ?s.updateTarget,
+      // The system's look is the absence of a choice.
+      if (s.appearance != Appearance.system) 'appearance': s.appearance.name,
     });
     final written = _saving.then((_) => _write(text));
     // A save that failed holds up none after it.

@@ -443,7 +443,13 @@ class _SettingsBodyState extends State<SettingsBody> {
     final onQuit = widget.onQuit;
     final note = updater == null ? null : updateNoteText(s, updater.note);
     return [
-      PrefsHeading(s.preferences, first: true),
+      PrefsHeading(s.appearance, first: true),
+      AppearanceChoice(
+        s: s,
+        value: settings.appearance,
+        onChanged: app.setAppearance,
+      ),
+      PrefsHeading(s.preferences),
       PrefsCard(
         children: [
           PrefsLine(

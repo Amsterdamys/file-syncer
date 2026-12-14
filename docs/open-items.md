@@ -4,6 +4,47 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## V03 Soft Colors, the first step: colours, the theme choice and the four cards: built, seen only in tests (2026-12-14)
+
+`docs/decisions.md`, "V03 Soft Colors: colours, themes and the four
+cards".
+
+- **Nothing was seen on any device, emulator or simulator.** The
+  builder looked at pictures painted by the tests (Home, Settings, a
+  transfer and the first start, in both looks, in Roboto) beside the
+  design's pictures; nobody has seen the app itself in these colours.
+- **The Mac's title bar and menus following the chosen look**
+  (`setAppearance` in `Shell.swift`) were compiled
+  (`flutter build macos --debug`) and never run. Not seen: that the
+  title bar turns with Light and Dark, that System follows macOS again
+  at once, that the menu bar's menu and the folder chooser look right,
+  and how the plain title bar sits over the top of Home's wash.
+- **On Windows the title bar stays the system's**: a dark app under a
+  light title bar when Dark is chosen on a light system, and the other
+  way round. Not built.
+- **Android's and iOS's bars**: the tests see the style Flutter is
+  given (light signs over a dark page for a chosen Dark on a light
+  system); nobody saw the bars.
+- **The first frame at the start** has the system's look until the
+  settings are read; with Light chosen on a dark system that may be a
+  dark blink. Not seen, not measured.
+- **Left for the next steps of the design**: the device illustrations
+  and the grid of recipients with its dots and its corner tick, the
+  count "4 online · 2 offline" in green (the design's darker green for
+  it, `#006747`, and the greens and reds of a chosen tile, `#005C42` and
+  `#A91E33`, are not in the palette yet), the device type, the media
+  gallery, sorting in the review, the top bar with Help on the page of a
+  transfer (the design draws the three buttons there too; the app's
+  transfer page has its own bar).
+- **A switch between the looks runs Flutter's short fade** of the theme
+  (about a fifth of a second). The design says "in place"; whether the
+  fade is wanted was not asked.
+- **Home's panel of a send that went well** (green) is not in the
+  design's dark set; it keeps the builder's dark words on the pale green.
+- **The film and its poster** still show the earlier colours and the
+  earlier Home (`CHANGES.md` says to refresh them after the build).
+- `designs/screenshots/` shows the app before these colours.
+
 ## Tide, the last step: built, seen only in tests (2026-12-14)
 
 Resend (`docs/decisions.md`, "Manual resend"), the folders in the

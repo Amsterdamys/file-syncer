@@ -8,6 +8,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -65,6 +66,14 @@ void main() {
     shell = ChannelShell(home: '/Users/me');
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  test('setAppearance names the look for the window\'s frame', () async {
+    for (final look in Appearance.values) {
+      await shell.setAppearance(look);
+      expect(calls.last.method, 'setAppearance');
+      expect(calls.last.arguments, {'appearance': look.name});
+    }
+  });
 
   test(
     'chooseFolder sends the current folder and returns the choice',

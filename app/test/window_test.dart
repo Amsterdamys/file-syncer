@@ -154,12 +154,16 @@ void main() {
       )
       .value;
 
+  /// The bar's Settings button: the gear, with the word beside it from a
+  /// standard window on.
+  final settingsButton = find.byKey(const ValueKey('bar-settings'));
+
   /// Opens the Settings page, and in it the section [tab].
   Future<void> openSettings(
     WidgetTester tester, [
     SettingsTab tab = SettingsTab.setup,
   ]) async {
-    await tester.tap(find.widgetWithText(BarButton, app.strings.settings));
+    await tester.tap(settingsButton);
     await tester.pumpAndSettle();
     if (tab != SettingsTab.setup) await goTo(tester, tab);
   }
@@ -271,11 +275,49 @@ void main() {
                   )
                   .decoration
               as BoxDecoration;
-      expect(decoration.color, Palette.desktopLight.bar);
+      // Over home the bar is clear: home's wash goes on under it, drawn
+      // by the one ground both stand on.
+      expect(decoration.color, isNull);
       expect(
         (decoration.border! as Border).bottom.color,
         Palette.desktopLight.line,
       );
+      BoxDecoration barDecoration() =>
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: find.byType(DeskBar),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      SoftPainter ground() =>
+          tester
+                  .widget<CustomPaint>(
+                    find
+                        .descendant(
+                          of: find.byType(PageGround),
+                          matching: find.byType(CustomPaint),
+                        )
+                        .first,
+                  )
+                  .painter!
+              as SoftPainter;
+      expect(
+        find.ancestor(
+          of: find.byType(DeskBar),
+          matching: find.byType(PageGround),
+        ),
+        findsOneWidget,
+      );
+      expect(ground().fill, Palette.desktopLight.page);
+      // Settings stand on the plain page, under a bar of its colour.
+      await openSettings(tester);
+      expect(barDecoration().color, Palette.desktopLight.bar);
+      expect(ground().fill, everyElement(Palette.desktopLight.paper));
     });
 
     testWidgets('at 810 wide the cards stand beside the devices, a '
@@ -904,17 +946,15 @@ void main() {
 
     testWidgets('the cards carry the design\'s pictures', (tester) async {
       await pump(tester);
-      SendArt art(String key) => tester.widget<SendArt>(
+      ActionArt art(String key) => tester.widget<ActionArt>(
         find.descendant(
           of: find.byKey(ValueKey(key)),
-          matching: find.byType(SendArt),
+          matching: find.byType(ActionArt),
         ),
       );
-      expect(art('action-file').kind, SendArtKind.files);
-      expect(art('action-folder').kind, SendArtKind.filesAndFolders);
-      expect(art('action-file').color, Palette.light.fileInk);
-      expect(art('action-text').kind, SendArtKind.text);
-      expect(art('action-text').color, Palette.light.textInk);
+      expect(art('action-file').kind, ActionKind.files);
+      expect(art('action-text').kind, ActionKind.text);
+      expect(art('action-folder').kind, ActionKind.folders);
     });
 
     testWidgets('Send file lists what the file chooser returned', (
@@ -937,9 +977,9 @@ void main() {
       ]);
     });
 
-    testWidgets('a computer has three cards in one row, Files, Folder and '
-        'Text, and none for Media; Folder lists the folder with where its '
-        'files lie, and nothing asks which', (tester) async {
+    testWidgets('a computer has three cards in one row, Files, Text and '
+        'Folders, and none for Media; Folders lists the folder with where '
+        'its files lie, and nothing asks which', (tester) async {
       app.current = app.current.copyWith(target: phone);
       app.fakeShell.folderPicked = [
         PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip'),
@@ -953,9 +993,9 @@ void main() {
       final text = tester.getRect(find.byKey(const ValueKey('action-text')));
       expect(folder.top, file.top);
       expect(text.top, file.top);
-      expect(folder.left, greaterThan(file.right));
-      expect(text.left, greaterThan(folder.right));
-      await tester.tap(find.text('Folder'));
+      expect(text.left, greaterThan(file.right));
+      expect(folder.left, greaterThan(text.right));
+      await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(find.text('What do you want to send?'), findsNothing);
       expect(app.fakeShell.calls, ['chooseFolderToSend']);
@@ -963,7 +1003,7 @@ void main() {
       expect(send.prepared.single.folder, 'Trip');
       send.calls.clear();
       app.fakeShell.folderPicked = [];
-      await tester.tap(find.text('Folder'));
+      await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(send.calls, ['nothingInFolder']);
     });
@@ -1404,12 +1444,7 @@ void main() {
           size,
           'help',
         );
-        await fit.reachable(
-          tester,
-          find.widgetWithText(BarButton, s.settings),
-          size,
-          'Settings',
-        );
+        await fit.reachable(tester, settingsButton, size, 'Settings');
       });
     }
   });
@@ -1676,10 +1711,11 @@ void main() {
         s.sendFiles,
         s.sendFolder,
         s.sendTextButton,
-        s.settings,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
+      // A small window has the gear alone: its word is what it tells.
+      expect(find.byTooltip(s.settings), findsOneWidget);
 
       app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
       send.noticeLine = s.notFoundVpn('W' * 30);
@@ -1694,7 +1730,7 @@ void main() {
       await tester.ensureVisible(find.text(s.sendFiles));
       await tester.pump();
 
-      await tester.tap(find.text(s.settings));
+      await tester.tap(settingsButton);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byTooltip(s.backToHome), findsOneWidget);
@@ -1803,12 +1839,7 @@ void main() {
             for (final key in ['action-file', 'action-text']) {
               await fit.reachable(tester, find.byKey(ValueKey(key)), size, key);
             }
-            await fit.reachable(
-              tester,
-              find.text(s.settings),
-              size,
-              'Settings',
-            );
+            await fit.reachable(tester, settingsButton, size, 'Settings');
             await fit.reachable(
               tester,
               find.text('Pixel 8'),
@@ -1851,7 +1882,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'home with news');
       fit.wordsWhole(tester, 'home with news', known: knownCuts);
-      await tester.tap(find.text(s.settings));
+      await tester.tap(settingsButton);
       await tester.pumpAndSettle();
       for (final tab in SettingsTab.values) {
         await goTo(tester, tab);
@@ -1935,12 +1966,8 @@ void main() {
         // Home with no device.
         holds('home with no device');
         await reachable(find.text(s.searchAgain), 'search again');
-        for (final label in [
-          s.settings,
-          s.sendFiles,
-          s.sendFolder,
-          s.sendTextButton,
-        ]) {
+        await reachable(settingsButton, 'Settings');
+        for (final label in [s.sendFiles, s.sendFolder, s.sendTextButton]) {
           await reachable(find.text(label), label);
         }
 
@@ -1987,14 +2014,14 @@ void main() {
           s.sendFiles,
           s.sendFolder,
           s.sendTextButton,
-          s.settings,
         ]) {
           await reachable(find.text(label), label);
         }
+        await reachable(settingsButton, 'Settings');
         holds('home, reached');
 
         // Each section of Settings.
-        await tester.tap(find.text(s.settings));
+        await tester.tap(settingsButton);
         await tester.pumpAndSettle();
         holds('Settings');
         await reachable(find.byTooltip(s.backToHome), 'Back to home');
@@ -2493,8 +2520,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       fit.wordsWhole(tester, 'here', known: knownCuts);
+      await fit.reachable(tester, settingsButton, smallest, 'Settings');
       for (final label in [
-        s.settings,
         s.selectAll,
         s.sendFiles,
         s.sendFolder,

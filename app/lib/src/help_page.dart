@@ -36,9 +36,9 @@ class HelpPage extends StatelessWidget {
       void leave() => Navigator.of(context).maybePop();
       final cards = s.names([
         s.sendFiles,
-        if (shell.sendsFolders) s.sendFolder,
-        if (shell.sendsMedia) s.sendMedia,
         s.sendTextButton,
+        if (shell.sendsMedia) s.sendMedia,
+        if (shell.sendsFolders) s.sendFolder,
       ]);
       final steps = [
         (s.helpConnectTitle, s.helpConnectText),

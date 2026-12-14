@@ -206,6 +206,16 @@ class FakeShell implements Shell {
   @override
   Future<void> setMenu(Strings s) async => menus.add(s.lang);
 
+  /// The looks the window's frame was given, in order.
+  final appearances = <Appearance>[];
+  bool appearanceFails = false;
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {
+    if (appearanceFails) throw PlatformException(code: 'no');
+    appearances.add(appearance);
+  }
+
   /// Each time the app said whether to receive in the background, and in
   /// which language.
   final backgrounds = <(bool, Lang)>[];
@@ -686,6 +696,13 @@ class FakeApp extends AppController {
   Future<void> setUpdateOffered(int number, DateTime at) async {
     calls.add('setUpdateOffered $number');
     current = current.copyWith(updateOffered: (number, at));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {
+    calls.add('setAppearance ${appearance.name}');
+    current = current.copyWith(appearance: appearance);
     notifyListeners();
   }
 

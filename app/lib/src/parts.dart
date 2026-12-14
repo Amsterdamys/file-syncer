@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'controller.dart';
 import 'design.dart';
+import 'settings.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 
@@ -74,6 +76,32 @@ TextStyle barNameStyle(BuildContext context) => TextStyle(
 class BarBrand extends StatelessWidget {
   const BarBrand({super.key});
 
+  /// The name in [room]: as it is where it fits; a little smaller where
+  /// it nearly does (a small phone with large letters, whose bar has
+  /// three buttons); cut short where it would have to be much smaller.
+  Widget _name(BuildContext context, double room) {
+    final style = barNameStyle(context);
+    final scaler = headingScaler(context);
+    final name = Text(
+      'File Syncer',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+      textScaler: scaler,
+    );
+    final system = MediaQuery.textScalerOf(context).scale(100) / 100;
+    final wide =
+        textWidths(context, 'File Syncer', style).line *
+        (scaler.scale(100) / 100) /
+        system;
+    if (wide <= room || room < wide * 0.7) return name;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text('File Syncer', maxLines: 1, style: style, textScaler: scaler),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = Device.phoneOf(context) ? Tide.barIcon : Tide.barIconDesktop;
@@ -86,15 +114,7 @@ class BarBrand extends StatelessWidget {
                 // The name only where at least a letter or two of it fit.
                 if (box.maxWidth >= size + 8 + 24) ...[
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'File Syncer',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: barNameStyle(context),
-                      textScaler: headingScaler(context),
-                    ),
-                  ),
+                  Expanded(child: _name(context, box.maxWidth - size - 8)),
                 ],
               ],
             ),
@@ -299,9 +319,9 @@ class BarButton extends StatelessWidget {
     final radius = BorderRadius.circular(
       phone ? Tide.barButtonRadius : Tide.barButtonRadiusDesktop,
     );
-    final icon = SymbolIcon(symbol, size: phone ? 21 : 17, color: p.ink);
+    final icon = SymbolIcon(symbol, size: phone ? 21 : 17, color: p.glyph);
     final style = ButtonStyle(
-      foregroundColor: WidgetStatePropertyAll(p.ink),
+      foregroundColor: WidgetStatePropertyAll(p.glyph),
       backgroundColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.hovered) ? p.tint : p.surface,
       ),
@@ -337,10 +357,7 @@ class BarButton extends StatelessWidget {
       visualDensity: VisualDensity.standard,
     );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: Tide.cardShadow,
-      ),
+      decoration: BoxDecoration(borderRadius: radius, boxShadow: p.shade),
       child: showLabel
           ? TextButton(
               onPressed: onPressed,
@@ -362,6 +379,30 @@ class BarButton extends StatelessWidget {
               icon: icon,
               style: style,
             ),
+    );
+  }
+}
+
+/// The button of a top bar that changes the look of the app, where the
+/// bar has Help and Settings: it stands before Help and shows what a tap
+/// does. On a light screen a moon, which sets Dark; on a dark one a sun,
+/// which sets Light. Either stays, on this device, until it is changed
+/// here or in Settings → App, where System follows the system again.
+class AppearanceButton extends StatelessWidget {
+  const AppearanceButton({super.key, required this.app});
+
+  final AppController app;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final s = app.strings;
+    return BarButton(
+      key: const ValueKey('bar-appearance'),
+      symbol: dark ? Symbol.sun : Symbol.moon,
+      label: dark ? s.switchToLight : s.switchToDark,
+      onPressed: () =>
+          app.setAppearance(dark ? Appearance.light : Appearance.dark),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/parts.dart';
@@ -198,7 +199,7 @@ void main() {
                     )
                     .decoration
                 as BoxDecoration;
-        expect(shadow.boxShadow, Tide.cardShadow);
+        expect(shadow.boxShadow, p.shade);
         expect(shadow.borderRadius, BorderRadius.circular(15));
         // The words are its tooltip, not drawn.
         expect(find.text('Settings'), findsNothing);
@@ -288,6 +289,52 @@ void main() {
       expect(tester.takeException(), isNull);
       await at(20);
       expect(find.byType(AppIcon), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a name that nearly fits is drawn a little smaller, whole; '
+        'one that would have to be much smaller is cut short', (tester) async {
+      Future<void> at(double room) => tester.pumpWidget(
+        Device(
+          phone: false,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: 28 + 8 + room, child: const BarBrand()),
+              ),
+            ),
+          ),
+        ),
+      );
+      final fitted = find.descendant(
+        of: find.byType(BarBrand),
+        matching: find.byType(FittedBox),
+      );
+      // In the test font the eleven letters are 16 wide each: 176.
+      await at(176);
+      expect(fitted, findsNothing);
+      expect(tester.getSize(find.text('File Syncer')).width, 176);
+      // Room for most of it: all of it, smaller.
+      await at(150);
+      expect(fitted, findsOneWidget);
+      expect(tester.getSize(fitted).width, lessThanOrEqualTo(150));
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('File Syncer'))
+            .didExceedMaxLines,
+        isFalse,
+      );
+      // Far too little: cut short at its own size, as before.
+      await at(100);
+      expect(fitted, findsNothing);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('File Syncer'))
+            .didExceedMaxLines,
+        isTrue,
+      );
       expect(tester.takeException(), isNull);
     });
   });

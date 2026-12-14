@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
-/// The colours of the approved design "Tide", by what they are for. There
-/// is one set for a light screen and one for a dark one; the app follows
-/// the system. A phone and a computer have the same colours.
+/// The colours of the approved design "V03 Soft Colors", by what they are
+/// for. There is one set for a light screen and one for a dark one; which
+/// is shown is the user's choice ([Appearance] in the settings: as the
+/// system, light, dark). A phone and a computer have the same colours.
 ///
-/// The light set is the design's own (`designs/latest/styles.json` and its
-/// prototype). The design has no dark set: [dark] was derived from the
-/// light one, in the same blue.
+/// Both sets are the design's own (`designs/latest/styles.json`,
+/// `styles-dark.json` and the prototype's `tones.css`).
 @immutable
 class Palette extends ThemeExtension<Palette> {
   const Palette({
@@ -39,6 +42,17 @@ class Palette extends ThemeExtension<Palette> {
     required this.warningTile,
     required this.warningTileInk,
     required this.warningTileLine,
+    required this.selection,
+    required this.actionLabel,
+    required this.outgoingPanel,
+    required this.incomingPanel,
+    required this.heldPanel,
+    required this.onPanel,
+    required this.page,
+    required this.chosen,
+    required this.action,
+    required this.actionRim,
+    required this.shade,
   });
 
   /// The page.
@@ -110,79 +124,141 @@ class Palette extends ThemeExtension<Palette> {
   final Color warningTileInk;
   final Color warningTileLine;
 
+  /// The border and the tick of what is chosen: a device's tile, a choice
+  /// of the settings.
+  final Color selection;
+
+  /// The words on a card that sends ([action]).
+  final Color actionLabel;
+
+  /// The panel of what is being sent, of what is being received and of
+  /// what waits (the page of a transfer, and Home's panels), and the words
+  /// on each. On a dark screen they are deeper than [outgoing] and
+  /// [incoming], which colour the lists.
+  final Color outgoingPanel;
+  final Color incomingPanel;
+  final Color heldPanel;
+  final Color onPanel;
+
+  /// Home's ground, from its lower left corner to its upper right
+  /// ([PageGround]): three colours, at [pageStops].
+  final List<Color> page;
+
+  /// The fill of a tile that is chosen, from its lower left corner.
+  final List<Color> chosen;
+
+  /// A card that sends: its surface, and the thin rim round it, each from
+  /// the lower left corner.
+  final List<Color> action;
+  final List<Color> actionRim;
+
+  /// The shadow of a card (`--shade`).
+  final List<BoxShadow> shade;
+
+  /// The symbol of a top bar's button.
+  Color get glyph => fileInk;
+
   /// What is being sent: its bar and its panel, the text on the panel, and
   /// the soft ground of its icon.
   Color get outgoing => accent;
   Color get onOutgoing => onAccent;
   Color get outgoingSoft => tint;
 
-  /// Tide on a light screen: the design's own colours. [goodSoft] alone is
-  /// a little lighter than the design's green tile ([goodTile]), so that
-  /// [good] can be read on it.
+  /// V03 Soft Colors on a light screen: the design's own colours
+  /// (`styles.json`). [goodSoft] alone is a little lighter than the
+  /// design's green tile ([goodTile]), so that [good] can be read on it.
   static const Palette light = Palette(
-    paper: Color(0xFFF6FAFD),
-    bar: Color(0xFFF6FAFD),
+    paper: Color(0xFFFAF9FD),
+    bar: Color(0xFFFAF9FD),
     surface: Color(0xFFFFFFFF),
     soft: Color(0xFFF0F2F8),
-    ink: Color(0xFF142C46),
-    muted: Color(0xFF606F81),
-    line: Color(0xFFDCE6EE),
-    accent: Color(0xFF1166BD),
+    ink: Color(0xFF2A224F),
+    muted: Color(0xFF54506B),
+    line: Color(0xFFE8E4F4),
+    accent: Color(0xFF5B3BB3),
     onAccent: Color(0xFFFFFFFF),
-    tint: Color(0xFFE0EFFF),
-    good: Color(0xFF008060),
+    tint: Color(0xFFF3EFFF),
+    good: Color(0xFF007A58),
     warning: Color(0xFFA35409),
     danger: Color(0xFFBE363D),
     goodSoft: Color(0xFFE9F9F2),
     warningSoft: Color(0xFFFFF4EC),
     dangerSoft: Color(0xFFFFF1F1),
-    fileCard: Color(0xFFDAEAFF),
-    fileInk: Color(0xFF1454B6),
-    textCard: Color(0xFFE8EBFF),
-    textInk: Color(0xFF4D55AE),
-    incoming: Color(0xFF5159AF),
+    fileCard: Color(0xFFF3EFFF),
+    fileInk: Color(0xFF5B3BB3),
+    textCard: Color(0xFFF3EFFF),
+    textInk: Color(0xFF5B3BB3),
+    incoming: Color(0xFF392977),
     onIncoming: Color(0xFFFFFFFF),
-    incomingSoft: Color(0xFFE8EBFF),
+    incomingSoft: Color(0xFFF3EFFF),
     goodTile: Color(0xFFDFF7EC),
     goodTileInk: Color(0xFF07644C),
     goodTileLine: Color(0xFF99DABF),
     warningTile: Color(0xFFFFF4EC),
     warningTileInk: Color(0xFF91440B),
     warningTileLine: Color(0xFFEFD7C8),
+    selection: Color(0xFF5B3BB3),
+    actionLabel: Color(0xFF4F3294),
+    outgoingPanel: Color(0xFF5B3BB3),
+    incomingPanel: Color(0xFF392977),
+    heldPanel: Color(0xFF875012),
+    onPanel: Color(0xFFFFFFFF),
+    page: [Color(0xFFCAB7FF), Color(0xFFF3EFFF), Color(0xFFFFFFFF)],
+    chosen: [Color(0xFFF3EFFF), Color(0xFFFFFFFF)],
+    action: [Color(0xFFFFFFFF), Color(0xFFF7F2FF)],
+    actionRim: [Color(0xFF8452CE), Color(0xFFCAB7FF)],
+    shade: Tide.cardShadow,
   );
 
-  /// Tide on a dark screen. Not in the design: derived from [light].
+  /// V03 Soft Colors on a dark screen: the design's own colours
+  /// (`styles-dark.json`, and `tones.css` for the panels, the notes and
+  /// the tiles).
   static const Palette dark = Palette(
-    paper: Color(0xFF0C1725),
-    bar: Color(0xFF0C1725),
-    surface: Color(0xFF14243A),
-    soft: Color(0xFF1D2F47),
-    ink: Color(0xFFE6EEF7),
-    muted: Color(0xFFA3B3C6),
-    line: Color(0xFF2B3F58),
-    accent: Color(0xFF6FB3F7),
-    onAccent: Color(0xFF04203C),
-    tint: Color(0xFF16365A),
-    good: Color(0xFF5FD4A9),
-    warning: Color(0xFFF2B56E),
-    danger: Color(0xFFFF9BA2),
-    goodSoft: Color(0xFF11362C),
-    warningSoft: Color(0xFF3D2B14),
-    dangerSoft: Color(0xFF42232A),
-    fileCard: Color(0xFF17355A),
-    fileInk: Color(0xFF9CC8FC),
-    textCard: Color(0xFF292D5A),
-    textInk: Color(0xFFBDC2FF),
-    incoming: Color(0xFFA7ADF8),
-    onIncoming: Color(0xFF15183F),
-    incomingSoft: Color(0xFF292D5A),
-    goodTile: Color(0xFF11362C),
-    goodTileInk: Color(0xFF8FE3C2),
-    goodTileLine: Color(0xFF1F5E4B),
-    warningTile: Color(0xFF3D2B14),
-    warningTileInk: Color(0xFFF5C48A),
-    warningTileLine: Color(0xFF6A4A22),
+    paper: Color(0xFF151421),
+    bar: Color(0xFF151421),
+    surface: Color(0xFF222131),
+    soft: Color(0xFF39334D),
+    ink: Color(0xFFF7F5FF),
+    muted: Color(0xFFBBB8CF),
+    line: Color(0xFF413D55),
+    accent: Color(0xFFC2ABFF),
+    onAccent: Color(0xFF21163C),
+    tint: Color(0xFF382D55),
+    good: Color(0xFF68E1B4),
+    warning: Color(0xFFFFCA87),
+    danger: Color(0xFFFF989F),
+    goodSoft: Color(0xFF18382F),
+    warningSoft: Color(0xFF402D25),
+    dangerSoft: Color(0xFF462633),
+    fileCard: Color(0xFF31294A),
+    fileInk: Color(0xFFD7CAFF),
+    textCard: Color(0xFF31294A),
+    textInk: Color(0xFFD7CAFF),
+    incoming: Color(0xFFB5C1FF),
+    onIncoming: Color(0xFF21163C),
+    incomingSoft: Color(0xFF303350),
+    goodTile: Color(0xFF18382F),
+    goodTileInk: Color(0xFF68E1B4),
+    goodTileLine: Color(0xFF346853),
+    warningTile: Color(0xFF402D25),
+    warningTileInk: Color(0xFFFFCA87),
+    warningTileLine: Color(0xFF73503B),
+    selection: Color(0xFFB89AFF),
+    actionLabel: Color(0xFFF1EAFF),
+    outgoingPanel: Color(0xFF6947BB),
+    incomingPanel: Color(0xFF494D91),
+    heldPanel: Color(0xFF7D4A1D),
+    onPanel: Color(0xFFFFFFFF),
+    page: [Color(0xFF3C2A62), Color(0xFF201B33), Color(0xFF151421)],
+    chosen: [Color(0xFF423164), Color(0xFF30284C)],
+    action: [Color(0xFF302946), Color(0xFF262239)],
+    actionRim: [Color(0xFF936CD2), Color(0xFF5E537E)],
+    shade: Tide.cardShadowDark,
   );
+
+  /// Where the three colours of [page] stand along its line. The design
+  /// starts the first 6 % before the corner; the line here starts there.
+  static const List<double> pageStops = [0, 0.5 / 1.06, 0.84 / 1.06];
 
   /// The names the phone's and the computer's palettes had while they
   /// differed. They are the same two palettes now.
@@ -227,6 +303,17 @@ class Palette extends ThemeExtension<Palette> {
     Color? warningTile,
     Color? warningTileInk,
     Color? warningTileLine,
+    Color? selection,
+    Color? actionLabel,
+    Color? outgoingPanel,
+    Color? incomingPanel,
+    Color? heldPanel,
+    Color? onPanel,
+    List<Color>? page,
+    List<Color>? chosen,
+    List<Color>? action,
+    List<Color>? actionRim,
+    List<BoxShadow>? shade,
   }) => Palette(
     paper: paper ?? this.paper,
     bar: bar ?? this.bar,
@@ -257,12 +344,26 @@ class Palette extends ThemeExtension<Palette> {
     warningTile: warningTile ?? this.warningTile,
     warningTileInk: warningTileInk ?? this.warningTileInk,
     warningTileLine: warningTileLine ?? this.warningTileLine,
+    selection: selection ?? this.selection,
+    actionLabel: actionLabel ?? this.actionLabel,
+    outgoingPanel: outgoingPanel ?? this.outgoingPanel,
+    incomingPanel: incomingPanel ?? this.incomingPanel,
+    heldPanel: heldPanel ?? this.heldPanel,
+    onPanel: onPanel ?? this.onPanel,
+    page: page ?? this.page,
+    chosen: chosen ?? this.chosen,
+    action: action ?? this.action,
+    actionRim: actionRim ?? this.actionRim,
+    shade: shade ?? this.shade,
   );
 
   @override
   Palette lerp(Palette? other, double t) {
     if (other == null) return this;
     Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    List<Color> mixAll(List<Color> a, List<Color> b) => [
+      for (var i = 0; i < a.length; i++) mix(a[i], b[i]),
+    ];
     return Palette(
       paper: mix(paper, other.paper),
       bar: mix(bar, other.bar),
@@ -293,12 +394,24 @@ class Palette extends ThemeExtension<Palette> {
       warningTile: mix(warningTile, other.warningTile),
       warningTileInk: mix(warningTileInk, other.warningTileInk),
       warningTileLine: mix(warningTileLine, other.warningTileLine),
+      selection: mix(selection, other.selection),
+      actionLabel: mix(actionLabel, other.actionLabel),
+      outgoingPanel: mix(outgoingPanel, other.outgoingPanel),
+      incomingPanel: mix(incomingPanel, other.incomingPanel),
+      heldPanel: mix(heldPanel, other.heldPanel),
+      onPanel: mix(onPanel, other.onPanel),
+      page: mixAll(page, other.page),
+      chosen: mixAll(chosen, other.chosen),
+      action: mixAll(action, other.action),
+      actionRim: mixAll(actionRim, other.actionRim),
+      shade: BoxShadow.lerpList(shade, other.shade, t)!,
     );
   }
 }
 
-/// The shapes of the approved design "Tide": how round things are, and the
-/// shadow under what lies on the page.
+/// The shapes of the approved design: how round things are, and the
+/// shadow under what lies on the page. The name is that of the design
+/// before "V03 Soft Colors", whose shapes these still are.
 abstract final class Tide {
   /// A card or a panel on the page (`--radius`).
   static const double cardRadius = 20;
@@ -306,10 +419,11 @@ abstract final class Tide {
   /// The tile of a device (`.people .peer`).
   static const double deviceRadius = 18;
 
-  /// The cards that send files and a text (`.action`); in a computer's
-  /// narrow window they are a little less round.
-  static const double actionRadius = 24;
-  static const double actionRadiusCompact = 19;
+  /// The cards that send (`.four .action`): in a computer's small window
+  /// they are less round, in its broadest more.
+  static const double actionRadius = 21;
+  static const double actionRadiusCompact = 17;
+  static const double actionRadiusBroad = 24;
 
   /// A button with words on it (`.big`, `.footbar button`). A computer's
   /// lower button is less round, or it would be a pill.
@@ -352,7 +466,13 @@ abstract final class Tide {
   static const double barIcon = 32;
   static const double barIconDesktop = 28;
 
-  /// The shadow of a card (`--shade`).
+  /// The shadow of a card on a dark screen.
+  static const List<BoxShadow> cardShadowDark = [
+    BoxShadow(color: Color(0x22090717), offset: Offset(0, 2), blurRadius: 5),
+  ];
+
+  /// The shadow of a card on a light screen. What is drawn takes
+  /// [Palette.shade], which is this or [cardShadowDark].
   static const List<BoxShadow> cardShadow = [
     BoxShadow(
       color: Color(0x111C2868),
@@ -375,14 +495,14 @@ abstract final class Tide {
     color: color ?? p.surface,
     border: Border.all(color: p.line),
     borderRadius: BorderRadius.circular(radius),
-    boxShadow: shadow ? cardShadow : null,
+    boxShadow: shadow ? p.shade : null,
   );
 
   /// The shadow alone, for a card that is drawn by something else (a
   /// [Material] with a shape): what stands round it.
-  static BoxDecoration shadowOf(double radius) => BoxDecoration(
+  static BoxDecoration shadowOf(Palette p, double radius) => BoxDecoration(
     borderRadius: BorderRadius.circular(radius),
-    boxShadow: cardShadow,
+    boxShadow: p.shade,
   );
 
   /// The shadow of a box in the middle of a computer's window
@@ -390,6 +510,139 @@ abstract final class Tide {
   static const List<BoxShadow> boxShadow = [
     BoxShadow(color: Color(0x290B255F), offset: Offset(0, 22), blurRadius: 80),
   ];
+}
+
+/// What lies over the window under a box or a sheet (`.veil`).
+Color veilOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xA6080615)
+    : const Color(0x5218213C);
+
+/// The fill of a button that does what cannot be undone, under white
+/// words (`.ps-danger`): the danger colour, deeper on a dark screen, where
+/// that colour is a pale one for words.
+Color dangerFillOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? const Color(0xFF982C44)
+    : Palette.of(context).danger;
+
+/// The small badge of a PDF in a list of files: its ground and its
+/// letters, in each look.
+(Color ground, Color letters) pdfBadgeOf(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? (const Color(0xFF462633), const Color(0xFFFF989F))
+    : (const Color(0xFFFFEDEF), const Color(0xFFBD3844));
+
+/// A gradient along a line at [degrees] as CSS counts them (0 is upwards,
+/// 90 to the right) across [box]: its two ends, as `linear-gradient` has
+/// them, with the box's corners on the first and the last colour.
+ui.Gradient cssGradient(
+  Rect box,
+  double degrees,
+  List<Color> colors, [
+  List<double>? stops,
+]) {
+  final angle = degrees * math.pi / 180;
+  final along = Offset(math.sin(angle), -math.cos(angle));
+  final half =
+      (box.width * math.sin(angle).abs() + box.height * math.cos(angle).abs()) /
+      2;
+  return ui.Gradient.linear(
+    box.center - along * half,
+    box.center + along * half,
+    colors,
+    stops ?? [for (var i = 0; i < colors.length; i++) i / (colors.length - 1)],
+  );
+}
+
+/// Paints a rounded box filled with a gradient ([fill], at [degrees]), and
+/// round it either a rim that is a gradient too ([rim], [rimWidth] wide)
+/// or a plain [border].
+class SoftPainter extends CustomPainter {
+  const SoftPainter({
+    required this.fill,
+    this.stops,
+    this.degrees = 42,
+    this.radius = 0,
+    this.rim,
+    this.rimWidth = 1,
+    this.border,
+    this.borderWidth = 1,
+  });
+
+  final List<Color> fill;
+  final List<double>? stops;
+  final double degrees;
+  final double radius;
+  final List<Color>? rim;
+  final double rimWidth;
+  final Color? border;
+  final double borderWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final outer = RRect.fromRectAndRadius(box, Radius.circular(radius));
+    final edge = rim != null ? rimWidth : (border != null ? borderWidth : 0.0);
+    if (rim case final rim?) {
+      canvas.drawRRect(outer, Paint()..shader = cssGradient(box, degrees, rim));
+    } else if (border case final border?) {
+      canvas.drawRRect(outer, Paint()..color = border);
+    }
+    final inner = edge > 0 ? outer.deflate(edge) : outer;
+    canvas.drawRRect(
+      inner,
+      Paint()..shader = cssGradient(inner.outerRect, degrees, fill, stops),
+    );
+  }
+
+  @override
+  bool shouldRepaint(SoftPainter old) =>
+      !_same(old.fill, fill) ||
+      !_same(old.rim, rim) ||
+      old.degrees != degrees ||
+      old.radius != radius ||
+      old.rimWidth != rimWidth ||
+      old.border != border ||
+      old.borderWidth != borderWidth;
+
+  static bool _same(List<Color>? a, List<Color>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// The ground of Home, on a phone and in a computer's window: the
+/// design's soft wash, from the lower left corner into the page's own
+/// colour ([Palette.page], at 36 degrees). The design gives it to Home
+/// alone; every other page stands on [Palette.paper]. It is the one place
+/// that draws it.
+class PageGround extends StatelessWidget {
+  const PageGround({super.key, this.wash = true, required this.child});
+
+  /// Whether the wash is drawn. Without it the ground is the plain page:
+  /// for a frame that holds Home at one time and another page at another,
+  /// and must not build what it holds anew between them.
+  final bool wash;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return CustomPaint(
+      painter: SoftPainter(
+        fill: wash ? p.page : [p.paper, p.paper, p.paper],
+        stops: Palette.pageStops,
+        degrees: 36,
+      ),
+      child: child,
+    );
+  }
 }
 
 /// The size of the big heading of a computer's page or box: 4.8 % of the
@@ -482,7 +735,7 @@ ThemeData appTheme(Brightness brightness, {bool desktop = false}) {
     surfaceContainerHigh: p.surface,
     surfaceContainerHighest: p.soft,
     surfaceTint: Colors.transparent,
-    scrim: const Color(0xFF0C1725),
+    scrim: const Color(0xFF18213C),
   );
   final base = ThemeData(
     useMaterial3: true,

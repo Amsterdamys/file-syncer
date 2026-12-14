@@ -50,6 +50,9 @@ enum Symbol {
   save,
   arrowUp,
   arrowDown,
+  moon,
+  sun,
+  contrast,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -311,6 +314,22 @@ const Map<Symbol, List<_Piece>> _pieces = {
   // Not in the design's sheet: its arrows to the sides, turned.
   Symbol.arrowUp: [_Piece.path('M12 20V5m-6 6 6-6 6 6')],
   Symbol.arrowDown: [_Piece.path('M12 4v15m6-6-6 6-6-6')],
+  // The looks of the app (`assets/appearance-*.svg`): dark, light, and
+  // the system's, a disc that is half of each.
+  Symbol.moon: [
+    _Piece.path('M20.8 14.3A9.1 9.1 0 0 1 9.7 3.2 9.1 9.1 0 1 0 20.8 14.3Z'),
+  ],
+  Symbol.sun: [
+    _Piece.oval(12, 12, 4, 4),
+    _Piece.path(
+      'M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41'
+      'm0-14.14-1.41 1.41M6.34 17.66l-1.41 1.41',
+    ),
+  ],
+  Symbol.contrast: [
+    _Piece.oval(12, 12, 9, 9),
+    _Piece.path('M12 3a9 9 0 0 1 0 18Z', filled: true),
+  ],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.

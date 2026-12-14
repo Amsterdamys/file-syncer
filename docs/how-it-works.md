@@ -66,11 +66,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `widgets.dart` | Pieces both use: the page **Rename this device** (`showNameBox`) and the field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **Set up my first device** and **Join my devices**), joining (`showJoinDevices`; the six digits typed with `CodeFormatter`; the warning that this device leaves its devices stands on the page), **Add another device** (`showAddDevice`: the digits, then Connected, Code expired or Too many attempts, the last two with **Show a new code**), **Encryption & recovery** (`showRecovery`, `RecoveryPage`: the explanation, the question before **Reset encryption**, and "New key created"). All are pages in the frame of `TidePage`, on a computer too. `confirmBox` stays for the questions of home's panels. |
 | `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices), `RecipientTile` (a device with its presence and its tick; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files**, **Folder**, **Media** and **Text**, of which a system has three or four: `Shell.sendsFolders`, `Shell.sendsMedia`). |
-| `design.dart` | The colours of the design "Tide" for light and dark (`Palette`: one pair for a phone and a computer), its shapes (`Tide`: the radii, the heights of buttons, the card's shadow) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
+| `design.dart` | The colours of the design "V03 Soft Colors" for light and dark (`Palette`: one pair for a phone and a computer, each the design's own; besides single colours it holds the gradients of Home's ground, of a chosen tile and of a card that sends, and the card's shadow of its look), the shapes (`Tide`: the radii, the heights of buttons; the name is the earlier design's) and the theme made of them. `PageGround` is the one place that draws Home's wash (the phone's Home, and a computer's window while it shows Home, bar included; with `wash: false` the plain page); `SoftPainter` and `cssGradient` draw a gradient at a CSS angle with a rim or a border. `veilOf`, `dangerFillOf` and `pdfBadgeOf` are the few colours that depend on the look and are not in the palette. Which look is shown is `Settings.appearance` (`Appearance`: system, light, dark), turned into `MaterialApp.themeMode` by `LocalizedApp` (`widgets.dart`, `themeModeOf`): a change repaints in place, the pages and their state stay. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
 | `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
-| `art.dart` | The pictures of what can be sent (`SendArt`: a folder with a file, two speech bubbles, a stack of pages), drawn from path data in the colour given. |
+| `art.dart` | The pictures of Home's four cards (`ActionArt`, `ActionKind`: files, text, media, folders), drawn in code from the design's `assets/action-*.svg` in their own colours for each look (`ActionPaints`). `SendArt` is the earlier one-colour line picture; nothing in the app draws it since the cards have their own. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`) and the white square button (`BarButton`). |
+| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`), the square button (`BarButton`) and the button that changes the look (`AppearanceButton`: a moon or a sun before Help, on Home's bar). |
 | `settings_parts.dart` | The six digits of **Add another device** with how long they still work (`CodeTicket`), and the titled group that other pages still use (`SectionTitle`, `SettingsGroup`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
@@ -206,7 +206,12 @@ Mac, `app/macos/Runner/`:
   since 2026-12-14 they are pages inside the window (`InApp`, through
   `ChannelShell`, which is given the app's navigator), and the Swift
   that drew the two panels is gone. `Tint.bar`, the colour of the
-  window's title bar, is what is left of their palette.
+  window's title bar, is what is left of their palette: it is the
+  colour of the app's page in each look. `setAppearance` gives the
+  whole app (`NSApp.appearance`) the look chosen in the settings, so
+  that the title bar, the menus and the system's dialogs have it too;
+  "system" follows macOS again. The controller sends it at the start and
+  at every change (`Shell.setAppearance`; nothing on the other systems).
 
 The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
 Apple developer account is needed.
@@ -1286,6 +1291,8 @@ with only the user allowed to read it, then renamed over the old one, one
 save at a time), `code` and `codeChosen` (version 1's, kept for the hint),
 `folder`,
 `askFirst`, `showOnReceive`, `startAtLogin`, `language`, `background`,
+`appearance` (`light` or `dark`; absent for the system's look, and
+anything else is read as that),
 `autoUpdate`, `updateCheckedAt` (when the app last asked for the newest
 version and got an answer), and
 `targets` (the chosen devices, each with its last `address`, in the

@@ -10,6 +10,7 @@ import 'design.dart';
 import 'l10n.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
+import 'settings.dart';
 import 'sheets.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
@@ -246,6 +247,13 @@ Future<void> chooseLanguage(AppController app, String key) =>
 ///
 /// A change of the system's languages while the app runs reaches [app]
 /// at once: with no language chosen, every page follows it.
+/// What Flutter calls the look the user chose.
+ThemeMode themeModeOf(Appearance appearance) => switch (appearance) {
+  Appearance.system => ThemeMode.system,
+  Appearance.light => ThemeMode.light,
+  Appearance.dark => ThemeMode.dark,
+};
+
 class LocalizedApp extends StatefulWidget {
   const LocalizedApp({
     super.key,
@@ -298,6 +306,9 @@ class _LocalizedAppState extends State<LocalizedApp>
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: appTheme(Brightness.light, desktop: phone == false),
         darkTheme: appTheme(Brightness.dark, desktop: phone == false),
+        // The system's look, or the one chosen for this device. A change
+        // repaints what is on screen in place: no page is built anew.
+        themeMode: themeModeOf(app.settings.appearance),
         // No page has a bar of its own to tell the system which colour its
         // clock and its buttons should have over the app's background.
         builder: (context, child) {

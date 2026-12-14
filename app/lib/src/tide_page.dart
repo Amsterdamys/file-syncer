@@ -545,18 +545,18 @@ class FileThumb extends StatelessWidget {
         height: 39,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFFFEDEF),
+          color: pdfBadgeOf(context).$1,
           borderRadius: BorderRadius.circular(7),
         ),
         // The name of the format, the same in every language.
-        child: const Text(
+        child: Text(
           'PDF',
           textScaler: TextScaler.noScaling,
           style: TextStyle(
             fontSize: 10,
             height: 1,
             fontWeight: FontWeight.w800,
-            color: Color(0xFFBD3844),
+            color: pdfBadgeOf(context).$2,
           ),
         ),
       ),

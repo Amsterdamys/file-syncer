@@ -7,6 +7,7 @@ import 'design.dart';
 import 'in_app.dart';
 import 'l10n.dart';
 import 'phone_shell.dart';
+import 'settings.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
@@ -290,6 +291,9 @@ class IosShell implements Shell {
 
   @override
   Future<void> setMenu(Strings s) async {}
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {}
 
   @override
   Future<void> setBackground(bool on, Strings s) async {}
