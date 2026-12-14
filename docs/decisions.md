@@ -1882,3 +1882,69 @@ shown.
 - Not changed: by itself the app looks at most every two hours, and a
   phone only when it is opened. A version that comes out right after an
   update is found at the next look.
+
+## Tide: the look (2026-12-14)
+
+The owner approved the design "Tide" on 2026-12-14 (`designs/latest/`:
+`FEATURES.md`, `styles.json`, the prototype's CSS and the pictures in
+`boards/`). The app is rebuilt to it in steps. The first step is the
+shared look only; the screens keep their structure until their own step.
+
+- **The colours come from the design.** `Palette.light` in
+  `app/lib/src/design.dart` holds the values of `styles.json` and the
+  prototype's CSS: the page `#F6FAFD`, ink `#142C46`, the blue accent
+  `#1166BD`, the card for files `#DAEAFF` with `#1454B6`, the card for
+  text `#E8EBFF` with `#4D55AE`, what is received `#5159AF` (what is sent
+  is the accent), the green, amber and red, and the soft fills of the
+  tiles and buttons. One value differs: `goodSoft` is `#E9F9F2`, a little
+  lighter than the design's green tile (`#DFF7EC`, kept as `goodTile`
+  with its own darker words), because the design's green `#008060` on
+  that tile has a contrast of 4.4 and the tests ask 4.5 of every text.
+- **A phone and a computer have the same colours.** The four old names
+  (`mobileLight`, `desktopDark`, ...) stay as names for the two palettes.
+- **The dark theme is derived, not designed.** The design has no dark
+  theme, and the owner decided that the app keeps following the system's
+  dark setting. `Palette.dark` was made by the builder in the same blue:
+  a deep navy page, lighter navy cards, light ink, a lighter blue accent
+  with dark words on it, dark tinted cards for files and text. Every pair
+  of text and ground passes the same contrast tests as the light one
+  (`app/test/design_test.dart`). The owner has not seen it
+  (`docs/open-items.md`).
+- **Shapes have names.** `Tide` in `design.dart`: a card 20, a device's
+  tile 18, an action card 24 (19 in a computer's narrow window), a button
+  14, the square button of a top bar 15 (12 on a computer), and the
+  card's shadow. The shared parts use the names and not numbers.
+- **Buttons have no frames.** The main one is solid blue with white
+  words; another one is ink on soft grey (`base` and `quiet` look the
+  same); one that stops something is red on soft pink (`stop` and
+  `danger` look the same); a link is blue words alone. A transfer page's
+  `quiet` button stays a link.
+- **The app's icon stands next to the name in every top bar, on Windows
+  too.** Until now the bar of a Windows window held the buttons alone,
+  because Windows shows the name in its title. The design draws the same
+  bar on every system. Where a Windows window has no bar (the first
+  start, Settings) it still has none: that is for the steps that rebuild
+  those screens. The icon is painted in code from
+  `designs/latest/assets/app-icon.svg` (`AppIcon`), without the faint
+  lines in its background; the one-colour line mark (`BrandMark`) stays
+  for a device in a row.
+- **The buttons of a top bar are white rounded squares** with a hairline
+  and the card's shadow (`BarButton`): help, the gear, the way back. On a
+  computer the gear has the word "Settings" beside it. The line under a
+  phone's top bar is gone; a computer's bar keeps it and is 53 high.
+- **A computer's buttons keep their old size for now.** The design's are
+  42 high in 15. With the design's sizes for the buttons, the bar and the
+  cards all at once, the old screens failed the tests of text ×2 in
+  Russian and Serbian in a 420 × 540 window. The bar's part of that was
+  found and mended; the buttons were put back (32 high in 12.5, rounded
+  10, since 14 would make a pill) and the design's size was not tried
+  again alone. The screens' own steps set it. A phone's buttons are the
+  design's: 48 high, rounded 14, in 15.
+- **The two action cards have a picture above the words and no arrow**
+  (`SendArt` in `art.dart`, from the prototype's `art.js`). Their words
+  and their sizes are still the old ones: the step that rebuilds home
+  makes them the design's squares and renames them.
+- **Two symbols are not from the design's sheet**: the keypad (ten dots)
+  and the arrows up and down (the design's side arrows, turned). The
+  sheet has none.
+

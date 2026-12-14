@@ -6,16 +6,20 @@ import 'activity.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
-import 'sheets.dart';
 import 'symbols.dart';
 
-/// The bar at the top of a computer's window, 44 high with a line under
-/// it. On a Mac it holds the app's mark and name, and **Settings** at the
-/// end when [onSettings] is set. On Windows, which keeps its own title,
-/// it holds **Settings** alone. Before **Settings** stands a **?** that
-/// opens the tutorial, when [onHelp] is set.
+/// How high the bar at the top of a computer's window is, with the line
+/// under it (the design's `.desktop .appbar`).
+const double kDeskBarHeight = 53;
+
+/// The bar at the top of a computer's window, [kDeskBarHeight] high with a
+/// line under it. On every system it holds the app's icon and name, and
+/// **Settings** at the end when [onSettings] is set. Before **Settings**
+/// stands a **?** that opens the tutorial, when [onHelp] is set. Both are
+/// white rounded buttons ([BarButton]).
 class DeskBar extends StatelessWidget {
   const DeskBar({
     super.key,
@@ -27,6 +31,8 @@ class DeskBar extends StatelessWidget {
   });
 
   final Strings s;
+
+  /// Whether this is Windows. The bar is the same there.
   final bool windows;
 
   /// Opens the Settings page; without it the button is not there.
@@ -42,69 +48,31 @@ class DeskBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     return SizedBox(
-      height: 44,
+      height: kDeskBarHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: p.bar,
           border: Border(bottom: BorderSide(color: p.line)),
         ),
         child: Padding(
-          padding: const EdgeInsets.only(left: 28, right: 15),
+          padding: const EdgeInsets.only(left: 21, right: 15),
           child: Row(
             children: [
-              if (!windows)
-                Expanded(
-                  // Where the buttons leave no room even for the mark
-                  // (very large text in a narrow window), it goes too.
-                  child: LayoutBuilder(
-                    builder: (context, box) => box.maxWidth < 28
-                        ? const SizedBox.shrink()
-                        : Row(
-                            children: [
-                              BrandMark(size: 20, color: p.accent),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'File Syncer',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.ink,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                )
-              else
-                const Spacer(),
+              // On every system, Windows too: the app's icon and its name.
+              const Expanded(child: BarBrand()),
               if (onHelp != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 2),
-                  child: IconButton(
-                    tooltip: s.tutorialTitle,
-                    onPressed: onHelp,
-                    icon: SymbolIcon(Symbol.help, size: 16, color: p.ink),
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size(32, 32),
-                      minimumSize: const Size(32, 32),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.standard,
-                    ),
-                  ),
+                BarButton(
+                  symbol: Symbol.help,
+                  label: s.tutorialTitle,
+                  onPressed: onHelp,
                 ),
+              if (onHelp != null && onSettings != null)
+                const SizedBox(width: 6),
               if (onSettings != null)
-                AppButton(
-                  label: s.settings,
-                  kind: AppButtonKind.quiet,
+                BarButton(
                   symbol: Symbol.settings,
+                  label: s.settings,
+                  showLabel: true,
                   focusNode: settingsFocus,
                   onPressed: onSettings,
                 ),

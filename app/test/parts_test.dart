@@ -84,12 +84,21 @@ void main() {
         on(phone: true, child: const Masthead(trailing: Text('gear'))),
       );
       expect(find.text('File Syncer'), findsOneWidget);
-      expect(find.byType(BrandMark), findsOneWidget);
+      // The app's icon on its gradient, before the name.
+      expect(find.byType(AppIcon), findsOneWidget);
+      expect(tester.getSize(find.byType(AppIcon)), const Size(32, 32));
+      expect(
+        tester.getRect(find.byType(AppIcon)).right,
+        lessThan(tester.getTopLeft(find.text('File Syncer')).dx),
+      );
       expect(find.text('gear'), findsOneWidget);
+      final name = tester.widget<Text>(find.text('File Syncer')).style!;
+      expect(name.fontSize, 19);
+      expect(name.fontWeight, FontWeight.w700);
     });
 
     testWidgets('with a way back it is the top of an inner page: the arrow '
-        'and the app\'s name, a line under them', (tester) async {
+        'in its white square, and the app\'s name', (tester) async {
       var back = 0;
       size(tester, const Size(390, 844));
       await tester.pumpWidget(
@@ -99,7 +108,11 @@ void main() {
         ),
       );
       expect(find.text('File Syncer'), findsOneWidget);
-      expect(find.byType(BrandMark), findsNothing);
+      expect(find.byType(AppIcon), findsNothing);
+      expect(
+        tester.widget<BarButton>(find.byType(BarButton)).symbol,
+        Symbol.arrowLeft,
+      );
       final arrow = tester.getRect(find.byTooltip('Back'));
       expect(arrow.size, const Size(44, 44));
       // The whole of its box stands inside the bar, so a tap anywhere in it
@@ -110,10 +123,172 @@ void main() {
         greaterThanOrEqualTo(58),
       );
       final name = tester.widget<Text>(find.text('File Syncer')).style!;
-      expect(name.fontSize, 14);
-      expect(name.fontWeight, FontWeight.w600);
+      expect(name.fontSize, 19);
+      expect(name.fontWeight, FontWeight.w700);
       await tester.tap(find.byTooltip('Back'));
       expect(back, 1);
+    });
+  });
+
+  group('BarButton', () {
+    Future<void> pumpButton(
+      WidgetTester tester, {
+      required bool phone,
+      bool showLabel = false,
+      Brightness brightness = Brightness.light,
+      VoidCallback? onPressed,
+    }) => tester.pumpWidget(
+      Device(
+        phone: phone,
+        child: MaterialApp(
+          theme: appTheme(brightness, desktop: !phone),
+          home: Scaffold(
+            body: Center(
+              child: BarButton(
+                symbol: Symbol.settings,
+                label: 'Settings',
+                showLabel: showLabel,
+                onPressed: onPressed ?? () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    ButtonStyle styleOf(WidgetTester tester) => tester
+        .widget<ButtonStyleButton>(
+          find.descendant(
+            of: find.byType(BarButton),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        )
+        .style!;
+
+    for (final brightness in Brightness.values) {
+      testWidgets('on a phone it is a 44 square of the surface with a '
+          'hairline, rounded 15, over the card\'s shadow, ${brightness.name}', (
+        tester,
+      ) async {
+        var taps = 0;
+        await pumpButton(
+          tester,
+          phone: true,
+          brightness: brightness,
+          onPressed: () => taps++,
+        );
+        final p = brightness == Brightness.dark ? Palette.dark : Palette.light;
+        expect(tester.getSize(find.byType(BarButton)), const Size(44, 44));
+        final style = styleOf(tester);
+        expect(style.backgroundColor!.resolve({}), p.surface);
+        expect(style.side!.resolve({}), BorderSide(color: p.line));
+        expect(
+          style.shape!.resolve({}),
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        );
+        final shadow =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byType(BarButton),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(shadow.boxShadow, Tide.cardShadow);
+        expect(shadow.borderRadius, BorderRadius.circular(15));
+        // The words are its tooltip, not drawn.
+        expect(find.text('Settings'), findsNothing);
+        await tester.tap(find.byTooltip('Settings'));
+        expect(taps, 1);
+      });
+    }
+
+    testWidgets('on a computer it is 36 high, rounded 12, and can show its '
+        'words beside the symbol', (tester) async {
+      var taps = 0;
+      await pumpButton(tester, phone: false);
+      expect(tester.getSize(find.byType(BarButton)), const Size(36, 36));
+      await pumpButton(
+        tester,
+        phone: false,
+        showLabel: true,
+        onPressed: () => taps++,
+      );
+      final box = tester.getRect(find.byType(BarButton));
+      expect(box.height, 36);
+      expect(box.width, greaterThan(60));
+      expect(
+        styleOf(tester).shape!.resolve({}),
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      );
+      final symbol = tester.getRect(find.byType(SymbolIcon));
+      expect(
+        symbol.right,
+        lessThan(tester.getRect(find.text('Settings')).left),
+      );
+      await tester.tap(find.text('Settings'));
+      expect(taps, 1);
+    });
+
+    testWidgets('the keyboard\'s focus shows as a ring in the accent', (
+      tester,
+    ) async {
+      await pumpButton(tester, phone: false, showLabel: true);
+      expect(
+        styleOf(tester).side!.resolve({WidgetState.focused}),
+        anyOf(
+          BorderSide(color: Palette.light.accent, width: 2),
+          BorderSide(color: Palette.light.line),
+        ),
+      );
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await tester.pump();
+      expect(
+        styleOf(tester).side!.resolve({WidgetState.focused}),
+        BorderSide(color: Palette.light.accent, width: 2),
+      );
+    });
+  });
+
+  group('BarBrand', () {
+    testWidgets('is the icon and the name; with no room for the name the '
+        'icon alone, with none for the icon nothing', (tester) async {
+      Future<void> at(double width, {bool phone = false}) => tester.pumpWidget(
+        Device(
+          phone: phone,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: width, child: const BarBrand()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await at(300);
+      expect(tester.getSize(find.byType(AppIcon)), const Size(28, 28));
+      expect(find.text('File Syncer'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('File Syncer')).style!.fontSize, 16);
+      await at(300, phone: true);
+      expect(tester.getSize(find.byType(AppIcon)), const Size(32, 32));
+      await at(40);
+      expect(find.byType(AppIcon), findsOneWidget);
+      expect(find.text('File Syncer'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await at(20);
+      expect(find.byType(AppIcon), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -178,7 +353,8 @@ void main() {
         ),
       );
       final arrow = tester.getRect(find.byTooltip('Back'));
-      expect(arrow.left, 13);
+      // It starts where the page's cards do.
+      expect(arrow.left, 23);
       expect(arrow.width, 44);
       var taps = 0;
       for (final x in [

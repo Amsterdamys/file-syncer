@@ -61,10 +61,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Join other devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
 | `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the list with its heading, count and refresh), `RecipientRow` (a row with its own box; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**Send file** and **Send text**). |
-| `design.dart` | The design's colours for light and dark (`Palette`) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
-| `symbols.dart` | The design's own icons and the app's mark, drawn from path data. |
+| `design.dart` | The colours of the design "Tide" for light and dark (`Palette`: one pair for a phone and a computer), its shapes (`Tide`: the radii, the heights of buttons, the card's shadow) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
+| `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
+| `art.dart` | The pictures of what can be sent (`SendArt`: a folder with a file, two speech bubbles, a stack of pages), drawn from path data in the colour given. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
+| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`) and the white square button (`BarButton`). (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the six digits of **Add a device** (`CodeTicket`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `activity.dart` | What the home shows about transfers: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |
@@ -171,8 +172,9 @@ Mac, `app/macos/Runner/`:
 - `Shell.swift`: answers the channel `screensync/shell`: folder and file
   choosers, the "ask" panel, the received-text panel, copying, notifications,
   showing files in Finder. The two panels are borderless floating cards,
-  480 pt wide and wider when their buttons need it, in the desktop palette
-  of `design.dart` for light and dark; the question is as high as what it
+  480 pt wide and wider when their buttons need it, in colours of their
+  own for light and dark (those the app had before "Tide":
+  `docs/open-items.md`); the question is as high as what it
   lists, up to the screen's height, and scrolls between its bar and its
   buttons beyond that. Their buttons answer only a click, never the
   keyboard. `ask` gets its words in parts: `title`, `meta`, `fromTitle`,

@@ -58,10 +58,53 @@ class TransferBar extends StatelessWidget {
   }
 }
 
-/// The top of a phone's page: the app's mark and name with something at
+/// The words "File Syncer" in a top bar, as the design's `.appbar strong`:
+/// 19 and bold on a phone, 16 in a computer's window.
+TextStyle barNameStyle(BuildContext context) => TextStyle(
+  fontSize: Device.phoneOf(context) ? 19 : 16,
+  fontWeight: FontWeight.w700,
+  letterSpacing: Device.phoneOf(context) ? -0.65 : -0.5,
+  height: 1.2,
+  color: Palette.of(context).ink,
+);
+
+/// The app's icon and its name, as they stand at the start of a top bar on
+/// every system. Where there is no room for the name it is cut short;
+/// where there is none even for the icon, nothing is drawn.
+class BarBrand extends StatelessWidget {
+  const BarBrand({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final size = Device.phoneOf(context) ? Tide.barIcon : Tide.barIconDesktop;
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < size
+          ? const SizedBox.shrink()
+          : Row(
+              children: [
+                AppIcon(size: size),
+                // The name only where at least a letter or two of it fit.
+                if (box.maxWidth >= size + 8 + 24) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'File Syncer',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: barNameStyle(context),
+                      textScaler: headingScaler(context),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+/// The top of a phone's page: the app's icon and name with something at
 /// the end ([trailing]); or, with [onBack], the form of the pages inside
-/// it, as the design's `.aux-nav`: the way back and the app's name, with a
-/// line under them.
+/// it: the way back in its square button, and the app's name.
 class Masthead extends StatelessWidget {
   const Masthead({
     super.key,
@@ -75,90 +118,46 @@ class Masthead extends StatelessWidget {
   final String? backLabel;
   final VoidCallback? onBack;
 
-  /// How far its content stands from each side; its line under it runs
-  /// the full width. Only the home form has it.
+  /// How far its content stands from each side. Only the home form has it.
   final double inset;
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    if (onBack != null) return _back(context, p);
-    final name = TextStyle(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.5,
-      height: 1.12,
-      color: p.ink,
-    );
+    if (onBack != null) return _back(context);
     return Container(
       constraints: const BoxConstraints(minHeight: 62),
       padding: EdgeInsets.symmetric(horizontal: inset),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: p.line)),
-      ),
       child: Row(
         children: [
-          BrandMark(size: 30, color: p.accent),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'File Syncer',
-              style: name,
-              textScaler: headingScaler(context),
-            ),
-          ),
+          const Expanded(child: BarBrand()),
           ?trailing,
         ],
       ),
     );
   }
 
-  /// `.aux-nav`: 58 high at least, a 44 square arrow, 12 of space, the name
-  /// in 14, bold, and a line under them. The arrow's whole box stands inside
-  /// the bar, so all of it answers a tap; the design's arrow starts 10 before
-  /// the line, so the line starts 10 in from the bar's edge.
-  Widget _back(BuildContext context, Palette p) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 57),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: backLabel ?? '',
-              onPressed: onBack,
-              icon: SymbolIcon(Symbol.arrowLeft, size: 20, color: p.ink),
-              style: IconButton.styleFrom(
-                fixedSize: const Size(44, 44),
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'File Syncer',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: p.ink,
-                ),
-                textScaler: headingScaler(context),
-              ),
-            ),
-          ],
+  /// At least 58 high: the 44 square button with the arrow, 12 of space,
+  /// the name. The button's whole box stands inside the bar, so all of it
+  /// answers a tap.
+  Widget _back(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 58),
+    child: Row(
+      children: [
+        BarButton(
+          symbol: Symbol.arrowLeft,
+          label: backLabel ?? '',
+          onPressed: onBack,
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(left: 10),
-        child: Divider(height: 1, thickness: 1, color: p.line),
-      ),
-    ],
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'File Syncer',
+            style: barNameStyle(context),
+            textScaler: headingScaler(context),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -199,9 +198,8 @@ class AuxPage extends StatelessWidget {
               children: [
                 if (onBack case final onBack?)
                   Padding(
-                    // The arrow's box starts 10 before the cards, the line
-                    // under the bar at their edge.
-                    padding: const EdgeInsets.fromLTRB(13, 0, 23, 0),
+                    // The arrow's button starts where the cards do.
+                    padding: const EdgeInsets.symmetric(horizontal: 23),
                     child: Masthead(backLabel: backLabel, onBack: onBack),
                   )
                 else
@@ -247,66 +245,126 @@ class AuxPage extends StatelessWidget {
   }
 }
 
-/// The design's `.aux-nav` without its arrow (`settings.css:3`): the app's
-/// name, 14 and bold, at least 58 high with the line under it.
+/// The top bar of a first screen, which has nothing to go back to: the
+/// app's icon and name, at least 58 high.
 class _NameBar extends StatelessWidget {
   const _NameBar();
 
   @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 58),
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 58),
+    child: const Align(
       alignment: AlignmentDirectional.centerStart,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: p.line)),
-      ),
-      child: Text(
-        'File Syncer',
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: p.ink,
-        ),
-        textScaler: headingScaler(context),
-      ),
-    );
-  }
+      child: BarBrand(),
+    ),
+  );
 }
 
-/// The 44 square button at the end of the home's [Masthead]: a symbol in
-/// a box with a line round it.
-class MastheadButton extends StatelessWidget {
-  const MastheadButton({
+/// A button of a top bar, as the design's `.square`: a symbol in a white
+/// rounded square with a hairline round it and a soft shadow under it. 44
+/// square on a phone; lower in a computer's window, where [showLabel] puts
+/// the [label] beside the symbol ("Settings"). Otherwise the label is what
+/// it tells a screen reader and shows when pointed at.
+class BarButton extends StatelessWidget {
+  const BarButton({
     super.key,
     required this.symbol,
     required this.label,
     required this.onPressed,
+    this.showLabel = false,
+    this.focusNode,
   });
 
   final Symbol symbol;
   final String label;
   final VoidCallback? onPressed;
+  final bool showLabel;
+
+  /// Lets the screen put the focus here, as when a page is left for the
+  /// one it was opened from.
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return IconButton(
-      tooltip: label,
-      onPressed: onPressed,
-      icon: SymbolIcon(symbol, size: 21, color: p.ink),
-      style: IconButton.styleFrom(
-        fixedSize: const Size(44, 44),
-        minimumSize: const Size(44, 44),
-        padding: EdgeInsets.zero,
-        backgroundColor: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: p.line),
-        ),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
+    final phone = Device.phoneOf(context);
+    final side = phone ? Tide.barButton : Tide.barButtonDesktop;
+    final radius = BorderRadius.circular(
+      phone ? Tide.barButtonRadius : Tide.barButtonRadiusDesktop,
+    );
+    final icon = SymbolIcon(symbol, size: phone ? 21 : 17, color: p.ink);
+    final style = ButtonStyle(
+      foregroundColor: WidgetStatePropertyAll(p.ink),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.hovered) ? p.tint : p.surface,
       ),
+      overlayColor: WidgetStatePropertyAll(p.accent.withValues(alpha: 0.08)),
+      minimumSize: WidgetStatePropertyAll(Size(side, side)),
+      fixedSize: showLabel ? null : WidgetStatePropertyAll(Size(side, side)),
+      padding: WidgetStatePropertyAll(
+        showLabel
+            ? const EdgeInsets.symmetric(horizontal: 11)
+            : EdgeInsets.zero,
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: radius),
+      ),
+      side: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.focused) &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional
+            ? BorderSide(color: p.accent, width: 2)
+            : BorderSide(color: p.line),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(
+          // As a computer's other buttons, for now (`AppButton`).
+          fontSize: phone ? 14 : 12.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0,
+          height: 1.22,
+        ),
+      ),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: Tide.cardShadow,
+      ),
+      child: showLabel
+          ? TextButton(
+              onPressed: onPressed,
+              focusNode: focusNode,
+              style: style,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  icon,
+                  const SizedBox(width: 7),
+                  Flexible(child: Text(label, textAlign: TextAlign.center)),
+                ],
+              ),
+            )
+          : IconButton(
+              tooltip: label,
+              onPressed: onPressed,
+              focusNode: focusNode,
+              icon: icon,
+              style: style,
+            ),
     );
   }
+}
+
+/// The button at the end of the home's [Masthead]: a [BarButton].
+class MastheadButton extends BarButton {
+  const MastheadButton({
+    super.key,
+    required super.symbol,
+    required super.label,
+    required super.onPressed,
+  });
 }

@@ -834,8 +834,8 @@ void main() {
       final group = tester.getRect(find.byType(SettingsGroup).first);
       expect(group.left, 175);
       expect(group.right, 1024 - 175);
-      // The arrow's box stands 10 before the cards, as the design's does.
-      expect(tester.getRect(find.byTooltip('Back')).left, 165);
+      // The arrow's white square starts where the cards do.
+      expect(tester.getRect(find.byTooltip('Back')).left, 175);
       expect(tester.takeException(), isNull);
     });
 

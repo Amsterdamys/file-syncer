@@ -148,7 +148,9 @@ class Panel extends StatelessWidget {
     return Material(
       color: p.paper,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(Tide.sheetRadius),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
@@ -273,7 +275,7 @@ class Panel extends StatelessWidget {
         elevation: 14,
         shadowColor: const Color(0x66142133),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Tide.boxRadius),
           side: BorderSide(color: p.line),
         ),
         clipBehavior: Clip.antiAlias,
@@ -302,7 +304,9 @@ class Panel extends StatelessWidget {
                                   p.accent.withValues(alpha: 0.08),
                                   p.surface,
                                 ),
-                                borderRadius: BorderRadius.circular(9),
+                                borderRadius: BorderRadius.circular(
+                                  Tide.iconRadius,
+                                ),
                               ),
                               child: SymbolIcon(
                                 symbol,
@@ -402,10 +406,10 @@ enum AppButtonKind {
   /// The one thing to do here.
   primary,
 
-  /// Something else to do.
+  /// Something else to do: ink on a soft grey ground.
   base,
 
-  /// The way out.
+  /// The way out. It looks as [base] does.
   quiet,
 
   /// Looks like a link in a line of text.
@@ -417,14 +421,18 @@ enum AppButtonKind {
   /// Stops what is under way, in a line of text: danger words only.
   stopLink,
 
-  /// The design's `.dp-danger`: the plain surface, a reddish line, danger
-  /// words. For what ends the app, not what stops one transfer.
+  /// For what ends the app, not what stops one transfer. It looks as
+  /// [stop] does.
   danger,
 }
 
-/// A button with words on it, in the design's look for a phone or for a
-/// computer. Without [onPressed] it is off. A label too long for one line
-/// goes on in the next.
+/// A button with words on it, as the design "Tide" draws them (`.big`,
+/// `.hide`, `.cancel`, `.link`): the main one solid blue with white words,
+/// another one ink on soft grey, one that stops something red on soft pink,
+/// a link blue words alone. None has a frame. 48 high at least on a phone,
+/// in 15; in a computer's window still 32 high in 12.5, as the screens
+/// there were laid out before this design. Without [onPressed] it is off. A label too
+/// long for one line goes on in the next.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -469,16 +477,16 @@ class AppButton extends StatelessWidget {
     // computer, with 2 by 4 padding.
     final stopLink = kind == AppButtonKind.stopLink;
     final tight = compact && !phone;
-    final (Color back, Color front, bool framed) = switch (kind) {
-      AppButtonKind.primary => (p.accent, p.onAccent, false),
-      AppButtonKind.base => (p.surface, p.ink, true),
-      AppButtonKind.quiet => (Colors.transparent, p.ink, false),
-      AppButtonKind.link => (Colors.transparent, p.accent, false),
-      AppButtonKind.stop => (p.dangerSoft, p.danger, true),
-      AppButtonKind.stopLink => (Colors.transparent, p.danger, false),
-      AppButtonKind.danger => (p.surface, p.danger, true),
+    final (Color back, Color front) = switch (kind) {
+      AppButtonKind.primary => (p.accent, p.onAccent),
+      AppButtonKind.base || AppButtonKind.quiet => (p.soft, p.ink),
+      AppButtonKind.link => (Colors.transparent, p.accent),
+      AppButtonKind.stop || AppButtonKind.danger => (p.dangerSoft, p.danger),
+      AppButtonKind.stopLink => (Colors.transparent, p.danger),
     };
-    final radius = BorderRadius.circular(phone ? 12 : 8);
+    final radius = BorderRadius.circular(
+      phone ? Tide.buttonRadius : Tide.buttonRadiusDesktop,
+    );
     final icon = symbol == null
         ? null
         : SymbolIcon(
@@ -495,18 +503,20 @@ class AppButton extends StatelessWidget {
         style: ButtonStyle(
           foregroundColor: WidgetStatePropertyAll(front),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                !phone &&
-                    kind == AppButtonKind.base &&
-                    states.contains(WidgetState.hovered)
-                ? Color.alphaBlend(p.accent.withValues(alpha: 0.08), p.surface)
+            (states) => !phone && !link && states.contains(WidgetState.hovered)
+                ? Color.alphaBlend(p.ink.withValues(alpha: 0.05), back)
                 : back,
           ),
           overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
           minimumSize: WidgetStatePropertyAll(
             tight
                 ? Size.zero
-                : Size(0, phone ? 48 : (link && !stopLink ? 26 : 32)),
+                : Size(
+                    0,
+                    phone
+                        ? Tide.buttonHeight
+                        : (link && !stopLink ? 26 : Tide.buttonHeightDesktop),
+                  ),
           ),
           padding: WidgetStatePropertyAll(
             tight
@@ -516,7 +526,7 @@ class AppButton extends StatelessWidget {
                 : link
                 ? const EdgeInsets.symmetric(vertical: 4)
                 : phone
-                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 10)
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
                 : const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
           ),
           shape: WidgetStatePropertyAll(
@@ -528,22 +538,6 @@ class AppButton extends StatelessWidget {
                     FocusManager.instance.highlightMode ==
                         FocusHighlightMode.traditional
                 ? BorderSide(color: p.accent, width: 2)
-                : kind == AppButtonKind.danger
-                ? BorderSide(
-                    color: Color.alphaBlend(
-                      p.danger.withValues(alpha: 0.3),
-                      p.line,
-                    ),
-                  )
-                : kind == AppButtonKind.stop
-                ? BorderSide(
-                    color: Color.alphaBlend(
-                      p.danger.withValues(alpha: 0.45),
-                      p.surface,
-                    ),
-                  )
-                : framed
-                ? BorderSide(color: p.line)
                 : BorderSide.none,
           ),
           // On top of the theme's own style, which names the font: a
@@ -587,7 +581,8 @@ class AppButton extends StatelessWidget {
 const double kIconActionSize = 48;
 
 /// A button that is only an icon; [label] is what it tells a screen reader
-/// and shows when pointed at. Square with a border, or [round] and quiet.
+/// and shows when pointed at. A white rounded square with a hairline round
+/// it and a soft shadow, or [round] and quiet.
 class IconAction extends StatelessWidget {
   const IconAction({
     super.key,
@@ -610,7 +605,7 @@ class IconAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return IconButton(
+    final button = IconButton(
       tooltip: label,
       onPressed: onPressed,
       icon: turning && !MediaQuery.disableAnimationsOf(context)
@@ -624,12 +619,20 @@ class IconAction extends StatelessWidget {
         shape: round
             ? const CircleBorder()
             : RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(Tide.barButtonRadius),
                 side: BorderSide(color: p.line),
               ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.standard,
       ),
+    );
+    if (round) return button;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Tide.barButtonRadius),
+        boxShadow: Tide.cardShadow,
+      ),
+      child: button,
     );
   }
 }

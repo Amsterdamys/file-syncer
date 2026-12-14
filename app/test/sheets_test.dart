@@ -272,9 +272,8 @@ void main() {
     });
   }
 
-  testWidgets('a stop button has danger words on a soft danger ground', (
-    tester,
-  ) async {
+  testWidgets('a stop button has danger words on a soft danger ground, '
+      'without a frame', (tester) async {
     await tester.pumpWidget(
       Device(
         phone: true,
@@ -305,12 +304,7 @@ void main() {
         .style!;
     expect(stop.foregroundColor!.resolve({}), p.danger);
     expect(stop.backgroundColor!.resolve({}), p.dangerSoft);
-    expect(
-      stop.side!.resolve({}),
-      BorderSide(
-        color: Color.alphaBlend(p.danger.withValues(alpha: 0.45), p.surface),
-      ),
-    );
+    expect(stop.side!.resolve({}), BorderSide.none);
     final link = tester
         .widget<TextButton>(find.byType(TextButton).at(1))
         .style!;
@@ -318,10 +312,8 @@ void main() {
     expect(link.backgroundColor!.resolve({}), Colors.transparent);
   });
 
-  testWidgets('a danger button is the surface with a reddish line and danger '
-      'words (`.dp-danger`); the stop button keeps its soft ground', (
-    tester,
-  ) async {
+  testWidgets('a danger button looks as a stop button does: danger words on '
+      'the soft danger ground, without a frame', (tester) async {
     await tester.pumpWidget(
       Device(
         phone: false,
@@ -351,13 +343,8 @@ void main() {
         .widget<TextButton>(find.byType(TextButton).at(0))
         .style!;
     expect(danger.foregroundColor!.resolve({}), p.danger);
-    expect(danger.backgroundColor!.resolve({}), p.surface);
-    expect(
-      danger.side!.resolve({}),
-      BorderSide(
-        color: Color.alphaBlend(p.danger.withValues(alpha: 0.3), p.line),
-      ),
-    );
+    expect(danger.backgroundColor!.resolve({}), p.dangerSoft);
+    expect(danger.side!.resolve({}), BorderSide.none);
     final stop = tester
         .widget<TextButton>(find.byType(TextButton).at(1))
         .style!;

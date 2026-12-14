@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'art.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'send_controller.dart';
@@ -16,12 +17,11 @@ String _tail(String id) =>
     (id.length <= 4 ? id : id.substring(id.length - 4)).toUpperCase();
 
 /// A computer's window this wide or wider has roomier rows and cards;
-/// under [_compact] home is one column with tighter ones; at [_noArrows]
-/// or less the action cards lose their arrows. The design's container
-/// queries measure the window's whole width, not the list's own column.
+/// under [_compact] home is one column with tighter ones. The design's
+/// container queries measure the window's whole width, not the list's own
+/// column.
 const double _roomy = 955;
 const double _compact = 680;
-const double _noArrows = 410;
 
 double _windowWidth(BuildContext context) => MediaQuery.sizeOf(context).width;
 
@@ -141,17 +141,20 @@ class RecipientList extends StatelessWidget {
             constraints: BoxConstraints(
               minHeight: math.min(rows.length, 2) * rowHeight,
             ),
-            child: Material(
-              key: const ValueKey('recipients-card'),
-              color: p.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: p.line),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                child: _Rows(lines),
+            child: DecoratedBox(
+              decoration: Tide.shadowOf(Tide.deviceRadius),
+              child: Material(
+                key: const ValueKey('recipients-card'),
+                color: p.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(Tide.deviceRadius),
+                  side: BorderSide(color: p.line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  child: _Rows(lines),
+                ),
               ),
             ),
           );
@@ -228,7 +231,7 @@ class RecipientList extends StatelessWidget {
   Widget _empty(BuildContext context, Palette p) => Material(
     color: p.surface,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(Tide.cardRadius),
       side: BorderSide(color: p.line),
     ),
     child: Padding(
@@ -241,7 +244,7 @@ class RecipientList extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: p.soft,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(Tide.rowRadius),
             ),
             child: SymbolIcon(Symbol.search, size: 23, color: p.muted),
           ),
@@ -404,7 +407,7 @@ class RecipientList extends StatelessWidget {
           child: Material(
             color: p.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(Tide.deviceRadius),
               side: BorderSide(color: p.line),
             ),
             clipBehavior: Clip.antiAlias,
@@ -773,7 +776,7 @@ class _RecipientRowState extends State<RecipientRow> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: chosen ? p.accent : null,
-          borderRadius: BorderRadius.circular(desktop ? 5 : 7),
+          borderRadius: BorderRadius.circular(7),
           border: chosen ? null : Border.all(color: p.muted, width: 1.5),
         ),
         child: chosen
@@ -854,7 +857,7 @@ class _RecipientRowState extends State<RecipientRow> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: desktop && chosen ? p.tint : p.soft,
-                          borderRadius: BorderRadius.circular(desktop ? 9 : 11),
+                          borderRadius: BorderRadius.circular(Tide.iconRadius),
                         ),
                         child: BrandMark(
                           size: desktop ? 20 : 22,
@@ -891,10 +894,12 @@ class _RecipientRowState extends State<RecipientRow> {
   }
 }
 
-/// **Send file** and **Send text**: two cards beside each other. A null
-/// callback turns that card off. On a phone, where a word of either would
-/// not fit in half the row, they stand one under the other instead
-/// ([phoneStacks]), each as wide as the row: a word is never cut in two.
+/// **Send file** and **Send text**: two cards beside each other, as the
+/// design's `.action`: each in its own colour, its picture above its
+/// words. A null callback turns that card off. On a phone, where a word of
+/// either would not fit in half the row, they stand one under the other
+/// instead ([phoneStacks]), each as wide as the row: a word is never cut in
+/// two.
 class SendActions extends StatelessWidget {
   const SendActions({
     super.key,
@@ -916,8 +921,8 @@ class SendActions extends StatelessWidget {
   /// Whether a phone's two cards, in a row [width] wide, stand one under
   /// the other: a word of one would not fit in half of it.
   static bool phoneStacks(BuildContext context, Strings s, double width) {
-    final style = _actionStyle(context, Palette.of(context), false);
-    final room = (width - _phoneGap) / 2 - 2 * _deskCardPadX;
+    final style = _actionStyle(context, Palette.of(context).ink, false);
+    final room = (width - _phoneGap) / 2 - 2 * _cardPadX;
     return ![
       s.sendFiles,
       s.sendTextButton,
@@ -927,30 +932,53 @@ class SendActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final p = Palette.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final window = _windowWidth(context);
         final double height;
+        final double art;
         if (!desktop) {
           height = screen.width < _narrow ? 84 : 108;
+          art = screen.width < _narrow ? 30 : 40;
         } else {
-          height = _deskCardMinimum(_windowWidth(context));
+          height = _deskCardMinimum(window);
+          art = _deskCardArt(window);
         }
         Widget card(
           String key,
-          Symbol symbol,
+          SendArtKind picture,
           String label,
+          Color fill,
+          Color ink,
           VoidCallback? tap,
         ) => _ActionCard(
           key: ValueKey(key),
-          symbol: symbol,
+          picture: picture,
           label: label,
+          fill: fill,
+          ink: ink,
           onTap: tap,
           height: height,
+          art: art,
           desktop: desktop,
-          showArrow: !desktop || _windowWidth(context) > _noArrows,
         );
-        final file = card('action-file', Symbol.file, s.sendFiles, onFile);
-        final text = card('action-text', Symbol.text, s.sendTextButton, onText);
+        final file = card(
+          'action-file',
+          SendArtKind.filesAndFolders,
+          s.sendFiles,
+          p.fileCard,
+          p.fileInk,
+          onFile,
+        );
+        final text = card(
+          'action-text',
+          SendArtKind.text,
+          s.sendTextButton,
+          p.textCard,
+          p.textInk,
+          onText,
+        );
         if (!desktop && phoneStacks(context, s, constraints.maxWidth)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -978,48 +1006,44 @@ class SendActions extends StatelessWidget {
   }
 }
 
-/// The computer's action card, drawn and measured from the same numbers.
-const double _deskCardPadX = 12;
-const double _deskCardPadY = 6;
-const double _deskCardIcon = 34;
-const double _deskCardIconGap = 10;
-const double _deskCardArrow = 16;
-const double _deskCardArrowGap = 8;
+/// An action card, drawn and measured from the same numbers.
+const double _cardPadX = 12;
+const double _deskCardPadY = 8;
 const double _deskCardsGap = 9;
 
-/// The card's minimum height at a window width.
+/// The computer's card at a window width: its minimum height, the side of
+/// its picture, the gap between the picture and the words.
 double _deskCardMinimum(double window) =>
-    window < _compact ? 48 : (window >= _roomy ? 65 : 58);
+    window < _compact ? 66 : (window >= _roomy ? 92 : 82);
+double _deskCardArt(double window) =>
+    window < _compact ? 24 : (window >= _roomy ? 36 : 30);
+const double _deskCardArtGap = 6;
 
 /// The words of an action card as drawn: what the card inherits from the
 /// theme (its text style, letter spacing and font) with the card's own.
-TextStyle _actionStyle(BuildContext context, Palette p, bool desktop) =>
+TextStyle _actionStyle(BuildContext context, Color ink, bool desktop) =>
     (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(
       TextStyle(
         fontSize: desktop ? 15 : 17,
         fontWeight: FontWeight.w600,
         height: 1.2,
-        color: p.ink,
+        color: ink,
       ),
     );
 
 /// How high the computer's two action cards are when the row they stand in
-/// is [rowWidth] wide: as high as the words of the taller one need, at
-/// least the card's own height. The compact home reserves this much.
+/// is [rowWidth] wide: as high as the picture and the words of the taller
+/// one need, at least the card's own height. The compact home reserves
+/// this much.
 double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
   final window = _windowWidth(context);
-  final showArrow = window > _noArrows;
-  final room =
-      (rowWidth - _deskCardsGap) / 2 -
-      2 * _deskCardPadX -
-      _deskCardIcon -
-      _deskCardIconGap -
-      (showArrow ? _deskCardArrowGap + _deskCardArrow : 0);
-  final style = _actionStyle(context, Palette.of(context), true);
+  final room = (rowWidth - _deskCardsGap) / 2 - 2 * _cardPadX;
+  final style = _actionStyle(context, Palette.of(context).ink, true);
   var tallest = 0.0;
   for (final label in [s.sendFiles, s.sendTextButton]) {
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
+      textAlign: TextAlign.center,
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
@@ -1028,104 +1052,101 @@ double desktopActionsHeight(BuildContext context, Strings s, double rowWidth) {
     painter.dispose();
   }
   // The card's own padding, top and bottom. Its border is drawn inside it.
-  return math.max(_deskCardMinimum(window), tallest + 2 * _deskCardPadY);
+  return math.max(
+    _deskCardMinimum(window),
+    _deskCardArt(window) + _deskCardArtGap + tallest + 2 * _deskCardPadY,
+  );
 }
+
+/// What takes most of the colour out of a card that is off, as the
+/// design's `saturate(.6)`.
+const ColorFilter _paler = ColorFilter.matrix(<double>[
+  0.6851, 0.2861, 0.0289, 0, 0, //
+  0.0851, 0.8861, 0.0289, 0, 0, //
+  0.0851, 0.2861, 0.6289, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
 
 class _ActionCard extends StatelessWidget {
   const _ActionCard({
     super.key,
-    required this.symbol,
+    required this.picture,
     required this.label,
+    required this.fill,
+    required this.ink,
     required this.onTap,
     required this.height,
+    required this.art,
     required this.desktop,
-    required this.showArrow,
   });
 
-  final Symbol symbol;
+  final SendArtKind picture;
   final String label;
+
+  /// The card's own colour, and that of what is drawn and written on it.
+  final Color fill;
+  final Color ink;
   final VoidCallback? onTap;
   final double height;
-  final bool desktop;
 
-  /// A computer's card has no room for it in a narrow window.
-  final bool showArrow;
+  /// The side of the picture.
+  final double art;
+  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final icon = Container(
-      width: desktop ? _deskCardIcon : 38,
-      height: desktop ? _deskCardIcon : 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: p.tint,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: SymbolIcon(symbol, size: desktop ? 20 : 24, color: p.accent),
-    );
-    final arrow = SymbolIcon(
-      Symbol.arrowRight,
-      size: _deskCardArrow,
-      color: p.muted,
-    );
+    final compact = desktop && _windowWidth(context) < _compact;
     final text = Text(
       label,
+      textAlign: TextAlign.center,
       // The computer's words wrap with no limit, as the design has them;
       // the card grows to hold them. A phone's card keeps two lines.
       maxLines: desktop ? null : 2,
       overflow: desktop ? TextOverflow.clip : TextOverflow.ellipsis,
-      style: _actionStyle(context, p, desktop),
+      style: _actionStyle(context, ink, desktop),
     );
-    return Opacity(
-      opacity: onTap == null ? 0.48 : 1,
-      child: Semantics(
-        button: true,
-        enabled: onTap != null,
-        label: label,
-        child: Material(
-          color: p.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(desktop ? 11 : 15),
-            side: BorderSide(color: Color.lerp(p.line, p.accent, 0.22)!),
+    final card = Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: Material(
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            compact ? Tide.actionRadiusCompact : Tide.actionRadius,
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ExcludeSemantics(
-              child: Container(
-                constraints: BoxConstraints(minHeight: height),
-                padding: EdgeInsets.symmetric(
-                  horizontal: _deskCardPadX,
-                  vertical: desktop ? _deskCardPadY : 12,
-                ),
-                child: desktop
-                    ? Row(
-                        children: [
-                          icon,
-                          const SizedBox(width: _deskCardIconGap),
-                          Expanded(child: text),
-                          // A narrow card has no room for the arrow.
-                          if (showArrow) ...[
-                            const SizedBox(width: _deskCardArrowGap),
-                            arrow,
-                          ],
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [icon, const Spacer(), arrow]),
-                          const SizedBox(height: 6),
-                          text,
-                        ],
-                      ),
+          side: BorderSide(color: ink.withValues(alpha: 0.09)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: BoxConstraints(minHeight: height),
+              padding: EdgeInsets.symmetric(
+                horizontal: _cardPadX,
+                vertical: desktop ? _deskCardPadY : 12,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: SendArt(picture, size: art, color: ink),
+                  ),
+                  SizedBox(height: desktop ? _deskCardArtGap : 8),
+                  text,
+                ],
               ),
             ),
           ),
         ),
       ),
+    );
+    if (onTap != null) return card;
+    return Opacity(
+      opacity: 0.58,
+      child: ColorFiltered(colorFilter: _paler, child: card),
     );
   }
 }

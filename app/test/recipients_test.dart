@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/art.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
@@ -47,6 +48,7 @@ void main() {
     Size? size,
     double textScale = 1,
     bool scrolls = true,
+    Brightness brightness = Brightness.light,
   }) {
     tester.view.physicalSize =
         size ?? (desktop ? const Size(900, 700) : const Size(390, 844));
@@ -56,7 +58,7 @@ void main() {
       Device(
         phone: !desktop,
         child: MaterialApp(
-          theme: appTheme(Brightness.light, desktop: desktop),
+          theme: appTheme(brightness, desktop: desktop),
           builder: (context, page) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
@@ -896,7 +898,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('on a computer are 58 high, 65 from 955 of the window, 48 '
+    testWidgets('on a computer are 82 high, 92 from 955 of the window, 66 '
         'under 680', (tester) async {
       Future<double> height(Size size, {double? column}) async {
         final actions = SendActions(
@@ -914,36 +916,142 @@ void main() {
         return tester.getSize(find.byKey(const ValueKey('action-file'))).height;
       }
 
-      expect(await height(const Size(900, 700)), 58);
-      expect(await height(const Size(955, 700)), 65);
-      expect(await height(const Size(954, 700)), 58);
-      expect(await height(const Size(680, 700)), 58);
-      expect(await height(const Size(679, 700)), 48);
-      expect(await height(const Size(420, 700)), 48);
-      expect(await height(const Size(810, 560)), 58);
-      expect(await height(const Size(1100, 700), column: 500), 65);
+      expect(await height(const Size(900, 700)), 82);
+      expect(await height(const Size(955, 700)), 92);
+      expect(await height(const Size(954, 700)), 82);
+      expect(await height(const Size(680, 700)), 82);
+      expect(await height(const Size(679, 700)), 66);
+      expect(await height(const Size(420, 700)), 66);
+      expect(await height(const Size(810, 560)), 82);
+      expect(await height(const Size(1100, 700), column: 500), 92);
     });
 
-    testWidgets('on a computer lose the arrows when the window is 410 wide '
-        'or less: not at its smallest, 420', (tester) async {
-      Iterable<Symbol> arrows(WidgetTester tester) => tester
-          .widgetList<SymbolIcon>(find.byType(SymbolIcon))
-          .map((icon) => icon.symbol)
-          .where((symbol) => symbol == Symbol.arrowRight);
-      Future<void> at(Size size) => pump(
+    for (final desktop in [false, true]) {
+      for (final brightness in Brightness.values) {
+        testWidgets(
+          'are the design\'s cards ${desktop ? 'on a computer' : 'on a '
+                    'phone'}, ${brightness.name}: each in its own colour, its '
+          'picture above its centred words, rounded 24, no arrow',
+          (tester) async {
+            await pump(
+              tester,
+              SendActions(
+                s: en,
+                onFile: () {},
+                onText: () {},
+                desktop: desktop,
+              ),
+              desktop: desktop,
+              size: desktop ? const Size(810, 700) : const Size(390, 844),
+              brightness: brightness,
+            );
+            final p = brightness == Brightness.dark
+                ? Palette.dark
+                : Palette.light;
+            for (final (key, fill, ink, kind, label) in [
+              (
+                'action-file',
+                p.fileCard,
+                p.fileInk,
+                SendArtKind.filesAndFolders,
+                'Send file',
+              ),
+              (
+                'action-text',
+                p.textCard,
+                p.textInk,
+                SendArtKind.text,
+                'Send text',
+              ),
+            ]) {
+              final card = find.byKey(ValueKey(key));
+              final material = tester.widget<Material>(
+                find
+                    .descendant(of: card, matching: find.byType(Material))
+                    .first,
+              );
+              expect(material.color, fill, reason: key);
+              final shape = material.shape! as RoundedRectangleBorder;
+              expect(
+                shape.borderRadius,
+                BorderRadius.circular(24),
+                reason: key,
+              );
+              expect(
+                shape.side.color,
+                ink.withValues(alpha: 0.09),
+                reason: key,
+              );
+              final art = tester.widget<SendArt>(
+                find.descendant(of: card, matching: find.byType(SendArt)),
+              );
+              expect(art.kind, kind);
+              expect(art.color, ink);
+              final words = find.descendant(
+                of: card,
+                matching: find.text(label),
+              );
+              expect(tester.widget<Text>(words).style!.color, ink);
+              expect(tester.widget<Text>(words).textAlign, TextAlign.center);
+              // The picture is above the words, and both in the middle.
+              final picture = tester.getRect(
+                find.descendant(of: card, matching: find.byType(SendArt)),
+              );
+              final box = tester.getRect(card);
+              expect(picture.bottom, lessThan(tester.getRect(words).top));
+              expect(picture.center.dx, closeTo(box.center.dx, 0.5));
+              expect(
+                tester.getRect(words).center.dx,
+                closeTo(box.center.dx, 0.5),
+              );
+              expect(
+                find.descendant(of: card, matching: find.byType(SymbolIcon)),
+                findsNothing,
+                reason: 'no arrow, no sign: $key',
+              );
+            }
+          },
+        );
+      }
+    }
+
+    testWidgets('in a computer\'s narrow window they are rounded 19', (
+      tester,
+    ) async {
+      await pump(
         tester,
         SendActions(s: en, onFile: () {}, onText: () {}, desktop: true),
         desktop: true,
-        size: size,
+        size: const Size(420, 700),
       );
-      await at(const Size(810, 700));
-      expect(arrows(tester), hasLength(2));
-      await at(const Size(420, 700));
-      expect(arrows(tester), hasLength(2));
-      await at(const Size(411, 700));
-      expect(arrows(tester), hasLength(2));
-      await at(const Size(410, 700));
-      expect(arrows(tester), isEmpty);
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('action-file')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(
+        (material.shape! as RoundedRectangleBorder).borderRadius,
+        BorderRadius.circular(19),
+      );
+    });
+
+    testWidgets('a card that is off is paler and has less colour; one that '
+        'is on is drawn as it is', (tester) async {
+      await pump(tester, SendActions(s: en, onText: () {}));
+      Finder within(String key, Type type) => find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(type),
+      );
+      expect(
+        tester.widget<Opacity>(within('action-file', Opacity)).opacity,
+        0.58,
+      );
+      expect(within('action-file', ColorFiltered), findsOneWidget);
+      expect(within('action-text', Opacity), findsNothing);
+      expect(within('action-text', ColorFiltered), findsNothing);
     });
 
     testWidgets('long Russian words in two cards on 320 do not overflow', (

@@ -487,8 +487,9 @@ class FileTile extends StatelessWidget {
 }
 
 /// The framed card every list of the transfer pages stands in, as the
-/// design's `.tx-file-list` and `.tx-devices`: surface, a line round it,
-/// radius 15; [inline] is the smaller one that stands inside a row, 9.
+/// design's `.sheet`: surface, a line round it, the card's radius and its
+/// soft shadow; [inline] is the smaller one that stands inside a row,
+/// without a shadow.
 class TxCard extends StatelessWidget {
   const TxCard({super.key, required this.child, this.inline = false});
 
@@ -498,14 +499,11 @@ class TxCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final radius = inline ? Tide.smallRadius : Tide.cardRadius;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(inline ? 9 : 15),
-      ),
+      decoration: Tide.card(p, radius: radius, shadow: !inline),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(inline ? 8 : 14),
+        borderRadius: BorderRadius.circular(radius - 1),
         child: child,
       ),
     );
@@ -689,10 +687,12 @@ class NameChip extends StatelessWidget {
   }
 }
 
-/// A button of the transfer pages: 48 high, rounded 10, the same on a
-/// phone and on a computer. [AppButtonKind.primary] is the one thing to do,
-/// [AppButtonKind.stop] stops what is under way; anything else is a plain
-/// framed button. Without [onPressed] it is off.
+/// A button of the transfer pages, as the design's `.footbar button`: 48
+/// high, rounded 14, the same on a phone and on a computer, and without a
+/// frame. [AppButtonKind.primary] is the one thing to do, solid blue;
+/// [AppButtonKind.stop] stops what is under way, red on soft pink;
+/// [AppButtonKind.quiet] is blue words alone; anything else is ink on soft
+/// grey. Without [onPressed] it is off.
 class TxButton extends StatelessWidget {
   const TxButton({
     super.key,
@@ -710,16 +710,15 @@ class TxButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final (Color back, Color front, Color edge) = switch (kind) {
-      AppButtonKind.primary => (p.accent, p.onAccent, p.accent),
-      AppButtonKind.stop || AppButtonKind.stopLink => (
-        Color.alphaBlend(p.danger.withValues(alpha: 0.04), p.surface),
-        p.danger,
-        Color.alphaBlend(p.danger.withValues(alpha: 0.42), p.line),
-      ),
-      // The way out, as the design's `.aux-btn.quiet`: no frame, the accent.
-      AppButtonKind.quiet => (Colors.transparent, p.accent, Colors.transparent),
-      _ => (p.surface, p.ink, p.line),
+    final (Color back, Color front) = switch (kind) {
+      AppButtonKind.primary => (p.accent, p.onAccent),
+      AppButtonKind.stop ||
+      AppButtonKind.stopLink ||
+      AppButtonKind.danger => (p.dangerSoft, p.danger),
+      // The way out, as a link: the accent's words alone.
+      AppButtonKind.quiet ||
+      AppButtonKind.link => (Colors.transparent, p.accent),
+      AppButtonKind.base => (p.soft, p.ink),
     };
     return Opacity(
       opacity: onPressed == null ? 0.5 : 1,
@@ -729,12 +728,14 @@ class TxButton extends StatelessWidget {
           foregroundColor: WidgetStatePropertyAll(front),
           backgroundColor: WidgetStatePropertyAll(back),
           overlayColor: WidgetStatePropertyAll(front.withValues(alpha: 0.08)),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, Tide.buttonHeight)),
           padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Tide.buttonRadius),
+            ),
           ),
           side: WidgetStateProperty.resolveWith(
             (states) =>
@@ -742,15 +743,15 @@ class TxButton extends StatelessWidget {
                     FocusManager.instance.highlightMode ==
                         FocusHighlightMode.traditional
                 ? BorderSide(color: p.accent, width: 2)
-                : BorderSide(color: edge),
+                : BorderSide.none,
           ),
           textStyle: WidgetStatePropertyAll(
             (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
                 .copyWith(
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
                   letterSpacing: -0.14,
-                  height: 1.28,
+                  height: 1.17,
                 ),
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -827,7 +828,9 @@ class StepScaffold extends StatelessWidget {
         foregroundColor: p.accent,
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tide.buttonRadius),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
@@ -1106,7 +1109,7 @@ class StatusRow extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: live ? p.tint : p.soft,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Tide.iconRadius),
               ),
               child: BrandMark(size: 20, color: live ? p.accent : p.muted),
             ),
@@ -1270,11 +1273,7 @@ class FileStatusList extends StatelessWidget {
     if (device.stage == DeviceStage.failed && view.devices.length > 1) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-        decoration: BoxDecoration(
-          color: p.surface,
-          border: Border.all(color: p.line),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        decoration: Tide.card(p, radius: Tide.tileRadius),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [

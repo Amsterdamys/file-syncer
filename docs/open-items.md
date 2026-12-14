@@ -4,6 +4,49 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Tide, the first step: the look is built, seen only in tests (2026-12-14)
+
+The colours, shapes, buttons, top bars, symbols and pictures of the
+approved design "Tide" are in the shared parts (`docs/decisions.md`,
+"Tide: the look"). The screens still have their old structure.
+
+- **Nothing was seen on any device, emulator or simulator, and no
+  picture of a screen was taken.** Everything was judged by the tests:
+  colours and contrast, sizes, that nothing overflows at text ×2 in the
+  three languages. How it looks was not seen by anybody.
+- **The dark theme was not reviewed.** The design has none; the builder
+  derived `Palette.dark`. The owner has not seen it, in the app or as a
+  picture.
+- **The app's icon in the top bars is painted in code** and was compared
+  with the drawing only by a test of three points (violet at the top,
+  pink at the bottom, the white phone). The faint lines of the drawing's
+  background are left out.
+- **The pictures of the action cards in the dark theme** mix their fills
+  with the dark colour of a card (`surface`). That is the builder's guess as well.
+- **A Windows window now has the icon and the name in its bar on home**,
+  under its own title that says the name too. Not seen on Windows. On
+  the first start and in Settings a Windows window still has no bar.
+- **The old screens with the new parts are a state in between.** A
+  computer's bar is the design's 53 high, but its buttons are still 32
+  high in 12.5 (the design: 42 in 15) and its action cards lower than
+  the design's squares: with all the design's sizes at once the old
+  layouts failed the tests of text ×2 in a 420 × 540 window, and the
+  design's button size was not tried again alone
+  (`docs/decisions.md`). A phone's action cards have
+  the old heights too. The steps that rebuild each screen settle this.
+- **The Mac's two native panels keep the old colours.** The question
+  about a file and the received text, drawn in Swift
+  (`app/macos/Runner/Shell.swift`), have their own copy of the violet
+  palette. Swift was not changed in this step.
+- **Palette slots the design has and this step left out**: the dots of
+  "Online" and "Offline" (`#14B889`, `#A8AFBD`, `#DE8123`), the border of
+  an empty tick (`#AEB5C6`), the fill of a main button that is off
+  (`#E9EDF5`), the brown of a held transfer's panel (`#875012`).
+- **The design's own green on a chosen device's tile** (`#008060` on
+  `#DAEAFF`) has a contrast of 4.0. Nothing draws that pair yet; the
+  step that builds the tiles must decide.
+- `designs/screenshots/` shows the app before Tide.
+
 ## The pictures of 2.1.0 are mostly painted (2026-12-13)
 
 `designs/screenshots/` holds 52 pictures of the phone and 43 of the Mac

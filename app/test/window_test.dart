@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/art.dart';
 import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
@@ -14,6 +15,7 @@ import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
+import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
@@ -275,19 +277,35 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'fits the window');
     });
 
-    testWidgets('the bar is 44 high with a line under it', (tester) async {
+    testWidgets('the bar is 53 high with a line under it, and holds the '
+        'app\'s icon and name', (tester) async {
       await pump(tester);
       final bar = tester.getRect(find.byType(DeskBar));
       expect(bar.top, 0);
-      expect(bar.height, 44);
+      expect(bar.height, kDeskBarHeight);
+      expect(kDeskBarHeight, 53);
       expect(bar.width, usual.width);
+      expect(
+        find.descendant(
+          of: find.byType(DeskBar),
+          matching: find.byType(AppIcon),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(AppIcon)), const Size(28, 28));
+      expect(
+        tester.getTopLeft(find.text('File Syncer')).dx,
+        greaterThan(tester.getRect(find.byType(AppIcon)).right),
+      );
       final decoration =
           tester
                   .widget<DecoratedBox>(
-                    find.descendant(
-                      of: find.byType(DeskBar),
-                      matching: find.byType(DecoratedBox),
-                    ),
+                    find
+                        .descendant(
+                          of: find.byType(DeskBar),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
                   )
                   .decoration
               as BoxDecoration;
@@ -332,7 +350,7 @@ void main() {
       );
       expect(
         tester.getRect(find.byType(RecipientList)).top,
-        closeTo(44 + 24, 0.01),
+        closeTo(kDeskBarHeight + 24, 0.01),
       );
       await pump(tester, size: const Size(1300, 800));
       expect(tester.getRect(find.byType(RecipientList)).left, 42);
@@ -341,7 +359,10 @@ void main() {
         tester.getRect(find.byType(RecipientList)).left,
         closeTo(16.8, 0.01),
       );
-      expect(tester.getRect(find.byType(RecipientList)).top, 44 + 16);
+      expect(
+        tester.getRect(find.byType(RecipientList)).top,
+        kDeskBarHeight + 16,
+      );
       await pump(tester, size: const Size(300, 540));
       expect(tester.getRect(find.byType(RecipientList)).left, 14);
     });
@@ -1182,41 +1203,18 @@ void main() {
       expect(send.calls, ['toggle p1']);
     });
 
-    testWidgets('the two actions carry the design\'s signs', (tester) async {
+    testWidgets('the two actions carry the design\'s pictures', (tester) async {
       await pump(tester);
-      expect(
+      SendArt art(String key) => tester.widget<SendArt>(
         find.descendant(
-          of: find.byKey(const ValueKey('action-file')),
-          matching: find.byType(SymbolIcon),
+          of: find.byKey(ValueKey(key)),
+          matching: find.byType(SendArt),
         ),
-        findsWidgets,
       );
-      expect(
-        tester
-            .widget<SymbolIcon>(
-              find
-                  .descendant(
-                    of: find.byKey(const ValueKey('action-file')),
-                    matching: find.byType(SymbolIcon),
-                  )
-                  .first,
-            )
-            .symbol,
-        Symbol.file,
-      );
-      expect(
-        tester
-            .widget<SymbolIcon>(
-              find
-                  .descendant(
-                    of: find.byKey(const ValueKey('action-text')),
-                    matching: find.byType(SymbolIcon),
-                  )
-                  .first,
-            )
-            .symbol,
-        Symbol.text,
-      );
+      expect(art('action-file').kind, SendArtKind.filesAndFolders);
+      expect(art('action-file').color, Palette.light.fileInk);
+      expect(art('action-text').kind, SendArtKind.text);
+      expect(art('action-text').color, Palette.light.textInk);
     });
 
     testWidgets('Send file lists what the file chooser returned', (
@@ -1971,7 +1969,9 @@ void main() {
             .symbol,
         Symbol.help,
       );
-      final settings = tester.getRect(button('Settings'));
+      final settings = tester.getRect(
+        find.widgetWithText(BarButton, 'Settings'),
+      );
       final box = tester.getRect(mark);
       expect(box.right, lessThanOrEqualTo(settings.left));
       expect(box.center.dy, settings.center.dy);
@@ -2085,7 +2085,12 @@ void main() {
           size,
           'help',
         );
-        await fit.reachable(tester, button(s.settings), size, 'Settings');
+        await fit.reachable(
+          tester,
+          find.widgetWithText(BarButton, s.settings),
+          size,
+          'Settings',
+        );
         await openSettings(tester, DeskSection.general);
         expect(tester.takeException(), isNull);
         await fit.reachable(tester, button(s.tutorialRow), size, 'the row');
@@ -3759,17 +3764,17 @@ void main() {
       expect(find.textContaining('Finder'), findsNothing);
     });
 
-    testWidgets('home has a bar for the Settings button alone, and Settings '
-        'has none', (tester) async {
+    testWidgets('home has the bar with the app\'s icon and name, as on a '
+        'Mac, and Settings has none', (tester) async {
       await pumpPc(tester);
       expect(find.byType(DeskBar), findsOneWidget);
-      expect(find.text('File Syncer'), findsNothing);
+      expect(find.text('File Syncer'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(DeskBar),
-          matching: find.byType(BrandMark),
+          matching: find.byType(AppIcon),
         ),
-        findsNothing,
+        findsOneWidget,
       );
       expect(find.text('Settings'), findsOneWidget);
       await tester.tap(find.text('Settings'));

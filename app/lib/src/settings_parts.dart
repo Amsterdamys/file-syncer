@@ -68,22 +68,25 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Material(
-      color: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: p.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, child) in children.indexed) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-            child,
+    return DecoratedBox(
+      decoration: Tide.shadowOf(Tide.cardRadius),
+      child: Material(
+        color: p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tide.cardRadius),
+          side: BorderSide(color: p.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, child) in children.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+              child,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -439,11 +442,7 @@ class DeskGroup extends StatelessWidget {
           ),
         Container(
           padding: EdgeInsets.symmetric(horizontal: inset),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: p.line),
-          ),
+          decoration: Tide.card(p),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -800,7 +799,7 @@ class DeskSelect<T> extends StatelessWidget {
     color: p.surface,
     elevation: 6,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(Tide.smallRadius),
       side: BorderSide(color: p.line),
     ),
     itemBuilder: (context) => [
@@ -927,7 +926,7 @@ class CodeTicket extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: p.tint,
-            borderRadius: BorderRadius.circular(phone ? 12 : 9),
+            borderRadius: BorderRadius.circular(Tide.buttonRadius),
           ),
           // Never in two lines: smaller where it does not fit.
           child: FittedBox(

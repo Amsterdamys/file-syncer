@@ -386,42 +386,47 @@ void main() {
       expect(card.top, group.top);
     });
 
-    testWidgets('the card is the surface with a 13 radius and a 1 px line, '
-        'and 16 of room on its sides, 19 from 760 of the window', (
-      tester,
-    ) async {
-      final p = Palette.desktopLight;
-      for (final (width, inset) in [(600.0, 16.0), (760.0, 19.0)]) {
-        windowOf(tester, width);
-        await tester.pumpWidget(
-          on(
-            phone: false,
-            width: 400,
-            child: const DeskGroup(
-              children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+    testWidgets(
+      'the card is the surface with the card\'s radius, its shadow and a 1 px line, '
+      'and 16 of room on its sides, 19 from 760 of the window',
+      (tester) async {
+        final p = Palette.desktopLight;
+        for (final (width, inset) in [(600.0, 16.0), (760.0, 19.0)]) {
+          windowOf(tester, width);
+          await tester.pumpWidget(
+            on(
+              phone: false,
+              width: 400,
+              child: const DeskGroup(
+                children: [DeskRow(label: 'Device name', child: Text('Mac'))],
+              ),
             ),
-          ),
-        );
-        final box = tester.widget<DecoratedBox>(
-          find
-              .descendant(
-                of: find.byType(DeskGroup),
-                matching: find.byType(DecoratedBox),
-              )
-              .first,
-        );
-        final decoration = box.decoration as BoxDecoration;
-        expect(decoration.color, p.surface, reason: '$width');
-        expect(decoration.borderRadius, BorderRadius.circular(13));
-        expect(decoration.border, Border.all(color: p.line));
-        expect(
-          tester.getRect(find.text('Device name')).left -
-              tester.getRect(find.byType(DeskGroup)).left,
-          inset + 1,
-          reason: '$width',
-        );
-      }
-    });
+          );
+          final box = tester.widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byType(DeskGroup),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          );
+          final decoration = box.decoration as BoxDecoration;
+          expect(decoration.color, p.surface, reason: '$width');
+          expect(
+            decoration.borderRadius,
+            BorderRadius.circular(Tide.cardRadius),
+          );
+          expect(decoration.boxShadow, Tide.cardShadow);
+          expect(decoration.border, Border.all(color: p.line));
+          expect(
+            tester.getRect(find.text('Device name')).left -
+                tester.getRect(find.byType(DeskGroup)).left,
+            inset + 1,
+            reason: '$width',
+          );
+        }
+      },
+    );
 
     testWidgets('a row names what it holds in 14 words, weight 600', (
       tester,
@@ -855,7 +860,10 @@ void main() {
         );
         final decoration = box.decoration! as BoxDecoration;
         expect(decoration.color, p.tint);
-        expect(decoration.borderRadius, BorderRadius.circular(phone ? 12 : 9));
+        expect(
+          decoration.borderRadius,
+          BorderRadius.circular(Tide.buttonRadius),
+        );
       }
     });
   });
