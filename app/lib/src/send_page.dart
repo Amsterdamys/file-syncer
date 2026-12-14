@@ -1,22 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'popups.dart';
-import 'review_sort.dart';
+export 'review_page.dart' show SendPage;
+
 import 'send_controller.dart';
 import 'send_runner.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
 import 'transfer.dart';
 import 'transfer_detail.dart';
-import 'transfer_parts.dart';
-import 'widgets.dart';
 
 /// Whether [row] ended because its device did not come back in time: it
 /// was not found, or stayed busy, and got nothing.
@@ -375,216 +373,6 @@ String? resendLostWords(ResendPlan plan, Strings s) {
     if (copies.isNotEmpty) s.resendLostCopy(copies),
   ];
   return lines.isEmpty ? null : lines.join('\n');
-}
-
-/// The review of the chosen files, drawn from [SendController.shown]
-/// while nothing of them is sent: who they are for, each file, and Cancel
-/// and Send. From Send on the send is followed on the page of the
-/// transfers ([SendDetail] in `TransfersPage`).
-///
-/// Only the rows of the files scroll, in their card; everything round
-/// them stays. **Sort by** changes the order the rows are shown in, and
-/// nothing else: what is sent, and in which order, is the list as it was
-/// picked, and a row's cross leaves out the file it stands beside by its
-/// place in that list. The order is the page's own: it stays while files
-/// are left out, and files that are chosen anew start as they were
-/// picked.
-///
-/// Leaving it (Cancel, Escape, Android's back button) is
-/// [SendController.closeShown]; the page itself goes when the controller
-/// has no list to show.
-class SendPage extends StatefulWidget {
-  const SendPage({super.key, required this.app, required this.send});
-
-  final AppController app;
-  final SendController send;
-
-  @override
-  State<SendPage> createState() => _SendPageState();
-}
-
-class _SendPageState extends State<SendPage> {
-  AppController get app => widget.app;
-  SendController get send => widget.send;
-
-  /// The order the rows are shown in, of the list [_of].
-  var _order = const ReviewOrder();
-  Object? _of;
-
-  /// What a screen reader was told of the order last.
-  String _said = '';
-  final _rows = ScrollController();
-
-  @override
-  void dispose() {
-    _rows.dispose();
-    super.dispose();
-  }
-
-  void _sort(ReviewSort by, List<FileView> files) {
-    final next = _order.chosen(by);
-    setState(() {
-      _order = next;
-      _said = app.strings.sortedAs(next);
-    });
-    // A new order is read from its start.
-    if (_rows.hasClients) _rows.jumpTo(0);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app, send]),
-    builder: (context, _) {
-      final view = send.shown;
-      // Gone a moment before the page is taken away.
-      if (view == null) return const SizedBox.shrink();
-      // From Send on the page of the transfers has it.
-      if (view.phase != SendPhase.choosing) return const SizedBox.shrink();
-      return _framed(send.closeShown, _review(context, view));
-    },
-  );
-
-  /// [page] with what leaves it: Back, and Escape on a computer.
-  Widget _framed(VoidCallback leave, Widget page) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) leave();
-    },
-    child: CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): leave},
-      child: Focus(autofocus: true, skipTraversal: true, child: page),
-    ),
-  );
-
-  /// Opens again the chooser the files of [view] were chosen with.
-  Future<void> _chooseAgain(SendView view) => switch (view.source) {
-    PickSource.files => chooseFilesToSend(app, send),
-    PickSource.folder => chooseFolderToSend(app, send),
-    PickSource.media => chooseMediaToSend(app, send),
-  };
-
-  /// The list of the chosen files, before anything is sent: who they are
-  /// for, the folder they were chosen with, each file with where it lies
-  /// and its size, and Cancel and Send. With every file left out it says
-  /// so, offers to choose again, and Send is off.
-  Widget _review(BuildContext context, SendView view) {
-    final s = app.strings;
-    final p = Palette.of(context);
-    final files = view.files;
-    final several = view.targets.length > 1;
-    final head = folderHead(files);
-    // Files that are chosen anew are shown as they were picked.
-    if (!identical(view.draft, _of)) {
-      _of = view.draft;
-      _order = const ReviewOrder();
-      _said = '';
-    }
-    final choices = ReviewOrder.choices(files);
-    final order = _order = _order.among(files);
-    final shown = order.of(files);
-    final folders = {
-      for (final file in files)
-        if (file.folder case final folder?) folder.split('/').first,
-    };
-    final loose = files.any((file) => file.folder == null);
-    return TidePage(
-      title: files.isEmpty ? s.nothingSelected : s.reviewFiles,
-      onBack: send.closeShown,
-      body: [
-        Envelope(label: s.composeTo, names: view.targets),
-        if (view.mayLoseFolders.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 15),
-            child: Text(
-              s.mayLoseFolders(s.names(view.mayLoseFolders)),
-              key: const ValueKey('folders-note'),
-              style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
-            ),
-          ),
-        if (send.running)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 15),
-            child: Text(
-              s.afterTransfer,
-              style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
-            ),
-          ),
-        if (files.isEmpty)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TxButton(
-              key: const ValueKey('choose-more'),
-              label: s.chooseMoreFiles,
-              symbol: Symbol.plus,
-              back: p.fileCard,
-              front: p.fileInk,
-              onPressed: () => _chooseAgain(view),
-            ),
-          )
-        else ...[
-          if (head != null)
-            FolderHead(
-              name: head,
-              kind: loose ? s.folderAndFiles : s.folderKind,
-            )
-          else if (folders.length > 1)
-            // Several folders: how many, and what goes with them.
-            FolderHead(
-              name: s.foldersCount(folders.length),
-              kind: loose ? s.foldersAndFiles : s.includesSubfolders,
-            ),
-          CountLine(
-            count: s.files(files.length),
-            total: several ? s.sizePerDevice(view.bytes) : s.size(view.bytes),
-          ),
-          if (choices.isNotEmpty)
-            SortRow(
-              label: s.sortBy,
-              choices: choices,
-              order: order,
-              wordOf: s.sortChoice,
-              saidOf: s.sortedAs,
-              said: _said,
-              onChoose: (by) => _sort(by, files),
-            ),
-        ],
-      ],
-      list: files.isEmpty
-          ? null
-          : FileList(
-              count: shown.length,
-              controller: _rows,
-              label: s.files(files.length),
-              rowBuilder: (context, i) {
-                final file = shown[i];
-                return FileRow(
-                  place: i,
-                  name: file.name,
-                  folder: folderUnder(file.folder, head),
-                  detail: [
-                    s.size(file.bytes),
-                    if (file.modified case final at?) s.day(at),
-                  ].join(' · '),
-                  source: file.source,
-                  // Two files of one name are told apart by their
-                  // folders, and each is left out by its own place in
-                  // the list as it was picked.
-                  leaveOutLabel: s.leaveOut(file.path),
-                  onLeaveOut: () => send.leaveOut(file.index),
-                );
-              },
-            ),
-      actions: [
-        TideAction(label: s.cancel, onPressed: send.closeShown),
-        TideAction(
-          label: s.sendToCount(view.targets.length),
-          primary: true,
-          symbol: Symbol.send,
-          onPressed: files.isEmpty ? null : send.sendPrepared,
-        ),
-      ],
-    );
-  }
 }
 
 /// One send as it goes and as it ended, drawn from [SendController.shown]

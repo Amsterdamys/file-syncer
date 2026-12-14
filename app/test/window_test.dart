@@ -1216,8 +1216,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(SendPage), findsOneWidget);
-      expect(find.text('Review files'), findsOneWidget);
-      expect(find.widgetWithText(Envelope, 'Pixel 8'), findsOneWidget);
+      expect(find.text('Review before sending'), findsOneWidget);
+      expect(find.text('To Pixel 8'), findsOneWidget);
       send.show(null);
       await tester.pumpAndSettle();
       expect(find.byType(SendPage), findsNothing);

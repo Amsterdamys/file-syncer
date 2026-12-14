@@ -295,6 +295,30 @@ void main() {
       expect(mac.presenceCalls, hasLength(2));
     });
 
+    test('keeping only some files (Edit selection) takes the others out '
+        'at once and starts one fresh check with copies off', () async {
+      final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)));
+      final send = await build();
+      await send.prepare(pick(trip));
+      await reviewed(send);
+      send.setCopies('mac1', true);
+      send.keepOnly([7, 0, 5, 0, 99]);
+      expect(send.shown!.files.map((f) => f.name), [
+        'Coast.mov',
+        'Trail.jpg',
+        'Guide.pdf',
+      ]);
+      final view = await reviewed(send);
+      expect(view.of('mac1')!.copies, isFalse);
+      expect(view.of('mac1')!.matchCount, 1);
+      expect(view.of('mac1')!.newCount, 2);
+      expect(mac.presenceCalls, hasLength(2));
+      // Keeping nothing is not done: the list stays as it is.
+      send.keepOnly([]);
+      expect(send.shown!.files, hasLength(3));
+      expect(mac.presenceCalls, hasLength(2));
+    });
+
     test('answers for a list that was replaced, or closed, are thrown '
         'away, and the device is told to stop', () async {
       final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)));

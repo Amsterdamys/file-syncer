@@ -207,10 +207,15 @@ class TideBar extends StatelessWidget {
 /// [actions] side by side (the first [lead] of each of the others wide),
 /// in a computer's window at the right.
 class TideFoot extends StatelessWidget {
-  const TideFoot({super.key, required this.actions, this.lead = 1});
+  const TideFoot({super.key, required this.actions, this.lead = 1, this.note});
 
   final List<TideAction> actions;
   final double lead;
+
+  /// What stands with the buttons and stays with them: the sum of a
+  /// review. Over them on a phone and in a narrow window, at their left
+  /// in a wide one.
+  final Widget? note;
 
   @override
   Widget build(BuildContext context) {
@@ -226,28 +231,55 @@ class TideFoot extends StatelessWidget {
           horizontal: kTidePagePad,
           vertical: 12,
         ),
-        child: Device.phoneOf(context)
-            ? Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: kTidePageWidth - 2 * kTidePagePad,
-                  ),
-                  child: ButtonRow(actions: actions, lead: lead),
-                ),
-              )
-            : Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 11,
-                runSpacing: 9,
-                children: [
-                  for (final action in actions)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 135),
-                      child: IntrinsicWidth(child: action._button()),
-                    ),
-                ],
-              ),
+        child: _withNote(context, _buttons(context)),
       ),
+    );
+  }
+
+  Widget _buttons(BuildContext context) => Device.phoneOf(context)
+      ? Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: kTidePageWidth - 2 * kTidePagePad,
+            ),
+            child: ButtonRow(actions: actions, lead: lead),
+          ),
+        )
+      : Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 11,
+          runSpacing: 9,
+          children: [
+            for (final action in actions)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 135),
+                child: IntrinsicWidth(child: action._button()),
+              ),
+          ],
+        );
+
+  Widget _withNote(BuildContext context, Widget buttons) {
+    final note = this.note;
+    if (note == null) return buttons;
+    final beside =
+        !Device.phoneOf(context) && MediaQuery.sizeOf(context).width >= 760;
+    if (beside) {
+      return Row(
+        children: [
+          Expanded(child: note),
+          const SizedBox(width: 16),
+          Expanded(flex: 2, child: buttons),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(child: note),
+        const SizedBox(height: 9),
+        buttons,
+      ],
     );
   }
 }
@@ -281,7 +313,11 @@ class TidePage extends StatelessWidget {
     this.width = kTidePageWidth,
     this.list,
     this.after = const [],
+    this.footNote,
   });
+
+  /// What stays with the buttons of the foot ([TideFoot.note]).
+  final Widget? footNote;
 
   /// What scrolls by itself between [body] and [after]: a [FileList].
   final Widget? list;
@@ -376,7 +412,11 @@ class TidePage extends StatelessWidget {
     );
     final foot = actions.isEmpty
         ? null
-        : TideFoot(actions: actions, lead: actions.length == 2 ? 0.65 : 1);
+        : TideFoot(
+            actions: actions,
+            lead: actions.length == 2 ? 0.65 : 1,
+            note: footNote,
+          );
     final page = Scaffold(
       backgroundColor: p.paper,
       body: SafeArea(
@@ -889,7 +929,25 @@ class FileRow extends StatelessWidget {
     this.indent = 0,
     this.onLeaveOut,
     this.leaveOutLabel,
+    this.good,
+    this.note,
+    this.checked,
+    this.onCheck,
+    this.checkLabel,
   });
+
+  /// Under the name, with a green check: "Already on MacBook Pro".
+  final String? good;
+
+  /// One more quiet line under that: the name a copy would get.
+  final String? note;
+
+  /// With a value the row has a checkbox at its end and the whole row
+  /// turns it ([onCheck]); [checkLabel] is what a screen reader calls
+  /// it ("Include Coast.mov").
+  final bool? checked;
+  final ValueChanged<bool>? onCheck;
+  final String? checkLabel;
 
   final int place;
   final String name;
@@ -911,6 +969,29 @@ class FileRow extends StatelessWidget {
     final p = Palette.of(context);
     final leave = onLeaveOut;
     final quiet = TextStyle(fontSize: 13.5, height: 1.4, color: p.muted);
+    final checked = this.checked;
+    if (checked == null) return _row(context, p, leave, quiet);
+    return Semantics(
+      container: true,
+      checked: checked,
+      label: checkLabel,
+      onTap: onCheck == null ? null : () => onCheck!(!checked),
+      child: ExcludeSemantics(
+        child: InkWell(
+          key: ValueKey('pick-$place'),
+          onTap: onCheck == null ? null : () => onCheck!(!checked),
+          child: _row(context, p, leave, quiet),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    Palette p,
+    VoidCallback? leave,
+    TextStyle quiet,
+  ) {
     return Padding(
       key: ValueKey('file-row-$place'),
       padding: EdgeInsets.fromLTRB(11 + indent, 8, leave == null ? 13 : 4, 8),
@@ -942,9 +1023,42 @@ class FileRow extends StatelessWidget {
                       style: quiet,
                     ),
                   Text(detail, style: quiet),
+                  if (good case final good?)
+                    Row(
+                      key: ValueKey('file-good-$place'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3, right: 5),
+                          child: ExcludeSemantics(
+                            child: SymbolIcon(
+                              Symbol.checkCircle,
+                              size: 14,
+                              color: p.good,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            good,
+                            style: quiet.copyWith(
+                              color: p.good,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (note case final note?)
+                    Text(note, key: ValueKey('file-note-$place'), style: quiet),
                 ],
               ),
             ),
+            if (checked != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: PlanCheckbox(on: checked!),
+              ),
             if (leave != null)
               IconButton(
                 key: ValueKey('leave-out-$place'),
@@ -1481,6 +1595,31 @@ class StatusNote extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// The square of a checkbox as the design draws it: the accent with a
+/// white check when [on], a line round nothing when not. It takes no
+/// tap itself: the row it stands in does.
+class PlanCheckbox extends StatelessWidget {
+  const PlanCheckbox({super.key, required this.on});
+
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: on ? p.accent : p.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: on ? p.accent : p.muted, width: 1.5),
+      ),
+      child: on ? SymbolIcon(Symbol.check, size: 15, color: p.onAccent) : null,
     );
   }
 }

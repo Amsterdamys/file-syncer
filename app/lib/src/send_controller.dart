@@ -1705,6 +1705,29 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
+  /// Keeps of the list only the files at [places] (**Edit selection**),
+  /// in the order they were picked in; the others are not sent. The list
+  /// is then checked from the start, once, with every choice of copies
+  /// off. Nothing when no file would be left: a list is given up with
+  /// [closeShown], never emptied here.
+  void keepOnly(Iterable<int> places) {
+    final draft = _draft;
+    if (draft == null) return;
+    final keep = {
+      for (final place in places)
+        if (place >= 0 && place < draft.files.length) place,
+    };
+    if (keep.isEmpty) return;
+    for (var i = draft.files.length - 1; i >= 0; i--) {
+      if (keep.contains(i)) continue;
+      _deleteCopies([draft.files.removeAt(i)]);
+      draft.sizes.removeAt(i);
+      draft.dates.removeAt(i);
+    }
+    _startCheck(draft);
+    _changed();
+  }
+
   /// Sends the files of the list, to every device the list names, and
   /// returns when all of that is over. The popup goes on with it. Nothing
   /// without a list.

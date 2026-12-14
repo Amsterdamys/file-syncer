@@ -13,6 +13,7 @@ import 'package:screensync/src/connection_check.dart';
 import 'package:screensync/src/vpn.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/film_player.dart';
+import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/peer_client.dart';
@@ -1011,6 +1012,62 @@ class FakeSend extends SendController {
 
   @override
   Future<void> sendPrepared() async => calls.add('sendPrepared');
+
+  @override
+  void keepOnly(Iterable<int> places) =>
+      calls.add('keepOnly ${places.join(',')}');
+
+  /// Notes the choice and shows it, as the controller would.
+  @override
+  void setCopies(String id, bool on) {
+    calls.add('setCopies $id $on');
+    final shown = view;
+    final check = shown?.check;
+    if (shown == null || check == null) return;
+    show(
+      SendView(
+        targets: shown.targets,
+        files: shown.files,
+        phase: shown.phase,
+        draft: shown.draft,
+        source: shown.source,
+        mayLoseFolders: shown.mayLoseFolders,
+        check: CheckView(
+          sourcesChanged: check.sourcesChanged,
+          devices: [
+            for (final d in check.devices)
+              d.id != id
+                  ? d
+                  : DeviceCheckView(
+                      id: d.id,
+                      name: d.name,
+                      state: d.state,
+                      findings: d.findings,
+                      sizes: d.sizes,
+                      names: d.names,
+                      checked: d.checked,
+                      total: d.total,
+                      current: d.current,
+                      place: d.place,
+                      copies: on,
+                    ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void retryCheck([String? id]) => calls.add('retryCheck ${id ?? 'all'}');
+
+  /// What Send of a checked list answers.
+  Confirmed confirms = Confirmed.sent;
+
+  @override
+  Confirmed confirmChecked() {
+    calls.add('confirmChecked');
+    return confirms;
+  }
 
   @override
   void closeShown() => calls.add('closeShown');

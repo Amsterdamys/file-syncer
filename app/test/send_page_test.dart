@@ -98,14 +98,6 @@ void main() {
   group('the review', () {
     for (final desktop in [false, true]) {
       final where = desktop ? 'a computer' : 'a phone';
-      testWidgets('on $where: the minus takes that file out', (tester) async {
-        await pump(tester, desktop: desktop);
-        await show(tester, review());
-        await tester.tap(find.byTooltip('Don’t send Coast.jpg'));
-        await tester.pump();
-        expect(send.calls, ['leaveOut 1']);
-      });
-
       testWidgets('on $where: Back is Cancel, and a tap beside the page does '
           'nothing', (tester) async {
         await pump(tester, desktop: desktop);

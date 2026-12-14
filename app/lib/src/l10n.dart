@@ -291,6 +291,81 @@ abstract class Strings {
   /// What a send or an arrival comes to: "3 files · 48.0 MB".
   String filesOf(int count, int bytes) => '${files(count)} · ${size(bytes)}';
 
+  // The check for duplicates before sending ("Review before sending").
+
+  String get reviewBefore;
+
+  /// Who a list is for, when it is for several: "To 2 devices".
+  String toDevices(int count);
+  String get editFiles;
+  String newFiles(int count);
+  String readyToSend(int count);
+
+  /// "5 files are already on MacBook Pro"; with [all], when they are
+  /// every file of the list: "All 8 files are already on MacBook Pro".
+  String alreadyOn(int count, String name, {bool all = false});
+  String get contentsMatch;
+  String willSkip(int count);
+  String get nothingNeedsSending;
+  String originalsStay(int count);
+
+  /// The checkbox of a device: send what it has once more, as copies.
+  String copiesAnyway(int count);
+
+  /// The same for a screen reader, with the device.
+  String copiesAnywayOn(int count, String name);
+
+  /// A file and the name its copy would get.
+  String copyArrow(String from, String to) => '$from → $to';
+  String toSend(String size);
+  String toSkip(String size);
+  String asCopies(int count);
+  String get nothingSentYet;
+  String sendNew(int count);
+  String sendFilesAndCopies(int files, int copies);
+  String sendCopies(int count);
+  String sendToNamed(String name);
+  String get checkRequired;
+  String get checkingNow;
+
+  /// A device's panel in a few words: "Send 3", "Skip 5", "2 copies",
+  /// or that it has everything.
+  String planSend(int count);
+  String planSkip(int count);
+  String copiesCount(int count);
+  String get hasEverything;
+  String checkingFile(String name, int done, int total);
+  String checkingOn(String name);
+  String get checkingHint;
+  String couldntCheck(String name);
+  String couldntCheckCount(int count);
+  String couldntCheckHelp(int count);
+
+  /// Of the [total] new files of a device, [count] have another version
+  /// there: they are saved under a numbered name, as [example].
+  String differentNote(int count, int total, String name, String example);
+
+  /// A device that was not found when the list was reviewed.
+  String offlineAtReview(String name);
+
+  /// A device with a version from before the check; with [folders] it
+  /// has not said that it keeps folders either.
+  String cannotCheck(String name, {bool folders = false});
+
+  /// A file changed on this device between the check and Send.
+  String get fileChanged;
+  String get newFilesTitle;
+  String alreadyOnTitle(String names);
+  String sentBefore(int count);
+  String copyAs(String name);
+  String get backToReview;
+  String get editSelection;
+  String pickedCount(int count, String size);
+  String get clearSelection;
+  String willCheckOn(List<String> names);
+  String reviewCount(int count);
+  String includeFile(String name);
+
   /// The page that lists the files before they are sent.
   String get reviewFiles;
   String get perDevice;
@@ -1180,6 +1255,146 @@ class _En extends Strings {
   String get fileNotSent => 'Not sent';
   @override
   String get afterTransfer => 'Starts when the transfer under way is over.';
+
+  @override
+  String get reviewBefore => 'Review before sending';
+  @override
+  String toDevices(int count) => 'To ${deviceCount(count)}';
+  @override
+  String get editFiles => 'Edit files';
+  @override
+  String newFiles(int count) => count == 1 ? '1 new file' : '$count new files';
+  @override
+  String readyToSend(int count) => 'Ready to send';
+  @override
+  String alreadyOn(int count, String name, {bool all = false}) => count == 1
+      ? '1 file is already on $name'
+      : '${all ? 'All ' : ''}$count files are already on $name';
+  @override
+  String get contentsMatch => 'The contents match exactly.';
+  @override
+  String willSkip(int count) =>
+      count == 1 ? 'We’ll skip it.' : 'We’ll skip them.';
+  @override
+  String get nothingNeedsSending => 'Nothing needs to be sent.';
+  @override
+  String originalsStay(int count) => count == 1
+      ? 'The original will stay unchanged.'
+      : 'The originals will stay unchanged.';
+  @override
+  String copiesAnyway(int count) => switch (count) {
+    1 => 'Save a copy anyway',
+    2 => 'Save both as copies anyway',
+    _ => 'Save all $count as copies anyway',
+  };
+  @override
+  String copiesAnywayOn(int count, String name) =>
+      '${copiesAnyway(count)} on $name';
+  @override
+  String toSend(String size) => '$size to send';
+  @override
+  String toSkip(String size) => '$size to skip';
+  @override
+  String asCopies(int count) => count == 1 ? '1 as a copy' : '$count as copies';
+  @override
+  String get nothingSentYet => 'Nothing sent yet';
+  @override
+  String sendNew(int count) => 'Send ${newFiles(count)}';
+  @override
+  String sendFilesAndCopies(int files, int copies) =>
+      'Send ${this.files(files)} + ${copiesCount(copies)}';
+  @override
+  String sendCopies(int count) => 'Send ${copiesCount(count)}';
+  @override
+  String sendToNamed(String name) => 'Send to $name';
+  @override
+  String get checkRequired => 'Check required';
+  @override
+  String get checkingNow => 'Checking…';
+  @override
+  String planSend(int count) => 'Send $count';
+  @override
+  String planSkip(int count) => 'Skip $count';
+  @override
+  String copiesCount(int count) => count == 1 ? '1 copy' : '$count copies';
+  @override
+  String get hasEverything => 'Up to date';
+  @override
+  String checkingFile(String name, int done, int total) =>
+      'Checking $name · $done of $total';
+  @override
+  String checkingOn(String name) => 'Checking files on $name…';
+  @override
+  String get checkingHint =>
+      'Comparing file details and contents. No files have been sent.';
+  @override
+  String couldntCheck(String name) => 'Couldn’t check $name';
+  @override
+  String couldntCheckCount(int count) => 'Couldn’t check ${files(count)}';
+  @override
+  String couldntCheckHelp(int count) =>
+      'Try again or remove ${count == 1 ? 'it' : 'them'} from your '
+      'selection. Nothing has been sent.';
+  @override
+  String differentNote(int count, int total, String name, String example) {
+    final who = total == 1
+        ? 'It has'
+        : count == 1
+        ? '1 of them has'
+        : '$count of them have';
+    return count == 1
+        ? '$who the same name as a file on $name but different contents. '
+              'It’ll be saved with a number, like $example.'
+        : '$who the same name as files on $name but different contents. '
+              'They’ll be saved with a number, like $example.';
+  }
+
+  @override
+  String offlineAtReview(String name) =>
+      '$name is offline. We’ll check it when it connects and skip files it '
+      'already has.';
+  @override
+  String cannotCheck(String name, {bool folders = false}) =>
+      '$name can’t check for duplicates yet'
+      '${folders ? ' and may save these files without their folders' : ''}. '
+      'Update File Syncer there. Files it already has will be saved as '
+      'numbered copies.';
+  @override
+  String get fileChanged =>
+      'A file changed. We checked again — review and send.';
+  @override
+  String get newFilesTitle => 'New files';
+  @override
+  String alreadyOnTitle(String names) => 'Already on $names';
+  @override
+  String sentBefore(int count) =>
+      'You may have sent ${count == 1 ? 'this file' : 'these files'} '
+      'before. The contents match exactly.';
+  @override
+  String copyAs(String name) => 'Copy as $name';
+  @override
+  String get backToReview => 'Back to review';
+  @override
+  String get editSelection => 'Edit selection';
+  @override
+  String pickedCount(int count, String size) => '$count selected · $size';
+  @override
+  String get clearSelection => 'Clear selection';
+  @override
+  String willCheckOn(List<String> names) {
+    final where = switch (names.length) {
+      1 => names.single,
+      2 => 'both devices',
+      final n => 'all $n devices',
+    };
+    return 'File Syncer will check the selected files on $where before '
+        'you send.';
+  }
+
+  @override
+  String reviewCount(int count) => 'Review ${files(count)}';
+  @override
+  String includeFile(String name) => 'Include $name';
 
   @override
   String get reviewFiles => 'Review files';
@@ -2313,6 +2528,146 @@ class _Ru extends Strings {
   String get fileNotSent => 'Не отправлен';
   @override
   String get afterTransfer => 'Начнётся, когда закончится текущая передача.';
+
+  @override
+  String get reviewBefore => 'Проверьте перед отправкой';
+  @override
+  String toDevices(int count) => 'На ${deviceCount(count)}';
+  @override
+  String get editFiles => 'Изменить файлы';
+  @override
+  String newFiles(int count) =>
+      '$count ${_slavic(count, 'новый файл', 'новых файла', 'новых файлов')}';
+  @override
+  String readyToSend(int count) =>
+      count == 1 ? 'Готов к отправке' : 'Готовы к отправке';
+  @override
+  String alreadyOn(int count, String name, {bool all = false}) {
+    final lead = !all || count == 1
+        ? files(count)
+        : count == 2
+        ? 'Оба файла'
+        : 'Все ${files(count)}';
+    return '$lead уже есть на $name';
+  }
+
+  @override
+  String get contentsMatch => 'Содержимое полностью совпадает.';
+  @override
+  String willSkip(int count) =>
+      count == 1 ? 'Мы его пропустим.' : 'Мы их пропустим.';
+  @override
+  String get nothingNeedsSending => 'Отправлять ничего не нужно.';
+  @override
+  String originalsStay(int count) => count == 1
+      ? 'Оригинал останется без изменений.'
+      : 'Оригиналы останутся без изменений.';
+  @override
+  String copiesAnyway(int count) => switch (count) {
+    1 => 'Всё равно сохранить копию',
+    2 => 'Всё равно сохранить оба как копии',
+    _ => 'Всё равно сохранить все $count как копии',
+  };
+  @override
+  String copiesAnywayOn(int count, String name) =>
+      '${copiesAnyway(count)} на $name';
+  @override
+  String toSend(String size) => '$size отправим';
+  @override
+  String toSkip(String size) => '$size пропустим';
+  @override
+  String asCopies(int count) => 'из них копий: $count';
+  @override
+  String get nothingSentYet => 'Пока ничего не отправлено';
+  @override
+  String sendNew(int count) => 'Отправить ${newFiles(count)}';
+  String _copiesToSend(int count) =>
+      '$count ${_slavic(count, 'копию', 'копии', 'копий')}';
+  @override
+  String sendFilesAndCopies(int files, int copies) =>
+      'Отправить ${this.files(files)} + ${_copiesToSend(copies)}';
+  @override
+  String sendCopies(int count) => 'Отправить ${_copiesToSend(count)}';
+  @override
+  String sendToNamed(String name) => 'Отправить на $name';
+  @override
+  String get checkRequired => 'Нужна проверка';
+  @override
+  String get checkingNow => 'Проверяем…';
+  @override
+  String planSend(int count) => 'Отправим $count';
+  @override
+  String planSkip(int count) => 'Пропустим $count';
+  @override
+  String copiesCount(int count) =>
+      '$count ${_slavic(count, 'копия', 'копии', 'копий')}';
+  @override
+  String get hasEverything => 'Всё уже есть';
+  @override
+  String checkingFile(String name, int done, int total) =>
+      'Проверяем $name · $done из $total';
+  @override
+  String checkingOn(String name) => 'Проверяем файлы на $name…';
+  @override
+  String get checkingHint =>
+      'Сравниваем сведения о файлах и их содержимое. Ничего не отправлено.';
+  @override
+  String couldntCheck(String name) => 'Не удалось проверить $name';
+  @override
+  String couldntCheckCount(int count) => 'Не удалось проверить ${files(count)}';
+  @override
+  String couldntCheckHelp(int count) =>
+      'Попробуйте ещё раз или уберите ${count == 1 ? 'его' : 'их'} из '
+      'выбранных. Ничего не отправлено.';
+  @override
+  String differentNote(int count, int total, String name, String example) =>
+      '${total == 1 ? 'Имя такое же, как у файла на $name' : 'У $count из них имя такое же, как на $name'}, '
+      'а содержимое другое. Сохраним с номером, например $example.';
+  @override
+  String offlineAtReview(String name) =>
+      'Устройство $name не в сети. Проверим, когда оно подключится, и '
+      'пропустим файлы, которые на нём уже есть.';
+  @override
+  String cannotCheck(String name, {bool folders = false}) =>
+      '$name пока не умеет проверять дубликаты'
+      '${folders ? ' и может сохранить файлы без папок' : ''}. '
+      'Обновите там File Syncer. Файлы, которые там уже есть, сохранятся '
+      'как копии с номером.';
+  @override
+  String get fileChanged =>
+      'Файл изменился. Мы проверили ещё раз — посмотрите и отправьте.';
+  @override
+  String get newFilesTitle => 'Новые файлы';
+  @override
+  String alreadyOnTitle(String names) => 'Уже есть на $names';
+  @override
+  String sentBefore(int count) =>
+      'Возможно, вы уже отправляли ${count == 1 ? 'этот файл' : 'эти файлы'}. '
+      'Содержимое полностью совпадает.';
+  @override
+  String copyAs(String name) => 'Копия: $name';
+  @override
+  String get backToReview => 'Назад к проверке';
+  @override
+  String get editSelection => 'Изменить выбор';
+  @override
+  String pickedCount(int count, String size) => 'Выбрано: $count · $size';
+  @override
+  String get clearSelection => 'Снять выбор';
+  @override
+  String willCheckOn(List<String> names) {
+    final where = switch (names.length) {
+      1 => names.single,
+      2 => 'обоих устройствах',
+      final n => 'всех $n устройствах',
+    };
+    return 'Перед отправкой File Syncer проверит выбранные файлы на $where.';
+  }
+
+  @override
+  String reviewCount(int count) => 'Проверить ${files(count)}';
+  @override
+  String includeFile(String name) => 'Отправлять $name';
 
   @override
   String get reviewFiles => 'Проверьте файлы';
@@ -3478,6 +3833,150 @@ class _Sr extends Strings {
   String get fileNotSent => 'Nije poslat';
   @override
   String get afterTransfer => 'Počinje kad se završi prenos koji je u toku.';
+
+  @override
+  String get reviewBefore => 'Pregled pre slanja';
+  @override
+  String toDevices(int count) => 'Na ${deviceCount(count)}';
+  @override
+  String get editFiles => 'Izmeni fajlove';
+  @override
+  String newFiles(int count) =>
+      '$count ${_slavic(count, 'novi fajl', 'nova fajla', 'novih fajlova')}';
+  @override
+  String readyToSend(int count) => 'Spremno za slanje';
+  @override
+  String alreadyOn(int count, String name, {bool all = false}) {
+    final verb = _slavic(count, 'je', 'su', 'je');
+    final lead = !all || count == 1
+        ? files(count)
+        : count == 2
+        ? 'Oba fajla'
+        : '${_slavic(count, 'Sav', 'Sva', 'Svih')} ${files(count)}';
+    return '$lead $verb već na $name';
+  }
+
+  @override
+  String get contentsMatch => 'Sadržaj se potpuno poklapa.';
+  @override
+  String willSkip(int count) =>
+      count == 1 ? 'Preskočićemo ga.' : 'Preskočićemo ih.';
+  @override
+  String get nothingNeedsSending => 'Ništa ne treba slati.';
+  @override
+  String originalsStay(int count) => count == 1
+      ? 'Original će ostati nepromenjen.'
+      : 'Originali će ostati nepromenjeni.';
+  @override
+  String copiesAnyway(int count) => switch (count) {
+    1 => 'Ipak sačuvaj kopiju',
+    2 => 'Ipak sačuvaj oba kao kopije',
+    _ =>
+      'Ipak sačuvaj ${_slavic(count, 'svih', 'sva', 'svih')} $count kao '
+          'kopije',
+  };
+  @override
+  String copiesAnywayOn(int count, String name) =>
+      '${copiesAnyway(count)} na $name';
+  @override
+  String toSend(String size) => '$size šaljemo';
+  @override
+  String toSkip(String size) => '$size preskačemo';
+  @override
+  String asCopies(int count) => 'od toga kopija: $count';
+  @override
+  String get nothingSentYet => 'Još ništa nije poslato';
+  @override
+  String sendNew(int count) => 'Pošalji ${newFiles(count)}';
+  String _copiesToSend(int count) =>
+      '$count ${_slavic(count, 'kopiju', 'kopije', 'kopija')}';
+  @override
+  String sendFilesAndCopies(int files, int copies) =>
+      'Pošalji ${this.files(files)} + ${_copiesToSend(copies)}';
+  @override
+  String sendCopies(int count) => 'Pošalji ${_copiesToSend(count)}';
+  @override
+  String sendToNamed(String name) => 'Pošalji na $name';
+  @override
+  String get checkRequired => 'Potrebna je provera';
+  @override
+  String get checkingNow => 'Proveravamo…';
+  @override
+  String planSend(int count) => 'Šaljemo $count';
+  @override
+  String planSkip(int count) => 'Preskačemo $count';
+  @override
+  String copiesCount(int count) =>
+      '$count ${_slavic(count, 'kopija', 'kopije', 'kopija')}';
+  @override
+  String get hasEverything => 'Sve je već tamo';
+  @override
+  String checkingFile(String name, int done, int total) =>
+      'Proveravamo $name · $done od $total';
+  @override
+  String checkingOn(String name) => 'Proveravamo fajlove na $name…';
+  @override
+  String get checkingHint =>
+      'Poredimo podatke o fajlovima i njihov sadržaj. Ništa nije poslato.';
+  @override
+  String couldntCheck(String name) => 'Nismo uspeli da proverimo $name';
+  @override
+  String couldntCheckCount(int count) =>
+      'Nismo uspeli da proverimo ${files(count)}';
+  @override
+  String couldntCheckHelp(int count) =>
+      'Pokušajte ponovo ili ${count == 1 ? 'ga' : 'ih'} uklonite iz izbora. '
+      'Ništa nije poslato.';
+  @override
+  String differentNote(int count, int total, String name, String example) =>
+      '${total == 1 ? 'Ime je isto kao kod fajla na $name' : 'Kod $count od njih ime je isto kao na $name'}, '
+      'a sadržaj drugačiji. '
+      '${count == 1 ? 'Čuva se' : 'Čuvaju se'} s brojem, na primer $example.';
+  @override
+  String offlineAtReview(String name) =>
+      '$name nije na mreži. Proverićemo kad se poveže i preskočiti fajlove '
+      'koje već ima.';
+  @override
+  String cannotCheck(String name, {bool folders = false}) =>
+      '$name još ne može da proveri duplikate'
+      '${folders ? ' i možda će sačuvati fajlove bez fascikli' : ''}. '
+      'Ažurirajte File Syncer tamo. Fajlovi koje već ima biće sačuvani kao '
+      'kopije s brojem.';
+  @override
+  String get fileChanged =>
+      'Fajl se promenio. Proverili smo ponovo — pregledajte i pošaljite.';
+  @override
+  String get newFilesTitle => 'Novi fajlovi';
+  @override
+  String alreadyOnTitle(String names) => 'Već na $names';
+  @override
+  String sentBefore(int count) =>
+      'Možda ste ${count == 1 ? 'ovaj fajl' : 'ove fajlove'} već slali. '
+      'Sadržaj se potpuno poklapa.';
+  @override
+  String copyAs(String name) => 'Kopija: $name';
+  @override
+  String get backToReview => 'Nazad na pregled';
+  @override
+  String get editSelection => 'Izmeni izbor';
+  @override
+  String pickedCount(int count, String size) => 'Izabrano: $count · $size';
+  @override
+  String get clearSelection => 'Poništi izbor';
+  @override
+  String willCheckOn(List<String> names) {
+    final where = switch (names.length) {
+      1 => names.single,
+      2 => 'oba uređaja',
+      final n => '${_slavic(n, 'svih', 'sva', 'svih')} $n uređaja',
+    };
+    return 'File Syncer će pre slanja proveriti izabrane fajlove na $where.';
+  }
+
+  @override
+  String reviewCount(int count) => 'Pregledaj ${files(count)}';
+  @override
+  String includeFile(String name) => 'Uključi $name';
 
   @override
   String get reviewFiles => 'Pregled fajlova';

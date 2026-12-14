@@ -385,10 +385,10 @@ void main() {
       ),
     );
     await rest(tester);
-    expect(find.text('Review files'), findsOneWidget);
+    expect(find.text('Review before sending'), findsOneWidget);
     send.show(parallel());
     await rest(tester);
-    expect(find.text('Review files'), findsNothing);
+    expect(find.text('Review before sending'), findsNothing);
     expect(find.byType(TransfersPage), findsOneWidget);
     expect(find.byKey(const ValueKey('tab-out')), findsOneWidget);
     expect(find.text('To MacBook Pro'), findsOneWidget);

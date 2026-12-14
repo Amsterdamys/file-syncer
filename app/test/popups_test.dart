@@ -52,7 +52,7 @@ void main() {
 
         send.show(list());
         await tester.pumpAndSettle();
-        expect(find.text('Review files'), findsOneWidget);
+        expect(find.text('Review before sending'), findsOneWidget);
         expect(find.byType(TransfersPage), findsNothing);
       });
 
@@ -74,7 +74,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.element(find.byType(TransfersPage)), same(first));
         expect(find.text('Delivered to iPad'), findsOneWidget);
-        expect(find.text('Review files'), findsNothing);
+        expect(find.text('Review before sending'), findsNothing);
       });
 
       testWidgets('the page of an arrival comes and goes with it, and is '

@@ -1236,7 +1236,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(SendPage), findsOneWidget);
-    expect(find.text('Review files'), findsOneWidget);
+    expect(find.text('Review before sending'), findsOneWidget);
     send.show(null);
     await tester.pumpAndSettle();
     expect(find.byType(SendPage), findsNothing);

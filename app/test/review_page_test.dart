@@ -1,25 +1,24 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/popups.dart';
-import 'package:screensync/src/review_sort.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/sheets.dart';
-import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
+import 'review_samples.dart';
 
-/// The review of the chosen files, before anything is sent.
+/// "Review before sending": what the check for duplicates found, before
+/// anything is sent.
 void main() {
   setUpAll(fit.loadWordFont);
 
@@ -38,17 +37,18 @@ void main() {
     Size? screen,
     Brightness theme = Brightness.light,
     bool roboto = false,
+    double scale = 1,
   }) async {
     tester.view.physicalSize =
         screen ?? (phone ? const Size(396, 840) : const Size(810, 620));
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
       Device(
         phone: phone,
         child: MaterialApp(
-          // In the font of a phone where what fits is what is asked: the
-          // test font is near twice as wide.
           theme: roboto ? fit.inWordFont(appTheme(theme)) : appTheme(theme),
           home: PopupHost(
             app: app,
@@ -61,1007 +61,1026 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const sampleFiles = [
-    FileView(name: 'Itinerary.pdf', bytes: 2400000),
-    FileView(name: 'Coast.jpg', bytes: 5800000),
-    FileView(name: 'Harbour walk.mp4', bytes: 42000000),
-    FileView(name: 'Notes.txt', bytes: 1100000),
-  ];
-
-  /// The design's folder: Trip, with Day 1 and Day 2 in it.
-  const trip = [
-    FileView(name: 'Beach.jpg', bytes: 18000000, folder: 'Trip/Day 1'),
-    FileView(name: 'Sunset.mov', bytes: 63000000, folder: 'Trip/Day 1'),
-    FileView(name: 'Route.pdf', bytes: 4000000, folder: 'Trip/Day 2'),
-    FileView(name: 'Map.pdf', bytes: 3000000, folder: 'Trip'),
-  ];
-
-  SendView review({
-    List<String> targets = const ['MacBook Pro', 'iPad', 'Windows laptop'],
-    List<FileView> files = sampleFiles,
-    PickSource source = PickSource.files,
-    List<String> mayLoseFolders = const [],
-    Object? draft = 'first',
-  }) => SendView(
-    draft: draft,
-    targets: targets,
-    phase: SendPhase.choosing,
-    // As what sends says them: each with its place in the list.
-    files: [
-      for (final (i, file) in files.indexed)
-        FileView(
-          name: file.name,
-          bytes: file.bytes,
-          folder: file.folder,
-          index: i,
-          modified: file.modified,
-          source: file.source,
-        ),
-    ],
-    source: source,
-    mayLoseFolders: mayLoseFolders,
-  );
-
   Future<void> show(WidgetTester tester, SendView view) async {
     send.show(view);
     await tester.pumpAndSettle();
   }
 
   Finder button(String label) => find.widgetWithText(TxButton, label);
+  bool on(WidgetTester tester, String label) =>
+      tester.widget<TxButton>(button(label)).onPressed != null;
+  String tally(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const ValueKey('review-tally'))).data!;
+
+  final mixed = checkedReview([macOf()]);
 
   for (final phone in [true, false]) {
     final where = phone ? 'a phone' : 'a computer';
 
-    testWidgets('on $where the review is a page in the frame: the way back '
-        'and the app\'s name, the title, To with every name, the count, '
-        'what they come to per device, and each file with its picture and '
-        'size', (tester) async {
+    testWidgets('on $where the example: the title, who it is for, the '
+        'folder with its count and size, Edit files, three new files, five '
+        'that are there, the checkbox, the sum and Send 3 new files', (
+      tester,
+    ) async {
       await pump(tester, phone: phone);
-      await show(tester, review());
+      await show(tester, mixed);
       expect(find.byType(SendPage), findsOneWidget);
       expect(find.byType(TidePage), findsOneWidget);
       expect(find.byType(BarButton), findsOneWidget);
-      expect(find.text('File Syncer'), findsOneWidget);
-      expect(find.text('Review files'), findsOneWidget);
-      expect(find.text('To'), findsOneWidget);
-      expect(find.text('MacBook Pro, iPad, Windows laptop'), findsOneWidget);
-      final bar = tester.widget<Container>(
-        find.byKey(const ValueKey('envelope')),
+      expect(find.text('Review before sending'), findsOneWidget);
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.text('Trip · 8 files · 1.2 GB'), findsOneWidget);
+      expect(button('Edit files'), findsOneWidget);
+      expect(find.text('3 new files'), findsOneWidget);
+      expect(find.text('12.0 MB'), findsOneWidget);
+      expect(find.text('Trail.jpg, Town.jpg, Guide.pdf'), findsOneWidget);
+      expect(find.text('5 files are already on MacBook Pro'), findsOneWidget);
+      expect(
+        find.text('The contents match exactly. We’ll skip them.'),
+        findsOneWidget,
       );
-      expect((bar.decoration! as BoxDecoration).color, Palette.light.fileCard);
-      expect(find.text('4 files'), findsOneWidget);
-      expect(find.text('51.3 MB per device'), findsOneWidget);
-      for (final (name, size) in [
-        ('Itinerary.pdf', '2.4 MB'),
-        ('Coast.jpg', '5.8 MB'),
-        ('Harbour walk.mp4', '42.0 MB'),
-        ('Notes.txt', '1.1 MB'),
-      ]) {
-        expect(find.text(name), findsOneWidget, reason: name);
-        expect(find.text(size), findsOneWidget, reason: name);
-      }
-      for (final kind in ['pdf', 'image', 'video', 'other']) {
-        expect(find.byKey(ValueKey('thumb-$kind')), findsOneWidget);
-      }
-      // No folder was chosen: nothing says so.
-      expect(find.byType(FolderHead), findsNothing);
-      expect(tester.takeException(), isNull);
-      expect(find.text('Stop sending'), findsNothing);
-    });
-
-    testWidgets('on $where to one device: its name, the size without "per '
-        'device", and the button says Send', (tester) async {
-      await pump(tester, phone: phone);
-      await show(tester, review(targets: const ['MacBook Pro']));
-      expect(find.text('MacBook Pro'), findsOneWidget);
-      expect(find.text('51.3 MB'), findsOneWidget);
-      expect(find.textContaining('per device'), findsNothing);
-      expect(button('Send'), findsOneWidget);
+      expect(find.text('Save all 5 as copies anyway'), findsOneWidget);
+      expect(find.textContaining('→'), findsNothing);
+      expect(tally(tester), '12.0 MB to send · 1.2 GB to skip');
+      expect(button('Cancel'), findsOneWidget);
+      expect(on(tester, 'Send 3 new files'), isTrue);
+      await tester.tap(button('Send 3 new files'));
+      expect(send.calls, ['confirmChecked']);
     });
 
     testWidgets('on $where Cancel, the button at the top and Back give the '
-        'list up; Send sends it', (tester) async {
+        'list up', (tester) async {
       await pump(tester, phone: phone);
-      await show(tester, review());
+      await show(tester, mixed);
       await tester.tap(button('Cancel'));
       await tester.tap(find.byType(BarButton));
       await tester.binding.handlePopRoute();
-      await tester.pump();
       expect(send.calls, ['closeShown', 'closeShown', 'closeShown']);
-      send.calls.clear();
-      await tester.tap(button('Send to 3 devices'));
-      await tester.pump();
-      expect(send.calls, ['sendPrepared']);
     });
   }
 
   testWidgets('Escape gives the list up on a computer', (tester) async {
     await pump(tester, phone: false);
-    await show(tester, review());
+    await show(tester, mixed);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
     expect(send.calls, ['closeShown']);
   });
 
-  test('the button counts the devices, in each language\'s forms', () {
-    expect(en.sendToCount(1), 'Send');
-    expect(en.sendToCount(2), 'Send to 2 devices');
-    expect(ru.sendToCount(1), 'Отправить');
-    expect(ru.sendToCount(2), 'Отправить на 2 устройства');
-    expect(ru.sendToCount(5), 'Отправить на 5 устройств');
-    expect(ru.sendToCount(21), 'Отправить на 21 устройство');
-    expect(sr.sendToCount(1), 'Pošalji');
-    expect(sr.sendToCount(3), 'Pošalji na 3 uređaja');
-    expect(sr.sendToCount(5), 'Pošalji na 5 uređaja');
-  });
-
-  testWidgets('a folder that was chosen stands over its files with its '
-      'name and "Folder"; each file says where in it it lies, and one right '
-      'in it only its size', (tester) async {
-    await pump(tester);
-    await show(tester, review(files: trip, source: PickSource.folder));
-    expect(find.byType(FolderHead), findsOneWidget);
-    expect(find.text('Trip'), findsOneWidget);
-    expect(find.text('Folder'), findsOneWidget);
-    // The folder on a line of its own, over the size.
-    expect(find.text('Day 1'), findsNWidgets(2));
-    expect(find.text('Day 2'), findsOneWidget);
-    expect(find.text('18.0 MB'), findsOneWidget);
-    expect(find.text('63.0 MB'), findsOneWidget);
-    expect(find.text('4.0 MB'), findsOneWidget);
-    expect(find.text('3.0 MB'), findsOneWidget);
-    expect(find.byKey(const ValueKey('file-folder-3')), findsNothing);
-    expect(find.text('4 files'), findsOneWidget);
-    expect(find.text('88.0 MB per device'), findsOneWidget);
-  });
-
-  testWidgets('a folder for a device that has not said that it keeps '
-      'folders: the review says that it may save the files without them; '
-      'for devices that said so, nothing', (tester) async {
-    await pump(tester);
-    await show(tester, review(files: trip, source: PickSource.folder));
-    expect(find.byKey(const ValueKey('folders-note')), findsNothing);
-    await show(
-      tester,
-      review(
-        files: trip,
-        source: PickSource.folder,
-        mayLoseFolders: const ['iPad'],
-      ),
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('folders-note'))).data,
-      'iPad may save these files without their folders. Update File Syncer '
-      'there to keep them.',
-    );
-    await show(
-      tester,
-      review(
-        files: trip,
-        source: PickSource.folder,
-        mayLoseFolders: const ['iPad', 'Windows laptop'],
-      ),
-    );
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('folders-note'))).data,
-      startsWith('iPad and Windows laptop may save these files'),
-    );
-    expect(
-      ru.mayLoseFolders('iPad'),
-      'iPad: файлы могут сохраниться без папок. Обновите там File Syncer, '
-      'чтобы папки сохранились.',
-    );
-    expect(
-      sr.mayLoseFolders('iPad'),
-      'iPad: fajlovi će možda biti sačuvani bez fascikli. Ažurirajte File '
-      'Syncer tamo da bi fascikle ostale.',
-    );
-  });
-
-  testWidgets('a folder with files from outside it: "Folder and separate '
-      'files"; several folders: how many, "Includes subfolders", and every '
-      'file says its whole folder; with files from outside them too: '
-      '"Folders and separate files"', (tester) async {
-    await pump(tester);
-    await show(
-      tester,
-      review(
-        files: const [
-          ...trip,
-          FileView(name: 'Loose.txt', bytes: 1000000),
-        ],
-      ),
-    );
-    expect(find.text('Trip'), findsOneWidget);
-    expect(find.text('Folder and separate files'), findsOneWidget);
-    expect(find.text('1.0 MB'), findsOneWidget);
-    await show(
-      tester,
-      review(
-        files: const [
-          ...trip,
-          FileView(name: 'Bill.pdf', bytes: 2000000, folder: 'Papers/2026'),
-        ],
-      ),
-    );
-    expect(find.byType(FolderHead), findsOneWidget);
-    expect(find.text('2 folders'), findsOneWidget);
-    expect(find.text('Includes subfolders'), findsOneWidget);
-    expect(find.text('Trip/Day 1'), findsNWidgets(2));
-    expect(find.text('Trip'), findsOneWidget);
-    expect(find.text('Papers/2026'), findsOneWidget);
-    await show(
-      tester,
-      review(
-        files: const [
-          ...trip,
-          FileView(name: 'Bill.pdf', bytes: 2000000, folder: 'Papers/2026'),
-          FileView(name: 'Loose.txt', bytes: 1000000),
-        ],
-      ),
-    );
-    expect(find.text('2 folders'), findsOneWidget);
-    expect(find.text('Folders and separate files'), findsOneWidget);
-    // One of the two folders is left out with its only file: the other
-    // one is named again.
-    await show(tester, review(files: const [...trip]));
-    expect(find.text('2 folders'), findsNothing);
-    expect(find.text('Trip'), findsOneWidget);
-    expect(find.text('Folder'), findsOneWidget);
-  });
-
-  testWidgets('two files of one name in different folders are two rows, '
-      'each with its folder, and each is left out by its own cross', (
-    tester,
-  ) async {
-    await pump(tester);
-    await show(
-      tester,
-      review(
-        files: const [
-          FileView(name: 'IMG_0001.jpg', bytes: 1000000, folder: 'Trip/Day 1'),
-          FileView(name: 'IMG_0001.jpg', bytes: 2000000, folder: 'Trip/Day 2'),
-        ],
-      ),
-    );
-    expect(find.text('IMG_0001.jpg'), findsNWidgets(2));
-    expect(find.text('Day 1'), findsOneWidget);
-    expect(find.text('Day 2'), findsOneWidget);
-    expect(
-      find.byTooltip('Don’t send Trip/Day 1/IMG_0001.jpg'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byTooltip('Don’t send Trip/Day 2/IMG_0001.jpg'));
-    await tester.pump();
-    expect(send.calls, ['leaveOut 1']);
-  });
-
-  testWidgets('the round cross of a file leaves that file out, and is big '
-      'enough to tap', (tester) async {
-    await pump(tester);
-    await show(tester, review());
-    final cross = find.byTooltip('Don’t send Coast.jpg');
-    expect(tester.getSize(cross).shortestSide, greaterThanOrEqualTo(48));
-    await tester.tap(cross);
-    await tester.pump();
-    expect(send.calls, ['leaveOut 1']);
-  });
-
-  for (final (source, call) in [
-    (PickSource.files, 'chooseFiles'),
-    (PickSource.folder, 'chooseFolderToSend'),
-    (PickSource.media, 'chooseMediaToSend'),
-  ]) {
-    testWidgets('with the last file left out the page stays: "Nothing '
-        'selected", Send is off, and "Choose more files" opens the chooser '
-        'they came from (${source.name})', (tester) async {
-      await pump(tester);
-      await show(tester, review(files: const [], source: source));
-      expect(find.byType(SendPage), findsOneWidget);
-      expect(find.text('Nothing selected'), findsOneWidget);
-      expect(find.text('Review files'), findsNothing);
-      expect(find.text('MacBook Pro, iPad, Windows laptop'), findsOneWidget);
-      expect(find.byType(FileList), findsNothing);
-      expect(find.byKey(const ValueKey('sort-row')), findsNothing);
-      expect(
-        tester.widget<TxButton>(button('Send to 3 devices')).onPressed,
-        isNull,
-      );
-      await tester.tap(button('Send to 3 devices'), warnIfMissed: false);
-      await tester.pump();
-      expect(send.calls, isEmpty);
-      final shell = app.shell as FakeShell;
-      final picked = [PickedFile(File('a.jpg'), folder: 'Trip')];
-      shell
-        ..nextFiles = picked
-        ..nextMedia = picked
-        ..folderPicked = picked;
-      await tester.tap(find.text('Choose more files'));
-      await tester.pumpAndSettle();
-      expect(shell.calls, contains(call));
-      expect(send.calls, ['prepare 1']);
-      expect(send.preparedFrom, source);
-      // Cancel still leaves.
-      await tester.tap(button('Cancel'));
-      expect(send.calls.last, 'closeShown');
-    });
-  }
-
-  testWidgets('a chooser that is left without choosing changes nothing', (
-    tester,
-  ) async {
-    await pump(tester);
-    await show(tester, review(files: const []));
-    await tester.tap(find.text('Choose more files'));
-    await tester.pumpAndSettle();
-    expect(send.calls, isEmpty);
-    expect(find.text('Nothing selected'), findsOneWidget);
-  });
-
-  testWidgets('while another transfer runs, the review says it will wait', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.busySending = true;
-    await show(tester, review());
-    expect(find.text(en.afterTransfer), findsOneWidget);
-  });
-
-  testWidgets('in a wide window the column is 610 at the most, in the '
-      'middle, and the buttons stand at the right', (tester) async {
-    await pump(tester, phone: false, screen: const Size(1190, 735));
-    await show(tester, review());
-    final bar = tester.getRect(find.byKey(const ValueKey('envelope')));
-    expect(bar.width, kTidePageWidth - 2 * kTidePagePad);
-    expect(bar.center.dx, closeTo(595, 0.5));
-    final sendRect = tester.getRect(button('Send to 3 devices'));
-    expect(sendRect.right, 1190 - kTidePagePad);
-    expect(tester.getRect(button('Cancel')).right, lessThan(sendRect.left));
-  });
-
-  group('dates and sorting', () {
-    DateTime day(int d) => DateTime(2026, 12, d, 10);
-
-    // The design's folder, in the order it was picked.
-    final dated = [
-      FileView(
-        name: 'Beach.jpg',
-        bytes: 18000000,
-        folder: 'Trip/Day 1',
-        index: 0,
-        modified: day(12),
-      ),
-      FileView(
-        name: 'Sunset.mov',
-        bytes: 63000000,
-        folder: 'Trip/Day 1',
-        index: 1,
-        modified: day(10),
-      ),
-      FileView(
-        name: 'City.jpg',
-        bytes: 24000000,
-        folder: 'Trip/Day 1',
-        index: 2,
-        modified: day(14),
-      ),
-      FileView(
-        name: 'Route.pdf',
-        bytes: 4000000,
-        folder: 'Trip/Day 2',
-        index: 3,
-        modified: day(13),
-      ),
-      FileView(
-        name: 'Day two.mov',
-        bytes: 91000000,
-        folder: 'Trip/Day 2',
-        index: 4,
-        modified: day(9),
-      ),
-    ];
-
-    /// The names of the rows, from the top.
-    List<String> names(WidgetTester tester) {
-      final found = <String>[];
-      for (var i = 0; i < 2000; i++) {
-        final row = find.byKey(ValueKey('file-name-$i'));
-        if (row.evaluate().isEmpty) break;
-        found.add(tester.widget<Text>(row).data!);
-      }
-      return found;
-    }
-
-    Future<void> tap(WidgetTester tester, String key) async {
-      await tester.tap(find.byKey(ValueKey(key)));
-      await tester.pumpAndSettle();
-    }
-
-    String said(WidgetTester tester) =>
-        tester.getSemantics(find.byKey(const ValueKey('sort-announce'))).label;
-
-    testWidgets('a row says its size and the day its file was changed; a '
-        'file without a day says its size alone', (tester) async {
-      await pump(tester);
-      await show(
-        tester,
-        review(
-          files: [
-            dated[4],
-            const FileView(name: 'copy.jpg', bytes: 2000000, index: 1),
-          ],
-        ),
-      );
-      expect(find.text('91.0 MB · Dec 9, 2026'), findsOneWidget);
-      expect(find.text('Day 2'), findsOneWidget);
-      expect(find.text('2.0 MB'), findsOneWidget);
-      app.current = app.current.copyWith(language: 'ru');
-      await show(tester, review(files: [dated[4]]));
-      expect(find.textContaining('9 дек. 2026 г.'), findsOneWidget);
-      app.current = app.current.copyWith(language: 'sr');
-      await show(tester, review(files: [dated[4]], draft: 'sr'));
-      expect(find.textContaining('9. dec 2026.'), findsOneWidget);
-    });
-
-    testWidgets('"Sort by" stands over the list with Original, Size and '
-        'Date, Original chosen; with one file there is no such row; with '
-        'no file that has a day there is no Date', (tester) async {
-      await pump(tester);
-      await show(tester, review(files: dated));
-      expect(find.text('Sort by'), findsOneWidget);
-      for (final by in ['original', 'size', 'date']) {
-        expect(find.byKey(ValueKey('sort-$by')), findsOneWidget);
-      }
-      expect(
-        tester.getSemantics(find.byKey(const ValueKey('sort-original'))),
-        isSemantics(label: 'Original', isButton: true, isSelected: true),
-      );
-      expect(
-        tester.getSemantics(find.byKey(const ValueKey('sort-size'))),
-        isSemantics(label: 'Size', isButton: true, isSelected: false),
-      );
-      expect(names(tester).take(3), ['Beach.jpg', 'Sunset.mov', 'City.jpg']);
-
-      await show(tester, review(files: [dated.first], draft: 'one'));
-      expect(find.byKey(const ValueKey('sort-row')), findsNothing);
-
-      await show(tester, review(draft: 'undated'));
-      expect(find.byKey(const ValueKey('sort-size')), findsOneWidget);
-      expect(find.byKey(const ValueKey('sort-date')), findsNothing);
-    });
-
-    testWidgets('Size shows the largest first, with an arrow down; again, '
-        'the smallest first, with an arrow up; Date starts with the newest '
-        'whatever Size was; Original puts them back', (tester) async {
-      await pump(tester);
-      await show(tester, review(files: dated));
-      await tap(tester, 'sort-size');
-      expect(names(tester).take(3), ['Day two.mov', 'Sunset.mov', 'City.jpg']);
-      expect(find.byKey(const ValueKey('sort-arrow-down')), findsOneWidget);
-      expect(said(tester), 'Largest first');
-      expect(
-        tester.getSemantics(find.byKey(const ValueKey('sort-size'))),
-        isSemantics(
-          label: 'Size',
-          value: 'Largest first',
-          isButton: true,
-          isSelected: true,
-        ),
-      );
-      await tap(tester, 'sort-size');
-      expect(names(tester).take(3), ['Route.pdf', 'Beach.jpg', 'City.jpg']);
-      expect(find.byKey(const ValueKey('sort-arrow-up')), findsOneWidget);
-      expect(find.byKey(const ValueKey('sort-arrow-down')), findsNothing);
-      expect(said(tester), 'Smallest first');
-      await tap(tester, 'sort-date');
-      expect(names(tester).take(3), ['City.jpg', 'Route.pdf', 'Beach.jpg']);
-      expect(find.byKey(const ValueKey('sort-arrow-down')), findsOneWidget);
-      expect(said(tester), 'Newest first');
-      await tap(tester, 'sort-date');
-      expect(names(tester).first, 'Day two.mov');
-      expect(said(tester), 'Oldest first');
-      await tap(tester, 'sort-original');
-      expect(names(tester).take(3), ['Beach.jpg', 'Sunset.mov', 'City.jpg']);
-      expect(find.byKey(const ValueKey('sort-arrow-down')), findsNothing);
-      expect(find.byKey(const ValueKey('sort-arrow-up')), findsNothing);
-      expect(said(tester), 'Original order');
-      // Nothing of this was said to what sends.
-      expect(send.calls, isEmpty);
-    });
-
-    testWidgets('sorting changes what is shown and nothing else: Send sends '
-        'the list as it was picked, and the totals stay', (tester) async {
-      await pump(tester);
-      final view = review(files: dated);
-      await show(tester, view);
-      await tap(tester, 'sort-size');
-      expect(find.text('5 files'), findsOneWidget);
-      expect(find.text('200.0 MB per device'), findsOneWidget);
-      expect(
-        [for (final file in send.shown!.files) file.index],
-        [0, 1, 2, 3, 4],
-      );
-      await tester.tap(button('Send to 3 devices'));
-      await tester.pump();
-      expect(send.calls, ['sendPrepared']);
-    });
-
-    testWidgets('under each order a cross leaves out its own file, also of '
-        'two files with one name; the order stays when one is gone, and '
-        'the count and the size are those of what is left', (tester) async {
-      await pump(tester);
-      final twins = [
-        FileView(
-          name: 'IMG_0001.jpg',
-          bytes: 1000000,
-          folder: 'Trip/Day 1',
-          index: 0,
-          modified: day(2),
-        ),
-        FileView(
-          name: 'IMG_0001.jpg',
-          bytes: 5000000,
-          folder: 'Trip/Day 2',
-          index: 1,
-          modified: day(1),
-        ),
-        FileView(
-          name: 'Map.pdf',
-          bytes: 3000000,
-          folder: 'Trip',
-          index: 2,
-          modified: day(3),
-        ),
-      ];
-      await show(tester, review(files: twins));
-      await tap(tester, 'sort-size');
-      // Largest first: Day 2's twin is the first row.
-      expect(
-        tester.widget<Text>(find.byKey(const ValueKey('file-folder-0'))).data,
-        'Day 2',
-      );
-      await tester.tap(find.byKey(const ValueKey('leave-out-0')));
-      await tester.pump();
-      expect(send.calls, ['leaveOut 1']);
-      send.calls.clear();
-      await tap(tester, 'sort-date');
-      // Newest first: Map.pdf, then Day 1's twin, then Day 2's.
-      expect(names(tester), ['Map.pdf', 'IMG_0001.jpg', 'IMG_0001.jpg']);
-      await tester.tap(find.byTooltip('Don’t send Trip/Day 1/IMG_0001.jpg'));
-      await tester.pump();
-      expect(send.calls, ['leaveOut 0']);
-      send.calls.clear();
-      await tap(tester, 'sort-date');
-      await tester.tap(find.byKey(const ValueKey('leave-out-0')));
-      await tester.pump();
-      // Oldest first: Day 2's twin.
-      expect(send.calls, ['leaveOut 1']);
-
-      // What sends took Day 1's twin out: the others move up a place.
-      await show(
-        tester,
-        review(
-          files: [
-            FileView(
-              name: 'IMG_0001.jpg',
-              bytes: 5000000,
-              folder: 'Trip/Day 2',
-              index: 0,
-              modified: day(1),
-            ),
-            FileView(
-              name: 'Map.pdf',
-              bytes: 3000000,
-              folder: 'Trip',
-              index: 1,
-              modified: day(3),
-            ),
-          ],
-        ),
-      );
-      expect(names(tester), ['IMG_0001.jpg', 'Map.pdf']);
-      expect(find.byKey(const ValueKey('sort-arrow-up')), findsOneWidget);
-      expect(find.text('2 files'), findsOneWidget);
-      expect(find.text('8.0 MB per device'), findsOneWidget);
-      send.calls.clear();
-      await tester.tap(find.byKey(const ValueKey('leave-out-1')));
-      await tester.pump();
-      expect(send.calls, ['leaveOut 1']);
-    });
-
-    testWidgets('files that are chosen anew are shown as they were picked '
-        'again', (tester) async {
-      await pump(tester);
-      await show(tester, review(files: dated));
-      await tap(tester, 'sort-size');
-      await tap(tester, 'sort-size');
-      expect(names(tester).first, 'Route.pdf');
-      await show(tester, review(files: dated, draft: 'second'));
-      expect(names(tester).first, 'Beach.jpg');
-      expect(
-        tester.getSemantics(find.byKey(const ValueKey('sort-original'))),
-        isSemantics(label: 'Original', isButton: true, isSelected: true),
-      );
-      expect(said(tester), '');
-    });
-
-    testWidgets('sorted by date, when the last file with a day is left out '
-        'the rest is shown as it was picked', (tester) async {
-      await pump(tester);
-      await show(
-        tester,
-        review(
-          files: [
-            const FileView(name: 'a.jpg', bytes: 1),
-            FileView(name: 'b.jpg', bytes: 2, index: 1, modified: day(1)),
-            const FileView(name: 'c.jpg', bytes: 3, index: 2),
-          ],
-        ),
-      );
-      await tap(tester, 'sort-date');
-      expect(names(tester), ['b.jpg', 'a.jpg', 'c.jpg']);
-      await show(
-        tester,
-        review(
-          files: const [
-            FileView(name: 'a.jpg', bytes: 1),
-            FileView(name: 'c.jpg', bytes: 3, index: 1),
-          ],
-        ),
-      );
-      expect(find.byKey(const ValueKey('sort-date')), findsNothing);
-      expect(names(tester), ['a.jpg', 'c.jpg']);
-    });
-
-    testWidgets('a picture that was picked is drawn small from its own '
-        'file, decoded no bigger than its place; a film and a file that '
-        'is no picture keep the drawn ones', (tester) async {
-      await pump(tester);
-      await show(
-        tester,
-        review(
-          files: const [
-            FileView(
-              name: 'Beach.jpg',
-              bytes: 1,
-              source: '/pictures/Beach.jpg',
-            ),
-            FileView(
-              name: 'Sunset.mov',
-              bytes: 2,
-              index: 1,
-              source: '/pictures/Sunset.mov',
-            ),
-            FileView(
-              name: 'Route.pdf',
-              bytes: 3,
-              index: 2,
-              source: '/pictures/Route.pdf',
-            ),
-            FileView(name: 'City.jpg', bytes: 4, index: 3),
-          ],
-        ),
-      );
-      final pictures = tester.widgetList<Image>(find.byType(Image)).toList();
-      expect(pictures, hasLength(1));
-      final provider = pictures.single.image;
-      expect(provider, isA<ResizeImage>());
-      final small = provider as ResizeImage;
-      expect(small.width, lessThanOrEqualTo(160));
-      expect(small.width, greaterThan(0));
-      expect(small.height, isNull);
-      expect(
-        (small.imageProvider as FileImage).file.path,
-        '/pictures/Beach.jpg',
-      );
-      // Until it is there, and where it cannot be drawn, the drawn one.
-      expect(find.byKey(const ValueKey('thumb-image')), findsNWidgets(2));
-      expect(find.byKey(const ValueKey('thumb-video')), findsOneWidget);
-      expect(find.byKey(const ValueKey('thumb-pdf')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-
-  group('a long list', () {
-    List<FileView> many(int count) => [
-      for (var i = 0; i < count; i++)
-        FileView(
-          name: 'photo $i.jpg',
-          bytes: (i + 1) * 1000,
-          index: i,
-          modified: DateTime(2026, 1, 1).add(Duration(days: i % 300)),
-        ),
-    ];
-
-    /// Where what does not scroll stands.
-    Map<String, Rect> fixed(WidgetTester tester) => {
-      'title': tester.getRect(find.text('Review files')),
-      'to': tester.getRect(find.byKey(const ValueKey('envelope'))),
-      'count': tester.getRect(find.byType(CountLine)),
-      'sort': tester.getRect(find.byKey(const ValueKey('sort-row'))),
-      'list': tester.getRect(find.byType(FileList)),
-      'cancel': tester.getRect(button('Cancel')),
-      'send': tester.getRect(button('Send to 3 devices')),
-    };
-
-    for (final (phone, size) in [
-      (true, const Size(396, 840)),
-      (false, const Size(420, 540)),
-      (false, const Size(810, 620)),
-      (false, const Size(1190, 735)),
-    ]) {
-      for (final count in [18, 2000]) {
-        testWidgets('of $count files on ${size.width.toInt()} x '
-            '${size.height.toInt()}: only the rows scroll, in their card; '
-            'the title, To, the count, the sorting and the buttons stay '
-            'where they are; rows are made as they come into view', (
-          tester,
-        ) async {
-          await pump(tester, phone: phone, screen: size, roboto: true);
-          await show(tester, review(files: many(count)));
-          expect(tester.takeException(), isNull);
-          final before = fixed(tester);
-          for (final rect in before.values) {
-            expect(rect.top, greaterThanOrEqualTo(0));
-            expect(rect.bottom, lessThanOrEqualTo(size.height));
-          }
-          expect(before['list']!.bottom, lessThan(before['send']!.top));
-          expect(before['list']!.height, greaterThanOrEqualTo(150));
-          expect(find.text('photo 0.jpg'), findsOneWidget);
-          expect(find.text('photo ${count - 1}.jpg'), findsNothing);
-          expect(
-            tester.widgetList(find.byType(FileThumb)).length,
-            lessThan(40),
-            reason: 'rows are built lazily',
-          );
-          // The page itself has nowhere to go.
-          final page = tester.state<ScrollableState>(
-            find
-                .descendant(
-                  of: find.byKey(const ValueKey('tide-scroll')),
-                  matching: find.byType(Scrollable),
-                )
-                .first,
-          );
-          expect(page.position.maxScrollExtent, 0);
-          final list = tester.state<ScrollableState>(
-            find.descendant(
-              of: find.byType(FileList),
-              matching: find.byType(Scrollable),
-            ),
-          );
-          expect(list.position.maxScrollExtent, greaterThan(0));
-          expect(
-            find.descendant(
-              of: find.byType(FileList),
-              matching: find.byType(Scrollbar),
-            ),
-            findsOneWidget,
-          );
-          await tester.drag(find.byType(FileList), const Offset(0, -300));
-          await tester.pumpAndSettle();
-          expect(list.position.pixels, greaterThan(0));
-          expect(fixed(tester), before);
-          // How long a list is, is only known where it ends.
-          for (var i = 0; i < 5; i++) {
-            list.position.jumpTo(list.position.maxScrollExtent);
-            await tester.pumpAndSettle();
-          }
-          expect(find.text('photo ${count - 1}.jpg'), findsOneWidget);
-          expect(fixed(tester), before);
-          await fit.reachable(
-            tester,
-            find.byTooltip('Don’t send photo ${count - 1}.jpg'),
-            size,
-            'the last cross',
-          );
-          // A new order starts at the top of the list.
-          await tester.tap(find.byKey(const ValueKey('sort-size')));
-          await tester.pumpAndSettle();
-          expect(list.position.pixels, 0);
-          expect(find.text('photo ${count - 1}.jpg'), findsOneWidget);
-          expect(fixed(tester), before);
-          expect(tester.takeException(), isNull);
-        });
-      }
-    }
-
-    testWidgets('a short list is as high as its rows, and nothing scrolls', (
+  group('the example\'s four variants', () {
+    testWidgets('the checkbox on: the originals stay, the example of a '
+        'name, everything counts as sent, Send 3 files + 5 copies', (
       tester,
     ) async {
       await pump(tester);
-      await show(tester, review(files: many(3)));
-      final card = tester.getRect(find.byType(FileList));
-      expect(card.height, lessThan(260));
-      final list = tester.state<ScrollableState>(
-        find.descendant(
-          of: find.byType(FileList),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      expect(list.position.maxScrollExtent, 0);
+      await show(tester, checkedReview([macOf(copies: true)]));
+      expect(find.text('The originals will stay unchanged.'), findsOneWidget);
+      expect(find.text('Coast.mov → Coast (2).mov'), findsOneWidget);
+      expect(tally(tester), '1.2 GB to send · 5 as copies');
+      expect(on(tester, 'Send 3 files + 5 copies'), isTrue);
     });
 
-    for (final (size, scale) in [
-      (const Size(320, 420), 2.0),
-      (const Size(396, 300), 1.0),
-      (const Size(420, 330), 1.3),
+    testWidgets('all eight are there: Done, no Cancel, no sum, and Done '
+        'confirms', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          macOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        ]),
+      );
+      expect(
+        find.text('All 8 files are already on MacBook Pro'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The contents match exactly. Nothing needs to be sent.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('new file'), findsNothing);
+      expect(find.text('Save all 8 as copies anyway'), findsOneWidget);
+      expect(button('Cancel'), findsNothing);
+      expect(tally(tester), '');
+      await tester.tap(button('Done'));
+      expect(send.calls, ['confirmChecked']);
+    });
+
+    testWidgets('all eight are there, the checkbox on: Send 8 copies', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          macOf(copies: true, matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        ]),
+      );
+      expect(tally(tester), '1.2 GB to send · 8 as copies');
+      expect(on(tester, 'Send 8 copies'), isTrue);
+      expect(button('Cancel'), findsOneWidget);
+    });
+  });
+
+  group('how many are there', () {
+    testWidgets('none: no card about files that are there, and no '
+        'checkbox', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          checkedDevice('mac1', 'MacBook Pro', files: tripFiles.sublist(5)),
+        ], files: tripFiles.sublist(5)),
+      );
+      expect(find.text('3 new files'), findsOneWidget);
+      expect(find.textContaining('already on'), findsNothing);
+      expect(find.byType(PlanCheckbox), findsNothing);
+      expect(tally(tester), '12.0 MB to send');
+      expect(on(tester, 'Send 3 new files'), isTrue);
+    });
+
+    testWidgets('one file, and it is there: its name in the head, the '
+        'singular, Save a copy anyway', (tester) async {
+      await pump(tester);
+      final one = tripFiles.sublist(0, 1);
+      await show(
+        tester,
+        checkedReview(
+          [
+            checkedDevice('mac1', 'MacBook Pro', files: one, matches: {0}),
+          ],
+          files: one,
+          source: PickSource.files,
+        ),
+      );
+      expect(find.text('1 file is already on MacBook Pro'), findsOneWidget);
+      expect(find.text('Save a copy anyway'), findsOneWidget);
+      expect(button('Done'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('copies-mac1')));
+      await tester.pumpAndSettle();
+      expect(find.text('The original will stay unchanged.'), findsOneWidget);
+      expect(on(tester, 'Send 1 copy'), isTrue);
+    });
+
+    testWidgets('one of eight: "We’ll skip it."; two: "Save both as '
+        'copies anyway"', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          macOf(matches: {0}),
+        ]),
+      );
+      expect(find.text('1 file is already on MacBook Pro'), findsOneWidget);
+      expect(
+        find.text('The contents match exactly. We’ll skip it.'),
+        findsOneWidget,
+      );
+      expect(on(tester, 'Send 7 new files'), isTrue);
+      await show(
+        tester,
+        checkedReview([
+          macOf(matches: {0, 1}),
+        ]),
+      );
+      expect(find.text('2 files are already on MacBook Pro'), findsOneWidget);
+      expect(find.text('Save both as copies anyway'), findsOneWidget);
+    });
+
+    for (final (lang, title, box, action, sum) in [
+      (
+        Lang.ru,
+        '5 файлов уже есть на MacBook Pro',
+        'Всё равно сохранить все 5 как копии',
+        'Отправить 3 новых файла',
+        '12,0 МБ отправим · 1,2 ГБ пропустим',
+      ),
+      (
+        Lang.sr,
+        '5 fajlova je već na MacBook Pro',
+        'Ipak sačuvaj svih 5 kao kopije',
+        'Pošalji 3 nova fajla',
+        '12,0 MB šaljemo · 1,2 GB preskačemo',
+      ),
     ]) {
-      testWidgets('where what stays leaves the rows too little room '
-          '(${size.width.toInt()} x ${size.height.toInt()} at x$scale) the '
-          'whole page scrolls, the list keeps room for three rows, and '
-          'the buttons stay', (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = scale;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await pump(tester, phone: size.width < 400, screen: size);
-        await show(tester, review(files: many(18)));
-        expect(tester.takeException(), isNull);
-        final page = tester.state<ScrollableState>(
-          find
-              .descendant(
-                of: find.byKey(const ValueKey('tide-scroll')),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
-        expect(page.position.maxScrollExtent, greaterThan(0));
-        // Near three rows, and never more than the page shows at once.
-        final list = tester.getSize(find.byType(FileList, skipOffstage: false));
-        expect(list.height, greaterThanOrEqualTo(120));
-        expect(list.height, lessThanOrEqualTo(page.position.viewportDimension));
-        for (final label in ['Cancel', 'Send to 3 devices']) {
-          expect(button(label).hitTestable(), findsOneWidget);
-          expect(
-            tester.getRect(button(label)).bottom,
-            lessThanOrEqualTo(size.height),
-          );
-        }
-        await fit.reachable(
-          tester,
-          find.byKey(const ValueKey('sort-size')),
-          size,
-          'Size',
-        );
-        page.position.jumpTo(page.position.maxScrollExtent);
-        await tester.pumpAndSettle();
-        await fit.reachable(
-          tester,
-          find.byKey(const ValueKey('leave-out-0')),
-          size,
-          'the first cross',
-        );
-        expect(tester.takeException(), isNull);
+      testWidgets('the example in ${lang.name}', (tester) async {
+        app.current = app.current.copyWith(language: lang.name);
+        await pump(tester);
+        await show(tester, mixed);
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(box), findsOneWidget);
+        expect(button(action), findsOneWidget);
+        expect(tally(tester), sum);
       });
     }
   });
 
-  for (final (code, s) in [('en', en), ('ru', ru), ('sr', sr)]) {
-    for (final scale in [1.0, 2.0]) {
-      for (final (phone, size, theme) in [
-        (true, const Size(396, 840), Brightness.light),
-        (true, const Size(396, 840), Brightness.dark),
-        (true, const Size(320, 568), Brightness.light),
-        (false, const Size(420, 540), Brightness.dark),
-        (false, const Size(810, 620), Brightness.light),
-        (false, const Size(1190, 735), Brightness.dark),
-      ]) {
-        testWidgets('the review holds in "$code" at x$scale on '
-            '${size.width.toInt()} x ${size.height.toInt()} '
-            '(${theme.name}), with files, sorted, and with none', (
-          tester,
-        ) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          app.current = app.current.copyWith(language: code);
-          const longName = 'Office laptop with a very long device name';
-          const longFile =
-              'Quarterly-report-final-version-with-a-very-long-name.docx';
-          const longFolder = 'Trip/A folder with quite a long name inside';
-          await pump(tester, phone: phone, screen: size, theme: theme);
-          await show(
-            tester,
-            review(
-              targets: const [longName, 'Pixel 8', 'iPad', 'Windows laptop'],
-              mayLoseFolders: const [longName, 'Windows laptop'],
-              files: [
-                FileView(
-                  name: longFile,
-                  bytes: 4100000,
-                  folder: longFolder,
-                  modified: DateTime(2026, 9, 23),
-                ),
-                const FileView(
-                  name: 'a.pdf',
-                  bytes: 5,
-                  folder: 'Trip',
-                  index: 1,
-                ),
-                for (var i = 2; i < 18; i++)
-                  FileView(
-                    name: 'photo $i.jpg',
-                    bytes: i * 1000000,
-                    index: i,
-                    modified: DateTime(2026, 12, i),
-                  ),
-              ],
-            ),
-          );
-          expect(tester.takeException(), isNull, reason: 'review $code');
-          for (final by in ReviewSort.values) {
-            await fit.reachable(
-              tester,
-              find.byKey(ValueKey('sort-${by.name}')),
-              size,
-              'sort by ${by.name}',
-            );
-            fit.whole(
-              tester,
-              find.descendant(
-                of: find.byKey(ValueKey('sort-${by.name}')),
-                matching: find.text(s.sortChoice(by)),
-              ),
-              'the word of ${by.name}',
-            );
-          }
-          // Oldest first: the file with the long name leads.
-          await tester.tap(find.byKey(const ValueKey('sort-date')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const ValueKey('sort-date')));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: 'sorted $code');
+  testWidgets('the checkbox: the whole row turns it, the words, the sum, '
+      'the example and the button change at once, and a screen reader '
+      'hears the device', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    await show(tester, mixed);
+    expect(
+      find.bySemanticsLabel('Save all 5 as copies anyway on MacBook Pro'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save all 5 as copies anyway'));
+    await tester.pumpAndSettle();
+    expect(send.calls, ['setCopies mac1 true']);
+    expect(find.text('Coast.mov → Coast (2).mov'), findsOneWidget);
+    expect(tally(tester), '1.2 GB to send · 5 as copies');
+    expect(button('Send 3 files + 5 copies'), findsOneWidget);
+    // What changed is said once, with the button's new words.
+    expect(
+      find.bySemanticsLabel(
+        '1.2 GB to send · 5 as copies. Send 3 files + 5 copies',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('copies-mac1')));
+    await tester.pumpAndSettle();
+    expect(send.calls.last, 'setCopies mac1 false');
+    expect(button('Send 3 new files'), findsOneWidget);
+    handle.dispose();
+  });
 
-          expect(
-            tester.getSize(find.byType(FileList)).height,
-            greaterThanOrEqualTo(120),
-            reason: 'the list keeps room',
-          );
-          fit.wordsWhole(
-            tester,
-            'review $code',
-            names: const ['A folder with quite a long name inside', 'Trip'],
-          );
-          fit.notCutToNothing(
-            tester,
-            find.textContaining(longName),
-            'the names',
-          );
-          fit.notCutToNothing(tester, find.text(longFile), 'the file');
-          fit.whole(
-            tester,
-            find.byKey(const ValueKey('folders-note')),
-            'the note about folders',
-          );
-          for (final label in [s.cancel, s.sendToCount(4)]) {
-            expect(button(label).hitTestable(), findsOneWidget, reason: label);
-            expect(
-              tester.getRect(button(label)).bottom,
-              lessThanOrEqualTo(size.height),
-              reason: label,
+  testWidgets('a list that was edited comes back with the checkbox off', (
+    tester,
+  ) async {
+    await pump(tester);
+    await show(tester, checkedReview([macOf(copies: true)]));
+    expect(tester.widget<PlanCheckbox>(find.byType(PlanCheckbox)).on, isTrue);
+    // What the controller shows after Edit selection: a fresh check.
+    await show(tester, checkedReview([macOf()], files: tripFiles));
+    expect(tester.widget<PlanCheckbox>(find.byType(PlanCheckbox)).on, isFalse);
+  });
+
+  group('several devices', () {
+    final two = checkedReview([macOf(), padOf()]);
+
+    testWidgets('each has its panel with its own sum, cards and checkbox; '
+        'the button counts the devices', (tester) async {
+      await pump(tester);
+      await show(tester, two);
+      expect(find.text('To 2 devices'), findsOneWidget);
+      expect(find.text('Send 3 · Skip 5'), findsOneWidget);
+      expect(find.text('Send 6 · Skip 2'), findsOneWidget);
+      expect(find.text('3 new files'), findsOneWidget);
+      expect(find.text('6 new files'), findsOneWidget);
+      expect(find.text('877.0 MB'), findsOneWidget);
+      expect(find.text('Ready to send'), findsNWidgets(2));
+      expect(find.text('2 files are already on iPad'), findsOneWidget);
+      expect(find.text('Save all 5 as copies anyway'), findsOneWidget);
+      expect(find.text('Save both as copies anyway'), findsOneWidget);
+      expect(tally(tester), '889.0 MB to send · 1.5 GB to skip');
+      expect(on(tester, 'Send to 2 devices'), isTrue);
+    });
+
+    testWidgets('opposite choices: copies on the iPad only', (tester) async {
+      await pump(tester);
+      await show(tester, two);
+      await tester.ensureVisible(find.byKey(const ValueKey('copies-pad1')));
+      await tester.tap(find.byKey(const ValueKey('copies-pad1')));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['setCopies pad1 true']);
+      expect(find.text('Send 3 · Skip 5'), findsOneWidget);
+      expect(find.text('Send 6 · 2 copies'), findsOneWidget);
+      expect(find.text('Sunset.mov → Sunset (2).mov'), findsOneWidget);
+      expect(tally(tester), '1.2 GB to send · 2 as copies · 1.2 GB to skip');
+      expect(button('Send to 2 devices'), findsOneWidget);
+    });
+
+    for (final (mac, pad, label, quiet) in [
+      (macOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}), padOf(), 'Send to iPad', 1),
+      (
+        macOf(),
+        padOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        'Send to MacBook Pro',
+        1,
+      ),
+      (
+        macOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        padOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        'Done',
+        2,
+      ),
+      (
+        macOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}, copies: true),
+        padOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}),
+        'Send to MacBook Pro',
+        1,
+      ),
+      (
+        macOf(matches: {0, 1, 2, 3, 4, 5, 6, 7}, copies: true),
+        padOf(copies: true),
+        'Send to 2 devices',
+        0,
+      ),
+    ]) {
+      testWidgets('the button says "$label" and $quiet device(s) say they '
+          'have everything', (tester) async {
+        await pump(tester);
+        await show(tester, checkedReview([mac, pad]));
+        expect(on(tester, label), isTrue);
+        expect(find.text('Up to date'), findsNWidgets(quiet));
+      });
+    }
+
+    testWidgets('side by side in a standard and in a wide window, one '
+        'under the other on a phone and in a small window', (tester) async {
+      for (final (phone, screen, beside) in [
+        (false, const Size(1190, 735), true),
+        (false, const Size(810, 620), true),
+        (false, const Size(420, 540), false),
+        (true, const Size(396, 840), false),
+      ]) {
+        await pump(tester, phone: phone, screen: screen);
+        await show(tester, two);
+        final a = tester.getRect(find.byKey(const ValueKey('panel-mac1')));
+        final b = tester.getRect(find.byKey(const ValueKey('panel-pad1')));
+        if (beside) {
+          expect(b.left, greaterThan(a.right), reason: '$screen');
+          expect(b.top, a.top, reason: '$screen');
+        } else {
+          expect(b.top, greaterThanOrEqualTo(a.bottom), reason: '$screen');
+          expect(b.left, a.left, reason: '$screen');
+        }
+        expect(tester.takeException(), isNull, reason: '$screen');
+        send.show(null);
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  group('while it checks', () {
+    testWidgets('each device says the file and how far, with a bar; Send '
+        'is off and reads Checking…; Edit files and Cancel are there', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          checkedDevice(
+            'mac1',
+            'MacBook Pro',
+            state: DeviceCheckState.checking,
+            checked: 3,
+            current: 0,
+          ),
+        ]),
+      );
+      expect(find.text('Checking Coast.mov · 3 of 8'), findsOneWidget);
+      expect(find.byType(TransferBar), findsOneWidget);
+      expect(
+        find.text(
+          'Comparing file details and contents. No files have been sent.',
+        ),
+        findsOneWidget,
+      );
+      expect(on(tester, 'Checking…'), isFalse);
+      expect(on(tester, 'Edit files'), isTrue);
+      expect(on(tester, 'Cancel'), isTrue);
+      expect(find.byType(PlanCheckbox), findsNothing);
+    });
+
+    testWidgets('before a file is named: "Checking files on …"; a hundred '
+        'ticks say nothing new to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      DeviceCheckView at(int n) => checkedDevice(
+        'mac1',
+        'MacBook Pro',
+        state: DeviceCheckState.checking,
+        checked: n,
+        current: n == 0 ? null : n,
+      );
+      await show(tester, checkedReview([at(0)]));
+      expect(find.text('Checking files on MacBook Pro…'), findsOneWidget);
+      final said = find.byKey(const ValueKey('review-said'));
+      final before = tester.getSemantics(said).label;
+      for (var n = 1; n < 8; n++) {
+        await show(tester, checkedReview([at(n)]));
+        expect(tester.getSemantics(said).label, before);
+      }
+      handle.dispose();
+    });
+  });
+
+  group('a file that could not be checked', () {
+    final unknown = checkedReview([
+      checkedDevice(
+        'mac1',
+        'MacBook Pro',
+        matches: {0, 1, 2, 3},
+        unverified: {4},
+      ),
+    ]);
+
+    for (final theme in Brightness.values) {
+      testWidgets('is named on an amber card with Check again; Send is off '
+          'and reads Check required; nothing was sent (${theme.name})', (
+        tester,
+      ) async {
+        await pump(tester, theme: theme);
+        await show(tester, unknown);
+        final p = theme == Brightness.dark ? Palette.dark : Palette.light;
+        expect(find.text('Couldn’t check Route.pdf'), findsOneWidget);
+        expect(
+          find.text(
+            'Try again or remove it from your selection. Nothing has been '
+            'sent.',
+          ),
+          findsOneWidget,
+        );
+        final card = tester.widget<Container>(
+          find.byKey(const ValueKey('unverified-mac1')),
+        );
+        expect((card.decoration! as BoxDecoration).color, p.warningSoft);
+        expect(on(tester, 'Check required'), isFalse);
+        expect(tally(tester), 'Nothing sent yet');
+        await tester.tap(button('Check required'), warnIfMissed: false);
+        await tester.tap(button('Check again'));
+        expect(send.calls, ['retryCheck mac1']);
+      });
+    }
+
+    testWidgets('several: "Couldn’t check 3 files", and a tap lists them', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          checkedDevice('mac1', 'MacBook Pro', unverified: {0, 4, 7}),
+        ]),
+      );
+      expect(find.text('Couldn’t check 3 files'), findsOneWidget);
+      expect(
+        find.textContaining('remove them from your selection'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Couldn’t check 3 files'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('file-row-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-row-3')), findsNothing);
+      expect(find.text('Guide.pdf'), findsOneWidget);
+      await tester.tap(button('Back to review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review before sending'), findsOneWidget);
+    });
+  });
+
+  group('a device that is not asked', () {
+    testWidgets('one that is offline: a note, no checkbox, and Send stays '
+        'possible', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          checkedDevice('mac1', 'MacBook Pro', state: DeviceCheckState.offline),
+        ]),
+      );
+      expect(
+        find.text(
+          'MacBook Pro is offline. We’ll check it when it connects and '
+          'skip files it already has.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('8 files'), findsOneWidget);
+      expect(find.textContaining('new file'), findsNothing);
+      expect(find.byType(PlanCheckbox), findsNothing);
+      await tester.tap(button('Send'));
+      expect(send.calls, ['confirmChecked']);
+    });
+
+    testWidgets('one from before the check: one note that also says the '
+        'folders may be lost, never two', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview(
+          [
+            checkedDevice(
+              'mac1',
+              'MacBook Pro',
+              state: DeviceCheckState.cannotCheck,
+            ),
+          ],
+          mayLoseFolders: ['MacBook Pro'],
+        ),
+      );
+      expect(
+        find.text(
+          'MacBook Pro can’t check for duplicates yet and may save these '
+          'files without their folders. Update File Syncer there. Files it '
+          'already has will be saved as numbered copies.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('to keep them'), findsNothing);
+      expect(find.byType(PlanCheckbox), findsNothing);
+      expect(on(tester, 'Send'), isTrue);
+    });
+
+    testWidgets('beside one that was asked: each panel says its own, and '
+        'the button counts both', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          macOf(),
+          checkedDevice('pad1', 'iPad', state: DeviceCheckState.cannotCheck),
+        ]),
+      );
+      expect(find.text('Send 3 · Skip 5'), findsOneWidget);
+      expect(find.text('Send 8'), findsOneWidget);
+      expect(
+        find.textContaining('iPad can’t check for duplicates yet.'),
+        findsOneWidget,
+      );
+      expect(on(tester, 'Send to 2 devices'), isTrue);
+    });
+  });
+
+  testWidgets('files with another version there: a note says they are '
+      'saved with a number', (tester) async {
+    await pump(tester);
+    await show(
+      tester,
+      checkedReview([
+        checkedDevice(
+          'mac1',
+          'MacBook Pro',
+          matches: {0, 1},
+          different: {2, 3},
+        ),
+      ]),
+    );
+    expect(find.text('6 new files'), findsOneWidget);
+    expect(
+      find.text(
+        '2 of them have the same name as files on MacBook Pro but '
+        'different contents. They’ll be saved with a number, like '
+        'Beach (2).jpg.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('Send', () {
+    testWidgets('a double tap sends once', (tester) async {
+      await pump(tester);
+      await show(tester, mixed);
+      await tester.tap(button('Send 3 new files'));
+      await tester.tap(button('Send 3 new files'), warnIfMissed: false);
+      await tester.pump();
+      await tester.tap(button('Send 3 new files'), warnIfMissed: false);
+      expect(send.calls, ['confirmChecked']);
+    });
+
+    testWidgets('a file changed since the check: nothing is sent, a note '
+        'says it was checked again, and Send can be pressed again', (
+      tester,
+    ) async {
+      send.confirms = Confirmed.changed;
+      await pump(tester);
+      await show(tester, mixed);
+      expect(find.byKey(const ValueKey('changed-note')), findsNothing);
+      await tester.tap(button('Send 3 new files'));
+      await show(tester, checkedReview([macOf()], changed: true));
+      expect(
+        find.text('A file changed. We checked again — review and send.'),
+        findsOneWidget,
+      );
+      send.confirms = Confirmed.sent;
+      await tester.tap(button('Send 3 new files'));
+      expect(send.calls, ['confirmChecked', 'confirmChecked']);
+    });
+  });
+
+  group('the lists behind the cards', () {
+    testWidgets('new files: the rows with folder and size, the sorting, '
+        'and Back to review; nothing can be taken out there', (tester) async {
+      await pump(tester);
+      await show(tester, mixed);
+      await tester.tap(find.text('3 new files'));
+      await tester.pumpAndSettle();
+      expect(find.text('New files'), findsOneWidget);
+      expect(find.text('3 files · 12.0 MB · Trip'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sort-row')), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-row-2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-row-3')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('file-name-0'))).data,
+        'Trail.jpg',
+      );
+      expect(find.text('Day 3'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('leave-out-0')), findsNothing);
+      // Size: the largest first. Nothing is sent in another order.
+      await tester.tap(find.text('Size'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('file-name-0'))).data,
+        'Town.jpg',
+      );
+      await tester.tap(button('Back to review'));
+      await tester.pumpAndSettle();
+      expect(find.text('Review before sending'), findsOneWidget);
+      expect(send.calls, isEmpty);
+    });
+
+    for (final phone in [true, false]) {
+      testWidgets('files that are there (${phone ? 'phone' : 'computer'}): '
+          'each with a green "Already on"; read only; Back and Escape lead '
+          'to the review, not out', (tester) async {
+        await pump(tester, phone: phone);
+        await show(tester, mixed);
+        await tester.tap(find.text('5 files are already on MacBook Pro'));
+        await tester.pumpAndSettle();
+        expect(find.text('5 files · 1.2 GB · Trip'), findsOneWidget);
+        expect(
+          find.text(
+            'You may have sent these files before. The contents match '
+            'exactly.',
+          ),
+          findsOneWidget,
+        );
+        // The title and the five rows.
+        expect(find.text('Already on MacBook Pro'), findsAtLeastNWidgets(4));
+        expect(find.byKey(const ValueKey('file-good-0')), findsOneWidget);
+        expect(find.byType(PlanCheckbox), findsNothing);
+        expect(find.byKey(const ValueKey('sort-row')), findsNothing);
+        expect(find.textContaining('Copy as'), findsNothing);
+        if (phone) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        }
+        await tester.pumpAndSettle();
+        expect(send.calls, isEmpty);
+        expect(find.text('Review before sending'), findsOneWidget);
+      });
+    }
+
+    testWidgets('with the checkbox on, each row says the name its copy '
+        'would get', (tester) async {
+      await pump(tester);
+      await show(tester, checkedReview([macOf(copies: true)]));
+      await tester.tap(find.text('5 files are already on MacBook Pro'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy as Day 1/Coast (2).mov'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Copy as Route (2).pdf'),
+        80,
+        scrollable: find.descendant(
+          of: find.byKey(const ValueKey('file-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('Copy as Route (2).pdf'), findsOneWidget);
+    });
+
+    testWidgets('a list of 2,000 files makes only the rows in sight', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 0; i < 2000; i++)
+          FileView(name: 'Photo $i.jpg', bytes: mb, folder: 'Trip'),
+      ];
+      await pump(tester);
+      await show(
+        tester,
+        checkedReview([
+          checkedDevice('mac1', 'MacBook Pro', files: many),
+        ], files: many),
+      );
+      expect(find.text('2000 new files'), findsOneWidget);
+      expect(
+        find.text('Photo 0.jpg, Photo 1.jpg, Photo 2.jpg +1997'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('2000 new files'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileRow).evaluate().length, lessThan(40));
+      await tester.tap(button('Back to review'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Edit files'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileRow).evaluate().length, lessThan(40));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Edit selection', () {
+    Future<void> open(WidgetTester tester, SendView view) async {
+      await pump(tester);
+      await show(tester, view);
+      await tester.tap(button('Edit files'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('every file with a checkbox, what is there is marked, the '
+        'count, the sorting and what will happen', (tester) async {
+      await open(tester, mixed);
+      expect(find.text('Edit selection'), findsOneWidget);
+      expect(find.text('Trip · 8 files'), findsOneWidget);
+      expect(find.text('8 selected · 1.2 GB'), findsOneWidget);
+      expect(button('Clear selection'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sort-row')), findsOneWidget);
+      expect(find.byType(PlanCheckbox), findsWidgets);
+      expect(find.byKey(const ValueKey('file-good-0')), findsOneWidget);
+      expect(find.text('Already on MacBook Pro'), findsWidgets);
+      expect(
+        find.text(
+          'File Syncer will check the selected files on MacBook Pro before '
+          'you send.',
+        ),
+        findsOneWidget,
+      );
+      expect(on(tester, 'Review 8 files'), isTrue);
+    });
+
+    testWidgets('Clear selection: nothing is selected, Review is off, and '
+        'the link selects all again', (tester) async {
+      await open(tester, mixed);
+      await tester.tap(button('Clear selection'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 selected · 0.0 MB'), findsOneWidget);
+      expect(on(tester, 'Review 0 files'), isFalse);
+      await tester.tap(button('Select all'));
+      await tester.pumpAndSettle();
+      expect(on(tester, 'Review 8 files'), isTrue);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('Cancel gives the review back as it was', (tester) async {
+      await open(tester, checkedReview([macOf(copies: true)]));
+      await tester.tap(find.byKey(const ValueKey('pick-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('7 selected · 362.0 MB'), findsOneWidget);
+      await tester.tap(button('Cancel'));
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+      expect(find.text('Review before sending'), findsOneWidget);
+      expect(button('Send 3 files + 5 copies'), findsOneWidget);
+    });
+
+    testWidgets('Review keeps what is selected, by the files\' own places '
+        'whatever the order, and goes back to the review', (tester) async {
+      await open(tester, mixed);
+      await tester.tap(find.text('Size'));
+      await tester.pumpAndSettle();
+      // The largest is first now: Coast.mov, the first that was picked.
+      await tester.tap(find.byKey(const ValueKey('pick-0')));
+      await tester.tap(find.byKey(const ValueKey('pick-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Review 6 files'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['keepOnly 2,3,4,5,6,7']);
+      expect(find.text('Review before sending'), findsOneWidget);
+    });
+
+    testWidgets('with several devices a file says where it already is, and '
+        'the check is promised on both', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, checkedReview([macOf(), padOf()]));
+      expect(find.text('Already on MacBook Pro, iPad'), findsOneWidget);
+      expect(find.text('Already on MacBook Pro'), findsWidgets);
+      expect(find.textContaining('on both devices'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Include Trip/Day 1/Coast.mov'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('while it still checks nothing is marked as there', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        checkedReview([
+          checkedDevice(
+            'mac1',
+            'MacBook Pro',
+            state: DeviceCheckState.checking,
+          ),
+        ]),
+      );
+      expect(find.textContaining('Already on'), findsNothing);
+    });
+  });
+
+  group('what stays', () {
+    const plain = SendView(
+      draft: 'd',
+      targets: ['MacBook Pro', 'iPad', 'Windows laptop'],
+      phase: SendPhase.choosing,
+      files: [
+        FileView(name: 'Itinerary.pdf', bytes: 2400000),
+        FileView(name: 'Coast.jpg', bytes: 5800000, index: 1),
+      ],
+    );
+
+    testWidgets('a list that nothing checks: the files, and Send to all', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, plain);
+      expect(find.text('Review before sending'), findsOneWidget);
+      expect(find.text('To 3 devices'), findsOneWidget);
+      expect(find.text('2 files · 8.2 MB'), findsOneWidget);
+      expect(find.text('Itinerary.pdf, Coast.jpg'), findsOneWidget);
+      await tester.tap(button('Send to 3 devices'));
+      expect(send.calls, ['confirmChecked']);
+    });
+
+    testWidgets('while another transfer runs, the review says it will '
+        'wait', (tester) async {
+      send.busySending = true;
+      await pump(tester);
+      await show(tester, mixed);
+      expect(
+        find.text('Starts when the transfer under way is over.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a list with nothing in it says so and offers to choose '
+        'again', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        const SendView(
+          draft: 'd',
+          targets: ['MacBook Pro'],
+          phase: SendPhase.choosing,
+          files: [],
+        ),
+      );
+      expect(find.text('Nothing selected'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('choose-more')));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.calls, contains('chooseFiles'));
+    });
+
+    testWidgets('the picture of the device stands by its name: a phone\'s '
+        'for a phone', (tester) async {
+      await pump(tester, phone: false);
+      await show(tester, mixed);
+      expect(find.byKey(const ValueKey('to-chip')), findsOneWidget);
+    });
+  });
+
+  group('everything fits', () {
+    const sizes = [
+      (true, Size(396, 840)),
+      (true, Size(320, 640)),
+      (false, Size(420, 540)),
+      (false, Size(810, 620)),
+      (false, Size(1190, 735)),
+    ];
+    const long = 'Jordan’s MacBook Pro with a long name too';
+    final states = <String, SendView>{
+      'mixed': checkedReview([
+        checkedDevice(
+          'mac1',
+          long,
+          matches: {0, 1, 2},
+          different: {3},
+          copies: true,
+        ),
+      ]),
+      'two': checkedReview([
+        checkedDevice('mac1', long, matches: {0, 1, 2, 3, 4}),
+        checkedDevice('pad1', 'iPad', matches: {1, 6}, copies: true),
+      ]),
+      'unknown and notes': checkedReview(
+        [
+          checkedDevice('mac1', long, unverified: {4}, matches: {0}),
+          checkedDevice('pad1', 'iPad', state: DeviceCheckState.cannotCheck),
+          checkedDevice('pix1', 'Pixel 8', state: DeviceCheckState.offline),
+        ],
+        mayLoseFolders: ['iPad', 'Pixel 8'],
+        changed: true,
+      ),
+      'checking': checkedReview([
+        checkedDevice(
+          'mac1',
+          long,
+          state: DeviceCheckState.checking,
+          checked: 3,
+          current: 0,
+        ),
+      ]),
+    };
+    for (final lang in Lang.values) {
+      for (final (phone, size) in sizes) {
+        for (final scale in [1.0, 2.0]) {
+          testWidgets('${lang.name}, ${size.width.round()} x '
+              '${size.height.round()}, text x$scale', (tester) async {
+            app.current = app.current.copyWith(language: lang.name);
+            final s = stringsOf(lang);
+            await pump(
+              tester,
+              phone: phone,
+              screen: size,
+              scale: scale,
+              roboto: true,
             );
-          }
-          expect(find.text(s.sortBy), findsOneWidget);
-          // Newest first: a row as most are.
-          await tester.ensureVisible(find.byKey(const ValueKey('sort-date')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(const ValueKey('sort-date')));
-          await tester.pumpAndSettle();
-          await fit.reachable(
-            tester,
-            find.byKey(const ValueKey('leave-out-0')),
-            size,
-            'the cross',
-          );
-          await show(tester, review(files: const []));
-          expect(tester.takeException(), isNull, reason: 'empty $code');
-          fit.wordsWhole(tester, 'empty $code');
-          await fit.reachable(
-            tester,
-            find.text(s.chooseMoreFiles),
-            size,
-            'Choose more files',
-          );
-        });
+            for (final MapEntry(key: name, value: view) in states.entries) {
+              final why = '$name ${lang.name} $size x$scale';
+              await show(tester, view);
+              expect(tester.takeException(), isNull, reason: why);
+              fit.wordsWhole(tester, why, names: [long]);
+              fit.whole(tester, find.text(s.reviewBefore), why);
+              await fit.reachable(
+                tester,
+                find.widgetWithText(TxButton, s.editFiles),
+                size,
+                '$why: Edit files',
+              );
+              await fit.reachable(
+                tester,
+                find.widgetWithText(TxButton, s.cancel),
+                size,
+                '$why: Cancel',
+              );
+              for (final box in find.byType(PlanCheckbox).evaluate()) {
+                await fit.reachable(
+                  tester,
+                  find.byWidget(box.widget),
+                  size,
+                  '$why: a checkbox',
+                );
+              }
+              // The lists behind it.
+              await tester.ensureVisible(
+                find.widgetWithText(TxButton, s.editFiles),
+              );
+              await tester.pumpAndSettle();
+              await tester.tap(find.widgetWithText(TxButton, s.editFiles));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull, reason: '$why: edit');
+              fit.wordsWhole(tester, '$why: edit', names: [long]);
+              // Where the head is higher than the page, the rows are
+              // under it.
+              if (find.byKey(const ValueKey('pick-0')).evaluate().isEmpty) {
+                await tester.drag(
+                  find.byKey(const ValueKey('tide-scroll')),
+                  const Offset(0, -500),
+                );
+                await tester.pumpAndSettle();
+              }
+              // A row can be higher than the list shows of it at
+              // twice the text size: its top takes the tap.
+              final row = find.byKey(const ValueKey('pick-0'));
+              await tester.ensureVisible(row);
+              await tester.pumpAndSettle();
+              final seen = tester
+                  .getRect(row)
+                  .intersect(
+                    tester.getRect(find.byKey(const ValueKey('file-list'))),
+                  )
+                  .intersect(
+                    tester.getRect(find.byKey(const ValueKey('tide-scroll'))),
+                  );
+              expect(seen.height, greaterThan(24), reason: '$why: a row');
+              await tester.tapAt(seen.center);
+              await tester.pumpAndSettle();
+              expect(
+                tester
+                    .widget<PlanCheckbox>(
+                      find.descendant(
+                        of: row,
+                        matching: find.byType(PlanCheckbox),
+                      ),
+                    )
+                    .on,
+                isFalse,
+                reason: '$why: a row of Edit selection takes the tap',
+              );
+              await tester.tap(find.widgetWithText(TxButton, s.cancel));
+              await tester.pumpAndSettle();
+              send.show(null);
+              await tester.pumpAndSettle();
+            }
+          });
+        }
       }
     }
-  }
+
+    testWidgets('the foot keeps the sum and the buttons in sight while '
+        'the cards scroll', (tester) async {
+      await pump(tester, screen: const Size(320, 480));
+      await show(tester, checkedReview([macOf(), padOf()]));
+      final foot = tester.getRect(find.byKey(const ValueKey('tide-foot')));
+      expect(foot.bottom, lessThanOrEqualTo(480));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('review-tally'))).top,
+        greaterThanOrEqualTo(foot.top),
+      );
+    });
+  });
 }
