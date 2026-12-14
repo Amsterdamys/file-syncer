@@ -153,27 +153,7 @@ void main() {
       expect(en.names(const []), '');
     });
 
-    test('the sending page words, with the time left capitalised', () {
-      const left = Duration(minutes: 10);
-      expect(
-        en.waitHelp('iPad', left),
-        'Open File Syncer on iPad. Sending resumes when it answers. About 10 min left.',
-      );
-      expect(
-        en.busyHelp('iPad', left),
-        'Sending resumes when iPad finishes its current transfer. About 10 min left.',
-      );
-      expect(en.deliveredCount(1, 3), '1/3 delivered');
-      expect(en.confirmedLabel, 'Confirmed files');
-      expect(en.countOf(1, 3), '1 of 3');
-      expect(ru.countOf(1, 3), '1 из 3');
-      expect(ru.confirmedLabel, 'Подтверждённые файлы');
-      expect(
-        en.expiredHelp,
-        'Open File Syncer on the device and start a new send.',
-      );
-      expect(ru.filesFor('iPad'), 'Файлы для iPad');
-      expect(sr.countOf(1, 3), '1 od 3');
+    test('how far a send is, in one line', () {
       expect(
         en.meter(
           done: 21200000,
@@ -667,29 +647,7 @@ void main() {
         expect(en.reviewFiles, 'Review files');
         expect(ru.reviewFiles, 'Проверьте файлы');
         expect(sr.reviewFiles, 'Pregled fajlova');
-        expect(en.recipientHeading, 'Recipient');
-        expect(en.recipientsHeading, 'Recipients');
-        expect(en.filesHeading, 'Files');
-        expect(ru.recipientHeading, 'Получатель');
-        expect(ru.recipientsHeading, 'Получатели');
-        expect(ru.filesHeading, 'Файлы');
-        expect(sr.recipientHeading, 'Primalac');
-        expect(sr.recipientsHeading, 'Primaoci');
-        expect(sr.filesHeading, 'Fajlovi');
         expect(en.perDevice, 'per device');
-        expect(
-          en.batchMeta(3, 50200000, perDevice: true),
-          '3 files · 50.2 MB per device',
-        );
-        expect(en.batchMeta(1, 2400000, perDevice: false), '1 file · 2.4 MB');
-        expect(
-          ru.batchMeta(3, 50200000, perDevice: true),
-          '3 файла · 50,2 МБ на устройство',
-        );
-        expect(
-          sr.batchMeta(5, 5000000, perDevice: true),
-          '5 fajlova · 5,0 MB po uređaju',
-        );
       },
     );
 
@@ -721,18 +679,12 @@ void main() {
       expect(en.fileSent, 'Sent');
       expect(en.fileSaved, 'Saved');
       expect(en.fileNotSent, 'Not sent');
-      expect(en.fileFailed, 'Could not be sent');
-      expect(en.fileNotReceived, 'Not received');
       expect(ru.fileSent, 'Отправлен');
       expect(ru.fileSaved, 'Сохранён');
       expect(ru.fileNotSent, 'Не отправлен');
-      expect(ru.fileFailed, 'Не удалось отправить');
-      expect(ru.fileNotReceived, 'Не получен');
       expect(sr.fileSent, 'Poslat');
       expect(sr.fileSaved, 'Sačuvan');
       expect(sr.fileNotSent, 'Nije poslat');
-      expect(sr.fileFailed, 'Slanje nije uspelo');
-      expect(sr.fileNotReceived, 'Nije primljen');
     });
 
     test('how far one file is: the percentage, what is through, and the '
@@ -788,20 +740,15 @@ void main() {
     });
 
     test('what an arrival and a text say of themselves', () {
-      expect(en.receivingFiles, 'Receiving files');
       expect(en.filesSaved, 'Files saved');
       expect(en.receivingStopped, 'Receiving stopped');
       expect(en.receivingInterrupted, 'Receiving interrupted');
       expect(en.fromHeading, 'From');
-      expect(en.saveToHeading, 'Save to');
-      expect(en.savingNow, 'Saving');
       expect(en.receivedKept, 'Completed files stay in your receiving folder.');
       expect(en.savedCount(3, 3), '3 of 3 saved');
       expect(en.savedCount(1, 3), '1 of 3 saved');
-      expect(ru.receivingFiles, 'Получение файлов');
       expect(ru.filesSaved, 'Файлы сохранены');
       expect(ru.savedCount(1, 3), 'Сохранено 1 из 3');
-      expect(sr.receivingFiles, 'Prijem fajlova');
       expect(sr.filesSaved, 'Fajlovi su sačuvani');
       expect(sr.savedCount(1, 3), 'Sačuvano 1 od 3');
     });
@@ -1188,16 +1135,11 @@ Map<String, String> phrases(Strings s) => {
   'fileSent': s.fileSent,
   'fileSaved': s.fileSaved,
   'fileNotSent': s.fileNotSent,
-  'fileFailed': s.fileFailed,
-  'fileNotReceived': s.fileNotReceived,
   'afterTransfer': s.afterTransfer,
-  'receivingFiles': s.receivingFiles,
   'filesSaved': s.filesSaved,
   'receivingStopped': s.receivingStopped,
   'receivingInterrupted': s.receivingInterrupted,
   'fromHeading': s.fromHeading,
-  'saveToHeading': s.saveToHeading,
-  'savingNow': s.savingNow,
   'receivedKept': s.receivedKept,
   'savedCount': s.savedCount(1, 3),
   'firstDevice': s.firstDevice,
@@ -1266,34 +1208,15 @@ Map<String, String> phrases(Strings s) => {
   'sameNameId': s.sameNameId('A1B2'),
   'selectAll': s.selectAll,
   'names': s.names(['X', 'Y', 'Z']),
-  'sendingFilesTitle': s.sendingFilesTitle,
-  'sendingTextTitle': s.sendingTextTitle,
   'waitingForApproval': s.waitingForApproval,
-  'filesSent': s.filesSent,
-  'textSentTitle': s.textSentTitle,
-  'partiallyDelivered': s.partiallyDelivered,
-  'transferIncomplete': s.transferIncomplete,
-  'waitExpired': s.waitExpired,
   'sendingStopped': s.sendingStopped,
   'waitingForDevice': s.waitingForDevice,
   'waitingForBusy': s.waitingForBusy,
   'waitingTurn': s.waitingTurn,
-  'deviceUnavailable': s.deviceUnavailable,
-  'deviceBusyState': s.deviceBusyState,
   'sendingNow': s.sendingNow,
   'fileQueued': s.fileQueued,
   'textKind': s.textKind,
   'hide': s.hide,
-  'waitHelp': s.waitHelp('X', const Duration(minutes: 9)),
-  'busyHelp': s.busyHelp('X', const Duration(minutes: 9)),
-  'askHelp': s.askHelp,
-  'stopsAllRemaining': s.stopsAllRemaining,
-  'completedStay': s.completedStay,
-  'deliveredCount': s.deliveredCount(2, 3),
-  'filesFor': s.filesFor('X'),
-  'confirmedLabel': s.confirmedLabel,
-  'countOf': s.countOf(1, 3),
-  'expiredHelp': s.expiredHelp,
   'meter': s.meter(
     done: 1000000,
     total: 3000000,
@@ -1321,11 +1244,7 @@ Map<String, String> phrases(Strings s) => {
   'fromDevice': s.fromDevice('X'),
   'textPlaceholder': s.textPlaceholder,
   'reviewFiles': s.reviewFiles,
-  'recipientHeading': s.recipientHeading,
-  'recipientsHeading': s.recipientsHeading,
-  'filesHeading': s.filesHeading,
   'perDevice': s.perDevice,
-  'batchMeta': s.batchMeta(3, 50200000, perDevice: true),
   'moreFiles': s.moreFiles(2),
   'composeTo': s.composeTo,
   'message': s.message,
@@ -1343,7 +1262,6 @@ Map<String, String> phrases(Strings s) => {
   'sixDigitCode': s.sixDigitCode,
   'accessTitle': s.accessTitle,
   'codeSetupTitle': s.codeSetupTitle,
-  'continueButton': s.continueButton,
   'done': s.done,
   'stopAllWaiting': s.stopAllWaiting,
   'sendsWaiting': s.sendsWaiting(12),

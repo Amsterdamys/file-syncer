@@ -2405,8 +2405,9 @@ that follow what travels, in both directions, and how it ended.
 - **"No space" and "lost access to the folder" as reasons on the
   receiving page**: the receiver does not report them while a transfer
   runs, so the page knows only stopped and interrupted.
-- **Strings the old pages used** are still in `l10n.dart`
-  (`open-items.md`).
+- **Strings the old pages used** were taken out of `l10n.dart` with
+  their test lines in the last step (2026-12-14). `progressOf` stayed:
+  no screen shows it, but tests compare other texts with it.
 
 ## Manual resend (2026-12-14)
 

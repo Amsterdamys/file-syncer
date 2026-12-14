@@ -80,10 +80,6 @@ ends are rebuilt (`docs/decisions.md`, "Tide: following a transfer").
   dark look.
 - **Not built:** the reasons "no space" and "folder not reachable" on
   the receiving page; Help and Settings buttons in this page's bar.
-- **Left behind:** about thirty texts of the old pages are still in
-  `l10n.dart` and its test and are used by no screen (`sendingFilesTitle`,
-  `filesSent`, `partiallyDelivered`, `waitHelp`, `recipientHeading`,
-  `fileFailed` and others). Take them out with their test lines.
 - **Small:** the widgets of `transfer_detail.dart` have no test file of
   their own; they are tested through the three pages' tests.
 

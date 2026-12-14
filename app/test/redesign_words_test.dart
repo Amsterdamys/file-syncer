@@ -42,7 +42,6 @@ void main() {
     expect(en.deviceName, 'Device name');
     expect(en.receiveInBackground, 'Receive when closed');
     expect(en.codeSetupTitle, 'Connect your devices');
-    expect(en.continueButton, 'Continue');
     expect(en.saveTo, 'Save files to');
     expect(en.afterSaved, 'After saving');
   });
