@@ -560,6 +560,24 @@ abstract class Strings {
   String notRead(int count);
   String get notReadText;
 
+  /// What another app handed over to be sent (Android's share sheet), on
+  /// the panel that holds it on Home until the user says where it goes:
+  /// [count] files ("3 files ready to send"); under the name of a single
+  /// file; a text.
+  String sharedReady(int count);
+  String get sharedOneReady;
+  String get sharedTextReady;
+
+  /// The panel's hint while no device is ticked, and while another send
+  /// is under way; and its button, which opens the review.
+  String get sharedChoose;
+  String get sharedBusy;
+  String get sharedReview;
+
+  /// Under [notRead], when the app that shared did not let the items be
+  /// read.
+  String get sharedNotReadText;
+
   /// A folder picked to send on an iPhone or iPad could not be copied for
   /// sending, or not all of it.
   String get folderNotRead;
@@ -1665,6 +1683,23 @@ class _En extends Strings {
   String get filesFolder => 'Files app › File Syncer';
   @override
   String notRead(int count) => "Couldn't read ${files(count)}";
+  @override
+  String sharedReady(int count) => '${files(count)} ready to send';
+  @override
+  String get sharedOneReady => 'Ready to send';
+  @override
+  String get sharedTextReady => 'Text ready to send';
+  @override
+  String get sharedChoose => 'Choose the devices to send to, then tap Review.';
+  @override
+  String get sharedBusy =>
+      'Another send is under way. You can review when it is over.';
+  @override
+  String get sharedReview => 'Review';
+  @override
+  String get sharedNotReadText =>
+      'The app that shared them did not let File Syncer read them. Share '
+      'them again, or choose them with Files.';
   @override
   String get notReadText =>
       'They may be in iCloud and not on this device. Connect to the '
@@ -2987,6 +3022,25 @@ class _Ru extends Strings {
   String get preparingFiles => 'Готовим выбранные файлы…';
   @override
   String get filesFolder => 'Приложение «Файлы» › File Syncer';
+  @override
+  String sharedReady(int count) =>
+      '${files(count)} ${_slavic(count, 'готов', 'готовы', 'готовы')} '
+      'к отправке';
+  @override
+  String get sharedOneReady => 'Готов к отправке';
+  @override
+  String get sharedTextReady => 'Текст готов к отправке';
+  @override
+  String get sharedChoose => 'Выберите устройства и нажмите «Проверить».';
+  @override
+  String get sharedBusy =>
+      'Идёт другая отправка. Проверить можно, когда она закончится.';
+  @override
+  String get sharedReview => 'Проверить';
+  @override
+  String get sharedNotReadText =>
+      'Приложение, которое ими поделилось, не дало File Syncer их '
+      'прочитать. Поделитесь ими ещё раз или выберите их через «Файлы».';
   @override
   String notRead(int count) => 'Не удалось прочитать: ${files(count)}';
   @override
@@ -4335,6 +4389,25 @@ class _Sr extends Strings {
   String get preparingFiles => 'Pripremamo izabrane fajlove…';
   @override
   String get filesFolder => 'Aplikacija Files › File Syncer';
+  @override
+  String sharedReady(int count) =>
+      '${files(count)} '
+      '${_slavic(count, 'spreman', 'spremna', 'spremno')} za slanje';
+  @override
+  String get sharedOneReady => 'Spreman za slanje';
+  @override
+  String get sharedTextReady => 'Tekst je spreman za slanje';
+  @override
+  String get sharedChoose => 'Izaberite uređaje, pa dodirnite Pregledaj.';
+  @override
+  String get sharedBusy =>
+      'Drugo slanje je u toku. Pregled je moguć kada se završi.';
+  @override
+  String get sharedReview => 'Pregledaj';
+  @override
+  String get sharedNotReadText =>
+      'Aplikacija koja ih je podelila nije dozvolila da ih File Syncer '
+      'pročita. Podelite ih ponovo ili ih izaberite preko „Fajlovi“.';
   @override
   String notRead(int count) => 'Nije pročitano: ${files(count)}';
   @override

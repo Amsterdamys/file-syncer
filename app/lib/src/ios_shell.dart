@@ -11,7 +11,6 @@ import 'settings.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
-import 'transfer_parts.dart';
 
 /// "iPad" on an iPad and "iPhone" on anything else that runs iOS, as the
 /// app's words name the device. `Phone.swift` answers.
@@ -68,6 +67,13 @@ class IosShell implements Shell {
 
   @override
   void Function()? onShowFolder;
+
+  /// Nothing is shared into the app here.
+  @override
+  void Function()? onShared;
+
+  @override
+  Future<Shared?> takeShared(Strings s) async => null;
 
   /// Kept, never called: an iPhone or an iPad has no app menu.
   @override
@@ -197,45 +203,10 @@ class IosShell implements Shell {
     final state = navigator.currentState;
     if (s == null || state == null || _preparing != null) return;
     busy?.call(true);
-    final route = _preparing = pageRoute<void>(
+    final route = _preparing = preparingRoute(
       state.context,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: StepScaffold(
-          cancelLabel: s.cancel,
-          onCancel: _cancelPick,
-          escapeCancels: false,
-          title: s.preparingTitle,
-          body: [
-            Padding(
-              padding: const EdgeInsets.only(top: 17),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Palette.of(context).accent,
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      s.preparingFiles,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: Palette.of(context).muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      s,
+      onCancel: _cancelPick,
     );
     state.push(route);
   }

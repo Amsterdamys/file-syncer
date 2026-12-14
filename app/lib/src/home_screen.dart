@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart';
 
 import 'compose_page.dart';
 import 'help_page.dart';
@@ -19,6 +20,8 @@ import 'phone_shell.dart';
 import 'popups.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
+import 'shared_panel.dart';
+import 'shell.dart';
 import 'symbols.dart';
 import 'updater.dart';
 import 'widgets.dart';
@@ -67,11 +70,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // While the app is on the screen, the devices are looked for again
     // every so often: nothing else brings news of them.
     widget.send.onScreen(onScreenIn(WidgetsBinding.instance.lifecycleState));
+    widget.send.addListener(_sharedText);
+    // A text the app was started with may be there already.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sharedText());
     _checkAccess();
   }
 
   @override
+  void didUpdateWidget(HomeScreen old) {
+    super.didUpdateWidget(old);
+    if (old.send != widget.send) {
+      old.send.removeListener(_sharedText);
+      widget.send.addListener(_sharedText);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.send.removeListener(_sharedText);
     WidgetsBinding.instance.removeObserver(this);
     widget.send.onScreen(false);
     super.dispose();
@@ -110,20 +126,55 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _sendFolder() => chooseFolderToSend(widget.app, widget.send);
   Future<void> _sendMedia() => chooseMediaToSend(widget.app, widget.send);
 
-  Future<void> _sendText() async {
+  /// Whether the box for texts is open.
+  bool _composing = false;
+
+  Future<void> _sendText() => _compose();
+
+  /// Opens the box for texts: with [shared], a text another app handed
+  /// over, in it, or else with the text that was not sent. Nothing is
+  /// sent before **Send** there.
+  Future<void> _compose([String? shared]) async {
     final targets = widget.send.targets;
-    if (targets.isEmpty) return;
+    if (targets.isEmpty || _composing) {
+      // Not now: the text waits on Home.
+      if (shared != null) unawaited(widget.send.share(Shared.text(shared)));
+      return;
+    }
     // What the box shows now: a text that comes back while it is open
     // was not seen in it, and must not be lost with the one sent from it.
-    final draft = widget.send.unsentText ?? '';
+    final draft = shared ?? widget.send.unsentText ?? '';
     final s = widget.app.strings;
-    final text = await showComposer(
-      context,
-      s: s,
-      recipients: [for (final device in targets) device.name],
-      initial: draft,
-    );
+    _composing = true;
+    final String? text;
+    try {
+      text = await showComposer(
+        context,
+        s: s,
+        recipients: [for (final device in targets) device.name],
+        initial: draft,
+      );
+    } finally {
+      _composing = false;
+    }
     if (text != null) await widget.send.sendText(text, draft: draft);
+  }
+
+  /// A text another app handed over asks for the box for texts
+  /// ([SendController.sharedText]): it opens with it, over whatever page
+  /// is shown. While the box is open with another text, that one is not
+  /// touched: the new text is held on Home.
+  void _sharedText() {
+    if (!mounted || widget.send.sharedText == null) return;
+    // No page can be opened while the frame is being built.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sharedText());
+      return;
+    }
+    if (_composing) return widget.send.holdSharedText();
+    final text = widget.send.takeSharedText();
+    if (text != null) unawaited(_compose(text));
   }
 
   void _openSettings() => Navigator.of(context).push(
@@ -269,6 +320,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onMedia: canSend ? _sendMedia : null,
       onText: canSend ? _sendText : null,
     );
+    // What another app handed over stands in place of the cards until
+    // the user says where it goes, or lets go of it.
+    final held = send.held;
+    final Widget what = held == null
+        ? actions
+        : SharedPanel(
+            s: s,
+            held: held,
+            hint: send.sendable.isEmpty
+                ? s.sharedChoose
+                : (send.canReviewHeld ? null : s.sharedBusy),
+            onReview: send.canReviewHeld ? send.reviewHeld : null,
+            onCancel: send.dropHeld,
+          );
     final strip = widget.app.problem != null;
     final above = panelCount > 0 || strip;
     // The design's `.home`: less air under panels.
@@ -291,7 +356,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 Expanded(flex: 125, child: list),
                 const SizedBox(width: 22),
-                Expanded(flex: 100, child: actions),
+                Expanded(flex: 100, child: what),
               ],
             ),
           ],
@@ -315,7 +380,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           list,
           Padding(
             padding: EdgeInsets.only(top: between),
-            child: actions,
+            child: what,
           ),
         ],
       );

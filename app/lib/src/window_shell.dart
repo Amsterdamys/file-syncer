@@ -145,6 +145,13 @@ class WindowShell implements Shell {
   @override
   void Function()? onShowFolder;
 
+  /// Nothing is shared into the app here.
+  @override
+  void Function()? onShared;
+
+  @override
+  Future<Shared?> takeShared(Strings s) async => null;
+
   /// Kept, never called: Windows has no app menu. Its window takes
   /// Ctrl+, itself.
   @override

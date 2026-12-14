@@ -1085,4 +1085,322 @@ void main() {
       });
     });
   });
+
+  group('what another app shared with the phone', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late Directory tmp;
+    late List<MethodCall> calls;
+    late GlobalKey<NavigatorState> navigator;
+    late PhoneShell shell;
+    late List<bool> busy;
+
+    /// What the phone holds for the app to take; taken once.
+    Map<String, Object?>? waiting;
+
+    /// The uris whose copy fails, and the one whose copy waits.
+    late Set<String> unreadable;
+    String? slow;
+    late Completer<void> slowDone;
+
+    List<String> methods() => [for (final call in calls) call.method];
+
+    Map<String, Object?> item(
+      String name, {
+      String? data,
+      int? modified,
+      String authority = 'com.example.gallery',
+    }) => {
+      'uri': 'content://$authority/$name',
+      'authority': authority,
+      'docId': '',
+      'data': data,
+      'name': name,
+      'modified': modified,
+    };
+
+    /// A file in the phone's storage, as the test has it.
+    String stored(String name) =>
+        (File('${tmp.path}/storage/$name')
+              ..createSync(recursive: true)
+              ..writeAsStringSync('stored'))
+            .path;
+
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('phone_shared_test');
+      calls = [];
+      busy = [];
+      waiting = null;
+      unreadable = {};
+      slow = null;
+      slowDone = Completer<void>();
+      navigator = GlobalKey<NavigatorState>();
+      shell = PhoneShell(
+        navigator,
+        onScreen: () => true,
+        busy: busy.add,
+        storage: '${tmp.path}/storage/',
+      );
+      var copies = 0;
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'takeShare':
+            final taken = waiting;
+            waiting = null;
+            return taken;
+          case 'copyToCache':
+            final args = call.arguments as Map;
+            final uri = args['uri'] as String;
+            if (uri == slow) await slowDone.future;
+            if (unreadable.contains(uri)) {
+              throw PlatformException(code: 'copy', message: 'no access');
+            }
+            final copy = File('${tmp.path}/cache/${++copies}/${args['name']}')
+              ..createSync(recursive: true)
+              ..writeAsStringSync('copied');
+            return copy.path;
+        }
+        return null;
+      });
+    });
+    tearDown(() {
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      tmp.deleteSync(recursive: true);
+    });
+
+    Future<void> pump(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.light),
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('home')),
+      ),
+    );
+
+    test('nothing was shared: nothing', () async {
+      expect(await shell.takeShared(en), isNull);
+      expect(methods(), ['takeShare']);
+    });
+
+    test('a phone that does not answer: nothing', () async {
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'no');
+      });
+      expect(await shell.takeShared(en), isNull);
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      expect(await shell.takeShared(en), isNull);
+    });
+
+    test(
+      'the phone says that something was shared: the app hears it',
+      () async {
+        var heard = 0;
+        shell.onShared = () => heard++;
+        await messenger.handlePlatformMessage(
+          phoneChannel.name,
+          phoneChannel.codec.encodeMethodCall(const MethodCall('shared')),
+          (_) {},
+        );
+        expect(heard, 1);
+      },
+    );
+
+    test('a file that lies in the phone\'s storage and can be read is sent '
+        'from where it is; what was shared is taken once', () async {
+      final path = stored('DCIM/a.jpg');
+      waiting = {
+        'items': [item('a.jpg', data: path)],
+      };
+      final shared = (await shell.takeShared(en))!;
+      expect(shared.text, isNull);
+      expect(shared.files.single.file.path, path);
+      expect(shared.files.single.temporary, isFalse);
+      expect(methods(), ['takeShare']);
+      expect(await shell.takeShared(en), isNull);
+    });
+
+    test('a file with no path, with a path that cannot be read, or with '
+        'one outside the phone\'s storage is copied, under its name, with '
+        'the day of what it was copied from', () async {
+      final outside = File('${tmp.path}/private/settings.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('secret');
+      final taken = DateTime(2026, 12, 1, 8).millisecondsSinceEpoch;
+      waiting = {
+        'items': [
+          item('doc.pdf', modified: taken),
+          item('gone.jpg', data: '${tmp.path}/storage/gone.jpg'),
+          item('settings.json', data: outside.path),
+          item('up.json', data: '${tmp.path}/storage/../private/settings.json'),
+        ],
+      };
+      final files = (await shell.takeShared(en))!.files;
+      expect(files, hasLength(4));
+      expect(files.every((file) => file.temporary), isTrue);
+      expect(
+        files.every((file) => file.file.readAsStringSync() == 'copied'),
+        isTrue,
+      );
+      expect(files[0].file.path, endsWith('/doc.pdf'));
+      expect(files[0].modified, DateTime(2026, 12, 1, 8));
+      expect(files[1].modified, isNull);
+      final copies = calls.where((c) => c.method == 'copyToCache').toList();
+      expect(
+        (copies.first.arguments as Map)['uri'],
+        'content://com.example.gallery/doc.pdf',
+      );
+      expect((copies.first.arguments as Map)['name'], 'doc.pdf');
+    });
+
+    testWidgets('what cannot be read is left out and said, with how many; '
+        'the rest goes on', (tester) async {
+      await pump(tester);
+      unreadable = {'content://com.example.gallery/b.jpg'};
+      waiting = {
+        'items': [item('a.jpg'), item('b.jpg'), item('c.jpg')],
+        'unreadable': 1,
+      };
+      Shared? shared;
+      var done = false;
+      unawaited(
+        shell.takeShared(en).then((taken) {
+          shared = taken;
+          done = true;
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't read 2 files"), findsOneWidget);
+      expect(find.text(en.sharedNotReadText), findsOneWidget);
+      expect(done, isFalse);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(done, isTrue);
+      expect(
+        [for (final file in shared!.files) file.file.path.split('/').last],
+        ['a.jpg', 'c.jpg'],
+      );
+    });
+
+    testWidgets('with nothing readable it says so and gives nothing', (
+      tester,
+    ) async {
+      await pump(tester);
+      unreadable = {'content://com.example.gallery/a.jpg'};
+      waiting = {
+        'items': [item('a.jpg')],
+        'text': 'a caption',
+      };
+      Shared? shared = const Shared.text('not yet');
+      unawaited(shell.takeShared(en).then((taken) => shared = taken));
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't read 1 file"), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(shared, isNull);
+    });
+
+    test('a text alone is a text; beside files it is dropped; an empty '
+        'one is nothing', () async {
+      waiting = {'items': <Object?>[], 'text': 'https://example.com/a'};
+      final text = (await shell.takeShared(en))!;
+      expect(text.text, 'https://example.com/a');
+      expect(text.files, isEmpty);
+
+      waiting = {
+        'items': [item('a.jpg')],
+        'text': 'a caption',
+      };
+      final files = (await shell.takeShared(en))!;
+      expect(files.text, isNull);
+      expect(files.files, hasLength(1));
+
+      waiting = {'items': <Object?>[], 'text': '  \n'};
+      expect(await shell.takeShared(en), isNull);
+    });
+
+    testWidgets('a copy that takes long has the page Preparing files, which '
+        'goes when the copies are there; the phone stays awake for '
+        'it', (tester) async {
+      await pump(tester);
+      // Made here, so that it is heard while the test's clock stands.
+      slowDone = Completer<void>();
+      slow = 'content://com.example.gallery/film.mp4';
+      waiting = {
+        'items': [item('film.mp4')],
+      };
+      final taking = shell.takeShared(en);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Preparing files'), findsNothing);
+      await tester.pump(kPreparingAfter);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Preparing files'), findsOneWidget);
+      expect(find.text('Getting your selection ready…'), findsOneWidget);
+      expect(busy, [true]);
+      slowDone.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Preparing files'), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+      expect((await taking)!.files.single.temporary, isTrue);
+      expect(busy, [true, false]);
+    });
+
+    testWidgets('copies that are made at once show no page', (tester) async {
+      await pump(tester);
+      waiting = {
+        'items': [item('a.jpg'), item('b.jpg')],
+      };
+      final taking = shell.takeShared(en);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text('Preparing files'), findsNothing);
+      expect((await taking)!.files, hasLength(2));
+      expect(busy, isEmpty);
+    });
+
+    testWidgets('Cancel on that page gives the share up: the phone is told '
+        'to stop, the copies already made are deleted, nothing is handed '
+        'over and nothing is said', (tester) async {
+      await pump(tester);
+      // Made here, so that it is heard while the test's clock stands.
+      slowDone = Completer<void>();
+      slow = 'content://com.example.gallery/film.mp4';
+      unreadable = {slow!};
+      waiting = {
+        'items': [item('a.jpg'), item('film.mp4'), item('c.jpg')],
+      };
+      final taking = shell.takeShared(en);
+      await tester.pump(kPreparingAfter);
+      await tester.pump(const Duration(milliseconds: 400));
+      final first = File('${tmp.path}/cache/1/a.jpg');
+      expect(first.existsSync(), isTrue);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      expect(methods(), contains('cancelCopy'));
+      // The phone ends the copy it was making.
+      slowDone.complete();
+      await tester.pumpAndSettle();
+      expect(await taking, isNull);
+      expect(first.existsSync(), isFalse);
+      expect(find.text('Preparing files'), findsNothing);
+      expect(find.textContaining("Couldn't read"), findsNothing);
+      // The third was never copied.
+      expect(calls.where((c) => c.method == 'copyToCache'), hasLength(2));
+    });
+
+    test('a second share waits until the first is taken', () async {
+      slow = 'content://com.example.gallery/a.jpg';
+      waiting = {
+        'items': [item('a.jpg')],
+      };
+      final first = shell.takeShared(en);
+      await pumpEventQueue();
+      final second = shell.takeShared(en);
+      await pumpEventQueue();
+      expect(methods().where((m) => m == 'takeShare'), hasLength(1));
+      waiting = {'items': <Object?>[], 'text': 'later'};
+      slowDone.complete();
+      expect((await first)!.files, hasLength(1));
+      expect((await second)!.text, 'later');
+    });
+  });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,11 @@ import 'symbols.dart';
 
 /// The channel that `MainActivity.kt` answers.
 const MethodChannel phoneChannel = MethodChannel('screensync/phone');
+
+/// How long copies of what another app shared are made before the page
+/// that says so comes up: a photo is copied sooner, and a page that came
+/// and went at once would only flicker.
+const Duration kPreparingAfter = Duration(milliseconds: 400);
 
 /// How many characters of a text its notification shows at most.
 const int kNoticeTextLength = 300;
@@ -104,6 +110,8 @@ class PhoneShell implements Shell {
     bool Function()? onScreen,
     Future<bool> Function()? allowNotices,
     this.awake,
+    this.busy,
+    this.storage = '/storage/',
   }) : _onScreen = onScreen ?? _resumed,
        _allowNotices = allowNotices ?? _yes,
        _inApp = InApp(navigator) {
@@ -120,6 +128,10 @@ class PhoneShell implements Shell {
         // Android did not replace the app with the update it was handed.
         case 'updateEnded':
           onUpdateEnded?.call(aborted: call.arguments == true);
+        // Another app handed something over to be sent: the app takes
+        // it ([takeShared]).
+        case 'shared':
+          onShared?.call();
       }
     });
   }
@@ -192,6 +204,148 @@ class PhoneShell implements Shell {
 
   @override
   void Function()? onShowFolder;
+
+  @override
+  void Function()? onShared;
+
+  /// Hears `true` when copies of what another app shared take long
+  /// enough for their page to come up, and `false` when that is over: a
+  /// long video takes longer than the screen stays on by itself.
+  final void Function(bool on)? busy;
+
+  /// Where the files lie that any app of the phone may hand over by their
+  /// path: its shared storage. A path that another app names and that
+  /// leads anywhere else (into this app's own files, say) is never read:
+  /// what was shared is then copied through the app that shared it.
+  final String storage;
+
+  /// The taking of a share that is under way, or the last one: the next
+  /// waits for it.
+  Future<void>? _taking;
+
+  /// What `MainActivity.kt` holds of the last share, taken once
+  /// (`takeShare`): `items`, each as `pickFiles` describes a document;
+  /// `unreadable`, how many more it would not take at all; and `text`.
+  /// Files are sent from where they are when the phone can read them
+  /// there, else copied at once, while the other app still lets them be
+  /// read; a text counts only when no file came with it. What cannot be
+  /// read is left out and said. One share is taken at a time.
+  @override
+  Future<Shared?> takeShared(Strings s) {
+    final before = _taking;
+    final taken = before == null
+        ? _takeShared(s)
+        : before.then((_) => _takeShared(s));
+    _taking = taken.then<void>((_) {}, onError: (Object _) {});
+    return taken;
+  }
+
+  Future<Shared?> _takeShared(Strings s) async {
+    final Map<Object?, Object?>? share;
+    try {
+      share = await phoneChannel.invokeMapMethod<Object?, Object?>('takeShare');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+    if (share == null) return null;
+    final listed = share['items'];
+    final items = [
+      if (listed is List)
+        for (final item in listed)
+          if (item is Map) item,
+    ];
+    final refused = share['unreadable'];
+    var failed = refused is int && refused > 0 ? refused : 0;
+    if (items.isEmpty && failed == 0) {
+      final text = share['text'];
+      return text is String && text.trim().isNotEmpty
+          ? Shared.text(text)
+          : null;
+    }
+    final files = <PickedFile>[];
+    var cancelled = false;
+    Timer? late;
+    Route<void>? page;
+    void cancel() {
+      cancelled = true;
+      _tell('cancelCopy', const {});
+    }
+
+    try {
+      for (final item in items) {
+        if (cancelled) break;
+        final file = await _fileOf(
+          item,
+          within: storage,
+          onCopy: () => late ??= Timer(kPreparingAfter, () {
+            final state = navigator.currentState;
+            if (state == null || cancelled) return;
+            busy?.call(true);
+            state.push(
+              page = preparingRoute(state.context, s, onCancel: cancel),
+            );
+          }),
+        );
+        if (file == null) {
+          failed++;
+        } else {
+          files.add(file);
+        }
+      }
+    } finally {
+      late?.cancel();
+      if (page case final route?) {
+        busy?.call(false);
+        if (route.isActive) navigator.currentState?.removeRoute(route);
+      }
+    }
+    if (cancelled) {
+      for (final file in files) {
+        if (!file.temporary) continue;
+        try {
+          file.file.deleteSync();
+        } on FileSystemException {
+          // Already gone.
+        }
+      }
+      return null;
+    }
+    if (failed > 0) {
+      await _sayNotRead(s.notRead(failed), s.sharedNotReadText, s);
+    }
+    return files.isEmpty ? null : Shared.files(files);
+  }
+
+  /// Says that [title] ([text] under it), and waits until that was read.
+  Future<void> _sayNotRead(String title, String text, Strings s) async {
+    final context = navigator.currentContext;
+    if (context == null || !context.mounted) return;
+    await showPanel<void>(
+      context,
+      builder: (context) => Panel(
+        title: title,
+        symbol: Symbol.alert,
+        cancelLabel: s.close,
+        actions: [
+          AppButton(
+            label: s.close,
+            kind: AppButtonKind.primary,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.45,
+            color: Palette.of(context).muted,
+          ),
+        ),
+      ),
+    );
+  }
 
   /// Kept, never called: a phone has no app menu.
   @override
@@ -363,41 +517,62 @@ class PhoneShell implements Shell {
     }
     final files = <PickedFile>[];
     for (final document in picked) {
-      String? field(String key) => document[key] as String?;
-      final path = pickedPath(
-        authority: field('authority') ?? '',
-        docId: field('docId') ?? '',
-        data: field('data'),
-      );
-      if (path != null && _readable(path)) {
-        files.add(PickedFile(File(path)));
-        continue;
-      }
-      // No path of its own (a cloud document, say): send a copy.
-      try {
-        final copy = await phoneChannel.invokeMethod<String>('copyToCache', {
-          'uri': field('uri'),
-          'name': field('name') ?? 'file',
-        });
-        if (copy != null) {
-          // The copy is new; the day is that of what it was made from,
-          // where the phone knows it.
-          final at = document['modified'];
-          files.add(
-            PickedFile(
-              File(copy),
-              temporary: true,
-              modified: at is int && at > 0
-                  ? DateTime.fromMillisecondsSinceEpoch(at)
-                  : null,
-            ),
-          );
-        }
-      } on PlatformException {
-        // It can't be read at all; the others are still sent.
-      }
+      final file = await _fileOf(document);
+      // One that can't be read at all is left out; the others are still
+      // sent.
+      if (file != null) files.add(file);
     }
     return files;
+  }
+
+  /// [document], as the phone's own part describes it, as a file that
+  /// can be read: by its own path, or as a copy (before one is made,
+  /// [onCopy] hears of it); `null` when it cannot be read at all. With
+  /// [within], its own path counts only when it lies under that folder
+  /// and names no way out of it.
+  Future<PickedFile?> _fileOf(
+    Map<Object?, Object?> document, {
+    String? within,
+    void Function()? onCopy,
+  }) async {
+    String? field(String key) {
+      final value = document[key];
+      return value is String ? value : null;
+    }
+
+    final path = pickedPath(
+      authority: field('authority') ?? '',
+      docId: field('docId') ?? '',
+      data: field('data'),
+    );
+    final allowed =
+        path != null &&
+        (within == null ||
+            (path.startsWith(within) && !path.split('/').contains('..')));
+    if (allowed && _readable(path)) return PickedFile(File(path));
+    // No path of its own (a cloud document, say): send a copy.
+    onCopy?.call();
+    try {
+      final copy = await phoneChannel.invokeMethod<String>('copyToCache', {
+        'uri': field('uri'),
+        'name': field('name') ?? 'file',
+      });
+      if (copy == null) return null;
+      // The copy is new; the day is that of what it was made from, where
+      // the phone knows it.
+      final at = document['modified'];
+      return PickedFile(
+        File(copy),
+        temporary: true,
+        modified: at is int && at > 0
+            ? DateTime.fromMillisecondsSinceEpoch(at)
+            : null,
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
   }
 
   static bool _readable(String path) {

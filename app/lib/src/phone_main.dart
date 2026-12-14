@@ -72,6 +72,7 @@ Future<void> phoneMain() async {
   final shell = PhoneShell(
     navigator,
     awake: awake.adding,
+    busy: awake.preparing,
     allowNotices: () async {
       try {
         return (await Permission.notification.request()).isGranted;
@@ -224,6 +225,8 @@ Future<void> _run({
     ),
   );
   await app.start();
+  // What another app handed over to be sent, when that started the app.
+  send.listenForShared();
   unawaited(updater?.start());
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
   // With one chosen, it is looked for all the same: it may have another

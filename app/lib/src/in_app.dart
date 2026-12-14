@@ -12,6 +12,56 @@ import 'tide_page.dart';
 import 'transfer.dart';
 import 'transfer_parts.dart';
 
+/// The page that stays while what was chosen, or shared, is copied for
+/// sending: a video of some length takes a while, and nothing else would
+/// show that the tap was heard. It cannot be left but by its one button,
+/// [onCancel], which gives the copying up; who opened the page takes it
+/// away.
+Route<void> preparingRoute(
+  BuildContext context,
+  Strings s, {
+  required VoidCallback onCancel,
+}) => pageRoute<void>(
+  context,
+  builder: (context) => PopScope(
+    canPop: false,
+    child: StepScaffold(
+      cancelLabel: s.cancel,
+      onCancel: onCancel,
+      escapeCancels: false,
+      title: s.preparingTitle,
+      body: [
+        Padding(
+          padding: const EdgeInsets.only(top: 17),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Palette.of(context).accent,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  s.preparingFiles,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: Palette.of(context).muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
 /// The question about incoming files and a received text, shown inside the
 /// app, each as a whole page, on every system.
 class InApp {

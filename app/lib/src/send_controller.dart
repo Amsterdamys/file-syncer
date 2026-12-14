@@ -711,6 +711,17 @@ class _Group {
   }
 }
 
+/// What another app handed over to be sent and Home holds until the user
+/// says where it goes: [files] with their size together ([bytes]), or a
+/// [text].
+class Held {
+  const Held({this.files = const [], this.bytes = 0, this.text});
+
+  final List<PickedFile> files;
+  final int bytes;
+  final String? text;
+}
+
 /// The sending side of a device: which devices are around, which of them
 /// are chosen, and the two things that can be sent to them (picked files
 /// and a text).
@@ -862,6 +873,13 @@ class SendController extends ChangeNotifier {
   /// The files that are chosen and not sent yet: the list a popup shows
   /// before anything else it could show.
   _Draft? _draft;
+
+  /// What another app handed over and waits on Home ([held]).
+  Held? _held;
+
+  /// A text another app handed over, for the box for texts to open with
+  /// ([sharedText]).
+  String? _sharedText;
 
   /// What a popup shows of what was sent, and what gets it, in this
   /// order, when that is closed: what had the popup when a list was sent
@@ -1529,6 +1547,126 @@ class SendController extends ChangeNotifier {
     );
   }
 
+  void _onShared() => unawaited(takeShared());
+
+  /// From now on, what another app hands over is taken when the system
+  /// says so, and what waits already is taken at once: also what the app
+  /// was started with. Called when the app has started, not before: the
+  /// system may speak of a share before the settings are read, and a
+  /// share taken then would find no key and no ticked device.
+  void listenForShared() {
+    if (_disposed) return;
+    app.shell.onShared = _onShared;
+    _onShared();
+  }
+
+  /// Takes what another app handed over to be sent, if there is anything
+  /// ([Shell.takeShared]), and puts it where the user goes on with it
+  /// ([share]): [listenForShared] calls it.
+  Future<void> takeShared() async {
+    if (_disposed) return;
+    final shared = await app.shell.takeShared(app.strings);
+    if (shared != null) await share(shared);
+  }
+
+  /// What another app handed over waits on Home here, until the user
+  /// says where it goes ([reviewHeld]) or lets go of it ([dropHeld]):
+  /// Home shows it in place of the cards. `null` when nothing waits.
+  Held? get held => _held;
+
+  /// A text another app handed over that the box for texts should open
+  /// with now; the screen takes it with [takeSharedText].
+  String? get sharedText => _sharedText;
+
+  /// Whether the user can go on from here with what another app handed
+  /// over: this device has its key, a device that can be sent to is
+  /// ticked, no send is under way (as for the cards of Home), and no
+  /// other list is being reviewed.
+  bool get _canTakeShared =>
+      app.hasKey && sendable.isNotEmpty && !running && _draft == null;
+
+  /// Whether **Review** of what is held does something now.
+  bool get canReviewHeld => _held != null && _canTakeShared;
+
+  /// Puts [shared] where the user goes on with it. Nothing is sent by
+  /// it. Files are listed for review at once when that is possible
+  /// ([canReviewHeld] says when), and a text asks for the box for texts
+  /// ([sharedText]); otherwise it is held ([held]): with no device
+  /// ticked, before this device has its key, while a send is under way,
+  /// and while another list is reviewed, which is left as it is. What
+  /// was held before gives way, and its copies are deleted.
+  Future<void> share(Shared shared) async {
+    final text = shared.text;
+    if (_disposed) return _deleteCopies(shared.files);
+    if (shared.files.isEmpty && (text == null || text.trim().isEmpty)) return;
+    _letGoOfHeld();
+    _sharedText = null;
+    if (shared.files.isEmpty) {
+      if (_canTakeShared) {
+        _sharedText = text;
+      } else {
+        _held = Held(text: text);
+      }
+      return _changed();
+    }
+    if (_canTakeShared) return prepare(shared.files);
+    var bytes = 0;
+    for (final picked in shared.files) {
+      bytes += _sizeNow(picked.file);
+    }
+    _held = Held(files: [...shared.files], bytes: bytes);
+    _changed();
+  }
+
+  /// **Review** of what is held: its files are listed for review
+  /// ([prepare]), its text asks for the box for texts ([sharedText]).
+  /// Nothing while [canReviewHeld] is not.
+  Future<void> reviewHeld() async {
+    final held = _held;
+    if (held == null || !canReviewHeld) return;
+    _held = null;
+    if (held.text case final text?) {
+      _sharedText = text;
+      return _changed();
+    }
+    await prepare(held.files);
+    // Whatever became of them, they are not held any more.
+    _changed();
+  }
+
+  /// **Cancel** of what is held: it is let go, and the copies that were
+  /// made of it for sending are deleted.
+  void dropHeld() {
+    if (_held == null) return;
+    _letGoOfHeld();
+    _changed();
+  }
+
+  void _letGoOfHeld() {
+    final held = _held;
+    _held = null;
+    if (held != null) _deleteCopies(held.files);
+  }
+
+  /// The screen takes the text that asks for the box for texts: it is
+  /// given once.
+  String? takeSharedText() {
+    final text = _sharedText;
+    _sharedText = null;
+    return text;
+  }
+
+  /// The box for texts cannot open now (it is open with another text):
+  /// the text that asked for it is held instead.
+  void holdSharedText() {
+    final text = _sharedText;
+    if (text == null) return;
+    _sharedText = null;
+    _letGoOfHeld();
+    _held = Held(text: text);
+    _changed();
+  }
+
   /// The folder each file lies in that was picked with a folder, by the
   /// file's path: a send says it to the other device with the file.
   final _folders = <String, String>{};
@@ -2114,6 +2252,9 @@ class SendController extends ChangeNotifier {
     _draft = null;
     draft?.check?.cancel();
     if (draft != null) _deleteCopies(draft.files);
+    _letGoOfHeld();
+    _sharedText = null;
+    if (app.shell.onShared == _onShared) app.shell.onShared = null;
     for (final group in _holding) {
       _deleteFiles(group.copies);
     }

@@ -687,6 +687,31 @@ void main() {
         expect(s.notReadText, contains('iCloud'));
       }
     });
+
+    test('what another app shared: ready to send, with the right plurals', () {
+      expect(en.sharedReady(1), '1 file ready to send');
+      expect(en.sharedReady(3), '3 files ready to send');
+      expect(ru.sharedReady(1), '1 файл готов к отправке');
+      expect(ru.sharedReady(3), '3 файла готовы к отправке');
+      expect(ru.sharedReady(5), '5 файлов готовы к отправке');
+      expect(ru.sharedReady(21), '21 файл готов к отправке');
+      expect(sr.sharedReady(1), '1 fajl spreman za slanje');
+      expect(sr.sharedReady(3), '3 fajla spremna za slanje');
+      expect(sr.sharedReady(5), '5 fajlova spremno za slanje');
+      expect(sr.sharedReady(21), '21 fajl spreman za slanje');
+      expect(en.sharedOneReady, 'Ready to send');
+      expect(en.sharedTextReady, 'Text ready to send');
+      expect(en.sharedReview, 'Review');
+      expect(en.sharedChoose, contains(en.sharedReview));
+      expect(ru.sharedChoose, contains(ru.sharedReview));
+      expect(sr.sharedChoose, contains(sr.sharedReview));
+      for (final s in [en, ru, sr]) {
+        expect(s.sharedBusy, isNotEmpty);
+        // An Android phone has no iCloud.
+        expect(s.sharedNotReadText, isNot(contains('iCloud')));
+        expect(s.sharedNotReadText, contains(s.sendFiles));
+      }
+    });
   });
 
   group('a transfer under way', () {
@@ -1395,6 +1420,13 @@ Map<String, String> phrases(Strings s) => {
   'filesFolder': s.filesFolder,
   'notRead': s.notRead(3),
   'notReadText': s.notReadText,
+  'sharedReady': s.sharedReady(3),
+  'sharedOneReady': s.sharedOneReady,
+  'sharedTextReady': s.sharedTextReady,
+  'sharedChoose': s.sharedChoose,
+  'sharedBusy': s.sharedBusy,
+  'sharedReview': s.sharedReview,
+  'sharedNotReadText': s.sharedNotReadText,
   'thisComputer': s.thisComputer,
   'nameHint': s.nameHint,
   'sixDigitCode': s.sixDigitCode,

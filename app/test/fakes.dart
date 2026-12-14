@@ -96,6 +96,26 @@ class FakeShell implements Shell {
   @override
   void Function()? onOpenSettings;
 
+  @override
+  void Function()? onShared;
+
+  /// What another app handed over and the app has not taken yet.
+  Shared? nextShared;
+
+  /// Another app hands [shared] over while the app runs.
+  void share(Shared shared) {
+    nextShared = shared;
+    onShared?.call();
+  }
+
+  @override
+  Future<Shared?> takeShared(Strings s) async {
+    calls.add('takeShared');
+    final shared = nextShared;
+    nextShared = null;
+    return shared;
+  }
+
   /// The user chooses Settings… in the app menu, or presses ⌘, where the
   /// menu takes it first.
   void openSettings() => onOpenSettings?.call();

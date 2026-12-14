@@ -23,6 +23,7 @@ import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/shared_panel.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
@@ -2207,5 +2208,245 @@ void main() {
       expect(find.text('Port 8765 is in use.'), findsOneWidget);
       expect(find.text(line), findsOneWidget);
     });
+  });
+
+  group('what another app shared', () {
+    late Directory dir;
+    final en = stringsOf(Lang.en);
+    const longName =
+        'Quarterly-report-final-version-with-a-very-long-name.docx';
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('home_shared'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    PickedFile named(String name, {int bytes = 1200000, bool copy = false}) {
+      final file = File('${dir.path}/$name');
+      final raf = file.openSync(mode: FileMode.write);
+      raf.truncateSync(bytes);
+      raf.closeSync();
+      return PickedFile(file, temporary: copy);
+    }
+
+    List<PickedFile> three() => [
+      named('a.jpg'),
+      named('b.pdf'),
+      named('c.mp4'),
+    ];
+
+    void noneTicked() => app.current = app.current.copyWith(targets: const []);
+
+    TxButton button(WidgetTester tester, String label) =>
+        tester.widget<TxButton>(find.widgetWithText(TxButton, label));
+
+    testWidgets('with no device ticked the files stand in a panel in place '
+        'of the cards: how many, how big, what to do; Review is off', (
+      tester,
+    ) async {
+      noneTicked();
+      await send.share(Shared.files(three()));
+      await pump(tester);
+      expect(find.byType(SharedPanel), findsOneWidget);
+      expect(find.byType(SendActions), findsNothing);
+      expect(find.text('3 files ready to send'), findsOneWidget);
+      expect(find.text('3.6 MB'), findsOneWidget);
+      expect(find.text(en.sharedChoose), findsOneWidget);
+      expect(button(tester, 'Review').onPressed, isNull);
+      expect(button(tester, 'Cancel').onPressed, isNotNull);
+      expect(send.calls.where((call) => call.startsWith('prepare')), isEmpty);
+    });
+
+    testWidgets('one file stands by its name', (tester) async {
+      noneTicked();
+      await send.share(Shared.files([named('holiday-in-the-mountains.mp4')]));
+      await pump(tester);
+      expect(find.text('holiday-in-the-mountains.mp4'), findsOneWidget);
+      expect(find.text('Ready to send · 1.2 MB'), findsOneWidget);
+    });
+
+    testWidgets('once a device is ticked Review lists the files, and the '
+        'cards are back', (tester) async {
+      noneTicked();
+      await send.share(Shared.files(three()));
+      await pump(tester);
+      app.current = app.current.copyWith(targets: const [mac]);
+      send.set();
+      await tester.pump();
+      expect(find.text(en.sharedChoose), findsNothing);
+      await tester.tap(find.widgetWithText(TxButton, 'Review'));
+      await tester.pumpAndSettle();
+      expect(send.calls, contains('prepare 3'));
+      expect(send.held, isNull);
+      expect(find.byType(SharedPanel), findsNothing);
+      expect(find.byType(SendActions), findsOneWidget);
+    });
+
+    testWidgets('Cancel lets go of the files: the copies are deleted and '
+        'the cards are back', (tester) async {
+      noneTicked();
+      final copy = named('a.jpg', copy: true);
+      await send.share(Shared.files([copy, named('b.pdf')]));
+      await pump(tester);
+      await tester.tap(find.widgetWithText(TxButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(send.held, isNull);
+      expect(copy.file.existsSync(), isFalse);
+      expect(find.byType(SharedPanel), findsNothing);
+      expect(find.byType(SendActions), findsOneWidget);
+    });
+
+    testWidgets('while another send is under way the panel says so, and '
+        'Review is off', (tester) async {
+      send.busySending = true;
+      await send.share(Shared.files(three()));
+      await pump(tester);
+      expect(find.text(en.sharedBusy), findsOneWidget);
+      expect(button(tester, 'Review').onPressed, isNull);
+    });
+
+    testWidgets('the panel stays through a turn of the phone, a change of '
+        'the look and a stay in the background', (tester) async {
+      noneTicked();
+      await send.share(Shared.files(three()));
+      await pump(tester);
+      await pump(tester, size: const Size(844, 390));
+      expect(tester.takeException(), isNull);
+      expect(find.text('3 files ready to send'), findsOneWidget);
+      await fit.reachable(
+        tester,
+        find.widgetWithText(TxButton, 'Cancel'),
+        const Size(844, 390),
+        'Cancel, sideways',
+      );
+      await pump(tester, brightness: Brightness.dark);
+      expect(find.text('3 files ready to send'), findsOneWidget);
+      await leaveAndReturn(tester);
+      expect(find.text('3 files ready to send'), findsOneWidget);
+      expect(send.held!.files, hasLength(3));
+    });
+
+    testWidgets('a text, with a device ticked, opens the box for texts '
+        'with the text in it; nothing is sent before Send', (tester) async {
+      send.unsent = 'an older draft';
+      await pump(tester);
+      await send.share(const Shared.text('https://example.com/page'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'https://example.com/page',
+      );
+      expect(send.sentText, isNull);
+      await tester.tap(find.widgetWithText(TxButton, 'Send'));
+      await tester.pumpAndSettle();
+      expect(send.sentText, 'https://example.com/page');
+      // The older draft was not in this box: it stays where it is.
+      expect(send.sentDraft, 'https://example.com/page');
+    });
+
+    testWidgets('a text that started the app opens the box too', (
+      tester,
+    ) async {
+      await send.share(const Shared.text('hello'));
+      await pump(tester);
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(find.text('hello'), findsOneWidget);
+    });
+
+    testWidgets('a text with no device ticked stands in the panel; once one '
+        'is ticked Review opens the box with it', (tester) async {
+      noneTicked();
+      await send.share(const Shared.text('Buy milk\nand bread'));
+      await pump(tester);
+      expect(find.byType(ComposePage), findsNothing);
+      expect(find.text('Text ready to send'), findsOneWidget);
+      expect(find.text('Buy milk'), findsOneWidget);
+      app.current = app.current.copyWith(targets: const [mac]);
+      send.set();
+      await tester.pump();
+      expect(find.byType(ComposePage), findsNothing);
+      await tester.tap(find.widgetWithText(TxButton, 'Review'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'Buy milk\nand bread',
+      );
+      expect(send.held, isNull);
+    });
+
+    testWidgets('a text shared while the box is open with another one '
+        'does not touch it: it is held', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Text'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'my own words');
+      await send.share(const Shared.text('shared words'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(find.text('my own words'), findsOneWidget);
+      expect(send.held!.text, 'shared words');
+    });
+
+    for (final lang in Lang.values) {
+      for (final size in const [Size(396, 840), Size(320, 568)]) {
+        for (final scale in [1.0, 2.0]) {
+          for (final brightness in Brightness.values) {
+            testWidgets('the panel in ${lang.code} on ${size.width.round()} × '
+                '${size.height.round()} at text ×$scale, ${brightness.name}: '
+                'no word is cut and both buttons take the tap', (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue,
+              );
+              app.current = app.current.copyWith(language: lang.code);
+              final s = app.strings;
+              send.rows = [
+                row('mac1', 'MacBook Pro', chosen: true),
+                row('ipad', 'iPad'),
+              ];
+              Future<void> check(String what, String title) async {
+                await pump(
+                  tester,
+                  size: size,
+                  brightness: brightness,
+                  wordFont: true,
+                );
+                final why = '${lang.code} $size ×$scale $what';
+                expect(tester.takeException(), isNull, reason: why);
+                fit.wordsWhole(tester, why);
+                expect(find.text(title), findsOneWidget, reason: why);
+                if (title != longName) {
+                  fit.whole(tester, find.text(title), '$why title');
+                } else {
+                  fit.notCutToNothing(tester, find.text(title), '$why title');
+                }
+                for (final label in [s.sharedReview, s.cancel]) {
+                  final at = find.widgetWithText(TxButton, label);
+                  fit.whole(tester, find.text(label), '$why $label');
+                  await fit.reachable(tester, at, size, '$why $label');
+                }
+                await tester.pumpWidget(const SizedBox());
+              }
+
+              // No device ticked: the hint is there too.
+              noneTicked();
+              await send.share(Shared.files(three()));
+              await check('files', s.sharedReady(3));
+              await send.share(Shared.files([named(longName)]));
+              await check('one file', longName);
+              await send.share(
+                const Shared.text('https://example.com/a/long/address'),
+              );
+              await check('text', s.sharedTextReady);
+              // A device ticked and another send under way.
+              app.current = app.current.copyWith(targets: const [mac]);
+              send.busySending = true;
+              await send.share(Shared.files(three()));
+              await check('busy', s.sharedReady(3));
+            });
+          }
+        }
+      }
+    }
   });
 }

@@ -38,6 +38,19 @@ object Engine {
         return engine
     }
 
+    /**
+     * What another app shared and the app has not taken yet: it takes it
+     * when it hears of it, or, when the share started the app, once it
+     * runs (`takeShare`). A later share takes an earlier one's place.
+     */
+    private var share: MainActivity.Share? = null
+
+    /** Another app shared something: the app is told, and takes it. */
+    fun shared(share: MainActivity.Share) {
+        this.share = share
+        channel?.invokeMethod("shared", null)
+    }
+
     /** A button of the question's notification was tapped. */
     fun answer(save: Boolean) {
         channel?.invokeMethod("answer", save)
@@ -68,6 +81,21 @@ object Engine {
                 call.argument<String>("name"),
                 result,
             ) ?: result.error("copy", "no screen", null)
+            "takeShare" -> {
+                // Handed over once.
+                val taken = share
+                share = null
+                val screen = activity
+                if (taken == null || screen == null) {
+                    result.success(null)
+                } else {
+                    screen.describeShare(taken, result)
+                }
+            }
+            "cancelCopy" -> {
+                activity?.cancelCopy()
+                result.success(null)
+            }
             "scanFiles" -> {
                 val paths = call.argument<List<String>>("paths") ?: emptyList()
                 if (paths.isNotEmpty()) {

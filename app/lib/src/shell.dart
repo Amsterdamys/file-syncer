@@ -35,6 +35,17 @@ class PickedFile {
   final String? folder;
 }
 
+/// What another app handed to this one to be sent, through the system's
+/// way of sharing: files, each as a file the user could have picked
+/// ([PickedFile]), or a [text] (a link is one), never both.
+class Shared {
+  const Shared.files(this.files) : text = null;
+  const Shared.text(String this.text) : files = const [];
+
+  final List<PickedFile> files;
+  final String? text;
+}
+
 /// The files of [folder] and of every folder inside it, each with the
 /// folder it lies in ([PickedFile.folder]), sorted by where they lie.
 ///
@@ -226,6 +237,18 @@ abstract class Shell {
   /// Nothing on a computer.
   Future<void> keepAwake(bool on);
 
+  /// Called when another app hands something over to be sent while this
+  /// one runs; [takeShared] then gives it. Never called where the system
+  /// has no such way, or where it is not built (so far only Android has
+  /// it).
+  abstract void Function()? onShared;
+
+  /// What another app handed over to be sent and was not taken yet: also
+  /// what the app was started with. Each is given once; `null` when
+  /// there is nothing. What has no path of its own is copied first, so
+  /// this may take a while.
+  Future<Shared?> takeShared(Strings s);
+
   /// Called when the menu bar's "Show folder" is chosen.
   set onShowFolder(void Function()? handler);
 
@@ -264,6 +287,13 @@ class ChannelShell implements Shell {
 
   @override
   void Function()? onShowFolder;
+
+  /// Nothing is shared into the app here.
+  @override
+  void Function()? onShared;
+
+  @override
+  Future<Shared?> takeShared(Strings s) async => null;
 
   @override
   void Function()? onOpenSettings;

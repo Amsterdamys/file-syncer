@@ -28,6 +28,104 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Engine.activity = this
         super.onCreate(savedInstanceState)
+        // A screen that Android makes again (the app was ended behind the
+        // user's back) comes with the intent it was first made with: what
+        // was shared then is not shared again.
+        if (savedInstanceState == null) shared(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        shared(intent)
+    }
+
+    /**
+     * Another app shared something and [ShareActivity] passed it on in
+     * the extras of [intent]: it is kept for the app to take
+     * ([Engine.shared]). Nothing for any other intent, and nothing for
+     * one that comes from the recent apps, which is an old one.
+     */
+    private fun shared(intent: Intent?) {
+        if (intent == null) return
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val has = try {
+            intent.hasExtra(SHARE_URIS) || intent.hasExtra(SHARE_TEXT)
+        } catch (e: Exception) {
+            false
+        }
+        if (!has) return
+        val uris = try {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra<Uri>(SHARE_URIS) ?: arrayListOf()
+        } catch (e: Exception) {
+            arrayListOf<Uri>()
+        }
+        val text = try {
+            intent.getStringExtra(SHARE_TEXT)
+        } catch (e: Exception) {
+            null
+        }
+        // Taken: this screen's intent does not carry it any more.
+        intent.removeExtra(SHARE_URIS)
+        intent.removeExtra(SHARE_TEXT)
+        if (uris.isEmpty() && text.isNullOrBlank()) return
+        Engine.shared(Share(uris, text))
+    }
+
+    /**
+     * Describes what was shared, for the app: each thing as [pickFiles]
+     * describes a document, how many more are not taken at all, and the
+     * text. Off the main thread: every thing is asked of its provider.
+     */
+    fun describeShare(share: Share, result: MethodChannel.Result) {
+        Thread {
+            val items = mutableListOf<Map<String, Any?>>()
+            var refused = 0
+            for (uri in share.uris) {
+                val item = try {
+                    describeShared(uri)
+                } catch (e: Exception) {
+                    null
+                }
+                if (item == null) refused++ else items.add(item)
+            }
+            runOnUiThread {
+                result.success(
+                    mapOf("items" to items, "unreadable" to refused, "text" to share.text),
+                )
+            }
+        }.start()
+    }
+
+    /**
+     * One shared thing, or nothing for what the app does not take: a
+     * file named by its path that lies outside the phone's shared
+     * storage, anything that is this app's own (another app could
+     * otherwise have the user send the app's own files away), and any
+     * other kind of address.
+     */
+    private fun describeShared(uri: Uri): Map<String, Any?>? {
+        when (uri.scheme) {
+            "content" -> {
+                val authority = uri.authority ?: return null
+                val provider = packageManager.resolveContentProvider(authority, 0)
+                if (provider != null && provider.packageName == packageName) return null
+                return describe(uri)
+            }
+            "file" -> {
+                val file = File(uri.path ?: return null).canonicalFile
+                if (!file.path.startsWith("/storage/") || !file.isFile) return null
+                return mapOf(
+                    "uri" to Uri.fromFile(file).toString(),
+                    "authority" to "",
+                    "docId" to "",
+                    "data" to file.path,
+                    "name" to file.name,
+                    "modified" to file.lastModified().takeIf { it > 0 },
+                )
+            }
+            else -> return null
+        }
     }
 
     override fun onDestroy() {
@@ -268,35 +366,101 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Copies a document that has no path of its own into the app's cache. */
+    /** The copy that is being made is given up ([cancelCopy]). */
+    @Volatile
+    private var copyCancelled = false
+
+    /** Gives up the copy that is being made, if one is: it ends as failed. */
+    fun cancelCopy() {
+        copyCancelled = true
+    }
+
+    /**
+     * Copies a document that has no path of its own into the app's cache,
+     * into a folder of its own, under its own name made harmless.
+     */
     fun copyToCache(uri: String?, name: String?, result: MethodChannel.Result) {
         if (uri == null) {
             result.error("copy", "no document", null)
             return
         }
+        copyCancelled = false
         Thread {
+            val dir = File(cacheDir, "picked/${System.nanoTime()}")
+            val out = File(dir, safeName(name))
             try {
-                val dir = File(cacheDir, "picked/${System.nanoTime()}")
                 dir.mkdirs()
-                val safe = (name ?: "file").replace('/', '_').ifBlank { "file" }
-                val out = File(dir, safe)
-                val input = contentResolver.openInputStream(Uri.parse(uri))
-                    ?: throw IllegalStateException("can't open the document")
-                input.use { from -> out.outputStream().use { to -> from.copyTo(to) } }
+                val from = Uri.parse(uri)
+                val input = (
+                    if (from.scheme == "file") {
+                        // Only out of the phone's shared storage.
+                        val file = File(from.path ?: "").canonicalFile
+                        if (!file.path.startsWith("/storage/")) {
+                            throw IllegalStateException("not in the shared storage")
+                        }
+                        file.inputStream()
+                    } else {
+                        contentResolver.openInputStream(from)
+                    }
+                    ) ?: throw IllegalStateException("can't open the document")
+                input.use { source ->
+                    out.outputStream().use { to ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            if (copyCancelled) throw IllegalStateException("cancelled")
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            to.write(buffer, 0, read)
+                        }
+                    }
+                }
                 runOnUiThread { result.success(out.absolutePath) }
             } catch (e: Exception) {
-                runOnUiThread { result.error("copy", e.message, null) }
+                // No half of a copy is left behind.
+                out.delete()
+                dir.delete()
+                runOnUiThread { result.error("copy", "can't copy the document", null) }
             }
         }.start()
     }
 
-    private companion object {
-        const val PICK_FILES = 4711
-        const val PICK_FOLDER = 4712
+    /**
+     * [name] as the name of a file in a folder of the app: no way out of
+     * the folder, no sign a file system refuses, not hidden, not too long.
+     */
+    private fun safeName(name: String?): String {
+        val clean = (name ?: "")
+            .map { if (it == '/' || it == '\\' || it.code < 32 || it.code == 127) '_' else it }
+            .joinToString("")
+            .trim()
+            .trimStart('.')
+        if (clean.isBlank()) return "file"
+        // A file's name may be 255 bytes long; letters take up to four.
+        var short = clean
+        while (short.toByteArray().size > 200) short = short.dropLast(1)
+        // The end of the name says what kind of file it is: it is kept.
+        if (short.length < clean.length) {
+            val dot = clean.lastIndexOf('.')
+            val kind = if (dot > 0 && clean.length - dot <= 10) clean.substring(dot) else ""
+            if (kind.isNotEmpty()) short = short.dropLast(kind.length) + kind
+        }
+        return short
+    }
+
+    /** What another app shared, as [ShareActivity] passed it on. */
+    class Share(val uris: List<Uri>, val text: String?)
+
+    companion object {
+        /** What the intent carries that [ShareActivity] passes a share on with. */
+        const val SHARE_URIS = "dev.screensync.screensync.share.uris"
+        const val SHARE_TEXT = "dev.screensync.screensync.share.text"
+
+        private const val PICK_FILES = 4711
+        private const val PICK_FOLDER = 4712
 
         /** The photo picker that Google Play services bring to older phones. */
-        const val GMS_PICK_IMAGES = "com.google.android.gms.provider.action.PICK_IMAGES"
-        const val GMS_PICK_IMAGES_MAX = "com.google.android.gms.provider.extra.PICK_IMAGES_MAX"
-        const val STORAGE = "com.android.externalstorage.documents"
+        private const val GMS_PICK_IMAGES = "com.google.android.gms.provider.action.PICK_IMAGES"
+        private const val GMS_PICK_IMAGES_MAX = "com.google.android.gms.provider.extra.PICK_IMAGES_MAX"
+        private const val STORAGE = "com.android.externalstorage.documents"
     }
 }
