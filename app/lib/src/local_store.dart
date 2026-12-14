@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// A device of the user's that this one has reached at some time.
@@ -9,7 +10,19 @@ class KnownDevice {
     required this.name,
     required this.added,
     this.lastSeen,
+    this.type = DeviceType.unknown,
+    this.folders,
   });
+
+  /// What kind of device it said it is when it last said so: its
+  /// picture while it is not there. [DeviceType.unknown] for one that
+  /// never said.
+  final DeviceType type;
+
+  /// It said that it keeps the folders of what it is sent (`true`);
+  /// `null` when it never said so, which is "not known": a version from
+  /// before may keep them or not.
+  final bool? folders;
 
   final String id;
 
@@ -28,7 +41,9 @@ class KnownDevice {
 /// file. It holds what the app has learned and could learn again, never
 /// what it was told in confidence: no key, no code, no digits, no token,
 /// nothing of a file's contents. Today that is the devices of the user's
-/// circle that were reached ([devices]).
+/// circle that were reached ([devices]), each with what it said of
+/// itself to anyone on the network: its name, its type, that it keeps
+/// folders.
 ///
 /// The schema has a number (`PRAGMA user_version`); [_steps] brings a file
 /// of an earlier one up to [newest], a step at a time. A later table is
@@ -42,7 +57,7 @@ class LocalStore {
   final Database _db;
 
   /// The number of the schema this version of the app works with.
-  static const int newest = 1;
+  static const int newest = 2;
 
   /// Step `n` takes a database from schema `n` to `n + 1`. A step is
   /// never changed once it was published: a later change is a new step.
@@ -59,6 +74,12 @@ class LocalStore {
         PRIMARY KEY (circle, id)
       )
     '''),
+    // 1 → 2: what a device said of itself when it was last reached: its
+    // type (`phone`, `tablet`, `pc`; NULL when it never said) and that it
+    // keeps folders (1; NULL when it never said). The rows stay.
+    (db) => db
+      ..execute('ALTER TABLE known_devices ADD COLUMN type TEXT')
+      ..execute('ALTER TABLE known_devices ADD COLUMN folders INTEGER'),
   ];
 
   /// A database that lives in memory and goes with it: for tests, and for
@@ -167,7 +188,7 @@ class LocalStore {
   /// the order they were first written down in.
   List<KnownDevice> devices(String circle) => [
     for (final row in _db.select(
-      'SELECT id, name, last_seen, added FROM known_devices '
+      'SELECT id, name, last_seen, added, type, folders FROM known_devices '
       'WHERE circle = ? ORDER BY added, rowid',
       [circle],
     ))
@@ -182,24 +203,34 @@ class LocalStore {
           row['added'] as int,
           isUtc: true,
         ),
+        type: DeviceType.read(row['type']),
+        folders: row['folders'] == 1 ? true : null,
       ),
   ];
 
   /// The device [id] of [circle] answered at the moment [at], under
   /// [name]: written down, or its name and time brought up to date.
+  /// [type] and [folders] are what it said of itself this time; a
+  /// contact in which it said nothing of one ([DeviceType.unknown],
+  /// `null` or `false`) keeps what was written down before.
   void saw(
     String circle, {
     required String id,
     required String name,
     required DateTime at,
+    DeviceType type = DeviceType.unknown,
+    bool? folders,
   }) {
     final ms = at.toUtc().millisecondsSinceEpoch;
     _db.execute(
-      'INSERT INTO known_devices (circle, id, name, last_seen, added) '
-      'VALUES (?, ?, ?, ?, ?) '
+      'INSERT INTO known_devices '
+      '(circle, id, name, last_seen, added, type, folders) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (circle, id) DO UPDATE SET '
-      'name = excluded.name, last_seen = excluded.last_seen',
-      [circle, id, name, ms, ms],
+      'name = excluded.name, last_seen = excluded.last_seen, '
+      'type = COALESCE(excluded.type, type), '
+      'folders = COALESCE(excluded.folders, folders)',
+      [circle, id, name, ms, ms, type.wire, folders == true ? 1 : null],
     );
   }
 

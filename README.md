@@ -21,11 +21,16 @@ was tried only in Apple's simulator so far;
 - **Text**: type a text (a link, a note), or press **Paste** to put in
   what you copied (the clipboard is read only when you press it); the
   other device shows it with **Copy** and **Save as file**.
-- **Media** (on a phone or tablet): pick photos and videos from the
-  system's photo picker; they are sent like files.
+- **Media**: pick photos and videos, from the system's photo picker on
+  a phone or tablet, from the usual file dialog showing only pictures
+  and videos on a computer; they are sent like files.
 - **Folders**: pick a whole folder the same way as files. Its files go
-  one by one and arrive in the same folders. Not from an iPhone or iPad
-  yet.
+  one by one and arrive in the same folders. On an iPhone or iPad the
+  folder is copied first, which a large one takes a moment for.
+- **Each device has its picture** on the others: a phone, a tablet or a
+  computer. A computer starts as "PC", everything else as "Phone";
+  change it on the device itself in **Settings → Setup → Device
+  type**. A device that runs an older version has a neutral picture.
 - **To one device or to several**: tick the devices under **Send to**,
   and each of them gets what you send, one after another.
 - **Every device sends and receives.** The Mac receives from its menu bar
@@ -679,8 +684,11 @@ receives.
   iPhone**) **› File Syncer**. The folder cannot be changed. **Open in
   Files** in the settings opens the Files app where that folder is; the Files
   app shows the folder once the first file has arrived.
-- **Media** opens the photo library, **Files** the Files app; there is
-  no card for a folder. Pick as many as you like. File Syncer
+- **Media** opens the photo library, **Files** the Files app, and
+  **Folders** the Files app to choose one folder, which is copied for
+  the send with everything in it (if a part of it is only in iCloud,
+  File Syncer says that it could not read the folder and sends
+  nothing). Pick as many photos or files as you like. File Syncer
   needs no permission for either: iOS hands over only what you picked.
   A photo or video goes as your library has it now, in its own format
   (also HEIC), with your edits. If iOS cannot hand over something you

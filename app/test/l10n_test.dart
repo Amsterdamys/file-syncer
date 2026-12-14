@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 void main() {
   group('which language', () {
@@ -284,6 +286,122 @@ void main() {
         );
       }
     }
+  });
+
+  group('the device type and the tiles of the devices', () {
+    final now = DateTime(2026, 12, 14, 12);
+
+    test('the three types and the one that is not known have a word each, '
+        'by type', () {
+      expect(
+        [for (final type in DeviceType.values) en.typeName(type)],
+        ['Phone', 'Tablet', 'PC', 'Device'],
+      );
+      expect(
+        [for (final type in DeviceType.values) ru.typeName(type)],
+        ['Телефон', 'Планшет', 'ПК', 'Устройство'],
+      );
+      expect(
+        [for (final type in DeviceType.values) sr.typeName(type)],
+        ['Telefon', 'Tablet', 'Računar', 'Uređaj'],
+      );
+    });
+
+    test('the page of the device type', () {
+      expect(en.deviceType, 'Device type');
+      expect(ru.deviceType, 'Тип устройства');
+      expect(sr.deviceType, 'Vrsta uređaja');
+      expect(
+        en.deviceTypeText('Pixel 8'),
+        'Choose how Pixel 8 appears on your other devices over Wi-Fi.',
+      );
+      expect(
+        ru.deviceTypeText('Pixel 8'),
+        'Выберите, как Pixel 8 выглядит на других ваших устройствах в '
+        'сети Wi-Fi.',
+      );
+      expect(
+        sr.deviceTypeText('Pixel 8'),
+        'Izaberite kako se Pixel 8 prikazuje na vašim drugim uređajima '
+        'preko Wi-Fi mreže.',
+      );
+      expect(en.onOtherDevices, 'On your other devices');
+      expect(ru.onOtherDevices, 'На других ваших устройствах');
+      expect(sr.onOtherDevices, 'Na vašim drugim uređajima');
+    });
+
+    test('how many are there and how many are not, each on its own', () {
+      expect(
+        (en.onlineCount(4), en.offlineCount(2)),
+        ('4 online', '2 offline'),
+      );
+      expect(
+        (ru.onlineCount(4), ru.offlineCount(2)),
+        ('4 в сети', '2 не в сети'),
+      );
+      expect(
+        (sr.onlineCount(4), sr.offlineCount(2)),
+        ('4 na mreži', '2 van mreže'),
+      );
+      // Together they are the line that was there before.
+      for (final s in [en, ru, sr]) {
+        expect(
+          '${s.onlineCount(4)} · ${s.offlineCount(2)}',
+          s.devicesCount(4, 2),
+        );
+        expect(s.onlineCount(1), s.devicesCount(1, 0));
+      }
+    });
+
+    test('when a device was last there, as its tile says it: the time '
+        'alone, with one or several of each', () {
+      SeenAgo ago(SeenUnit unit, int count) => SeenAgo(unit, count: count);
+      String tile(Strings s, SeenUnit unit, int count) =>
+          s.seenTile(ago(unit, count), now: now);
+      expect(
+        en.seenTile(const SeenAgo(SeenUnit.justNow), now: now),
+        'just now',
+      );
+      expect(tile(en, SeenUnit.minutes, 1), '1 min ago');
+      expect(tile(en, SeenUnit.minutes, 12), '12 min ago');
+      expect(tile(en, SeenUnit.hours, 1), '1 hour ago');
+      expect(tile(en, SeenUnit.hours, 2), '2 hours ago');
+      expect(tile(en, SeenUnit.days, 1), '1 day ago');
+      expect(tile(en, SeenUnit.days, 3), '3 days ago');
+      expect(
+        en.seenTile(
+          SeenAgo(SeenUnit.date, date: DateTime(2026, 12, 1)),
+          now: now,
+        ),
+        'Dec 1',
+      );
+      expect(tile(ru, SeenUnit.minutes, 12), '12 мин назад');
+      expect(tile(ru, SeenUnit.hours, 1), '1 час назад');
+      expect(tile(ru, SeenUnit.hours, 2), '2 часа назад');
+      expect(tile(ru, SeenUnit.hours, 5), '5 часов назад');
+      expect(tile(ru, SeenUnit.hours, 21), '21 час назад');
+      expect(tile(ru, SeenUnit.days, 1), '1 день назад');
+      expect(tile(ru, SeenUnit.days, 2), '2 дня назад');
+      expect(tile(ru, SeenUnit.days, 5), '5 дней назад');
+      expect(tile(sr, SeenUnit.minutes, 12), 'pre 12 min');
+      expect(tile(sr, SeenUnit.hours, 1), 'pre 1 sat');
+      expect(tile(sr, SeenUnit.hours, 2), 'pre 2 sata');
+      expect(tile(sr, SeenUnit.hours, 5), 'pre 5 sati');
+      expect(tile(sr, SeenUnit.days, 1), 'pre 1 dan');
+      expect(tile(sr, SeenUnit.days, 3), 'pre 3 dana');
+    });
+
+    test('choosing photos and videos on a computer', () {
+      expect(en.chooseMediaMessage, 'Choose the photos and videos to send');
+      expect(ru.chooseMediaMessage, 'Выберите фото и видео для отправки');
+      expect(
+        sr.chooseMediaMessage,
+        'Izaberite fotografije i video-snimke za slanje',
+      );
+      expect(en.mediaFiles, 'Photos and videos');
+      expect(ru.mediaFiles, 'Фото и видео');
+      expect(sr.mediaFiles, 'Fotografije i video-snimci');
+    });
   });
 
   test('the tutorial\'s words, as the owner reads them', () {
@@ -949,6 +1067,21 @@ void main() {
 
 /// Every phrase of [s], with sample values put in.
 Map<String, String> phrases(Strings s) => {
+  'deviceType': s.deviceType,
+  'typePhone': s.typePhone,
+  'typeTablet': s.typeTablet,
+  'typePc': s.typePc,
+  'typeUnknown': s.typeUnknown,
+  'deviceTypeText': s.deviceTypeText('Pixel 8'),
+  'onOtherDevices': s.onOtherDevices,
+  'onlineCount': s.onlineCount(4),
+  'offlineCount': s.offlineCount(2),
+  'seenTile': s.seenTile(
+    const SeenAgo(SeenUnit.hours, count: 2),
+    now: DateTime(2026, 12, 14),
+  ),
+  'chooseMediaMessage': s.chooseMediaMessage,
+  'mediaFiles': s.mediaFiles,
   'watchTutorial': s.watchTutorial,
   'checkConnection': s.checkConnection,
   'checkAgain': s.checkAgain,
@@ -1323,6 +1456,8 @@ Map<String, String> phrases(Strings s) => {
 
 /// Phrases that may read the same in two languages.
 const sameInAll = <String>{
+  // A tablet is a tablet in Serbian.
+  'typeTablet',
   // A banana is a banana in Serbian.
   'fruitBanana',
 };

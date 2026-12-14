@@ -168,6 +168,62 @@ void main() {
     expect(s.startAtLogin, isTrue);
   });
 
+  group('the type of this device', () {
+    test('a computer starts as a PC, and a phone as a phone: so does an '
+        'iPad, which is a phone until its user says otherwise', () {
+      expect(defaultDeviceType(computer: true), DeviceType.pc);
+      expect(defaultDeviceType(computer: false), DeviceType.phone);
+    });
+
+    test('a store that is told nothing is a phone\'s; a new device has the '
+        'type of its store', () async {
+      expect((await store.load()).deviceType, DeviceType.phone);
+      final computer = SettingsStore(
+        File('${tmp.path}/computer/settings.json'),
+        defaultFolder: '/x',
+        defaultName: () async => 'MacBook Pro',
+        defaultType: defaultDeviceType(computer: true),
+      );
+      expect((await computer.load()).deviceType, DeviceType.pc);
+    });
+
+    test('a settings file from before types has the default too', () async {
+      store.file.parent.createSync(recursive: true);
+      store.file.writeAsStringSync('{"id": "a1", "name": "Pixel 8"}');
+      expect((await store.load()).deviceType, DeviceType.phone);
+    });
+
+    test('what the user chose is saved and read back, through a rename '
+        'too', () async {
+      final first = await store.load();
+      await store.save(first.copyWith(deviceType: DeviceType.tablet));
+      final again = await store.load();
+      expect(again.deviceType, DeviceType.tablet);
+      expect(again.copyWith(name: 'Tablet').deviceType, DeviceType.tablet);
+      expect(jsonDecode(store.file.readAsStringSync())['deviceType'], 'tablet');
+    });
+
+    test('a word in the file that is no type, "unknown" too, counts as '
+        'none: the default', () async {
+      for (final word in ['"watch"', '"unknown"', '7', 'null', '"Tablet"']) {
+        store.file.parent.createSync(recursive: true);
+        store.file.writeAsStringSync(
+          '{"id": "a1", "name": "Pixel 8", "deviceType": $word}',
+        );
+        expect((await store.load()).deviceType, DeviceType.phone, reason: word);
+      }
+    });
+
+    test('a device never has the type "unknown": a copy asked for it keeps '
+        'what it had', () {
+      const s = Settings(folder: '/a', deviceType: DeviceType.pc);
+      expect(
+        s.copyWith(deviceType: DeviceType.unknown).deviceType,
+        DeviceType.pc,
+      );
+    });
+  });
+
   test('copyWith changes only what is given', () {
     const s = Settings(folder: '/a');
     final t = s.copyWith(askFirst: true);

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/local_store.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'store_helpers.dart';
 
@@ -89,7 +90,101 @@ void main() {
         'name',
         'last_seen',
         'added',
+        'type',
+        'folders',
       ]);
+    });
+
+    test('a device that was only seen has no type and nothing known of '
+        'folders', () {
+      final store = memoryStore();
+      store.saw('circle', id: 'aaaa1111', name: 'Pixel 8', at: seen);
+      final device = store.devices('circle').single;
+      expect(device.type, DeviceType.unknown);
+      expect(device.folders, isNull);
+    });
+
+    test('keeps the type a device said, and that it keeps folders', () {
+      final store = memoryStore();
+      store.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'iPad',
+        at: seen,
+        type: DeviceType.tablet,
+        folders: true,
+      );
+      final device = store.devices('circle').single;
+      expect(device.type, DeviceType.tablet);
+      expect(device.folders, isTrue);
+    });
+
+    test('a later contact that says nothing of them keeps both; one that '
+        'says another type changes it', () {
+      final store = memoryStore();
+      final later = seen.add(const Duration(minutes: 5));
+      store.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'iPad',
+        at: seen,
+        type: DeviceType.phone,
+        folders: true,
+      );
+      store.saw('circle', id: 'aaaa1111', name: 'iPad', at: later);
+      var device = store.devices('circle').single;
+      expect(device.lastSeen, later);
+      expect(device.type, DeviceType.phone);
+      expect(device.folders, isTrue);
+      store.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'iPad',
+        at: later,
+        type: DeviceType.tablet,
+      );
+      device = store.devices('circle').single;
+      expect(device.type, DeviceType.tablet);
+      expect(device.folders, isTrue);
+    });
+
+    test('two devices of one name keep each their own type', () {
+      final store = memoryStore();
+      store.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'Desk',
+        at: seen,
+        type: DeviceType.pc,
+      );
+      store.saw(
+        'circle',
+        id: 'bbbb2222',
+        name: 'Desk',
+        at: seen,
+        type: DeviceType.tablet,
+      );
+      expect(
+        {for (final d in store.devices('circle')) d.id: d.type},
+        {'aaaa1111': DeviceType.pc, 'bbbb2222': DeviceType.tablet},
+      );
+    });
+
+    test('a type in the file that this version does not know is not '
+        'known', () {
+      final dir = Directory.systemTemp.createTempSync('local-store-type');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/local.db');
+      LocalStore.open(file, log: (_) {})!
+        ..saw('circle', id: 'aaaa1111', name: 'Desk', at: seen)
+        ..close();
+      rawDatabase(file, version: LocalStore.newest)
+        ..execute("UPDATE known_devices SET type = 'watch', folders = 7")
+        ..dispose();
+      final store = LocalStore.open(file, log: (_) {})!;
+      addTearDown(store.close);
+      expect(store.devices('circle').single.type, DeviceType.unknown);
+      expect(store.devices('circle').single.folders, isNull);
     });
   });
 
@@ -128,6 +223,52 @@ void main() {
       store.saw('circle', id: 'aaaa1111', name: 'Pixel 8', at: seen);
       expect(store.devices('circle'), hasLength(1));
       expect(lines, isEmpty);
+    });
+
+    test('a file of the version before types (schema 1) opens, keeps its '
+        'devices and their times, and has room for the type and the '
+        'folders from then on', () {
+      final old = rawDatabase(file, version: 0);
+      old.execute('''
+        CREATE TABLE known_devices (
+          circle TEXT NOT NULL,
+          id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          last_seen INTEGER,
+          added INTEGER NOT NULL,
+          PRIMARY KEY (circle, id)
+        )
+      ''');
+      final ms = seen.millisecondsSinceEpoch;
+      old.execute(
+        'INSERT INTO known_devices VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)',
+        <Object?>['circle', 'aaaa1111', 'Pixel 8', ms, ms] +
+            ['circle', 'bbbb2222', 'MacBook Pro', null, ms + 1],
+      );
+      old.execute('PRAGMA user_version = 1');
+      old.dispose();
+
+      final store = open()!;
+      addTearDown(store.close);
+      expect(lines, isEmpty, reason: 'nothing was moved aside');
+      expect(store.schema, 2);
+      final devices = store.devices('circle');
+      expect([for (final d in devices) d.name], ['Pixel 8', 'MacBook Pro']);
+      expect(devices.first.lastSeen, seen);
+      expect(devices.last.lastSeen, isNull);
+      expect(devices.first.type, DeviceType.unknown);
+      expect(devices.first.folders, isNull);
+      store.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'Pixel 8',
+        at: seen,
+        type: DeviceType.phone,
+        folders: true,
+      );
+      expect(store.devices('circle').first.type, DeviceType.phone);
+      expect(store.devices('circle').first.folders, isTrue);
+      expect(store.devices('circle').first.added, seen);
     });
 
     test('a damaged file is moved aside, not deleted, and one line says '

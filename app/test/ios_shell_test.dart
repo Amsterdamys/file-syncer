@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -115,11 +116,101 @@ void main() {
   );
 
   group('choosing what to send', () {
-    testWidgets('an iPhone has the cards Files and Media and none for a '
-        'folder', (tester) async {
+    testWidgets('an iPhone has the cards Files, Media and Folders', (
+      tester,
+    ) async {
       expect(shell.sendsMedia, isTrue);
-      expect(shell.sendsFolders, isFalse);
-      expect(await shell.chooseFolderToSend(en), isNull);
+      expect(shell.sendsFolders, isTrue);
+    });
+
+    testWidgets('Folders: the system\'s folder picker, at once; what comes '
+        'back is the copy of the folder made for sending, its files each '
+        'with where it lies, as on the other systems', (tester) async {
+      final tmp = Directory.systemTemp.createTempSync('fs_ios_folder');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      File('${tmp.path}/Trip/a.jpg')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('a');
+      File('${tmp.path}/Trip/day 1/b.jpg')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('b');
+      File('${tmp.path}/Trip/.hidden').writeAsStringSync('h');
+      answer = (_) async => {'path': '${tmp.path}/Trip', 'failed': 0};
+      await pump(tester);
+      final files = await shell.chooseFolderToSend(en);
+      await tester.pumpAndSettle();
+      expect(calls.single.method, 'pickFolder');
+      expect(
+        [for (final f in files!) (f.file.path, f.folder)],
+        [
+          ('${tmp.path}/Trip/a.jpg', 'Trip'),
+          ('${tmp.path}/Trip/day 1/b.jpg', 'Trip/day 1'),
+        ],
+      );
+      // Copies: they are cleared away after the send.
+      expect(files.every((f) => f.temporary), isTrue);
+      expect(find.byType(StepScaffold), findsNothing);
+      expect(find.byType(Panel), findsNothing);
+    });
+
+    testWidgets('a folder with nothing to send in it → an empty list, '
+        'which Home then says', (tester) async {
+      final tmp = Directory.systemTemp.createTempSync('fs_ios_folder');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      Directory('${tmp.path}/Empty/inner').createSync(recursive: true);
+      answer = (_) async => {'path': '${tmp.path}/Empty', 'failed': 0};
+      await pump(tester);
+      expect(await shell.chooseFolderToSend(en), isEmpty);
+    });
+
+    testWidgets('the folder picker left without a choice, or one that '
+        'fails → nothing chosen', (tester) async {
+      await pump(tester);
+      for (final Future<Object?> Function(MethodCall) said in [
+        (_) async => {'path': null, 'failed': 0},
+        (_) async => null,
+        (_) async => 'nonsense',
+        (_) async => throw PlatformException(code: 'pick', message: 'busy'),
+      ]) {
+        answer = said;
+        expect(await shell.chooseFolderToSend(en), isNull);
+        expect(find.byType(Panel), findsNothing);
+      }
+    });
+
+    testWidgets('a folder iOS could not hand over is said, and nothing is '
+        'chosen', (tester) async {
+      answer = (_) async => {'path': null, 'failed': 1};
+      await pump(tester);
+      final chosen = shell.chooseFolderToSend(en);
+      await tester.pumpAndSettle();
+      expect(find.text(en.folderNotRead), findsOneWidget);
+      await tester.tap(find.text(en.close).last);
+      await tester.pumpAndSettle();
+      expect(await chosen, isNull);
+    });
+
+    testWidgets('while a large folder is copied the preparing page is up, '
+        'and Cancel stops it', (tester) async {
+      final copied = Completer<Object?>();
+      answer = (call) async =>
+          call.method == 'pickFolder' ? await copied.future : null;
+      await pump(tester);
+      final chosen = shell.chooseFolderToSend(en);
+      await tester.pumpAndSettle();
+      await sayPreparing();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(en.preparingTitle), findsOneWidget);
+      expect(busy, [true]);
+      await tester.tap(find.text(en.cancel));
+      await tester.pump();
+      expect(calls.map((c) => c.method), ['pickFolder', 'cancelPick']);
+      copied.complete({'path': null, 'failed': 0});
+      await tester.pumpAndSettle();
+      expect(await chosen, isNull);
+      expect(find.text(en.preparingTitle), findsNothing);
+      expect(busy, [true, false]);
     });
 
     testWidgets('Media: the system\'s photo picker, at once and with no '

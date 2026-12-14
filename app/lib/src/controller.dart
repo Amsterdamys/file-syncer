@@ -296,10 +296,25 @@ class AppController extends ChangeNotifier {
   /// with this moment and the name it has now. Never called for a device
   /// that was only looked for, for one with version 1, or for one that is
   /// not of the circle.
-  void sawDevice(Peer peer) {
+  ///
+  /// [type] and [folders] are what it said of itself in this contact:
+  /// what kind of device it is, and that it keeps folders. A search says
+  /// them; files that arrive say neither, and what is known stays.
+  void sawDevice(
+    Peer peer, {
+    DeviceType type = DeviceType.unknown,
+    bool? folders,
+  }) {
     final circle = tag;
     if (circle == null || _closed || peer.id == _settings.id) return;
-    _known.saw(circle, id: peer.id, name: peer.name, at: now());
+    _known.saw(
+      circle,
+      id: peer.id,
+      name: peer.name,
+      at: now(),
+      type: type,
+      folders: folders,
+    );
     _changed();
   }
 
@@ -906,6 +921,7 @@ class AppController extends ChangeNotifier {
         joining: _addingOpen,
         join: () => _host,
         me: () => _settings.me,
+        type: () => _settings.deviceType,
         decide: _decide,
         port: port,
         address: address,
@@ -976,6 +992,7 @@ class AppController extends ChangeNotifier {
     if (_closed || _suspended || receiver == null) return;
     await announcer.start(
       me: _settings.me,
+      type: _settings.deviceType,
       tag: circle?.tag,
       joining: circle != null && _addingOpen(),
       port: receiver.port,
@@ -1270,6 +1287,16 @@ class AppController extends ChangeNotifier {
     final name = cleanName(raw, fallback: _settings.name);
     if (name == _settings.name) return;
     await _save(_settings.copyWith(name: name));
+    await _startAnnouncing();
+  }
+
+  /// Says what kind of device this one is (Settings → Setup → Device
+  /// type): saved at once, and announced again at once, as a new name
+  /// is, so that the other devices show the new picture without a
+  /// restart. Nothing for the type it has, or for no type.
+  Future<void> setDeviceType(DeviceType type) async {
+    if (type == DeviceType.unknown || type == _settings.deviceType) return;
+    await _save(_settings.copyWith(deviceType: type));
     await _startAnnouncing();
   }
 

@@ -185,7 +185,14 @@ class DeviceChoice {
     this.outdated = false,
     this.searched = true,
     this.lastSeen,
+    this.type = DeviceType.unknown,
   });
+
+  /// What kind of device it said it is, in the last search or, for one
+  /// that is not there, when it last said so: its picture.
+  /// [DeviceType.unknown] for a device that never said (a version from
+  /// before). It goes by the device's id, never by its name.
+  final DeviceType type;
 
   final SavedDevice device;
 
@@ -760,8 +767,9 @@ class SendController extends ChangeNotifier {
 
   /// The ids of the devices that said, in a search of this run of the
   /// app, that they keep the folders of what they are sent
-  /// ([FoundDevice.folders]). In memory only: after a start a device is
-  /// not known to until a search has found it.
+  /// ([FoundDevice.folders]). What a device of the circle said is also
+  /// written down with it (`AppController.knownDevices`), so that it is
+  /// known after a start, before any search has found the device.
   final _keepsFolders = <String>{};
 
   /// The rows of the list on the home screen: what the last search
@@ -805,6 +813,10 @@ class SendController extends ChangeNotifier {
         outdated: foundOne?.outdated ?? false,
         searched: searched,
         lastSeen: before?.lastSeen,
+        // What it says now; else what it last said, by its id.
+        type: foundOne != null && foundOne.type != DeviceType.unknown
+            ? foundOne.type
+            : (before?.type ?? DeviceType.unknown),
       );
     }
     _order.removeWhere((id) => !rows.containsKey(id));
@@ -1090,7 +1102,9 @@ class SendController extends ChangeNotifier {
         mayLoseFolders: draft.files.any((picked) => picked.folder != null)
             ? [
                 for (final device in draft.targets)
-                  if (!_keepsFolders.contains(device.id)) device.name,
+                  if (!_keepsFolders.contains(device.id) &&
+                      app.knownDevices[device.id]?.folders != true)
+                    device.name,
               ]
             : const [],
       );
@@ -1829,7 +1843,11 @@ class SendController extends ChangeNotifier {
     // known from now on, with this moment. What was not found is not
     // touched.
     for (final device in reachable) {
-      app.sawDevice(device.peer);
+      app.sawDevice(
+        device.peer,
+        type: device.type,
+        folders: device.folders ? true : null,
+      );
     }
     final chosen = targets;
     if (chosen.isEmpty) return;

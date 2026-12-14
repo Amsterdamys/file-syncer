@@ -456,6 +456,14 @@ What this protects against, and what not, is in `docs/decisions.md` under
   (the tag), `join` (`1`) only while **Add another device** is open on
   it, and, since the version after 2.1.2, `folders` (`1`,
   `kFoldersKey`): the device saves a file in the folder it comes with.
+  Beside it, since the same version, `type` (`kTypeKey`): what the
+  device is, `phone`, `tablet` or `pc` (`DeviceType` in the protocol;
+  `Settings.deviceType`, chosen in **Settings → Setup → Device type**,
+  announced again at once by `AppController.setDeviceType`). The answer
+  to `GET /who` carries it as the string `"type"`. Only a device with
+  its key says either. Absent, or another word, is `DeviceType.unknown`:
+  the neutral picture. It decides nothing but the picture
+  (`device_art.dart`).
   The answer to `GET /who` says the same as `"folders": true`. A device
   from before reads the keys it knows and passes this one by. A device
   that says nothing of it is "not known": 2.1.2 keeps folders without
@@ -1309,7 +1317,7 @@ app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
 Beside the settings file lies `local.db`, one SQLite file
 (`LocalStore` in `local_store.dart`, through the packages `sqlite3` and
 `sqlite3_flutter_libs`, with no generated code). Its schema has a number
-(`PRAGMA user_version`, today 1); `LocalStore._steps` holds one function
+(`PRAGMA user_version`, today 2); `LocalStore._steps` holds one function
 for each step from one number to the next, and a later table is one more
 step. A file that cannot be used (no database, damaged by
 `PRAGMA quick_check`, or of a later number) is renamed to
@@ -1326,6 +1334,23 @@ It has one table:
 | `name` | The name it had when it was last reached. |
 | `last_seen` | When it last answered, UTC milliseconds; may be empty. |
 | `added` | When it was first written down, UTC milliseconds. |
+| `type` | Since schema 2: the type it last said (`phone`, `tablet`, `pc`); empty until it said one. A contact that says none keeps what is there. |
+| `folders` | Since schema 2: `1` when it last said that it keeps folders; empty when it never did. |
+
+Step 1 → 2 adds the two columns to the table (`ALTER TABLE … ADD
+COLUMN`); the rows stay. They give a device that is away its picture,
+and keep the note about folders from showing for a device that was up to
+date when it was last reached.
+
+Home's list of devices is `RecipientList` in `recipients.dart`: tiles
+(`RecipientTile`, measured by `TileStyle`) in a grid that shows two rows
+on a phone and three on a computer and scrolls inside itself a row at a
+time. Home puts it into a `FitColumn` (`fit_column.dart`), a column of
+one screen's height in which one child gives way: the cards of what to
+send are laid out first and stand at the foot, the list gets what is
+left, and inside the list a second `FitColumn` gives that to the grid,
+which shows as many whole rows as fit, one at the least. Only what is
+still missing makes the page higher than the screen.
 
 `KnownDevices` (`known_devices.dart`) is what the app talks to: the same
 devices in memory, written through to the database when there is one.

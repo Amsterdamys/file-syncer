@@ -43,6 +43,10 @@ class Palette extends ThemeExtension<Palette> {
     required this.warningTileInk,
     required this.warningTileLine,
     required this.selection,
+    required this.online,
+    required this.onlineDot,
+    required this.offline,
+    required this.offlineDot,
     required this.actionLabel,
     required this.outgoingPanel,
     required this.incomingPanel,
@@ -128,6 +132,15 @@ class Palette extends ThemeExtension<Palette> {
   /// of the settings.
   final Color selection;
 
+  /// Whether a device is there, on its tile: the word **Online** and the
+  /// count of those that are, the dot before it, and the same two for a
+  /// device that is not there. Deeper than [good] and [danger], which
+  /// are for what went well and what went wrong.
+  final Color online;
+  final Color onlineDot;
+  final Color offline;
+  final Color offlineDot;
+
   /// The words on a card that sends ([action]).
   final Color actionLabel;
 
@@ -198,6 +211,10 @@ class Palette extends ThemeExtension<Palette> {
     warningTileInk: Color(0xFF91440B),
     warningTileLine: Color(0xFFEFD7C8),
     selection: Color(0xFF5B3BB3),
+    online: Color(0xFF005C42),
+    onlineDot: Color(0xFF009466),
+    offline: Color(0xFFC42D40),
+    offlineDot: Color(0xFFE13949),
     actionLabel: Color(0xFF4F3294),
     outgoingPanel: Color(0xFF5B3BB3),
     incomingPanel: Color(0xFF392977),
@@ -244,6 +261,10 @@ class Palette extends ThemeExtension<Palette> {
     warningTileInk: Color(0xFFFFCA87),
     warningTileLine: Color(0xFF73503B),
     selection: Color(0xFFB89AFF),
+    online: Color(0xFF7DEAC2),
+    onlineDot: Color(0xFF4FD7A5),
+    offline: Color(0xFFFFABB5),
+    offlineDot: Color(0xFFFF818E),
     actionLabel: Color(0xFFF1EAFF),
     outgoingPanel: Color(0xFF6947BB),
     incomingPanel: Color(0xFF494D91),
@@ -304,6 +325,10 @@ class Palette extends ThemeExtension<Palette> {
     Color? warningTileInk,
     Color? warningTileLine,
     Color? selection,
+    Color? online,
+    Color? onlineDot,
+    Color? offline,
+    Color? offlineDot,
     Color? actionLabel,
     Color? outgoingPanel,
     Color? incomingPanel,
@@ -345,6 +370,10 @@ class Palette extends ThemeExtension<Palette> {
     warningTileInk: warningTileInk ?? this.warningTileInk,
     warningTileLine: warningTileLine ?? this.warningTileLine,
     selection: selection ?? this.selection,
+    online: online ?? this.online,
+    onlineDot: onlineDot ?? this.onlineDot,
+    offline: offline ?? this.offline,
+    offlineDot: offlineDot ?? this.offlineDot,
     actionLabel: actionLabel ?? this.actionLabel,
     outgoingPanel: outgoingPanel ?? this.outgoingPanel,
     incomingPanel: incomingPanel ?? this.incomingPanel,
@@ -395,6 +424,10 @@ class Palette extends ThemeExtension<Palette> {
       warningTileInk: mix(warningTileInk, other.warningTileInk),
       warningTileLine: mix(warningTileLine, other.warningTileLine),
       selection: mix(selection, other.selection),
+      online: mix(online, other.online),
+      onlineDot: mix(onlineDot, other.onlineDot),
+      offline: mix(offline, other.offline),
+      offlineDot: mix(offlineDot, other.offlineDot),
       actionLabel: mix(actionLabel, other.actionLabel),
       outgoingPanel: mix(outgoingPanel, other.outgoingPanel),
       incomingPanel: mix(incomingPanel, other.incomingPanel),

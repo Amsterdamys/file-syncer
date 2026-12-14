@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:screensync_protocol/protocol.dart';
+
 import 'local_store.dart';
 
 export 'local_store.dart' show KnownDevice;
@@ -74,21 +76,41 @@ class KnownDevices {
   /// The device [id] of [circle] answered at the moment [at], under
   /// [name]. Only what really answered as a device of the circle is told
   /// here: a search that does not find a device says nothing about it.
+  ///
+  /// [type] and [folders] are what it said of itself this time (its
+  /// kind, and that it keeps folders). A contact in which it said
+  /// nothing of one, as when its files arrive, keeps what is known.
   void saw(
     String circle, {
     required String id,
     required String name,
     required DateTime at,
+    DeviceType type = DeviceType.unknown,
+    bool? folders,
   }) {
     final devices = _of(circle);
     final moment = at.toUtc();
+    final before = devices[id];
     devices[id] = KnownDevice(
       id: id,
       name: name,
       lastSeen: moment,
-      added: devices[id]?.added ?? moment,
+      added: before?.added ?? moment,
+      type: type == DeviceType.unknown
+          ? (before?.type ?? DeviceType.unknown)
+          : type,
+      folders: folders == true ? true : before?.folders,
     );
-    _stored((store) => store.saw(circle, id: id, name: name, at: moment));
+    _stored(
+      (store) => store.saw(
+        circle,
+        id: id,
+        name: name,
+        at: moment,
+        type: type,
+        folders: folders,
+      ),
+    );
   }
 
   /// Drops the device [id] of [circle].

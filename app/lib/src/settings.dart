@@ -55,6 +55,13 @@ enum Appearance {
       values.firstWhere((value) => value.name == name, orElse: () => system);
 }
 
+/// The type a device has until its user says otherwise
+/// (Settings → Setup → Device type): a [computer] is a PC, anything else
+/// a phone. So is an iPad: the design has it so, and nothing is guessed
+/// from a device's model or its name.
+DeviceType defaultDeviceType({required bool computer}) =>
+    computer ? DeviceType.pc : DeviceType.phone;
+
 /// What the app remembers between starts.
 class Settings {
   const Settings({
@@ -75,7 +82,13 @@ class Settings {
     this.updateOffered,
     this.updateTarget,
     this.appearance = Appearance.system,
+    this.deviceType = DeviceType.phone,
   });
+
+  /// What kind of device this one says it is to the user's other
+  /// devices, which show it with that picture: a phone, a tablet or a
+  /// PC, never [DeviceType.unknown]. Only this device changes it.
+  final DeviceType deviceType;
 
   /// What tells this device apart from the others; made once by
   /// [SettingsStore.load] and never changed.
@@ -179,6 +192,7 @@ class Settings {
     // This too can be set back to `null`.
     Object? updateTarget = _keep,
     Appearance? appearance,
+    DeviceType? deviceType,
   }) => Settings(
     id: id,
     name: name ?? this.name,
@@ -199,6 +213,9 @@ class Settings {
         ? this.updateTarget
         : updateTarget as int?,
     appearance: appearance ?? this.appearance,
+    deviceType: deviceType == null || deviceType == DeviceType.unknown
+        ? this.deviceType
+        : deviceType,
   );
 }
 
@@ -216,7 +233,12 @@ class SettingsStore {
     this.defaultShowOnReceive = false,
     this.fixedFolder = false,
     this.canBackground = true,
+    this.defaultType = DeviceType.phone,
   });
+
+  /// What kind of device this is until the user says otherwise
+  /// ([defaultDeviceType]): also for a settings file from before types.
+  final DeviceType defaultType;
 
   final File file;
   final String defaultFolder;
@@ -326,6 +348,10 @@ class SettingsStore {
           : null,
       updateTarget: targetBuild is int ? targetBuild : null,
       appearance: Appearance.named(map['appearance']),
+      deviceType: switch (DeviceType.read(map['deviceType'])) {
+        DeviceType.unknown => defaultType,
+        final type => type,
+      },
     );
     if (!hasId || !hasName) {
       try {
@@ -376,6 +402,7 @@ class SettingsStore {
       'updateTargetBuild': ?s.updateTarget,
       // The system's look is the absence of a choice.
       if (s.appearance != Appearance.system) 'appearance': s.appearance.name,
+      'deviceType': ?s.deviceType.wire,
     });
     final written = _saving.then((_) => _write(text));
     // A save that failed holds up none after it.

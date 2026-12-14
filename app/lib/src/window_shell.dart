@@ -193,10 +193,24 @@ class WindowShell implements Shell {
   bool get sendsFolders => true;
 
   @override
-  bool get sendsMedia => false;
+  bool get sendsMedia => true;
 
+  /// The same dialog of files, limited to pictures and videos by the
+  /// endings of their names.
   @override
-  Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) async {
+    try {
+      final picked = await _picker.openFiles(
+        acceptedTypeGroups: [
+          XTypeGroup(label: s.mediaFiles, extensions: mediaEndings),
+        ],
+        confirmButtonText: s.chooseFilesPrompt,
+      );
+      return [for (final file in picked) PickedFile(File(file.path))];
+    } on PlatformException {
+      return const [];
+    }
+  }
 
   @override
   Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {

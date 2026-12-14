@@ -15,6 +15,7 @@ abstract class Announcer {
   /// circle it is in, and, while [joining], that Add another device is open on
   /// it; without a [tag], as a device that is not set up. An announcement
   /// that is already running is replaced.
+  /// [type] is what kind of device it says it is.
   /// [onState] gets `true` once the device is findable and `false` when it
   /// stops being so.
   Future<void> start({
@@ -23,6 +24,7 @@ abstract class Announcer {
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
+    DeviceType type = DeviceType.unknown,
   });
 
   /// Ends the announcement, if one is running.
@@ -30,11 +32,17 @@ abstract class Announcer {
 }
 
 /// What a device announces: its name, the version, its circle's [tag],
-/// that it keeps the folders of what it is sent (`folders`) and, only
+/// that it keeps the folders of what it is sent (`folders`), what [type]
+/// of device it is (`type`, unless that is not known) and, only
 /// while Add another device is open ([joining]), `join`. Never the code.
 /// A device that has no key yet (no [tag]) says that it is not set up, in
 /// place of a circle; there is nothing to add to it.
-Map<String, String> announcement(Peer me, String? tag, bool joining) => {
+Map<String, String> announcement(
+  Peer me,
+  String? tag,
+  bool joining, {
+  DeviceType type = DeviceType.unknown,
+}) => {
   kNameKey: encodeName(me.name),
   kVersionKey: kVersion,
   if (tag == null) kSetUpKey: kNotSetUp else kCircleKey: tag,
@@ -42,6 +50,8 @@ Map<String, String> announcement(Peer me, String? tag, bool joining) => {
   // It saves a file in the folder it comes with. A device that cannot
   // take files says nothing of it.
   if (tag != null) kFoldersKey: kKeepsFolders,
+  // The picture the other devices show it with.
+  if (tag != null) kTypeKey: ?type.wire,
 };
 
 /// Announces through a `dns-sd` child process (macOS). The child is started
@@ -75,13 +85,14 @@ class DnsSdAnnouncer implements Announcer {
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
+    DeviceType type = DeviceType.unknown,
   }) async {
     // Stopping makes this announcement the current one; a stop that comes
     // in while it is starting makes it an old one again.
     final mine = _current + 1;
     await stop();
     if (mine != _current) return;
-    await _launch(mine, me, tag, joining, port, onState);
+    await _launch(mine, me, tag, joining, type, port, onState);
   }
 
   Future<void> _launch(
@@ -89,13 +100,14 @@ class DnsSdAnnouncer implements Announcer {
     Peer me,
     String? tag,
     bool joining,
+    DeviceType type,
     int port,
     void Function(bool findable) onState,
   ) async {
     void again() {
       _retry = Timer(
         retryEvery,
-        () => _launch(mine, me, tag, joining, port, onState),
+        () => _launch(mine, me, tag, joining, type, port, onState),
       );
     }
 
@@ -104,7 +116,7 @@ class DnsSdAnnouncer implements Announcer {
       process = await run(
         port: port,
         name: me.id,
-        txt: announcement(me, tag, joining),
+        txt: announcement(me, tag, joining, type: type),
       );
     } on ProcessException catch (e) {
       if (mine != _current) return;
@@ -166,6 +178,7 @@ class BonsoirAnnouncer implements Announcer {
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
+    DeviceType type = DeviceType.unknown,
   }) async {
     final mine = _current + 1;
     await stop();
@@ -176,7 +189,7 @@ class BonsoirAnnouncer implements Announcer {
           name: me.id,
           type: kServiceType,
           port: port,
-          attributes: announcement(me, tag, joining),
+          attributes: announcement(me, tag, joining, type: type),
         ),
       );
       await broadcast.initialize();

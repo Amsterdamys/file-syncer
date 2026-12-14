@@ -479,6 +479,120 @@ void main() {
       expect(app.knownDevices['mac1']!.lastSeen, seen);
     });
 
+    group('the picture of a device', () {
+      FoundDevice typed(
+        String id,
+        String name,
+        DeviceType type, {
+        bool folders = false,
+      }) => FoundDevice(
+        peer: Peer(id: id, name: name),
+        address: Uri.parse('http://192.168.1.23:8765'),
+        type: type,
+        folders: folders,
+      );
+
+      test('a device has the type it said in this search; one that said '
+          'nothing has none', () async {
+        onWifi = [
+          typed('mac1', 'MacBook Pro', DeviceType.pc),
+          typed('tab3', 'iPad', DeviceType.tablet),
+          device('pc2', 'Windows laptop'),
+        ];
+        final send = await withKey();
+        expect(
+          {for (final row in send.recipients) row.device.name: row.type},
+          {
+            'MacBook Pro': DeviceType.pc,
+            'iPad': DeviceType.tablet,
+            'Windows laptop': DeviceType.unknown,
+          },
+        );
+      });
+
+      test('gone, it keeps the type it last said, also after a restart; '
+          'two devices of one name keep each their own', () async {
+        final db = memoryStore();
+        final known = KnownDevices(store: db);
+        onWifi = [
+          typed('mac1', 'Desk', DeviceType.pc),
+          typed('tab3', 'Desk', DeviceType.tablet),
+        ];
+        var send = await withKey(known: known);
+        onWifi = [];
+        await send.search();
+        expect(
+          {for (final row in send.recipients) row.device.id: row.type},
+          {'mac1': DeviceType.pc, 'tab3': DeviceType.tablet},
+        );
+        expect(send.recipients.every((row) => !row.online), isTrue);
+        // The next run of the app, which finds nobody.
+        send = await build(ticks: false, known: KnownDevices(store: db));
+        await send.search();
+        expect(
+          {for (final row in send.recipients) row.device.id: row.type},
+          {'mac1': DeviceType.pc, 'tab3': DeviceType.tablet},
+        );
+      });
+
+      test('back with another type, it has the new one at once and keeps '
+          'its tick; only the type changed', () async {
+        onWifi = [typed('mac1', 'iPad', DeviceType.phone)];
+        final send = await withKey();
+        await send.toggle('mac1');
+        var told = 0;
+        send.addListener(() => told++);
+        onWifi = [typed('mac1', 'iPad', DeviceType.tablet)];
+        await send.search();
+        expect(told, greaterThan(0));
+        final row = send.recipients.single;
+        expect(
+          (row.type, row.chosen, row.online),
+          (DeviceType.tablet, true, true),
+        );
+        expect(app.knownDevices['mac1']!.type, DeviceType.tablet);
+      });
+
+      test('a device that once said its type and is found by a contact '
+          'that says none keeps it', () async {
+        onWifi = [typed('mac1', 'Mac', DeviceType.pc)];
+        final send = await withKey();
+        onWifi = [device('mac1', 'Mac')];
+        await send.search();
+        expect(send.recipients.single.type, DeviceType.pc);
+      });
+    });
+
+    test('a device that said it keeps folders is not named as one that '
+        'may lose them in a later run of the app in which it was not '
+        'seen; one that never said so still is', () async {
+      final db = memoryStore();
+      final known = KnownDevices(store: db);
+      onWifi = [
+        FoundDevice(
+          peer: const Peer(id: 'mac1', name: 'Mac'),
+          address: Uri.parse('http://192.168.1.23:8765'),
+          folders: true,
+        ),
+        device('pc2', 'PC'),
+      ];
+      var send = await withKey(known: known);
+      await send.selectAll();
+      expect(app.knownDevices['mac1']!.folders, isTrue);
+      expect(app.knownDevices['pc2']!.folders, isNull);
+      // The next run: nobody is there.
+      onWifi = [];
+      send = await build(ticks: false, known: KnownDevices(store: db));
+      await send.search();
+      final inFolder = PickedFile(
+        File('${tmp.path}/in.pdf')..writeAsStringSync('x'),
+        folder: 'Trip/Day 1',
+      );
+      await send.prepare([inFolder]);
+      expect(send.shown!.targets, ['Mac', 'PC']);
+      expect(send.shown!.mayLoseFolders, ['PC']);
+    });
+
     test('found again, its time moves on', () async {
       final send = await withKey();
       clock = clock.add(const Duration(hours: 3));

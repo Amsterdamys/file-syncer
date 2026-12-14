@@ -11,7 +11,14 @@ class FoundDevice {
     required this.address,
     this.outdated = false,
     this.folders = false,
+    this.type = DeviceType.unknown,
   });
+
+  /// What kind of device it said it is (`kTypeKey`, in its announcement
+  /// or in its answer to "who is there?"), for its picture.
+  /// [DeviceType.unknown] for a device that said nothing (a version from
+  /// before), or a word this version does not know.
+  final DeviceType type;
 
   /// It said that it saves a file in the folder it comes with
   /// (`kFoldersKey`, in its announcement or in its answer to "who is
@@ -109,6 +116,7 @@ FoundDevice? _found(
     address: address,
     outdated: outdated,
     folders: attributes[kFoldersKey] == kKeepsFolders,
+    type: DeviceType.read(attributes[kTypeKey]),
   );
 }
 

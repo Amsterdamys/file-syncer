@@ -235,6 +235,41 @@ const String kOfferFolderKey = 'folder';
 const String kFoldersKey = 'folders';
 const String kKeepsFolders = '1';
 
+/// What a device says it is, in its announcement (as a TXT attribute)
+/// and in its answer to "who is there?": one of the names of
+/// [DeviceType], as [DeviceType.wire] writes it. Since the version after
+/// 2.1.2, for the picture the other devices show it with. A device from
+/// before passes the key by, and says nothing itself: it is shown with
+/// the picture of a device whose type is not known.
+const String kTypeKey = 'type';
+
+/// The kind of device a device is, as its user set it there (a phone, a
+/// tablet, a computer): only for the picture the user's other devices
+/// show it with. Nothing else depends on it.
+enum DeviceType {
+  phone,
+  tablet,
+  pc,
+
+  /// It said nothing, or something this version does not know. Never
+  /// sent.
+  unknown;
+
+  /// What travels under [kTypeKey]; `null` for [unknown], which says
+  /// nothing.
+  String? get wire => this == unknown ? null : name;
+
+  /// The type in [value], as it came from another device: one of the
+  /// three that are sent, written exactly as [wire] writes it. Anything
+  /// else is [unknown].
+  static DeviceType read(Object? value) => switch (value) {
+    'phone' => phone,
+    'tablet' => tablet,
+    'pc' => pc,
+    _ => unknown,
+  };
+}
+
 /// One file of a request, as its sender names it before it sends.
 class OfferFile {
   const OfferFile(this.name, this.bytes, {this.folder});

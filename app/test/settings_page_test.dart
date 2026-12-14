@@ -4,6 +4,7 @@ import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/desk_settings.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/device_art.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/phone_settings.dart';
@@ -155,6 +156,218 @@ void main() {
 
   String? pageTitle(WidgetTester tester) =>
       tester.widget<TidePage>(find.byType(TidePage).last).title;
+
+  group('Device type', () {
+    for (final system in On.values) {
+      final phone = system == On.android || system == On.iphone;
+      testWidgets('on ${system.name}: the row under the device\'s line '
+          'says the type and opens its page inside Setup; a tile chosen '
+          'there is saved and announced at once, and Done goes back', (
+        tester,
+      ) async {
+        await pump(tester, system, wordFont: true);
+        app.current = app.current.copyWith(
+          deviceType: phone ? DeviceType.phone : DeviceType.pc,
+        );
+        app.set();
+        await tester.pump();
+        final name = app.current.name;
+        // The line of this device has its own picture.
+        expect(
+          tester.widget<DeviceArt>(key('setup-device-art')).type,
+          phone ? DeviceType.phone : DeviceType.pc,
+        );
+        final row = key('setup-type');
+        expect(
+          tester.getTopLeft(row).dy,
+          greaterThan(tester.getBottomLeft(key('setup-name')).dy),
+        );
+        expect(
+          tester.getBottomLeft(row).dy,
+          lessThan(tester.getTopLeft(find.text('Connect your devices')).dy),
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('Device type')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(phone ? 'Phone' : 'PC')),
+          findsOneWidget,
+        );
+
+        await tap(tester, row);
+        await tester.pumpAndSettle();
+        // Inside Setup: the sections are still there, Setup chosen.
+        expect(chosen(tester), SettingsTab.setup);
+        expect(find.text('Connect your devices'), findsNothing);
+        expect(find.text('Device type'), findsOneWidget);
+        expect(
+          find.text(
+            'Choose how $name appears on your other devices over Wi-Fi.',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        final tiles = [
+          for (final type in ['phone', 'tablet', 'pc']) key('type-$type'),
+        ];
+        expect(
+          {for (final tile in tiles) tester.getTopLeft(tile).dy},
+          hasLength(1),
+          reason: 'the three stand in one row',
+        );
+        expect(
+          tester.getTopLeft(tiles[0]).dx,
+          lessThan(tester.getTopLeft(tiles[1]).dx),
+        );
+        expect(
+          tester.getTopLeft(tiles[1]).dx,
+          lessThan(tester.getTopLeft(tiles[2]).dx),
+        );
+        for (final (i, type) in [
+          DeviceType.phone,
+          DeviceType.tablet,
+          DeviceType.pc,
+        ].indexed) {
+          expect(
+            tester
+                .widget<DeviceArt>(
+                  find.descendant(
+                    of: tiles[i],
+                    matching: find.byType(DeviceArt),
+                  ),
+                )
+                .type,
+            type,
+          );
+        }
+        expect(find.byKey(const ValueKey('type-tick')), findsOneWidget);
+        expect(
+          tester.getSemantics(tiles[phone ? 0 : 2]),
+          isSemantics(
+            label: phone ? 'Phone' : 'PC',
+            isButton: true,
+            isSelected: true,
+            hasSelectedState: true,
+            isInMutuallyExclusiveGroup: true,
+            hasTapAction: true,
+            isFocusable: true,
+            hasFocusAction: true,
+          ),
+        );
+        // What the other devices will show.
+        final preview = key('type-preview');
+        expect(find.text('On your other devices'), findsOneWidget);
+        expect(
+          find.descendant(of: preview, matching: find.text(name)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: preview,
+            matching: find.text(phone ? 'Phone' : 'PC'),
+          ),
+          findsOneWidget,
+        );
+
+        app.calls.clear();
+        await tap(tester, tiles[1]);
+        await tester.pump();
+        expect(app.calls, ['setDeviceType tablet']);
+        expect(app.settings.deviceType, DeviceType.tablet);
+        expect(
+          tester
+              .widget<DeviceArt>(
+                find.descendant(of: preview, matching: find.byType(DeviceArt)),
+              )
+              .type,
+          DeviceType.tablet,
+        );
+        expect(
+          find.descendant(of: preview, matching: find.text('Tablet')),
+          findsOneWidget,
+        );
+        // The same again asks for nothing.
+        await tap(tester, tiles[1]);
+        expect(app.calls, ['setDeviceType tablet']);
+
+        await tap(tester, find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(chosen(tester), SettingsTab.setup);
+        expect(find.text('Connect your devices'), findsOneWidget);
+        expect(
+          find.descendant(of: key('setup-type'), matching: find.text('Tablet')),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<DeviceArt>(key('setup-device-art')).type,
+          DeviceType.tablet,
+        );
+      });
+    }
+
+    testWidgets('another section closes the page: back on Setup, the '
+        'section itself shows', (tester) async {
+      await pump(tester, On.android);
+      await tap(tester, key('setup-type'));
+      await tester.pumpAndSettle();
+      expect(key('type-preview'), findsOneWidget);
+      await go(tester, SettingsTab.app);
+      await go(tester, SettingsTab.setup);
+      expect(key('type-preview'), findsNothing);
+      expect(find.text('Connect your devices'), findsOneWidget);
+    });
+
+    for (final (system, size) in [
+      (On.android, phoneSize),
+      (On.android, const Size(320, 568)),
+      (On.iphone, phoneSize),
+      (On.mac, compact),
+      (On.mac, standard),
+      (On.mac, wide),
+      (On.windows, compact),
+    ]) {
+      for (final lang in Lang.values) {
+        for (final scale in [1.0, 2.0]) {
+          for (final brightness in Brightness.values) {
+            testWidgets('the row and the page hold on ${system.name} at '
+                '${size.width.toInt()} × ${size.height.toInt()} in '
+                '${lang.code} at text ×$scale, ${brightness.name}: no word '
+                'cut, every tile and Done in reach', (tester) async {
+              tester.platformDispatcher.textScaleFactorTestValue = scale;
+              addTearDown(
+                tester.platformDispatcher.clearTextScaleFactorTestValue,
+              );
+              await pump(
+                tester,
+                system,
+                size: size,
+                lang: lang.code,
+                wordFont: true,
+                brightness: brightness,
+              );
+              app.current = app.current.copyWith(name: "Jordan's MacBook Pro");
+              app.set();
+              await tester.pump();
+              final s = app.strings;
+              expect(tester.takeException(), isNull);
+              fit.wordsWhole(tester, 'setup', names: [app.current.name]);
+              await fit.reachable(tester, key('setup-type'), size, 'row');
+              await tap(tester, key('setup-type'));
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              fit.wordsWhole(tester, 'type page', names: [app.current.name]);
+              for (final type in ['phone', 'tablet', 'pc']) {
+                await fit.reachable(tester, key('type-$type'), size, type);
+              }
+              await fit.reachable(tester, find.text(s.done), size, 'done');
+              expect(tester.takeException(), isNull);
+            });
+          }
+        }
+      }
+    }
+  });
 
   group('the three sections', () {
     for (final system in On.values) {
@@ -314,13 +527,10 @@ void main() {
           greaterThan(tester.getCenter(key('setup-name')).dx),
         );
         expect(find.bySemanticsLabel('$kind, $name'), findsOneWidget);
-        // The picture is of the kind of device this is.
-        final phone = system == On.android || system == On.iphone;
+        // The picture is of the type this device was given.
         expect(
-          tester
-              .widgetList<SymbolIcon>(find.byType(SymbolIcon))
-              .map((icon) => icon.symbol),
-          contains(phone ? Symbol.phone : Symbol.laptop),
+          tester.widget<DeviceArt>(key('setup-device-art')).type,
+          app.settings.deviceType,
         );
         handle.dispose();
       });

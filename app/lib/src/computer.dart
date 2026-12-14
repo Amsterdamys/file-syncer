@@ -60,6 +60,7 @@ SettingsStore windowsStore(
   defaultFolder: places.folder,
   defaultName: name,
   defaultShowOnReceive: true,
+  defaultType: defaultDeviceType(computer: true),
 );
 
 /// Ends the app for good. Announcing is stopped first, so that the other

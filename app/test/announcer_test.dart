@@ -76,6 +76,43 @@ void main() {
     expect(dnsSd.calls.single.txt.containsKey('code'), isFalse);
   });
 
+  test('a device says what type it is, in a short attribute that a '
+      'version from before passes by; a type that is not known is not '
+      'said', () async {
+    expect(announcement(me, 'tag1', false, type: DeviceType.pc)['type'], 'pc');
+    expect(
+      announcement(me, 'tag1', true, type: DeviceType.tablet)['type'],
+      'tablet',
+    );
+    expect(
+      announcement(me, 'tag1', false, type: DeviceType.phone)['type'],
+      'phone',
+    );
+    expect(
+      announcement(
+        me,
+        'tag1',
+        false,
+        type: DeviceType.unknown,
+      ).containsKey('type'),
+      isFalse,
+    );
+    // Without a key it says only that it is not set up.
+    expect(
+      announcement(me, null, false, type: DeviceType.pc).containsKey('type'),
+      isFalse,
+    );
+    await announcer.start(
+      me: me,
+      tag: 'tag1',
+      joining: false,
+      type: DeviceType.tablet,
+      port: 8765,
+      onState: states.add,
+    );
+    expect(dnsSd.calls.single.txt['type'], 'tablet');
+  });
+
   test('a device without a key announces that it is not set up: its name '
       'and the version, no circle and no adding', () async {
     expect(announcement(me, null, false), {

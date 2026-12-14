@@ -119,6 +119,57 @@ void main() {
       expect(read(now).folders, isTrue);
     });
 
+    test('the type a device announces is read: one of the three; an '
+        'announcement from before types, or another word, is not known', () {
+      FoundDevice read(Map<String, String> attributes) => foundFrom(
+        name: '0123456789abcdef',
+        attributes: attributes,
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+        tag: 'tag1',
+      )!;
+      // As 2.1.2 and the version after it announce.
+      const old = {'name': 'Pixel%208', 'v': '2', 'circle': 'tag1'};
+      expect(read(old).type, DeviceType.unknown);
+      expect(read({...old, 'folders': '1'}).type, DeviceType.unknown);
+      expect(read({...old, 'type': 'phone'}).type, DeviceType.phone);
+      expect(read({...old, 'type': 'tablet'}).type, DeviceType.tablet);
+      expect(read({...old, 'type': 'pc'}).type, DeviceType.pc);
+      for (final word in ['', 'watch', 'PC', 'unknown', '1']) {
+        expect(read({...old, 'type': word}).type, DeviceType.unknown);
+      }
+      // What a device of today announces is still read by the old rules.
+      final now = announcement(
+        const Peer(id: '0123456789abcdef', name: 'Pixel 8'),
+        'tag1',
+        false,
+        type: DeviceType.tablet,
+      );
+      expect(
+        {...now}
+          ..remove('folders')
+          ..remove('type'),
+        old,
+      );
+      expect(read(now).type, DeviceType.tablet);
+      expect(read(now).peer.name, 'Pixel 8');
+    });
+
+    test('a device with Add another device open says its type too', () {
+      final found = joiningFrom(
+        name: '0123456789abcdef',
+        attributes: const {
+          'name': 'iPad',
+          'v': '2',
+          'join': '1',
+          'type': 'tablet',
+        },
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+      )!;
+      expect(found.type, DeviceType.tablet);
+    });
+
     test('without the attribute the id stands in for the name', () {
       final found = foundFrom(
         name: '0123456789abcdef',

@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import 'circle_screens.dart';
 import 'connection_page.dart';
 import 'controller.dart';
+
+import 'package:screensync_protocol/protocol.dart';
+
 import 'design.dart';
+import 'device_art.dart';
+import 'device_type_page.dart';
 import 'file_names.dart';
 import 'joiner.dart';
 import 'l10n.dart';
@@ -72,6 +77,9 @@ class SettingsBody extends StatefulWidget {
 class _SettingsBodyState extends State<SettingsBody> {
   var _tab = SettingsTab.setup;
 
+  /// Whether Setup shows **Device type** in place of itself.
+  bool _typeOpen = false;
+
   /// Start at login was to be turned on and the system refused.
   bool _loginRefused = false;
 
@@ -113,10 +121,19 @@ class _SettingsBodyState extends State<SettingsBody> {
                       SettingsTab.receiving: s.tabReceiving,
                       SettingsTab.app: s.tabApp,
                     },
-                    onChanged: (tab) => setState(() => _tab = tab),
+                    onChanged: (tab) => setState(() {
+                      _tab = tab;
+                      _typeOpen = false;
+                    }),
                   ),
                   const SizedBox(height: 19),
                   ...switch (_tab) {
+                    SettingsTab.setup when _typeOpen => [
+                      DeviceTypeSection(
+                        app: app,
+                        onDone: () => setState(() => _typeOpen = false),
+                      ),
+                    ],
                     SettingsTab.setup => _setup(context, s),
                     SettingsTab.receiving => _receiving(context, s),
                     SettingsTab.app => _app(context, s),
@@ -138,11 +155,17 @@ class _SettingsBodyState extends State<SettingsBody> {
     final send = widget.send;
     return [
       _DeviceLine(
-        symbol: phone ? Symbol.phone : Symbol.laptop,
+        type: app.settings.deviceType,
         kind: phone ? s.thisPhone : s.thisComputer,
         name: app.settings.name,
         rename: s.rename,
         onRename: () => changeName(context, app),
+      ),
+      const SizedBox(height: 14),
+      _TypeRow(
+        label: s.deviceType,
+        value: s.typeName(app.settings.deviceType),
+        onTap: () => setState(() => _typeOpen = true),
       ),
       const SizedBox(height: 20),
       PrefsHeading(s.codeSetupTitle, first: true),
@@ -534,14 +557,15 @@ class _SettingsBodyState extends State<SettingsBody> {
 /// **Rename** would not fit beside the name, it stands under it.
 class _DeviceLine extends StatelessWidget {
   const _DeviceLine({
-    required this.symbol,
+    required this.type,
     required this.kind,
     required this.name,
     required this.rename,
     required this.onRename,
   });
 
-  final Symbol symbol;
+  /// What this device is to the user's other devices: its picture.
+  final DeviceType type;
   final String kind;
   final String name;
   final String rename;
@@ -565,15 +589,10 @@ class _DeviceLine extends StatelessWidget {
         child: ExcludeSemantics(
           child: Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.tint,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: SymbolIcon(symbol, size: 25, color: p.accent),
+              DeviceArt(
+                type,
+                key: const ValueKey('setup-device-art'),
+                width: 60,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -639,6 +658,90 @@ class _DeviceLine extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The row under this device's line that says its type and opens
+/// **Device type**: a white card, the words at the start, the type and
+/// an arrow at the end.
+class _TypeRow extends StatelessWidget {
+  const _TypeRow({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(17),
+      side: BorderSide(color: p.line),
+    );
+    return Semantics(
+      button: true,
+      label: '$label, $value',
+      child: Material(
+        key: const ValueKey('setup-type'),
+        color: p.surface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: shape,
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      height: 1.3,
+                      color: p.ink,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          value,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            height: 1.3,
+                            color: p.accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SymbolIcon(
+                        Symbol.chevronRight,
+                        size: 16,
+                        color: p.accent,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

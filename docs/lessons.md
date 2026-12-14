@@ -1490,6 +1490,24 @@ before a picture can be taken: the progress bar was not seen there.
 A try-out build must never be given to anybody: it trusts a key that
 lies in a temporary folder.
 
+### A column in which one child gives way, with layout builders inside
+
+Learned 2026-12-14 on Home. "The cards stay at the foot and the grid
+shrinks first" cannot be asked of a `Column` with `Expanded` inside a
+scroll view (the height is unbounded there), and intrinsic heights fail
+as soon as a child holds a `LayoutBuilder`. `FitColumn` lays the fixed
+children out first and gives the one that gives way what is left; the
+grid inside decides its rows in a `LayoutBuilder` from that. Two traps:
+
+- **What the grid decided is known only after layout.** The line under
+  it ("1–3 of 12") is built before; the list notes the rows after the
+  frame and builds once more. A test of a low screen needs one more
+  `pump()` before it reads that line.
+- **A grid that snaps to rows undoes a scroll to a part of a tile.**
+  `ensureVisible` on a word inside a tile puts that word at the top; the
+  snap then moves to the nearer row, which may be the next one. Tests
+  scroll to the tile itself and by a row at a time.
+
 ### Try the iPhone and iPad app in the simulator
 
 Nothing shows on the Mac's screen: the simulator runs without a window.
@@ -1566,6 +1584,18 @@ tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=Set up my first
   device", which the sending code reads as "wasn’t found". Send a
   request for one file, take `who.id` from the answer, end it with
   `done`, then send to that id.
+- **A folder for the folder picker:** put it into the app's own
+  `Documents` (under `get_app_container … data`); the picker opens in
+  "On My iPhone › File Syncer". On 2026-12-14 the picker listed that
+  folder as empty although it held one; **Open** there picks the folder
+  that is open, which was enough to see a folder with folders inside
+  copied and listed. Tapping a folder's picture by its words or its
+  place did not go into it; **Forward** and **Back** in the picker did.
+- **A device to send to without a second device:** stop the app, add
+  `{"id": "sample-mac-0001", "name": "MacBook Pro"}` to `targets` in
+  `Library/Application Support/settings.json` of the app's container
+  with a script that prints nothing of the file, start the app. The
+  tile is there, away and ticked, and the cards are on.
 - **What the simulator cannot show:** the local-network question (it
   never asks), real Wi-Fi, what iOS does to the app off the screen, how
   long a big video takes to come out of the library, signing.

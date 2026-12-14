@@ -45,6 +45,11 @@ void main() {
     expect(p.warningTileInk, const Color(0xFF91440B));
     expect(p.warningTileLine, const Color(0xFFEFD7C8));
     expect(p.selection, const Color(0xFF5B3BB3));
+    // Whether a device is there: the word and its dot.
+    expect(p.online, const Color(0xFF005C42));
+    expect(p.onlineDot, const Color(0xFF009466));
+    expect(p.offline, const Color(0xFFC42D40));
+    expect(p.offlineDot, const Color(0xFFE13949));
     expect(p.actionLabel, const Color(0xFF4F3294));
     expect(p.outgoingPanel, const Color(0xFF5B3BB3));
     expect(p.incomingPanel, const Color(0xFF392977));
@@ -88,6 +93,10 @@ void main() {
     expect(p.warningTileInk, const Color(0xFFFFCA87));
     expect(p.warningTileLine, const Color(0xFF73503B));
     expect(p.selection, const Color(0xFFB89AFF));
+    expect(p.online, const Color(0xFF7DEAC2));
+    expect(p.onlineDot, const Color(0xFF4FD7A5));
+    expect(p.offline, const Color(0xFFFFABB5));
+    expect(p.offlineDot, const Color(0xFFFF818E));
     expect(p.actionLabel, const Color(0xFFF1EAFF));
     expect(p.outgoingPanel, const Color(0xFF6947BB));
     expect(p.incomingPanel, const Color(0xFF494D91));
@@ -239,6 +248,17 @@ void main() {
         expect(contrast(p.good, end), greaterThanOrEqualTo(4.5));
         expect(contrast(p.danger, end), greaterThanOrEqualTo(4.5));
         expect(contrast(p.selection, end), greaterThanOrEqualTo(3));
+        // Whether the device is there, as a word and as a dot.
+        expect(contrast(p.online, end), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.offline, end), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.onlineDot, end), greaterThanOrEqualTo(3));
+        expect(contrast(p.offlineDot, end), greaterThanOrEqualTo(3));
+      }
+      for (final ground in [p.surface, p.paper]) {
+        expect(contrast(p.online, ground), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.offline, ground), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.onlineDot, ground), greaterThanOrEqualTo(3));
+        expect(contrast(p.offlineDot, ground), greaterThanOrEqualTo(3));
       }
       expect(contrast(p.selection, p.surface), greaterThanOrEqualTo(3));
       expect(contrast(p.onAccent, p.selection), greaterThanOrEqualTo(4.5));

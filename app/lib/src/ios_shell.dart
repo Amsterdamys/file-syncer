@@ -81,12 +81,30 @@ class IosShell implements Shell {
   @override
   Future<String?> chooseFolder(String current, Strings s) async => null;
 
-  /// Folders are not sent from an iPhone or iPad yet.
   @override
-  bool get sendsFolders => false;
+  bool get sendsFolders => true;
 
+  /// The Files app's picker, for one folder. iOS lets the app read the
+  /// folder only for a moment, so `Phone.swift` copies it, with all that
+  /// lies in it, to where picked files go; the copy is walked as a folder
+  /// is on the other systems ([filesUnder]), and cleared away after the
+  /// send. `null` when nothing was chosen.
   @override
-  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async => null;
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
+    final picked = await _ask('pickFolder', null, s);
+    final path = picked['path'];
+    final failed = picked['failed'];
+    if (failed is int && failed > 0) {
+      // A folder with a part missing is not sent as if it were whole.
+      await _sayNotRead(s.folderNotRead, s.folderNotReadText, s);
+      return null;
+    }
+    if (path is! String) return null;
+    return [
+      for (final file in filesUnder(Directory(path)))
+        PickedFile(file.file, temporary: true, folder: file.folder),
+    ];
+  }
 
   @override
   bool get sendsMedia => true;
@@ -102,12 +120,31 @@ class IosShell implements Shell {
   /// Lets iOS show its picker for [from] (`files` or `photos`), and gives
   /// what was picked, each as a copy of its own.
   Future<List<PickedFile>> _pick(String from, Strings s) async {
+    final picked = await _ask('pickFiles', {'from': from}, s);
+    final paths = picked['paths'];
+    final failed = picked['failed'];
+    if (failed is int && failed > 0) {
+      await _sayNotRead(s.notRead(failed), s.notReadText, s);
+    }
+    return [
+      if (paths is List)
+        for (final path in paths.whereType<String>())
+          PickedFile(File(path), temporary: true),
+    ];
+  }
+
+  /// Lets iOS show a picker ([method]) and waits for what it answers,
+  /// with the page that says copies are being made while iOS says so.
+  /// Empty when iOS answers nothing, or not what was agreed.
+  Future<Map<Object?, Object?>> _ask(
+    String method,
+    Map<String, Object?>? arguments,
+    Strings s,
+  ) async {
     _picking = s;
     Object? answer;
     try {
-      answer = await phoneChannel.invokeMethod<Object?>('pickFiles', {
-        'from': from,
-      });
+      answer = await phoneChannel.invokeMethod<Object?>(method, arguments);
     } on PlatformException {
       answer = null;
     } on MissingPluginException {
@@ -116,28 +153,21 @@ class IosShell implements Shell {
       _picking = null;
       _closePreparing();
     }
-    final picked = answer is Map ? answer : const <Object?, Object?>{};
-    final paths = picked['paths'];
-    final failed = picked['failed'];
-    if (failed is int && failed > 0) await _sayNotRead(failed, s);
-    return [
-      if (paths is List)
-        for (final path in paths.whereType<String>())
-          PickedFile(File(path), temporary: true),
-    ];
+    return answer is Map ? answer : const <Object?, Object?>{};
   }
 
-  /// Says that [count] of the picked items could not be handed over, and
-  /// waits until that was read. Without it they would be left out of the
-  /// send in silence: a photo that is only in iCloud can't be fetched on a
-  /// Wi-Fi without internet, which is where this app is at home.
-  Future<void> _sayNotRead(int count, Strings s) async {
+  /// Says that picked items could not be handed over ([title], and [text]
+  /// under it), and waits until that was read. Without it they would be
+  /// left out of the send in silence: a photo that is only in iCloud
+  /// can't be fetched on a Wi-Fi without internet, which is where this
+  /// app is at home.
+  Future<void> _sayNotRead(String title, String text, Strings s) async {
     final context = navigator.currentContext;
     if (context == null || !context.mounted) return;
     await showPanel<void>(
       context,
       builder: (context) => Panel(
-        title: s.notRead(count),
+        title: title,
         symbol: Symbol.alert,
         cancelLabel: s.close,
         actions: [
@@ -148,7 +178,7 @@ class IosShell implements Shell {
           ),
         ],
         child: Text(
-          s.notReadText,
+          text,
           style: TextStyle(
             fontSize: 15,
             height: 1.45,

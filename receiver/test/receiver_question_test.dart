@@ -17,8 +17,10 @@ void main() {
   late Wire wire;
   late Peer me;
   late String tag;
+  DeviceType? type;
 
   Future<Receiver> start({String Function()? tag}) => Receiver.start(
+    type: () => type ?? DeviceType.unknown,
     security: testIdentity.serverContext(),
     folder: () => Directory('${tmp.path}/in'),
     token: () => 't0k',
@@ -35,6 +37,7 @@ void main() {
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('receiver_question_test');
+    type = null;
     asked = [];
     events = [];
     me = const Peer(id: '0123456789abcdef', name: 'MacBook Pro');
@@ -64,6 +67,39 @@ void main() {
       'circle': 'a1b2c3d4e5f60718',
       'folders': true,
     });
+  });
+
+  test('it says what type of device it is, as that is at the moment', () async {
+    type = DeviceType.tablet;
+    expect(((await who()).$2 as Map)['type'], 'tablet');
+    type = DeviceType.pc;
+    expect(((await who()).$2 as Map)['type'], 'pc');
+    type = DeviceType.phone;
+    expect(((await who()).$2 as Map)['type'], 'phone');
+  });
+
+  test('a type that is not known is not said at all', () async {
+    type = DeviceType.unknown;
+    expect(((await who()).$2 as Map).containsKey('type'), isFalse);
+  });
+
+  test('a device without a key says nothing of its type', () async {
+    await receiver.close();
+    type = DeviceType.pc;
+    receiver = await Receiver.start(
+      setUp: false,
+      security: testIdentity.serverContext(),
+      folder: () => Directory('${tmp.path}/in'),
+      token: () => '',
+      me: () => me,
+      type: () => type!,
+      decide: (_) => false,
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      log: (_) {},
+    );
+    wire = Wire(receiver.port);
+    expect((await who()).$2, {'v': '2', 'setup': false, 'who': me.toJson()});
   });
 
   test('it needs no token: a device that asks does not know yet whether '

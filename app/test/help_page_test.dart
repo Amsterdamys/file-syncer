@@ -168,10 +168,16 @@ void main() {
     });
   }
 
-  testWidgets('the third step names the cards this device has. A '
-      'computer: no Media, and it is clicked', (tester) async {
+  testWidgets('the third step names the four cards. A computer: it is '
+      'clicked', (tester) async {
     await pump(tester, phone: false, size: const Size(810, 620));
-    expect(find.text('Choose Files, Text and Folders.'), findsOneWidget);
+    expect(
+      find.text(
+        'Choose Files, Text, Media and Folders. Media opens photos and '
+        'videos.',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'Check the names, then click Send. Click Hide to keep working. '
@@ -202,11 +208,14 @@ void main() {
     );
   });
 
-  testWidgets('an iPhone: no Folders', (tester) async {
+  testWidgets('an iPhone: all four cards too', (tester) async {
     app = FakeApp(apple: 'iPhone');
     await pump(tester);
     expect(
-      find.text('Choose Files, Text and Media. Media opens photos and videos.'),
+      find.text(
+        'Choose Files, Text, Media and Folders. Media opens photos and '
+        'videos.',
+      ),
       findsOneWidget,
     );
   });

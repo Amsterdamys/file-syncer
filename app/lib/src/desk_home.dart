@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'home_panels.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'fit_column.dart';
 import 'l10n.dart';
 import 'parts.dart';
 import 'recipients.dart';
@@ -132,13 +133,21 @@ class DeskBar extends StatelessWidget {
   }
 }
 
-/// A computer's home, as the design "Tide" has it: what runs or needs a
-/// look across the top, then the devices to send to with their ticks and
-/// the cards of what can be sent: **Files**, **Folder** and **Text**. From [kDeskWide] of
-/// window width the cards stand beside the devices, a hairline between
-/// them; below that under them, without their heading. The page scrolls
-/// as a whole where the window is too low for it.
-class DeskHome extends StatelessWidget {
+/// A computer's home, as the design "V03 Soft Colors" has it: what runs
+/// or needs a look across the top, then the devices to send to with their
+/// ticks and the cards of what can be sent: **Files**, **Text**,
+/// **Media** and **Folders**. From [kDeskWide] of window width the cards
+/// stand beside the devices, two by two, a hairline between them; below
+/// that under them in one row, without their heading, at the window's
+/// foot.
+///
+/// The devices scroll inside their own grid, and the cards stay where
+/// they are. In a small window the grid gives way first, showing fewer
+/// rows; the page scrolls as a whole only where the window is too low
+/// even for one row. The list and the panels are the same ones through a
+/// change of the window's size: what is ticked, where the grid stands and
+/// what runs stay.
+class DeskHome extends StatefulWidget {
   const DeskHome({
     super.key,
     required this.app,
@@ -162,7 +171,20 @@ class DeskHome extends StatelessWidget {
   /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
 
+  @override
+  State<DeskHome> createState() => _DeskHomeState();
+}
+
+class _DeskHomeState extends State<DeskHome> {
   static const double _widest = 1100;
+
+  /// The list and the panels keep their state when the window's width
+  /// puts them somewhere else on the page.
+  final _listKey = GlobalKey();
+  final _panelsKey = GlobalKey();
+
+  AppController get app => widget.app;
+  SendController get send => widget.send;
 
   @override
   Widget build(BuildContext context) {
@@ -179,17 +201,19 @@ class DeskHome extends StatelessWidget {
           final panelCount = homePanelCount(app, send);
           final strip = app.problem != null || app.hint != null;
           final panels = HomePanels(
+            key: _panelsKey,
             app: app,
             send: send,
             compact: !wide,
             sideBySide: wide,
           );
           final list = RecipientList(
+            key: _listKey,
             send: send,
             s: s,
             desktop: true,
             panels: panelCount,
-            onAddDevice: onAddDevice,
+            onAddDevice: widget.onAddDevice,
           );
           final actions = SendActions(
             s: s,
@@ -198,31 +222,30 @@ class DeskHome extends StatelessWidget {
             folder: app.shell.sendsFolders,
             media: app.shell.sendsMedia,
             panels: panelCount,
-            onFile: onSendFiles,
-            onFolder: onSendFolder,
-            onMedia: onSendMedia,
-            onText: onSendText,
+            onFile: widget.onSendFiles,
+            onFolder: widget.onSendFolder,
+            onMedia: widget.onSendMedia,
+            onText: widget.onSendText,
           );
           final side = wide ? (broad ? 42.0 : 34.0) : 22.0;
           final Widget page;
           if (!wide) {
-            page = Column(
-              // The cards stand at the foot of the window.
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            // The cards stand at the foot of the window and stay there:
+            // the grid of devices gives way first.
+            final before = <Widget>[
+              if (panelCount > 0 || strip) ...[
+                const SizedBox(height: 6),
+                panels,
+              ],
+              SizedBox(height: panelCount > 0 ? 8 : 12),
+            ];
+            page = FitColumn(
+              extent: box.maxHeight,
+              flex: before.length,
+              anchorLast: true,
               children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (panelCount > 0 || strip) ...[
-                      const SizedBox(height: 6),
-                      panels,
-                    ],
-                    SizedBox(height: panelCount > 0 ? 8 : 12),
-                    list,
-                  ],
-                ),
+                ...before,
+                list,
                 Padding(
                   padding: EdgeInsets.only(
                     top: panelCount > 0 ? 7 : 19,
@@ -283,10 +306,7 @@ class DeskHome extends StatelessWidget {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: _widest,
-                    minHeight: wide ? 0 : box.maxHeight,
-                  ),
+                  constraints: const BoxConstraints(maxWidth: _widest),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: side),
                     child: page,

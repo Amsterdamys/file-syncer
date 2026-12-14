@@ -10,6 +10,7 @@ import 'home_panels.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'fit_column.dart';
 import 'joiner.dart';
 import 'l10n.dart';
 import 'parts.dart';
@@ -93,6 +94,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await widget.askAccess();
     await _checkAccess();
   }
+
+  /// Under so much room under the top bar, Home is laid out for a low
+  /// screen.
+  static const double _lowBelow = 640;
 
   /// What is chosen is listed on a page; nothing is sent before the user
   /// says so there.
@@ -211,17 +216,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// What runs or needs a look, the devices with their ticks, and the two
-  /// cards at the foot (beside the devices on a phone held sideways).
-  /// The page is as high as the screen at least, and scrolls where that
-  /// is not enough; pulled down, it searches again.
+  /// What runs or needs a look, the devices with their ticks, and the
+  /// four cards at the foot (beside the devices on a phone held
+  /// sideways). The cards stay at the foot: where the screen is too low
+  /// for everything, the grid of devices shows fewer rows and scrolls
+  /// inside itself. The page scrolls as a whole only where even one row
+  /// has no room; pulled down, it searches again.
   Widget _body(
     BuildContext context,
     Strings s, {
     required double pad,
     required double height,
   }) {
-    final p = Palette.of(context);
     final send = widget.send;
     final canSend = send.sendable.isNotEmpty && !send.running;
     final size = MediaQuery.sizeOf(context);
@@ -229,7 +235,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // devices, so that both are in view.
     final sideways = size.width >= 620 && size.height < 520;
     final panelCount = homePanelCount(widget.app, send);
-    final devices = send.recipients.length;
+    // A screen too low for two rows of devices over the cards at their
+    // full height (an iPhone SE, a split screen): the cards and the room
+    // around them are as under a panel, so that a row of devices and all
+    // four cards are in view at once.
+    final low = !sideways && height < _lowBelow;
+    final tight = panelCount == 0 && low ? 1 : panelCount;
     final panels = HomePanels(
       app: widget.app,
       send: send,
@@ -247,66 +258,71 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       s: s,
       folder: shell.sendsFolders,
       media: shell.sendsMedia,
-      panels: panelCount,
+      panels: tight,
       onFile: canSend ? _sendFiles : null,
       onFolder: canSend ? _sendFolder : null,
       onMedia: canSend ? _sendMedia : null,
       onText: canSend ? _sendText : null,
     );
-    // The design's `.home`: more air with few devices, less under panels.
-    final few = devices > 0 && devices <= 3 && panelCount == 0;
-    final top = panelCount > 1 ? 13.0 : (panelCount == 1 ? 21.0 : 30.0);
     final strip = widget.app.problem != null;
-    final head = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (panelCount > 0 || strip) ...[const SizedBox(height: 10), panels],
+    final above = panelCount > 0 || strip;
+    // The design's `.home`: less air under panels.
+    final top = tight > 1 ? 10.0 : (tight == 1 ? 16.0 : 23.0);
+    final between = tight > 1 ? 10.0 : (tight == 1 ? 16.0 : 22.0);
+    final foot = tight > 1 ? 13.0 : (tight == 1 ? 14.0 : 22.0);
+    final Widget content;
+    if (sideways) {
+      // The cards stand beside the devices, and the page scrolls.
+      content = ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height - foot),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (above) ...[const SizedBox(height: 10), panels],
+            SizedBox(height: top),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 125, child: list),
+                const SizedBox(width: 22),
+                Expanded(flex: 100, child: actions),
+              ],
+            ),
+          ],
+        ),
+      );
+    } else {
+      // The cards stand at the foot of the screen and stay there: the
+      // list of devices gives way first, and scrolls inside its grid.
+      // Only where even one row of devices has no room does the page
+      // scroll as a whole.
+      final before = <Widget>[
+        if (above) ...[const SizedBox(height: 10), panels],
         SizedBox(height: top),
-        if (sideways)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 125, child: list),
-              const SizedBox(width: 22),
-              Expanded(flex: 100, child: actions),
-            ],
-          )
-        else
+      ];
+      content = FitColumn(
+        extent: height - foot,
+        flex: before.length,
+        anchorLast: true,
+        children: [
+          ...before,
           list,
-      ],
-    );
-    final foot = Padding(
-      padding: EdgeInsets.only(top: panelCount > 0 ? 14 : 28),
-      // With few devices a line parts the cards from them.
-      child: few
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: p.line)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(top: 26),
-                child: actions,
-              ),
-            )
-          : actions,
-    );
+          Padding(
+            padding: EdgeInsets.only(top: between),
+            child: actions,
+          ),
+        ],
+      );
+    }
     return PullToSearch(
       onSearch: send.search,
       child: SingleChildScrollView(
         // A page shorter than the screen can be pulled too.
         physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: height),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 22),
-            child: Column(
-              // The cards stand at the foot of the screen.
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [head, if (!sideways) foot],
-            ),
-          ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(pad, 0, pad, foot),
+          child: content,
         ),
       ),
     );

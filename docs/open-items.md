@@ -4,6 +4,50 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## V03 Soft Colors, the second step: device pictures, the device type, the grid, Media on computers, Folders on iPhone: built; one thing seen in the simulator (2026-12-14)
+
+`docs/decisions.md`, "V03: device pictures and the device type", "Media
+on computers is the file dialog", "Folders on iPhone and iPad".
+
+- **Seen in the iOS simulator** (an iPhone 17, with `tool/ios_drive`,
+  sample data): Home with the four cards; **Folders** opens the Files
+  picker; a folder with a file, a folder inside it with a file, an empty
+  folder and a hidden file was opened, and Review listed the two files
+  with the folders they lie in; **Cancel** in Review removed the copies;
+  the picker closed with its cross led back to Home, and opened again
+  afterwards.
+- **Not seen there:** a large folder (the "Preparing files" page and its
+  **Cancel** while a folder is copied are in the tests only), a folder
+  from iCloud Drive or another app's storage (what the security-scoped
+  access is for), a file that is only in iCloud ("Couldn't read the
+  folder"), an iPad, a real device, and a send of the folder to the end
+  (the simulated app had nobody to send to).
+- **Everything else was seen only in tests**, and in pictures painted by
+  them: the tiles and their grid, the cards at the foot, the Device type
+  page, the type travelling and being remembered.
+- **The Mac's dialog for Media** (`chooseMedia` in `Shell.swift`) was
+  compiled (`flutter build macos --debug`) and never run: not seen that
+  only pictures and videos can be picked, nor what it does with a Photos
+  library or a Live Photo.
+- **The Windows dialog for Media** was never built or run on Windows:
+  the test sees which endings the dialog is given, nothing more.
+- **No two real devices have exchanged a type.** The owner's devices
+  run a test build from before; updated one by one, the not yet updated
+  ones show the neutral picture for a while, and nothing else changes.
+- **An iPad starts as "Phone"** until its owner chooses Tablet: the
+  design says to assign the type by the kind of app, not by the model.
+- **The Android build** compiles (`flutter build apk --debug`); nothing
+  was run on the emulator or a phone.
+- **The design's "add more folders", the media gallery and sorting in
+  the review** are not built.
+- **The film and `designs/screenshots/`** show Home before the tiles.
+- **Words cut in two on the computer**: the list in `window_test.dart`
+  (`knownCuts`) is as it was; the new row and page of the device type
+  hold in the three languages at text ×2 at every tested size.
+- The iOS build leaves `xcshareddata/swiftpm/` folders under
+  `app/ios/` that git does not know; they were left where they are and
+  not committed.
+
 ## V03 Soft Colors, the first step: colours, the theme choice and the four cards: built, seen only in tests (2026-12-14)
 
 `docs/decisions.md`, "V03 Soft Colors: colours, themes and the four
@@ -28,14 +72,11 @@ cards".
 - **The first frame at the start** has the system's look until the
   settings are read; with Light chosen on a dark system that may be a
   dark blink. Not seen, not measured.
-- **Left for the next steps of the design**: the device illustrations
-  and the grid of recipients with its dots and its corner tick, the
-  count "4 online · 2 offline" in green (the design's darker green for
-  it, `#006747`, and the greens and reds of a chosen tile, `#005C42` and
-  `#A91E33`, are not in the palette yet), the device type, the media
-  gallery, sorting in the review, the top bar with Help on the page of a
+- **Left for the next steps of the design**: the media gallery,
+  sorting in the review, the top bar with Help on the page of a
   transfer (the design draws the three buttons there too; the app's
-  transfer page has its own bar).
+  transfer page has its own bar). The device pictures, the grid and the
+  device type came with the second step, above.
 - **A switch between the looks runs Flutter's short fade** of the theme
   (about a fifth of a second). The design says "in place"; whether the
   fade is wanted was not asked.

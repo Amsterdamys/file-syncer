@@ -15,6 +15,14 @@ import UniformTypeIdentifiers
 ///   that is only in iCloud, with no internet). Before photos are copied
 ///   out of the library it calls `preparing` back, so that the app can
 ///   say so.
+/// - `pickFolder`: the Files app's picker for one folder. iOS lets the
+///   app read a picked folder only while it holds the folder's
+///   security-scoped access, so the folder is copied at once, with all
+///   that lies in it, into `Caches/picked`. Answers with `path`, the
+///   copy (absent when nothing was picked), and `failed`, how many of
+///   its files could not be copied (kept in iCloud and not on the
+///   device, or no room); with any failed there is no `path`. Calls
+///   `preparing` back before it copies.
 /// - `cancelPick`: stops that copying; the pick is answered with nothing.
 /// - `hold` with `on`: asks iOS for the short while it gives an app that
 ///   left the screen with work under way, or gives it back.
@@ -56,6 +64,8 @@ final class Phone: NSObject {
       result(UIDevice.current.name)
     case "pickFiles":
       pick(from: arguments?["from"] as? String, result)
+    case "pickFolder":
+      pickFolder(result)
     case "cancelPick":
       cancelPick()
       result(nil)
@@ -79,6 +89,7 @@ final class Phone: NSObject {
     pickNumber += 1
     answering = false
     let picker: UIViewController
+    pickingFolder = false
     if from == "photos" {
       // Without the library itself: the picker runs outside the app and
       // hands over only what was picked, so there is nothing to allow.
@@ -109,6 +120,110 @@ final class Phone: NSObject {
     picker.presentationController?.delegate = self
   }
 
+  /// Whether the picker that is up is the one for a folder.
+  private var pickingFolder = false
+
+  private func pickFolder(_ result: @escaping FlutterResult) {
+    guard pending == nil, let screen = topScreen() else {
+      result(["failed": 0])
+      return
+    }
+    pickNumber += 1
+    answering = false
+    pickingFolder = true
+    // The folder itself, not a copy: iOS copies no folders. It is read
+    // where it lies, under the access iOS gives with it.
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+    picker.allowsMultipleSelection = false
+    picker.delegate = self
+    pending = result
+    screen.present(picker, animated: true)
+    picker.presentationController?.delegate = self
+  }
+
+  /// Copies the picked folder, with all that lies in it, to where picked
+  /// files go, and answers the pick with the copy.
+  private func copyFolder(_ url: URL) {
+    channel.invokeMethod("preparing", arguments: nil)
+    let copying = Copying()
+    self.copying = copying
+    DispatchQueue.global(qos: .userInitiated).async {
+      let scoped = url.startAccessingSecurityScopedResource()
+      defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+      var copy: URL?
+      var failed = 0
+      var coordinationError: NSError?
+      NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) {
+        readable in
+        guard let place = Phone.place(0) else {
+          failed = 1
+          return
+        }
+        let top = place.appendingPathComponent(Phone.safeName(readable.lastPathComponent),
+                                               isDirectory: true)
+        // Known from the start, so that a stop removes what was copied.
+        guard copying.keep(top, at: 0) else {
+          try? FileManager.default.removeItem(at: place)
+          return
+        }
+        failed = Phone.copyTree(from: readable, to: top, copying)
+        copy = top
+      }
+      if coordinationError != nil { failed = max(failed, 1) }
+      DispatchQueue.main.async {
+        // After a stop this answers nothing: the pick was answered then.
+        guard self.copying === copying else { return }
+        if failed > 0 || copy == nil {
+          copying.stop()
+          self.answer(["failed": max(failed, 1)])
+        } else {
+          self.answer(["path": copy!.path, "failed": 0])
+        }
+      }
+    }
+  }
+
+  /// Copies the files under [from] into [to], which it makes, folder by
+  /// folder; says how many could not be copied. What is hidden is left
+  /// out, as no device saves it; links too. A file that iOS keeps in
+  /// iCloud and not on the device (it stands there as a hidden
+  /// `.name.icloud`) counts as not copied. Stops when [copying] is
+  /// stopped.
+  private static func copyTree(from: URL, to: URL, _ copying: Copying) -> Int {
+    let files = FileManager.default
+    do {
+      try files.createDirectory(at: to, withIntermediateDirectories: true)
+    } catch {
+      return 1
+    }
+    let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
+    guard let entries = try? files.contentsOfDirectory(
+      at: from, includingPropertiesForKeys: keys, options: [])
+    else { return 1 }
+    var failed = 0
+    for entry in entries {
+      if copying.isStopped { return failed }
+      let name = entry.lastPathComponent
+      if name.hasPrefix(".") {
+        if name.hasSuffix(".icloud") { failed += 1 }
+        continue
+      }
+      let values = try? entry.resourceValues(forKeys: Set(keys))
+      if values?.isSymbolicLink == true { continue }
+      let target = to.appendingPathComponent(name)
+      if values?.isDirectory == true {
+        failed += copyTree(from: entry, to: target, copying)
+      } else if values?.isRegularFile == true {
+        do {
+          try files.copyItem(at: entry, to: target)
+        } catch {
+          failed += 1
+        }
+      }
+    }
+    return failed
+  }
+
   /// What a pick is answered with.
   private static func answer(_ paths: [String], failed: Int) -> [String: Any] {
     ["paths": paths, "failed": failed]
@@ -116,12 +231,18 @@ final class Phone: NSObject {
 
   /// Answers the pick under way, once.
   private func finish(_ paths: [String], failed: Int = 0) {
+    answer(Phone.answer(paths, failed: failed))
+  }
+
+  /// The same, with any answer.
+  private func answer(_ answer: [String: Any]) {
     DispatchQueue.main.async {
       guard let result = self.pending else { return }
       self.pending = nil
       self.answering = false
+      self.pickingFolder = false
       self.copying = nil
-      result(Phone.answer(paths, failed: failed))
+      result(answer)
     }
   }
 
@@ -229,6 +350,13 @@ final class Copying {
     return true
   }
 
+  /// Whether the user has given up.
+  var isStopped: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return stopped
+  }
+
   /// The copies, in the order their items were picked.
   var paths: [String] {
     lock.lock()
@@ -306,6 +434,14 @@ extension Phone: PHPickerViewControllerDelegate {
 extension Phone: UIDocumentPickerDelegate {
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
     answering = true
+    if pickingFolder {
+      guard let folder = urls.first else {
+        finish([])
+        return
+      }
+      copyFolder(folder)
+      return
+    }
     var paths: [String] = []
     for (index, url) in urls.enumerated() {
       // iOS put a copy into its inbox, where nothing clears it away: it is

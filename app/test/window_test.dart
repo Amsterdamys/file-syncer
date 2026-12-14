@@ -428,6 +428,164 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    /// Home's page, which scrolls as a whole only where the window is
+    /// too low for it.
+    ScrollPosition homePage(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(RecipientList),
+                matching: find.byType(Scrollable),
+              )
+              .last,
+        )
+        .position;
+
+    List<DeviceChoice> twelve({int chosen = 2}) => [
+      for (var i = 0; i < 12; i++)
+        DeviceChoice(
+          SavedDevice(id: 'd$i', name: 'Device $i'),
+          found: i < 8,
+          chosen: i < chosen,
+          type: const [
+            DeviceType.phone,
+            DeviceType.tablet,
+            DeviceType.pc,
+          ][i % 3],
+        ),
+    ];
+
+    for (final (size, shape) in [
+      (smallest, 'in one row under the devices'),
+      (usual, 'two by two beside the devices'),
+      (const Size(1190, 735), 'two by two beside the devices'),
+    ]) {
+      testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} with '
+          'twelve devices: three rows of two show and the rest scrolls '
+          'inside the grid, the four cards stand $shape and do not move, '
+          'and the window does not scroll', (tester) async {
+        app.current = app.current.copyWith(target: phone);
+        app.fakeShell.sendsMedia = true;
+        send.rows = twelve();
+        await pump(tester, size: size, wordFont: true);
+        expect(tester.takeException(), isNull);
+        expect(find.text('1–6 of 12'), findsOneWidget);
+        expect(homePage(tester).maxScrollExtent, 0);
+        Rect card(String name) =>
+            tester.getRect(find.byKey(ValueKey('action-$name')));
+        final before = [
+          for (final name in ['file', 'text', 'media', 'folder']) card(name),
+        ];
+        if (size == smallest) {
+          expect({for (final box in before) box.top}, hasLength(1));
+          expect(
+            before.first.top,
+            greaterThan(tester.getRect(find.byType(RecipientList)).bottom),
+          );
+        } else {
+          expect(before[1].top, before[0].top);
+          expect(before[2].top, greaterThan(before[0].bottom));
+          expect(before[3].top, before[2].top);
+          expect(
+            before[0].left,
+            greaterThan(tester.getRect(find.byType(RecipientList)).right),
+          );
+        }
+        for (final box in before) {
+          expect((Offset.zero & size).contains(box.center), isTrue);
+        }
+        await tester.drag(
+          find.byKey(const ValueKey('recipients-grid')),
+          const Offset(0, -500),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('7–12 of 12'), findsOneWidget);
+        expect(find.text('Device 11').hitTestable(), findsOneWidget);
+        expect([
+          for (final name in ['file', 'text', 'media', 'folder']) card(name),
+        ], before);
+        expect(homePage(tester).pixels, 0);
+      });
+    }
+
+    testWidgets('a small window with two panels above: one row of devices '
+        'shows, the cards stay at the foot, and the window does not '
+        'scroll', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.rows = twelve();
+      send.set(running: true);
+      send.activeView = going(
+        'Pixel 8',
+        progress: const Transfer(done: 1000, total: 4000),
+      );
+      app.arriving = const Transfer(done: 1000000000, total: 4000000000);
+      app.set(receiving: 'Receiving file 1 of 2…');
+      await pump(tester, size: smallest, wordFont: true);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(HomePanel), findsNWidgets(2));
+      expect(find.text('1–2 of 12'), findsOneWidget);
+      final cards = tester.getRect(find.byType(SendActions));
+      expect(cards.bottom, lessThanOrEqualTo(smallest.height));
+      expect(homePage(tester).maxScrollExtent, 0);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('recipients-grid'))).bottom,
+        lessThanOrEqualTo(cards.top),
+      );
+    });
+
+    testWidgets('a window too low for three rows of devices: the grid '
+        'gives way to two, the cards stay at the foot, and the window does '
+        'not scroll', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.rows = twelve();
+      const low = Size(420, 470);
+      await pump(tester, size: low, wordFont: true);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('1–4 of 12'), findsOneWidget);
+      expect(homePage(tester).maxScrollExtent, 0);
+      final cards = tester.getRect(find.byType(SendActions));
+      expect(cards.bottom, closeTo(low.height - 12, 0.5));
+      expect(
+        tester.getRect(find.byKey(const ValueKey('recipients-grid'))).bottom,
+        lessThanOrEqualTo(cards.top),
+      );
+    });
+
+    testWidgets('a window made smaller and larger keeps what is ticked, '
+        'the devices in view, and the panels of what runs', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.rows = twelve();
+      send.set(running: true);
+      send.activeView = going(
+        'Pixel 8',
+        progress: const Transfer(done: 1000, total: 4000),
+      );
+      await pump(tester, wordFont: true);
+      await tester.drag(
+        find.byKey(const ValueKey('recipients-grid')),
+        const Offset(0, -500),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('7–12 of 12'), findsOneWidget);
+      final list = tester.state(find.byType(RecipientList));
+      for (final size in [smallest, const Size(1190, 735), usual]) {
+        sized(tester, size);
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        // The same list, not a new one: it kept where it stood.
+        expect(tester.state(find.byType(RecipientList)), same(list));
+        // The row that was first in view still is.
+        expect(find.text('Device 6').hitTestable(), findsOneWidget);
+        expect(find.text('Device 0').hitTestable(), findsNothing);
+        expect(find.text('2 selected'), findsOneWidget);
+        expect(find.byType(HomePanel), findsOneWidget);
+      }
+      expect(find.text('7–12 of 12'), findsOneWidget);
+    });
+
     testWidgets('maximized, home is centred and at most 1100 wide; the bar '
         'spans the window', (tester) async {
       // A much larger window, and one that fills a screen.
@@ -977,24 +1135,25 @@ void main() {
       ]);
     });
 
-    testWidgets('a computer has three cards in one row, Files, Text and '
-        'Folders, and none for Media; Folders lists the folder with where '
-        'its files lie, and nothing asks which', (tester) async {
+    testWidgets('a computer has the four cards, two by two: Files, Text, '
+        'Media and Folders; Folders lists the folder with where its files '
+        'lie, and nothing asks which', (tester) async {
       app.current = app.current.copyWith(target: phone);
       app.fakeShell.folderPicked = [
         PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip'),
       ];
       await pump(tester, wordFont: true);
-      expect(find.byKey(const ValueKey('action-media')), findsNothing);
       final file = tester.getRect(find.byKey(const ValueKey('action-file')));
       final folder = tester.getRect(
         find.byKey(const ValueKey('action-folder')),
       );
+      final media = tester.getRect(find.byKey(const ValueKey('action-media')));
       final text = tester.getRect(find.byKey(const ValueKey('action-text')));
-      expect(folder.top, file.top);
       expect(text.top, file.top);
       expect(text.left, greaterThan(file.right));
-      expect(folder.left, greaterThan(text.right));
+      expect(media.top, greaterThan(file.bottom));
+      expect(folder.top, media.top);
+      expect(folder.left, greaterThan(media.right));
       await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(find.text('What do you want to send?'), findsNothing);
@@ -1006,6 +1165,28 @@ void main() {
       await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(send.calls, ['nothingInFolder']);
+    });
+
+    testWidgets('Media on a computer opens its chooser of pictures and '
+        'videos and lists what was picked for review; closed without a '
+        'choice, nothing happens', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester, wordFont: true);
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.calls, ['chooseMediaToSend']);
+      expect(send.calls, isEmpty);
+      app.fakeShell.nextMedia = [
+        PickedFile(File('/Users/me/a.jpg')),
+        PickedFile(File('/Users/me/b.mov')),
+      ];
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['prepare 2']);
+      expect(send.prepared.map((f) => f.file.path), [
+        '/Users/me/a.jpg',
+        '/Users/me/b.mov',
+      ]);
     });
 
     testWidgets('the popup of a send comes up in the window', (tester) async {
@@ -2321,7 +2502,11 @@ void main() {
           matching: find.text(eight.s.outdatedHint),
         );
         expect(hint, findsOneWidget, reason: name);
-        await fit.reachable(tester, hint, smallest, name);
+        // The grid stands on whole rows: the tile is what is reached,
+        // and its words with it.
+        await fit.reachable(tester, tile, smallest, name);
+        await tester.pumpAndSettle();
+        expect(hint.hitTestable(), findsOneWidget, reason: name);
       }
       expect(tester.takeException(), isNull);
       fit.wordsWhole(tester, 'here', known: knownCuts);
@@ -2466,9 +2651,11 @@ void main() {
             third.evaluate().isNotEmpty &&
             tester.getRect(third).bottom <= tester.getRect(rows).bottom &&
             tester.getRect(third).top >= tester.getRect(rows).top;
+        // The grid stands on whole rows: a row at a time.
+        final step = tester.getSize(find.byKey(const ValueKey('d0'))).height;
         for (var i = 0; i < 20 && !inList(); i++) {
-          await tester.drag(rows, const Offset(0, -40));
-          await tester.pump();
+          await tester.drag(rows, Offset(0, -step));
+          await tester.pumpAndSettle();
         }
         expect(inList(), isTrue, reason: 'the list scrolls to the third row');
         expect(third.hitTestable(), findsOneWidget);

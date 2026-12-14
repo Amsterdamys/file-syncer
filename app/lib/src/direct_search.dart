@@ -153,6 +153,7 @@ Future<FoundDevice?> _who(
     peer: peer,
     address: base,
     folders: json[kFoldersKey] == true,
+    type: DeviceType.read(json[kTypeKey]),
   );
 }, refusals: refusals);
 
@@ -703,6 +704,7 @@ class Search {
               peer: Peer(id: id, name: name),
               address: device.address,
               folders: device.folders,
+              type: device.type,
             );
     };
   }

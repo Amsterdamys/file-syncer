@@ -471,6 +471,48 @@ void main() {
     ));
   });
 
+  group('the type of this device', () {
+    test('is announced from the start, as the settings have it', () async {
+      await started();
+      expect(announcer.types, [DeviceType.phone]);
+    });
+
+    test('a new type is saved at once and announced without a restart, '
+        'under the same id and name', () async {
+      final (c, _) = await started();
+      var told = 0;
+      c.addListener(() => told++);
+      await c.setDeviceType(DeviceType.tablet);
+      expect(c.settings.deviceType, DeviceType.tablet);
+      expect(told, greaterThan(0));
+      expect((await store.load()).deviceType, DeviceType.tablet);
+      expect(announcer.types, [DeviceType.phone, DeviceType.tablet]);
+      expect(announcer.starts.last, (
+        const Peer(id: 'mac1', name: "Jordan's MacBook Pro"),
+        c.listeningPort!,
+      ));
+      expect(announcer.tags.last, testKey.tag);
+    });
+
+    test('the same type again, or none, is not announced again', () async {
+      final (c, _) = await started();
+      await c.setDeviceType(DeviceType.phone);
+      await c.setDeviceType(DeviceType.unknown);
+      expect(announcer.starts, hasLength(1));
+      expect(c.settings.deviceType, DeviceType.phone);
+    });
+
+    test('it stays through a rename and a new key', () async {
+      final (c, _) = await started();
+      await c.setDeviceType(DeviceType.pc);
+      await c.setName('Desk');
+      await c.startOver();
+      expect(c.settings.deviceType, DeviceType.pc);
+      expect(announcer.types.last, DeviceType.pc);
+      expect((await store.load()).deviceType, DeviceType.pc);
+    });
+  });
+
   test('an unchanged name is not announced again', () async {
     final (c, _) = await started();
     await c.setName("Jordan's MacBook Pro");
@@ -2685,6 +2727,23 @@ void main() {
       expect(c.knownDevices.values.single.lastSeen, clock.toUtc());
     });
 
+    test(
+      'what it said of itself is known with it: its type, and that it '
+      'keeps folders; a later contact that says nothing keeps both',
+      () async {
+        final (c, _) = await started();
+        c.sawDevice(tablet, type: DeviceType.tablet, folders: true);
+        expect(c.knownDevices[tablet.id]!.type, DeviceType.tablet);
+        expect(c.knownDevices[tablet.id]!.folders, isTrue);
+        c.sawDevice(tablet);
+        expect(c.knownDevices[tablet.id]!.type, DeviceType.tablet);
+        expect(c.knownDevices[tablet.id]!.folders, isTrue);
+        c.sawDevice(pixel);
+        expect(c.knownDevices[pixel.id]!.type, DeviceType.unknown);
+        expect(c.knownDevices[pixel.id]!.folders, isNull);
+      },
+    );
+
     test('not this device itself, and nothing without a key', () async {
       final (c, _) = await started();
       c.sawDevice(Peer(id: c.settings.id, name: 'Me'));
@@ -2890,6 +2949,13 @@ void main() {
     }
 
     const longer = Duration(hours: 1);
+
+    test('asked who it is, it says its type, as that is now', () async {
+      final (c, _) = await started();
+      expect((await who(c))['type'], 'phone');
+      await c.setDeviceType(DeviceType.tablet);
+      expect((await who(c))['type'], 'tablet');
+    });
 
     test('opens with six new digits for five minutes, announces join and '
         'says join when asked', () async {

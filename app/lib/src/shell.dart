@@ -118,9 +118,10 @@ abstract class Shell {
   /// the folder holds nothing that can be sent.
   Future<List<PickedFile>?> chooseFolderToSend(Strings s);
 
-  /// Whether the system has a chooser of its own for photos and videos
-  /// ([chooseMediaToSend]): home then has the card **Media**. On a phone
-  /// and a tablet, not on a computer.
+  /// Whether photos and videos can be chosen by themselves here
+  /// ([chooseMediaToSend]): home then has the card **Media**. A phone
+  /// and a tablet have a chooser of their own for it; a computer opens
+  /// its dialog of files, limited to pictures and videos.
   bool get sendsMedia;
 
   /// Lets the user pick photos and videos to send, any number of them;
@@ -304,10 +305,20 @@ class ChannelShell implements Shell {
   }
 
   @override
-  bool get sendsMedia => false;
+  bool get sendsMedia => true;
 
+  /// The Mac's chooser of files, limited to pictures and videos: any
+  /// number of them, no folders.
   @override
-  Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) async {
+    final paths = await _channel.invokeListMethod<String>('chooseMedia', {
+      'prompt': s.chooseFilesPrompt,
+      'message': s.chooseMediaMessage,
+    });
+    return [
+      for (final path in paths ?? const <String>[]) PickedFile(File(path)),
+    ];
+  }
 
   @override
   Future<void> showInFinder(String folder, List<String> names) => _channel

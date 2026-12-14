@@ -1,6 +1,8 @@
 /// Every text the app shows, in each language it speaks.
 library;
 
+import 'package:screensync_protocol/protocol.dart' show DeviceType;
+
 import 'known_devices.dart' show SeenAgo, SeenUnit;
 
 /// The languages of the interface.
@@ -421,6 +423,11 @@ abstract class Strings {
   String notRead(int count);
   String get notReadText;
 
+  /// A folder picked to send on an iPhone or iPad could not be copied for
+  /// sending, or not all of it.
+  String get folderNotRead;
+  String get folderNotReadText;
+
   /// [phoneNote] for a phone that receives in the background.
   String get phoneNoteBackground;
   String get receiveInBackground;
@@ -754,6 +761,46 @@ abstract class Strings {
   /// them are in view ("1–9 of 12").
   String get tapToSelect;
   String devicesCount(int online, int offline);
+
+  /// The two halves of [devicesCount], which the line under the devices
+  /// shows in two colours: "4 online", "2 offline".
+  String onlineCount(int count);
+  String offlineCount(int count);
+
+  /// When a device was last there, as its tile says it under its name:
+  /// the time alone, "12 min ago", "2 hours ago".
+  String seenTile(SeenAgo ago, {required DateTime now});
+
+  /// Settings → Setup → **Device type**: the row, and the heading of its
+  /// page.
+  String get deviceType;
+
+  /// The three types a device can say it is, and what a device that said
+  /// none is called to a screen reader.
+  String get typePhone;
+  String get typeTablet;
+  String get typePc;
+  String get typeUnknown;
+
+  /// The word for [type].
+  String typeName(DeviceType type) => switch (type) {
+    DeviceType.phone => typePhone,
+    DeviceType.tablet => typeTablet,
+    DeviceType.pc => typePc,
+    DeviceType.unknown => typeUnknown,
+  };
+
+  /// Under the heading of the page: whose picture is chosen, and for
+  /// whom. [name] is this device's.
+  String deviceTypeText(String name);
+
+  /// Over the card that shows this device as the others see it.
+  String get onOtherDevices;
+
+  /// A computer's dialog for choosing photos and videos: what it asks,
+  /// and what it calls the kind of file it shows.
+  String get chooseMediaMessage;
+  String get mediaFiles;
   String rangeOf(int from, int to, int total);
   String get showMoreDevices;
 
@@ -1265,6 +1312,13 @@ class _En extends Strings {
       'They may be in iCloud and not on this device. Connect to the '
       'internet, open them in Photos, then send them again.';
   @override
+  String get folderNotRead => "Couldn't read the folder";
+  @override
+  String get folderNotReadText =>
+      'Some of it may be in iCloud and not on this device, or there is '
+      'not enough free space. Open the folder in Files, wait until it is '
+      'downloaded, then send it again.';
+  @override
   String get phoneNoteBackground =>
       'Android shows a persistent notification while File Syncer is '
       'listening.';
@@ -1758,6 +1812,35 @@ class _En extends Strings {
   @override
   String devicesCount(int online, int offline) =>
       '$online online${offline > 0 ? ' · $offline offline' : ''}';
+  @override
+  String onlineCount(int count) => '$count online';
+  @override
+  String offlineCount(int count) => '$count offline';
+  @override
+  String seenTile(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.minutes => '${ago.count} min ago',
+    SeenUnit.hours => ago.count == 1 ? '1 hour ago' : '${ago.count} hours ago',
+    _ => seenLong(ago, now: now),
+  };
+  @override
+  String get deviceType => 'Device type';
+  @override
+  String get typePhone => 'Phone';
+  @override
+  String get typeTablet => 'Tablet';
+  @override
+  String get typePc => 'PC';
+  @override
+  String get typeUnknown => 'Device';
+  @override
+  String deviceTypeText(String name) =>
+      'Choose how $name appears on your other devices over Wi-Fi.';
+  @override
+  String get onOtherDevices => 'On your other devices';
+  @override
+  String get chooseMediaMessage => 'Choose the photos and videos to send';
+  @override
+  String get mediaFiles => 'Photos and videos';
   @override
   String rangeOf(int from, int to, int total) => '$from–$to of $total';
   @override
@@ -2332,6 +2415,13 @@ class _Ru extends Strings {
       'Возможно, они хранятся в iCloud, а не на устройстве. Подключитесь '
       'к интернету, откройте их в «Фото» и отправьте снова.';
   @override
+  String get folderNotRead => 'Не удалось прочитать папку';
+  @override
+  String get folderNotReadText =>
+      'Возможно, часть файлов хранится в iCloud, а не на устройстве, или '
+      'не хватает свободного места. Откройте папку в «Файлах», дождитесь '
+      'загрузки и отправьте её снова.';
+  @override
   String get phoneNoteBackground =>
       'Пока File Syncer ожидает файлы, Android показывает постоянное '
       'уведомление.';
@@ -2842,6 +2932,35 @@ class _Ru extends Strings {
   @override
   String devicesCount(int online, int offline) =>
       '$online в сети${offline > 0 ? ' · $offline не в сети' : ''}';
+  @override
+  String onlineCount(int count) => '$count в сети';
+  @override
+  String offlineCount(int count) => '$count не в сети';
+  @override
+  String seenTile(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.hours || SeenUnit.days => seenLong(ago, now: now),
+    _ => seenShort(ago, now: now),
+  };
+  @override
+  String get deviceType => 'Тип устройства';
+  @override
+  String get typePhone => 'Телефон';
+  @override
+  String get typeTablet => 'Планшет';
+  @override
+  String get typePc => 'ПК';
+  @override
+  String get typeUnknown => 'Устройство';
+  @override
+  String deviceTypeText(String name) =>
+      'Выберите, как $name выглядит на других ваших устройствах в сети '
+      'Wi-Fi.';
+  @override
+  String get onOtherDevices => 'На других ваших устройствах';
+  @override
+  String get chooseMediaMessage => 'Выберите фото и видео для отправки';
+  @override
+  String get mediaFiles => 'Фото и видео';
   @override
   String rangeOf(int from, int to, int total) => '$from–$to из $total';
   @override
@@ -3419,6 +3538,13 @@ class _Sr extends Strings {
       'Možda su u iCloud-u, a ne na uređaju. Povežite se na internet, '
       'otvorite ih u aplikaciji Photos, pa ih pošaljite ponovo.';
   @override
+  String get folderNotRead => 'Folder nije pročitan';
+  @override
+  String get folderNotReadText =>
+      'Možda je deo fajlova u iCloud-u, a ne na uređaju, ili nema dovoljno '
+      'slobodnog prostora. Otvorite folder u aplikaciji Files, sačekajte '
+      'da se preuzme, pa ga pošaljite ponovo.';
+  @override
   String get phoneNoteBackground =>
       'Dok File Syncer čeka fajlove, Android prikazuje stalno '
       'obaveštenje.';
@@ -3924,6 +4050,36 @@ class _Sr extends Strings {
   @override
   String devicesCount(int online, int offline) =>
       '$online na mreži${offline > 0 ? ' · $offline van mreže' : ''}';
+  @override
+  String onlineCount(int count) => '$count na mreži';
+  @override
+  String offlineCount(int count) => '$count van mreže';
+  @override
+  String seenTile(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.hours || SeenUnit.days => seenLong(ago, now: now),
+    _ => seenShort(ago, now: now),
+  };
+  @override
+  String get deviceType => 'Vrsta uređaja';
+  @override
+  String get typePhone => 'Telefon';
+  @override
+  String get typeTablet => 'Tablet';
+  @override
+  String get typePc => 'Računar';
+  @override
+  String get typeUnknown => 'Uređaj';
+  @override
+  String deviceTypeText(String name) =>
+      'Izaberite kako se $name prikazuje na vašim drugim uređajima preko '
+      'Wi-Fi mreže.';
+  @override
+  String get onOtherDevices => 'Na vašim drugim uređajima';
+  @override
+  String get chooseMediaMessage =>
+      'Izaberite fotografije i video-snimke za slanje';
+  @override
+  String get mediaFiles => 'Fotografije i video-snimci';
   @override
   String rangeOf(int from, int to, int total) => '$from–$to od $total';
   @override

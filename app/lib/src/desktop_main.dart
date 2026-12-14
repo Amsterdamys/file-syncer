@@ -85,6 +85,7 @@ Future<void> _macMain() async {
     File('$home/Library/Application Support/dev.screensync.mac/settings.json'),
     defaultFolder: '$home/Documents/phone-screenshots',
     defaultName: shell.deviceName,
+    defaultType: defaultDeviceType(computer: true),
   );
   final controller = AppController(
     store: store,

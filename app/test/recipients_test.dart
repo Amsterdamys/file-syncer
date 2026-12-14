@@ -2,17 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/art.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/device_art.dart';
 import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -27,13 +30,47 @@ DeviceChoice row(
   bool chosen = false,
   bool outdated = false,
   Duration? seen,
+  DeviceType type = DeviceType.unknown,
 }) => DeviceChoice(
   SavedDevice(id: id, name: name),
   found: found,
   chosen: chosen,
   outdated: outdated,
   lastSeen: seen == null ? null : now.toUtc().subtract(seen),
+  type: type,
 );
+
+/// A [FakeSend] whose ticks take: a tap on a tile ticks its row, and
+/// Select all every row that can be ticked.
+class TickingSend extends FakeSend {
+  TickingSend(super.app, {super.now});
+
+  DeviceChoice _with(DeviceChoice row, bool chosen) => DeviceChoice(
+    row.device,
+    found: row.found,
+    chosen: chosen,
+    outdated: row.outdated,
+    lastSeen: row.lastSeen,
+    type: row.type,
+  );
+
+  @override
+  Future<void> toggle(String id) async {
+    await super.toggle(id);
+    rows = [
+      for (final row in rows)
+        row.device.id == id ? _with(row, !row.chosen) : row,
+    ];
+    set();
+  }
+
+  @override
+  Future<void> selectAll() async {
+    await super.selectAll();
+    rows = [for (final row in rows) row.selectable ? _with(row, true) : row];
+    set();
+  }
+}
 
 SeenAgo seenAgoOf(DateTime now, Duration ago) =>
     seenAgo(now, now.subtract(ago))!;
@@ -163,15 +200,14 @@ void main() {
       send.rows = devices(6);
       await pump(tester, list(desktop: desktop), desktop: desktop);
       expect(find.byKey(const ValueKey('selected-count')), findsNothing);
-      expect(find.text('Tap to select'), findsOneWidget);
-      expect(find.text('4 online · 2 offline'), findsNothing);
+      // How many are there stands under the grid, chosen or not.
+      expect(find.text('4 online · 2 offline'), findsOneWidget);
 
       send.rows = devices(6, chosen: 2);
       send.set();
       await tester.pump();
       expect(find.text('2 selected'), findsOneWidget);
       expect(find.text('4 online · 2 offline'), findsOneWidget);
-      expect(find.text('Tap to select'), findsNothing);
     });
 
     testWidgets('Select all becomes Clear all once every device that can be '
@@ -195,8 +231,7 @@ void main() {
       send.rows = devices(1);
       await pump(tester, list(desktop: desktop), desktop: desktop);
       expect(find.text('Select all'), findsNothing);
-      expect(find.text('1 online'), findsNothing);
-      expect(find.text('Tap to select'), findsOneWidget);
+      expect(find.text('1 online'), findsOneWidget);
     });
 
     testWidgets('Search again reads Searching with its dots while the search '
@@ -408,8 +443,18 @@ void main() {
         'there ($where)', (tester) async {
       send.rows = [row('win', 'Windows laptop', found: false)];
       await pump(tester, list(desktop: desktop), desktop: desktop);
-      expect(find.text('Offline'), findsOneWidget);
-      expect(find.textContaining('Last seen'), findsNothing);
+      // A computer says it in a word, a phone with its red dot.
+      expect(find.text('Offline'), desktop ? findsOneWidget : findsNothing);
+      expect(
+        (tester
+                    .widget<Container>(find.byKey(const ValueKey('tile-dot')))
+                    .decoration!
+                as BoxDecoration)
+            .color,
+        Palette.light.offlineDot,
+      );
+      expect(find.byKey(const ValueKey('tile-seen')), findsNothing);
+      expect(find.textContaining('ago'), findsNothing);
     });
 
     testWidgets('the tiles keep their ticks, and the grid its place, through '
@@ -505,20 +550,6 @@ void main() {
       }
     });
 
-    testWidgets('a ticked tile has the tick in its corner, and no other tile '
-        'has anything there', (tester) async {
-      send.rows = devices(3, chosen: 1);
-      await pump(tester, list());
-      final mark = find.byKey(const ValueKey('tile-mark'));
-      expect(mark, findsOneWidget);
-      expect(find.descendant(of: tile('d0'), matching: mark), findsOneWidget);
-      // At the top right corner.
-      final corner = tester.getTopRight(tile('d0'));
-      expect(tester.getTopRight(mark).dx, closeTo(corner.dx, 2));
-      expect(tester.getTopRight(mark).dy, closeTo(corner.dy, 2));
-      expect(find.byKey(const ValueKey('tile-box')), findsNothing);
-    });
-
     testWidgets('a tile says when its device was last seen, in the short '
         'form', (tester) async {
       send.rows = [
@@ -530,53 +561,17 @@ void main() {
       ];
       await pump(tester, list());
       for (final words in [
-        'Last seen just now',
-        'Last seen 12m ago',
-        'Last seen 2h ago',
-        'Last seen 3d ago',
-        'Last seen Nov 9',
+        'just now',
+        '12 min ago',
+        '2 hours ago',
+        '3 days ago',
+        'Nov 9',
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);
       }
     });
 
-    testWidgets('three rows show, and the rest is reached inside the grid; '
-        'the line says which are in view, and a tap on it goes to the next '
-        'ones and from the end back to the first', (tester) async {
-      send.rows = devices(12, chosen: 1);
-      await pump(tester, list());
-      expect(find.text('1–9 of 12'), findsOneWidget);
-      expect(find.text('8 online · 4 offline'), findsOneWidget);
-      final grid = find.byKey(const ValueKey('recipients-grid'));
-      final rowHigh = tester.getSize(tile('d0')).height;
-      expect(tester.getSize(grid).height, closeTo(3 * rowHigh + 2 * 9, 0.5));
-      // The fourth row is not in view.
-      expect(
-        tester.getTopLeft(tile('d9')).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(grid).dy),
-      );
-
-      await tester.tap(find.byKey(const ValueKey('range')));
-      await tester.pumpAndSettle();
-      expect(find.text('4–12 of 12'), findsOneWidget);
-      expect(
-        tester.getBottomLeft(tile('d9')).dy,
-        lessThanOrEqualTo(tester.getBottomLeft(grid).dy + 0.5),
-      );
-
-      await tester.tap(find.byKey(const ValueKey('range')));
-      await tester.pumpAndSettle();
-      expect(find.text('1–9 of 12'), findsOneWidget);
-    });
-
-    testWidgets('nine devices fit in the three rows: no range', (tester) async {
-      send.rows = devices(9, chosen: 1);
-      await pump(tester, list());
-      expect(find.byKey(const ValueKey('range')), findsNothing);
-      expect(find.text('6 online · 3 offline'), findsOneWidget);
-    });
-
-    testWidgets('under panels two rows show', (tester) async {
+    testWidgets('under panels two rows show too', (tester) async {
       send.rows = devices(9, chosen: 1);
       await pump(tester, list(panels: 1));
       expect(find.text('1–6 of 9'), findsOneWidget);
@@ -623,24 +618,16 @@ void main() {
   });
 
   group('a computer', () {
-    testWidgets('two tiles to a row, each with a box at its end, ticked or '
-        'empty; one device has the row to itself', (tester) async {
+    testWidgets('two tiles to a row, the tick only in the corner of a '
+        'chosen one; one device has the row to itself', (tester) async {
       send.rows = devices(6, chosen: 1);
       await pump(tester, list(desktop: true), desktop: true);
-      expect(find.byKey(const ValueKey('tile-box')), findsNWidgets(6));
-      expect(find.byKey(const ValueKey('tile-mark')), findsNothing);
+      expect(find.byKey(const ValueKey('tile-box')), findsNothing);
+      expect(find.byKey(const ValueKey('tile-mark')), findsOneWidget);
       final tops = {
         for (var i = 0; i < 6; i++) tester.getTopLeft(tile('d$i')).dy,
       };
       expect(tops, hasLength(3));
-      final box = find.descendant(
-        of: tile('d0'),
-        matching: find.byKey(const ValueKey('tile-box')),
-      );
-      expect(
-        tester.getCenter(box).dx,
-        greaterThan(tester.getCenter(tile('d0')).dx),
-      );
       // The name stands at the start, over whether the device is there.
       expect(
         tester.getTopLeft(find.text('MacBook Pro')).dx,
@@ -653,8 +640,8 @@ void main() {
       expect(tester.getSize(tile('d0')).width, greaterThan(500));
     });
 
-    testWidgets('a tile says when its device was last seen, in the longer '
-        'form; in a small window in the short one', (tester) async {
+    testWidgets('a tile says when its device was last seen, the time '
+        'alone, in a small window too', (tester) async {
       send.rows = [
         row('b', 'Travel', found: false, seen: const Duration(minutes: 12)),
         row('c', 'Studio', found: false, seen: const Duration(hours: 2)),
@@ -663,10 +650,10 @@ void main() {
       ];
       await pump(tester, list(desktop: true), desktop: true);
       for (final words in [
-        'Last seen 12 min ago',
-        'Last seen 2 hr ago',
-        'Last seen 1 day ago',
-        'Last seen 3 days ago',
+        '12 min ago',
+        '2 hours ago',
+        '1 day ago',
+        '3 days ago',
       ]) {
         expect(find.text(words), findsOneWidget, reason: words);
       }
@@ -676,7 +663,7 @@ void main() {
         desktop: true,
         size: const Size(420, 540),
       );
-      expect(find.text('Last seen 12m ago'), findsOneWidget);
+      expect(find.text('12 min ago'), findsOneWidget);
     });
 
     testWidgets('three rows show; in a small window two under one panel and '
@@ -731,6 +718,692 @@ void main() {
         });
       }
     }
+  });
+
+  group('V03, a phone: tiles with pictures', () {
+    const types = [DeviceType.pc, DeviceType.tablet, DeviceType.phone];
+
+    /// [count] devices, each with a type; the last third not there.
+    List<DeviceChoice> typed(int count, {int chosen = 0}) => [
+      for (final (i, one) in devices(count, chosen: chosen).indexed)
+        DeviceChoice(
+          one.device,
+          found: one.found,
+          chosen: one.chosen,
+          lastSeen: one.lastSeen,
+          type: types[i % 3],
+        ),
+    ];
+
+    Rect rectOf(WidgetTester tester, String id) => tester.getRect(tile(id));
+
+    DeviceArt art(WidgetTester tester, String id) => tester.widget<DeviceArt>(
+      find.descendant(of: tile(id), matching: find.byType(DeviceArt)),
+    );
+
+    Finder inTile(String id, String key) =>
+        find.descendant(of: tile(id), matching: find.byKey(ValueKey(key)));
+
+    testWidgets('each tile has the picture of its device\'s type; a type '
+        'that is not known has the monitor with a phone; a device that is '
+        'not there is drawn paler', (tester) async {
+      send.rows = [
+        row('mac', 'MacBook Pro', type: DeviceType.pc),
+        row('pad', 'iPad', type: DeviceType.tablet),
+        row('px', 'Pixel 8', type: DeviceType.phone),
+        row('old', 'Studio'),
+        row(
+          'win',
+          'Windows laptop',
+          found: false,
+          type: DeviceType.pc,
+          seen: const Duration(minutes: 12),
+        ),
+      ];
+      await pump(tester, list());
+      expect(art(tester, 'mac').type, DeviceType.pc);
+      expect(art(tester, 'pad').type, DeviceType.tablet);
+      expect(art(tester, 'px').type, DeviceType.phone);
+      expect(art(tester, 'old').type, DeviceType.unknown);
+      expect(art(tester, 'mac').away, isFalse);
+      expect(art(tester, 'win').type, DeviceType.pc);
+      expect(art(tester, 'win').away, isTrue);
+      // The picture stands over the name, in the middle.
+      final picture = tester.getRect(
+        find.descendant(of: tile('mac'), matching: find.byType(DeviceArt)),
+      );
+      final name = tester.getRect(find.text('MacBook Pro'));
+      expect(picture.bottom, lessThanOrEqualTo(name.top));
+      expect(picture.center.dx, closeTo(rectOf(tester, 'mac').center.dx, 0.6));
+    });
+
+    testWidgets('the dot at the top left says whether the device is there: '
+        'green, or red; the violet tick at the top right only when it is '
+        'chosen; both on one line', (tester) async {
+      send.rows = [
+        row('mac', 'MacBook Pro', chosen: true),
+        row('pad', 'iPad'),
+        row('win', 'Windows laptop', found: false, chosen: true),
+        row('desk', 'Desk', found: false),
+      ];
+      await pump(tester, list());
+      Color dot(String id) =>
+          (tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
+                  as BoxDecoration)
+              .color!;
+      expect(dot('mac'), Palette.light.onlineDot);
+      expect(dot('pad'), Palette.light.onlineDot);
+      expect(dot('win'), Palette.light.offlineDot);
+      expect(dot('desk'), Palette.light.offlineDot);
+      expect(inTile('mac', 'tile-mark'), findsOneWidget);
+      expect(inTile('win', 'tile-mark'), findsOneWidget);
+      expect(inTile('pad', 'tile-mark'), findsNothing);
+      expect(inTile('desk', 'tile-mark'), findsNothing);
+      final box = rectOf(tester, 'mac');
+      final dotAt = tester.getRect(inTile('mac', 'tile-dot'));
+      final markAt = tester.getRect(inTile('mac', 'tile-mark'));
+      expect(dotAt.size, const Size(10, 10));
+      expect(markAt.size, const Size(17, 17));
+      expect(dotAt.center.dy, closeTo(markAt.center.dy, 0.01));
+      // 17-unit corners, 9 in from the edges.
+      expect(dotAt.center - box.topLeft, const Offset(17.5, 17.5));
+      expect(box.topRight - markAt.center, const Offset(17.5, -17.5));
+      final mark =
+          tester.widget<Container>(inTile('mac', 'tile-mark')).decoration!
+              as BoxDecoration;
+      expect(mark.color, Palette.light.selection);
+      // A phone's tile has no word for it: the dot says it, and the
+      // screen reader hears it.
+      expect(find.text('Online'), findsNothing);
+      expect(find.text('Offline'), findsNothing);
+    });
+
+    testWidgets('a chosen tile has the violet rim and the chosen fill; '
+        'the others the plain surface', (tester) async {
+      send.rows = [row('mac', 'MacBook Pro', chosen: true), row('pad', 'iPad')];
+      await pump(tester, list());
+      SoftPainter painter(String id) =>
+          tester.widget<CustomPaint>(inTile(id, 'tile-surface')).painter!
+              as SoftPainter;
+      expect(painter('mac').border, Palette.light.selection);
+      expect(painter('mac').borderWidth, 2);
+      expect(painter('mac').fill, Palette.light.chosen);
+      expect(painter('pad').border, Palette.light.line);
+      expect(painter('pad').borderWidth, 1);
+      expect(painter('pad').fill, [
+        Palette.light.surface,
+        Palette.light.surface,
+      ]);
+    });
+
+    testWidgets('one or two devices share the row, three or more stand '
+        'three to a row: 1, 2, 3 and 6 devices', (tester) async {
+      // 396 wide, 22 of room at each side: 352 for the tiles.
+      send.rows = typed(1);
+      await pump(tester, list());
+      expect(rectOf(tester, 'd0').size, const Size(352, 146));
+      send.rows = typed(2);
+      send.set();
+      await tester.pump();
+      expect(rectOf(tester, 'd0').size, const Size(171, 146));
+      expect(rectOf(tester, 'd1').left - rectOf(tester, 'd0').right, 9);
+      expect(rectOf(tester, 'd1').top, rectOf(tester, 'd0').top);
+      send.rows = typed(3);
+      send.set();
+      await tester.pump();
+      expect(rectOf(tester, 'd0').size, const Size(111, 146));
+      expect(rectOf(tester, 'd2').top, rectOf(tester, 'd0').top);
+      send.rows = typed(6);
+      send.set();
+      await tester.pump();
+      expect(rectOf(tester, 'd0').size, const Size(111, 126));
+      expect(rectOf(tester, 'd2').top, rectOf(tester, 'd0').top);
+      expect(rectOf(tester, 'd3').top, rectOf(tester, 'd0').bottom + 9);
+      expect(rectOf(tester, 'd5').top, rectOf(tester, 'd3').top);
+      // All six in view: nothing scrolls, and no range.
+      expect(find.byKey(const ValueKey('range')), findsNothing);
+      expect(find.byKey(const ValueKey('grid-thumb')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('recipients-grid')),
+          matching: find.byType(Scrollable),
+        ),
+        findsNothing,
+      );
+    });
+
+    for (final count in [7, 12]) {
+      testWidgets('$count devices: two rows of three show, the rest is '
+          'reached inside the grid, and a small thumb says where', (
+        tester,
+      ) async {
+        send.rows = typed(count);
+        await pump(tester, list());
+        final grid = tester.getRect(
+          find.byKey(const ValueKey('recipients-grid')),
+        );
+        // Two rows of 126 and the 9 between them, with 3 of room above
+        // and below for what the tiles draw around themselves.
+        expect(grid.height, 2 * 126 + 9 + 6);
+        expect(rectOf(tester, 'd0').size, const Size(111, 126));
+        expect(grid.contains(rectOf(tester, 'd5').center), isTrue);
+        expect(find.byKey(const ValueKey('grid-thumb')), findsOneWidget);
+        expect(find.text('1–6 of $count'), findsOneWidget);
+        // The seventh is there, below what shows.
+        await tester.drag(
+          find.byKey(const ValueKey('recipients-grid')),
+          const Offset(0, -400),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getRect(find.byKey(const ValueKey('recipients-grid')))
+              .contains(rectOf(tester, 'd6').center),
+          isTrue,
+        );
+      });
+    }
+
+    testWidgets('the range goes on by what shows: 1–6 of 12, 7–12 of 12, '
+        'and from the last back to the first', (tester) async {
+      send.rows = typed(12);
+      await pump(tester, list(), still: true);
+      final range = find.byKey(const ValueKey('range'));
+      expect(find.text('1–6 of 12'), findsOneWidget);
+      await tester.tap(range);
+      await tester.pump();
+      expect(find.text('7–12 of 12'), findsOneWidget);
+      final grid = tester.getRect(
+        find.byKey(const ValueKey('recipients-grid')),
+      );
+      expect(grid.contains(rectOf(tester, 'd6').center), isTrue);
+      expect(grid.contains(rectOf(tester, 'd11').center), isTrue);
+      expect(grid.contains(rectOf(tester, 'd0').center), isFalse);
+      await tester.tap(range);
+      await tester.pump();
+      expect(find.text('1–6 of 12'), findsOneWidget);
+    });
+
+    testWidgets('a last row that is not full: 1–6 of 9, then 4–9 of 9', (
+      tester,
+    ) async {
+      send.rows = typed(9);
+      await pump(tester, list(), still: true);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(find.text('4–9 of 9'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(find.text('1–6 of 9'), findsOneWidget);
+    });
+
+    testWidgets('a swipe stops at whole rows', (tester) async {
+      send.rows = typed(12);
+      await pump(tester, list());
+      await tester.drag(
+        find.byKey(const ValueKey('recipients-grid')),
+        const Offset(0, -100),
+      );
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('recipients-grid')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      expect(position.pixels % 135, closeTo(0, 0.5));
+      expect(position.pixels, greaterThan(0));
+    });
+
+    testWidgets('the thumb is as long as the part in view, and moves with '
+        'it', (tester) async {
+      send.rows = typed(12);
+      await pump(tester, list(), still: true);
+      GridThumb thumb() =>
+          tester.widget<GridThumb>(find.byKey(const ValueKey('grid-thumb')));
+      expect(thumb().visible, closeTo(0.5, 0.02));
+      expect(thumb().offset, 0);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(thumb().offset, closeTo(0.5, 0.02));
+      // It stands in the gutter, outside the tiles.
+      expect(
+        tester.getRect(find.byKey(const ValueKey('grid-thumb'))).left,
+        greaterThanOrEqualTo(rectOf(tester, 'd8').right),
+      );
+    });
+
+    testWidgets('ticks stay through the ranges, on devices that are not '
+        'there too; Select all ticks those out of view and those that are '
+        'not there, and the count stays in view', (tester) async {
+      final ticking = TickingSend(app, now: () => now)..rows = typed(12);
+      send = ticking;
+      await pump(tester, list(), still: true);
+      await tester.tap(tile('d1'));
+      await tester.pump();
+      expect(find.text('1 selected'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      // An offline one, in the second range.
+      expect(ticking.rows[10].online, isFalse);
+      await tester.tap(tile('d10'));
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(inTile('d10', 'tile-mark'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(inTile('d1', 'tile-mark'), findsOneWidget);
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('select-all')));
+      await tester.pump();
+      expect(find.text('12 selected'), findsOneWidget);
+      expect(ticking.rows.every((row) => row.chosen), isTrue);
+      expect(find.text('Clear all'), findsOneWidget);
+      // Still at the first range: the grid did not move.
+      expect(find.text('1–6 of 12'), findsOneWidget);
+    });
+
+    testWidgets('under the grid: how many are there in green, how many '
+        'are not in grey, counted over all of them, and Search again', (
+      tester,
+    ) async {
+      send.rows = typed(12);
+      await pump(tester, list());
+      final totals = tester.widget<Text>(
+        find.byKey(const ValueKey('device-totals')),
+      );
+      final spans = (totals.textSpan! as TextSpan).children!.cast<TextSpan>();
+      expect(totals.textSpan!.toPlainText(), '8 online · 4 offline');
+      expect(spans.first.text, '8 online');
+      expect(spans.first.style!.color, Palette.light.online);
+      expect(spans.last.text, '4 offline');
+      expect(spans.last.style, isNull);
+      expect(totals.style!.color, Palette.light.muted);
+      expect(find.text('Search again'), findsOneWidget);
+      // Nobody away: the second half is not there.
+      send.rows = [row('mac', 'MacBook Pro'), row('pad', 'iPad')];
+      send.set();
+      await tester.pump();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('device-totals')))
+            .textSpan!
+            .toPlainText(),
+        '2 online',
+      );
+    });
+
+    testWidgets('a device that is not there says when it was last there, '
+        'in the middle under its name; one that is there says nothing '
+        'there, and the names of a row stand on one line', (tester) async {
+      send.rows = [
+        row('mac', 'MacBook Pro'),
+        row(
+          'win',
+          'Windows laptop',
+          found: false,
+          seen: const Duration(minutes: 12),
+        ),
+        row('desk', 'Desk', found: false, seen: const Duration(hours: 2)),
+        row('trip', 'Travel', found: false, seen: const Duration(days: 1)),
+        row('never', 'Guest room', found: false),
+      ];
+      await pump(tester, list());
+      expect(find.text('12 min ago'), findsOneWidget);
+      expect(find.text('2 hours ago'), findsOneWidget);
+      expect(find.text('1 day ago'), findsOneWidget);
+      expect(find.textContaining('Last seen'), findsNothing);
+      final seen = tester.getRect(find.text('12 min ago'));
+      final name = tester.getRect(find.text('Windows laptop'));
+      expect(seen.top, greaterThanOrEqualTo(name.bottom));
+      expect(seen.center.dx, closeTo(rectOf(tester, 'win').center.dx, 0.6));
+      expect(name.center.dx, closeTo(rectOf(tester, 'win').center.dx, 0.6));
+      // With a time under it or without: the same line.
+      expect(
+        tester.getRect(find.text('MacBook Pro')).top,
+        tester.getRect(find.text('Windows laptop')).top,
+      );
+      expect(
+        tester.getRect(find.text('Guest room')).top,
+        tester.getRect(find.text('Travel')).top,
+      );
+    });
+
+    testWidgets('a long name has two lines at the most, cut with "…"; the '
+        'whole name is said to a screen reader and comes up when the '
+        'tile is held', (tester) async {
+      final handle = tester.ensureSemantics();
+      const long = 'Office laptop with a very long device name';
+      send.rows = [
+        row('long', long, type: DeviceType.pc),
+        row('mac', 'MacBook Pro'),
+        row('pad', 'iPad'),
+        row('px', 'Pixel 8'),
+      ];
+      await pump(tester, list());
+      final name = tester.renderObject<RenderParagraph>(find.text(long));
+      expect(name.maxLines, 2);
+      expect(name.overflow, TextOverflow.ellipsis);
+      expect(name.didExceedMaxLines, isTrue);
+      expect(name.size.height, closeTo(2 * 14 * 1.28, 1.5));
+      // Every tile of the grid is as high as this one, and nothing is
+      // outside its tile.
+      expect(rectOf(tester, 'long').height, rectOf(tester, 'mac').height);
+      expect(
+        rectOf(tester, 'long').contains(
+          tester.getRect(find.text(long)).bottomCenter - const Offset(0, 1),
+        ),
+        isTrue,
+      );
+      expect(tester.getSemantics(checkbox('long')).label, startsWith(long));
+      expect(
+        tester
+            .widget<Tooltip>(
+              find.descendant(of: tile('long'), matching: find.byType(Tooltip)),
+            )
+            .message,
+        long,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a tile is one checkbox for a screen reader: its name, its '
+        'type, whether it is there, when it was last seen, and whether it '
+        'is chosen', (tester) async {
+      final handle = tester.ensureSemantics();
+      send.rows = [
+        row('mac', 'MacBook Pro', chosen: true, type: DeviceType.pc),
+        row(
+          'pad',
+          'iPad',
+          found: false,
+          type: DeviceType.tablet,
+          seen: const Duration(minutes: 12),
+        ),
+        row('old', 'Studio'),
+      ];
+      await pump(tester, list());
+      expect(
+        tester.getSemantics(checkbox('mac')),
+        matchesSemantics(
+          label: 'MacBook Pro, PC, Online',
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(checkbox('pad')),
+        matchesSemantics(
+          label:
+              'iPad, Tablet, Offline, Last seen 12 min ago, '
+              'Nov 29, 2026, 14:48',
+          hasCheckedState: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      // A type that is not known is not made up.
+      expect(tester.getSemantics(checkbox('old')).label, 'Studio, Online');
+      handle.dispose();
+    });
+
+    testWidgets('under Home\'s panels the tiles are lower: 93 under one, '
+        '86 under two, with smaller corners', (tester) async {
+      send.rows = typed(3, chosen: 1);
+      await pump(tester, list(panels: 1));
+      expect(rectOf(tester, 'd0').size, const Size(111, 93));
+      expect(tester.getRect(inTile('d0', 'tile-dot')).size, const Size(9, 9));
+      expect(
+        tester.getRect(inTile('d0', 'tile-mark')).size,
+        const Size(15, 15),
+      );
+      await pump(tester, list(panels: 2));
+      expect(rectOf(tester, 'd0').size, const Size(111, 86));
+      // The picture still has room, over the name.
+      final picture = tester.getRect(
+        find.descendant(of: tile('d0'), matching: find.byType(DeviceArt)),
+      );
+      expect(picture.height, greaterThan(20));
+      expect(
+        picture.bottom,
+        lessThanOrEqualTo(tester.getRect(find.text(names[0])).top),
+      );
+    });
+
+    testWidgets('the arrow keys go from tile to tile, across and down, '
+        'and the tile with the focus has a ring', (tester) async {
+      send.rows = typed(6);
+      await pump(tester, list());
+      // Select all first, then the first tile.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      SoftPainter painter(String id) =>
+          tester.widget<CustomPaint>(inTile(id, 'tile-surface')).painter!
+              as SoftPainter;
+      expect(painter('d0').borderWidth, 2.5);
+      expect(painter('d0').border, Palette.light.ink);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d1');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d4');
+      expect(painter('d4').borderWidth, 2.5);
+      expect(painter('d0').borderWidth, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d3');
+    });
+
+    testWidgets('the keyboard brings a device below what shows into view', (
+      tester,
+    ) async {
+      send.rows = typed(12);
+      await pump(tester, list(), still: true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      for (var i = 0; i < 7; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d7');
+      expect(
+        tester
+            .getRect(find.byKey(const ValueKey('recipients-grid')))
+            .contains(rectOf(tester, 'd7').center),
+        isTrue,
+      );
+    });
+
+    testWidgets('where there is less room than two rows need, one row '
+        'shows, and the range counts by it', (tester) async {
+      send.rows = typed(12);
+      await pump(
+        tester,
+        // As Home gives it: so much and no more.
+        SizedBox(height: 300, child: list()),
+        still: true,
+      );
+      // The line under the grid follows what the grid was given.
+      await tester.pump();
+      final grid = tester.getRect(
+        find.byKey(const ValueKey('recipients-grid')),
+      );
+      expect(grid.height, 126 + 6);
+      expect(find.text('1–3 of 12'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(find.text('4–6 of 12'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dark: the tiles have the dark look\'s dots and tick', (
+      tester,
+    ) async {
+      send.rows = [
+        row('mac', 'MacBook Pro', chosen: true),
+        row('win', 'Windows laptop', found: false),
+      ];
+      await pump(tester, list(), brightness: Brightness.dark);
+      Color colour(String id, String key) =>
+          (tester.widget<Container>(inTile(id, key)).decoration!
+                  as BoxDecoration)
+              .color!;
+      expect(colour('mac', 'tile-dot'), Palette.dark.onlineDot);
+      expect(colour('win', 'tile-dot'), Palette.dark.offlineDot);
+      expect(colour('mac', 'tile-mark'), Palette.dark.selection);
+    });
+  });
+
+  group('V03: how many are there', () {
+    late FakeApp app;
+    late FakeSend send;
+    setUp(() {
+      app = FakeApp();
+      send = FakeSend(app);
+    });
+
+    testWidgets('with none of them there, the line says only how many are '
+        'away', (tester) async {
+      send.rows = [
+        for (var i = 0; i < 2; i++)
+          DeviceChoice(
+            SavedDevice(id: 'd$i', name: 'Device $i'),
+            found: false,
+            chosen: false,
+          ),
+      ];
+      await tester.pumpWidget(
+        Device(
+          phone: true,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: Scaffold(
+              body: RecipientList(send: send, s: app.strings, desktop: false),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('2 offline'), findsOneWidget);
+      expect(find.textContaining('0 online'), findsNothing);
+    });
+  });
+
+  group('V03, a computer: tiles with the picture at the left', () {
+    Finder inTile(String id, String key) =>
+        find.descendant(of: tile(id), matching: find.byKey(ValueKey(key)));
+
+    for (final (size, cell, picture) in [
+      (const Size(420, 540), 66.0, 38.0),
+      (const Size(810, 620), 88.0, 44.0),
+      (const Size(1190, 735), 102.0, 60.0),
+    ]) {
+      testWidgets('at ${size.width.toInt()}: two to a row; the picture, '
+          'then the name, the word with its dot, and when it was last '
+          'there; the tick in the corner of a chosen one', (tester) async {
+        send.rows = [
+          row('px', 'Pixel 8', chosen: true, type: DeviceType.phone),
+          row('pad', 'iPad', type: DeviceType.tablet),
+          row('st', 'Studio', type: DeviceType.pc),
+          row(
+            'win',
+            'Windows laptop',
+            found: false,
+            type: DeviceType.pc,
+            seen: const Duration(minutes: 12),
+          ),
+          row('desk', 'Desk', found: false, seen: const Duration(hours: 2)),
+        ];
+        await pump(tester, list(desktop: true), desktop: true, size: size);
+        final first = tester.getRect(tile('px'));
+        final second = tester.getRect(tile('pad'));
+        final third = tester.getRect(tile('st'));
+        expect(first.height, cell);
+        expect(second.top, first.top);
+        expect(second.left, greaterThan(first.right));
+        expect(third.left, first.left);
+        expect(third.top, greaterThan(first.bottom));
+        // The picture at the left, the words after it.
+        final art = tester.getRect(
+          find.descendant(of: tile('win'), matching: find.byType(DeviceArt)),
+        );
+        expect(art.width, picture);
+        final name = tester.getRect(find.text('Windows laptop'));
+        final word = tester.getRect(
+          find.descendant(of: tile('win'), matching: find.text('Offline')),
+        );
+        final seen = tester.getRect(find.text('12 min ago'));
+        expect(art.right, lessThanOrEqualTo(name.left));
+        expect(name.left, word.left - 11.5);
+        expect(word.top, greaterThanOrEqualTo(name.bottom));
+        expect(seen.top, greaterThanOrEqualTo(word.bottom));
+        expect(seen.left, name.left);
+        // The words in their colours, each with its dot.
+        Color wordColour(String id, String text) => tester
+            .widget<Text>(
+              find.descendant(of: tile(id), matching: find.text(text)),
+            )
+            .style!
+            .color!;
+        Color dot(String id) =>
+            (tester.widget<Container>(inTile(id, 'tile-dot')).decoration!
+                    as BoxDecoration)
+                .color!;
+        expect(wordColour('px', 'Online'), Palette.light.online);
+        expect(wordColour('win', 'Offline'), Palette.light.offline);
+        expect(dot('px'), Palette.light.onlineDot);
+        expect(dot('win'), Palette.light.offlineDot);
+        expect(
+          tester.getRect(inTile('px', 'tile-dot')).size,
+          const Size(6.5, 6.5),
+        );
+        // The tick in the corner of the chosen one, nothing in the others.
+        final mark = tester.getRect(inTile('px', 'tile-mark'));
+        expect(mark.size, const Size(16, 16));
+        expect(first.topRight - mark.topRight, const Offset(6, -6));
+        expect(inTile('pad', 'tile-mark'), findsNothing);
+        expect(find.byKey(const ValueKey('tile-box')), findsNothing);
+        expect(
+          tester
+              .widget<DeviceArt>(
+                find.descendant(
+                  of: tile('win'),
+                  matching: find.byType(DeviceArt),
+                ),
+              )
+              .away,
+          isTrue,
+        );
+      });
+    }
+
+    testWidgets('twelve devices: three rows of two show, the rest scrolls '
+        'inside the grid, and the range goes by six', (tester) async {
+      send.rows = devices(12, chosen: 2);
+      await pump(tester, list(desktop: true), desktop: true, still: true);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('recipients-grid'))).height,
+        3 * 88 + 2 * 11 + 6,
+      );
+      expect(find.text('1–6 of 12'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pump();
+      expect(find.text('7–12 of 12'), findsOneWidget);
+      expect(find.text('8 online · 4 offline'), findsOneWidget);
+    });
   });
 
   group('last seen, in words', () {

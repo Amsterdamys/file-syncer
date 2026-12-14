@@ -18,6 +18,11 @@ const _images = {
 };
 const _videos = {'mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp'};
 
+/// The endings of the names of pictures and videos, in small letters and
+/// without the dot: what a computer's dialog for **Media** is limited to
+/// where the system knows files by their endings (Windows).
+List<String> get mediaEndings => [..._images, ..._videos];
+
 /// The kind of the file named [name], by its ending, whatever its case.
 FileKind fileKind(String name) {
   final dot = name.lastIndexOf('.');

@@ -346,6 +346,7 @@ class Receiver {
     this._joining,
     this._join,
     this._me,
+    this._type,
     this._decide,
     this.idleTimeout,
     this.pollTimeout,
@@ -379,6 +380,10 @@ class Receiver {
   /// The adding that is open, or null: what the join routes serve.
   final JoinHost? Function()? _join;
   final Peer Function() _me;
+
+  /// What type of device this one says it is, as it is now: said in the
+  /// answer to "who is there?", unless it is not known.
+  final DeviceType Function()? _type;
   final FutureOr<bool> Function(Offer offer) _decide;
   final Duration idleTimeout;
   final Duration pollTimeout;
@@ -417,6 +422,7 @@ class Receiver {
     String Function()? tag,
     bool Function()? joining,
     JoinHost? Function()? join,
+    DeviceType Function()? type,
     int port = kPort,
     InternetAddress? address,
     Duration idleTimeout = const Duration(seconds: 10),
@@ -461,6 +467,7 @@ class Receiver {
       joining,
       join,
       me,
+      type,
       decide,
       idleTimeout,
       pollTimeout,
@@ -688,6 +695,8 @@ class Receiver {
         if (_joining?.call() ?? false) kJoinKey: true,
         // It saves a file in the folder it comes with.
         kFoldersKey: true,
+        // The picture the other devices show it with.
+        kTypeKey: ?_type?.call().wire,
       });
     }
     if (method == 'POST' &&

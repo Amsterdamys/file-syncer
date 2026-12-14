@@ -207,9 +207,32 @@ void main() {
     ]);
   });
 
-  test('a Mac has a card for a folder and none for photos and videos', () {
+  test('a Mac has a card for a folder and one for photos and videos', () {
     expect(shell.sendsFolders, isTrue);
-    expect(shell.sendsMedia, isFalse);
+    expect(shell.sendsMedia, isTrue);
+  });
+
+  test('chooseMediaToSend opens the chooser of pictures and videos with '
+      'the words of a send, and gives what was picked from where it '
+      'lies', () async {
+    answer = ['/Users/me/a.jpg', '/Users/me/b c.mov'];
+    final picked = await shell.chooseMediaToSend(en);
+    expect(calls.single.method, 'chooseMedia');
+    expect(calls.single.arguments, {
+      'prompt': 'Send',
+      'message': en.chooseMediaMessage,
+    });
+    expect(picked.map((f) => (f.file.path, f.temporary, f.folder)), [
+      ('/Users/me/a.jpg', false, null),
+      ('/Users/me/b c.mov', false, null),
+    ]);
+  });
+
+  test('chooseMediaToSend cancelled → nothing', () async {
+    answer = <String>[];
+    expect(await shell.chooseMediaToSend(en), isEmpty);
+    answer = null;
+    expect(await shell.chooseMediaToSend(en), isEmpty);
   });
 
   test('chooseFolderToSend opens the folder chooser with the words of a '
@@ -233,7 +256,6 @@ void main() {
     expect(picked!.map((f) => f.folder).toSet(), {'Trip', 'Trip/day 1'});
     answer = null;
     expect(await shell.chooseFolderToSend(en), isNull);
-    expect(await shell.chooseMediaToSend(en), isEmpty);
   });
 
   test('chooseFiles cancelled → no files', () async {

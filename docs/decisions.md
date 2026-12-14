@@ -2689,3 +2689,102 @@ colour (nothing but a card stands in the corner itself). Green words on
 the wash are not tested: there are none until the count of devices
 online is built, and the design has a darker green for it (`#006747`).
 
+## V03: device pictures and the device type (2026-12-14)
+
+The second step of the design "V03 Soft Colors" (`designs/latest/`).
+
+### What the design decides, and the owner approved
+
+- **Every device says what it is**: `phone`, `tablet` or `pc`. A Mac and
+  a Windows computer start as `pc`, an Android phone, an iPhone and an
+  iPad as `phone`; nothing is guessed from a name or a model, so an iPad
+  is "Phone" until its owner says "Tablet" in **Settings → Setup →
+  Device type**. Only the device itself can change it. The choice is
+  saved at once and announced again without a restart.
+- **It travels beside the folders flag**: the TXT attribute `type` and
+  the string `"type"` in the answer to `GET /who`, only from a device
+  that has its key. The owner approved this addition to what travels. A
+  device from before passes the key by; a device that says nothing, or a
+  word this version does not know, gets the picture of a monitor with a
+  phone before it. Nothing else reads the type.
+- **The last type a device said, and whether it keeps folders, are kept
+  with the known device** (`local.db`, schema 2), so that a device that
+  is away has its own picture, and the note "may save these files
+  without their folders" no longer shows for an up-to-date device that
+  was not seen since the app started. A contact that says nothing keeps
+  what was known.
+- **Home's devices are tiles with pictures.** A phone: the picture over
+  the name, a dot at the upper left (green there, red away) and the
+  violet tick at the upper right of a chosen one; one or two devices
+  share the row, from three on three to a row; two rows show, the rest
+  scrolls inside the grid a row at a time, with a thin mark of where it
+  stands and "1–6 of 12", which goes to the next ones when tapped. A
+  computer: up to two to a row, the picture at the left, "Online" or
+  "Offline" with its dot, three rows. Under the grid "4 online · 2
+  offline" and **Search again**.
+- **What to send and its four cards stand at the foot and do not
+  scroll away.** Where the screen is too low, the grid shows fewer
+  rows, down to one, before anything else gives way.
+
+### Builder's calls
+
+- **The pictures are drawn in code** (`device_art.dart`, on the design's
+  96 × 64 grid, light and dark), like the four cards' pictures: no
+  image files, no package. A device that is away has its picture a
+  little paler.
+- **A device of version 1** keeps its place among the tiles with an
+  amber dot, "update File Syncer there" under its name and the neutral
+  picture, and cannot be ticked, as before.
+- **With nobody there the line says only "2 offline"**, not "0 online"
+  in green.
+- **A low phone** (under 640 points of room, an iPhone SE) has the
+  cards and the air around them as they are under a panel, so that a row
+  of devices and all four cards are in view without scrolling. Only
+  where even one row has no room (a split screen, the largest text on a
+  small phone) does the page scroll as a whole.
+- **A tick does not change a tile's height**: the name of a computer's
+  tile is measured with the tick's room beside it, ticked or not.
+- **The grid stands on whole rows** (`RowSnapPhysics`). On a computer
+  the system's scroll bar stays; a phone has the design's thin mark.
+- **Device type is a page inside Setup**, not a route: the three
+  sections stay above it, another section closes it, and **Done** goes
+  back to Setup. The words under the tiles are "Phone", "Tablet", "PC"
+  ("Телефон", "Планшет", "ПК"; "Telefon", "Tablet", "Računar").
+- **"This phone" / "This Mac" over the name stay**; the design's sample
+  says "This device".
+- **No device pictures on the pages of a transfer, the review or the
+  question**: the design's pictures of those pages show none.
+
+## Media on computers is the file dialog (2026-12-14)
+
+The card **Media** is on the Mac and on Windows too. It opens the
+system's own dialog of files, limited to pictures and videos, any number
+of them, and goes on to the usual review; closed without a choice,
+nothing happens. No gallery of the app's own, and no access to a photo
+library: the design asks for "the platform's media picker or a file
+dialog restricted to supported images and videos". On the Mac the limit
+is by the system's kinds (images and movies, `chooseMedia` in
+`Shell.swift`), on Windows by the endings of the names (`mediaEndings`
+in `file_names.dart`: the same list that decides a file's picture). A
+folder cannot be chosen there; **Folders** is for that.
+
+## Folders on iPhone and iPad (2026-12-14)
+
+The card **Folders** is on the iPhone and the iPad too: the Files app's
+picker for one folder. iOS lets an app read a picked folder only while
+it holds the folder's security-scoped access, and a send may start
+minutes later or wait for its device. So the folder is **copied at
+once**, with all that lies in it, to where picked files already go
+(`Caches/picked`, emptied at every start), and the copy is walked like a
+folder on any other system (`filesUnder`), its files marked as copies to
+clear away after the send. While it is copied the page "Preparing files"
+is up, with **Cancel**.
+
+- What is hidden is not copied, links neither: no device saves them.
+- **A folder with a part missing is not sent.** If a file could not be
+  copied (iOS keeps it in iCloud and not on the device, or there is no
+  room), the app says "Couldn't read the folder" and sends nothing: a
+  folder that arrives without some of its files looks whole and is not.
+- One folder at a time. The design's "add more folders" is not built;
+  the review already names each folder a file lies in.
+

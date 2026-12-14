@@ -218,8 +218,10 @@ void main() {
       String itsTag = tag,
       CircleIdentity? circle,
       bool joining = false,
+      DeviceType type = DeviceType.unknown,
     }) async {
       final receiver = await Receiver.start(
+        type: () => type,
         security: (circle ?? testIdentity).serverContext(),
         joining: () => joining,
         folder: () => Directory('${tmp.path}/in'),
@@ -270,6 +272,51 @@ void main() {
       expect(found!.peer, const Peer(id: macId, name: 'MacBook Pro'));
       expect(found.address, base);
       expect(found.outdated, isFalse);
+    });
+
+    test('the answer says what type the device is; one from before says '
+        'nothing, and one that says another word is not known', () async {
+      expect(
+        (await askWho(
+          client,
+          await receiver(type: DeviceType.tablet),
+          tag: tag,
+        ))!.type,
+        DeviceType.tablet,
+      );
+      const old = {
+        'v': '2',
+        'circle': tag,
+        'folders': true,
+        'who': {'id': macId, 'name': 'MacBook Pro'},
+      };
+      final before = await askWho(client, await saying(old), tag: tag);
+      expect(before!.peer.name, 'MacBook Pro');
+      expect(before.type, DeviceType.unknown);
+      for (final said in [
+        'watch',
+        'PC',
+        1,
+        true,
+        null,
+        ['pc'],
+      ]) {
+        final found = await askWho(
+          client,
+          await saying({...old, 'type': said}),
+          tag: tag,
+        );
+        expect(found!.type, DeviceType.unknown, reason: '$said');
+        expect(found.folders, isTrue);
+      }
+      expect(
+        (await askWho(
+          client,
+          await saying({...old, 'type': 'pc'}),
+          tag: tag,
+        ))!.type,
+        DeviceType.pc,
+      );
     });
 
     test('the answer says whether the device keeps folders; one from '
@@ -1502,6 +1549,22 @@ void main() {
         final listed = await search.all().toList();
         expect(listed.single.peer.name, 'Pixel 8');
         expect(listed.single.folders, isTrue);
+      });
+
+      test('and the type its announcement said', () async {
+        final search = searchOf(
+          () => Stream.fromIterable([
+            FoundDevice(
+              peer: const Peer(id: phoneId, name: "Jordan's MacBook Pro"),
+              address: phone.address,
+              type: DeviceType.tablet,
+            ),
+          ]),
+          answer: (base) async => base == phone.address ? phone : null,
+        );
+        final listed = await search.all().toList();
+        expect(listed.single.peer.name, 'Pixel 8');
+        expect(listed.single.type, DeviceType.tablet);
       });
 
       test('a device that has proved itself and is then announced under '

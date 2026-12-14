@@ -418,33 +418,37 @@ void main() {
   group('the lines of the versions before the newest', () {
     const sum =
         '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
-    List<int> file(Object? earlier) => utf8.encode(jsonEncode({
-      'version': '2.1.3',
-      'build': 12,
-      'files': {
-        'android': {'name': 'a.apk', 'bytes': 10, 'sha256': sum},
-      },
-      'news': {
-        'en': ['Newest'],
-      },
-      'earlier': earlier,
-    }));
+    List<int> file(Object? earlier) => utf8.encode(
+      jsonEncode({
+        'version': '2.1.3',
+        'build': 12,
+        'files': {
+          'android': {'name': 'a.apk', 'bytes': 10, 'sha256': sum},
+        },
+        'news': {
+          'en': ['Newest'],
+        },
+        'earlier': earlier,
+      }),
+    );
 
     test('are read, the newest first, and written again', () {
-      final info = UpdateInfo.parse(file([
-        {
-          'version': '2.1.2',
-          'news': {
-            'en': ['Folders'],
+      final info = UpdateInfo.parse(
+        file([
+          {
+            'version': '2.1.2',
+            'news': {
+              'en': ['Folders'],
+            },
           },
-        },
-        {
-          'version': '2.1.1',
-          'news': {
-            'en': ['One name'],
+          {
+            'version': '2.1.1',
+            'news': {
+              'en': ['One name'],
+            },
           },
-        },
-      ]))!;
+        ]),
+      )!;
       expect(info.earlier.map((e) => e.version), ['2.1.2', '2.1.1']);
       expect(info.earlier.first.news['en'], ['Folders']);
       final again = UpdateInfo.parse(info.encode())!;
@@ -452,31 +456,72 @@ void main() {
     });
 
     test('what cannot be read is left out, and the file still counts', () {
-      final info = UpdateInfo.parse(file([
-        'words',
-        {'version': 'two', 'news': {'en': ['x']}},
-        {'version': '2.1.1', 'news': {}},
-        {'version': '2.1.0', 'news': {'en': ['Video']}},
-      ]))!;
+      final info = UpdateInfo.parse(
+        file([
+          'words',
+          {
+            'version': 'two',
+            'news': {
+              'en': ['x'],
+            },
+          },
+          {'version': '2.1.1', 'news': {}},
+          {
+            'version': '2.1.0',
+            'news': {
+              'en': ['Video'],
+            },
+          },
+        ]),
+      )!;
       expect(info.earlier.map((e) => e.version), ['2.1.0']);
       expect(UpdateInfo.parse(file('nothing'))!.earlier, isEmpty);
     });
 
     test('at most ten versions are taken', () {
-      final info = UpdateInfo.parse(file([
-        for (var i = 30; i > 0; i--)
-          {'version': '2.0.$i', 'news': {'en': ['x']}},
-      ]))!;
+      final info = UpdateInfo.parse(
+        file([
+          for (var i = 30; i > 0; i--)
+            {
+              'version': '2.0.$i',
+              'news': {
+                'en': ['x'],
+              },
+            },
+        ]),
+      )!;
       expect(info.earlier, hasLength(kEarlierMost));
     });
 
     test('an app is given those later than its own version only', () {
-      final info = UpdateInfo.parse(file([
-        {'version': '2.1.3', 'news': {'en': ['same as the newest']}},
-        {'version': '2.1.2', 'news': {'en': ['Folders']}},
-        {'version': '2.1.1', 'news': {'en': ['One name']}},
-        {'version': '2.1.0', 'news': {'en': ['Video']}},
-      ]))!;
+      final info = UpdateInfo.parse(
+        file([
+          {
+            'version': '2.1.3',
+            'news': {
+              'en': ['same as the newest'],
+            },
+          },
+          {
+            'version': '2.1.2',
+            'news': {
+              'en': ['Folders'],
+            },
+          },
+          {
+            'version': '2.1.1',
+            'news': {
+              'en': ['One name'],
+            },
+          },
+          {
+            'version': '2.1.0',
+            'news': {
+              'en': ['Video'],
+            },
+          },
+        ]),
+      )!;
       expect(info.earlierSince('2.1.0').map((e) => e.version), [
         '2.1.2',
         '2.1.1',

@@ -283,6 +283,38 @@ void main() {
       expect(kFileHeader, 'x-file');
     });
   });
+
+  group('the type a device says it is', () {
+    test('three types travel under their names, by the key "type"', () {
+      expect(kTypeKey, 'type');
+      expect(DeviceType.phone.wire, 'phone');
+      expect(DeviceType.tablet.wire, 'tablet');
+      expect(DeviceType.pc.wire, 'pc');
+    });
+
+    test('what is not known is never said', () {
+      expect(DeviceType.unknown.wire, isNull);
+    });
+
+    test('each of the three is read back', () {
+      for (final type in [DeviceType.phone, DeviceType.tablet, DeviceType.pc]) {
+        expect(DeviceType.read(type.wire), type);
+      }
+    });
+
+    test('nothing, another word, another case or another kind of value is '
+        'not known', () {
+      expect(DeviceType.read(null), DeviceType.unknown);
+      expect(DeviceType.read(''), DeviceType.unknown);
+      expect(DeviceType.read('watch'), DeviceType.unknown);
+      expect(DeviceType.read('unknown'), DeviceType.unknown);
+      expect(DeviceType.read('Phone'), DeviceType.unknown);
+      expect(DeviceType.read(' pc'), DeviceType.unknown);
+      expect(DeviceType.read(1), DeviceType.unknown);
+      expect(DeviceType.read(true), DeviceType.unknown);
+      expect(DeviceType.read(['pc']), DeviceType.unknown);
+    });
+  });
 }
 
 /// A [Random] that always gives the same number.

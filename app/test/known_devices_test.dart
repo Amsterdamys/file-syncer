@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/local_store.dart';
+import 'package:screensync_protocol/protocol.dart';
 
 import 'store_helpers.dart';
 
@@ -44,6 +45,55 @@ void main() {
       expect(first.lastSeen, later);
       expect(first.added, seen);
       expect(known.byId('circle')['bbbb2222']!.lastSeen, seen);
+    });
+
+    test('the type a device said, and that it keeps folders, are there '
+        'after a restart, and stay when a later contact says nothing of '
+        'them', () {
+      final store = memoryStore();
+      final later = seen.add(const Duration(hours: 2));
+      KnownDevices(store: store)
+        ..saw(
+          'circle',
+          id: 'aaaa1111',
+          name: 'iPad',
+          at: seen,
+          type: DeviceType.tablet,
+          folders: true,
+        )
+        ..saw('circle', id: 'bbbb2222', name: 'Pixel 8', at: seen)
+        // Its files arrived: that says who, and nothing of its type.
+        ..saw('circle', id: 'aaaa1111', name: 'iPad', at: later);
+      final again = KnownDevices(store: store).byId('circle');
+      expect(again['aaaa1111']!.type, DeviceType.tablet);
+      expect(again['aaaa1111']!.folders, isTrue);
+      expect(again['aaaa1111']!.lastSeen, later);
+      expect(again['bbbb2222']!.type, DeviceType.unknown);
+      expect(again['bbbb2222']!.folders, isNull);
+    });
+
+    test('in memory alone it is the same', () {
+      final known = KnownDevices()
+        ..saw(
+          'circle',
+          id: 'aaaa1111',
+          name: 'Desk',
+          at: seen,
+          type: DeviceType.pc,
+          folders: true,
+        )
+        ..saw('circle', id: 'aaaa1111', name: 'Desk', at: seen);
+      expect(known.of('circle').single.type, DeviceType.pc);
+      expect(known.of('circle').single.folders, isTrue);
+      known.saw(
+        'circle',
+        id: 'aaaa1111',
+        name: 'Desk',
+        at: seen,
+        type: DeviceType.tablet,
+      );
+      expect(known.of('circle').single.type, DeviceType.tablet);
+      expect(known.of('circle').single.folders, isTrue);
     });
 
     test('one device is forgotten, or all but those of one circle', () {

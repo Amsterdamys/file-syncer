@@ -112,7 +112,7 @@ class FakeShell implements Shell {
   bool sendsFolders = true;
 
   @override
-  bool sendsMedia = false;
+  bool sendsMedia = true;
 
   /// What the picker of photos and videos returns next.
   List<PickedFile> nextMedia = const [];
@@ -348,6 +348,9 @@ class FakeAnnouncer implements Announcer {
 
   /// Whether each announcement said that Add another device is open.
   final joinings = <bool>[];
+
+  /// The type each announcement said.
+  final types = <DeviceType>[];
   int stops = 0;
   void Function(bool findable)? _onState;
 
@@ -362,10 +365,12 @@ class FakeAnnouncer implements Announcer {
     required bool joining,
     required int port,
     required void Function(bool findable) onState,
+    DeviceType type = DeviceType.unknown,
   }) async {
     starts.add((me, port));
     tags.add(tag);
     joinings.add(joining);
+    types.add(type);
     final mine = ++_started;
     if (startTakes > Duration.zero) await Future<void>.delayed(startTakes);
     // Stopped, or started again, meanwhile: this start counts for nothing.
@@ -526,11 +531,8 @@ class FakeApp extends AppController {
     String? apple,
     List<String> Function()? systemLanguages,
   }) : this._(
-         // An iPhone and an iPad send no folder and have their photo
-         // picker; a test of an Android phone turns `sendsMedia` on.
-         FakeShell()
-           ..sendsFolders = apple == null
-           ..sendsMedia = apple != null,
+         // Every system has the four cards.
+         FakeShell(),
          windows,
          apple,
          systemLanguages,
@@ -734,6 +736,15 @@ class FakeApp extends AppController {
 
   @override
   Future<void> showFolder() async => calls.add('showFolder');
+
+  @override
+  Future<void> setDeviceType(DeviceType type) async {
+    // As the app: the type it has already is not set again.
+    if (type == current.deviceType) return;
+    calls.add('setDeviceType ${type.name}');
+    current = current.copyWith(deviceType: type);
+    notifyListeners();
+  }
 
   @override
   Future<void> setName(String raw) async {
