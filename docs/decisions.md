@@ -198,7 +198,10 @@ this page disagree, this page is newer.
     take a device's address from what it sends to this one, and to
     search now and then while the app runs. Told to the owner.
 - **Owner's rule (2026-12-03): a send waits for a device that does not
-  answer, and goes by itself when it does.** In the owner's words:
+  answer, and goes by itself when it does.** (Its "without manual
+  resend" was replaced on 2026-12-14: what did not arrive can also be
+  sent again by hand, "Manual resend" at the end of this file. The
+  waiting itself stays.) In the owner's words:
   "sometimes the phones are sleeping and the apps are in the background
   and they can't catch the incoming event … I would like to wait maybe
   5-10 minutes, so it should be queue … Once I open my app on the other
@@ -2397,11 +2400,68 @@ that follow what travels, in both directions, and how it ended.
 
 ### Left for a later step
 
-- **Resend** (per file, and "Resend all unsent"): not built. The
-  per-device, per-file state it needs is there (`DeviceView.files`,
-  `FileView.index` and `.path`, `DeviceView.missing`).
+- **Resend** (per file, and "Resend all unsent") was left out of this
+  step and built in the next: "Manual resend" below.
 - **"No space" and "lost access to the folder" as reasons on the
   receiving page**: the receiver does not report them while a transfer
   runs, so the page knows only stopped and interrupted.
 - **Strings the old pages used** are still in `l10n.dart`
   (`open-items.md`).
+
+## Manual resend (2026-12-14)
+
+The last step of the design "Tide" (`designs/latest/`, section
+`resend`). **It replaces the owner's rule of 2026-12-03 "no manual
+resend"**: the owner approved this design on 2026-12-14. A send still
+waits for its device and still sends a file whose connection broke off
+again by itself (up to three times); what is new is that the user can
+send again what did not arrive after all that.
+
+### What the owner approved, with the design
+
+- When a send has ended with files missing, **Resend** stands beside
+  each file that is not on the device that is looked at, and **Resend
+  all unsent** beside **Done**.
+- **Both ask first**, and the question lists exactly what will go, by
+  device. Cancel, Back, Escape and a tap beside it change nothing.
+- **Only what is missing goes.** A file a device confirmed is never
+  sent to it again.
+- What comes of it belongs to the same send: a file that arrives now
+  moves to "Sent", one that fails again can be sent again, the tiles
+  and Home's panel count what is still missing.
+
+### Builder's calls
+
+- **Uncertain is unsent.** A file whose connection broke after its
+  bytes went out may be on the other device or not. Nothing new is
+  asked on the wire to find out: it counts as not sent, and is sent
+  again. If the device had it after all, it then has it twice (the
+  second as `name (2).ext`: nothing is replaced).
+- **In memory, for the session.** What each device has of each file is
+  kept as long as the result exists: on the page, or behind Home's
+  amber panel. After **Done**, or after the app was quit, there is
+  nothing to send again from: choose the files and send them.
+- **The copies are kept that long.** Files that were copied only for
+  sending (an iPhone's photos, an Android document without a path) were
+  deleted when the send ended. Now they are deleted at once only when
+  everything arrived; else when the result goes (Done, dismissed,
+  replaced by a later failed send, the app closes). The design offered
+  "choose again or keep a bounded cache": this is the cache, bounded by
+  the one result that is kept.
+- **A source that is gone is named and left out.** Before the question
+  and again before sending, each file is opened once. One that cannot
+  be read is named in the question ("Can't be read on this device any
+  more: …"), is not sent, and its line says "Needs attention" with no
+  button. The rest goes. Such a file has to be chosen again.
+- **It goes through the queue as any send**: after what is under way,
+  waiting ten minutes for a device that does not answer, kept awake,
+  stopped by **Stop sending**. On the wire it is an ordinary new request
+  for those files with their folders; every published version takes it.
+- **While it runs** the heading is "Resending", the device's tile
+  "Resending · 40%", Home's panel "Resending to X". The big panel counts
+  the bytes of what goes again and the files the device has of all.
+  Other devices' Resend buttons are away until it has ended.
+- **A text is not sent again this way**: it is kept in the box of
+  **Text**, as before.
+- **Also after Stop and after "Timed out"**: whatever is missing can be
+  sent again, as in the design's prototype.

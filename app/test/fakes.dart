@@ -959,6 +959,42 @@ class FakeSend extends SendController {
   @override
   void stopShown() => calls.add('stopShown');
 
+  /// What sending again would send, when a test says so; else what the
+  /// devices of [view] miss.
+  ResendPlan? plan;
+
+  @override
+  ResendPlan resendPlan({String? device, int? index}) {
+    final said = plan;
+    if (said != null) return said;
+    final shown = view;
+    if (shown == null) return const ResendPlan();
+    final lost = <int, FileView>{};
+    final parts = <ResendPart>[];
+    for (final row in shown.devices) {
+      if (device != null && row.id != device) continue;
+      final missing = [
+        for (final file in row.missing)
+          if (index == null || file.index == index) file,
+      ];
+      for (final file in missing.where((file) => file.lost)) {
+        lost[file.index] = file;
+      }
+      final files = [
+        for (final file in missing)
+          if (!file.lost) file,
+      ];
+      if (files.isNotEmpty) {
+        parts.add(ResendPart(id: row.id, name: row.name, files: files));
+      }
+    }
+    return ResendPlan(parts: parts, lost: lost.values.toList());
+  }
+
+  @override
+  Future<void> resend({String? device, int? index}) async =>
+      calls.add('resend ${device ?? 'all'} ${index ?? 'all'}');
+
   @override
   void showCurrent() => calls.add('showCurrent');
 

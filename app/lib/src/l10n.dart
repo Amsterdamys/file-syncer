@@ -893,6 +893,39 @@ abstract class Strings {
 
   /// What the two tabs are, for a screen reader.
   String get transfersTabs;
+
+  /// The button beside a file that did not get to its device, and the one that confirms sending again.
+  String get resend;
+
+  /// The button of a result with files missing: every missing file goes again.
+  String get resendAllUnsent;
+
+  /// The question before one file is sent again.
+  String get resendOneTitle;
+
+  /// The question before every missing file is sent again.
+  String get resendAllTitle;
+
+  /// Under the question about sending again, over the list of what goes.
+  String get resendText;
+
+  /// What a screen reader says of the button beside a file: "Resend Beach.jpg to iPad".
+  String resendFileTo(String file, String device);
+
+  /// The heading of a send whose missing files go again.
+  String get resendingTitle;
+
+  /// A device's tile while its missing files go again: "Resending · 40%".
+  String resendingPercent(String percent);
+
+  /// Home's panel while missing files go again.
+  String resendingTo(String name);
+
+  /// Beside a file that was to be sent again and can no longer be read on this device.
+  String get needsAttention;
+
+  /// In the question about sending again: the files that can no longer be read here, which are not sent.
+  String resendLost(String names);
 }
 
 class _En extends Strings {
@@ -1888,6 +1921,39 @@ class _En extends Strings {
   String notSavedNamed(String name) => 'Not saved: $name';
   @override
   String get transfersTabs => 'Transfers';
+
+  @override
+  String get resend => 'Resend';
+
+  @override
+  String get resendAllUnsent => 'Resend all unsent';
+
+  @override
+  String get resendOneTitle => 'Resend this file?';
+
+  @override
+  String get resendAllTitle => 'Resend all unsent files?';
+
+  @override
+  String get resendText => 'Only these files will be sent. Delivered copies stay as they are.';
+
+  @override
+  String resendFileTo(String file, String device) => 'Resend $file to $device';
+
+  @override
+  String get resendingTitle => 'Resending';
+
+  @override
+  String resendingPercent(String percent) => 'Resending · $percent';
+
+  @override
+  String resendingTo(String name) => 'Resending to $name';
+
+  @override
+  String get needsAttention => 'Needs attention';
+
+  @override
+  String resendLost(String names) => 'Can’t be read on this device any more: $names. Choose again to send.';
 }
 
 class _Ru extends Strings {
@@ -2920,6 +2986,39 @@ class _Ru extends Strings {
   String notSavedNamed(String name) => 'Не сохранён: $name';
   @override
   String get transfersTabs => 'Передачи';
+
+  @override
+  String get resend => 'Отправить снова';
+
+  @override
+  String get resendAllUnsent => 'Отправить всё неотправленное';
+
+  @override
+  String get resendOneTitle => 'Отправить этот файл снова?';
+
+  @override
+  String get resendAllTitle => 'Отправить снова все неотправленные файлы?';
+
+  @override
+  String get resendText => 'Будут отправлены только эти файлы. Доставленные копии останутся как есть.';
+
+  @override
+  String resendFileTo(String file, String device) => 'Отправить снова: $file на $device';
+
+  @override
+  String get resendingTitle => 'Повторная отправка';
+
+  @override
+  String resendingPercent(String percent) => 'Повтор · $percent';
+
+  @override
+  String resendingTo(String name) => 'Повторная отправка на $name';
+
+  @override
+  String get needsAttention => 'Требует внимания';
+
+  @override
+  String resendLost(String names) => 'Больше не читается на этом устройстве: $names. Выберите заново, чтобы отправить.';
 }
 
 class _Sr extends Strings {
@@ -3945,6 +4044,39 @@ class _Sr extends Strings {
   String notSavedNamed(String name) => 'Nije sačuvano: $name';
   @override
   String get transfersTabs => 'Prenosi';
+
+  @override
+  String get resend => 'Pošalji ponovo';
+
+  @override
+  String get resendAllUnsent => 'Pošalji sve neposlato';
+
+  @override
+  String get resendOneTitle => 'Poslati ovaj fajl ponovo?';
+
+  @override
+  String get resendAllTitle => 'Poslati ponovo sve neposlate fajlove?';
+
+  @override
+  String get resendText => 'Biće poslati samo ovi fajlovi. Isporučene kopije ostaju kakve jesu.';
+
+  @override
+  String resendFileTo(String file, String device) => 'Pošalji ponovo: $file na $device';
+
+  @override
+  String get resendingTitle => 'Ponovno slanje';
+
+  @override
+  String resendingPercent(String percent) => 'Ponovo · $percent';
+
+  @override
+  String resendingTo(String name) => 'Ponovno slanje na $name';
+
+  @override
+  String get needsAttention => 'Potrebna pažnja';
+
+  @override
+  String resendLost(String names) => 'Više ne može da se pročita na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

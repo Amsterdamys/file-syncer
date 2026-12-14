@@ -4,6 +4,32 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Tide, the last step: built, seen only in tests (2026-12-14)
+
+Resend (`docs/decisions.md`, "Manual resend").
+
+- **Nothing of it was seen on a device, an emulator or a simulator.**
+  Only unit and widget tests, at 396x840, 420x540, 810x620 and
+  1190x735, in three languages, with the text twice as large.
+- **Resend, not seen:** a real file sent again to a real device; a
+  device that had the file after all (it should keep both, the second
+  as `name (2).ext`); a resend that waits for a device that sleeps; an
+  iPhone's photo copies and an Android document's copy kept until
+  **Done** and gone after it (look in the app's cache); a source on a
+  disk that was taken out.
+- **Resend, not built:** across a restart of the app (what each device
+  has is kept in memory only; after a quit, send the files afresh);
+  from a result that was closed with **Done**; asking the other device
+  whether it has a file whose connection broke (it counts as missing).
+  A file found unreadable keeps "Needs attention" until the result is
+  closed, even when the file comes back.
+- **Copies after a crash.** Copies made for sending are deleted when
+  their result goes or the app closes in order. If the app is killed
+  while it holds some, they stay in the system's cache folder
+  (Android: `cache/picked/`; as before for a kill in the middle of a
+  send). Nothing clears them at the next start; the system does when
+  it needs room.
+
 ## Tide: following a transfer: built, seen only in tests (2026-12-14)
 
 The page of a send and of an arrival, their waiting states and their
@@ -20,9 +46,8 @@ ends are rebuilt (`docs/decisions.md`, "Tide: following a transfer").
   line for a folder that was renamed ("Trip (2)"); VoiceOver and
   TalkBack reading the changes; the keyboard in a real window; the
   dark look.
-- **Not built:** Resend (per file and all unsent); the reasons "no
-  space" and "folder not reachable" on the receiving page; Help and
-  Settings buttons in this page's bar.
+- **Not built:** the reasons "no space" and "folder not reachable" on
+  the receiving page; Help and Settings buttons in this page's bar.
 - **Left behind:** about thirty texts of the old pages are still in
   `l10n.dart` and its test and are used by no screen (`sendingFilesTitle`,
   `filesSent`, `partiallyDelivered`, `waitHelp`, `recipientHeading`,

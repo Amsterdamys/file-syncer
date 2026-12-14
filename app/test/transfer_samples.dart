@@ -201,6 +201,7 @@ SendView sendOf(
   OfferKind kind = OfferKind.files,
   String? text,
   Object id = 'send-1',
+  bool resending = false,
 }) {
   final over = devices.every((d) => d.over);
   final under = devices.any((d) => d.stage == DeviceStage.underWay);
@@ -217,8 +218,68 @@ SendView sendOf(
     ok: over && devices.every((d) => d.stage == DeviceStage.sent),
     kind: kind,
     text: text,
+    resending: resending,
+    canResend:
+        over &&
+        kind == OfferKind.files &&
+        devices.any((d) => d.missing.any((file) => !file.lost)),
   );
 }
+
+/// After **Resend** for the second device of [severalScene]: the first
+/// has everything, the second gets its two missing files again and has
+/// nothing of them yet (the design's picture "resending").
+SendView resendingScene() {
+  final files = [
+    for (final file in trip(const [18, 0, 24, 0, 91]))
+      if (file.index == 1)
+        FileView(
+          index: file.index,
+          name: file.name,
+          folder: file.folder,
+          bytes: file.bytes,
+          stage: FileStage.going,
+        )
+      else
+        file,
+  ];
+  return sendOf([
+    delivered('MacBook Pro'),
+    DeviceView(
+      id: 'iPad',
+      name: 'iPad',
+      stage: DeviceStage.underWay,
+      step: SendStage.sending,
+      resending: true,
+      files: files,
+      progress: const Transfer(
+        done: 0,
+        total: 67 * mb,
+        speed: 14 * mb,
+        left: Duration(seconds: 5),
+      ),
+    ),
+  ], resending: true);
+}
+
+/// As [severalScene], after a try to send again found that the second
+/// device's "Sunset.mov" can no longer be read.
+SendView lostScene() => sendOf([
+  ended('MacBook Pro', SendEnd.connectionLost, trip(const [18, 63, 24, 4, 0])),
+  ended('iPad', SendEnd.connectionLost, [
+    for (final file in trip(const [18, 0, 24, 0, 91]))
+      if (file.index == 1)
+        FileView(
+          index: file.index,
+          name: file.name,
+          folder: file.folder,
+          bytes: file.bytes,
+          lost: true,
+        )
+      else
+        file,
+  ]),
+]);
 
 /// Three files on their way to the first device at once, as the design's
 /// picture "parallel": 80 %, 52 % and 38 %, 28 % of all; the second

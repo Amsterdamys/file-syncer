@@ -869,9 +869,32 @@ for each device, so every published version receives it.
   `stopShown()` (Stop sending on the send's page) end every send of the group
   that is not over (`_stop`). `cancelWaiting()` ends what waits, of
   every group, and leaves the send in front alone, as before.
-- The copies made only for sending, and the file a text travels as, are
-  deleted when the group is over. A text is back in the box unless
-  every device got it.
+- The file a text travels as is deleted when the group is over. A text
+  is back in the box unless every device got it. The copies made only
+  for sending (`_Group.copies`) are deleted when every device has
+  everything; else they are kept while the result is on the page or in
+  Home's panel, so that a file can be sent again from them, and deleted
+  when it is closed, dismissed, replaced by a later one, or the app
+  closes (`_release`, called with every change).
+- **Sending again by hand** (`resendPlan`, `resend`, since 2026-12-14).
+  Each send keeps, for as long as the group exists, where each of its
+  files stands for its device (`_Row.stage`, by `FileView.index`): a
+  file is there only when the device confirmed it. Once every send of
+  the group is over, `resendPlan` lists what each device misses, for
+  all, for one device, or for one file of one device; each file is
+  opened once to see that it can still be read, and one that cannot is
+  listed apart (`ResendPlan.lost`). `resend` does the same check, marks
+  those files (`FileView.lost`), and puts the sends that have something
+  to send back into the queue (`_admit`, the same way a new send
+  enters) with `_Send.only`: the places of the files that go. A try
+  then hands the runner only those files; the runner knows nothing of
+  it, and on the wire it is a new request for those files, with their
+  folders. Rows that are there stay as they are, rows that go start at
+  nothing, the other missing rows are `failed`. When the try ends, the
+  send's result is made from all its rows (`_merged`), so the tile, the
+  page and Home's panel count what is missing now. Nothing asks the
+  other device what it has: a file whose connection broke after its
+  bytes went out counts as missing. All of this is in memory.
 - A send keeps the devices that were chosen when it was made (for
   files, when the list of files was made), whatever is chosen
   afterwards.

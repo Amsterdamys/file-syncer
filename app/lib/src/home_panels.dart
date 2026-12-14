@@ -145,7 +145,11 @@ List<HomePanelView> homePanelsOf(
       panels.add(
         HomePanelView(
           id: 'sending',
-          title: text ? s.sendingTextTo(name) : s.sendingTo(name),
+          title: text
+              ? s.sendingTextTo(name)
+              : (row?.resending ?? false)
+              ? s.resendingTo(name)
+              : s.sendingTo(name),
           meta: join([
             if (text) s.textMessage,
             if (progress != null) s.bytesLeft(progress.total - progress.done),

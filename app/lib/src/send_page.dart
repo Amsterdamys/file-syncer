@@ -32,7 +32,7 @@ String sendHeading(SendView view, Strings s) {
   final rows = view.devices;
   bool under(DeviceView row) => row.stage == DeviceStage.underWay;
   if (rows.any((row) => under(row) && row.step != SendStage.asking)) {
-    return s.sendingTitle;
+    return view.resending ? s.resendingTitle : s.sendingTitle;
   }
   if (rows.any(under)) return s.waitingForApproval;
   final waits = [
@@ -113,7 +113,10 @@ TileView deviceTile(DeviceView row, Strings s, {required bool text}) {
       if (row.step == SendStage.asking) return tile(s.needsApproval);
       if (text) return tile(s.sendingNow);
       final progress = deviceProgress(row);
-      return tile(s.sendingPercent(s.percent(progress.done, progress.total)));
+      final percent = s.percent(progress.done, progress.total);
+      return tile(
+        row.resending ? s.resendingPercent(percent) : s.sendingPercent(percent),
+      );
     case DeviceStage.waiting:
       if (row.busy) return tile(s.briefBusy);
       if (row.away) return tile(s.offline);
@@ -258,6 +261,10 @@ List<FileGroupView> fileGroupsOf(
   required String Function(int count) failedTitle,
   required String doneWord,
   required String failedWord,
+  String? lostWord,
+  String? resendWord,
+  String Function(FileView file)? resendLabel,
+  void Function(FileView file)? onResend,
 }) {
   final heap = {for (final mode in FileMode.values) mode: <FileLineView>[]};
   int? goingBytes;
@@ -274,8 +281,15 @@ List<FileGroupView> fileGroupsOf(
           FileMode.active => s.percent(file.through, file.bytes),
           FileMode.pending => s.fileQueued,
           FileMode.done => doneWord,
-          FileMode.failed => failedWord,
+          FileMode.failed => file.lost ? (lostWord ?? failedWord) : failedWord,
         },
+        // A file that did not get there and can still be read has the
+        // button that sends it again.
+        action: mode == FileMode.failed && !file.lost ? resendWord : null,
+        actionLabel: resendLabel?.call(file),
+        onAction: mode == FileMode.failed && !file.lost && onResend != null
+            ? () => onResend(file)
+            : null,
         fraction: file.bytes <= 0
             ? 0
             : (file.through / file.bytes).clamp(0.0, 1.0).toDouble(),
@@ -323,6 +337,29 @@ List<FileGroupView> fileGroupsOf(
         lines: done,
         fold: ended ? Fold.none : fold,
         limit: 1,
+      ),
+  ];
+}
+
+/// The files of [plan] as the question about sending again lists them,
+/// by device. A name that several of the files have is said with its
+/// folder, so that no two lines read the same.
+List<ResendLines> resendLines(ResendPlan plan) {
+  // A name counts once for each place it has, not once for each device.
+  final places = <String, Set<int>>{};
+  for (final part in plan.parts) {
+    for (final file in part.files) {
+      places.putIfAbsent(file.name, () => {}).add(file.index);
+    }
+  }
+  return [
+    for (final part in plan.parts)
+      ResendLines(
+        device: part.name,
+        files: [
+          for (final file in part.files)
+            (places[file.name]?.length ?? 1) > 1 ? file.path : file.name,
+        ],
       ),
   ];
 }
@@ -623,6 +660,28 @@ class SendDetailState extends State<SendDetail> {
     if (yes && mounted) send.stopShown();
   }
 
+  /// Asks whether to send again what is missing: all of it, or with
+  /// [device] and [index] one file of one device. The question lists
+  /// exactly what would go; only its **Resend** sends.
+  Future<void> _resend({String? device, int? index}) async {
+    final s = app.strings;
+    final plan = send.resendPlan(device: device, index: index);
+    if (plan.parts.isEmpty && plan.lost.isEmpty) return;
+    final yes = await confirmResend(
+      context,
+      title: index == null ? s.resendAllTitle : s.resendOneTitle,
+      text: s.resendText,
+      parts: resendLines(plan),
+      lost: plan.lost.isEmpty
+          ? null
+          : s.resendLost([for (final file in plan.lost) file.path].join(', ')),
+      resend: s.resend,
+      cancel: plan.parts.isEmpty ? s.close : s.cancel,
+    );
+    if (!yes || !mounted) return;
+    unawaited(send.resend(device: device, index: index));
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -659,6 +718,13 @@ class SendDetailState extends State<SendDetail> {
             failedTitle: s.notSentGroup,
             doneWord: s.fileSent,
             failedWord: s.fileNotSent,
+            lostWord: s.needsAttention,
+            // Once the whole try is over, and not before.
+            resendWord: view.canResend ? s.resend : null,
+            resendLabel: (file) => s.resendFileTo(file.name, looked.name),
+            onResend: view.canResend
+                ? (file) => _resend(device: looked.id, index: file.index)
+                : null,
           );
     return Steady(
       mark: over,
@@ -728,14 +794,22 @@ class SendDetailState extends State<SendDetail> {
               ),
             ),
         ],
+        lead: over && view.canResend ? 0.65 : 1,
         actions: over
             ? [
                 TideAction(
                   key: const ValueKey('send-done'),
                   label: s.done,
-                  primary: true,
+                  primary: !view.canResend,
                   onPressed: late(send.closeShown),
                 ),
+                if (view.canResend)
+                  TideAction(
+                    key: const ValueKey('send-resend-all'),
+                    label: s.resendAllUnsent,
+                    primary: true,
+                    onPressed: late(_resend),
+                  ),
               ]
             : [
                 TideAction(

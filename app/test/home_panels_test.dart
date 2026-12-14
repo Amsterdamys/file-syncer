@@ -107,6 +107,25 @@ void main() {
       expect(send.calls, ['showCurrent']);
     });
 
+    test('missing files that go again: the panel says "Resending"', () {
+      send.activeView = going([
+        const DeviceView(
+          name: 'iPad',
+          stage: DeviceStage.underWay,
+          step: SendStage.sending,
+          resending: true,
+          progress: halfway,
+        ),
+      ]);
+      send.busySending = true;
+      final panel = only();
+      expect(panel.id, 'sending');
+      expect(panel.title, 'Resending to iPad');
+      expect(panel.percent, '28%');
+      expect(ru.resendingTo('iPad'), 'Повторная отправка на iPad');
+      expect(sr.resendingTo('iPad'), 'Ponovno slanje na iPad');
+    });
+
     test('no figure is made up: before the first bytes there is no bar, and '
         'before the speed is known no time', () {
       send.activeView = going([under('iPad', step: SendStage.looking)]);

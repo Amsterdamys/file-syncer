@@ -638,7 +638,7 @@ void main() {
       expect(find.textContaining('VPN'), findsOneWidget);
       expect(groups(tester), ['Not sent · 5']);
       expect(find.byType(FileLine), findsNWidgets(5));
-      expect(stateOf(tester, 0), 'Not sent');
+      expect(find.byKey(const ValueKey('file-action-0')), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
     });
 
@@ -714,19 +714,18 @@ void main() {
       expect(find.text('4 of 5 sent · 1 not sent'), findsOneWidget);
       expect(find.text('Connection lost'), findsOneWidget);
       expect(groups(tester), ['Not sent · 1', 'Sent · 4']);
-      expect(stateOf(tester, 4), 'Not sent');
+      expect(find.byKey(const ValueKey('file-action-4')), findsOneWidget);
       expect(stateOf(tester, 0), 'Sent');
       // The other device's own files.
       await tester.tap(find.byKey(const ValueKey('tile-iPad')));
       await tester.pumpAndSettle();
       expect(find.text('3 of 5 sent · 2 not sent'), findsOneWidget);
       expect(groups(tester), ['Not sent · 2', 'Sent · 3']);
-      expect(stateOf(tester, 1), 'Not sent');
-      expect(stateOf(tester, 3), 'Not sent');
-      // Nothing to follow once it is over, and one button.
+      expect(find.byKey(const ValueKey('file-action-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-action-3')), findsOneWidget);
+      // Nothing to follow once it is over.
       expect(find.byKey(const ValueKey('follow-current')), findsNothing);
       expect(find.text('Done'), findsOneWidget);
-      expect(find.textContaining('Resend'), findsNothing);
     });
 
     testWidgets('one failed file is no delivery of that device', (
@@ -833,6 +832,269 @@ void main() {
       expect(find.text('To MacBook Pro'), findsOneWidget);
       expect(find.byType(FileLine), findsNWidgets(2));
     });
+  });
+
+  group('sending again', () {
+    Finder action(int index) => find.byKey(ValueKey('file-action-$index'));
+    const question = ValueKey('resend-question');
+
+    /// The boxes of the question, each as "device: files".
+    List<String> asked(WidgetTester tester) {
+      final lines = <String>[];
+      for (var i = 0; ; i++) {
+        final box = find.byKey(ValueKey('resend-part-$i'));
+        if (box.evaluate().isEmpty) return lines;
+        lines.add(
+          tester
+              .widgetList<Text>(
+                find.descendant(of: box, matching: find.byType(Text)),
+              )
+              .map((text) => text.data!)
+              .join(': '),
+        );
+      }
+    }
+
+    testWidgets('once it is over with files missing: Resend beside each '
+        'file that is not there, of the device that is looked at, and '
+        'Resend all unsent beside Done', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      // MacBook Pro misses the fifth file.
+      expect(action(4), findsOneWidget);
+      expect(find.text('Resend'), findsOneWidget);
+      for (final sent in [0, 1, 2, 3]) {
+        expect(action(sent), findsNothing);
+        expect(stateOf(tester, sent), 'Sent');
+      }
+      expect(find.byKey(const ValueKey('send-done')), findsOneWidget);
+      expect(find.text('Resend all unsent'), findsOneWidget);
+      // The iPad misses the second and the fourth.
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      expect(action(1), findsOneWidget);
+      expect(action(3), findsOneWidget);
+      expect(action(4), findsNothing);
+      expect(
+        find.bySemanticsLabel('Resend Sunset.mov to iPad'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Resend beside a file asks first, naming that file and '
+        'that device; its Resend sends it', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      await tester.tap(action(1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsOneWidget);
+      expect(find.text('Resend this file?'), findsOneWidget);
+      expect(
+        find.text(
+          'Only these files will be sent. Delivered copies stay as they are.',
+        ),
+        findsOneWidget,
+      );
+      expect(asked(tester), ['iPad: Sunset.mov']);
+      expect(send.calls, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('resend-confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsNothing);
+      expect(send.calls, ['resend iPad 1']);
+    });
+
+    testWidgets('Resend all unsent asks first, listing exactly what each '
+        'device misses; its Resend sends all of it', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Resend all unsent files?'), findsOneWidget);
+      expect(asked(tester), [
+        'MacBook Pro: Day two.mov',
+        'iPad: Sunset.mov, Route.pdf',
+      ]);
+      await tester.tap(find.byKey(const ValueKey('resend-confirm')));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['resend all all']);
+    });
+
+    testWidgets('Cancel, Back, Escape and a tap beside the question change '
+        'nothing', (tester) async {
+      await pump(tester, desktop: true);
+      await show(tester, severalScene());
+      Future<void> ask() async {
+        await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(question), findsOneWidget);
+      }
+
+      await ask();
+      await tester.tap(find.byKey(const ValueKey('resend-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsNothing);
+      await ask();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsNothing);
+      await ask();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsNothing);
+      await ask();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(question), findsNothing);
+      expect(send.calls, isEmpty);
+      // The page is as it was.
+      expect(find.text('Delivery incomplete'), findsOneWidget);
+    });
+
+    testWidgets('two files of one name are listed with their folders', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        sendOf(
+          [
+            ended('iPad', SendEnd.connectionLost, const [
+              FileView(name: 'a.jpg', bytes: 5, folder: 'Trip/Day 1'),
+              FileView(name: 'a.jpg', bytes: 5, folder: 'Trip/Day 2', index: 1),
+            ]),
+          ],
+          files: const [
+            FileView(name: 'a.jpg', bytes: 5, folder: 'Trip/Day 1'),
+            FileView(name: 'a.jpg', bytes: 5, folder: 'Trip/Day 2', index: 1),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+      await tester.pumpAndSettle();
+      expect(asked(tester), ['iPad: Trip/Day 1/a.jpg, Trip/Day 2/a.jpg']);
+    });
+
+    testWidgets('a file that can no longer be read says "Needs attention", '
+        'has no button, and the question names it', (tester) async {
+      await pump(tester);
+      await show(tester, lostScene());
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      expect(stateOf(tester, 1), 'Needs attention');
+      expect(action(1), findsNothing);
+      expect(action(3), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+      await tester.pumpAndSettle();
+      expect(asked(tester), ['MacBook Pro: Day two.mov', 'iPad: Route.pdf']);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('resend-lost'))).data,
+        'Can’t be read on this device any more: Trip/Sunset.mov. Choose '
+        'again to send.',
+      );
+    });
+
+    testWidgets('with nothing left that can be read the question has '
+        'nothing to send', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      send.plan = const ResendPlan(
+        lost: [FileView(name: 'Day two.mov', bytes: 5, lost: true)],
+      );
+      await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('resend-confirm')), findsNothing);
+      expect(find.byKey(const ValueKey('resend-lost')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('resend-cancel')));
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('while it goes again: "Resending", the tile with its '
+        'percent, the files that go, and Stop and Hide; no Resend', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, resendingScene());
+      expect(find.text('Resending'), findsOneWidget);
+      expect(find.text('Resending · 0%'), findsOneWidget);
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('3 of 5 sent'), findsOneWidget);
+      expect(groups(tester), ['Sending now · 1', 'Up next · 1', 'Sent · 3']);
+      expect(find.textContaining('Resend '), findsNothing);
+      expect(find.byKey(const ValueKey('send-resend-all')), findsNothing);
+      expect(find.byKey(const ValueKey('send-stop')), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-hide')), findsOneWidget);
+    });
+
+    testWidgets('all delivered, a text, and a send that still runs have no '
+        'Resend', (tester) async {
+      await pump(tester);
+      for (final scene in [doneScene, textFailedScene, deliveredScene]) {
+        await show(tester, scene());
+        expect(find.textContaining('Resend'), findsNothing);
+        await show(tester, null);
+      }
+    });
+
+    for (final (where, desktop, size) in [
+      ('a phone', false, phoneSize),
+      ('a small window', true, compactSize),
+      ('a standard window', true, standardSize),
+      ('a wide window', true, wideSize),
+    ]) {
+      for (final code in ['en', 'ru', 'sr']) {
+        testWidgets('on $where in "$code", with the text twice as large: '
+            'the buttons beside the files and the question hold', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          app.current = app.current.copyWith(language: code);
+          await pumpHost(
+            tester,
+            app,
+            send,
+            desktop: desktop,
+            size: size,
+            wordFont: true,
+          );
+          final view = lostScene();
+          await show(tester, view);
+          final what = '$where $code';
+          final names = [
+            ...view.targets,
+            for (final device in view.devices)
+              for (final file in device.files) ...[file.name, file.path],
+          ];
+          await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: what);
+          fit.wordsWhole(tester, what, names: names);
+          for (final key in ['send-done', 'send-resend-all', 'file-action-3']) {
+            await fit.reachable(
+              tester,
+              find.byKey(ValueKey(key)),
+              size,
+              '$what: $key',
+            );
+          }
+          await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$what: question');
+          fit.wordsWhole(tester, '$what: question', names: names);
+          for (final key in ['resend-confirm', 'resend-cancel']) {
+            await fit.reachable(
+              tester,
+              find.byKey(ValueKey(key)),
+              size,
+              '$what: $key',
+            );
+          }
+        });
+      }
+    }
   });
 
   group('a text', () {
@@ -1016,6 +1278,8 @@ void main() {
       'delivered': deliveredScene,
       'done': doneScene,
       'several': severalScene,
+      'resending': resendingScene,
+      'lost': lostScene,
       'timeout': () => timeoutScene(vpn: true),
       'stopped': stoppedScene,
       'text': textScene,
@@ -1072,7 +1336,7 @@ void main() {
             );
             for (final key
                 in view.phase == SendPhase.over
-                    ? ['send-done']
+                    ? ['send-done', if (view.canResend) 'send-resend-all']
                     : ['send-stop', 'send-hide']) {
               await fit.reachable(
                 tester,

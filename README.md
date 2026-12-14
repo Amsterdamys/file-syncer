@@ -691,7 +691,7 @@ in English.
 | `Receiving from X` (lighter blue), with a bar | Files are coming in. A tap opens the page that shows each file; **Stop receiving** is there. |
 | `Waiting for X` (amber), under it `7:48 left to reconnect` | X didn't answer. The send is tried again every few seconds for 10 minutes after your last send to X, and goes as soon as X answers: open File Syncer on X. You can go on sending meanwhile; `2 sends waiting` says how many wait. A tap opens the page, where the waiting can be stopped. |
 | `Waiting for X`, under it `Busy · 7:48 left` | The same, but every device waited for is receiving from another device, or is asking its user about one. The send goes when it is free. |
-| `Delivery incomplete` (amber), under it `2 unsent · Review` | A send ended and something did not go: a device wasn't found, declined, lost the connection, or still has version 1. A tap opens the page that says what happened for each device. The panel stays until you have opened that page and closed it. |
+| `Delivery incomplete` (amber), under it `2 unsent · Review` | A send ended and something did not go: a device wasn't found, declined, lost the connection, or still has version 1. A tap opens the page that says what happened for each device, where the missing files can be sent again. The panel stays until you have opened that page and closed it. |
 | `Delivery incomplete`, under it `Text not sent · Review` | The text didn't reach every device. A tap opens the page that says which device has it and which has not. The text itself is kept: open **Text** to send it again. |
 | `Receiving stopped` / `Receiving interrupted` | The transfer was stopped here, or broke off: the files that came whole are in the folder. A tap opens the page; the panel stays until you have looked. |
 | `Files saved` (green), under it `From X` | Files arrived and were saved. It goes by itself after a few seconds. |
@@ -711,7 +711,14 @@ file with its own percentage; files up to 200 MB go three at a time, a
 larger one alone (`Large files transfer one at a time.`). **Stop
 sending** and **Stop receiving** ask first; **Hide** puts the page away
 and the transfer goes on. When a transfer is over the page stays until
-you press **Done**: it does not close by itself. For received files it
+you press **Done**: it does not close by itself. When files did not
+arrive, **Resend** stands beside each of them and **Resend all unsent**
+beside **Done**: both first list exactly which files go to which
+device, and send only those; a file a device already has is not sent to
+it again. A file that fails again can be sent again. This works until
+you press **Done** or quit File Syncer; after that, choose the files
+and send them anew. If a file was moved or deleted meanwhile, it is
+named and left out (`Needs attention`). For received files it
 says where they were saved, and on a computer **Show in Finder** (or
 **Show in Explorer**) opens that folder; on an iPhone or iPad, **Open in
 Files**. When files go out and come in at the same time, a phone and a
@@ -797,10 +804,11 @@ that nothing old weakens what is new.
 - **No taking out one device** while the others keep the key: a lost
   device means a new key, and adding the others again.
 - **No resuming.** A file whose transfer broke off or was cancelled is
-  sent again from its start, and only when you send it again.
+  sent again from its start: by itself while the other device still
+  waits for it, and after that with **Resend** on the send's page.
 - **Not to several devices at the same moment.** They get it one after
-  another. And there is no sending again to only the devices that missed
-  it: untick the others, or send to all again.
+  another. What a device missed can be sent again to that device alone
+  from the send's page (**Resend**), until that page is closed.
 - **What waits for a device is not kept** when File Syncer is quit on
   the device that sends.
 - **No check for free space** before a file is received.

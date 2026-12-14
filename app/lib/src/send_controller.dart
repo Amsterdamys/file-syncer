@@ -101,7 +101,12 @@ class DeviceView {
     this.outdated = false,
     this.id = '',
     this.files = const [],
+    this.resending = false,
   });
+
+  /// What it misses is being sent to it again, by the user's **Resend**:
+  /// it waits or is under way with those files alone.
+  final bool resending;
 
   /// The device's id: with a file's [FileView.index] it says which file
   /// for which device, whatever the device is called by now.
@@ -236,7 +241,18 @@ class SendView {
     this.id,
     this.source = PickSource.files,
     this.text,
+    this.resending = false,
+    this.canResend = false,
   });
+
+  /// What was missing is being sent again ([SendController.resend]), and
+  /// that is not over.
+  final bool resending;
+
+  /// It is over, files are missing on a device, and at least one of them
+  /// was not found unreadable: [SendController.resend] has something to
+  /// do.
+  final bool canResend;
 
   /// Of a text: what was written, for its page to show on this device.
   final String? text;
@@ -292,6 +308,34 @@ List<String> notFoundSentences(
   _ => [s.werentFound(names), vpn ? s.vpnMayHide : s.notFoundCheck],
 };
 
+/// One device of a [ResendPlan], with the files that would go to it
+/// again.
+class ResendPart {
+  const ResendPart({required this.id, required this.name, required this.files});
+
+  /// The device's id and its name.
+  final String id;
+  final String name;
+
+  /// The files it misses that can be read, in the order they were sent
+  /// in.
+  final List<FileView> files;
+}
+
+/// What **Resend** would send, for the question that asks first: for each
+/// device the files it misses ([parts]), and the files that are missing
+/// somewhere but can no longer be read on this device ([lost]: each once,
+/// they are not sent).
+class ResendPlan {
+  const ResendPlan({this.parts = const [], this.lost = const []});
+
+  final List<ResendPart> parts;
+  final List<FileView> lost;
+
+  /// How many files go, counted once for each device.
+  int get count => parts.fold(0, (all, part) => all + part.files.length);
+}
+
 /// One file of a send, while the send exists.
 class _Row {
   _Row(this.index, this.name, this.bytes, this.folder);
@@ -307,6 +351,9 @@ class _Row {
   int sent = 0;
   Pace pace = Pace();
   Transfer? progress;
+
+  /// It was to be sent again and could not be read.
+  bool lost = false;
 
   /// As before the first try.
   void reset() {
@@ -324,6 +371,7 @@ class _Row {
     progress: progress,
     folder: folder,
     index: index,
+    lost: lost,
   );
 }
 
@@ -363,6 +411,10 @@ class _Send {
   /// Its files, for a popup; none for a text.
   final List<_Row> rows;
 
+  /// While what it missed is sent again: the places of the files that
+  /// go, in [files]. `null` for the first sending, which is of all.
+  List<int>? only;
+
   /// Once it is over: how it went ([result]; none when something went
   /// wrong that nobody planned for), the same in words, and whether all
   /// of it went.
@@ -401,12 +453,20 @@ class _Group {
   /// One for each device, in the order the devices were chosen in.
   final sends = <_Send>[];
 
+  /// The copies among its files that were made only for sending: they
+  /// are deleted when all of it went, or when its result is gone.
+  final copies = <File>[];
+
+  /// Something of it is being sent again.
+  bool resending = false;
+
   /// Every device is over, and every device got everything.
   bool get ended => sends.every((send) => send.ended);
   bool get ok => sends.every((send) => send.ended && send.ok);
 
-  /// Completes when the last of its sends is over, however they went.
-  final over = Completer<void>();
+  /// Completes when the last of its sends is over, however they went;
+  /// a new one each time something of it is sent again.
+  var over = Completer<void>();
 
   /// When its last send was over; `null` until then.
   DateTime? endedAt;
@@ -1114,6 +1174,8 @@ class SendController extends ChangeNotifier {
       ended: send.group.endedAt,
       id: send.group,
       text: send.group.text,
+      resending: send.group.resending,
+      canResend: _canResend(send.group),
     );
   }
 
@@ -1143,6 +1205,7 @@ class SendController extends ChangeNotifier {
         outdated: outdated,
       );
     }
+    final resending = send.only != null;
     if (send == front) {
       return DeviceView(
         id: id,
@@ -1152,6 +1215,7 @@ class SendController extends ChangeNotifier {
         step: _stage,
         progress: _progress,
         outdated: outdated,
+        resending: resending,
       );
     }
     final away = _away[id];
@@ -1162,6 +1226,7 @@ class SendController extends ChangeNotifier {
         name: name,
         stage: DeviceStage.waiting,
         outdated: outdated,
+        resending: resending,
       );
     }
     final left = _left(send);
@@ -1175,6 +1240,7 @@ class SendController extends ChangeNotifier {
       busy: busy,
       left: left,
       outdated: outdated,
+      resending: resending,
     );
   }
 
@@ -1210,6 +1276,7 @@ class SendController extends ChangeNotifier {
         ended: group.endedAt,
         id: group,
         text: group.text,
+        canResend: _canResend(group),
       );
     }
     if (front != null) {
@@ -1221,6 +1288,7 @@ class SendController extends ChangeNotifier {
         kind: kind,
         id: group,
         text: group.text,
+        resending: group.resending,
       );
     }
     final open = [
@@ -1235,6 +1303,7 @@ class SendController extends ChangeNotifier {
       kind: kind,
       id: group,
       text: group.text,
+      resending: group.resending,
     );
   }
 
@@ -1313,28 +1382,20 @@ class SendController extends ChangeNotifier {
     // To the devices the list names, each as it is known now: a search
     // may have renamed it or found it at another address.
     final known = {for (final device in targets) device.id: device};
-    try {
-      final group = _enqueue(
-        [for (final picked in files) picked.file],
-        OfferKind.files,
-        sizes: draft.sizes,
-        to: [for (final device in draft.targets) known[device.id] ?? device],
-        show: true,
-      );
-      if (group == null) {
-        _changed();
-        return;
-      }
-      await group.over.future;
-    } finally {
-      for (final picked in files.where((f) => f.temporary)) {
-        try {
-          await picked.file.delete();
-        } on FileSystemException {
-          // Already gone.
-        }
-      }
+    final group = _enqueue(
+      [for (final picked in files) picked.file],
+      OfferKind.files,
+      sizes: draft.sizes,
+      to: [for (final device in draft.targets) known[device.id] ?? device],
+      show: true,
+      copies: files,
+    );
+    if (group == null) {
+      _deleteCopies(files);
+      _changed();
+      return;
     }
+    await group.over.future;
   }
 
   /// Closes the popup. A list of chosen files is given up with it:
@@ -1348,7 +1409,7 @@ class SendController extends ChangeNotifier {
       // left to say.
       final under = _shown;
       if (under != null && under.ended && under.ok) {
-          _shown = null;
+        _shown = null;
       }
     } else if (_shown != null) {
       // What ended with something unsent was looked at.
@@ -1416,14 +1477,186 @@ class SendController extends ChangeNotifier {
   }
 
   /// Deletes those of [files] that are copies made only for sending.
-  static void _deleteCopies(List<PickedFile> files) {
-    for (final picked in files.where((f) => f.temporary)) {
+  static void _deleteCopies(List<PickedFile> files) => _deleteFiles([
+    for (final picked in files)
+      if (picked.temporary) picked.file,
+  ]);
+
+  static void _deleteFiles(List<File> files) {
+    for (final file in files) {
       try {
-        picked.file.deleteSync();
+        file.deleteSync();
       } on FileSystemException {
         // Already gone.
       }
     }
+  }
+
+  /// What was sent with copies made only for sending, while the copies
+  /// are kept.
+  final _holding = <_Group>{};
+
+  /// Deletes the copies of every send that needs them no more: all of it
+  /// went, or its result is gone from the screen and from home (it was
+  /// closed with **Done**, dismissed, or a later one took its place).
+  /// Until then a file that did not go can be sent again from its copy.
+  void _release() {
+    _holding.removeWhere((group) {
+      if (!group.ended) return false;
+      final kept =
+          !group.ok &&
+          (group == _shown || group == _unreviewed || _wanting.contains(group));
+      if (kept) return false;
+      _deleteFiles(group.copies);
+      return true;
+    });
+  }
+
+  /// Whether something of [group] can be sent again: files, all over, and
+  /// a device misses one that was not found unreadable.
+  bool _canResend(_Group group) =>
+      group.kind == OfferKind.files &&
+      group.ended &&
+      group.sends.any(
+        (send) =>
+            send.rows.any((row) => row.stage != FileStage.done && !row.lost),
+      );
+
+  /// Whether [file] can be read now.
+  static bool _readable(File file) {
+    try {
+      file.openSync().closeSync();
+      return true;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// The sends of the result that is shown, each with the rows that
+  /// [device] and [index] choose among those its device misses: all of
+  /// them, those of one device, or one file of one device.
+  Map<_Send, List<_Row>> _missing({String? device, int? index}) {
+    final group = _shown;
+    if (_draft != null ||
+        group == null ||
+        group.kind != OfferKind.files ||
+        !group.ended) {
+      return const {};
+    }
+    return {
+      for (final send in group.sends)
+        if (device == null || send.target.id == device)
+          send: [
+            for (final row in send.rows)
+              if (row.stage != FileStage.done &&
+                  (index == null || row.index == index))
+                row,
+          ],
+    };
+  }
+
+  /// What [resend] would send of the result that is shown: every file a
+  /// device misses, or with [device] that device's, or with [index] too
+  /// that one file. Each is looked at now: one that cannot be read is in
+  /// [ResendPlan.lost], not among the files of its device. Empty while
+  /// the send is not over, for a text, and when nothing is missing.
+  ResendPlan resendPlan({String? device, int? index}) {
+    final parts = <ResendPart>[];
+    final lost = <int, FileView>{};
+    final seen = <int, bool>{};
+    for (final MapEntry(key: send, value: rows) in _missing(
+      device: device,
+      index: index,
+    ).entries) {
+      final files = <FileView>[];
+      for (final row in rows) {
+        final readable = seen[row.index] ??= _readable(send.files[row.index]);
+        if (readable) {
+          files.add(row.view);
+        } else {
+          lost[row.index] = FileView(
+            name: row.name,
+            bytes: row.bytes,
+            folder: row.folder,
+            index: row.index,
+            lost: true,
+          );
+        }
+      }
+      if (files.isNotEmpty) {
+        parts.add(
+          ResendPart(id: send.target.id, name: send.target.name, files: files),
+        );
+      }
+    }
+    return ResendPlan(parts: parts, lost: lost.values.toList());
+  }
+
+  /// Sends again what is missing of the result that is shown, and returns
+  /// when that is over: every file a device misses, or with [device] that
+  /// device's, or with [index] too that one file. Only what a device did
+  /// not confirm goes, from its start and with its folder; a file whose
+  /// connection broke off counts as not there (the device then keeps both
+  /// under different names if it had it after all). What cannot be read
+  /// any more is marked ([FileView.lost]) and left out; the rest goes.
+  ///
+  /// It goes through the queue as any send: after what is under way, and
+  /// waiting for a device that does not answer. What comes of it is part
+  /// of the same send: a file that gets there now is there, one that
+  /// fails again can be sent again.
+  Future<void> resend({String? device, int? index}) async {
+    final group = _shown;
+    final missing = _missing(device: device, index: index);
+    if (group == null || missing.isEmpty || _disposed) return;
+    final going = <_Send, List<int>>{};
+    final seen = <int, bool>{};
+    var marked = false;
+    for (final MapEntry(key: send, value: rows) in missing.entries) {
+      final places = <int>[];
+      for (final row in rows) {
+        final readable = seen[row.index] ??= _readable(send.files[row.index]);
+        if (row.lost == readable) {
+          row.lost = !readable;
+          marked = true;
+        }
+        if (readable) places.add(row.index);
+      }
+      if (places.isNotEmpty) going[send] = places;
+    }
+    if (going.isEmpty) {
+      if (marked) _changed();
+      return;
+    }
+    final over = group.over = Completer<void>();
+    group
+      ..endedAt = null
+      ..resending = true;
+    // It runs again: it is no longer something that was left unsent.
+    if (_unreviewed == group) _unreviewed = null;
+    _notice = null;
+    final until = now().add(waitFor);
+    for (final MapEntry(key: send, value: places) in going.entries) {
+      send
+        ..only = places
+        ..ended = false
+        ..result = null
+        ..ok = false
+        ..until = until;
+      for (final row in send.rows) {
+        if (places.contains(row.index)) {
+          row.reset();
+        } else if (row.stage != FileStage.done) {
+          // Not there, and not part of this try.
+          row
+            ..stage = FileStage.failed
+            ..sent = 0
+            ..progress = null;
+        }
+      }
+    }
+    _admit(going.keys.toList(), until);
+    _changed();
+    await over.future;
   }
 
   /// How the last send ended, and when.
@@ -1437,7 +1670,9 @@ class SendController extends ChangeNotifier {
   bool get lastSentOk => _lastSentOk;
 
   void _changed() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    _release();
+    notifyListeners();
   }
 
   /// Ends what runs and what waits: nothing is tried after this.
@@ -1458,6 +1693,10 @@ class SendController extends ChangeNotifier {
     final draft = _draft;
     _draft = null;
     if (draft != null) _deleteCopies(draft.files);
+    for (final group in _holding) {
+      _deleteFiles(group.copies);
+    }
+    _holding.clear();
     _shown = null;
     _latest = null;
     _unreviewed = null;
@@ -1640,19 +1879,14 @@ class SendController extends ChangeNotifier {
   /// the wait if one is not. Copies made only for sending are deleted
   /// afterwards.
   Future<void> sendFiles(List<PickedFile> files) async {
-    try {
-      if (files.isEmpty) return;
-      _noteFolders(files);
-      await _send([for (final f in files) f.file], OfferKind.files);
-    } finally {
-      for (final picked in files.where((f) => f.temporary)) {
-        try {
-          await picked.file.delete();
-        } on FileSystemException {
-          // Already gone.
-        }
-      }
-    }
+    if (files.isEmpty) return;
+    _noteFolders(files);
+    final group = await _send(
+      [for (final f in files) f.file],
+      OfferKind.files,
+      copies: files,
+    );
+    if (group == null) _deleteCopies(files);
   }
 
   /// Sends [text] as a `.txt` file named after this moment, to every
@@ -1730,8 +1964,9 @@ class SendController extends ChangeNotifier {
     OfferKind kind, {
     String? text,
     bool show = false,
+    List<PickedFile> copies = const [],
   }) async {
-    final group = _enqueue(files, kind, text: text, show: show);
+    final group = _enqueue(files, kind, text: text, show: show, copies: copies);
     await group?.over.future;
     return group;
   }
@@ -1748,6 +1983,7 @@ class SendController extends ChangeNotifier {
     List<SavedDevice>? to,
     bool show = false,
     String? text,
+    List<PickedFile> copies = const [],
   }) {
     final chosen = to ?? targets;
     if (chosen.isEmpty) {
@@ -1759,6 +1995,11 @@ class SendController extends ChangeNotifier {
     final made = now();
     final until = made.add(waitFor);
     final group = _Group(kind, text: text);
+    group.copies.addAll([
+      for (final picked in copies)
+        if (picked.temporary) picked.file,
+    ]);
+    if (group.copies.isNotEmpty) _holding.add(group);
     for (final device in chosen) {
       group.sends.add(
         _Send(group, files, kind, device, made, until, [
@@ -1782,18 +2023,27 @@ class SendController extends ChangeNotifier {
       }
       _shown = group;
     }
+    _admit(group.sends, until);
+    _changed();
+    return group;
+  }
+
+  /// Puts [sends], which wait until [until] for a device that does not
+  /// answer, into the queue: new ones, or ones of which something is sent
+  /// again.
+  void _admit(List<_Send> sends, DateTime until) {
     // The devices the last search found go first: one that sleeps and
     // stood first would hold the others back while it is looked for,
     // because a device counts as away only after a try for it failed.
     final found = {for (final device in _devices) device.peer.id};
     final order = [
-      ...group.sends.where((send) => found.contains(send.target.id)),
-      ...group.sends.where((send) => !found.contains(send.target.id)),
+      ...sends.where((send) => found.contains(send.target.id)),
+      ...sends.where((send) => !found.contains(send.target.id)),
     ];
     // A device the last search found with version 1 is never reached:
     // its send ends at once, and says so. Nothing waits for it.
     final outdated = [
-      for (final send in group.sends)
+      for (final send in sends)
         if (_knownOutdated(send.target.id)) send,
     ];
     for (final send in order) {
@@ -1826,7 +2076,7 @@ class SendController extends ChangeNotifier {
         }
       }
     }
-    if (outdated.length < group.sends.length) {
+    if (outdated.length < sends.length) {
       if (!_awake) {
         _awake = true;
         keepAwake?.call(true);
@@ -1837,8 +2087,6 @@ class SendController extends ChangeNotifier {
     for (final send in outdated) {
       _finish(send, _resultOf(send, SendEnd.outdated));
     }
-    _changed();
-    return group;
   }
 
   static int _sizeNow(File file) {
@@ -1918,9 +2166,14 @@ class SendController extends ChangeNotifier {
     var reached = false;
     // Where this try stands, as the runner last said.
     var stage = SendStage.looking;
+    // Of a send whose missing files go again, only those.
+    final only = send.only;
     for (final row in send.rows) {
-      row.reset();
+      if (only == null || only.contains(row.index)) row.reset();
     }
+    final files = only == null
+        ? send.files
+        : [for (final place in only) send.files[place]];
     void show() {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
@@ -1932,7 +2185,7 @@ class SendController extends ChangeNotifier {
     SendResult? result;
     try {
       result = await runner.run(
-        send.files,
+        files,
         kind: send.kind,
         target: _whereNow(send.target),
         cancel: cancel,
@@ -1952,7 +2205,9 @@ class SendController extends ChangeNotifier {
           }
           show();
         },
-        onFile: (index, stage, sent) {
+        onFile: (place, stage, sent) {
+          if (place < 0 || place >= files.length) return;
+          final index = only == null ? place : only[place];
           if (index < 0 || index >= send.rows.length) return;
           final row = send.rows[index];
           final moved = row.stage != stage;
@@ -2104,6 +2359,22 @@ class SendController extends ChangeNotifier {
         vpn: vpn,
       );
 
+  /// How [send] stands with all its files, after some of them were sent
+  /// again and that ended as [result] says.
+  static SendResult _merged(_Send send, SendResult result) {
+    final total = send.rows.length;
+    final sent = send.rows.where((row) => row.stage == FileStage.done).length;
+    return SendResult(
+      end: result.end,
+      kind: result.kind,
+      target: result.target,
+      total: total,
+      sent: sent,
+      failed: result.end == SendEnd.done ? total - sent : result.failed,
+      vpn: result.vpn,
+    );
+  }
+
   void _leaveFront() {
     _front = null;
     _stage = null;
@@ -2136,11 +2407,15 @@ class SendController extends ChangeNotifier {
           : null,
       vpn: result?.vpn ?? false,
     );
+    // Of files that were sent again, the whole send says how it stands
+    // now: what the device has of all its files.
+    if (result != null && send.only != null) result = _merged(send, result);
     send
       ..ended = true
       ..result = result
       ..message = result?.message ?? ((s) => s.wentWrong)
-      ..ok = result?.ok ?? false;
+      ..ok = result?.ok ?? false
+      ..only = null;
     for (final row in send.rows) {
       row.progress = null;
     }
@@ -2149,6 +2424,7 @@ class SendController extends ChangeNotifier {
     if (over) {
       final at = now();
       group.endedAt = at;
+      group.resending = false;
       _latest = group;
       if (!group.ok) _unreviewed = group;
       _wanting.remove(group);

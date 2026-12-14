@@ -69,6 +69,9 @@ class FakePeer {
 
   /// Which device got which file.
   final sentTo = <(String to, String name)>[];
+
+  /// The folder each file that was saved came with.
+  final sentFolders = <String?>[];
   final _askedOf = <String, String>{};
 
   /// When set, a device that is there answers only once this completes;
@@ -150,6 +153,7 @@ class FakePeer {
     if (outcome == UploadOutcome.saved) {
       uploads.add((fileName(file), utf8.decode(file.readAsBytesSync())));
       sentTo.add((_askedOf[id] ?? who.id, fileName(file)));
+      sentFolders.add(folder);
     }
     return outcome;
   }
@@ -1859,7 +1863,8 @@ void main() {
     });
 
     test('when the time is up it ends as "wasn\'t found": nothing is sent, '
-        'and a copy made for sending is deleted', () async {
+        'and a copy made for sending is kept for sending again until that '
+        'was looked at', () async {
       final send = await withMacAway();
       final copy = File('${tmp.path}/copy.pdf')..writeAsStringSync('x');
       final sending = send.sendFiles([PickedFile(copy, temporary: true)]);
@@ -1871,6 +1876,8 @@ void main() {
       expect(send.lastSent!.$1, startsWith('Mac wasn’t found. Check that'));
       expect(send.lastSentOk, isFalse);
       expect(send.waiting, isNull);
+      expect(copy.existsSync(), isTrue);
+      send.dismissUndelivered();
       expect(copy.existsSync(), isFalse);
       expect(peer.uploads, isEmpty);
       expect(awake, [true, false]);
@@ -2595,9 +2602,7 @@ void main() {
     }
 
     /// A sender with Mac chosen and answering.
-    Future<SendController> ready({
-      Duration waitFor = Duration.zero,
-    }) async {
+    Future<SendController> ready({Duration waitFor = Duration.zero}) async {
       final send = await build(waitFor: waitFor);
       await send.search();
       return send;
@@ -3615,10 +3620,7 @@ void main() {
         device('pc2', 'PC', pcHost),
         device('tab3', 'Tablet', tabHost),
       ];
-      final send = await build(
-        waitFor: waitFor,
-          vpnOn: vpnOn,
-      );
+      final send = await build(waitFor: waitFor, vpnOn: vpnOn);
       await send.search();
       await send.selectAll();
       return send;
@@ -4283,21 +4285,24 @@ void main() {
         final shown = send.shown!;
         expect(shown.phase, SendPhase.underWay);
         final [mac, pc] = shown.devices;
-        expect((mac.id, mac.name, mac.stage), ('mac1', 'Mac', DeviceStage.sent));
+        expect(
+          (mac.id, mac.name, mac.stage),
+          ('mac1', 'Mac', DeviceStage.sent),
+        );
         expect(mac.over, isTrue);
-        expect([for (final f in mac.files) (f.index, f.name, f.stage)], [
-          (0, 'a.pdf', FileStage.done),
-          (1, 'b.pdf', FileStage.done),
-        ]);
+        expect(
+          [for (final f in mac.files) (f.index, f.name, f.stage)],
+          [(0, 'a.pdf', FileStage.done), (1, 'b.pdf', FileStage.done)],
+        );
         expect(mac.sentCount, 2);
         expect(mac.through, mac.bytes);
         expect(mac.missing, isEmpty);
         expect((pc.id, pc.stage), ('pc2', DeviceStage.underWay));
         expect(pc.over, isFalse);
-        expect([for (final f in pc.files) (f.index, f.name, f.stage)], [
-          (0, 'a.pdf', FileStage.going),
-          (1, 'b.pdf', FileStage.waiting),
-        ]);
+        expect(
+          [for (final f in pc.files) (f.index, f.name, f.stage)],
+          [(0, 'a.pdf', FileStage.going), (1, 'b.pdf', FileStage.waiting)],
+        );
         expect(pc.sentCount, 0);
         expect(pc.missing, isEmpty, reason: 'not over yet');
         hold.complete();
@@ -4332,10 +4337,9 @@ void main() {
           {0, 1, 2},
           reason: 'every file keeps its place',
         );
-        expect(
-          [for (final f in pc.missing) f.stage],
-          everyElement(isNot(FileStage.done)),
-        );
+        expect([
+          for (final f in pc.missing) f.stage,
+        ], everyElement(isNot(FileStage.done)));
         expect(pc.sentCount + pc.missing.length, 3);
         expect(shown.devices[0].stage, DeviceStage.sent);
         expect(shown.devices[0].missing, isEmpty);
@@ -4385,10 +4389,10 @@ void main() {
         final waits = send.shown!.devices[1];
         expect(waits.stage, DeviceStage.waiting);
         expect(waits.away, isTrue);
-        expect([for (final f in waits.files) f.stage], [
-          FileStage.waiting,
-          FileStage.waiting,
-        ]);
+        expect(
+          [for (final f in waits.files) f.stage],
+          [FileStage.waiting, FileStage.waiting],
+        );
         send.stopShown();
         await sending;
         final ended = send.shown!.devices[1];
@@ -4605,6 +4609,393 @@ void main() {
           'Mac, PC and Tablet weren’t found. ${en.notFoundCheck}',
         );
         expect(send.unsentText, 'hello');
+      });
+    });
+  });
+
+  group('sending again by hand', () {
+    const pcHost = '192.168.1.60';
+    const failed = UploadOutcome.failed;
+    const saved = UploadOutcome.saved;
+
+    PickedFile named(String name, {bool copy = false, String? folder}) {
+      final dir = Directory('${tmp.path}/${folder ?? '.'}')
+        ..createSync(recursive: true);
+      return PickedFile(
+        File('${dir.path}/$name')..writeAsStringSync(name),
+        temporary: copy,
+        folder: folder,
+      );
+    }
+
+    /// A sender with Mac and PC chosen, both there.
+    Future<SendController> withTwo({Duration waitFor = Duration.zero}) async {
+      onWifi = [device('mac1', 'Mac'), device('pc2', 'PC', pcHost)];
+      final send = await build(waitFor: waitFor);
+      await send.search();
+      await send.selectAll();
+      return send;
+    }
+
+    /// Sends a, b and c to both: Mac misses b, PC misses a and c.
+    Future<List<PickedFile>> sendThree(
+      SendController send, {
+      bool copies = false,
+    }) async {
+      final files = [
+        named('a.pdf', copy: copies),
+        named('b.pdf', copy: copies),
+        named('c.pdf', copy: copies),
+      ];
+      peer.outcomes.addAll([saved, failed, saved, failed, saved, failed]);
+      await send.prepare(files);
+      await send.sendPrepared();
+      return files;
+    }
+
+    /// The plan as "device: the files' names".
+    List<String> pairs(ResendPlan plan) => [
+      for (final part in plan.parts)
+        '${part.name}: ${[for (final file in part.files) file.name].join(', ')}',
+    ];
+
+    DeviceView row(SendController send, String id) =>
+        send.shown!.devices.firstWhere((device) => device.id == id);
+
+    test('nothing can be sent again while the send runs, and all of it '
+        'once it has ended with something missing', () async {
+      final send = await withTwo();
+      peer.hold = Completer<void>();
+      await send.prepare([named('a.pdf')]);
+      final sending = send.sendPrepared();
+      await eventually(() => send.running);
+      expect(send.shown!.canResend, isFalse);
+      expect(send.resendPlan().parts, isEmpty);
+      peer.hold!.complete();
+      await sending;
+      // All of it went: nothing to send again.
+      expect(send.shown!.canResend, isFalse);
+      expect(send.resendPlan().parts, isEmpty);
+    });
+
+    test('the plan lists exactly the missing files, by device', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      expect(send.shown!.phase, SendPhase.over);
+      expect(send.shown!.canResend, isTrue);
+      expect(pairs(send.resendPlan()), ['Mac: b.pdf', 'PC: a.pdf, c.pdf']);
+      expect(pairs(send.resendPlan(device: 'pc2', index: 2)), ['PC: c.pdf']);
+      // A file the device has is in no plan.
+      expect(send.resendPlan(device: 'mac1', index: 0).parts, isEmpty);
+    });
+
+    test('one file to one device: only that goes, and the result is the '
+        'original send with that file there', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      final id = send.shown!.id;
+      peer.asked.clear();
+      peer.sentTo.clear();
+      await send.resend(device: 'mac1', index: 1);
+      expect(peer.sentTo, [('mac1', 'b.pdf')]);
+      // One request, for one file.
+      expect(peer.asked.single.$3, 'mac1');
+      expect(peer.asked.single.$4, 1);
+      final view = send.shown!;
+      expect(view.id, id);
+      expect(view.phase, SendPhase.over);
+      expect(view.ok, isFalse);
+      expect(row(send, 'mac1').stage, DeviceStage.sent);
+      expect(row(send, 'mac1').sentCount, 3);
+      expect(row(send, 'pc2').stage, DeviceStage.failed);
+      expect(
+        [for (final f in row(send, 'pc2').missing) f.name],
+        ['a.pdf', 'c.pdf'],
+      );
+      // What is left to send again is the rest.
+      expect(pairs(send.resendPlan()), ['PC: a.pdf, c.pdf']);
+      // Home's panel counts what is still missing.
+      expect(unsentCount(view), 2);
+    });
+
+    test('all that is missing: each device gets what it misses, nothing a '
+        'device has goes again, and the send ends as delivered', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      peer.asked.clear();
+      peer.sentTo.clear();
+      await send.resend();
+      expect(peer.sentTo, [
+        ('mac1', 'b.pdf'),
+        ('pc2', 'a.pdf'),
+        ('pc2', 'c.pdf'),
+      ]);
+      expect([for (final ask in peer.asked) ask.$4], [1, 2]);
+      final view = send.shown!;
+      expect(view.ok, isTrue);
+      expect(view.phase, SendPhase.over);
+      expect(view.canResend, isFalse);
+      expect(view.devices.map((d) => d.stage), [
+        DeviceStage.sent,
+        DeviceStage.sent,
+      ]);
+      expect(send.undelivered, isNull);
+      expect(send.lastSentOk, isTrue);
+    });
+
+    test('a file that fails again can be sent again, and the other '
+        'failures stay', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      // PC's a.pdf goes, its c.pdf fails once more.
+      peer.outcomes.addAll([saved, failed]);
+      await send.resend(device: 'pc2');
+      expect(row(send, 'pc2').stage, DeviceStage.failed);
+      expect(row(send, 'pc2').sentCount, 2);
+      expect(row(send, 'mac1').stage, DeviceStage.failed);
+      expect(pairs(send.resendPlan()), ['Mac: b.pdf', 'PC: c.pdf']);
+      expect(send.undelivered ?? send.shown, isNotNull);
+      await send.resend();
+      expect(send.shown!.ok, isTrue);
+    });
+
+    test('a file whose connection broke counts as not sent', () async {
+      final send = await withTwo();
+      peer.outcomes.addAll([saved, UploadOutcome.networkError]);
+      await send.prepare([named('a.pdf'), named('b.pdf'), named('c.pdf')]);
+      await send.sendPrepared();
+      expect(row(send, 'mac1').result!.end, SendEnd.connectionLost);
+      expect(pairs(send.resendPlan(device: 'mac1')), ['Mac: b.pdf, c.pdf']);
+    });
+
+    test('a file that can no longer be read is named and not sent; the '
+        'rest goes', () async {
+      final send = await withTwo();
+      final files = await sendThree(send);
+      files[2].file.deleteSync();
+      final plan = send.resendPlan();
+      expect(pairs(plan), ['Mac: b.pdf', 'PC: a.pdf']);
+      expect([for (final file in plan.lost) file.name], ['c.pdf']);
+      peer.sentTo.clear();
+      await send.resend();
+      expect(peer.sentTo, [('mac1', 'b.pdf'), ('pc2', 'a.pdf')]);
+      final pc = row(send, 'pc2');
+      expect(pc.stage, DeviceStage.failed);
+      expect(pc.missing.single.name, 'c.pdf');
+      expect(pc.missing.single.lost, isTrue);
+      expect(send.shown!.ok, isFalse);
+      // With nothing left that can be read, nothing can be sent again.
+      expect(send.shown!.canResend, isFalse);
+      expect(send.resendPlan().parts, isEmpty);
+      expect(send.resendPlan().lost.single.name, 'c.pdf');
+    });
+
+    test('files of one name in different folders stay apart, and go again '
+        'with their folders', () async {
+      final send = await withTwo();
+      await app.setTargets([
+        for (final row in send.recipients)
+          if (row.device.id == 'mac1') row.device,
+      ]);
+      peer.outcomes.addAll([saved, failed]);
+      await send.prepare([
+        named('a.pdf', folder: 'Trip/Day 1'),
+        named('a.pdf', folder: 'Trip/Day 2'),
+      ]);
+      await send.sendPrepared();
+      final plan = send.resendPlan();
+      expect(plan.parts.single.files.single.path, 'Trip/Day 2/a.pdf');
+      expect(plan.parts.single.files.single.index, 1);
+      peer.sentFolders.clear();
+      await send.resend(device: 'mac1', index: 1);
+      expect(peer.sentFolders, ['Trip/Day 2']);
+      expect(send.shown!.ok, isTrue);
+    });
+
+    test('while it is sent again the send runs as any other: in front, '
+        'marked as sent again, and no longer among the unsent', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      peer.hold = Completer<void>();
+      peer.signal = null;
+      final again = send.resend(device: 'pc2');
+      await eventually(() => peer.signal != null && send.running);
+      final view = send.shown!;
+      expect(view.phase, SendPhase.underWay);
+      expect(view.resending, isTrue);
+      expect(view.canResend, isFalse);
+      expect(send.resendPlan().parts, isEmpty);
+      expect(row(send, 'pc2').stage, DeviceStage.underWay);
+      expect(row(send, 'pc2').resending, isTrue);
+      // The file it has stays as it is; those that go start at nothing.
+      expect(
+        [for (final f in row(send, 'pc2').files) f.stage],
+        [FileStage.going, FileStage.done, FileStage.waiting],
+      );
+      // Mac is as it ended.
+      expect(row(send, 'mac1').stage, DeviceStage.failed);
+      expect(row(send, 'mac1').resending, isFalse);
+      expect(send.undelivered, isNull);
+      expect(send.active!.id, view.id);
+      expect(awake.last, isTrue);
+      peer.hold!.complete();
+      await again;
+      expect(send.running, isFalse);
+      expect(send.shown!.resending, isFalse);
+      expect(awake.last, isFalse);
+    });
+
+    test('of one file that goes again, the device\'s other missing files '
+        'stay "not sent"', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      peer.hold = Completer<void>();
+      peer.signal = null;
+      final again = send.resend(device: 'pc2', index: 2);
+      await eventually(() => peer.signal != null && send.running);
+      expect(
+        [for (final f in row(send, 'pc2').files) f.stage],
+        [FileStage.failed, FileStage.done, FileStage.going],
+      );
+      peer.hold!.complete();
+      await again;
+      expect(row(send, 'pc2').missing.single.name, 'a.pdf');
+    });
+
+    test('a device that is away is waited for, as with any send', () async {
+      final send = await withTwo(waitFor: const Duration(minutes: 10));
+      await sendThree(send);
+      peer.away.add('pc2');
+      final again = send.resend(device: 'pc2');
+      await eventually(
+        () =>
+            row(send, 'pc2').stage == DeviceStage.waiting &&
+            row(send, 'pc2').away,
+      );
+      expect(send.shown!.phase, SendPhase.waiting);
+      expect(send.waiting, isNotNull);
+      peer.away.clear();
+      await again;
+      expect(row(send, 'pc2').stage, DeviceStage.sent);
+    });
+
+    test('stopped while it is sent again: what arrived before stays, and '
+        'the rest can be sent again', () async {
+      final send = await withTwo();
+      await sendThree(send);
+      peer.hold = Completer<void>();
+      peer.signal = null;
+      final again = send.resend(device: 'pc2');
+      await eventually(() => peer.signal != null && send.running);
+      send.stopShown();
+      peer.hold!.complete();
+      await again;
+      final pc = row(send, 'pc2');
+      expect(pc.stage, DeviceStage.failed);
+      expect(pc.sentCount, 1);
+      expect(pairs(send.resendPlan(device: 'pc2')), ['PC: a.pdf, c.pdf']);
+    });
+
+    test('a text is never sent again this way', () async {
+      final send = await withTwo();
+      peer.away.add('pc2');
+      await send.sendText('hello');
+      expect(send.shown!.phase, SendPhase.over);
+      expect(send.shown!.canResend, isFalse);
+      expect(send.resendPlan().parts, isEmpty);
+      final asked = peer.tried;
+      await send.resend();
+      expect(peer.tried, asked);
+    });
+
+    group('copies made only for sending', () {
+      test('are kept while the result with something unsent is there, '
+          'and deleted when it is closed', () async {
+        final send = await withTwo();
+        final files = await sendThree(send, copies: true);
+        expect(
+          [for (final f in files) f.file.existsSync()],
+          [true, true, true],
+        );
+        send.closeShown();
+        expect(
+          [for (final f in files) f.file.existsSync()],
+          [false, false, false],
+        );
+      });
+
+      test('are deleted once everything has arrived after all', () async {
+        final send = await withTwo();
+        final files = await sendThree(send, copies: true);
+        await send.resend();
+        expect(send.shown!.ok, isTrue);
+        expect(files.any((f) => f.file.existsSync()), isFalse);
+      });
+
+      test('are deleted at once when all of it went', () async {
+        final send = await withTwo();
+        final copy = named('a.pdf', copy: true);
+        await send.prepare([copy]);
+        await send.sendPrepared();
+        expect(send.shown!.ok, isTrue);
+        expect(copy.file.existsSync(), isFalse);
+      });
+
+      test('of a result that was put away are kept until Home\'s panel is '
+          'dismissed', () async {
+        final send = await withTwo();
+        peer.hold = Completer<void>();
+        final copy = named('a.pdf', copy: true);
+        peer.outcomes.addAll([failed, failed]);
+        await send.prepare([copy]);
+        final sending = send.sendPrepared();
+        await eventually(() => send.running);
+        send.closeShown();
+        peer.hold!.complete();
+        await sending;
+        expect(send.undelivered, isNotNull);
+        expect(copy.file.existsSync(), isTrue);
+        // Opened again, it can be sent again from the copy.
+        send.showUndelivered();
+        await send.resend();
+        expect(send.shown!.ok, isTrue);
+        expect(copy.file.existsSync(), isFalse);
+      });
+
+      test('of a result that was put away are deleted when it is '
+          'dismissed', () async {
+        final send = await withTwo();
+        peer.hold = Completer<void>();
+        final copy = named('a.pdf', copy: true);
+        peer.outcomes.addAll([failed, failed]);
+        await send.prepare([copy]);
+        final sending = send.sendPrepared();
+        await eventually(() => send.running);
+        send.closeShown();
+        peer.hold!.complete();
+        await sending;
+        send.dismissUndelivered();
+        expect(copy.file.existsSync(), isFalse);
+      });
+
+      test('of a result that a later one takes the place of are '
+          'deleted', () async {
+        final send = await withTwo();
+        final first = await sendThree(send, copies: true);
+        // The next send, over the result, fails too.
+        final second = named('d.pdf', copy: true);
+        peer.outcomes.addAll([failed, failed]);
+        await send.prepare([second]);
+        await send.sendPrepared();
+        expect(first.any((f) => f.file.existsSync()), isFalse);
+        expect(second.file.existsSync(), isTrue);
+      });
+
+      test('are deleted when the app closes', () async {
+        final send = await withTwo();
+        final files = await sendThree(send, copies: true);
+        send.dispose();
+        expect(files.any((f) => f.file.existsSync()), isFalse);
       });
     });
   });

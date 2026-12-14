@@ -25,7 +25,13 @@ class FileView {
     this.progress,
     this.folder,
     this.index = 0,
+    this.lost = false,
   });
+
+  /// Of a file that was to be sent again: it can no longer be read on
+  /// this device (it was moved or deleted, or its disk is gone), so it
+  /// was left out. It has to be chosen again.
+  final bool lost;
 
   /// Its place among the files of what was sent, or of what arrives, from
   /// 0: the same for every device of a send, and the same from the first

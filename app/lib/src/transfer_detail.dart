@@ -618,7 +618,18 @@ class FileLineView {
     required this.mode,
     required this.state,
     this.fraction = 0,
+    this.action,
+    this.actionLabel,
+    this.onAction,
   });
+
+  /// With [onAction], the button that stands in place of [state]:
+  /// "Resend" beside a file that did not get there. [actionLabel] is what
+  /// a screen reader says of it ("Resend Beach.jpg to iPad"). Its key on
+  /// the screen is `file-action-<index>`.
+  final String? action;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   /// Its place among the files of the transfer: its key on the screen is
   /// `file-<index>`.
@@ -698,6 +709,11 @@ class FileLine extends StatelessWidget {
       );
     }
 
+    final action = view.action;
+    final onAction = view.onAction;
+    if (action != null && onAction != null) {
+      return _withAction(context, p, action, onAction);
+    }
     return MergeSemantics(
       child: Semantics(
         label: view.name,
@@ -813,6 +829,133 @@ class FileLine extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// The line of a file with a button of its own in place of its state.
+  /// The button stands beside the name where its word fits in 0.42 of the
+  /// line, else under it. A screen reader hears the file, then the button
+  /// by what it does.
+  Widget _withAction(
+    BuildContext context,
+    Palette p,
+    String action,
+    VoidCallback onAction,
+  ) {
+    const style = TextStyle(
+      fontSize: 13.5,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+    );
+    final button = Semantics(
+      button: true,
+      label: view.actionLabel ?? action,
+      excludeSemantics: true,
+      child: TextButton(
+        key: ValueKey('file-action-${view.index}'),
+        onPressed: onAction,
+        style: TextButton.styleFrom(
+          backgroundColor: p.fileCard,
+          foregroundColor: p.fileInk,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Tide.rowRadius - 2),
+          ),
+          textStyle: style,
+        ),
+        child: Text(action),
+      ),
+    );
+    final words = MergeSemantics(
+      child: Semantics(
+        label: view.name,
+        value: '${view.size} · ${view.state}',
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              FileThumb(view.name),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      view.name,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
+                        color: p.ink,
+                      ),
+                    ),
+                    Text(
+                      view.size,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: p.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Container(
+      key: ValueKey('file-${view.index}'),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(Tide.rowRadius),
+        border: Border.all(color: p.line),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final beside = wordsFit(
+              context,
+              action,
+              style,
+              box.maxWidth * 0.42 - 30,
+            );
+            if (beside) {
+              return Row(
+                children: [
+                  Expanded(child: words),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+                    child: button,
+                  ),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                words,
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 2),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: button,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -1264,6 +1407,148 @@ Future<bool> confirmStop(
                   label: stop,
                   kind: AppButtonKind.stop,
                   onPressed: () => Navigator.of(context).pop(true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  return yes ?? false;
+}
+
+/// One device of the question [confirmResend] asks, with the names of
+/// the files that would go to it again.
+class ResendLines {
+  const ResendLines({required this.device, required this.files});
+
+  final String device;
+  final List<String> files;
+}
+
+/// Asks before files are sent again (`retryDialog` in the design):
+/// [title], what will happen ([text]), then for each device a box with its
+/// name and exactly the files that would go to it ([parts]), and [lost],
+/// which names what cannot be read any more. `true` only for [resend]:
+/// [cancel], a tap beside the box, Back and Escape change nothing. With
+/// nothing that could go, there is no [resend] to press.
+Future<bool> confirmResend(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required List<ResendLines> parts,
+  required String resend,
+  required String cancel,
+  String? lost,
+}) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0x780C1725),
+    builder: (context) {
+      final p = Palette.of(context);
+      return Dialog(
+        key: const ValueKey('resend-question'),
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(22),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Tide.boxRadius),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(23),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textScaler: headingScaler(context),
+                    style: TextStyle(
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.7,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                if (parts.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    text,
+                    style: TextStyle(fontSize: 15, height: 1.5, color: p.muted),
+                  ),
+                ],
+                for (final (i, part) in parts.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 16 : 8),
+                    child: Container(
+                      key: ValueKey('resend-part-$i'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.paper,
+                        borderRadius: BorderRadius.circular(Tide.rowRadius),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            part.device,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              height: 1.3,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            part.files.join(', '),
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.4,
+                              color: p.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (lost != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      lost,
+                      key: const ValueKey('resend-lost'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: p.danger,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                if (parts.isNotEmpty) ...[
+                  TxButton(
+                    key: const ValueKey('resend-confirm'),
+                    label: resend,
+                    kind: AppButtonKind.primary,
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
+                  const SizedBox(height: 9),
+                ],
+                TxButton(
+                  key: const ValueKey('resend-cancel'),
+                  label: cancel,
+                  onPressed: () => Navigator.of(context).pop(false),
                 ),
               ],
             ),
