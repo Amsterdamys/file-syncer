@@ -133,18 +133,21 @@
   "2.2.1": {
     "en": [
       "A device that cannot be reached is shown as offline at once, not a minute later",
+      "A device that is sending to you is shown as online at once",
       "The devices you ticked are checked the moment you choose what to send",
-      "The progress line of a transfer no longer breaks in the middle of the speed"
+      "The numbers of a transfer no longer jump between one line and two"
     ],
     "ru": [
       "Устройство, до которого не удаётся достучаться, сразу показывается не в сети, а не через минуту",
+      "Устройство, которое отправляет вам файлы, сразу показывается в сети",
       "Отмеченные устройства проверяются в тот момент, когда вы выбираете, что отправить",
-      "Строка хода передачи больше не разрывается посреди скорости"
+      "Цифры передачи больше не прыгают с одной строки на две"
     ],
     "sr": [
       "Uređaj do kojeg ne može da se dođe odmah se prikazuje kao van mreže, a ne posle minut",
+      "Uređaj koji vam šalje fajlove odmah se prikazuje kao na mreži",
       "Označeni uređaji se proveravaju čim izaberete šta šaljete",
-      "Red sa napretkom prenosa se više ne prelama usred brzine"
+      "Brojevi prenosa više ne skaču sa jednog reda na dva"
     ]
   }
 }
