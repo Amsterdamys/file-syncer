@@ -15,6 +15,7 @@ import 'package:screensync/src/joiner.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
 import 'package:screensync/src/phone_settings.dart';
+import 'package:screensync/src/prefs_parts.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/recipients.dart';
@@ -547,7 +548,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, settings');
         fit.wordsWhole(tester, '$size, settings');
-        await tester.tap(find.text(s.deviceName));
+        await tester.tap(find.byKey(const ValueKey('setup-rename')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, name');
         fit.wordsWhole(tester, '$size, name');
@@ -757,10 +758,10 @@ void main() {
     expect(find.text('No devices nearby'), findsOneWidget);
   });
 
-  testWidgets('with no devices, Add a device on the card opens the way to '
-      'add one', (tester) async {
+  testWidgets('with no devices, Add another device on the card opens the '
+      'way to add one', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Add a device'));
+    await tester.tap(find.text('Add another device'));
     await tester.pumpAndSettle();
     expect(app.calls, contains('openAdding'));
     expect(find.byType(CodeTicket), findsOneWidget);
@@ -1325,7 +1326,7 @@ void main() {
 
   group('the tutorial', () {
     const help = 'How to use File Syncer';
-    const watch = 'Watch how it works · 1 min';
+    const watch = 'Watch how it works';
 
     void keyless({String? language}) => app.current = Settings(
       id: 'p1',
@@ -1399,8 +1400,8 @@ void main() {
       keyless();
       await pump(tester);
       expect(find.byTooltip(help), findsNothing);
-      final first = tester.getRect(find.text('This is my first device'));
-      final add = tester.getRect(find.text('Join other devices'));
+      final first = tester.getRect(find.text('Set up my first device'));
+      final add = tester.getRect(find.text('Join my devices'));
       final film = tester.getRect(find.text(watch));
       expect(add.top, greaterThan(first.bottom));
       expect(film.top, greaterThan(add.bottom));
@@ -1477,8 +1478,11 @@ void main() {
     expect(find.byType(TxButton), findsOneWidget);
     expect(find.text('Files'), findsNothing);
     expect(find.byTooltip('Settings'), findsNothing);
-    // The heading and the button say the same.
-    expect(find.text('Allow file access'), findsNWidgets(2));
+    // The heading says what it is for, the button what it does; nothing
+    // puts the question off.
+    expect(find.text('Save incoming files'), findsOneWidget);
+    expect(find.text('Allow file access'), findsOneWidget);
+    expect(find.text('File Syncer'), findsOneWidget, reason: 'the bar');
     await tester.tap(find.widgetWithText(TxButton, 'Allow file access'));
     await tester.pumpAndSettle();
     expect(asked, 1);
@@ -1593,38 +1597,81 @@ void main() {
     );
 
     Finder button(String label) => find.widgetWithText(TxButton, label);
+    final first = find.byKey(const ValueKey('step-first'));
+    final join = find.byKey(const ValueKey('step-join'));
 
-    testWidgets('the first start has the two ways and nothing else', (
-      tester,
-    ) async {
+    testWidgets('the first start has the app\'s bar, its mark, the two '
+        'ways as large rows with their signs and hints, the film\'s link, '
+        'and nothing else', (tester) async {
+      final handle = tester.ensureSemantics();
       keyless();
       await pump(tester);
+      expect(find.text('File Syncer'), findsOneWidget);
+      expect(find.byType(BrandMark), findsWidgets);
       expect(find.text('Connect your devices'), findsOneWidget);
       expect(find.text(en.circleSetupText), findsOneWidget);
-      expect(find.byType(TxButton), findsNWidgets(3));
-      expect(button('This is my first device'), findsOneWidget);
-      expect(button('Join other devices'), findsOneWidget);
-      // And, lesser than the two, the film that shows them.
+      for (final (row, sign, title, hint) in [
+        (
+          first,
+          Symbol.plus,
+          'Set up my first device',
+          'Start here if you’re new to File Syncer.',
+        ),
+        (
+          join,
+          Symbol.keypad,
+          'Join my devices',
+          'Enter a code from a device you already use.',
+        ),
+      ]) {
+        expect(
+          tester
+              .widget<SymbolIcon>(
+                find.descendant(of: row, matching: find.byType(SymbolIcon)),
+              )
+              .symbol,
+          sign,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(title)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text(hint)),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel('$title. $hint'), findsOneWidget);
+      }
       expect(
-        tester.widget<TxButton>(button('Watch how it works · 1 min')).kind,
-        AppButtonKind.quiet,
+        tester.getTopLeft(join).dy,
+        greaterThan(tester.getBottomLeft(first).dy),
       );
-      // Nothing to go back to, no settings, nothing to send with.
+      // And, lesser than the two, the film that shows them.
+      final film = tester.widget<PrefsLink>(
+        find.byKey(const ValueKey('watch-tutorial')),
+      );
+      expect(film.label, 'Watch how it works');
+      expect(film.symbol, Symbol.play);
+      // Nothing to go back to, no settings, nothing to send with, and no
+      // way to put the choice off.
       expect(find.byType(IconButton), findsNothing);
       expect(find.byType(AppButton), findsNothing);
+      expect(find.byType(TxButton), findsNothing);
+      expect(find.byTooltip('Settings'), findsNothing);
       expect(find.text('Files'), findsNothing);
       expect(find.byType(RecipientList), findsNothing);
       expect(find.byType(HomePanels), findsNothing);
       expect(find.byType(TextField), findsNothing);
       expect(app.calls, isEmpty);
       expect(send.calls, isEmpty);
+      handle.dispose();
     });
 
-    testWidgets('This is my first device makes a key and shows the main '
+    testWidgets('Set up my first device makes a key and shows the main '
         'screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('This is my first device'));
+      await tester.tap(first);
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
       expect(app.hasKey, isTrue);
@@ -1636,25 +1683,25 @@ void main() {
     });
 
     testWidgets('with a device chosen before, as a phone updated from '
-        'version 1 has, This is my first device looks for the devices at '
+        'version 1 has, Set up my first device looks for the devices at '
         'once, with the new key', (tester) async {
       keyless();
       app.current = app.current.copyWith(
         target: const SavedDevice(id: 'mac1', name: 'MacBook Pro'),
       );
       await pump(tester);
-      await tester.tap(button('This is my first device'));
+      await tester.tap(first);
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
       expect(find.text('Files'), findsOneWidget);
       expect(send.calls, ['search']);
     });
 
-    testWidgets('Add to my devices: wrong digits say so; right ones lead to '
+    testWidgets('Join my devices: wrong digits say so; right ones lead to '
         'the main screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('Join other devices'));
+      await tester.tap(join);
       await tester.pumpAndSettle();
       expect(find.text(en.joinText), findsOneWidget);
       expect(find.text('Files'), findsNothing);
@@ -1662,7 +1709,7 @@ void main() {
       await tester.pump();
 
       joiner.result = JoinResult.noMatch;
-      await tester.tap(button('Join'));
+      await tester.tap(button('Join devices'));
       await tester.pumpAndSettle();
       expect(find.text(en.joinNoMatch), findsOneWidget);
       expect(joiner.typed, ['418 205']);
@@ -1670,8 +1717,9 @@ void main() {
       expect(find.text('Files'), findsNothing);
 
       joiner.result = JoinResult.added;
-      await tester.tap(button('Join'));
+      await tester.tap(button('Join devices'));
       await tester.pumpAndSettle();
+      expect(find.text('Connected'), findsOneWidget);
       expect(find.text('Added: Pixel 8'), findsOneWidget);
       expect(app.calls, ['takeKey']);
       await tester.tap(button('Done'));
@@ -1738,13 +1786,23 @@ void main() {
               holds('the first start');
               whole(s.codeSetupTitle);
               whole(s.circleSetupText);
-              await reachable(s.firstDevice);
-              await reachable(s.addToMine);
-              await tester.tap(find.widgetWithText(TxButton, s.addToMine));
+              whole(s.firstDeviceHint);
+              whole(s.joinMineHint);
+              await fit.reachable(tester, first, size, 'first');
+              await fit.reachable(tester, join, size, 'join');
+              await fit.reachable(
+                tester,
+                find.byKey(const ValueKey('watch-tutorial')),
+                size,
+                'film',
+              );
+              await tester.ensureVisible(join);
+              await tester.pump();
+              await tester.tap(join);
               await tester.pumpAndSettle();
 
               holds('the join page');
-              whole(s.addToMine);
+              whole(s.joinMine);
               whole(s.sixDigitCode);
               whole(s.joinText);
               await fit.reachable(

@@ -779,7 +779,7 @@ class SendController extends ChangeNotifier {
       _newKey(key);
     }
     _keyChanged();
-    // Add a device was closed: the device that was just added is on the
+    // Add another device was closed: the device that was just added is on the
     // network now, so the list looks for it by itself. A search that is
     // under way may have looked before it joined; another follows it.
     final adding = app.adding != null;
@@ -793,14 +793,14 @@ class SendController extends ChangeNotifier {
     _wasAdding = adding;
   }
 
-  /// Whether **Add a device** was open at the app's last change.
+  /// Whether **Add another device** was open at the app's last change.
   bool _wasAdding = false;
 
   /// Whether the search under way is followed by one more.
   bool _searchOnceMore = false;
 
-  /// This device has [key] now: its first (This is my first device), the
-  /// one it was handed (joining) or a new one (Start over). What was found
+  /// This device has [key] now: its first (Set up my first device), the
+  /// one it was handed (joining) or a new one (Reset encryption). What was found
   /// with another key, or with none, is not shown as found any more, and
   /// a search with this one starts at once; a search under way with
   /// another key starts again. The ticks are the app's to clear, with
@@ -825,7 +825,7 @@ class SendController extends ChangeNotifier {
     }
   }
 
-  /// This device's key changed (Start over, or it was added to other
+  /// This device's key changed (Reset encryption, or it was added to other
   /// devices) while a try was under way: the try stops, as with Cancel.
   /// It was made under the old key and may be going to a device that only
   /// the old key reaches, the very one that was lost. What waits is tried

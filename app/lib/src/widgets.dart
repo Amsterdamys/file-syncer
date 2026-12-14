@@ -8,10 +8,10 @@ import 'package:screensync_protocol/protocol.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
-import 'parts.dart';
+import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
-import 'symbols.dart';
+import 'tide_page.dart';
 import 'transfer_parts.dart';
 
 /// How a field to type into looks: on a phone and on a computer.
@@ -38,26 +38,6 @@ InputDecoration fieldDecoration(BuildContext context, {String? hint}) {
     border: border(p.line),
     enabledBorder: border(phone ? p.muted : p.line),
     focusedBorder: border(p.accent, 2),
-  );
-}
-
-/// The words above a field in a phone's sheet.
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Palette.of(context).ink,
-      ),
-    ),
   );
 }
 
@@ -106,37 +86,36 @@ Future<void> changeName(BuildContext context, AppController app) async {
   if (name != null) await app.setName(name);
 }
 
-/// Opens the page (on a phone) or the box (on a computer) this device's
-/// [name] is changed in, in the language [s]; what was typed on Save,
-/// `null` when it was left.
+/// Opens the page this device's [name] is changed on, in the language
+/// [s]; what was typed on Save, `null` when it was left.
 Future<String?> showNameBox(
   BuildContext context, {
   required Strings s,
   required String name,
-}) {
-  Widget build(BuildContext _) => _NameBox(s: s, name: name);
-  return Device.phoneOf(context)
-      ? showPage<String>(context, builder: build)
-      : showPanel<String>(context, builder: build);
-}
+}) => showPage<String>(
+  context,
+  builder: (_) => _NamePage(s: s, name: name),
+);
 
-/// Where the name is changed: one state (the text, Save, the field's rules)
-/// and two layouts. On a phone a page as the design's `android-name.png`:
-/// the way back (which leaves the name as it was), the title, the words
-/// about who sees it, the field, and Save. On a computer a box with the
-/// field, Cancel and Save.
-class _NameBox extends StatefulWidget {
-  const _NameBox({required this.s, required this.name});
+/// **Rename this device**, as the design's page: who sees the name, the
+/// field with the name it has now, Save and Cancel. A blank name is not
+/// taken: Save says to enter one first. The way back and Cancel leave the
+/// name as it was.
+class _NamePage extends StatefulWidget {
+  const _NamePage({required this.s, required this.name});
 
   final Strings s;
   final String name;
 
   @override
-  State<_NameBox> createState() => _NameBoxState();
+  State<_NamePage> createState() => _NamePageState();
 }
 
-class _NameBoxState extends State<_NameBox> {
+class _NamePageState extends State<_NamePage> {
   late final _text = TextEditingController(text: widget.name);
+
+  /// Save was pressed on a blank name; until something is typed.
+  bool _refused = false;
 
   @override
   void dispose() {
@@ -144,110 +123,92 @@ class _NameBoxState extends State<_NameBox> {
     super.dispose();
   }
 
-  bool get _blank => _text.text.trim().isEmpty;
-
   void _save() {
-    if (!_blank) Navigator.of(context).pop(_text.text);
+    if (_text.text.trim().isEmpty) {
+      setState(() => _refused = true);
+      return;
+    }
+    Navigator.of(context).pop(_text.text);
   }
-
-  /// The field, the same on both: at most [kMaxNameLength] letters, each
-  /// word capital, Done saves.
-  Widget _field(TextStyle style, InputDecoration decoration) => TextField(
-    controller: _text,
-    autofocus: true,
-    maxLength: kMaxNameLength,
-    textInputAction: TextInputAction.done,
-    textCapitalization: TextCapitalization.words,
-    onChanged: (_) => setState(() {}),
-    onSubmitted: (_) => _save(),
-    style: style,
-    decoration: decoration,
-  );
 
   @override
   Widget build(BuildContext context) {
     final s = widget.s;
     final p = Palette.of(context);
-    if (Device.phoneOf(context)) {
-      OutlineInputBorder border(Color color, [double width = 1]) =>
-          OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: BorderSide(color: color, width: width),
-          );
-      return AuxPage(
-        title: s.deviceName,
-        backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-        onBack: () => Navigator.of(context).maybePop(),
-        body: [
-          Semantics(
-            container: true,
-            label: s.nameHint,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ExcludeSemantics(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      s.nameHint,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: p.muted,
-                      ),
+    void close() => Navigator.of(context).maybePop();
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return TidePage(
+      barTitle: s.settings,
+      title: s.renameTitle,
+      width: kPrefsPageWidth + 2 * kTidePagePad,
+      onBack: close,
+      onEscape: close,
+      // The field has the keyboard.
+      takesFocus: false,
+      actions: const [],
+      body: [
+        PrefsNote(s.nameHint, lead: true),
+        Semantics(
+          container: true,
+          label: s.deviceName,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Text(
+                    s.deviceName,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
                     ),
                   ),
                 ),
-                _field(
-                  TextStyle(fontSize: 17, color: p.ink),
-                  fieldDecoration(context).copyWith(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 13,
-                    ),
-                    border: border(p.line),
-                    enabledBorder: border(p.line),
-                    focusedBorder: border(p.accent, 2),
-                  ),
+              ),
+              // At most [kMaxNameLength] letters, each word capital; Done
+              // saves.
+              TextField(
+                controller: _text,
+                autofocus: true,
+                maxLength: kMaxNameLength,
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (_) => setState(() => _refused = false),
+                onSubmitted: (_) => _save(),
+                style: TextStyle(fontSize: 18, height: 1.2, color: p.ink),
+                decoration: fieldDecoration(context).copyWith(
+                  fillColor: p.surface,
+                  contentPadding: const EdgeInsets.all(15),
+                  border: border(p.line),
+                  enabledBorder: border(_refused ? p.danger : p.line),
+                  focusedBorder: border(_refused ? p.danger : p.accent, 2),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          TxButton(
-            label: s.save,
-            kind: AppButtonKind.primary,
-            onPressed: _blank ? null : _save,
-          ),
-        ],
-      );
-    }
-    return Panel(
-      title: s.deviceName,
-      symbol: Symbol.edit,
-      cancelLabel: s.cancel,
-      actions: [
-        AppButton(
+        ),
+        StatusNote(_refused ? s.nameBlank : null, bad: true),
+        const SizedBox(height: 10),
+        TxButton(
+          key: const ValueKey('name-save'),
           label: s.save,
           kind: AppButtonKind.primary,
-          onPressed: _blank ? null : _save,
+          onPressed: _save,
+        ),
+        const SizedBox(height: 10),
+        TxButton(
+          key: const ValueKey('name-cancel'),
+          label: s.cancel,
+          kind: AppButtonKind.quiet,
+          onPressed: close,
         ),
       ],
-      child: Semantics(
-        container: true,
-        label: s.nameHint,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(child: _FieldLabel(s.nameHint)),
-            _field(
-              TextStyle(fontSize: 16, color: p.ink),
-              fieldDecoration(context),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

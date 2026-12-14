@@ -12,7 +12,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 /// the other is `browse` in `finder.dart`.
 abstract class Announcer {
   /// Announces this device as [me] on [port], with [tag] telling which
-  /// circle it is in, and, while [joining], that Add a device is open on
+  /// circle it is in, and, while [joining], that Add another device is open on
   /// it; without a [tag], as a device that is not set up. An announcement
   /// that is already running is replaced.
   /// [onState] gets `true` once the device is findable and `false` when it
@@ -30,7 +30,7 @@ abstract class Announcer {
 }
 
 /// What a device announces: its name, the version, its circle's [tag] and,
-/// only while Add a device is open ([joining]), `join`. Never the code.
+/// only while Add another device is open ([joining]), `join`. Never the code.
 /// A device that has no key yet (no [tag]) says that it is not set up, in
 /// place of a circle; there is nothing to add to it.
 Map<String, String> announcement(Peer me, String? tag, bool joining) => {

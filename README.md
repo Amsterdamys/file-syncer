@@ -31,13 +31,15 @@ was tried only in Apple's simulator so far;
   with the window closed; the phone receives with the app closed and the
   screen off.
 - ****If two devices do not see each other** (from version 2.1): open
-**Check connection** on both, from the settings or under **No devices
-found**. It looks for a VPN first, then checks the device, and shows
-three pictures to compare on the two devices: the same pictures mean
-the same network. It also lists every File Syncer it hears, with why
-one may be missing (not added, not set up, version 1). **Copy report**
-copies what it saw as text, to send to us: device names and local
-addresses, never the key, file names or what you sent.
+**Check connection** on both, from the settings (**Setup**, **Missing a
+device?**) or under **No devices nearby**. It looks for a VPN first,
+then checks the device, and shows three pictures to compare on the two
+devices ("Do the pictures match?"): the same pictures mean the same
+network. It also lists every File Syncer it hears, with why one may be
+missing ("Not added", "Not set up", version 1). **Copy report** asks
+first, then copies what it saw as text, to send to us: device names,
+local addresses and recent connection events, never the key, file names
+or what you sent.
 
 Your devices share a key that only they know.** They see only each
   other, and what they send each other is encrypted. Several people on
@@ -74,7 +76,7 @@ What you should know first:
 
 ## Install
 
-Install it on every device. On the first one choose **This is my first
+Install it on every device. On the first one choose **Set up my first
 device**; then add the others from it, with six digits:
 [Connecting your devices](#connecting-your-devices) says how.
 
@@ -152,7 +154,7 @@ lines, what the newer version brings.
 **Not now** closes the question about that version until the next day;
 a version that comes out meanwhile is asked about when the app finds it.
 In the settings, **Check for updates** looks at once, whenever you
-like, and the switch **Check for updates automatically** turns the app's
+like, and the switch **Check automatically** turns the app's
 own looking off. With no internet nothing happens, and the app tries
 again later. An update waits while files are being sent or received.
 
@@ -175,9 +177,9 @@ update, and more: each device is added again, once (below).
 ## Connecting your devices
 
 **A one-minute video inside the app shows these steps** (from version
-2.1): **Watch how it works** on the first start, the **?** button of the
-main screen, or **How to use File Syncer (video)** in the settings. It
-plays without the internet and starts with the sound off.
+2.1): **Watch how it works** on the first start, or the **?** button of
+the main screen. It plays without the internet and starts with the sound
+off.
 
 Your devices share a key that only they know. Only devices with the same
 key see each other, and what they send each other is encrypted. The key
@@ -186,47 +188,47 @@ when a device is added.
 
 **The first start** shows **Connect your devices** before anything else:
 
-- **This is my first device** makes a new key at once. There is nothing
+- **Set up my first device** makes a new key at once. There is nothing
   to show or remember.
-- **Join other devices** asks for the six digits that a device of yours
-  shows under **Add a device**, and joins your devices with them.
+- **Join my devices** asks for the six digits that a device of yours
+  shows under **Add another device**, and joins your devices with them.
 
-**Add a device** is in the settings: on a phone behind the gear, on a
-computer under **This Mac** or **This PC** (the row **Your devices**). It
-shows six new digits and "Open for 4:52". On the new device choose **Add
-to my devices** and type them. Both devices then say "Added: Pixel 8",
-with the new device's name, and the new device sees all the others at
-once.
+**Add another device** is in the settings (the gear), in the section
+**Setup**, under **Connect your devices**. It shows six new digits and
+"Expires in 4:52". On the new device choose **Join my devices** and type
+them. Both devices then say "Connected" and "Added: Pixel 8", with the
+new device's name, and the new device sees all the others at once.
 
-- The digits work only while **Add a device** is open. It closes after
-  five minutes, when a device was added, after three wrong tries, or with
-  **Cancel**. Open it again for new digits.
+- The digits work only while **Add another device** is open. It closes
+  after five minutes, when a device was added, after three wrong tries,
+  or when you leave the page. **Show a new code** gives new digits.
 - Wrong tries can come from someone else on the same Wi-Fi as well; the
   device that adds says so when three of them have closed it.
-- If the new device says "No device is adding right now", open **Add a
-  device** on one of your devices, on the same Wi-Fi, and type its digits
-  again.
-- While **Add a device** is open, the device stays awake, so that the new
-  one finds it.
+- If the new device says "No device is showing a code right now", open
+  **Add another device** on one of your devices, on the same Wi-Fi, and
+  type its digits again.
+- While **Add another device** is open, the device stays awake, so that
+  the new one finds it.
 
-**Join other devices** is also in the settings of a device that is
-already in (on a computer: **Other devices › Join**): it leaves its
-devices and joins the ones whose digits you type. When it has others, it
-says so first: "This device will leave its 2 devices and join the new
-ones." So type the digits on the device that is to join, never on the
-one whose devices should stay together.
+**Join my devices** is also in the settings of a device that is already
+in, beside **Add another device**: it leaves its devices and joins the
+ones whose digits you type. When the device found others of its own in
+its last search, the page says so before you join: "Joining will
+disconnect this device from your current devices." So type the digits on
+the device that is to join, never on the one whose devices should stay
+together.
 
-**Start over with a new key** (on a computer: **Key › Start over**) is
+**Reset encryption** (Settings, **Setup**, **Encryption & recovery**) is
 for a device that was lost: it makes a new key on this device, and every
-other device has to be added again, with **Add a device** from this one.
-The lost device keeps the old key, which nobody uses any more. The row
-then says "New key made. Add your other devices again." A send that was
-on its way when the key changed stops: "Stopped: this device has a new
-key."
+other device has to be added again, with **Add another device** from
+this one. It asks first. The lost device keeps the old key, which nobody
+uses any more. The page then says "New key created", with **Add another
+device** on it. A send that was on its way when the key changed stops:
+"Stopped: this device has a new key."
 
 **Version 2.0 does not talk to the versions before it.** Update every
 device, then add each one again, once: after the update each device shows
-**Connect your devices**. Choose **This is my first device** on one of
+**Connect your devices**. Choose **Set up my first device** on one of
 them and add the others from it. Until a device of yours has 2.0, the
 updated ones list it as "update File Syncer there"; it cannot be ticked,
 and nothing is sent to it. (That is so for a device that had the same
@@ -276,7 +278,7 @@ allow all three:
 - **Devices on the local network**: this is how devices find each other.
 - **The Documents folder**: where received files go at first.
 
-Then choose **This is my first device**.
+Then choose **Set up my first device**.
 
 Install the Mac app first: building the phone app needs the token that this
 step creates.
@@ -295,8 +297,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 Open File Syncer on the phone:
 
 1. Tap **Allow file access** and turn the access on.
-2. Choose **Join other devices**. On the Mac open **Settings › This Mac ›
-   Add a device**, and type the six digits it shows on the phone.
+2. Choose **Join my devices**. On the Mac open **Settings › Setup ›
+   Add another device**, and type the six digits it shows on the phone.
 3. Allow notifications when asked.
 
 The Mac now appears under **Send to** on the phone, and the phone on the
@@ -327,7 +329,7 @@ needed.
   but can send nothing to it. Then allow File Syncer under Windows
   Security → Firewall & network protection → Allow an app through
   firewall.
-- Choose **Join other devices** and type the six digits that **Add a
+- Choose **Join my devices** and type the six digits that **Add another
   device** shows on the Mac.
 
 ### 5. An iPhone or iPad
@@ -365,7 +367,7 @@ You need a Mac with Xcode and the project set up as in steps 1 and 2.
    your own Apple ID. Then open File Syncer.
 6. **The first start asks whether File Syncer may find devices on your
    local network. Choose Allow**; without it nothing is found.
-7. Choose **Join other devices** and type the six digits that **Add a
+7. Choose **Join my devices** and type the six digits that **Add another
    device** shows on the Mac.
 
 With a free Apple ID the app stops opening after seven days and has to be
@@ -374,8 +376,8 @@ account it lasts a year.
 
 ### Updating your own build
 
-An app you built doesn't look for newer versions and has no **Updates**
-in its settings: it is not the published app.
+An app you built doesn't look for newer versions and shows only its
+version in the settings: it is not the published app.
 
 Run the same commands again. On the phone always use `adb install -r`.
 **Never use `flutter install`, and don't uninstall the app:** both wipe the
@@ -390,7 +392,7 @@ devices again.
 - **Another Mac:** run `tool/install_mac.sh` there, in that Mac's own copy
   of the project.
 
-Then each person chooses **This is my first device** on their first device
+Then each person chooses **Set up my first device** on their first device
 and adds their others from it. Everyone sees only their own devices. A
 device is in one person's devices only: sending to somebody else's devices
 is not what the app is made for.
@@ -399,9 +401,9 @@ is not what the app is made for.
 
 - **Your devices.** They share a key that only they know; only devices
   with the same key see each other. A new device asks at its first start:
-  **This is my first device** on your first device, **Join other devices**
-  on the others. The settings have **Add a device**, **Join other
-  devices** and **Start over with a new key**: see
+  **Set up my first device** on your first device, **Join my devices**
+  on the others. The settings have **Add another device**, **Join my
+  devices** and **Reset encryption**: see
   [Connecting your devices](#connecting-your-devices).
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
@@ -416,8 +418,8 @@ is not what the app is made for.
   right now is marked "Not found in last search"; it can be ticked all
   the same, and what you send then waits for it for up to ten minutes.
   When this device gets a key (the first start,
-  joining your devices, Start over), the list looks again at once with
-  it. Joining other devices or starting over with a new key unticks
+  joining your devices, Reset encryption), the list looks again at once
+  with it. Joining other devices or resetting the encryption unticks
   every device and forgets the devices of before: they were of the old
   key. The files you received stay where they are. A device of yours that still has version 1 says
   "update File Syncer there": it cannot be ticked, nothing is sent to
@@ -540,13 +542,15 @@ is not what the app is made for.
 - **The window:** home is for sending: the devices with a box each,
   **Files**, **Folder** and **Text** (beside them in a wide window, under
   them in a narrow one), and above them a panel for whatever runs. **Settings** (the button in the
-  bar, or ⌘, ) has its own page with three sections. **This Mac**: its
-  name, **Add a device**, **Join** other devices and **Start over** with
-  a new key. **Receiving**: the folder for received files, **Save
-  automatically** or **Ask me first**, and what happens after files are
-  saved: **Just notify me** or **Show in Finder**. **General**: **Start
-  at login**, the language, the app's version with **Check for updates**,
-  and **Check for updates automatically**. The window opens at 810 × 620
+  bar, or ⌘, ) has its own page with three sections. **Setup**: this
+  Mac's name with **Rename**, **Add another device**, **Join my
+  devices**, **Check connection** and **Encryption & recovery** (with
+  **Reset encryption**). **Receiving**: **Save automatically** or **Ask
+  me first**, the folder for received files with **Change folder** and
+  **Show in Finder**, and what happens after files are saved: **Just
+  notify me** or **Show in Finder**. **App**: the language, **Start at
+  login**, the app's version with **Check for updates**, and **Check
+  automatically**. The window opens at 810 × 620
   and can be made as small as 420 × 540; the title bar has the colour of
   the app's bar. ⌘, does nothing while a page or box (a send, the text
   box) is open, so that it keeps the keyboard.
@@ -567,15 +571,16 @@ is not what the app is made for.
 
 ## Windows
 
-- **The window** is the Mac's, with **This PC** and **Show in Explorer**.
+- **The window** is the Mac's, with "This PC" and **Show in Explorer**.
   The question about incoming files and a received text appear inside
   the window: the question as a page, the text in a box. There are no
   Windows notifications.
 - **In the background:** closing the window takes it off the taskbar and
   the app keeps running: its icon stays next to the clock. A click on
   the icon opens the window; the right mouse button gives **Quit**, which
-  is also a card in **General** of the Settings page. Ctrl+, opens Settings. Starting File Syncer a second
-  time brings the running window back.
+  is also the row **Quit File Syncer** in **App** of the Settings page.
+  Ctrl+, opens Settings. Starting File Syncer a second time brings the
+  running window back.
 - **Received files** go to the folder shown in the window; at first that
   is `Downloads\File Syncer`. A name that Windows cannot store is
   changed: `a:b?.txt` is saved as `a_b_.txt`.
@@ -583,7 +588,7 @@ is not what the app is made for.
   other windows, with the new files selected. If the folder is open
   already, that window is used. While you are typing in another program
   the keyboard stays there. To switch this off, set **After saving** to
-  **Do nothing**; then only the line at the bottom of the window says
+  **Just notify me**; then only the line at the bottom of the window says
   what arrived.
 - **The PC is not kept awake** while files travel; the Mac is.
 - **Log:** `%LOCALAPPDATA%\File Syncer\file-syncer.log`
@@ -598,18 +603,19 @@ is not what the app is made for.
 ## Phone
 
 - **Received files** go to `Download/File Syncer` at first and show up in
-  the gallery and the file apps. **Save files to** in the settings opens
-  Android's folder chooser: pick any folder of the phone's own storage or
+  the gallery and the file apps. **Change folder** in the settings
+  (**Receiving**) opens Android's folder chooser: pick any folder of the phone's own storage or
   of its memory card (Android itself does not let an app take the top of
   the storage or `Download` as a whole; a folder inside them is fine).
-- **Settings** (the gear): sections of rows. This device's name (its own
-  page), **Add a device**, **Join other devices** and **Start over with a
-  new key** (each its own page), **Save automatically** or **Ask me
-  first**, **Save
-  files to**, **Receive when closed**, the language (its own page; a tap
-  applies it and returns), and **Updates**: the app's version with
-  **Check for updates** (tap it to look for a newer one) and **Check for
-  updates automatically**. On a tablet the pages are no wider than 720.
+- **Settings** (the gear): three sections. **Setup**: this phone's name
+  with **Rename**, **Add another device**, **Join my devices**, **Check
+  connection** and **Encryption & recovery** (with **Reset
+  encryption**); each opens its own page. **Receiving**: **Save
+  automatically** or **Ask me first**, **Save files to** with **Change
+  folder**, and **Receive when closed**. **App**: the language (its own
+  page; a tap applies it and returns) and the app's version with **Check
+  for updates** (tap it to look for a newer one) and **Check
+  automatically**. On a tablet the settings are no wider than 620.
 - **In the background.** With that switch on (it is at first), the phone
   receives whether the app is open or not, also after the phone was
   restarted or the app updated. Android shows a permanent notification,
@@ -643,8 +649,8 @@ receives.
   stays on. What another device sends in the meantime waits there for up
   to 10 minutes: open File Syncer on the iPad or iPhone and it arrives.
 - **Received files** are in the Files app under **On My iPad** (or **On My
-  iPhone**) **› File Syncer**. The folder cannot be changed. **Save files
-  to** in the settings opens the Files app where that folder is; the Files
+  iPhone**) **› File Syncer**. The folder cannot be changed. **Open in
+  Files** in the settings opens the Files app where that folder is; the Files
   app shows the folder once the first file has arrived.
 - **Media** opens the photo library, **Files** the Files app; there is
   no card for a folder. Pick as many as you like. File Syncer
@@ -653,10 +659,11 @@ receives.
   (also HEIC), with your edits. If iOS cannot hand over something you
   picked (a photo that is only in iCloud, with no internet), File Syncer
   says how many it could not read and sends the others.
-- **Settings** (the gear): this device's name, **Add a device**, **Join
-  other devices**, **Start over with a new key**, **Save automatically**
-  or **Ask me first**, and the language. A new iPhone or
-  iPad is called "iPhone" or "iPad": change the name there.
+- **Settings** (the gear): the same three sections as on Android.
+  **Receiving** has the one folder, with **Open in Files**, and no
+  switch for the background; **App** shows the version only. A new
+  iPhone or iPad is called "iPhone" or "iPad": **Rename** it in
+  **Setup**.
 - **No notifications**: off the screen the app does not run.
 
 ## What home says
@@ -689,7 +696,7 @@ in English.
 | `Receiving stopped` / `Receiving interrupted` | The transfer was stopped here, or broke off: the files that came whole are in the folder. A tap opens the page; the panel stays until you have looked. |
 | `Files saved` (green), under it `From X` | Files arrived and were saved. It goes by itself after a few seconds. |
 | `Choose a recipient to start sending.`, `Text is too long. Shorten your draft in Text and try again.`, `Something went wrong. Try again.` (amber, no page) | A line about something that could not start. A tap puts it away. |
-| `No devices nearby` (in place of the devices), under it `Open File Syncer on the same Wi-Fi.` and **Add a device** | None of your devices answered on this network, and none was reached before. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add a device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. **Check connection** beside **Search again** says more. |
+| `No devices nearby` (in place of the devices), under it `Open File Syncer on the same Wi-Fi.` and **Add another device** | None of your devices answered on this network, and none was reached before. A device is listed only once it has proved that it holds your key: one that was never added, or that started over with a new key, isn't found; add it with **Add another device**. A device that still has version 1 isn't found either, unless it had the same six-digit code (then it says `update File Syncer there`): update it and add it. **Check connection** beside **Search again** says more. |
 
 The lines of a problem of this device, in an amber strip above
 everything else on home, one at a time:
@@ -716,14 +723,14 @@ What that protects:
   holds the key. Listening to the network gives no way to work out the
   key or the six digits.
 - **The six digits are only for adding a device** and open nothing
-  afterwards. They work only while **Add a device** is open: five minutes
+  afterwards. They work only while **Add another device** is open: five minutes
   at most, and three wrong tries close it. Someone on the same Wi-Fi can
   close it that way too; then open it again for new digits.
 
 What it does not protect:
 
 - **Files once they are saved, or the key on a device that is stolen and
-  unlocked.** A lost device means a new key: **Start over with a new key**
+  unlocked.** A lost device means a new key: **Reset encryption**
   on a device you still have, then add your other devices again. The lost
   one keeps the old key, which nobody uses any more.
 - **That a device runs File Syncer, its name, or which devices belong
@@ -747,8 +754,8 @@ that nothing old weakens what is new.
   day) it downloads one small file from this project's page on GitHub,
   and the new version itself when you say yes. It sends nothing about
   you, your devices or your files. GitHub sees the request as any
-  website does: the address of your network. The switch **Check for
-  updates automatically** in the settings turns this looking off; an
+  website does: the address of your network. The switch **Check
+  automatically** in the settings (**App**) turns this looking off; an
   iPhone or iPad never looks.
 - **An update is installed only if it is the author's.** The small file
   is signed, and the app checks the signature with a key that is built

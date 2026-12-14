@@ -275,8 +275,7 @@ void main() {
   });
 
   test('the tutorial\'s words, as the owner reads them', () {
-    expect(en.watchTutorial, 'Watch how it works · 1 min');
-    expect(en.tutorialRow, 'How to use File Syncer (video)');
+    expect(en.watchTutorial, 'Watch how it works');
     expect(en.tutorialTitle, 'How to use File Syncer');
     expect(en.tutorialSteps, 'Steps');
     expect(en.tutorialFailed, 'This video can’t be played on this device.');
@@ -285,8 +284,6 @@ void main() {
     for (final s in [en, ru, sr]) {
       // The app's name is the same everywhere, and the length is said.
       expect(s.tutorialTitle, contains('File Syncer'));
-      expect(s.tutorialRow, startsWith(s.tutorialTitle));
-      expect(s.watchTutorial, contains(' · 1 '));
       expect(s.tutorialSoundOn, isNot(s.tutorialSoundOff));
       expect(s.tutorialCaptionsOn, isNot(s.tutorialCaptionsOff));
     }
@@ -295,7 +292,7 @@ void main() {
   group('an update', () {
     test('in English', () {
       expect(en.version('1.2.0'), 'Version 1.2.0');
-      expect(en.updates, 'Updates');
+      expect(en.autoUpdate, 'Check automatically');
       expect(en.updateToLatest, 'Check for updates');
       expect(en.preferences, 'Preferences');
       expect(ru.preferences, 'Параметры');
@@ -305,7 +302,6 @@ void main() {
       expect(en.checkingForUpdate, 'Checking…');
       expect(en.upToDate, 'You have the latest version');
       expect(en.cantCheckUpdate, 'Can’t check right now');
-      expect(en.autoUpdate, 'Check for updates automatically');
       expect(en.updateTitle, 'Update File Syncer?');
       expect(en.updatingTitle, 'Updating File Syncer');
       expect(
@@ -407,7 +403,7 @@ void main() {
       expect(s.thisComputer, 'This PC');
       expect(s.showInFinder, 'Show in Explorer');
       expect(s.showThemInFinder, 'Show in Explorer');
-      expect(s.justNotify, 'Do nothing');
+      expect(s.justNotify, 'Just notify me');
       expect(
         s.computerNotFindable,
         "Other devices can't find this PC. Check that Wi-Fi is on.",
@@ -420,12 +416,12 @@ void main() {
       expect(r.thisComputer, 'Этот компьютер');
       expect(r.showInFinder, 'Показать в Проводнике');
       expect(r.showThemInFinder, 'Показывать в Проводнике');
-      expect(r.justNotify, 'Ничего не делать');
+      expect(r.justNotify, 'Только уведомлять');
       expect(r.quitApp, 'Выйти из File Syncer');
       final z = stringsOf(Lang.sr, windows: true);
       expect(z.thisComputer, 'Ovaj računar');
       expect(z.showInFinder, 'Prikaži u Exploreru');
-      expect(z.justNotify, 'Ne radi ništa');
+      expect(z.justNotify, 'Samo me obavesti');
       expect(z.quitApp, 'Izađi iz aplikacije File Syncer');
     });
 
@@ -434,12 +430,9 @@ void main() {
         final en = stringsOf(Lang.en, windows: windows);
         final ru = stringsOf(Lang.ru, windows: windows);
         final sr = stringsOf(Lang.sr, windows: windows);
-        expect(en.versionLabel, 'Version');
-        expect(ru.versionLabel, 'Версия');
-        expect(sr.versionLabel, 'Verzija');
-        expect(en.receivingFolder, 'Receiving folder');
-        expect(ru.receivingFolder, 'Папка для полученных файлов');
-        expect(sr.receivingFolder, 'Prijemna fascikla');
+        expect(en.changeFolder, 'Change folder');
+        expect(ru.changeFolder, 'Изменить папку');
+        expect(sr.changeFolder, 'Promeni fasciklu');
         expect(
           en.quitNote,
           'Closing the window keeps File Syncer running: its icon stays next '
@@ -779,9 +772,9 @@ void main() {
     expect(en.noDevicesHelp, 'Open File Syncer on the same Wi-Fi.');
     expect(ru.noDevicesHelp, 'Откройте File Syncer в той же сети Wi-Fi.');
     expect(sr.noDevicesHelp, 'Otvorite File Syncer na istoj Wi-Fi mreži.');
-    expect(en.addDevice, 'Add a device');
-    expect(ru.addDevice, 'Добавить устройство');
-    expect(sr.addDevice, 'Dodaj uređaj');
+    expect(en.addDevice, 'Add another device');
+    expect(ru.addDevice, 'Добавить ещё устройство');
+    expect(sr.addDevice, 'Dodaj još jedan uređaj');
     for (final s in [en, ru, sr]) {
       for (final words in [s.noDevicesHelp, s.notFound('X'), s.notFoundCheck]) {
         for (final code in ['code', 'код', 'kod']) {
@@ -791,106 +784,177 @@ void main() {
     }
   });
 
-  group('adding a device, joining, starting over', () {
-    test('in English, as the owner reads them', () {
+  group('the first start, adding a device, joining, resetting', () {
+    test('in English, as the design has them', () {
       expect(en.codeSetupTitle, 'Connect your devices');
-      expect(en.firstDevice, 'This is my first device');
-      expect(en.addToMine, 'Join other devices');
       expect(
         en.circleSetupText,
-        'Your devices share a key that only they know. Start on your first '
-        'device, then add the others from it.',
+        'Open File Syncer on both devices and connect them to the same '
+        'Wi-Fi.',
       );
-      expect(en.addDevice, 'Add a device');
+      expect(en.firstDevice, 'Set up my first device');
+      expect(en.firstDeviceHint, 'Start here if you’re new to File Syncer.');
+      expect(en.joinMine, 'Join my devices');
+      expect(en.joinMineHint, 'Enter a code from a device you already use.');
+      expect(en.addDevice, 'Add another device');
       expect(
         en.addingText,
-        'On the new device, choose "Join other devices" and type:',
-      );
-      expect(
-        en.addingAlready,
-        'It is on the first screen of a new device, and in the settings '
-        'of one that is already set up (on a computer: "Other devices" › '
-        '"Join").',
+        'On the new device, choose "Join my devices". Enter this code '
+        'there.',
       );
       expect(
         en.addingOpenFor(const Duration(minutes: 4, seconds: 52)),
-        'These digits work for 4:52',
+        'Expires in 4:52',
       );
+      expect(en.addingOpenFor(const Duration(seconds: 9)), 'Expires in 0:09');
+      expect(en.addingOpenFor(const Duration(minutes: 5)), 'Expires in 5:00');
       expect(
-        en.addingOpenFor(const Duration(seconds: 9)),
-        'These digits work for 0:09',
-      );
-      expect(
-        en.addingOpenFor(const Duration(minutes: 5)),
-        'These digits work for 5:00',
+        en.addingKeepOpen,
+        'Keep this screen open and use the same Wi-Fi on both devices.',
       );
       expect(en.addingWaiting, 'Waiting for the new device…');
       expect(en.addedName('Pixel 8'), 'Added: Pixel 8');
       expect(
-        en.addingTooMany,
-        'Three wrong tries. Open "Add a device" again for new digits.',
+        (en.connectedTitle, en.expiredTitle, en.tooManyTitle),
+        ('Connected', 'Code expired', 'Too many attempts'),
       );
+      expect(en.showNewCode, 'Show a new code');
       expect(
         en.addingExpired,
-        'Closed after five minutes. Open "Add a device" again for new digits.',
+        'The five minutes are up. Start again with a fresh code.',
       );
       expect(
         en.joinText,
-        'Type the six digits that "Add a device" shows on one of your '
-        'devices. The digits work for five minutes.',
+        'On a device you already use, open Settings → Setup → Add another '
+        'device. It will show six digits.',
       );
+      expect(en.sixDigitCode, 'Enter that code here');
+      expect(en.joinButton, 'Join devices');
+      expect(en.joinIncomplete, 'Enter all six digits.');
       expect(en.joinLooking, 'Looking for your other device…');
-      expect(
-        en.joinNoMatch,
-        "The code didn't match. Check the six digits on your other device.",
-      );
-      expect(
-        en.joinNobody,
-        'No device is adding right now. Open "Add a device" on one of your '
-        'devices.',
-      );
+      expect(en.joinNoMatch, 'That code didn’t match. Check the other screen.');
       expect(en.joinFailed, "Couldn't add this device. Try again.");
       expect(
-        en.leaveWarning(2),
-        'This device will leave its 2 devices and join the new ones.',
-      );
-      expect(
-        en.leaveWarning(1),
-        'This device will leave its 1 device and join the new ones.',
-      );
-      expect(en.joinOther, 'Join other devices');
-      expect(en.startOver, 'Start over with a new key');
-      expect(
-        en.startOverWarning,
-        'Every other device will have to be added again.',
+        en.joinLeaves,
+        'Joining will disconnect this device from your current devices.',
       );
       expect(en.outdatedHint, 'update File Syncer there');
+      expect(en.recoveryTitle, 'Encryption & recovery');
+      expect(en.lostDevice, 'Lost a device?');
+      expect(en.resetEncryption, 'Reset encryption');
+      expect(en.resetTitle, 'Reset encryption?');
       expect(
-        (en.yourDevices, en.otherDevices, en.keyLabel),
-        ('Your devices', 'Other devices', 'Key'),
+        en.resetWarning,
+        'This device will get a new key. Active sends will stop. You’ll need '
+        'to add each of your other devices again.',
+      );
+      expect(en.newKeyTitle, 'New key created');
+      expect(en.newKeyText, 'Add your other devices again, one at a time.');
+    });
+
+    test('the settings, as the design has them', () {
+      expect(
+        (en.tabSetup, en.tabReceiving, en.tabApp),
+        ('Setup', 'Receiving', 'App'),
+      );
+      expect(en.rename, 'Rename');
+      expect(en.renameTitle, 'Rename this device');
+      expect(en.nameHint, 'This is the name your other devices see.');
+      expect(en.nameBlank, 'Enter a name first.');
+      expect(en.addDeviceHint, 'Show a code here. Type it on the new device.');
+      expect(
+        en.joinMineCard,
+        'Get a code from your other device. Enter it here.',
+      );
+      expect(en.missingDevice, 'Missing a device?');
+      expect(en.missingDeviceText, 'Check both devices on the same Wi-Fi.');
+      expect(en.backgroundGroup, 'Background');
+      expect(en.openInFiles, 'Open in Files');
+      expect(en.checkPictures, 'Do the pictures match?');
+      expect(en.checkReady, 'This device is ready');
+      expect(en.reportTitle, 'Copy connection report?');
+      expect(
+        en.reportNote,
+        'The report includes device names, local addresses and recent '
+        'connection events. It excludes codes, keys, file names and sent '
+        'text.',
       );
     });
 
-    test('the warning before joining, in Russian for 1, 2, 5 and 21 '
-        'devices, with their plural forms', () {
-      String leaves(String mine) =>
-          'Это устройство отключится от $mine и подключится к новым.';
-      expect(ru.leaveWarning(1), leaves('1 вашего устройства'));
-      expect(ru.leaveWarning(2), leaves('2 ваших устройств'));
-      expect(ru.leaveWarning(5), leaves('5 ваших устройств'));
-      expect(ru.leaveWarning(21), leaves('21 вашего устройства'));
-      expect(ru.leaveWarning(11), leaves('11 ваших устройств'));
+    test('a sentence that sends the user to a button names it as the '
+        'button is named, in every language', () {
+      for (final s in [en, ru, sr]) {
+        expect(s.addingText, contains(s.joinMine), reason: '${s.lang}');
+        expect(s.joinText, contains(s.settings), reason: '${s.lang}');
+        expect(s.joinText, contains(s.tabSetup), reason: '${s.lang}');
+        expect(s.joinText, contains(s.addDevice), reason: '${s.lang}');
+        expect(s.joinNobody, contains(s.addDevice), reason: '${s.lang}');
+      }
     });
 
-    test('and in Serbian for 1, 2, 5 and 21 devices', () {
-      String leaves(String mine) =>
-          'Ovaj uređaj će napustiti $mine i pridružiti se novima.';
-      expect(sr.leaveWarning(1), leaves('svoj 1 uređaj'));
-      expect(sr.leaveWarning(2), leaves('svoja 2 uređaja'));
-      expect(sr.leaveWarning(5), leaves('svojih 5 uređaja'));
-      expect(sr.leaveWarning(21), leaves('svoj 21 uređaj'));
-      expect(sr.leaveWarning(12), leaves('svojih 12 uređaja'));
-      expect(sr.leaveWarning(22), leaves('svoja 22 uređaja'));
+    // The names that 2.1.x had for these buttons and sections: each
+    // action has one name now, and no text says an old one.
+    test('no text in any language still says an old name of a button or '
+        'of a section of the settings', () {
+      const old = {
+        Lang.en: [
+          'This is my first device',
+          'Join other devices',
+          'Add a device',
+          'Start over',
+          'new key"',
+          'Device name"',
+          '"Change"',
+          '"General"',
+          '"Updates"',
+          '"Other devices"',
+          'Do nothing',
+        ],
+        Lang.ru: [
+          'Это моё первое устройство',
+          'Присоединиться к другим устройствам',
+          'Добавить устройство',
+          'Начать заново с новым ключом',
+          '«Другие устройства»',
+          '«Основные»',
+          '«Обновления»',
+          'Ничего не делать',
+        ],
+        Lang.sr: [
+          'Ovo je moj prvi uređaj',
+          'Pridruži se drugim uređajima',
+          'Dodaj uređaj',
+          'Počni ispočetka',
+          '„Drugi uređaji“',
+          '„Opšte“',
+          '„Ažuriranja“',
+          'Ne radi ništa',
+        ],
+      };
+      for (final lang in Lang.values) {
+        for (final (windows, apple) in [
+          (false, null),
+          (true, null),
+          (false, 'iPhone'),
+          (false, 'iPad'),
+        ]) {
+          final all = phrases(stringsOf(lang, windows: windows, apple: apple));
+          for (final MapEntry(:key, :value) in all.entries) {
+            for (final name in old[lang]!) {
+              expect(
+                value,
+                isNot(contains(name)),
+                reason: '$lang $key still says "$name"',
+              );
+            }
+          }
+        }
+      }
+      // And the buttons themselves, word for word.
+      expect(en.firstDevice, isNot('This is my first device'));
+      expect(en.joinMine, isNot('Join other devices'));
+      expect(en.addDevice, isNot('Add a device'));
+      expect(en.rename, isNot('Change'));
     });
   });
 }
@@ -898,7 +962,6 @@ void main() {
 /// Every phrase of [s], with sample values put in.
 Map<String, String> phrases(Strings s) => {
   'watchTutorial': s.watchTutorial,
-  'tutorialRow': s.tutorialRow,
   'checkConnection': s.checkConnection,
   'checkAgain': s.checkAgain,
   'checkLooking': s.checkLooking,
@@ -906,7 +969,6 @@ Map<String, String> phrases(Strings s) => {
   'checkVpnSeemsOn': s.checkVpnSeemsOn,
   'checkVpnContinue': s.checkVpnContinue,
   'checkVpnOff': s.checkVpnOff,
-  'checkThisDevice': s.checkThisDevice,
   'checkHasAddress': s.checkHasAddress,
   'checkNoAddress': s.checkNoAddress,
   'checkNoAddressHelp': s.checkNoAddressHelp,
@@ -994,7 +1056,6 @@ Map<String, String> phrases(Strings s) => {
   'saveAsFile': s.saveAsFile,
   'close': s.close,
   'saveTo': s.saveTo,
-  'change': s.change,
   'showInFinder': s.showInFinder,
   'afterSaved': s.afterSaved,
   'justNotify': s.justNotify,
@@ -1059,13 +1120,11 @@ Map<String, String> phrases(Strings s) => {
   'receivedKept': s.receivedKept,
   'savedCount': s.savedCount(1, 3),
   'firstDevice': s.firstDevice,
-  'addToMine': s.addToMine,
   'circleSetupText': s.circleSetupText,
   'addDevice': s.addDevice,
   'addingText': s.addingText,
   'addingOpenFor': s.addingOpenFor(const Duration(minutes: 4, seconds: 52)),
   'addingWaiting': s.addingWaiting,
-  'addingAlready': s.addingAlready,
   'addedName': s.addedName('X'),
   'addingTooMany': s.addingTooMany,
   'addingExpired': s.addingExpired,
@@ -1076,17 +1135,47 @@ Map<String, String> phrases(Strings s) => {
   'joinNobody': s.joinNobody,
   'joinFailed': s.joinFailed,
   'joinNewDigits': s.joinNewDigits,
-  'leaveWarning': s.leaveWarning(2),
-  'joinOther': s.joinOther,
-  'startOver': s.startOver,
-  'startOverWarning': s.startOverWarning,
-  'yourDevices': s.yourDevices,
-  'otherDevices': s.otherDevices,
-  'keyLabel': s.keyLabel,
+  'joinMine': s.joinMine,
+  'firstDeviceHint': s.firstDeviceHint,
+  'joinMineHint': s.joinMineHint,
+  'addingKeepOpen': s.addingKeepOpen,
+  'connectedTitle': s.connectedTitle,
+  'connectedText': s.connectedText,
+  'expiredTitle': s.expiredTitle,
+  'showNewCode': s.showNewCode,
+  'tooManyTitle': s.tooManyTitle,
+  'joinIncomplete': s.joinIncomplete,
+  'joinLeaves': s.joinLeaves,
+  'codeHere': s.codeHere,
+  'codeOther': s.codeOther,
+  'addDeviceHint': s.addDeviceHint,
+  'joinMineCard': s.joinMineCard,
+  'missingDevice': s.missingDevice,
+  'missingDeviceText': s.missingDeviceText,
+  'recoveryTitle': s.recoveryTitle,
+  'recoveryText': s.recoveryText,
+  'lostDevice': s.lostDevice,
+  'lostDeviceText': s.lostDeviceText,
+  'resetEncryption': s.resetEncryption,
+  'resetTitle': s.resetTitle,
+  'resetWarning': s.resetWarning,
+  'newKeyTitle': s.newKeyTitle,
+  'newKeyText': s.newKeyText,
+  'rename': s.rename,
+  'renameTitle': s.renameTitle,
+  'nameBlank': s.nameBlank,
+  'tabSetup': s.tabSetup,
+  'tabReceiving': s.tabReceiving,
+  'tabApp': s.tabApp,
+  'settingsSections': s.settingsSections,
+  'changeFolder': s.changeFolder,
+  'backgroundGroup': s.backgroundGroup,
+  'openInFiles': s.openInFiles,
+  'startAtLoginFailed': s.startAtLoginFailed,
+  'checkReady': s.checkReady,
+  'checkNotReady': s.checkNotReady,
+  'reportTitle': s.reportTitle,
   'joinButton': s.joinButton,
-  'startOverButton': s.startOverButton,
-  'circleNote': s.circleNote,
-  'startOverDone': s.startOverDone,
   'outdatedHint': s.outdatedHint,
   'stoppedNewKey': s.stoppedNewKey(1, 3),
   'noDevicesHelp': s.noDevicesHelp,
@@ -1169,8 +1258,6 @@ Map<String, String> phrases(Strings s) => {
   'notRead': s.notRead(3),
   'notReadText': s.notReadText,
   'thisComputer': s.thisComputer,
-  'receivingGroup': s.receivingGroup,
-  'general': s.general,
   'nameHint': s.nameHint,
   'sixDigitCode': s.sixDigitCode,
   'accessTitle': s.accessTitle,
@@ -1180,8 +1267,6 @@ Map<String, String> phrases(Strings s) => {
   'stopAllWaiting': s.stopAllWaiting,
   'sendsWaiting': s.sendsWaiting(12),
   'showDetails': s.showDetails,
-  'versionLabel': s.versionLabel,
-  'receivingFolder': s.receivingFolder,
   'quitNote': s.quitNote,
   'cancelled': s.cancelled(2, 5),
   'cancelledNothing': s.cancelled(0, 5),
@@ -1192,7 +1277,6 @@ Map<String, String> phrases(Strings s) => {
   'timeLeftHours': s.timeLeft(const Duration(hours: 2, minutes: 5)),
   'quitApp': s.quitApp,
   'version': s.version('1.2.0'),
-  'updates': s.updates,
   'updateToLatest': s.updateToLatest,
   'preferences': s.preferences,
   'checkingForUpdate': s.checkingForUpdate,

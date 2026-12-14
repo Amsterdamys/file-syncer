@@ -61,8 +61,8 @@ class _DesktopWindowState extends State<DesktopWindow> {
   SendController get send => widget.send;
 
   bool _settings = false;
-  var _section = DeskSection.device;
   final _settingsButton = FocusNode(debugLabel: 'Settings button');
+  final _settingsScope = FocusScopeNode(debugLabel: 'Settings');
 
   @override
   void initState() {
@@ -77,20 +77,22 @@ class _DesktopWindowState extends State<DesktopWindow> {
       app.shell.onOpenSettings = null;
     }
     _settingsButton.dispose();
+    _settingsScope.dispose();
     super.dispose();
   }
 
-  /// Opens Settings at its first section. Before this computer has its key
-  /// there is nothing to open, and an open Settings stays on its section. While a
+  /// Opens Settings, which start on their first section. Before this
+  /// computer has its key there is nothing to open, and an open Settings
+  /// stays on its section. While a
   /// page or a box is in front of the window, the menu's Settings… does
   /// nothing, as the keys do there: the page keeps the keyboard, and what
   /// it holds (a send, an unsent text).
   void _openSettings() {
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     if (!app.hasKey || _settings) return;
-    setState(() {
-      _settings = true;
-      _section = DeskSection.device;
+    setState(() => _settings = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _settings) _settingsScope.requestFocus();
     });
   }
 
@@ -146,12 +148,12 @@ class _DesktopWindowState extends State<DesktopWindow> {
           final s = app.strings;
           // Nothing else until this computer has its key: it reaches no
           // device without one. The first start has the rest of the window
-          // under a Mac's bar; Windows keeps its own title.
+          // under the bar, on Windows as on a Mac.
           if (!app.hasKey) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!widget.windows) DeskBar(s: s, windows: false),
+                DeskBar(s: s, windows: widget.windows),
                 Expanded(
                   // The key, once there, starts a search of its own
                   // (`SendController`).
@@ -161,9 +163,6 @@ class _DesktopWindowState extends State<DesktopWindow> {
             );
           }
           final canSend = send.sendable.isNotEmpty && !send.running;
-          // Windows keeps its own title: its bar is for the Settings
-          // button, on home only.
-          final bar = !widget.windows || !_settings;
           return CallbackShortcuts(
             bindings: {
               SingleActivator(
@@ -180,11 +179,20 @@ class _DesktopWindowState extends State<DesktopWindow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (bar)
+                  // Over Settings the bar holds the way back and their
+                  // name, on every system.
+                  if (_settings)
                     DeskBar(
                       s: s,
                       windows: widget.windows,
-                      onSettings: _settings ? null : _openSettings,
+                      title: s.settings,
+                      onBack: _closeSettings,
+                    )
+                  else
+                    DeskBar(
+                      s: s,
+                      windows: widget.windows,
+                      onSettings: _openSettings,
                       onHelp: () => TutorialPage.open(context, app),
                       settingsFocus: _settingsButton,
                     ),
@@ -197,18 +205,16 @@ class _DesktopWindowState extends State<DesktopWindow> {
                             },
                             // A scope of its own: what is focused on the page
                             // stays here, under the shortcut, and not with
-                            // the route above it.
+                            // the route above it. It takes the keyboard when
+                            // Settings open, so that Escape leaves them.
                             child: FocusScope(
+                              node: _settingsScope,
                               child: DeskSettings(
                                 app: app,
                                 send: send,
                                 joiner: widget.joiner,
                                 home: widget.home,
                                 windows: widget.windows,
-                                section: _section,
-                                onSection: (section) =>
-                                    setState(() => _section = section),
-                                onBack: _closeSettings,
                                 updater: widget.updater,
                                 onQuit: widget.onQuit,
                               ),
@@ -232,7 +238,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
                             onSendText: canSend
                                 ? () => _sendText(context)
                                 : null,
-                            onAddDevice: () => showAddingBox(context, app),
+                            onAddDevice: () => showAddDevice(context, app),
                           ),
                   ),
                 ],

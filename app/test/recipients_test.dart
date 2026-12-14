@@ -256,15 +256,17 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('no devices ($where): the card says what to do, Add a device '
-        'opens the way to add one, and Search again searches', (tester) async {
+    testWidgets('no devices ($where): the card says what to do, Add another '
+        'device opens the way to add one, and Search again searches', (
+      tester,
+    ) async {
       added = 0;
       await pump(tester, list(desktop: desktop), desktop: desktop);
       expect(find.byKey(const ValueKey('no-devices')), findsOneWidget);
       expect(find.text('No devices nearby'), findsOneWidget);
       expect(find.text('Open File Syncer on the same Wi-Fi.'), findsOneWidget);
       expect(find.text('Select all'), findsNothing);
-      await tester.tap(find.text('Add a device'));
+      await tester.tap(find.text('Add another device'));
       expect(added, 1);
       await tester.tap(find.text('Search again'));
       await tester.pumpAndSettle();

@@ -43,3 +43,14 @@ String shortFolder(String folder, String home, {required bool windows}) {
       ? folder.substring(start.length)
       : folder;
 }
+
+/// A folder as the settings show it, from how it is written short
+/// ([shortFolder], or a phone's own): its parts set apart, without the
+/// sign of the home folder before them: "Documents / File Syncer".
+String folderWords(String shown) {
+  final parts = shown
+      .split(RegExp(r'[/\\]'))
+      .where((part) => part.isNotEmpty && part != '~')
+      .toList();
+  return parts.isEmpty ? shown : parts.join(' / ');
+}

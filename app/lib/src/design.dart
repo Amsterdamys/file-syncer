@@ -404,6 +404,25 @@ double deskHeadingSize(BuildContext context) =>
 TextScaler headingScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
 
+/// The scale to draw [text] at in [style] within [room]: [wanted], or
+/// less where its longest word would not fit, so that no word is cut.
+TextScaler wholeWordScaler(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double room, {
+  TextScaler? wanted,
+}) {
+  final scaler = wanted ?? MediaQuery.textScalerOf(context);
+  final system = MediaQuery.textScalerOf(context).scale(100) / 100;
+  final own = scaler.scale(100) / 100;
+  // Measured under the system's scale.
+  final word = textWidths(context, text, style).word * own / system;
+  // A little room to spare: letters are measured to a fraction.
+  if (word <= room || word <= 0) return scaler;
+  return TextScaler.linear(own * (room - 1) / word);
+}
+
 /// How wide [text] is in [style] as a [Text] here draws it: its longest
 /// word, and all of it on one line.
 ({double word, double line}) textWidths(

@@ -259,7 +259,7 @@ class RecipientList extends StatefulWidget {
   /// How many panels stand above on home.
   final int panels;
 
-  /// Opens **Add a device**, from the card that stands for no devices.
+  /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
 
   @override

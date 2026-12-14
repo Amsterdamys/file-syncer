@@ -8,6 +8,7 @@ import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/vpn.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -116,6 +117,10 @@ void main() {
   final match = find.byKey(const ValueKey('check-match'));
   final differ = find.byKey(const ValueKey('check-differ'));
   final copy = find.byKey(const ValueKey('check-copy'));
+  final ready = find.byKey(const ValueKey('check-ready'));
+  final details = find.byKey(const ValueKey('check-details'));
+  final yesCopy = find.byKey(const ValueKey('report-copy'));
+  final noCopy = find.byKey(const ValueKey('report-cancel'));
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
@@ -134,14 +139,18 @@ void main() {
       Palette.mobileLight.danger,
     );
     expect(goOn, findsNothing);
-    expect(find.text(en.checkThisDevice), findsNothing);
+    // The summary says so, and stands open by itself.
+    expect(find.text(en.checkNotReady), findsOneWidget);
+    expect(find.text(en.checkHasAddress), findsNothing);
     expect(find.text(en.checkPictures), findsNothing);
     expect(find.text(en.checkOnNetwork), findsNothing);
     vpn = const VpnState(false, certain: true);
     await tap(tester, again);
     await tester.pump();
+    expect(find.text(en.checkPictures), findsOneWidget);
+    if (details.evaluate().isEmpty) await tap(tester, ready);
     expect(find.text(en.checkVpnOff), findsOneWidget);
-    expect(find.text(en.checkThisDevice), findsOneWidget);
+    expect(find.text(en.checkHasAddress), findsOneWidget);
     await leave(tester);
   });
 
@@ -150,36 +159,53 @@ void main() {
     vpn = const VpnState(true, how: 'interface utun4');
     await pump(tester, system: 'ios');
     expect(find.text(en.checkVpnSeemsOn), findsOneWidget);
-    expect(find.text(en.checkThisDevice), findsNothing);
+    expect(find.text(en.checkPictures), findsNothing);
     await tap(tester, goOn);
     await tester.pump();
     expect(goOn, findsNothing);
-    expect(find.text(en.checkThisDevice), findsOneWidget);
     expect(find.text(en.checkPictures), findsOneWidget);
     await leave(tester);
   });
 
-  testWidgets('this device: a tick for each thing that is right', (
-    tester,
-  ) async {
+  testWidgets('this device is one line, "This device is ready", while all '
+      'is right; a tap opens it: a tick for each thing, and a second tap '
+      'closes it', (tester) async {
+    final handle = tester.ensureSemantics();
     await pump(tester);
     air.add(sight('mac-0002', 'MacBook Pro', tag: mine));
     // The hearing comes after the frame; the next one draws it.
     await tester.pump();
     await tester.pump();
+    expect(find.text(en.checkReady), findsOneWidget);
+    expect(details, findsNothing);
+    expect(find.text(en.checkVpnOff), findsNothing);
+    expect(
+      tester.getSemantics(ready),
+      isSemantics(label: en.checkReady, isButton: true, isExpanded: false),
+    );
+    await tap(tester, ready);
+    expect(
+      tester.getSemantics(ready),
+      isSemantics(label: en.checkReady, isButton: true, isExpanded: true),
+    );
     expect(find.text(en.checkVpnOff), findsOneWidget);
     expect(find.text(en.checkHasAddress), findsOneWidget);
     expect(find.text(en.checkSetUp), findsOneWidget);
     expect(find.text(en.checkHears), findsOneWidget);
+    await tap(tester, ready);
+    expect(details, findsNothing);
+    handle.dispose();
     await leave(tester);
   });
 
-  testWidgets('this device: what is wrong, each with a line of advice', (
-    tester,
-  ) async {
+  testWidgets('this device: where something is wrong the summary says so '
+      'and stands open by itself, each thing with a line of advice; it can '
+      'be closed', (tester) async {
     addresses = const [];
     tag = null;
     await pump(tester);
+    expect(find.text(en.checkNotReady), findsOneWidget);
+    expect(find.text(en.checkReady), findsNothing);
     expect(find.text(en.checkNoAddress), findsOneWidget);
     expect(find.text(en.checkNoAddressHelp), findsOneWidget);
     expect(find.text(en.checkNotSetUp), findsOneWidget);
@@ -190,6 +216,9 @@ void main() {
     expect(find.text(en.checkHearsNone), findsOneWidget);
     expect(find.text(en.checkHearsNoneHelp), findsOneWidget);
     expect(find.text(en.checkNobody), findsOneWidget);
+    await tap(tester, ready);
+    expect(details, findsNothing);
+    expect(find.text(en.checkNoAddress), findsNothing);
     await leave(tester);
   });
 
@@ -235,13 +264,15 @@ void main() {
         findsNWidgets(times),
       );
     }
+    expect(find.text(en.checkPictures), findsOneWidget);
+    expect(en.checkPictures, 'Do the pictures match?');
     expect(find.text(en.checkPicturesHelp), findsOneWidget);
     expect(find.text(en.checkStillListening), findsWidgets);
-    expect(tester.widget<AppButton>(match).onPressed, isNull);
-    expect(tester.widget<AppButton>(differ).onPressed, isNull);
+    expect(tester.widget<TxButton>(match).onPressed, isNull);
+    expect(tester.widget<TxButton>(differ).onPressed, isNull);
     await tester.pump(kCheckSettles);
     expect(find.text(en.checkStillListening), findsNothing);
-    expect(tester.widget<AppButton>(match).onPressed, isNotNull);
+    expect(tester.widget<TxButton>(match).onPressed, isNotNull);
     await leave(tester);
   });
 
@@ -302,13 +333,49 @@ void main() {
     expect(kindOfRow('ipad-0003'), 'iPad / ${en.checkNotAdded}');
     expect(kindOfRow('n-0007'), 'Windows laptop / ${en.checkKindNotSetUp}');
     expect(kindOfRow('old-0009'), 'Old phone / ${en.checkVersion1}');
+    expect(
+      [en.checkYours, en.checkNotAdded, en.checkKindNotSetUp],
+      ['Yours', 'Not added', 'Not set up'],
+    );
     await leave(tester);
   });
 
-  testWidgets('Copy report says first what the report holds, copies it, '
-      'and says that it did; the report is in English and without the key', (
+  testWidgets('Copy report asks first, on a page that says what the report '
+      'holds; Cancel, or the way back, leaves the clipboard alone', (
     tester,
   ) async {
+    app.current = app.current.copyWith(language: 'ru');
+    final ru = stringsOf(Lang.ru);
+    await pump(tester);
+    await tester.pump(kCheckSettles);
+    expect(find.text(ru.reportNote), findsNothing);
+    await tap(tester, copy);
+    await tester.pumpAndSettle();
+    expect(find.text(ru.reportTitle), findsOneWidget);
+    expect(find.text(ru.reportNote), findsOneWidget);
+    expect(app.fakeShell.copied, isEmpty);
+    await tap(tester, noCopy);
+    await tester.pumpAndSettle();
+    expect(find.text(ru.reportTitle), findsNothing);
+    expect(app.fakeShell.copied, isEmpty);
+    expect(find.text(ru.reportCopied), findsNothing);
+    // The way back is not a yes either.
+    await tap(tester, copy);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    expect(find.text(ru.reportTitle), findsNothing);
+    expect(app.fakeShell.copied, isEmpty);
+    expect(find.byType(ConnectionPage), findsOneWidget);
+    app.current = app.current.copyWith(language: 'en');
+    app.set();
+    await tester.pump();
+    await leave(tester);
+  });
+
+  testWidgets('Copy report on that page copies it, and the page of the '
+      'check says that it did; the report is in English and without the '
+      'key', (tester) async {
     app.current = app.current.copyWith(language: 'ru');
     final ru = stringsOf(Lang.ru);
     await pump(tester);
@@ -317,10 +384,12 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(kCheckSettles);
-    expect(find.text(ru.reportNote), findsOneWidget);
     expect(find.text(ru.reportCopied), findsNothing);
     await tap(tester, copy);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await tap(tester, yesCopy);
+    await tester.pumpAndSettle();
+    expect(find.text(ru.reportTitle), findsNothing);
     expect(find.text(ru.reportCopied), findsOneWidget);
     final text = app.fakeShell.copied.single;
     expect(text, startsWith('File Syncer '));
@@ -330,6 +399,9 @@ void main() {
     expect(text, isNot(contains(testKey.encode())));
     expect(text, isNot(contains(testKey.bearer)));
     expect(text, isNot(contains(mine)));
+    app.current = app.current.copyWith(language: 'en');
+    app.set();
+    await tester.pump();
     await leave(tester);
   });
 
@@ -339,6 +411,9 @@ void main() {
     await tester.pump(kCheckSettles);
     await tap(tester, differ);
     await tap(tester, copy);
+    await tester.pumpAndSettle();
+    await tap(tester, yesCopy);
+    await tester.pumpAndSettle();
     await tap(tester, again);
     await tester.pump();
     expect(app.current, same(before));
@@ -381,7 +456,13 @@ void main() {
       fit.wordsWhole(tester, '${lang.code} ×2, differ', names: fit.sampleNames);
       await tap(tester, match);
       await tap(tester, copy);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, '${lang.code} ×2, the question');
+      await fit.reachable(tester, noCopy, size, 'cancel');
+      await fit.reachable(tester, yesCopy, size, 'copy report');
+      await tap(tester, yesCopy);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       fit.wordsWhole(tester, '${lang.code} ×2, match', names: fit.sampleNames);
       for (final (finder, what) in [
@@ -389,6 +470,7 @@ void main() {
         (differ, 'differ'),
         (copy, 'copy'),
         (again, 'again'),
+        (ready, 'this device'),
       ]) {
         await fit.reachable(tester, finder, size, what);
       }

@@ -122,15 +122,25 @@ void windowsTests() {
     expect(logged, isEmpty);
   });
 
-  test('on, and reg refuses: logged, nothing thrown', () async {
+  test('on, and reg refuses: logged, and said to who asked', () async {
     reg.exitCode = 1;
-    await item.set(true);
+    await expectLater(
+      item.set(true),
+      throwsA(
+        isA<LoginItemFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('ERROR: denied'),
+        ),
+      ),
+    );
     expect(logged.single, contains('ERROR: denied'));
   });
 
-  test('no reg at all: logged, nothing thrown', () async {
+  test('no reg at all: logged; turning it on fails, turning it off is no '
+      'trouble', () async {
     reg.missing = true;
-    await item.set(true);
+    await expectLater(item.set(true), throwsA(isA<LoginItemFailure>()));
     await item.set(false);
     expect(logged, hasLength(2));
   });

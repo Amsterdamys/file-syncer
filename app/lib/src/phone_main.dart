@@ -47,7 +47,7 @@ class _Awake {
   /// or that is over.
   void preparing(bool on) => _apply(() => _preparing = on);
 
-  /// **Add a device** is open, or that is over: the device keeps
+  /// **Add another device** is open, or that is over: the device keeps
   /// listening for the new one.
   void adding(bool on) => _apply(() => _adding = on);
 

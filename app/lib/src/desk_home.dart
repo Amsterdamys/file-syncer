@@ -28,7 +28,15 @@ class DeskBar extends StatelessWidget {
     this.onSettings,
     this.onHelp,
     this.settingsFocus,
+    this.title,
+    this.onBack,
   });
+
+  /// With [onBack], the bar of a page inside the window: the way back in
+  /// its square button and [title] ("Settings") in place of the app's
+  /// icon and name.
+  final String? title;
+  final VoidCallback? onBack;
 
   final Strings s;
 
@@ -58,8 +66,29 @@ class DeskBar extends StatelessWidget {
           padding: const EdgeInsets.only(left: 21, right: 15),
           child: Row(
             children: [
-              // On every system, Windows too: the app's icon and its name.
-              const Expanded(child: BarBrand()),
+              if (onBack case final onBack?) ...[
+                BarButton(
+                  key: const ValueKey('bar-back'),
+                  symbol: Symbol.arrowLeft,
+                  label: s.backToHome,
+                  onPressed: onBack,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: barNameStyle(context),
+                      textScaler: headingScaler(context),
+                    ),
+                  ),
+                ),
+              ] else
+                // On every system, Windows too: the app's icon and its name.
+                const Expanded(child: BarBrand()),
               if (onHelp != null)
                 BarButton(
                   symbol: Symbol.help,
@@ -111,7 +140,7 @@ class DeskHome extends StatelessWidget {
   final VoidCallback? onSendFolder;
   final VoidCallback? onSendMedia;
 
-  /// Opens **Add a device**, from the card that stands for no devices.
+  /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
 
   static const double _widest = 1100;

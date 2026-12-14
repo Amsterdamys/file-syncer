@@ -678,34 +678,37 @@ void main() {
         expect(names(dest), ['a.txt']);
       });
 
-      test('Start over on the sending device in the middle: the film stops '
-          'at once, and the half file is gone from the receiver', () async {
-        final send = await sender();
-        await app.startFirstDevice();
-        final batches = <BatchFinished>[];
-        receiver.events
-            .where((e) => e is BatchFinished)
-            .listen((e) => batches.add(e as BatchFinished));
-        var started = false;
-        send.addListener(() {
-          if (!started && (send.progress?.done ?? 0) > 8 * mb) {
-            started = true;
-            unawaited(app.startOver());
-          }
-        });
+      test(
+        'Reset encryption on the sending device in the middle: the film stops '
+        'at once, and the half file is gone from the receiver',
+        () async {
+          final send = await sender();
+          await app.startFirstDevice();
+          final batches = <BatchFinished>[];
+          receiver.events
+              .where((e) => e is BatchFinished)
+              .listen((e) => batches.add(e as BatchFinished));
+          var started = false;
+          send.addListener(() {
+            if (!started && (send.progress?.done ?? 0) > 8 * mb) {
+              started = true;
+              unawaited(app.startOver());
+            }
+          });
 
-        await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
+          await send.sendFiles([small('a.txt'), big('film.bin', 256 * mb)]);
 
-        expect(started, isTrue);
-        expect(
-          send.lastSent!.$1,
-          'Stopped: this device has a new key. Sent 1 of 2.',
-        );
-        await eventually(() => batches.isNotEmpty);
-        expect(batches.single.names, ['a.txt']);
-        await eventually(() => names(dest).length == 1);
-        expect(names(dest), ['a.txt']);
-      });
+          expect(started, isTrue);
+          expect(
+            send.lastSent!.$1,
+            'Stopped: this device has a new key. Sent 1 of 2.',
+          );
+          await eventually(() => batches.isNotEmpty);
+          expect(batches.single.names, ['a.txt']);
+          await eventually(() => names(dest).length == 1);
+          expect(names(dest), ['a.txt']);
+        },
+      );
 
       test(
         'Cancel on the receiving device in the middle: the half file is '

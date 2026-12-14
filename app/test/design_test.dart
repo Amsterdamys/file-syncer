@@ -269,4 +269,40 @@ void main() {
       expect(scaler.scale(10), closeTo(heading, 0.001), reason: '$system');
     }
   });
+
+  testWidgets('wholeWordScaler keeps the wanted scale where the longest '
+      'word has room, and gives a smaller one where it has not, so that '
+      'the word fits', (tester) async {
+    const style = TextStyle(fontSize: 20);
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Builder(
+            builder: (inner) {
+              context = inner;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    // In the test font every letter is as wide as the text is high: the
+    // longest word, of ten letters, is 400 wide at twice the size.
+    const text = 'Join abcdefghij now';
+    expect(wholeWordScaler(context, text, style, 400).scale(10), 20);
+    final less = wholeWordScaler(context, text, style, 300);
+    expect(less.scale(20) * 10, lessThanOrEqualTo(300));
+    expect(less.scale(20) * 10, greaterThan(290));
+    // A heading's own, smaller scale is what it starts from.
+    final heading = TextScaler.linear(1.3);
+    expect(
+      wholeWordScaler(context, text, style, 260, wanted: heading).scale(10),
+      13,
+    );
+    final cut = wholeWordScaler(context, text, style, 130, wanted: heading);
+    expect(cut.scale(20) * 10, lessThanOrEqualTo(130));
+    expect(cut.scale(20) * 10, greaterThan(125));
+  });
 }

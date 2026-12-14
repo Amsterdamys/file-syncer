@@ -52,7 +52,7 @@ class EventLog {
 
   /// [text] on one line, without anything that looks like a key or a
   /// bearer (24 or more letters and digits in a row) or like the six
-  /// digits of **Add a device** (also as "418 205").
+  /// digits of **Add another device** (also as "418 205").
   static String scrub(String text) => text
       .replaceAll(_space, ' ')
       .replaceAll(_long, '[hidden]')
@@ -179,11 +179,11 @@ class EventLog {
 
   void stoppedListening() => _add('Stopped listening');
 
-  void addingOpened() => _add('Add a device: opened');
+  void addingOpened() => _add('Add another device: opened');
 
-  void addingClosed() => _add('Add a device: closed');
+  void addingClosed() => _add('Add another device: closed');
 
-  void deviceAdded() => _add('Add a device: a device was added');
+  void deviceAdded() => _add('Add another device: a device was added');
 
   /// This device has another key than before ([first]: its first one).
   void keyChanged({required bool first}) =>

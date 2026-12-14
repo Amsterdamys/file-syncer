@@ -326,7 +326,7 @@ class _Tally {
 /// a device asks to find the others where the network does not carry their
 /// announcements. It is answered without a token, with what the device
 /// announces anyway: who it is, the version, the tag of its circle, and
-/// whether **Add a device** is open. The routes of adding
+/// whether **Add another device** is open. The routes of adding
 /// (`POST /join/start`, `POST /join/finish`) are answered without the bearer
 /// too: the new device has no key yet. The bearer is compared in constant
 /// time. Everything arrives over TLS with the circle's certificate.
@@ -372,7 +372,7 @@ class Receiver {
   /// the question "who is there?" is not answered.
   final String Function()? _tag;
 
-  /// Whether **Add a device** is open here: said in the answer to "who is
+  /// Whether **Add another device** is open here: said in the answer to "who is
   /// there?".
   final bool Function()? _joining;
 

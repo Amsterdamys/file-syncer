@@ -72,7 +72,7 @@ FoundDevice? foundFrom({
   return _found(name, attributes, hostAddresses, port, outdated: outdated);
 }
 
-/// The device behind one resolved service that has Add a device open
+/// The device behind one resolved service that has Add another device open
 /// (`join` 1, version 2), whatever its circle: for the new device, which
 /// has no circle yet. `null` for any other service.
 FoundDevice? joiningFrom({
@@ -123,7 +123,7 @@ Stream<FoundDevice> browse({required String tag, String? oldTag}) => _browse(
   ),
 );
 
-/// Every device announcing that Add a device is open on it, whatever its
+/// Every device announcing that Add another device is open on it, whatever its
 /// circle (see [joiningFrom]). Otherwise as [browse].
 Stream<FoundDevice> browseJoining() => _browse(
   (service) => joiningFrom(

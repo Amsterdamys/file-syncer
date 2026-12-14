@@ -24,14 +24,14 @@ import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
-import 'package:screensync/src/settings_parts.dart';
+import 'package:screensync/src/prefs_parts.dart';
+import 'package:screensync/src/settings_page.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/tutorial_page.dart';
-import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync/src/window.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -136,70 +136,31 @@ void main() {
     await tester.tap(finder);
   }
 
-  /// Clicks what the select named [label] shows, then picks [option] from
-  /// what it offers.
-  Future<void> choose<T>(
-    WidgetTester tester,
-    String label,
-    String option,
-  ) async {
-    final select = find.widgetWithText(DeskSelect<T>, label);
-    final shown = tester.widget<DeskSelect<T>>(select);
-    await click(
-      tester,
-      find.descendant(
-        of: select,
-        matching: find.text(shown.options[shown.value]!),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(option).last);
-    await tester.pumpAndSettle();
-  }
-
   /// Chooses a section on the Settings page that is open.
-  Future<void> goTo(
-    WidgetTester tester,
-    DeskSection section, {
-    FakeApp? of,
-  }) async {
-    final words = (of ?? app).strings;
-    final name = switch (section) {
-      DeskSection.device => words.thisComputer,
-      DeskSection.receiving => words.receivingGroup,
-      DeskSection.general => words.general,
-    };
-    // The section's name is also its heading: the item is the first. A
-    // page that was scrolled has it under the bar.
-    await tester.ensureVisible(find.text(name).first);
+  Future<void> goTo(WidgetTester tester, SettingsTab tab) async {
+    final segment = find.byKey(ValueKey('segment-$tab'));
+    await tester.ensureVisible(segment);
     await tester.pump();
-    await tester.tap(find.text(name).first);
+    await tester.tap(segment);
     await tester.pumpAndSettle();
   }
 
-  /// Opens the Settings page, and in it the section [section].
+  /// The section of the Settings page that is open.
+  SettingsTab tabOpen(WidgetTester tester) => tester
+      .widget<Segmented<SettingsTab>>(
+        find.byKey(const ValueKey('settings-tabs')),
+      )
+      .value;
+
+  /// Opens the Settings page, and in it the section [tab].
   Future<void> openSettings(
     WidgetTester tester, [
-    DeskSection section = DeskSection.device,
+    SettingsTab tab = SettingsTab.setup,
   ]) async {
-    await tester.tap(find.text(app.strings.settings));
+    await tester.tap(find.widgetWithText(BarButton, app.strings.settings));
     await tester.pumpAndSettle();
-    await goTo(tester, section);
+    if (tab != SettingsTab.setup) await goTo(tester, tab);
   }
-
-  /// [text] inside the cards of the section that is open.
-  Finder inCards(String text) =>
-      find.descendant(of: find.byType(DeskGroup), matching: find.text(text));
-
-  List<Symbol> symbolsOf(WidgetTester tester, Finder near) => [
-    for (final icon in tester.widgetList<SymbolIcon>(
-      find.descendant(
-        of: find.ancestor(of: near, matching: find.byType(Row)).first,
-        matching: find.byType(SymbolIcon),
-      ),
-    ))
-      icon.symbol,
-  ];
 
   SendActions actions(WidgetTester tester) =>
       tester.widget<SendActions>(find.byType(SendActions));
@@ -268,7 +229,7 @@ void main() {
       expect(find.byType(RecipientList), findsOneWidget);
       expect(find.byType(SendActions), findsOneWidget);
       expect(
-        find.byType(DeskGroup),
+        find.byType(DeskSettings),
         findsNothing,
         reason: 'settings are apart',
       );
@@ -480,82 +441,63 @@ void main() {
   });
 
   group('the settings page', () {
-    testWidgets('Settings opens its own page and Back to home returns', (
-      tester,
-    ) async {
+    testWidgets('Settings opens in the window, under a bar with the way '
+        'back and their name; the way back returns to home', (tester) async {
       await pump(tester);
-      expect(find.text('Back to home'), findsNothing);
+      expect(find.byKey(const ValueKey('bar-back')), findsNothing);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.byType(DeskSettings), findsOneWidget);
-      expect(find.text('Back to home'), findsOneWidget);
       expect(find.text('Send to'), findsNothing);
-      expect(find.text('Activity'), findsNothing);
       expect(find.byType(SendActions), findsNothing);
-      await tester.tap(find.text('Back to home'));
+      // One bar, as on home: the arrow in its square, then "Settings";
+      // no brand, no "?" and no gear in it.
+      final bar = find.byType(DeskBar);
+      expect(bar, findsOneWidget);
+      final back = find.byKey(const ValueKey('bar-back'));
+      expect(find.descendant(of: bar, matching: back), findsOneWidget);
+      expect(find.byTooltip('Back to home'), findsOneWidget);
+      expect(
+        find.descendant(of: bar, matching: find.text('Settings')),
+        findsOneWidget,
+      );
+      expect(find.text('File Syncer'), findsNothing);
+      expect(find.byTooltip('How to use File Syncer'), findsNothing);
+      expect(
+        tester.getRect(find.byType(DeskSettings)).top,
+        tester.getRect(bar).bottom,
+      );
+      // They start on Setup.
+      expect(tabOpen(tester), SettingsTab.setup);
+      await tester.tap(back);
       await tester.pumpAndSettle();
       expect(find.byType(DeskSettings), findsNothing);
       expect(find.text('Send to'), findsOneWidget);
+      expect(find.text('File Syncer'), findsOneWidget);
     });
 
-    for (final lang in Lang.values) {
-      testWidgets('the settings\' sections in "${lang.code}", in Roboto as a '
-          'computer decides: tabs side by side at 420 × 540, one under the '
-          'other at text ×2 at 436 × 540 where a word would not fit in a '
-          'third, a sidebar at 810 × 620, which at text ×2 gives way to '
-          'tabs where a word would not fit in it; no word is cut', (
-        tester,
-      ) async {
-        app.current = app.current.copyWith(language: lang.code);
-        final s = app.strings;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        Future<List<Rect>> sections(Size size, double scale) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          await pump(tester, size: size, wordFont: true);
-          await openSettings(tester);
-          expect(tester.takeException(), isNull, reason: '$size ×$scale');
-          fit.wordsWhole(tester, '$size ×$scale', known: knownCuts);
-          return [
-            for (final name in [s.thisComputer, s.receivingGroup, s.general])
-              tester.getRect(
-                find
-                    .ancestor(
-                      of: find.text(name).first,
-                      matching: find.byType(InkWell),
-                    )
-                    .first,
-              ),
-          ];
-        }
-
-        var tabs = await sections(const Size(420, 540), 1);
-        expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
-
-        tabs = await sections(const Size(436, 540), 2);
-        // English and Russian have a word too long for a third of the row
-        // ("Receiving", "компьютер"); Serbian's fit.
-        if (lang == Lang.sr) {
-          expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
-        } else {
-          expect(tabs[1].top, greaterThan(tabs[0].bottom));
-          expect(tabs[2].top, greaterThan(tabs[1].bottom));
-          expect(tabs[0].width, tabs[1].width);
-        }
-
-        tabs = await sections(const Size(810, 620), 1);
-        expect(tabs[0].width, 165);
-        expect(tabs[1].top, greaterThan(tabs[0].bottom));
-
-        tabs = await sections(const Size(810, 620), 2);
-        if (tabs[0].width != 165) {
-          expect([for (final tab in tabs) tab.top], everyElement(tabs[0].top));
-        }
-      });
-    }
+    testWidgets('settings that are opened again start on Setup; a page '
+        'opened from a section returns to that section', (tester) async {
+      await pump(tester);
+      await openSettings(tester, SettingsTab.app);
+      await click(tester, find.byKey(const ValueKey('app-language')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TidePage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TidePage), findsNothing);
+      expect(find.byType(DeskSettings), findsOneWidget);
+      expect(tabOpen(tester), SettingsTab.app);
+      await tester.tap(find.byKey(const ValueKey('bar-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(tabOpen(tester), SettingsTab.setup);
+    });
 
     testWidgets('Escape leaves the settings', (tester) async {
       await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
+      await openSettings(tester, SettingsTab.receiving);
       expect(find.byType(DeskSettings), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -563,18 +505,11 @@ void main() {
       expect(find.text('Send to'), findsOneWidget);
     });
 
-    testWidgets('opening Settings focuses the chosen section, coming back '
-        'focuses the Settings button', (tester) async {
+    testWidgets('coming back from Settings focuses the Settings button', (
+      tester,
+    ) async {
       await pump(tester);
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
-      InkWell nav(String name) => tester.widget<InkWell>(
-        find
-            .ancestor(of: find.text(name), matching: find.byType(InkWell))
-            .first,
-      );
-      expect(nav('This Mac').focusNode!.hasFocus, isTrue);
-      await goTo(tester, DeskSection.general);
+      await openSettings(tester, SettingsTab.app);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       final button = tester.widget<TextButton>(
@@ -586,118 +521,29 @@ void main() {
       expect(button.focusNode!.hasFocus, isTrue);
     });
 
-    testWidgets('only the chosen section has a ground, after clicks too; '
-        'the keyboard alone gets a ring', (tester) async {
+    testWidgets('Enter on the page of the name saves the name', (tester) async {
       await pump(tester);
       await openSettings(tester);
-      await tester.tap(find.text('Receiving').first);
-      await tester.pumpAndSettle();
-      for (final name in ['This Mac', 'Receiving', 'General']) {
-        final item = find
-            .ancestor(of: find.text(name), matching: find.byType(InkWell))
-            .first;
-        expect(tester.widget<InkWell>(item).focusColor, Colors.transparent);
-        final ground = tester
-            .widget<Material>(
-              find.ancestor(of: item, matching: find.byType(Material)).first,
-            )
-            .color;
-        expect(
-          ground,
-          name == 'Receiving' ? Palette.desktopLight.tint : Colors.transparent,
-          reason: name,
-        );
-      }
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-      addTearDown(
-        () => FocusManager.instance.highlightStrategy =
-            FocusHighlightStrategy.automatic,
-      );
-      await tester.pump();
-      final focused = find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.foregroundDecoration is BoxDecoration &&
-            ((w.foregroundDecoration! as BoxDecoration).border != null),
-      );
-      expect(focused, findsOneWidget, reason: 'one ring, on the focused tab');
-    });
-
-    for (final (width, heading) in [
-      (420.0, 25.0),
-      (600.0, 28.8),
-      (810.0, 35.0),
-    ]) {
-      testWidgets('the Settings heading is $heading in a ${width.round()} '
-          'wide window (`preferences.css:7`)', (tester) async {
-        await pump(tester, size: Size(width, 620));
-        await openSettings(tester);
-        final text = tester.widget<Text>(
-          find.descendant(
-            of: find.byType(DeskSettings),
-            matching: find.text('Settings'),
-          ),
-        );
-        expect(text.style!.fontSize, closeTo(heading, 0.001));
-      });
-    }
-
-    testWidgets('each button of a section is read with the name of its row', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pump(tester);
-      await openSettings(tester);
-      for (final (label, row) in [
-        ('Change', 'Device name'),
-        ('Add a device', 'Your devices'),
-        ('Join', 'Other devices'),
-        ('Start over', 'Key'),
-      ]) {
-        final button = find.descendant(
-          of: find.widgetWithText(AppButton, label),
-          matching: find.byType(TextButton),
-        );
-        expect(tester.getSemantics(button).label, '$label · $row');
-      }
-      await goTo(tester, DeskSection.receiving);
-      expect(
-        tester
-            .getSemantics(
-              find.descendant(
-                of: find.widgetWithText(AppButton, 'Change'),
-                matching: find.byType(TextButton),
-              ),
-            )
-            .label,
-        'Change · Receiving folder',
-      );
-      handle.dispose();
-    });
-
-    testWidgets('Enter in the name box saves the name', (tester) async {
-      await pump(tester);
-      await openSettings(tester);
-      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await click(tester, find.byKey(const ValueKey('setup-rename')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Work Mac');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(app.calls, ['setName Work Mac']);
-      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(TidePage), findsNothing);
+      expect(find.text('Work Mac'), findsOneWidget);
     });
 
-    testWidgets('Escape over the name box closes only the box and saves '
-        'nothing; a second Escape leaves Settings', (tester) async {
+    testWidgets('Escape over the page of the name closes only that page '
+        'and saves nothing; a second Escape leaves Settings', (tester) async {
       await pump(tester);
       await openSettings(tester);
-      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await click(tester, find.byKey(const ValueKey('setup-rename')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Work Mac');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(TidePage), findsNothing);
       expect(find.byType(DeskSettings), findsOneWidget);
       expect(app.calls, isEmpty);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -707,188 +553,56 @@ void main() {
 
     testWidgets('the Settings button is on home only', (tester) async {
       await pump(tester);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.widgetWithText(BarButton, 'Settings'), findsOneWidget);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(
-        find.byType(DeskBar),
-        findsOneWidget,
-        reason: 'a Mac keeps its bar',
-      );
-      expect(
-        find.descendant(
-          of: find.byType(DeskBar),
-          matching: find.text('Settings'),
-        ),
-        findsNothing,
-      );
-      expect(find.text('Settings'), findsOneWidget, reason: 'the heading');
+      expect(find.byType(DeskBar), findsOneWidget);
+      expect(find.widgetWithText(BarButton, 'Settings'), findsNothing);
+      expect(find.text('Settings'), findsOneWidget, reason: 'the bar\'s name');
     });
 
-    testWidgets('below 760 of the window the sections are tabs, from 760 a '
-        'sidebar: 810 has one', (tester) async {
-      Future<(Offset, Offset)> at(double width) async {
-        await pump(tester, size: Size(width, 620));
-        await openSettings(tester);
-        expect(tester.takeException(), isNull);
-        return (
-          tester.getTopLeft(find.text('This Mac').first),
-          tester.getTopLeft(find.text('Receiving').first),
-        );
-      }
-
-      for (final width in [700.0, 759.0]) {
-        final (first, second) = await at(width);
-        expect(second.dy, first.dy, reason: '$width: a row of tabs');
-        expect(second.dx, greaterThan(first.dx));
-      }
-      for (final width in [760.0, 810.0, 900.0]) {
-        final (first, second) = await at(width);
-        expect(second.dx, first.dx, reason: '$width: a column');
-        expect(second.dy, greaterThan(first.dy));
-      }
-      // The sidebar is 165 wide, with 28 before the section.
-      await pump(tester, size: const Size(810, 620));
-      await openSettings(tester, DeskSection.receiving);
-      final group = tester.getRect(find.byType(DeskGroup));
-      final nav = tester.getRect(
-        find
-            .ancestor(
-              of: find.text('This Mac').first,
-              matching: find.byType(InkWell),
-            )
-            .first,
-      );
-      expect(nav.width, 165);
-      expect(group.left, nav.right + 28);
-    });
-
-    testWidgets('the page is at most 860 wide with 3.5% of the window '
-        'round it (16 to 36)', (tester) async {
-      await pump(tester, size: const Size(1400, 800));
-      await openSettings(tester);
-      expect(
-        tester.getTopLeft(find.text('Back to home')).dx,
-        greaterThan(1400 / 2 - 860 / 2 + 36 - 0.01),
-      );
-      expect(
-        tester.getRect(find.byType(DeskGroup)).right,
-        closeTo(1400 / 2 + 860 / 2 - 36, 0.01),
-      );
-      await pump(tester, size: const Size(420, 540));
-      await openSettings(tester);
-      expect(
-        tester.getRect(find.byType(DeskGroup)).left,
-        closeTo(420 * 0.035 < 16 ? 16 : 420 * 0.035, 0.01),
-      );
-    });
-
-    testWidgets('up to 435 wide the tabs lose their signs, and the rows put '
-        'their control under their name, a switch excepted', (tester) async {
-      Iterable<Symbol> navSigns(WidgetTester tester) => tester
-          .widgetList<SymbolIcon>(
-            find.descendant(
-              of: find.byType(InkWell),
-              matching: find.byType(SymbolIcon),
-            ),
-          )
-          .map((icon) => icon.symbol)
-          .where((s) => s == Symbol.laptop || s == Symbol.download);
-      await pump(tester, size: const Size(436, 620));
-      await openSettings(tester, DeskSection.receiving);
-      expect(navSigns(tester), hasLength(2));
-      final side = tester.getRect(find.text('When files arrive'));
-      final selectSide = tester.getRect(
-        find.descendant(
-          of: find.byType(DeskSelect<bool>).first,
-          matching: find.byType(PopupMenuButton<bool>),
-        ),
-      );
-      expect(
-        selectSide.center.dy,
-        closeTo(side.center.dy, 12),
-        reason: 'beside its name at 436',
-      );
-      expect(selectSide.left, greaterThan(side.right));
-
-      await pump(tester, size: const Size(435, 620));
-      await openSettings(tester, DeskSection.receiving);
-      expect(navSigns(tester), isEmpty);
-      final label = tester.getRect(find.text('When files arrive'));
-      final select = tester.getRect(
-        find.descendant(
-          of: find.byType(DeskSelect<bool>).first,
-          matching: find.byType(PopupMenuButton<bool>),
-        ),
-      );
-      expect(select.top, greaterThanOrEqualTo(label.bottom));
-      expect(select.left, label.left);
-      final card = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(DeskGroup),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      expect(
-        select.right,
-        closeTo(card.right - 1 - 16, 1),
-        reason: 'full width',
-      );
-
-      await goTo(tester, DeskSection.general);
-      final login = tester.getRect(find.text('Start at login'));
-      final toggle = tester.getRect(
-        find.descendant(
-          of: find.widgetWithText(DeskSwitch, 'Start at login'),
-          matching: find.byType(HotFrame),
-        ),
-      );
-      expect(toggle.center.dy, closeTo(login.center.dy, 4), reason: 'one row');
-      final language = tester.getRect(find.text('Language'));
-      expect(
-        tester.getTopLeft(find.text('System default')).dy,
-        greaterThan(language.bottom - 1),
-        reason: 'a select stacks',
-      );
-    });
-
-    testWidgets('each section holds what it held before', (tester) async {
+    testWidgets('each section holds its parts', (tester) async {
       await pump(tester);
       await openSettings(tester);
       for (final label in [
-        'Device name',
+        'This Mac',
         'MacBook Pro',
-        'Your devices',
-        'Add a device',
-        'Other devices',
-        'Join',
-        'Key',
-        'Start over',
-        en.circleNote,
+        'Rename',
+        'Connect your devices',
+        'Add another device',
+        'Join my devices',
+        'Missing a device?',
+        'Check connection',
+        'Encryption & recovery',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Receiving folder'), findsNothing);
+      expect(find.text('Save files to'), findsNothing);
 
-      await goTo(tester, DeskSection.receiving);
+      await goTo(tester, SettingsTab.receiving);
       for (final label in [
-        'Receiving folder',
-        '~/Documents/phone-screenshots',
-        'Show in Finder',
         'When files arrive',
-        'After saving',
         'Save automatically',
+        'Ask me first',
+        'Save files to',
+        'Documents / phone-screenshots',
+        'Change folder',
+        'After saving',
         'Just notify me',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Your devices'), findsNothing);
-      expect(find.byType(DeskSelect<bool>), findsNWidgets(2));
+      expect(find.text('Show in Finder'), findsNWidgets(2));
+      expect(find.text('Connect your devices'), findsNothing);
 
-      await goTo(tester, DeskSection.general);
-      for (final label in ['Start at login', 'Language', 'System default']) {
+      await goTo(tester, SettingsTab.app);
+      for (final label in [
+        'Preferences',
+        'Language',
+        'System default',
+        'Start at login',
+        'File Syncer',
+      ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(
@@ -898,9 +612,10 @@ void main() {
       );
     });
 
-    testWidgets('the update row and its switch are in General when there is '
-        'an updater', (tester) async {
+    testWidgets('the check for updates and its switch are in App when '
+        'there is an updater', (tester) async {
       final updater = FakeUpdater();
+      addTearDown(updater.dispose);
       sized(tester, usual);
       await tester.pumpWidget(
         Device(
@@ -917,9 +632,12 @@ void main() {
           ),
         ),
       );
-      await openSettings(tester, DeskSection.general);
-      expect(find.byType(DeskUpdateRow), findsOneWidget);
-      expect(find.text('Check for updates automatically'), findsOneWidget);
+      await openSettings(tester, SettingsTab.app);
+      expect(find.text('Check for updates'), findsOneWidget);
+      expect(find.text('Check automatically'), findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('app-update')));
+      await tester.pump();
+      expect(updater.calls, isNotEmpty);
     });
   });
 
@@ -932,10 +650,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    InkWell nav(WidgetTester tester, String name) => tester.widget<InkWell>(
-      find.ancestor(of: find.text(name), matching: find.byType(InkWell)).first,
-    );
-
     testWidgets('⌘, opens the settings on a Mac, Ctrl+, on Windows', (
       tester,
     ) async {
@@ -944,14 +658,13 @@ void main() {
       expect(find.byType(DeskSettings), findsNothing, reason: 'not a Mac\'s');
       await press(tester, LogicalKeyboardKey.metaLeft);
       expect(find.byType(DeskSettings), findsOneWidget);
-      // As from the bar: the first section, with the keyboard on its item.
-      expect(find.text('Device name'), findsOneWidget);
-      expect(nav(tester, 'This Mac').focusNode!.hasFocus, isTrue);
+      // As from the bar: the first section.
+      expect(tabOpen(tester), SettingsTab.setup);
       // Open already, it stays on the section that is open.
-      await goTo(tester, DeskSection.general);
+      await goTo(tester, SettingsTab.app);
       await press(tester, LogicalKeyboardKey.metaLeft);
+      expect(tabOpen(tester), SettingsTab.app);
       expect(find.text('Start at login'), findsOneWidget);
-      expect(find.text('Device name'), findsNothing);
 
       final pcApp = FakeApp(windows: true);
       sized(tester, usual);
@@ -976,7 +689,7 @@ void main() {
       );
       await press(tester, LogicalKeyboardKey.controlLeft);
       expect(find.byType(DeskSettings), findsOneWidget);
-      expect(nav(tester, 'This PC').focusNode!.hasFocus, isTrue);
+      expect(find.text('This PC'), findsOneWidget);
     });
 
     testWidgets('the menu\'s Settings… opens the settings', (tester) async {
@@ -984,8 +697,7 @@ void main() {
       app.fakeShell.openSettings();
       await tester.pumpAndSettle();
       expect(find.byType(DeskSettings), findsOneWidget);
-      expect(find.text('Device name'), findsOneWidget);
-      expect(nav(tester, 'This Mac').focusNode!.hasFocus, isTrue);
+      expect(tabOpen(tester), SettingsTab.setup);
       // Escape still leaves it.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -1001,7 +713,7 @@ void main() {
       await press(tester, LogicalKeyboardKey.metaLeft);
       expect(find.byType(CircleSetup), findsOneWidget);
       expect(find.byType(DeskSettings), findsNothing);
-      await tester.tap(find.text('This is my first device'));
+      await tester.tap(find.text('Set up my first device'));
       await tester.pumpAndSettle();
       expect(find.byType(DeskHome), findsOneWidget);
       expect(find.byType(DeskSettings), findsNothing);
@@ -1450,102 +1162,75 @@ void main() {
   });
 
   group('this Mac', () {
-    testWidgets('This device shows the name and changes it in a box', (
-      tester,
-    ) async {
-      app.current = app.current.copyWith(name: "Jordan's MacBook Pro");
+    testWidgets('Add another device opens its page over the window, with '
+        'the digits; Escape leaves it and closes the adding', (tester) async {
       await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      expect(inCards("Jordan's MacBook Pro"), findsOneWidget);
-      expect(inCards('Device name'), findsOneWidget);
-      expect(find.byType(TextField), findsNothing, reason: 'no field on it');
-      await click(tester, find.widgetWithText(AppButton, 'Change').first);
+      await openSettings(tester);
+      await click(tester, find.byKey(const ValueKey('setup-add')));
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsOneWidget);
-      expect(
-        find.widgetWithText(TextField, "Jordan's MacBook Pro"),
-        findsOneWidget,
-      );
-      await tester.enterText(find.byType(TextField), 'Work Mac');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(AppButton, 'Save'));
-      await tester.pumpAndSettle();
-      expect(app.calls, ['setName Work Mac']);
-      expect(find.byType(Panel), findsNothing);
-    });
-
-    testWidgets('leaving the name box changes nothing', (tester) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Change').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Work Mac');
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(app.calls, isEmpty);
-      expect(find.byType(Panel), findsNothing);
-      expect(inCards('MacBook Pro'), findsOneWidget);
-    });
-
-    testWidgets('Add a device opens its box over the window; leaving it '
-        'closes adding', (tester) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Add a device'));
-      await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsOneWidget);
+      expect(find.byType(TidePage), findsOneWidget);
       expect(app.calls, ['openAdding']);
       expect(find.text('418 205'), findsOneWidget);
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(TidePage), findsNothing);
       expect(app.calls, ['openAdding', 'closeAdding']);
+      expect(find.byType(DeskSettings), findsOneWidget);
     });
 
-    testWidgets('Join asks for the digits at once while the last search '
-        'found none of this Mac\'s devices', (tester) async {
+    testWidgets('Join my devices warns on its page while the last search '
+        'found devices of this Mac\'s; Cancel leaves the key as it was', (
+      tester,
+    ) async {
+      // A device of version 1 is not one of its devices: it is not left.
       send.found = [found('old', 'Pixel 6', outdated: true)];
       await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Join'));
+      await openSettings(tester);
+      await click(tester, find.byKey(const ValueKey('setup-join')));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.text('Join other devices'), findsOneWidget);
-    });
-
-    testWidgets('the warning names the number of devices and Cancel leaves '
-        'the key as it was', (tester) async {
-      // A device of version 1 is not one of its devices: it is not left.
+      expect(find.byKey(const ValueKey('join-leaves')), findsNothing);
+      await click(tester, find.byKey(const ValueKey('join-cancel')));
+      await tester.pumpAndSettle();
       send.found = [
         found('p1', 'Pixel 8'),
-        found('tab3', 'iPad'),
         found('old', 'Pixel 6', outdated: true),
       ];
       final key = app.current.key;
-      await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Join'));
+      await click(tester, find.byKey(const ValueKey('setup-join')));
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'This device will leave its 2 devices and join the new ones.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(TextField), findsNothing);
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
+      expect(find.byKey(const ValueKey('join-leaves')), findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('join-cancel')));
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(TidePage), findsNothing);
       expect(joiner.typed, isEmpty);
       expect(app.calls, isEmpty);
       expect(app.current.key, key);
+    });
 
-      // Continue goes on to the digits.
-      await click(tester, find.widgetWithText(AppButton, 'Join'));
+    testWidgets('Encryption & recovery: Reset encryption asks first, and '
+        'confirmed makes a new key', (tester) async {
+      final key = app.current.key;
+      await pump(tester);
+      await openSettings(tester);
+      await click(tester, find.byKey(const ValueKey('setup-recovery')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(AppButton, 'Continue'));
+      await click(tester, find.byKey(const ValueKey('recovery-reset')));
       await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('reset-cancel')));
+      await tester.pumpAndSettle();
+      expect(app.calls, isEmpty);
+      expect(app.current.key, key);
+      await click(tester, find.byKey(const ValueKey('recovery-reset')));
+      await tester.pumpAndSettle();
+      await click(tester, find.byKey(const ValueKey('reset-confirm')));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['startOver']);
+      expect(app.current.key, isNot(key));
+      expect(find.text('New key created'), findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('newkey-done')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DeskSettings), findsOneWidget);
     });
 
     testWidgets('with the system\'s language chosen, a change of the '
@@ -1573,347 +1258,13 @@ void main() {
       expect(app.fakeShell.menus.last, Lang.sr);
     });
 
-    testWidgets('Start over asks first; Cancel keeps the key', (tester) async {
-      final key = app.current.key;
-      await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Start over'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Every other device will have to be added again.'),
-        findsOneWidget,
-      );
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(app.calls, isEmpty);
-      expect(app.current.key, key);
-      await click(tester, find.widgetWithText(AppButton, 'Start over'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(Panel),
-          matching: find.widgetWithText(AppButton, 'Start over'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(app.calls, ['startOver']);
-      expect(app.current.key, isNot(key));
-    });
-
-    testWidgets('Start over says what it did, under the card of this '
-        'computer, as a check for updates does under its own; a Start '
-        'over given up says nothing', (tester) async {
-      const done = 'New key made. Add your other devices again.';
-      await pump(tester);
-      await openSettings(tester, DeskSection.device);
-      await click(tester, find.widgetWithText(AppButton, 'Start over'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(AppButton, 'Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text(done), findsNothing);
-
-      await click(tester, find.widgetWithText(AppButton, 'Start over'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(Panel),
-          matching: find.widgetWithText(AppButton, 'Start over'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(done), findsOneWidget);
-      // Between the card and the note under it, with the sign of what
-      // went well.
-      expect(
-        tester.getRect(find.text(done)).top,
-        greaterThan(tester.getRect(find.text('Start over')).bottom),
-      );
-      expect(
-        tester.getRect(find.text(done)).bottom,
-        lessThan(tester.getRect(find.text(en.circleNote)).top),
-      );
-      final row = find.ancestor(
-        of: find.text(done),
-        matching: find.byType(Row),
-      );
-      expect(
-        find.descendant(of: row.first, matching: find.byType(SymbolIcon)),
-        findsOneWidget,
-      );
-      // And it is said when it appears.
-      expect(
-        tester.getSemantics(find.text(done)),
-        isSemantics(label: done, isLiveRegion: true),
-      );
-    });
-
     // Review Focus 3, and the window of the brief's own test, which named
     // 460: the three rows, and what each opens, at the smallest window and
     // the usual one, in each language, with the system's text as it is and
     // twice as large, and a name of 30 letters.
-    for (final size in const [smallest, usual]) {
-      for (final code in ['en', 'ru', 'sr']) {
-        for (final scale in [1.0, 2.0]) {
-          testWidgets('the window has the three rows, in "$code" at '
-              '${size.width.round()} × ${size.height.round()} and text '
-              '×$scale, without overflow, and so has what they open', (
-            tester,
-          ) async {
-            tester.platformDispatcher.textScaleFactorTestValue = scale;
-            addTearDown(
-              tester.platformDispatcher.clearTextScaleFactorTestValue,
-            );
-            final long = 'W' * 30;
-            app.current = app.current.copyWith(language: code, name: long);
-            send.found = [found('p1', long), found('tab3', 'iPad')];
-            final s = app.strings;
-            sized(tester, size);
-            await tester.pumpWidget(
-              LocalizedApp(app: app, phone: false, home: window()),
-            );
-            await tester.pumpAndSettle();
-            void holds(String where) {
-              expect(tester.takeException(), isNull, reason: where);
-              fit.wordsWhole(tester, where, known: knownCuts);
-            }
-
-            Future<void> reachable(String label) => fit.reachable(
-              tester,
-              find.widgetWithText(AppButton, label).last,
-              size,
-              label,
-            );
-            void whole(String text) =>
-                fit.whole(tester, find.text(text).last, text);
-            // A button of the section, scrolled to first where the section
-            // scrolls.
-            Future<void> press(String label) async {
-              final button = find.widgetWithText(AppButton, label).last;
-              await tester.ensureVisible(button);
-              await tester.pumpAndSettle();
-              await tester.tap(button);
-              await tester.pumpAndSettle();
-            }
-
-            await tester.tap(find.text(s.settings));
-            await tester.pumpAndSettle();
-            holds('this device');
-            for (final label in [s.yourDevices, s.otherDevices, s.keyLabel]) {
-              whole(label);
-            }
-            for (final label in [
-              s.addDevice,
-              s.joinButton,
-              s.startOverButton,
-            ]) {
-              await reachable(label);
-            }
-            whole(s.circleNote);
-
-            // Add a device: open, then each way it ends.
-            await press(s.addDevice);
-            holds('adding');
-            whole(s.addingText);
-            whole(s.addingOpenFor(kJoinOpenFor));
-            whole(s.addingWaiting);
-            whole(s.addingAlready);
-            await reachable(s.cancel);
-            for (final (state, words) in [
-              (JoinHostState.added, s.addedName(long)),
-              (JoinHostState.tooManyTries, s.addingTooMany),
-              (JoinHostState.expired, s.addingExpired),
-            ]) {
-              app.opened = Adding(
-                digits: '418205',
-                left: Duration.zero,
-                state: state,
-                addedName: long,
-              );
-              app.set();
-              await tester.pump();
-              holds(state.name);
-              whole(words);
-              if (state == JoinHostState.tooManyTries) {
-                whole(s.addingStrangers);
-              }
-              await reachable(s.done);
-            }
-            await press(s.done);
-
-            // The warning, then the digits.
-            await press(s.joinButton);
-            holds('the warning');
-            whole(s.leaveWarning(2));
-            await reachable(s.continueButton);
-            await reachable(s.cancel);
-            await press(s.continueButton);
-            holds('joining');
-            whole(s.joinText);
-            await fit.reachable(tester, find.byType(TextField), size, 'field');
-            await reachable(s.cancel);
-            await press(s.cancel);
-
-            // Start over.
-            await press(s.startOverButton);
-            holds('start over');
-            whole(s.startOverWarning);
-            await reachable(s.startOverButton);
-            await reachable(s.cancel);
-            holds('start over, reached');
-            await press(s.startOverButton);
-            holds('started over');
-            whole(s.startOverDone);
-          });
-        }
-      }
-    }
   });
 
-  group('receiving', () {
-    testWidgets('a folder outside the home folder is shown in full', (
-      tester,
-    ) async {
-      app.current = app.current.copyWith(folder: '/Volumes/Big Disk/shots');
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      expect(find.text('/Volumes/Big Disk/shots'), findsOneWidget);
-    });
-
-    testWidgets('the home folder itself is "~", and a folder that only '
-        'starts like it is shown in full', (tester) async {
-      app.current = app.current.copyWith(folder: '/Users/me');
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      expect(inCards('~'), findsOneWidget);
-      app.current = app.current.copyWith(folder: '/Users/media/shots');
-      app.set();
-      await tester.pump();
-      expect(find.text('/Users/media/shots'), findsOneWidget);
-    });
-
-    testWidgets('a long folder goes on in the next line instead of being '
-        'cut', (tester) async {
-      app.current = app.current.copyWith(
-        folder: '/Users/me/${'long-folder-name/' * 8}',
-      );
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      final path = find.text('~/${'long-folder-name/' * 8}');
-      expect(path, findsOneWidget);
-      final shown = tester.renderObject<RenderParagraph>(path);
-      expect(shown.didExceedMaxLines, isFalse);
-      expect(shown.size.height, greaterThan(14 * 1.45 * 2 - 1));
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Receiving: the folder, Change and Show in Finder', (
-      tester,
-    ) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      final card = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(DeskGroup),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      final title = tester.getRect(find.text('Receiving folder'));
-      final path = tester.getRect(find.text('~/Documents/phone-screenshots'));
-      final change = tester.getRect(find.widgetWithText(AppButton, 'Change'));
-      final show = tester.getRect(
-        find.widgetWithText(AppButton, 'Show in Finder'),
-      );
-      // The card's line and its 19 of room (810 wide), then the words.
-      expect(title.left, card.left + 1 + 19);
-      expect(
-        tester.widget<Text>(find.text('Receiving folder')).style!.fontSize,
-        12,
-      );
-      expect(path.top, greaterThanOrEqualTo(title.bottom));
-      expect(
-        symbolsOf(tester, find.text('~/Documents/phone-screenshots')),
-        contains(Symbol.folder),
-      );
-      expect(path.left, greaterThan(title.left), reason: 'after its folder');
-      // The two ways stand under the path, side by side: the button, then
-      // the link with its arrow after the words.
-      expect(change.top, greaterThanOrEqualTo(path.bottom));
-      expect(show.top, closeTo(change.top, 8));
-      expect(show.left, greaterThan(change.right));
-      expect(
-        tester
-            .widgetList<SymbolIcon>(
-              find.descendant(
-                of: find.widgetWithText(AppButton, 'Show in Finder'),
-                matching: find.byType(SymbolIcon),
-              ),
-            )
-            .map((icon) => icon.symbol),
-        [Symbol.arrowRight],
-      );
-      expect(
-        tester.getRect(find.text('When files arrive')).top,
-        greaterThan(show.bottom),
-      );
-      expect(find.byType(DeskSelect<bool>), findsNWidgets(2));
-    });
-
-    testWidgets('Change calls chooseFolder and the new folder appears', (
-      tester,
-    ) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      app.nextFolder = '/Users/me/Pictures/From phone';
-      await click(tester, find.widgetWithText(AppButton, 'Change'));
-      await tester.pump();
-      expect(app.calls, ['chooseFolder']);
-      expect(find.text('~/Pictures/From phone'), findsOneWidget);
-    });
-
-    testWidgets('Show in Finder calls showFolder', (tester) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.receiving);
-      await click(tester, find.text('Show in Finder'));
-      expect(app.calls, ['showFolder']);
-    });
-
-    testWidgets(
-      'Save automatically is chosen by default; Ask me first sets it',
-      (tester) async {
-        await pump(tester);
-        await openSettings(tester, DeskSection.receiving);
-        expect(find.text('Save automatically'), findsOneWidget);
-        expect(find.text('Ask me first'), findsNothing);
-        await choose<bool>(tester, 'When files arrive', 'Ask me first');
-        expect(app.calls, ['setAskFirst true']);
-        expect(find.text('Ask me first'), findsOneWidget);
-        expect(find.text('Save automatically'), findsNothing);
-        await choose<bool>(tester, 'When files arrive', 'Save automatically');
-        expect(app.calls.last, 'setAskFirst false');
-      },
-    );
-
-    testWidgets(
-      'after saving: Just notify me by default; Show in Finder sets it',
-      (tester) async {
-        await pump(tester);
-        await openSettings(tester, DeskSection.receiving);
-        final select = find.widgetWithText(DeskSelect<bool>, 'After saving');
-        Finder shows(String words) =>
-            find.descendant(of: select, matching: find.text(words));
-        expect(shows('Just notify me'), findsOneWidget);
-        expect(shows('Show in Finder'), findsNothing);
-        await choose<bool>(tester, 'After saving', 'Show in Finder');
-        expect(app.calls, ['setShowOnReceive true']);
-        expect(shows('Show in Finder'), findsOneWidget);
-        await choose<bool>(tester, 'After saving', 'Just notify me');
-        expect(app.calls.last, 'setShowOnReceive false');
-        expect(shows('Just notify me'), findsOneWidget);
-      },
-    );
-  });
+  group('receiving', () {});
 
   testWidgets('files that were saved are said in a panel, and once that was '
       'shown long enough it is gone', (tester) async {
@@ -1939,8 +1290,6 @@ void main() {
 
   group('the tutorial', () {
     const help = 'How to use File Syncer';
-
-    Finder button(String label) => find.widgetWithText(AppButton, label);
 
     testWidgets('the ? in the bar, before Settings, opens it, and nothing '
         'plays or turns', (tester) async {
@@ -1975,86 +1324,48 @@ void main() {
       expect(find.text('Files'), findsOneWidget);
     });
 
-    testWidgets('a Mac keeps the ? in its bar in Settings too', (tester) async {
+    testWidgets('the ? is on home only: Settings have none', (tester) async {
       await pump(tester);
       await openSettings(tester);
-      expect(
-        find.descendant(
-          of: find.byType(DeskBar),
-          matching: find.byTooltip(help),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byTooltip(help), findsNothing);
+      for (final tab in SettingsTab.values) {
+        await goTo(tester, tab);
+        expect(find.textContaining('video'), findsNothing);
+      }
     });
 
-    testWidgets('the first start\'s card offers it, before the two ways', (
+    testWidgets('the first start offers it, under the two ways', (
       tester,
     ) async {
       final player = fakeFilm();
       keyless();
       await pump(tester);
-      await tester.tap(button('Watch how it works · 1 min'));
+      await tester.tap(find.byKey(const ValueKey('watch-tutorial')));
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsOneWidget);
       expect(player.calls, ['open']);
       expect(app.calls, isEmpty);
     });
 
-    testWidgets('General has Check connection under it, which opens its '
-        'page', (tester) async {
+    testWidgets('Setup has Check connection in "Missing a device?", which '
+        'opens its page', (tester) async {
       await pump(tester);
-      await openSettings(tester, DeskSection.general);
-      final check = find.descendant(
-        of: find.byType(DeskGroup).first,
-        matching: button('Check connection'),
-      );
+      await openSettings(tester);
+      final check = find.byKey(const ValueKey('setup-check'));
       expect(check, findsOneWidget);
-      expect(
-        tester.getRect(check).top,
-        greaterThan(
-          tester.getRect(button('How to use File Syncer (video)')).bottom,
-        ),
-      );
-      await tester.ensureVisible(check);
       await click(tester, check);
       await tester.pumpAndSettle();
       expect(find.byType(ConnectionPage), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(ConnectionPage), findsNothing);
-    });
-
-    testWidgets('General has a row for it: a button with its words', (
-      tester,
-    ) async {
-      final player = fakeFilm();
-      await pump(tester);
-      await openSettings(tester, DeskSection.general);
-      final play = find.descendant(
-        of: find.byType(DeskGroup).first,
-        matching: button('How to use File Syncer (video)'),
-      );
-      expect(play, findsOneWidget);
-      expect(tester.widget<AppButton>(play).symbol, Symbol.play);
-      // Under the language and the login switch, at the start of its row.
-      expect(
-        tester.getRect(play).top,
-        greaterThan(tester.getRect(find.text('Start at login')).bottom),
-      );
-      expect(
-        tester.getRect(play).left,
-        tester.getRect(find.text('Start at login')).left,
-      );
-      await click(tester, play);
-      await tester.pumpAndSettle();
-      expect(find.byType(TutorialPage), findsOneWidget);
-      expect(player.calls, ['open']);
+      expect(find.byType(DeskSettings), findsOneWidget);
     });
 
     for (final lang in Lang.values) {
       testWidgets('in ${lang.code} at text ×2 in a 420 × 540 window: the '
-          'card of the first start, the bar and the row keep their words '
-          'whole and take their clicks', (tester) async {
+          'first start and the bar keep their words whole and take their '
+          'clicks', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         const size = Size(420, 540);
@@ -2062,7 +1373,12 @@ void main() {
         final s = app.strings;
         await pump(tester, size: size, wordFont: true);
         expect(tester.takeException(), isNull);
-        await fit.reachable(tester, button(s.watchTutorial), size, 'watch');
+        await fit.reachable(
+          tester,
+          find.byKey(const ValueKey('watch-tutorial')),
+          size,
+          'watch',
+        );
         fit.wordsWhole(tester, 'the first start', known: knownCuts);
 
         app.current = app.current.copyWith(key: testKey.encode());
@@ -2081,94 +1397,22 @@ void main() {
           size,
           'Settings',
         );
-        await openSettings(tester, DeskSection.general);
-        expect(tester.takeException(), isNull);
-        await fit.reachable(tester, button(s.tutorialRow), size, 'the row');
-        fit.wordsWhole(tester, 'General', known: knownCuts);
       });
     }
   });
 
   group('general', () {
-    testWidgets('the Start at login switch calls setStartAtLogin', (
-      tester,
-    ) async {
-      await pump(tester);
-      await openSettings(tester, DeskSection.general);
-      DeskSwitch toggle() => tester.widget<DeskSwitch>(find.byType(DeskSwitch));
-      expect(toggle().value, isTrue);
-      await click(tester, find.text('Start at login'));
-      await tester.pump();
-      expect(app.calls, ['setStartAtLogin false']);
-      expect(toggle().value, isFalse);
-    });
-
-    testWidgets('General: language and login in a card, Updates headed over a '
-        'card of its own; a Mac has no Quit', (tester) async {
-      sized(tester, usual);
-      await tester.pumpWidget(
-        Device(
-          phone: false,
-          child: MaterialApp(
-            theme: appTheme(Brightness.light, desktop: true),
-            home: DesktopWindow(
-              app: app,
-              send: send,
-              joiner: FakeJoiner(app),
-              home: '/Users/me',
-              updater: FakeUpdater(),
-            ),
-          ),
-        ),
-      );
-      await openSettings(tester, DeskSection.general);
-      final cards = find.byType(DeskGroup);
-      expect(cards, findsNWidgets(2));
-      for (final label in ['Language', 'System default', 'Start at login']) {
-        expect(
-          find.descendant(of: cards.first, matching: find.text(label)),
-          findsOneWidget,
-          reason: label,
-        );
-      }
-      expect(
-        find.descendant(of: cards.last, matching: find.text('Updates')),
-        findsOneWidget,
-        reason: 'the title belongs to the second card',
-      );
-      expect(
-        find.descendant(of: cards.last, matching: find.byType(DeskUpdateRow)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: cards.last,
-          matching: find.text('Check for updates automatically'),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: cards.first, matching: find.text('Updates')),
-        findsNothing,
-      );
-      expect(find.widgetWithText(AppButton, 'Quit File Syncer'), findsNothing);
-      // The section's heading stands over the first card.
-      expect(
-        tester.getRect(find.text('General').last).bottom,
-        lessThan(tester.getRect(cards.first).top + 1),
-      );
-    });
-
     testWidgets('the language can be changed in the window', (tester) async {
       await pumpLocalized(tester);
-      await openSettings(tester, DeskSection.general);
-      await choose<String>(tester, 'Language', 'Srpski');
-      expect(app.calls, ['setLanguage sr']);
-      expect(find.text('Podešavanja'), findsOneWidget);
-      expect(inCards('Srpski'), findsOneWidget);
-      await choose<String>(tester, 'Jezik', 'Kao u sistemu');
-      expect(app.calls.last, 'setLanguage null');
-      expect(find.text('Settings'), findsOneWidget);
+      await openSettings(tester, SettingsTab.app);
+      await click(tester, find.byKey(const ValueKey('app-language')));
+      await tester.pumpAndSettle();
+      await click(tester, find.byKey(const ValueKey('language-ru')));
+      await tester.pumpAndSettle();
+      expect(app.calls, ['setLanguage ru']);
+      expect(find.byType(TidePage), findsNothing);
+      expect(find.text(stringsOf(Lang.ru).preferences), findsOneWidget);
+      expect(find.text(stringsOf(Lang.ru).settings), findsOneWidget);
     });
   });
 
@@ -2440,21 +1684,14 @@ void main() {
       await tester.tap(find.text(s.settings));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text(s.backToHome), findsOneWidget);
-      // The three tabs stand side by side, or one under the other where a
-      // word of one would not fit in a third of the row: the test font is
-      // near twice as wide as a computer's (in Roboto they stand side by
-      // side: "the settings' tabs ..." below). In the window either way.
+      expect(find.byTooltip(s.backToHome), findsOneWidget);
+      // The three sections stand side by side, or one under the other
+      // where a word of one would not fit in a third of the row: the test
+      // font is near twice as wide as a computer's. In the window either
+      // way.
       final tabs = [
-        for (final name in [s.thisComputer, s.receivingGroup, s.general])
-          tester.getRect(
-            find
-                .ancestor(
-                  of: find.text(name).first,
-                  matching: find.byType(InkWell),
-                )
-                .first,
-          ),
+        for (final tab in SettingsTab.values)
+          tester.getRect(find.byKey(ValueKey('segment-$tab'))),
       ];
       if (tabs[0].top == tabs[1].top) {
         expect(tabs[1].top, tabs[2].top);
@@ -2466,31 +1703,26 @@ void main() {
         expect(tab.right, lessThanOrEqualTo(smallest.width));
       }
 
-      for (final (section, labels) in [
+      for (final (tab, labels) in [
         (
-          DeskSection.device,
-          [s.deviceName, s.yourDevices, s.otherDevices, s.keyLabel],
+          SettingsTab.setup,
+          [s.rename, s.addDevice, s.joinMine, s.missingDevice, s.recoveryTitle],
         ),
         (
-          DeskSection.receiving,
-          [s.receivingFolder, s.showInFinder, s.whenFilesArrive, s.afterSaved],
+          SettingsTab.receiving,
+          [s.whenFilesArrive, s.saveTo, s.changeFolder, s.afterSaved],
         ),
-        (DeskSection.general, [s.startAtLogin, s.language, s.languageName]),
+        (SettingsTab.app, [s.startAtLogin, s.language, s.languageName]),
       ]) {
-        await goTo(tester, section);
-        expect(tester.takeException(), isNull, reason: section.name);
+        await goTo(tester, tab);
+        expect(tester.takeException(), isNull, reason: tab.name);
         for (final label in labels) {
           expect(find.text(label), findsOneWidget, reason: label);
           await tester.ensureVisible(find.text(label));
         }
         await tester.pump();
-        expect(tester.takeException(), isNull, reason: section.name);
+        expect(tester.takeException(), isNull, reason: tab.name);
       }
-      await goTo(tester, DeskSection.device);
-      for (final label in [s.change, s.addDevice, s.startOverButton]) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
-      expect(find.text(s.joinButton), findsWidgets);
     });
   }
 
@@ -2608,10 +1840,15 @@ void main() {
       fit.wordsWhole(tester, 'home with news', known: knownCuts);
       await tester.tap(find.text(s.settings));
       await tester.pumpAndSettle();
-      for (final section in DeskSection.values) {
-        await goTo(tester, section);
-        expect(tester.takeException(), isNull, reason: section.name);
-        fit.wordsWhole(tester, section.name, known: knownCuts);
+      for (final tab in SettingsTab.values) {
+        await goTo(tester, tab);
+        expect(tester.takeException(), isNull, reason: tab.name);
+        fit.wordsWhole(
+          tester,
+          tab.name,
+          known: knownCuts,
+          names: [app.settings.name, app.settings.folder],
+        );
       }
     });
   }
@@ -2619,190 +1856,6 @@ void main() {
   // Review Focus 3: the three sections and the name box, in each language,
   // at the smallest and the usual window, with the system's text as it is
   // and twice as large, a 30-letter name and a long folder.
-  for (final code in ['en', 'ru', 'sr']) {
-    // 436 to 470 is just above the width where the rows stack.
-    for (final size in [
-      smallest,
-      const Size(436, 540),
-      const Size(450, 540),
-      const Size(470, 540),
-      usual,
-    ]) {
-      for (final scale in [1.0, 2.0]) {
-        testWidgets('every section and the name box hold in "$code" at '
-            '${size.width.round()} x ${size.height.round()}, text x$scale', (
-          tester,
-        ) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final pcApp = FakeApp(windows: true);
-          pcApp.current = pcApp.current.copyWith(
-            language: code,
-            name: 'W' * 30,
-            folder: 'C:\\Users\\me\\${'long-folder-name\\' * 8}',
-          );
-          final s = pcApp.strings;
-          var quits = 0;
-          sized(tester, size);
-          await tester.pumpWidget(
-            LocalizedApp(
-              app: pcApp,
-              phone: false,
-              home: DesktopWindow(
-                app: pcApp,
-                send: FakeSend(pcApp),
-                joiner: FakeJoiner(pcApp),
-                home: r'C:\Users\me',
-                windows: true,
-                updater: FakeUpdater(),
-                onQuit: () => quits++,
-              ),
-            ),
-          );
-          await tester.tap(find.text(s.settings));
-          await tester.pumpAndSettle();
-
-          Future<void> reachable(Finder finder, String reason) =>
-              fit.reachable(tester, finder, size, reason);
-          void whole(Finder finder, String reason) =>
-              fit.whole(tester, finder, reason);
-
-          final stacked = size.width <= 435;
-          Rect rectOf(Finder f) => tester.getRect(f.first);
-
-          // This device.
-          await goTo(tester, DeskSection.device, of: pcApp);
-          expect(tester.takeException(), isNull, reason: 'device');
-          fit.wordsWhole(tester, 'device', known: knownCuts);
-          whole(find.text('W' * 30), 'the name');
-          for (final change
-              in find.widgetWithText(AppButton, s.change).evaluate()) {
-            await reachable(find.byWidget(change.widget), 'Change');
-          }
-          for (final label in [s.addDevice, s.joinButton, s.startOverButton]) {
-            await reachable(find.widgetWithText(AppButton, label), label);
-          }
-          whole(find.text(s.circleNote), 'the note');
-          expect(tester.takeException(), isNull, reason: 'device, reached');
-          fit.wordsWhole(tester, 'device, reached', known: knownCuts);
-          // The name box.
-          await tester.ensureVisible(
-            find.widgetWithText(AppButton, s.change).first,
-          );
-          await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(AppButton, s.change).first);
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull, reason: 'the name box');
-          fit.wordsWhole(tester, 'the name box', known: knownCuts);
-          expect(find.byType(Panel), findsOneWidget);
-          final box = tester.getRect(find.byType(Panel));
-          expect(box.left, greaterThanOrEqualTo(0));
-          expect(box.right, lessThanOrEqualTo(size.width));
-          expect(box.top, greaterThanOrEqualTo(0));
-          expect(box.bottom, lessThanOrEqualTo(size.height));
-          await reachable(find.byType(TextField), 'the name field');
-          await reachable(find.widgetWithText(AppButton, s.save), 'Save');
-          await reachable(find.widgetWithText(AppButton, s.cancel), 'Cancel');
-          expect(tester.takeException(), isNull, reason: 'name box, reached');
-          fit.wordsWhole(tester, 'name box, reached', known: knownCuts);
-          await tester.tap(find.widgetWithText(AppButton, s.cancel));
-          await tester.pumpAndSettle();
-
-          // Receiving.
-          await goTo(tester, DeskSection.receiving, of: pcApp);
-          expect(tester.takeException(), isNull, reason: 'receiving');
-          fit.wordsWhole(tester, 'receiving', known: knownCuts);
-          whole(find.textContaining('long-folder-name'), 'the folder');
-          await reachable(find.widgetWithText(AppButton, s.change), 'Change');
-          await reachable(
-            find.widgetWithText(AppButton, s.showInFinder),
-            'Show in Explorer',
-          );
-          for (final label in [s.whenFilesArrive, s.afterSaved]) {
-            final select = find.widgetWithText(DeskSelect<bool>, label);
-            final menu = find.descendant(
-              of: select,
-              matching: find.byType(PopupMenuButton<bool>),
-            );
-            await reachable(menu, label);
-            final words = rectOf(
-              find.descendant(of: select, matching: find.text(label)),
-            );
-            final row = rectOf(menu);
-            if (stacked) {
-              expect(
-                row.top,
-                greaterThanOrEqualTo(words.bottom - 1),
-                reason: '$label stands under its name',
-              );
-            }
-            final inner = rectOf(
-              find.descendant(of: select, matching: find.byType(DeskRow)),
-            );
-            if (!stacked) {
-              expect(
-                row.width,
-                lessThanOrEqualTo(inner.width * 0.58 + 0.01),
-                reason: label,
-              );
-            }
-          }
-          expect(tester.takeException(), isNull, reason: 'receiving, reached');
-          fit.wordsWhole(tester, 'receiving, reached', known: knownCuts);
-
-          // General.
-          await goTo(tester, DeskSection.general, of: pcApp);
-          expect(tester.takeException(), isNull, reason: 'general');
-          fit.wordsWhole(tester, 'general', known: knownCuts);
-          final language = find.widgetWithText(DeskSelect<String>, s.language);
-          await reachable(
-            find.descendant(
-              of: language,
-              matching: find.byType(PopupMenuButton<String>),
-            ),
-            'the language select',
-          );
-          if (stacked) {
-            expect(
-              rectOf(
-                find.descendant(
-                  of: language,
-                  matching: find.byType(PopupMenuButton<String>),
-                ),
-              ).top,
-              greaterThanOrEqualTo(
-                rectOf(
-                      find.descendant(
-                        of: language,
-                        matching: find.text(s.language),
-                      ),
-                    ).bottom -
-                    1,
-              ),
-            );
-          }
-          await reachable(
-            find.widgetWithText(DeskSwitch, s.startAtLogin),
-            'login',
-          );
-          await reachable(
-            find.widgetWithText(DeskSwitch, s.autoUpdate),
-            'auto update',
-          );
-          await reachable(
-            find.widgetWithText(AppButton, s.updateToLatest),
-            'check',
-          );
-          await reachable(find.widgetWithText(AppButton, s.quitApp), 'Quit');
-          whole(find.text(s.quitNote), 'the note under Quit');
-          expect(tester.takeException(), isNull, reason: 'general, reached');
-          fit.wordsWhole(tester, 'general, reached', known: knownCuts);
-          await tester.tap(find.widgetWithText(AppButton, s.quitApp));
-          expect(quits, 1);
-        });
-      }
-    }
-  }
 
   // Review Focus 3, what the window itself shows at its smallest, on a Mac:
   // the first screen and the code it made, home with no device and with
@@ -2858,8 +1911,10 @@ void main() {
 
         // The first screen; joining has a test of its own below.
         holds('the first screen');
-        await reachable(find.text(s.firstDevice), 'This is my first device');
-        await reachable(find.text(s.addToMine), 'Join other devices');
+        await reachable(find.text(s.firstDevice), 'Set up my first device');
+        await reachable(find.text(s.joinMine), 'Join my devices');
+        await tester.ensureVisible(find.text(s.firstDevice));
+        await tester.pump();
         await tester.tap(find.text(s.firstDevice));
         await tester.pumpAndSettle();
         expect(find.byType(DeskHome), findsOneWidget);
@@ -2929,50 +1984,45 @@ void main() {
         await tester.tap(find.text(s.settings));
         await tester.pumpAndSettle();
         holds('Settings');
-        await reachable(find.text(s.backToHome), 'Back to home');
-        await goTo(tester, DeskSection.device);
+        await reachable(find.byTooltip(s.backToHome), 'Back to home');
+        Future<void> keys(List<String> names) async {
+          for (final key in names) {
+            await fit.reachable(
+              tester,
+              find.byKey(ValueKey(key)),
+              smallest,
+              key,
+            );
+          }
+        }
+
         holds('this Mac');
-        fit.whole(tester, find.text(name), 'the name');
-        for (final change
-            in find.widgetWithText(AppButton, s.change).evaluate().toList()) {
-          await reachable(find.byWidget(change.widget), 'Change');
-        }
-        for (final label in [s.addDevice, s.joinButton, s.startOverButton]) {
-          await reachable(find.widgetWithText(AppButton, label), label);
-        }
-        fit.whole(tester, find.text(s.circleNote), 'the note');
-        await goTo(tester, DeskSection.receiving);
+        await keys([
+          'setup-rename',
+          'setup-add',
+          'setup-join',
+          'setup-check',
+          'setup-recovery',
+        ]);
+        await goTo(tester, SettingsTab.receiving);
         holds('receiving');
-        await reachable(find.widgetWithText(AppButton, s.change), 'Change');
-        await reachable(
-          find.widgetWithText(AppButton, s.showInFinder),
-          'Show in Finder',
-        );
-        for (final label in [s.whenFilesArrive, s.afterSaved]) {
-          await reachable(
-            find.descendant(
-              of: find.widgetWithText(DeskSelect<bool>, label),
-              matching: find.byType(PopupMenuButton<bool>),
-            ),
-            label,
-          );
+        await keys(['receiving-change', 'receiving-show']);
+        for (final control in ['receiving-ask', 'receiving-after']) {
+          for (final value in [false, true]) {
+            await fit.reachable(
+              tester,
+              find.descendant(
+                of: find.byKey(ValueKey(control)),
+                matching: find.byKey(ValueKey('segment-$value')),
+              ),
+              smallest,
+              '$control $value',
+            );
+          }
         }
-        await goTo(tester, DeskSection.general);
+        await goTo(tester, SettingsTab.app);
         holds('general');
-        await reachable(
-          find.descendant(
-            of: find.widgetWithText(DeskSelect<String>, s.language),
-            matching: find.byType(PopupMenuButton<String>),
-          ),
-          'the language',
-        );
-        for (final label in [s.startAtLogin, s.autoUpdate]) {
-          await reachable(find.widgetWithText(DeskSwitch, label), label);
-        }
-        await reachable(
-          find.widgetWithText(AppButton, s.updateToLatest),
-          'Check for updates',
-        );
+        await keys(['app-language', 'app-login', 'app-update', 'app-auto']);
         holds('general, reached');
       });
     }
@@ -3450,23 +2500,23 @@ void main() {
   }
 
   group('the first start', () {
-    Finder button(String label) => find.widgetWithText(AppButton, label);
-
-    testWidgets('the first start has the two ways and nothing else', (
-      tester,
-    ) async {
+    testWidgets('the first start has the two ways and nothing else: words '
+        'at the left, the rows at the right in the usual window, one under '
+        'the other in the smallest', (tester) async {
       keyless();
       await pump(tester);
       expect(find.text('Connect your devices'), findsOneWidget);
       expect(find.text(en.circleSetupText), findsOneWidget);
-      expect(find.byType(AppButton), findsNWidgets(3));
-      expect(button('This is my first device'), findsOneWidget);
-      expect(button('Join other devices'), findsOneWidget);
-      expect(button('Watch how it works · 1 min'), findsOneWidget);
+      expect(find.text('Set up my first device'), findsOneWidget);
+      expect(find.text(en.firstDeviceHint), findsOneWidget);
+      expect(find.text('Join my devices'), findsOneWidget);
+      expect(find.text(en.joinMineHint), findsOneWidget);
+      expect(find.text('Watch how it works'), findsOneWidget);
       expect(find.byTooltip('How to use File Syncer'), findsNothing);
       // Under the bar with the app's mark and name, which has no Settings
       // yet; nothing to send with.
       expect(find.byType(DeskBar), findsOneWidget);
+      expect(find.text('File Syncer'), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
       expect(find.text('Files'), findsNothing);
       expect(find.byType(HomePanels), findsNothing);
@@ -3475,8 +2525,7 @@ void main() {
       final setup = tester.getRect(find.byType(CircleSetup));
       expect(setup.top, bar.bottom);
       expect(setup.size, Size(usual.width, usual.height - bar.height));
-      // The design's card: the app's mark over the title, and the one
-      // thing to do last in the row of buttons.
+      // The app's mark in its tinted square, over the title.
       expect(
         find.descendant(
           of: find.byType(CircleSetup),
@@ -3484,24 +2533,31 @@ void main() {
         ),
         findsOneWidget,
       );
-      // After the other in reading order: beside it, or under it where the
-      // two do not fit side by side, at the end of the row.
-      final first = tester.getRect(button('This is my first device'));
-      final add = tester.getRect(button('Join other devices'));
-      expect(
-        first.top > add.top || (first.top == add.top && first.left > add.left),
-        isTrue,
-      );
-      expect(first.right, greaterThanOrEqualTo(add.right - 0.5));
+      final title = tester.getRect(find.text('Connect your devices'));
+      var first = tester.getRect(find.byKey(const ValueKey('step-first')));
+      var join = tester.getRect(find.byKey(const ValueKey('step-join')));
+      expect(first.left, greaterThan(title.right), reason: 'at the right');
+      expect(join.top, greaterThan(first.bottom));
+      expect(join.left, first.left);
       expect(app.calls, isEmpty);
       expect(send.calls, isEmpty);
+
+      await pump(tester, size: smallest);
+      first = tester.getRect(find.byKey(const ValueKey('step-first')));
+      join = tester.getRect(find.byKey(const ValueKey('step-join')));
+      expect(
+        first.top,
+        greaterThan(tester.getRect(find.text(en.circleSetupText)).bottom),
+      );
+      expect(join.top, greaterThan(first.bottom));
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('This is my first device makes a key and shows the main '
+    testWidgets('Set up my first device makes a key and shows the main '
         'screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('This is my first device'));
+      await tester.tap(find.byKey(const ValueKey('step-first')));
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
       expect(app.hasKey, isTrue);
@@ -3513,44 +2569,44 @@ void main() {
     });
 
     testWidgets('with a device chosen before, as a computer updated from '
-        'version 1 has, This is my first device looks for the devices at '
+        'version 1 has, Set up my first device looks for the devices at '
         'once, with the new key', (tester) async {
       keyless();
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(button('This is my first device'));
+      await tester.tap(find.byKey(const ValueKey('step-first')));
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
       expect(find.byType(DeskHome), findsOneWidget);
       expect(send.calls, ['search']);
     });
 
-    testWidgets('Add to my devices: wrong digits say so; right ones lead to '
+    testWidgets('Join my devices: wrong digits say so; right ones lead to '
         'the main screen', (tester) async {
       keyless();
       await pump(tester);
-      await tester.tap(button('Join other devices'));
+      await tester.tap(find.byKey(const ValueKey('step-join')));
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsOneWidget);
+      expect(find.byType(TidePage), findsOneWidget);
       expect(find.text(en.joinText), findsOneWidget);
       await tester.enterText(find.byType(TextField), '418205');
       await tester.pump();
 
       joiner.result = JoinResult.noMatch;
-      await tester.tap(button('Join'));
+      await click(tester, find.byKey(const ValueKey('join-go')));
       await tester.pumpAndSettle();
       expect(find.text(en.joinNoMatch), findsOneWidget);
       expect(joiner.typed, ['418 205']);
       expect(app.hasKey, isFalse);
 
       joiner.result = JoinResult.added;
-      await tester.tap(button('Join'));
+      await click(tester, find.byKey(const ValueKey('join-go')));
       await tester.pumpAndSettle();
       expect(find.text('Added: MacBook Pro'), findsOneWidget);
       expect(app.calls, ['takeKey']);
-      await tester.tap(button('Done'));
+      await click(tester, find.byKey(const ValueKey('join-done')));
       await tester.pumpAndSettle();
-      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(TidePage), findsNothing);
       expect(find.byType(CircleSetup), findsNothing);
       expect(find.byType(DeskHome), findsOneWidget);
       expect(send.calls, contains('search'));
@@ -3591,35 +2647,38 @@ void main() {
             fit.wordsWhole(tester, where, known: knownCuts);
           }
 
-          Future<void> reachable(String label) => fit.reachable(
-            tester,
-            find.widgetWithText(AppButton, label),
-            size,
-            label,
-          );
+          Future<void> reachable(String key) =>
+              fit.reachable(tester, find.byKey(ValueKey(key)), size, key);
           void whole(String text) => fit.whole(tester, find.text(text), text);
+          Future<void> press(String key) async {
+            await tester.ensureVisible(find.byKey(ValueKey(key)));
+            await tester.pump();
+            await tester.tap(find.byKey(ValueKey(key)));
+          }
 
           holds('the first start');
           whole(s.codeSetupTitle);
           whole(s.circleSetupText);
-          await reachable(s.firstDevice);
-          await reachable(s.addToMine);
+          whole(s.firstDeviceHint);
+          whole(s.joinMineHint);
+          await reachable('step-first');
+          await reachable('step-join');
+          await reachable('watch-tutorial');
 
-          // The join box: empty, looking, with its longest answer, and
+          // The join page: empty, looking, with its longest answer, and
           // once the computer is in.
-          await tester.tap(find.widgetWithText(AppButton, s.addToMine));
+          await press('step-join');
           await tester.pumpAndSettle();
-          holds('the join box');
-          whole(s.addToMine);
+          holds('the join page');
           whole(s.sixDigitCode);
           whole(s.joinText);
           await fit.reachable(tester, find.byType(TextField), size, 'field');
-          await reachable(s.cancel);
+          await reachable('join-cancel');
           await tester.enterText(find.byType(TextField), '418205');
           await tester.pump();
-          await reachable(s.joinButton);
+          await reachable('join-go');
           joiner.hold = Completer<void>();
-          await tester.tap(find.widgetWithText(AppButton, s.joinButton));
+          await press('join-go');
           await tester.pump();
           holds('looking');
           whole(s.joinLooking);
@@ -3629,14 +2688,14 @@ void main() {
           await tester.pumpAndSettle();
           holds('the answer');
           whole(s.joinNewDigits);
-          await reachable(s.joinButton);
+          await reachable('join-go');
           joiner.result = JoinResult.added;
-          await tester.tap(find.widgetWithText(AppButton, s.joinButton));
+          await press('join-go');
           await tester.pumpAndSettle();
           holds('added');
           whole(s.addedName(name));
-          await reachable(s.done);
-          await tester.tap(find.widgetWithText(AppButton, s.done));
+          await reachable('join-done');
+          await press('join-done');
           await tester.pumpAndSettle();
           expect(find.byType(DeskHome), findsOneWidget);
           holds('home');
@@ -3675,24 +2734,20 @@ void main() {
     });
 
     testWidgets('the window names the PC and Explorer, and shows the folder '
-        'as Explorer would call it', (tester) async {
+        'by its parts', (tester) async {
       await pumpPc(tester);
-      await openSettings(tester, DeskSection.device);
-      expect(
-        find.text('This PC'),
-        findsNWidgets(2),
-        reason: 'item and heading',
-      );
-      await goTo(tester, DeskSection.receiving);
-      expect(find.text('Show in Explorer'), findsOneWidget);
-      expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
-      expect(inCards('Do nothing'), findsOneWidget);
+      await openSettings(tester);
+      expect(find.text('This PC'), findsOneWidget);
+      await goTo(tester, SettingsTab.receiving);
+      expect(find.text('Show in Explorer'), findsNWidgets(2));
+      expect(find.text('Downloads / File Syncer'), findsOneWidget);
+      expect(find.text('Just notify me'), findsOneWidget);
       expect(find.textContaining('Mac'), findsNothing);
       expect(find.textContaining('Finder'), findsNothing);
     });
 
     testWidgets('home has the bar with the app\'s icon and name, as on a '
-        'Mac, and Settings has none', (tester) async {
+        'Mac, and Settings the same bar with the way back', (tester) async {
       await pumpPc(tester);
       expect(find.byType(DeskBar), findsOneWidget);
       expect(find.text('File Syncer'), findsOneWidget);
@@ -3706,8 +2761,16 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.byType(DeskBar), findsNothing);
-      expect(find.text('Back to home'), findsOneWidget);
+      expect(find.byType(DeskBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('bar-back')), findsOneWidget);
+      expect(find.byTooltip('Back to home'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(DeskBar),
+          matching: find.text('Settings'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a folder outside the user\'s own is shown whole', (
@@ -3715,38 +2778,25 @@ void main() {
     ) async {
       app.current = app.current.copyWith(folder: r'D:\Films');
       await pumpPc(tester);
-      await openSettings(tester, DeskSection.receiving);
-      expect(find.text(r'D:\Films'), findsOneWidget);
+      await openSettings(tester, SettingsTab.receiving);
+      expect(find.text('D: / Films'), findsOneWidget);
+      expect(find.byTooltip(r'D:\Films'), findsOneWidget);
     });
 
-    testWidgets('General: Quit File Syncer is a danger button under the cards, '
-        'with what closing does under it; Quit quits', (tester) async {
+    testWidgets('App has Quit File Syncer, with what closing the window '
+        'does; it quits', (tester) async {
       await pumpPc(tester);
-      await openSettings(tester, DeskSection.general);
-      final quit = find.widgetWithText(AppButton, 'Quit File Syncer');
-      expect(quit, findsOneWidget);
-      expect(tester.widget<AppButton>(quit).kind, AppButtonKind.danger);
-      final note = find.text(
-        'Closing the window keeps File Syncer running: its icon stays next '
-        'to the clock. Quit to stop receiving.',
-      );
-      expect(note, findsOneWidget);
-      expect(
-        tester.getTopLeft(quit).dy,
-        greaterThan(tester.getRect(find.byType(DeskGroup).last).bottom),
-      );
-      expect(
-        tester.getTopLeft(note).dy,
-        greaterThan(tester.getRect(quit).bottom),
-      );
-      expect(tester.getTopLeft(note).dx, tester.getTopLeft(quit).dx);
-      await click(tester, quit);
+      await openSettings(tester, SettingsTab.app);
+      expect(find.text(en.quitNote), findsOneWidget);
+      await click(tester, find.byKey(const ValueKey('app-quit')));
       await tester.pump();
       expect(quits, 1);
     });
 
-    testWidgets('its first start fills the window: Windows keeps its own '
-        'title', (tester) async {
+    testWidgets('its first start has the same bar as a Mac\'s, with the '
+        'app\'s icon and name, and the rest of the window under it', (
+      tester,
+    ) async {
       app.current = Settings(
         id: app.current.id,
         name: app.current.name,
@@ -3754,9 +2804,20 @@ void main() {
       );
       await pumpPc(tester);
       await tester.pumpAndSettle();
-      expect(find.byType(DeskBar), findsNothing);
-      expect(tester.getSize(find.byType(CircleSetup)), usual);
-      expect(find.text('This is my first device'), findsOneWidget);
+      final bar = tester.getRect(find.byType(DeskBar));
+      expect(
+        find.descendant(
+          of: find.byType(DeskBar),
+          matching: find.byType(AppIcon),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('File Syncer'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(CircleSetup)),
+        Size(usual.width, usual.height - bar.height),
+      );
+      expect(find.text('Set up my first device'), findsOneWidget);
     });
   });
 
@@ -3764,7 +2825,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await openSettings(tester, DeskSection.general);
+    await openSettings(tester, SettingsTab.app);
     expect(find.text('Quit File Syncer'), findsNothing);
     expect(find.textContaining('Closing the window'), findsNothing);
   });

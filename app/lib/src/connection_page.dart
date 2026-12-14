@@ -6,7 +6,6 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'census.dart';
@@ -14,11 +13,12 @@ import 'connection_check.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
-import 'parts.dart';
 import 'send_controller.dart';
-import 'settings_parts.dart';
+import 'prefs_parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'tide_page.dart';
+import 'transfer_parts.dart';
 import 'version.dart';
 
 /// The check that the page of [app] runs with [tools].
@@ -86,6 +86,7 @@ class ConnectionPage extends StatefulWidget {
     required this.app,
     required this.check,
     this.system,
+    this.fromSettings = false,
   });
 
   final AppController app;
@@ -97,20 +98,26 @@ class ConnectionPage extends StatefulWidget {
   /// without it, this one.
   final String? system;
 
+  /// Opened from the settings: the bar says "Settings" beside the way
+  /// back, as on their other pages.
+  final bool fromSettings;
+
   /// Opens the page over what is on the screen. Nothing where the app
   /// was given no tools for it.
   static Future<void> open(
     BuildContext context,
     AppController app,
-    SendController send,
-  ) {
+    SendController send, {
+    bool fromSettings = false,
+  }) {
     final tools = send.connection;
     if (tools == null) return Future.value();
     // One check for the page, however often the route builds it.
     final check = checkOf(app, tools);
     return showPage<void>(
       context,
-      builder: (_) => ConnectionPage(app: app, check: check),
+      builder: (_) =>
+          ConnectionPage(app: app, check: check, fromSettings: fromSettings),
     );
   }
 
@@ -120,6 +127,10 @@ class ConnectionPage extends StatefulWidget {
 
 class _ConnectionPageState extends State<ConnectionPage> {
   bool _copied = false;
+
+  /// Whether the user opened or closed what this device's summary holds;
+  /// `null` until they did: then it is open while something is wrong.
+  bool? _details;
 
   ConnectionCheck get _check => widget.check;
 
@@ -140,14 +151,43 @@ class _ConnectionPageState extends State<ConnectionPage> {
     _check.run();
   }
 
+  String? get _barTitle =>
+      widget.fromSettings ? widget.app.strings.settings : null;
+
+  /// Says first what the report holds, and copies it only on **Copy
+  /// report** there: leaving that page any other way leaves the clipboard
+  /// alone.
   Future<void> _copy() async {
+    final phone = Device.phoneOf(context);
+    final yes = await showPage<bool>(
+      context,
+      builder: (_) => _ReportConfirm(app: widget.app, barTitle: _barTitle),
+    );
+    if (yes != true || !mounted) return;
     final head = reportHeadOf(
       widget.app,
-      phone: Device.phoneOf(context),
+      phone: phone,
       system: widget.system == null ? null : '${widget.system}',
     );
     await widget.app.shell.copyText(_check.report(head));
     if (mounted) setState(() => _copied = true);
+  }
+
+  /// How this device stands, all in all: `null` while something is still
+  /// looked at, else whether all of it is right.
+  bool? get _ready {
+    final check = _check;
+    if (check.blocked) return false;
+    if (check.hasAddress == false || !check.setUp || !check.isListening) {
+      return false;
+    }
+    if (check.hearsOthers == false) return false;
+    if (check.checkingVpn ||
+        check.hasAddress == null ||
+        check.hearsOthers == null) {
+      return null;
+    }
+    return true;
   }
 
   @override
@@ -158,76 +198,184 @@ class _ConnectionPageState extends State<ConnectionPage> {
       final p = Palette.of(context);
       final check = _check;
       final open = !check.checkingVpn && !check.blocked;
-      // Escape closes it on a computer, as it closes the tutorial.
-      return CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).maybePop(),
-        },
-        child: Focus(
-          autofocus: true,
-          skipTraversal: true,
-          child: AuxPage(
-            title: s.checkConnection,
-            backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-            onBack: () => Navigator.of(context).maybePop(),
-            body: [
-              SettingsGroup(children: [_vpn(s, p)]),
-              if (check.canContinue)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: AppButton(
-                      key: const ValueKey('check-continue'),
-                      label: s.checkVpnContinue,
-                      kind: AppButtonKind.link,
-                      onPressed: check.continueWithVpn,
-                    ),
-                  ),
-                ),
-              if (open) ...[
-                SectionTitle(s.checkThisDevice),
-                SettingsGroup(children: _device(s, p)),
-                SectionTitle(s.checkPictures),
-                _pictures(s, p),
-                SectionTitle(s.checkOnNetwork),
-                _network(s, p),
-              ],
-              const SizedBox(height: 21),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  AppButton(
-                    key: const ValueKey('check-again'),
-                    label: s.checkAgain,
-                    kind: check.blocked
-                        ? AppButtonKind.primary
-                        : AppButtonKind.base,
-                    symbol: Symbol.refresh,
-                    onPressed: _again,
-                  ),
-                  AppButton(
-                    key: const ValueKey('check-copy'),
-                    label: s.copyReport,
-                    symbol: Symbol.copy,
-                    onPressed: _copy,
-                  ),
-                ],
+      void close() => Navigator.of(context).maybePop();
+      return TidePage(
+        barTitle: _barTitle,
+        title: s.checkConnection,
+        width: kPrefsWidth + 2 * kTidePagePad,
+        onBack: close,
+        // Escape closes it on a computer, as it closes the tutorial.
+        onEscape: close,
+        actions: const [],
+        body: [
+          _summary(s, p),
+          if (check.canContinue)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PrefsLink(
+                key: const ValueKey('check-continue'),
+                label: s.checkVpnContinue,
+                onPressed: check.continueWithVpn,
               ),
-              Note(s.reportNote),
-              if (_copied)
-                Semantics(
-                  liveRegion: true,
-                  child: Note(s.reportCopied, color: p.good),
+            ),
+          if (open)
+            LayoutBuilder(
+              builder: (context, box) {
+                final pictures = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [PrefsHeading(s.checkPictures), _pictures(s, p)],
+                );
+                final network = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [PrefsHeading(s.checkOnNetwork), _network(s, p)],
+                );
+                // Beside each other where the window is wide, and the
+                // letters are not so large that the pictures' names would
+                // be cut.
+                final beside =
+                    box.maxWidth >= 560 &&
+                    MediaQuery.textScalerOf(context).scale(13) <= 17;
+                if (!beside) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [pictures, network],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 5, child: pictures),
+                    const SizedBox(width: 28),
+                    Expanded(flex: 4, child: network),
+                  ],
+                );
+              },
+            ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 15,
+            runSpacing: 4,
+            children: [
+              if (check.blocked)
+                TxButton(
+                  key: const ValueKey('check-again'),
+                  label: s.checkAgain,
+                  kind: AppButtonKind.primary,
+                  symbol: Symbol.refresh,
+                  onPressed: _again,
+                )
+              else
+                PrefsLink(
+                  key: const ValueKey('check-again'),
+                  label: s.checkAgain,
+                  onPressed: _again,
                 ),
+              PrefsLink(
+                key: const ValueKey('check-copy'),
+                label: s.copyReport,
+                symbol: Symbol.copy,
+                onPressed: _copy,
+              ),
             ],
           ),
-        ),
+          StatusNote(_copied ? s.reportCopied : null),
+        ],
       );
     },
   );
+
+  /// This device in one line that opens (`details` in the design): that it
+  /// is ready, or that something needs a look, with each finding under it.
+  /// It opens by itself while something is wrong.
+  Widget _summary(Strings s, Palette p) {
+    final ready = _ready;
+    final shown = _details ?? (ready == false);
+    final check = _check;
+    final (
+      Symbol sign,
+      Color color,
+      Color ground,
+      String words,
+    ) = switch (ready) {
+      null => (Symbol.clock, p.muted, p.soft, s.checkLooking),
+      true => (Symbol.checkCircle, p.good, p.goodSoft, s.checkReady),
+      false => (Symbol.alert, p.danger, p.dangerSoft, s.checkNotReady),
+    };
+    return Material(
+      color: ground,
+      borderRadius: BorderRadius.circular(13),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            expanded: shown,
+            liveRegion: true,
+            label: words,
+            child: InkWell(
+              key: const ValueKey('check-ready'),
+              onTap: () => setState(() => _details = !shown),
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        SymbolIcon(sign, size: 19, color: color),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            words,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.3,
+                              height: 1.3,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        SymbolIcon(
+                          shown ? Symbol.chevronUp : Symbol.chevronDown,
+                          size: 15,
+                          color: p.ink,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (shown)
+            Padding(
+              key: const ValueKey('check-details'),
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _vpn(s, p),
+                  if (!check.checkingVpn && !check.blocked) ..._device(s, p),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _vpn(Strings s, Palette p) {
     final check = _check;
@@ -289,23 +437,24 @@ class _ConnectionPageState extends State<ConnectionPage> {
   Widget _pictures(Strings s, Palette p) {
     final check = _check;
     final matches = check.matches;
-    final small = TextStyle(fontSize: 14, height: 1.5, color: p.muted);
+    final small = TextStyle(fontSize: 14, height: 1.48, color: p.muted);
+    Widget answer(Key key, String label, bool chosen, bool match) => TxButton(
+      key: key,
+      label: label,
+      kind: chosen ? AppButtonKind.primary : AppButtonKind.base,
+      back: chosen ? null : p.tint,
+      front: chosen ? null : p.accent,
+      onPressed: check.settled ? () => check.answer(match) : null,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(s.checkPicturesHelp, style: small),
-        const SizedBox(height: 12),
-        SettingsGroup(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-              child: _Fruits(
-                key: const ValueKey('check-fruits'),
-                fruits: check.fruits,
-                name: (fruit) => fruitName(s, fruit),
-              ),
-            ),
-          ],
+        const SizedBox(height: 10),
+        _Fruits(
+          key: const ValueKey('check-fruits'),
+          fruits: check.fruits,
+          name: (fruit) => fruitName(s, fruit),
         ),
         if (!check.settled)
           Padding(
@@ -315,80 +464,65 @@ class _ConnectionPageState extends State<ConnectionPage> {
               child: Text(s.checkStillListening, style: small),
             ),
           ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            AppButton(
-              key: const ValueKey('check-match'),
-              label: s.checkMatch,
-              kind: matches == true
-                  ? AppButtonKind.primary
-                  : AppButtonKind.base,
-              onPressed: check.settled ? () => check.answer(true) : null,
-            ),
-            AppButton(
-              key: const ValueKey('check-differ'),
-              label: s.checkDiffer,
-              kind: matches == false
-                  ? AppButtonKind.primary
-                  : AppButtonKind.base,
-              onPressed: check.settled ? () => check.answer(false) : null,
-            ),
-          ],
+        const SizedBox(height: 13),
+        LayoutBuilder(
+          builder: (context, box) {
+            const style = TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.14,
+            );
+            final yes = answer(
+              const ValueKey('check-match'),
+              s.checkMatch,
+              matches == true,
+              true,
+            );
+            final no = answer(
+              const ValueKey('check-differ'),
+              s.checkDiffer,
+              matches == false,
+              false,
+            );
+            final room = (box.maxWidth - 10) / 2 - 30;
+            final beside = [
+              s.checkMatch,
+              s.checkDiffer,
+            ].every((words) => wordsFit(context, words, style, room));
+            if (!beside) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 9,
+                children: [yes, no],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  Expanded(child: yes),
+                  Expanded(child: no),
+                ],
+              ),
+            );
+          },
         ),
         if (matches == true)
-          Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: SettingsGroup(
-                children: [
-                  _Line(
-                    ok: true,
-                    text: s.checkMatched,
-                    help: s.checkMatchedMore,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          NoticeBox(s.checkMatched, more: [s.checkMatchedMore]),
         if (matches == false)
-          Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    s.checkDiffered,
-                    style: TextStyle(fontSize: 14, height: 1.5, color: p.ink),
-                  ),
-                  for (final (i, cause) in [
-                    s.checkCauseNetworks,
-                    s.checkCauseIsolation,
-                    s.checkCauseFirewall,
-                    s.checkCauseAsleep,
-                  ].indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${i + 1}. $cause',
-                              style: small.copyWith(color: p.ink),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+          NoticeBox(
+            s.checkDiffered,
+            warning: true,
+            more: [
+              for (final (i, cause) in [
+                s.checkCauseNetworks,
+                s.checkCauseIsolation,
+                s.checkCauseFirewall,
+                s.checkCauseAsleep,
+              ].indexed)
+                '${i + 1}. $cause',
+            ],
           ),
       ],
     );
@@ -399,42 +533,80 @@ class _ConnectionPageState extends State<ConnectionPage> {
     if (heard.isEmpty) {
       return Text(
         _check.settled ? s.checkNobody : s.checkStillListening,
-        style: TextStyle(fontSize: 14, height: 1.5, color: p.muted),
+        style: TextStyle(fontSize: 14, height: 1.48, color: p.muted),
       );
     }
-    return SettingsGroup(
+    return PrefsCard(
       children: [
         for (final device in heard)
-          Padding(
+          ConstrainedBox(
             key: ValueKey('heard-${device.id}'),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  device.name,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                    color: p.ink,
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runAlignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 2,
+                children: [
+                  Text(device.name, style: prefsLabel(p)),
+                  Text(
+                    kindName(s, device.kind),
+                    style: TextStyle(fontSize: 14, height: 1.4, color: p.muted),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  kindName(s, device.kind),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: device.kind == HeardKind.yours ? p.good : p.muted,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
     );
   }
+}
+
+/// Asked before the report is copied: what it holds, **Copy report** and
+/// **Cancel**. `true` on **Copy report**; leaving it any other way is not
+/// a yes.
+class _ReportConfirm extends StatelessWidget {
+  const _ReportConfirm({required this.app, required this.barTitle});
+
+  final AppController app;
+  final String? barTitle;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) {
+      final s = app.strings;
+      void answer(bool yes) => Navigator.of(context).pop(yes);
+      return TidePage(
+        barTitle: barTitle,
+        title: s.reportTitle,
+        width: kPrefsPageWidth + 2 * kTidePagePad,
+        onBack: () => answer(false),
+        onEscape: () => answer(false),
+        actions: const [],
+        body: [
+          PrefsNote(s.reportNote, lead: true),
+          TxButton(
+            key: const ValueKey('report-copy'),
+            label: s.copyReport,
+            kind: AppButtonKind.primary,
+            symbol: Symbol.copy,
+            onPressed: () => answer(true),
+          ),
+          const SizedBox(height: 10),
+          TxButton(
+            key: const ValueKey('report-cancel'),
+            label: s.cancel,
+            kind: AppButtonKind.quiet,
+            onPressed: () => answer(false),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// One finding: a tick or a cross, what was found, and, when it failed,
@@ -463,7 +635,7 @@ class _Line extends StatelessWidget {
     final p = Palette.of(context);
     final ok = this.ok;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -518,8 +690,9 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// The three pictures, each with its name under it; with large letters,
-/// one under another with the name beside, so that no name is cut.
+/// The three pictures, each in a card with its name under it; with large
+/// letters, one under another with the name beside, so that no name is
+/// cut.
 class _Fruits extends StatelessWidget {
   const _Fruits({super.key, required this.fruits, required this.name});
 
@@ -534,45 +707,66 @@ class _Fruits extends StatelessWidget {
       child: Text(
         fruit.picture,
         textScaler: TextScaler.noScaling,
-        style: const TextStyle(fontSize: 44, height: 1.2),
+        style: const TextStyle(fontSize: 37, height: 1.25),
       ),
     );
     Widget words(Fruit fruit, TextAlign align) => Text(
       name(fruit),
       textAlign: align,
-      style: TextStyle(fontSize: 13, height: 1.3, color: p.ink),
+      style: TextStyle(
+        fontSize: 12.5,
+        height: 1.3,
+        fontWeight: FontWeight.w500,
+        color: p.ink,
+      ),
+    );
+    Widget card(Widget child) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.line),
+      ),
+      child: child,
     );
     if (large) {
-      return Column(
+      return card(
+        Column(
+          children: [
+            for (final fruit in fruits)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    picture(fruit),
+                    const SizedBox(width: 12),
+                    Expanded(child: words(fruit, TextAlign.start)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
           for (final fruit in fruits)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                children: [
-                  picture(fruit),
-                  const SizedBox(width: 12),
-                  Expanded(child: words(fruit, TextAlign.start)),
-                ],
+            Expanded(
+              child: card(
+                Column(
+                  children: [
+                    picture(fruit),
+                    const SizedBox(height: 3),
+                    words(fruit, TextAlign.center),
+                  ],
+                ),
               ),
             ),
         ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final fruit in fruits)
-          Expanded(
-            child: Column(
-              children: [
-                picture(fruit),
-                const SizedBox(height: 4),
-                words(fruit, TextAlign.center),
-              ],
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

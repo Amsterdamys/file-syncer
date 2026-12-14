@@ -3,7 +3,7 @@
 /// [JoinHost] on the routes below, and the client carries [JoinGuest]'s side.
 ///
 /// The device that adds (the host, SPAKE2's A) shows six digits while
-/// **Add a device** is open; the new device (the guest, B) has them typed in.
+/// **Add another device** is open; the new device (the guest, B) has them typed in.
 /// Each takes part with its device id, in UTF-8.
 ///
 /// 1. The guest sends `POST /join/start` with itself as a [Peer] under
@@ -32,10 +32,10 @@ import 'package:pointycastle/block/modes/gcm.dart';
 import 'protocol.dart';
 import 'spake2.dart';
 
-/// How long the six digits of **Add a device** work.
+/// How long the six digits of **Add another device** work.
 const kJoinOpenFor = Duration(minutes: 5);
 
-/// How many failed handshakes close **Add a device**.
+/// How many failed handshakes close **Add another device**.
 const kJoinTries = 3;
 
 /// How long one handshake may take from its start to its finish. One that
@@ -75,7 +75,7 @@ const _sealedBytes = 32 + 16;
 /// What the seal is for: its additional authenticated data.
 final Uint8List _sealPurpose = utf8.encode('file syncer key');
 
-/// Nothing is being added: **Add a device** is closed, or it never opened.
+/// Nothing is being added: **Add another device** is closed, or it never opened.
 class JoinClosed implements Exception {
   const JoinClosed();
 
@@ -100,7 +100,7 @@ class JoinNoMatch implements Exception {
   String toString() => 'JoinNoMatch: the handshake failed';
 }
 
-/// Where **Add a device** stands on the device that adds.
+/// Where **Add another device** stands on the device that adds.
 enum JoinHostState {
   /// The digits work.
   open,
@@ -223,7 +223,7 @@ class JoinFinish {
   }
 }
 
-/// **Add a device** on the device that adds, from its opening to its end.
+/// **Add another device** on the device that adds, from its opening to its end.
 ///
 /// It runs one handshake at a time and hands the key over at most once. It
 /// counts every handshake that does not end with the key handed over: a
@@ -274,7 +274,7 @@ class JoinHost {
     random: random,
   );
 
-  /// The six digits that **Add a device** shows.
+  /// The six digits that **Add another device** shows.
   final String digits;
 
   /// When the digits stop working.

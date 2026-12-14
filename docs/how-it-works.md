@@ -47,33 +47,35 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `update_source.dart` (`UpdateSource`) | The one part of the app that talks to the internet: `latest` (the newest version, believed only with a fitting signature) and `download` (a file that is kept only with the signed size and SHA-256). Whatever goes wrong comes out as `null`. |
 | `updater.dart` (`Updater`) | The rules of updating: the check the app makes by itself, at most once a day (`check`), the settings' button (`checkNow`), **Yes** (`accept`), **No** and Cancel (`dismiss`), what the pop-up shows (`shown`) and what the settings say (`note`). Everything from outside is handed in. |
 | `update_install.dart` | What an update needs from each system: starting the Windows installer (`installOnWindows`), handing the file to Android (`installOnAndroid`), opening the download page on a Mac (`openOnMac`); and `makeUpdater`, the updater as the app puts it together. |
-| `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the rows of the settings (`DeskUpdateRow` for a computer, `PhoneUpdateRows` for a phone). |
+| `update_parts.dart` | The pop-up of an update (`UpdatePopup`) and the words of a check's result (`updateNoteText`); the row itself is in `settings_page.dart`. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
-| `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add a device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
+| `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add another device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
 | `local_store.dart` (`LocalStore`) | The app's SQLite database beside the settings file: opening it, its schema number and steps, moving a damaged file aside, and the table of known devices. See "The database and the known devices". |
 | `known_devices.dart` | `KnownDevices`: the devices of the circle that were reached, in memory and written through to the database; it goes on without one. `seenAgo`: how long ago a device was seen, as a kind and a number, with no words. |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (`OfferPage`: the sender, the count and the size, the first files the sender listed and "and N more", the folder, **Decline** and **Save**; Back and Escape do not answer) and a received text (`ReceivedTextPage`: **Copy** and **Save as file** act through callbacks of the controller and the page stays, with a line that says how it went), shown inside the app as whole pages on every system: the phone, the iPhone and iPad, Windows, and since 2026-12-14 the Mac. |
-| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
-| `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
-| `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
-| `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Join other devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` puts the settings (`SettingsBody`) in the window; over them the bar holds the way back and "Settings" (`DeskBar.title`, `onBack`), on every system. The first start has the same bar on Windows as on a Mac. |
+| `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's: `PhoneSettings` is the bar with the way back and the settings (`SettingsBody`) under it. |
+| `settings_page.dart` | The settings of every system (`SettingsBody`): the control **Setup · Receiving · App** (`SettingsTab`) and the section it chose. The section is the widget's own state: it stays while a page opened from it is in front, and settings that are opened again start on Setup. **Setup**: this device with **Rename**, the two cards **Add another device** and **Join my devices** with their pictures, **Check connection**, and the row to **Encryption & recovery**. **Receiving**: ask or save, the folder (shown by its parts, `folderWords`; the whole path as a tooltip and for a screen reader), a computer's **After saving**, Android's **Receive when closed**, an iPhone's **Open in Files**; a phone's hint that notifications are off stands at its top. **App**: the language (`showLanguagePage`), a computer's **Start at login** (with a line when the system refused it, `AppController.setStartAtLogin` returning `false`), the version with the check for updates (the version alone where there is no updater: an iPhone, an own build), and on Windows **Quit File Syncer**. |
+| `prefs_parts.dart` | What the settings and the pages of pairing are built of: `Segmented` (the control with segments; they stand one under the other where a word would not fit), `PrefsCard`, `PrefsHeading`, `PrefsLine`, `PrefsSwitch`, `PrefsLink`, `PrefsNote`, `NoticeBox`, and `CodePath`, the picture of two devices with the arrow the way the digits go, drawn in code. |
+| `widgets.dart` | Pieces both use: the page **Rename this device** (`showNameBox`) and the field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
+| `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **Set up my first device** and **Join my devices**), joining (`showJoinDevices`; the six digits typed with `CodeFormatter`; the warning that this device leaves its devices stands on the page), **Add another device** (`showAddDevice`: the digits, then Connected, Code expired or Too many attempts, the last two with **Show a new code**), **Encryption & recovery** (`showRecovery`, `RecoveryPage`: the explanation, the question before **Reset encryption**, and "New key created"). All are pages in the frame of `TidePage`, on a computer too. `confirmBox` stays for the questions of home's panels. |
 | `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices), `RecipientTile` (a device with its presence and its tick; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files**, **Folder**, **Media** and **Text**, of which a system has three or four: `Shell.sendsFolders`, `Shell.sendsMedia`). |
 | `design.dart` | The colours of the design "Tide" for light and dark (`Palette`: one pair for a phone and a computer), its shapes (`Tide`: the radii, the heights of buttons, the card's shadow) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
 | `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
 | `art.dart` | The pictures of what can be sent (`SendArt`: a folder with a file, two speech bubbles, a stack of pages), drawn from path data in the colour given. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
 | `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`) and the white square button (`BarButton`). |
-| `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the six digits of **Add a device** (`CodeTicket`). |
+| `settings_parts.dart` | The six digits of **Add another device** with how long they still work (`CodeTicket`), and the titled group that other pages still use (`SectionTitle`, `SettingsGroup`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `vpn.dart` | Notices a VPN by its network interface name; for **Check connection**, whether that is certain (`VpnState`), and this device's addresses with the kind of network each is on (`localAddresses`, `NetKind`). |
 | `census.dart` | **Check connection**'s own hearing: every File Syncer on the network whatever its key (`Census.hear`: announcements, and `askAnyone` at each address), what each is to this device (`kindOf`), and the three fruits (`fruitsOf`). Read-only: nothing here feeds the list of devices to send to. |
-| `events.dart` | The last hour of what happened with the network, in memory only (`EventLog`, held by `AppController.events`): searches, checks, sends and arrivals by count and size, the VPN, addresses, listening, **Add a device**, the key. One method for each kind, and `scrub` over every line: no key, digits, file name or text gets in. |
+| `events.dart` | The last hour of what happened with the network, in memory only (`EventLog`, held by `AppController.events`): searches, checks, sends and arrivals by count and size, the VPN, addresses, listening, **Add another device**, the key. One method for each kind, and `scrub` over every line: no key, digits, file name or text gets in. |
 | `connection_check.dart`, `connection_page.dart` | **Check connection**: the model (`ConnectionCheck`: the VPN first, then this device, who is heard, the pictures, the user's answer, and `report`) and the page that draws it. Opened from both settings and from "No devices found". |
 | `login_item.dart` | "Start at login" (`StartAtLogin`): on the Mac a LaunchAgent file, on Windows an entry under the user's Run key in the registry, written with `reg`. |
 
@@ -86,10 +88,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   Every step of a transfer uses `pageRoute` (review, sending, receiving,
   the composer, the question and a received text on every system, the
   update offer on a phone, the iPhone's sources and preparing).
-  `panelRoute` stays for the name and the update offer on a computer,
-  and a computer's boxes of joining, of **Add a device** and of their
-  questions (the warning before joining, Start over's). On a
-  phone those are pages. `PopupHost` (`popups.dart`) opens and
+  `panelRoute` stays for the update offer on a computer and for the
+  questions of home's panels. The name, joining, **Add another device**,
+  **Encryption & recovery** and the languages are pages on a computer
+  as on a phone. `PopupHost` (`popups.dart`) opens and
   removes the routes of a send, an arrival and an update as the
   controllers say.
 - **Home's devices** (`recipients.dart`, `SendController.recipients`).
@@ -268,7 +270,8 @@ its own:
 
 On a tablet the phone's pages keep a width of 720 in the middle of the
 screen (`pageGutter` in `parts.dart`); a phone held sideways is not a
-tablet (its shorter side is under 600).
+tablet (its shorter side is under 600). The settings are narrower: 620
+(`kPrefsWidth`).
 
 Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
 
@@ -380,10 +383,10 @@ Since 2.0 (version 2.0.0, a hard cut: it does not talk to version 1):
 
 - **The key** (`CircleKey` in `protocol/lib/circle.dart`): 32 random
   bytes, one per person's devices (the "circle"), kept in the settings
-  under `key` as base64url without padding. **This is my first device**
-  and **Start over with a new key** make one (`Random.secure()`);
-  **Join other devices** (on the first start and in the settings; the
-  first start's was called **Join other devices** up to 2.1.0) receives one from a
+  under `key` as base64url without padding. **Set up my first device**
+  and **Reset encryption** make one (`Random.secure()`);
+  **Join my devices** (on the first start and in the settings; the
+  first start's was called **Join my devices** up to 2.1.0) receives one from a
   device that has it (see "Adding a device"). It never travels otherwise,
   and it is never shown, logged or put in test output.
 - **What is made from it**, each with HKDF-SHA256 (`hkdfSha256`, empty
@@ -428,7 +431,7 @@ Since 2.0 (version 2.0.0, a hard cut: it does not talk to version 1):
 
 A device that has no key (the first start, or settings from version 1)
 neither listens nor announces, and shows only the first start: **This
-is my first device** and **Join other devices**. The first start comes
+is my first device** and **Join my devices**. The first start comes
 back because there is no key, not because `codeChosen` is false
 (builder's call; the spec had the second). `codeChosen` and `code` stay in
 the settings for the hint alone.
@@ -444,7 +447,7 @@ What this protects against, and what not, is in `docs/decisions.md` under
   ignored (`isDeviceId`).
 - TXT attributes (`announcement` in `announcer.dart`): `name` (the
   device's name, percent-encoded, see `encodeName`), `v` (`2`), `circle`
-  (the tag), and `join` (`1`) only while **Add a device** is open on it.
+  (the tag), and `join` (`1`) only while **Add another device** is open on it.
   Version 1 announced `name` and `code` (its tag of the code) and no `v`.
 - The Mac announces through a child process: `dns-sd -R …`. The phone
   announces through the `bonsoir` package. Both browse through `bonsoir`.
@@ -460,7 +463,7 @@ What this protects against, and what not, is in `docs/decisions.md` under
   connections pass. So a device also asks every address of its home
   network directly: `GET /who` on port 8765, over TLS, with no bearer. A
   device answers `200` with `{"v": "2", "circle": "<tag>", "who": {"id":
-  …, "name": …}}`, and `"join": true` while **Add a device** is open:
+  …, "name": …}}`, and `"join": true` while **Add another device** is open:
   what it announces and nothing more. The question goes through the
   client that checks the certificate (`circleClient`), so only a device
   that holds the key gets as far as answering; who asked keeps the
@@ -584,8 +587,8 @@ it by.
 ## Adding a device
 
 Two devices take part (since 2.0): the **host**, a device with the key
-and **Add a device** open, and the **new device**, which has no key yet
-(**Join other devices** on the first start) or another one (the same
+and **Add another device** open, and the **new device**, which has no key yet
+(**Join my devices** on the first start) or another one (the same
 button in its settings). They run SPAKE2 (RFC 9382, on P-256: `spake2.dart`,
 `join.dart`) with the six digits as the password. The key goes over only
 after both have proved that they know the digits; listening gives no way
@@ -594,7 +597,7 @@ to the digits or the key.
 **The host** (`JoinHost` in `protocol/lib/join.dart`; in the app
 `AppController.openAdding`, `closeAdding` and `adding`):
 
-- **Add a device** draws six new digits each time it opens (`newCode`,
+- **Add another device** draws six new digits each time it opens (`newCode`,
   `Random.secure()`). They are shown, never logged, and open nothing once
   it has closed.
 - While it is open the device announces `join=1`, answers `"join": true`
@@ -628,7 +631,7 @@ also carries `who`.
    additional data `file syncer key`. The new device checks the proof
    before it opens the seal.
 
-Bytes travel as base64. Refusals: `404` when **Add a device** is not
+Bytes travel as base64. Refusals: `404` when **Add another device** is not
 open, `410` closed, `409` busy (another handshake runs), `403` no match,
 `400` a body that is none of these. The receiver counts them on its
 lines ("refused while adding a device"); the digits and the proofs never
@@ -659,7 +662,7 @@ Both then say "Added: <the new device's name>"; the host knows the name
 from `from`.
 
 **A new key on a device** (`_useKey` in `controller.dart`: the first
-start, a key taken by joining, **Start over**): **Add a device** closes
+start, a key taken by joining, **Reset encryption**): **Add another device** closes
 first, the key is saved (`settings.json`, written whole and atomically),
 the receiver listens again with the new certificate and bearer, the
 announcement takes the new tag, every connection of the old key is
@@ -1021,7 +1024,7 @@ connection is closed on either side, wherever it is
 What anyone may make a receiver refuse is counted, not written down line
 by line: one line of counts (turned away at the cap, handshakes given up,
 401, 404, answers cut off at their deadline, requests to add a device
-refused while **Add a device** is open) a minute after the first of them,
+refused while **Add another device** is open) a minute after the first of them,
 nothing in a quiet minute, and nothing after the receiver is closed. The
 line holds no address, path, header or body.
 
@@ -1268,7 +1271,7 @@ in three places and nowhere else:
   left out.
 
 A search that does not find a device changes nothing about it. A new key
-on a device that had one (`AppController._useKey`: joining, Start over)
+on a device that had one (`AppController._useKey`: joining, Reset encryption)
 saves the settings with no chosen devices and then drops the known
 devices of every other circle (`KnownDevices.keepOnly`); a first key
 keeps the ticks. A chosen device that comes back under a new id (same

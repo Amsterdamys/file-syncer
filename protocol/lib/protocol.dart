@@ -84,7 +84,7 @@ const String kWhoKey = 'who';
 /// Path segment of the question "who is there?" (`GET /who`), for finding
 /// a device on a network that does not carry its announcement. The answer
 /// is what the device announces: itself under [kWhoKey], the version, the
-/// tag of its circle, and whether **Add a device** is open. It carries no
+/// tag of its circle, and whether **Add another device** is open. It carries no
 /// bearer, as the steps of adding do not: who asks may not know the key
 /// yet.
 const String kWhoSegment = 'who';

@@ -47,7 +47,7 @@ class IosShell implements Shell {
   /// screen stays on by itself, and a device that locks stops the app.
   final void Function(bool on)? busy;
 
-  /// Hears `true` while **Add a device** is open, and `false` once it is
+  /// Hears `true` while **Add another device** is open, and `false` once it is
   /// not: a device that locks stops listening, and the new device would
   /// find nobody adding.
   final void Function(bool on)? awake;

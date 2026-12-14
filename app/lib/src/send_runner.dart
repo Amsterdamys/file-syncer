@@ -27,7 +27,7 @@ enum SendEnd {
   /// The user of the other device stopped it while files were arriving.
   cancelledThere,
 
-  /// This device got a new key while the send was under way (Start over,
+  /// This device got a new key while the send was under way (Reset encryption,
   /// or it was added to other devices): it was stopped, as Cancel stops
   /// it.
   keyChanged,

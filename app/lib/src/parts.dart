@@ -112,7 +112,12 @@ class Masthead extends StatelessWidget {
     this.backLabel,
     this.onBack,
     this.inset = 0,
+    this.title,
   });
+
+  /// What stands beside the way back in place of the app's name: the
+  /// "Settings" of the settings' pages.
+  final String? title;
 
   final Widget? trailing;
   final String? backLabel;
@@ -151,7 +156,9 @@ class Masthead extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            'File Syncer',
+            title ?? 'File Syncer',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: barNameStyle(context),
             textScaler: headingScaler(context),
           ),

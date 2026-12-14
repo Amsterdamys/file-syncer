@@ -16,7 +16,7 @@ Check in this order; it is the order of how often each was the cause.
    VPN's split-tunnelling settings.
 2. **The devices do not share the key** (since 2.0): one was never added,
    or one of them started over or joined other devices. Add it again with
-   **Add a device**. Or one device still has version 1: a 2.0 device lists
+   **Add another device**. Or one device still has version 1: a 2.0 device lists
    it as "update File Syncer there" when it had the same code, and does
    not find it otherwise.
 3. **The app is not running there.** On the Mac: is the menu bar icon
@@ -61,7 +61,7 @@ value and no `v` is a device of version 1.
 How to see whether a device listens: since 2.0 it speaks only TLS, with
 a certificate no system trusts, so `curl -k https://<address>:8765/who`
 answers with its id, its name, `v` and its `circle` tag (and `join` while
-**Add a device** is open), without a bearer. Any other unknown path is
+**Add another device** is open), without a bearer. Any other unknown path is
 `404`, and a known one without the circle's bearer `401`. A device of
 version 1 answers plain `http://` only. The tag is not secret; the key
 and the bearer are, and no command here may print them.
@@ -1204,7 +1204,7 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   be cut), and let the tool refuse what is too long.
 - **A page or box is disposed only once it has finished going away:**
   150 ms for a computer's box, longer for a phone's page. What leaving
-  means (stop joining, close Add a device) done in `dispose()` came too
+  means (stop joining, close Add another device) done in `dispose()` came too
   late: a key that arrived meanwhile was kept after Cancel, and Add a
   device opened again at once was closed by the old box. Do it in
   `PopScope(onPopInvokedWithResult: (didPop, _) { if (didPop) … })`,
@@ -1326,7 +1326,7 @@ Afterwards: stop the copy, check for a leftover `dns-sd -R` process, delete
 the build copy and the temporary home, and open the installed app again:
 `open "/Applications/File Syncer.app"`. A copy with a temporary home starts
 as a new device without a key and shows the first start (**This is my
-first device**, **Join other devices**; since 2.0, not published).
+first device**, **Join my devices**; since 2.0, not published).
 
 To start the copy as a device that is set up, write
 `Library/Application Support/dev.screensync.mac/settings.json` into the
@@ -1352,7 +1352,7 @@ Start it with `-no-window` and take pictures with
 `adb exec-out screencap -p`. With a real phone also connected, set
 `ANDROID_SERIAL=emulator-5554` first so that nothing reaches the phone. A
 new install has no key, so the emulator's app and the owner's devices do
-not see each other; keep it so with **This is my first device** (or by
+not see each other; keep it so with **Set up my first device** (or by
 adding it to played devices), never by adding it to the owner's. Install a debug or release
 build, grant all-files access with the `appops` line above, and put a test
 picture onto it to send. Uninstall the app and remove the test files
@@ -1501,7 +1501,7 @@ xcrun simctl boot <id> && xcrun simctl bootstatus <id> -b
 xcrun simctl install <id> app/build/ios/iphonesimulator/Runner.app
 xcrun simctl launch <id> dev.screensync.ios
 xcrun simctl io <id> screenshot <a path outside the project>.png
-tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=This is my first device|wait=3|shot=home|dump=home"
+tool/ios_drive/drive.sh <id> <a folder outside the project> "tap=Set up my first device|wait=3|shot=home|dump=home"
 ```
 
 (Before 2.0 the first start asked for a code:
@@ -1743,7 +1743,7 @@ the kept code).
 ### Take pictures for `designs/`
 
 Phone: the emulator, with sample names, and a key of its own made with
-**This is my first device** (since 2.0 there is no code; a fresh copy
+**Set up my first device** (since 2.0 there is no code; a fresh copy
 has no `key`, so its first start shows **Connect your devices**, which is
 itself a picture). Mac: a copy
 with a temporary home (above), the light-mode arguments, the window brought

@@ -231,7 +231,7 @@ class PeerClient {
   CircleIdentity? _clientIdentity;
   bool _closed = false;
 
-  /// The key changed (Start over, or this device was added to others):
+  /// The key changed (Reset encryption, or this device was added to others):
   /// every connection made under the key before ends now, also one still
   /// waiting for a device that never finishes its handshake, and what was
   /// under way on it fails at once; the send it belonged to is stopped by

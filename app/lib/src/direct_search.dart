@@ -104,7 +104,7 @@ Future<FoundDevice?> askWho(
 );
 
 /// Asks whatever listens at [base] who it is, for the new device's side of
-/// adding: the device there, when it has Add a device open (`join` true,
+/// adding: the device there, when it has Add another device open (`join` true,
 /// current version), whatever its circle. [client] takes any certificate
 /// (`anyCertificateClient`), so nothing secret may be sent. Otherwise as
 /// [askWho].
@@ -305,7 +305,7 @@ class DirectSearch {
   })
   ask;
 
-  /// Asks one address whether Add a device is open there.
+  /// Asks one address whether Add another device is open there.
   final Future<FoundDevice?> Function(HttpClient client, Uri base) askJoin;
   final int port;
 
@@ -356,7 +356,7 @@ class DirectSearch {
   /// For the list of devices: asks at once, every time.
   Stream<FoundDevice> all() => _search(after: Duration.zero, always: true);
 
-  /// The devices that have Add a device open, whatever their circle: for
+  /// The devices that have Add another device open, whatever their circle: for
   /// the new device. Asks at once, every time.
   Stream<FoundDevice> joining() =>
       _search(after: Duration.zero, always: true, joining: true);
@@ -493,7 +493,7 @@ class Search {
   final Stream<FoundDevice> Function({required String tag, String? oldTag})
   announced;
 
-  /// Starts a search for the devices that announce that Add a device is
+  /// Starts a search for the devices that announce that Add another device is
   /// open.
   final Stream<FoundDevice> Function() announcedJoining;
   final DirectSearch direct;
@@ -812,7 +812,7 @@ class Search {
     _next();
   }
 
-  /// The devices with Add a device open, whatever their circle: for the
+  /// The devices with Add another device open, whatever their circle: for the
   /// new device's side of adding. Runs until the listener cancels.
   Stream<FoundDevice> joining() => both(announcedJoining(), direct.joining());
 }

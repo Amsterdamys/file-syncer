@@ -27,12 +27,12 @@ enum JoinResult {
 
   /// These digits were proved in [kJoinTries] handshakes already and are
   /// not tried again: nothing was asked. The adding device has to be asked
-  /// for new digits, by closing **Add a device** there and opening it
+  /// for new digits, by closing **Add another device** there and opening it
   /// again.
   newDigits,
 
   /// Stopped: by [Joiner.cancel], or because this device got a key of its
-  /// own meanwhile (**This is my first device**, or **Start over**).
+  /// own meanwhile (**Set up my first device**, or **Reset encryption**).
   /// Nothing changed here.
   cancelled,
 }
@@ -69,7 +69,7 @@ class _Run {
 }
 
 /// The new device's side of **Add to my devices**: with the six digits
-/// that a device of the user's shows under **Add a device**, it finds the
+/// that a device of the user's shows under **Add another device**, it finds the
 /// devices that are adding, by their announcement or by asking, and runs
 /// the handshake with each until one hands its key over.
 ///

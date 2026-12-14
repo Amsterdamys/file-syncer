@@ -336,7 +336,7 @@ class FakeAnnouncer implements Announcer {
   /// The tag of each announcement; `null` for "not set up".
   final tags = <String?>[];
 
-  /// Whether each announcement said that Add a device is open.
+  /// Whether each announcement said that Add another device is open.
   final joinings = <bool>[];
   int stops = 0;
   void Function(bool findable)? _onState;
@@ -677,11 +677,16 @@ class FakeApp extends AppController {
     notifyListeners();
   }
 
+  /// The system refuses to start the app at login.
+  bool loginRefused = false;
+
   @override
-  Future<void> setStartAtLogin(bool value) async {
+  Future<bool> setStartAtLogin(bool value) async {
     calls.add('setStartAtLogin $value');
-    current = current.copyWith(startAtLogin: value);
+    final on = value && !loginRefused;
+    current = current.copyWith(startAtLogin: on);
     notifyListeners();
+    return on || !value;
   }
 
   @override
@@ -736,7 +741,7 @@ class FakeApp extends AppController {
     notifyListeners();
   }
 
-  /// What Add a device shows, when a test says it is open.
+  /// What Add another device shows, when a test says it is open.
   Adding? opened;
 
   @override

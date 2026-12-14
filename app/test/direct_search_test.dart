@@ -328,31 +328,34 @@ void main() {
       },
     );
 
-    test('askJoining does not find a device whose Add a device is closed, '
-        'nor what is no device', () async {
-      final any = anyCertificateClient();
-      addTearDown(() => any.close(force: true));
-      expect(await askJoining(any, await receiver()), isNull);
-      for (final json in [
-        {
-          'v': '2',
-          'join': 'yes',
-          'who': {'id': macId, 'name': 'MacBook Pro'},
-        },
-        {
-          'join': true,
-          'who': {'id': macId, 'name': 'MacBook Pro'},
-        },
-        {'v': '2', 'join': true},
-        'hello',
-      ]) {
-        expect(
-          await askJoining(any, await saying(json)),
-          isNull,
-          reason: '$json',
-        );
-      }
-    });
+    test(
+      'askJoining does not find a device whose Add another device is closed, '
+      'nor what is no device',
+      () async {
+        final any = anyCertificateClient();
+        addTearDown(() => any.close(force: true));
+        expect(await askJoining(any, await receiver()), isNull);
+        for (final json in [
+          {
+            'v': '2',
+            'join': 'yes',
+            'who': {'id': macId, 'name': 'MacBook Pro'},
+          },
+          {
+            'join': true,
+            'who': {'id': macId, 'name': 'MacBook Pro'},
+          },
+          {'v': '2', 'join': true},
+          'hello',
+        ]) {
+          expect(
+            await askJoining(any, await saying(json)),
+            isNull,
+            reason: '$json',
+          );
+        }
+      },
+    );
 
     test('askJoining reads at most 4 KB, and a stranger\'s big or broken '
         'answer is nobody, not an exception', () async {
@@ -1103,7 +1106,7 @@ void main() {
         expect(announcing, isFalse);
       });
 
-      test('joining() brings up what announces Add a device and what '
+      test('joining() brings up what announces Add another device and what '
           'answers that it is open', () async {
         final search = Search(
           tag: () => null,

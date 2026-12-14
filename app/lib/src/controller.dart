@@ -120,7 +120,7 @@ class _Coming {
   bool shown = true;
 }
 
-/// **Add a device** while it is shown: the six digits the new device types,
+/// **Add another device** while it is shown: the six digits the new device types,
 /// how long they still work, and how it stands. It tells its listeners of
 /// every change: every second while the digits work, and at once when a
 /// device was added or a try failed.
@@ -185,7 +185,7 @@ class _Circle {
   late final String tag = key.tag;
 }
 
-/// The host of **Add a device**, which tells the controller after every
+/// The host of **Add another device**, which tells the controller after every
 /// step of a new device, so that what is shown and announced follows at
 /// once.
 class _Host extends JoinHost {
@@ -288,7 +288,7 @@ class AppController extends ChangeNotifier {
   /// ([kResultStays]).
   final Duration resultStays;
 
-  /// How often **Add a device** counts down, and settles a handshake that
+  /// How often **Add another device** counts down, and settles a handshake that
   /// ran out of time.
   final Duration countdownEvery;
 
@@ -362,7 +362,7 @@ class AppController extends ChangeNotifier {
   /// What was made of the key the settings hold, or of the last one.
   _Circle? _made;
 
-  /// **Add a device**: its host, what it shows, and its countdown. The host
+  /// **Add another device**: its host, what it shows, and its countdown. The host
   /// and what it shows stay once it closed by itself, to say how it
   /// ended, until [closeAdding].
   _Host? _host;
@@ -735,24 +735,31 @@ class AppController extends ChangeNotifier {
     _changed();
   }
 
-  Future<void> _applyLoginItem() async {
+  /// Tells the system to start the app at login, or not: as the settings
+  /// say, or as [on] says. Whether the system took it.
+  Future<bool> _applyLoginItem([bool? on]) async {
     try {
-      await loginItem?.set(_settings.startAtLogin);
+      await loginItem?.set(on ?? _settings.startAtLogin);
+      return true;
     } on FileSystemException catch (e) {
       log('login item: ${e.message}');
+      return false;
+    } on LoginItemFailure catch (e) {
+      log('login item: ${e.message}');
+      return false;
     }
   }
 
   /// The app is no longer on the phone's screen: a phone that doesn't
   /// receive in the background stops receiving until [backOnScreen], and
-  /// what **Add a device** kept awake is let go meanwhile.
+  /// what **Add another device** kept awake is let go meanwhile.
   Future<void> leftScreen() async {
     _onScreen = false;
     _tellAwake();
     if (!_settings.background) await suspend();
   }
 
-  /// The app is on the phone's screen again: **Add a device**, if it is
+  /// The app is on the phone's screen again: **Add another device**, if it is
   /// still open, keeps the phone awake again where it was let go. Its time
   /// may have run out meanwhile, while its countdown did not run.
   Future<void> backOnScreen() {
@@ -920,7 +927,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// Announces this device under its current id and name, in the circle it
-  /// listens in, and whether **Add a device** is open; or, without a key,
+  /// listens in, and whether **Add another device** is open; or, without a key,
   /// as not set up.
   Future<void> _startAnnouncing() async {
     final receiver = _receiver;
@@ -1220,7 +1227,7 @@ class AppController extends ChangeNotifier {
     await _startAnnouncing();
   }
 
-  /// **This is my first device**: a new key, which no other device has
+  /// **Set up my first device**: a new key, which no other device has
   /// yet; this device listens and announces with it at once. Nothing when
   /// the device has a key already.
   Future<void> startFirstDevice() async {
@@ -1228,7 +1235,7 @@ class AppController extends ChangeNotifier {
     await _useKey(CircleKey.random());
   }
 
-  /// **Start over with a new key**: every other device has to be added
+  /// **Reset encryption**: every other device has to be added
   /// again, and a device that kept the old key (a lost one) reaches none.
   Future<void> startOver() => _useKey(CircleKey.random());
 
@@ -1237,7 +1244,7 @@ class AppController extends ChangeNotifier {
   Future<void> takeKey(CircleKey key) => _useKey(key);
 
   /// Makes [key] this device's key: saved, and listened and announced with.
-  /// **Add a device** closes first: it would hand over the key it was
+  /// **Add another device** closes first: it would hand over the key it was
   /// opened with.
   ///
   /// The new key is this device's key at once, while it is being saved:
@@ -1255,7 +1262,7 @@ class AppController extends ChangeNotifier {
     if (_closed) return;
     final text = key.encode();
     if (text == _settings.key && text == _savedKey) return;
-    // What was announced last: Add a device, open.
+    // What was announced last: Add another device, open.
     final announced = _adding?.state == JoinHostState.open;
     final first = _savedKey == null;
     final ticked = _settings.targets;
@@ -1288,11 +1295,11 @@ class AppController extends ChangeNotifier {
   /// cannot be saved.
   int _keyTurns = 0;
 
-  /// **Add a device**, from its opening until [closeAdding]; `null` while
+  /// **Add another device**, from its opening until [closeAdding]; `null` while
   /// it is not open.
   Adding? get adding => _adding;
 
-  /// Opens **Add a device** with six new digits, for [kJoinOpenFor]; one
+  /// Opens **Add another device** with six new digits, for [kJoinOpenFor]; one
   /// that was open closes. The device announces that it is adding, and
   /// says so when it is asked. Nothing without a key.
   ///
@@ -1317,7 +1324,7 @@ class AppController extends ChangeNotifier {
     await _startAnnouncing();
   }
 
-  /// Closes **Add a device**: its digits stop working, and the device is
+  /// Closes **Add another device**: its digits stop working, and the device is
   /// announced without it. With [only], only when that is the one open: a
   /// box that goes away closes what it opened, and never one opened after
   /// it.
@@ -1343,22 +1350,22 @@ class AppController extends ChangeNotifier {
     _awakeForAdding(false);
   }
 
-  /// Whether **Add a device** wants the phone kept awake: it is open.
+  /// Whether **Add another device** wants the phone kept awake: it is open.
   bool _addingAwake = false;
 
   /// What the shell was told last.
   bool _awakeTold = false;
 
-  /// Keeps the phone awake while **Add a device** is open ([on]), or lets
+  /// Keeps the phone awake while **Add another device** is open ([on]), or lets
   /// it go.
   void _awakeForAdding(bool on) {
     _addingAwake = on;
     _tellAwake();
   }
 
-  /// Tells the shell to keep the phone awake while **Add a device** is open:
+  /// Tells the shell to keep the phone awake while **Add another device** is open:
   /// on the screen, and off it while the phone receives in the background.
-  /// There Add a device still works, and the phone's locks on the
+  /// There Add another device still works, and the phone's locks on the
   /// processor and the Wi-Fi keep a dark phone reachable for the join it
   /// offers; its five minutes cap what they cost. Receiving in the
   /// background holds no lock of its own. A phone that does not receive in
@@ -1371,7 +1378,7 @@ class AppController extends ChangeNotifier {
     unawaited(shell.keepAwake(on));
   }
 
-  /// Whether **Add a device** is open now. The host is read after its
+  /// Whether **Add another device** is open now. The host is read after its
   /// clock was looked at: one whose time ran out is closed, whether or
   /// not the countdown has come by since.
   bool _addingOpen() {
@@ -1381,7 +1388,7 @@ class AppController extends ChangeNotifier {
     return host.state == JoinHostState.open;
   }
 
-  /// Brings what **Add a device** shows up to date with its host: every
+  /// Brings what **Add another device** shows up to date with its host: every
   /// [countdownEvery], and after every step of a new device. When it has
   /// just closed, the device is announced without it.
   void _followHost() {
@@ -1491,9 +1498,16 @@ class AppController extends ChangeNotifier {
   Future<void> setUpdateOffered(int number, DateTime at) =>
       _save(_settings.copyWith(updateOffered: (number, at)));
 
-  Future<void> setStartAtLogin(bool value) async {
-    await _save(_settings.copyWith(startAtLogin: value));
-    await _applyLoginItem();
+  /// Whether the app starts when the user logs in. `false` when it was
+  /// to be turned on and the system refused: then it is off, in the
+  /// settings too, so that the switch says what is so.
+  Future<bool> setStartAtLogin(bool value) async {
+    final taken = await _applyLoginItem(value);
+    final on = value && taken;
+    if (on != _settings.startAtLogin) {
+      await _save(_settings.copyWith(startAtLogin: on));
+    }
+    return taken || !value;
   }
 
   /// Opens the folder in Finder, creating it first if it isn't there yet.
@@ -1506,7 +1520,7 @@ class AppController extends ChangeNotifier {
     await shell.showInFinder(_settings.folder, const []);
   }
 
-  /// Stops announcing and listening. **Add a device** closes with it.
+  /// Stops announcing and listening. **Add another device** closes with it.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;

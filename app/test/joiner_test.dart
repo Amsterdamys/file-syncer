@@ -95,7 +95,7 @@ void main() {
   }
 
   /// A device of the circle of [key] (the test circle's unless told) with
-  /// Add a device open.
+  /// Add another device open.
   Future<AppController> adding(String id, String name, {CircleKey? key}) async {
     final app = await device(id, name, key: key ?? testKey);
     await app.openAdding();
@@ -250,7 +250,7 @@ void main() {
       'same id at another address is tried too, and the device is '
       'added', () async {
     final mac = await adding('c0ffee0000000001', 'MacBook Pro');
-    // A stranger with Add a device open in a circle of its own, announced
+    // A stranger with Add another device open in a circle of its own, announced
     // under the Mac's id and name, and found first.
     final stranger = await adding(
       'dddddddddddddddd',
@@ -311,7 +311,7 @@ void main() {
       }
       expect(await joiner.join(typed), JoinResult.newDigits);
 
-      // New digits: Add a device closed by the three tries, and opened again.
+      // New digits: Add another device closed by the three tries, and opened again.
       do {
         await mac.openAdding();
       } while (mac.adding!.digits == typed);
@@ -738,7 +738,7 @@ void main() {
       expect(phone.hasKey, isFalse);
     });
 
-    test('a join that comes to its key after This is my first device was '
+    test('a join that comes to its key after Set up my first device was '
         'chosen does not take it', () async {
       final mac = await adding('c0ffee0000000001', 'MacBook Pro');
       final phone = await device('a1b2c3d4e5f60011', 'Pixel 8');
@@ -847,7 +847,7 @@ void main() {
       expect(phone.hasKey, isFalse);
       expect(await keyInFile(), isNull);
 
-      // The user opens Add a device on the Mac again and types its digits.
+      // The user opens Add another device on the Mac again and types its digits.
       await mac.openAdding();
       expect(await joiner.join(mac.adding!.digits), JoinResult.added);
       expect(phone.hasKey, isTrue);

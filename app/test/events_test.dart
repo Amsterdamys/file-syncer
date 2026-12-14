@@ -157,9 +157,9 @@ void main() {
       'Cannot listen: port 8765 is taken',
       'Not set up: answering on port 8765, accepting nothing',
       'Stopped listening',
-      'Add a device: opened',
-      'Add a device: a device was added',
-      'Add a device: closed',
+      'Add another device: opened',
+      'Add another device: a device was added',
+      'Add another device: closed',
       'Key: this device was set up',
       'Key: changed',
     ]);

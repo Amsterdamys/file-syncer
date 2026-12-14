@@ -1,8 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// The system did not take what [StartAtLogin.set] asked of it.
+class LoginItemFailure implements Exception {
+  const LoginItemFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'LoginItemFailure: $message';
+}
+
 /// Starts the app when the user logs in, or stops doing so.
 abstract interface class StartAtLogin {
+  /// Throws a [LoginItemFailure] or a [FileSystemException] when the
+  /// system refused to turn it on.
   Future<void> set(bool on);
 }
 
@@ -98,10 +110,13 @@ class RunKeyLoginItem implements StartAtLogin {
       );
       // Removing an entry that isn't there is no trouble.
       if (on && result.exitCode != 0) {
-        log('start at login: ${'${result.stderr}'.trim()}');
+        final said = '${result.stderr}'.trim();
+        log('start at login: $said');
+        throw LoginItemFailure(said);
       }
     } on ProcessException catch (e) {
       log('start at login: ${e.message}');
+      if (on) throw LoginItemFailure(e.message);
     }
   }
 }

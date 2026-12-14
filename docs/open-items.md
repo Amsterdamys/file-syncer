@@ -4,6 +4,46 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Tide: first start, pairing and settings: built, seen only in tests (2026-12-14)
+
+The first screen, **Add another device**, **Join my devices**, the
+settings with their three sections, **Encryption & recovery** and Check
+connection have the design's look and the new names
+(`docs/decisions.md`, "Tide: first start, pairing and settings").
+
+- **Nothing was seen on any device, emulator or simulator, and no app
+  was built.** Only Dart changed; the widget tests ran on the build Mac.
+  Nobody has looked at one of these screens with their eyes: spacing,
+  the drawn pictures of the two devices with the arrow (`CodePath`), the
+  colours in the dark, the real fonts.
+- **Fit was tested, not seen:** phone 396 × 840, a computer's window at
+  420 × 540, 810 × 620 and 1190 × 735, in three languages at twice the
+  text size, in Roboto. Segoe UI and San Francisco are other widths.
+- **The Russian and Serbian words are the implementer's** and were not
+  read by the owner: the three sections above all («Устройства», «Приём»,
+  «Приложение»; „Uređaji", „Prijem", „Aplikacija").
+- **Start at login that the system refuses** was tried only with a fake
+  `reg` and a folder that cannot be written. On a Mac a refusal is a
+  file that cannot be written; whether macOS can refuse in another way
+  that the app does not notice was not looked for.
+- **The keyboard in the settings on a computer:** Escape and ⌘, were
+  tested; the order of Tab through the three sections and the cards was
+  not walked through, nor a screen reader on any system.
+- **The tutorial film and the pictures in `designs/screenshots/` show
+  the old names and the old screens** ("This is my first device", "Join
+  other devices", "Add a device", the old settings). `README.md` is
+  updated; `tool/whats_new.json` keeps the words of the versions it
+  describes.
+- **Left out:** the design keeps the three sections visible over a page
+  opened from them; here such a page covers them. The join page does
+  not say how many devices are left. "Set up later" and the design's
+  page of digits after **Set up my first device** were not built, by
+  decision.
+- **Comments in `protocol/` and `receiver/` were renamed with the
+  buttons**; a few of those lines are now longer than 80 letters.
+- Older entries below still say "Start over", "General" and "the name
+  box" where they describe what was seen then.
+
 ## The local database and the known devices: built, seen only in tests (2026-12-14)
 
 The app has a SQLite database beside its settings file, and remembers in
@@ -35,8 +75,8 @@ ticked by itself any more.
 - **There is no way to forget one known device.** A device that was
   given away, or an app that was installed again while its device was
   not ticked (it then has a new id), stays in the list as offline
-  until this device changes its circle (**Join other devices** or
-  **Start over with a new key**). Only a ticked device that comes back
+  until this device changes its circle (**Join my devices** or
+  **Reset encryption**). Only a ticked device that comes back
   under a new id, with the same name, has its old row replaced.
 - **Home still shows an offline device with "Not found in last
   search"** and nothing of when it was seen. The time is in the model
@@ -299,8 +339,8 @@ the builder.
 
 Published as 2.1.1 (build 10). Before that it was on the owner's Mac,
 two phones and laptop as a test build named 2.1.1 with build 9:
-**Join other devices** on the first start too, the new lines of
-**Add a device**. The owner asked for the release after it; what they
+**Join my devices** on the first start too, the new lines of
+**Add another device**. The owner asked for the release after it; what they
 looked at was not reported. Seen only in tests by the builder.
 
 - The pictures of the first start, the joining page and **Add a
@@ -377,7 +417,7 @@ playing with the sound off, the steps list and a jump to step 3, the
 
 After that the pull down was rebuilt (the whole page moves down, stays
 down with its sign while the search runs, then goes up), and a search
-now starts by itself when **Add a device** is closed: both seen only
+now starts by itself when **Add another device** is closed: both seen only
 in tests by the builder.
 
 Installed as the test version 2.0.9 (build 8) on the owner's Mac,
@@ -444,7 +484,7 @@ and send as a device would) and never with the owner's devices:
   seen 60, not seen 14, wrong 4. Seen: the first
   start both ways; joining with played hosts (the digit keyboard, Join at
   the sixth digit, no device adding, these digits tried too often, the
-  warning with its count, two hosts adding at once); **Add a device**
+  warning with its count, two hosts adding at once); **Add another device**
   (the digits, the countdown, "Added", three wrong tries with the line
   about strangers, closing after five minutes, **Done**, **Cancel**);
   the screen and the processor and Wi-Fi locks held while it is open
@@ -494,7 +534,7 @@ language, and a version 1 device never sent to nor waited for.
   icons, every page in dark, the pixel look against the design.
 - On the iPhone, iPad and Mac: "no device is adding", "could not add"
   and the minute (not tried there), the end after five minutes (not
-  waited for), the screen kept on while Add a device is open, two
+  waited for), the screen kept on while Add another device is open, two
   devices adding at once, switching light and dark while the app runs,
   ⌘, as a real keystroke, two displays, six files in the Mac's panel,
   hover and focus looks.
@@ -636,7 +676,7 @@ The tests on that branch were 22, 129 and 1752
 - Escape on a real window, on the review page and on the sending page; a
   screen reader reading the meter's label and value.
 - `Panel` keeps its buttons outside the scroll view, which changes the
-  name, update, joining and Add a device boxes too. `Panel` is also used
+  name, update, joining and Add another device boxes too. `Panel` is also used
   by the phone's pages (`phone_shell.dart`, `ios_shell.dart`,
   `in_app.dart`), the iPad included: nobody has seen this on a real
   computer, phone or iPad.
@@ -657,7 +697,7 @@ The tests on that branch were 22, 129 and 1752
 - The same checks as on the Mac for the computer's pages: the 150 ms
   fade, the `TxButton` focus ring, the minus on a file row and the
   meter read by a screen reader, Escape on the review and sending pages,
-  and the name, update, joining and Add a device boxes with `Panel`'s
+  and the name, update, joining and Add another device boxes with `Panel`'s
   buttons outside the scroll view.
 - The pixel look of every computer page (home, the compact home, review,
   sending, arrival, question, received text, Settings, name, update)
@@ -705,7 +745,7 @@ The tests on that branch were 22, 129 and 1752
   list and the send cards is what they are drawn at. Seen only in the
   widget tests, whose font is wider than the Mac's and Windows' own.
 
-## The screens of 2.0: the first start, Add a device, joining, Start over: seen on the emulator and the simulator, not on a real device
+## The screens of 2.0: the first start, Add another device, joining, Start over: seen on the emulator and the simulator, not on a real device
 
 *Most of what this section lists was seen on 2026-12-12 on the
 Android emulator and the iOS simulator ("2.0 on the emulator and the
@@ -733,24 +773,24 @@ anybody, on any device, emulator or simulator:
   new digits needed); Cancel and the back arrow while it looks; the
   minute after which it gives up; the warning before it, with its number
   of devices.
-- **Add a device:** the digits in their new look, in each system's own
+- **Add another device:** the digits in their new look, in each system's own
   font (whether Windows draws its figures of one width is not seen);
   "Open for 4:52" counting down each second; "Added: …", three wrong
   tries with the line about strangers, and the end after five minutes;
   Done and Cancel.
-- **The screen kept on** while Add a device is open, on an Android phone,
+- **The screen kept on** while Add another device is open, on an Android phone,
   an iPhone and an iPad, and let go after it. Off the screen, an Android
   phone that receives in the background keeps its locks on the
   processor and the Wi-Fi, and a new device joins it with its screen
   dark; with background receiving off, and on an iPhone or iPad, they
-  are let go, and taken again when the app is back while Add a device
+  are let go, and taken again when the app is back while Add another device
   is still open.
-- **Start over with a new key:** its question, and the other devices no
+- **Reset encryption:** its question, and the other devices no
   longer finding this one afterwards.
 - **Settings:** the three new rows on a phone and an iPad, and the three
   rows with buttons on a Mac and on Windows, with the note under them.
 - **TalkBack and VoiceOver:** the digits read as one ("418 205"), the
-  computer's buttons read with their row ("Add a device · Your
+  computer's buttons read with their row ("Add another device · Your
   devices").
 - **A real joining between two devices,** on any pair: the key handed
   over, the new device in the list at once, two devices adding at once,
@@ -1036,7 +1076,7 @@ is waited for): each has a test now.
 - **When nothing is found, the list spoke of two devices and their
   codes** (seen 2026-12-11 in 1.5.9). Since 2.0 it says "Open File
   Syncer on your devices, on the same Wi-Fi. Add new ones in Settings ›
-  Add a device. A VPN can hide devices."
+  Add another device. A VPN can hide devices."
 
 ## The list before sending and the two popups: published in 1.1.0, on the owner's devices no send seen yet
 
@@ -2873,7 +2913,7 @@ window and a real Windows window with the fix.
   its file, as after a restart, and says "Couldn't add this device. Try
   again."; a new try saves the key again. The adding device has handed
   its key over by then and says "Added: …", and its digits no longer
-  work: Add a device has to be opened there again. **This is my first
+  work: Add another device has to be opened there again. **This is my first
   device** and **Start over** say nothing when saving fails, as the
   other settings do not.
 - **The words "not found" no longer name a code** (since 2026-12-12):
@@ -2882,7 +2922,7 @@ window and a real Windows window with the fix.
   The README speaks of the key since 2026-12-12.
 - **The joining candidates are not de-duplicated on id plus
   certificate.** A host with two addresses is two candidates, so wrong
-  digits count twice there and **Add a device** closes after two wrong
+  digits count twice there and **Add another device** closes after two wrong
   typings (`docs/decisions.md`). A later fix: take one address per id
   once it has shown the circle's certificate.
 - **SPAKE2 is not constant-time** (pointycastle and `BigInt`, against
@@ -2893,7 +2933,7 @@ window and a real Windows window with the fix.
   closes it early.
 - **Android:** a receiver in the background that has nothing to do
   holds no lock, so a dark phone may sleep. Whether a dark phone with
-  **Add a device** open answers a join's first request at once was seen
+  **Add another device** open answers a join's first request at once was seen
   once on the emulator (a guest joined with the screen dark), not on a
   real phone.
 - **The phone's card for an empty search does not scroll.** A first

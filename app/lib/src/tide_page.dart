@@ -164,7 +164,17 @@ class TidePage extends StatelessWidget {
     this.onBack,
     this.onEscape,
     this.takesFocus = true,
+    this.barTitle,
+    this.width = kTidePageWidth,
   });
+
+  /// What the bar says beside the way back in place of the app's name:
+  /// "Settings" on the pages that the settings open.
+  final String? barTitle;
+
+  /// How wide the column is at the most, with its [kTidePagePad] at each
+  /// side.
+  final double width;
 
   final String title;
   final List<Widget> body;
@@ -190,6 +200,7 @@ class TidePage extends StatelessWidget {
     final phone = Device.phoneOf(context);
     final width = MediaQuery.sizeOf(context).width;
     final head = Masthead(
+      title: barTitle,
       onBack: onBack,
       backLabel: onBack == null
           ? null
@@ -220,7 +231,7 @@ class TidePage extends StatelessWidget {
           );
     final column = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kTidePageWidth),
+        constraints: BoxConstraints(maxWidth: this.width),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             kTidePagePad,
@@ -235,16 +246,27 @@ class TidePage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 17),
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    textScaler: headingScaler(context),
-                    style: TextStyle(
-                      fontSize: 29,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1.1,
-                      color: p.ink,
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      const style = TextStyle(
+                        fontSize: 29,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -1.1,
+                      );
+                      // A long word on a narrow phone stays whole.
+                      return Text(
+                        title,
+                        textScaler: wholeWordScaler(
+                          context,
+                          title,
+                          style,
+                          box.maxWidth,
+                          wanted: headingScaler(context),
+                        ),
+                        style: style.copyWith(color: p.ink),
+                      );
+                    },
                   ),
                 ),
               ),

@@ -363,7 +363,6 @@ abstract class Strings {
 
   // The computer's window and menu.
   String get saveTo;
-  String get change;
   String get showInFinder;
   String get afterSaved;
   String get justNotify;
@@ -376,15 +375,8 @@ abstract class Strings {
   String get menuSettings;
   String get menuQuit;
 
-  /// The name of the folder files are received into, on a computer's
-  /// Settings.
-  String get receivingFolder;
-
   /// Under Quit on Windows: closing the window only minimises the app.
   String get quitNote;
-
-  /// "Version", over the number, in a computer's Settings.
-  String get versionLabel;
 
   /// Ends the app.
   String get quitApp;
@@ -448,19 +440,23 @@ abstract class Strings {
 
   /// The first start: the two ways, and what they are about.
   String get firstDevice;
-  String get addToMine;
+  String get firstDeviceHint;
+  String get joinMineHint;
   String get circleSetupText;
 
-  /// **Add a device**: what the new device is to do, how long the digits
-  /// still work ("Open for 4:52"), and how it stands.
+  /// **Add another device**: what the new device is to do, how long the
+  /// digits still work ("Expires in 4:52"), and how it stands.
   String get addDevice;
   String get addingText;
   String addingOpenFor(Duration left);
   String get addingWaiting;
+  String get addingKeepOpen;
+  String get connectedTitle;
+  String get connectedText;
+  String get expiredTitle;
+  String get showNewCode;
+  String get tooManyTitle;
 
-  /// Under the digits: what the button is called on a device that is
-  /// already set up or not: where the button is found.
-  String get addingAlready;
   String addedName(String name);
   String get addingTooMany;
   String get addingExpired;
@@ -472,6 +468,34 @@ abstract class Strings {
   /// and how it ended.
   String get joinText;
   String get joinLooking;
+  String get joinIncomplete;
+  String get joinLeaves;
+  String get codeHere;
+  String get codeOther;
+  String get addDeviceHint;
+  String get joinMineCard;
+  String get missingDevice;
+  String get missingDeviceText;
+  String get recoveryTitle;
+  String get recoveryText;
+  String get lostDevice;
+  String get lostDeviceText;
+  String get resetEncryption;
+  String get resetTitle;
+  String get resetWarning;
+  String get newKeyTitle;
+  String get newKeyText;
+  String get rename;
+  String get renameTitle;
+  String get nameBlank;
+  String get tabSetup;
+  String get tabReceiving;
+  String get tabApp;
+  String get settingsSections;
+  String get changeFolder;
+  String get backgroundGroup;
+  String get openInFiles;
+  String get startAtLoginFailed;
   String get joinNoMatch;
   String get joinNobody;
   String get joinFailed;
@@ -479,24 +503,10 @@ abstract class Strings {
   /// The digits were tried as often as they may be.
   String get joinNewDigits;
 
-  /// Before a device that has a key joins other devices, when the last
-  /// search found [count] of its own.
-  String leaveWarning(int count);
-
-  /// The settings: the phone's rows, the computer's labels and short
-  /// buttons, what Start over asks first, and the note under them.
-  String get joinOther;
-  String get startOver;
-  String get startOverWarning;
-  String get yourDevices;
-  String get otherDevices;
-  String get keyLabel;
+  /// **Join my devices**, on the first screen and in the settings, and
+  /// the button that joins.
+  String get joinMine;
   String get joinButton;
-  String get startOverButton;
-  String get circleNote;
-
-  /// What Start over says once the new key is made.
-  String get startOverDone;
 
   /// In place of the state of one's own device that runs version 1.
   String get outdatedHint;
@@ -621,8 +631,6 @@ abstract class Strings {
 
   /// "This Mac", or "This PC" on Windows.
   String get thisComputer;
-  String get receivingGroup;
-  String get general;
   String get nameHint;
   String get sixDigitCode;
 
@@ -638,9 +646,6 @@ abstract class Strings {
 
   /// "Version 1.2.0".
   String version(String number);
-
-  /// The heading of the rows on a phone.
-  String get updates;
 
   /// The button that looks for a newer version now and takes it.
   String get updateToLatest;
@@ -685,17 +690,17 @@ abstract class Strings {
   /// The tutorial: the button of the first start, the row of the
   /// settings, and the name of the film and of its button on home.
   String get watchTutorial;
-  String get tutorialRow;
 
   // Check connection.
   String get checkConnection;
   String get checkAgain;
+  String get checkReady;
+  String get checkNotReady;
   String get checkLooking;
   String get checkVpnOn;
   String get checkVpnSeemsOn;
   String get checkVpnContinue;
   String get checkVpnOff;
-  String get checkThisDevice;
   String get checkHasAddress;
   String get checkNoAddress;
   String get checkNoAddressHelp;
@@ -728,6 +733,7 @@ abstract class Strings {
   String get checkKindNotSetUp;
   String get checkVersion1;
   String get copyReport;
+  String get reportTitle;
   String get reportNote;
   String get reportCopied;
   String get fruitApple;
@@ -1065,13 +1071,11 @@ class _En extends Strings {
   @override
   String get saveTo => 'Save files to';
   @override
-  String get change => 'Change';
-  @override
   String get showInFinder => windows ? 'Show in Explorer' : 'Show in Finder';
   @override
   String get afterSaved => 'After saving';
   @override
-  String get justNotify => windows ? 'Do nothing' : 'Just notify me';
+  String get justNotify => 'Just notify me';
   @override
   String get showThemInFinder =>
       windows ? 'Show in Explorer' : 'Show in Finder';
@@ -1085,10 +1089,6 @@ class _En extends Strings {
   String get menuSettings => 'Settings…';
   @override
   String get menuQuit => 'Quit';
-  @override
-  String get versionLabel => 'Version';
-  @override
-  String get receivingFolder => 'Receiving folder';
   @override
   String get quitNote =>
       'Closing the window keeps File Syncer running: its icon stays next '
@@ -1157,84 +1157,138 @@ class _En extends Strings {
   String get channelEvents => 'Files, texts and questions';
 
   @override
-  String get firstDevice => 'This is my first device';
+  String get firstDevice => 'Set up my first device';
   @override
-  String get addToMine => 'Join other devices';
+  String get firstDeviceHint => 'Start here if you’re new to File Syncer.';
+  @override
+  String get joinMineHint => 'Enter a code from a device you already use.';
   @override
   String get circleSetupText =>
-      'Your devices share a key that only they know. Start on your first '
-      'device, then add the others from it.';
+      'Open File Syncer on both devices and connect them to the same '
+      'Wi-Fi.';
   @override
-  String get addDevice => 'Add a device';
+  String get addDevice => 'Add another device';
   @override
   String get addingText =>
-      'On the new device, choose "Join other devices" and type:';
+      'On the new device, choose "Join my devices". Enter this code '
+      'there.';
   @override
-  String addingOpenFor(Duration left) => 'These digits work for ${clock(left)}';
+  String addingOpenFor(Duration left) => 'Expires in ${clock(left)}';
   @override
   String get addingWaiting => 'Waiting for the new device…';
   @override
-  String get addingAlready =>
-      'It is on the first screen of a new device, and in the settings '
-      'of one that is already set up (on a computer: "Other devices" › '
-      '"Join").';
+  String get addingKeepOpen =>
+      'Keep this screen open and use the same Wi-Fi on both devices.';
+  @override
+  String get connectedTitle => 'Connected';
+  @override
+  String get connectedText =>
+      'You can now send files and text between these devices.';
+  @override
+  String get expiredTitle => 'Code expired';
+  @override
+  String get showNewCode => 'Show a new code';
+  @override
+  String get tooManyTitle => 'Too many attempts';
   @override
   String addedName(String name) => 'Added: $name';
   @override
   String get addingTooMany =>
-      'Three wrong tries. Open "Add a device" again for new digits.';
+      'Three wrong tries closed this code. Show a new code, then try '
+      'again.';
   @override
   String get addingExpired =>
-      'Closed after five minutes. Open "Add a device" again for new digits.';
+      'The five minutes are up. Start again with a fresh code.';
   @override
   String get addingStrangers =>
       'Wrong tries can come from someone else on this Wi-Fi.';
   @override
   String get joinText =>
-      'Type the six digits that "Add a device" shows on one of your '
-      'devices. The digits work for five minutes.';
+      'On a device you already use, open Settings → Setup → Add '
+      'another device. It will show six digits.';
   @override
   String get joinLooking => 'Looking for your other device…';
   @override
-  String get joinNoMatch =>
-      "The code didn't match. Check the six digits on your other device.";
+  String get joinIncomplete => 'Enter all six digits.';
+  @override
+  String get joinLeaves =>
+      'Joining will disconnect this device from your current devices.';
+  @override
+  String get codeHere => 'Here';
+  @override
+  String get codeOther => 'Other';
+  @override
+  String get addDeviceHint => 'Show a code here. Type it on the new device.';
+  @override
+  String get joinMineCard =>
+      'Get a code from your other device. Enter it here.';
+  @override
+  String get missingDevice => 'Missing a device?';
+  @override
+  String get missingDeviceText => 'Check both devices on the same Wi-Fi.';
+  @override
+  String get recoveryTitle => 'Encryption & recovery';
+  @override
+  String get recoveryText =>
+      'Only your devices share the key that protects your files and '
+      'text. Any device you’ve set up can add another.';
+  @override
+  String get lostDevice => 'Lost a device?';
+  @override
+  String get lostDeviceText =>
+      'Create a new key and add just the devices you still have.';
+  @override
+  String get resetEncryption => 'Reset encryption';
+  @override
+  String get resetTitle => 'Reset encryption?';
+  @override
+  String get resetWarning =>
+      'This device will get a new key. Active sends will stop. You’ll '
+      'need to add each of your other devices again.';
+  @override
+  String get newKeyTitle => 'New key created';
+  @override
+  String get newKeyText => 'Add your other devices again, one at a time.';
+  @override
+  String get rename => 'Rename';
+  @override
+  String get renameTitle => 'Rename this device';
+  @override
+  String get nameBlank => 'Enter a name first.';
+  @override
+  String get tabSetup => 'Setup';
+  @override
+  String get tabReceiving => 'Receiving';
+  @override
+  String get tabApp => 'App';
+  @override
+  String get settingsSections => 'Settings sections';
+  @override
+  String get changeFolder => 'Change folder';
+  @override
+  String get backgroundGroup => 'Background';
+  @override
+  String get openInFiles => 'Open in Files';
+  @override
+  String get startAtLoginFailed =>
+      'Couldn’t turn on Start at login. Check that the system allows '
+      'it, then try again.';
+  @override
+  String get joinNoMatch => 'That code didn’t match. Check the other screen.';
   @override
   String get joinNobody =>
-      'No device is adding right now. Open "Add a device" on one of your '
-      'devices.';
+      'No device is showing a code right now. Open "Add another '
+      'device" on one of your devices.';
   @override
   String get joinFailed => "Couldn't add this device. Try again.";
   @override
   String get joinNewDigits =>
-      'These digits were tried too often. On your other device, open '
-      '"Add a device" again for new digits.';
+      'This code was tried too often. Show a new code on the other '
+      'device, then try again.';
   @override
-  String leaveWarning(int count) =>
-      'This device will leave its $count '
-      '${count == 1 ? 'device' : 'devices'} and join the new ones.';
+  String get joinMine => 'Join my devices';
   @override
-  String get joinOther => 'Join other devices';
-  @override
-  String get startOver => 'Start over with a new key';
-  @override
-  String get startOverWarning =>
-      'Every other device will have to be added again.';
-  @override
-  String get yourDevices => 'Your devices';
-  @override
-  String get otherDevices => 'Other devices';
-  @override
-  String get keyLabel => 'Key';
-  @override
-  String get joinButton => 'Join';
-  @override
-  String get startOverButton => 'Start over';
-  @override
-  String get circleNote =>
-      'Only devices that share the key see each other. What they send is '
-      'encrypted.';
-  @override
-  String get startOverDone => 'New key made. Add your other devices again.';
+  String get joinButton => 'Join devices';
   @override
   String get outdatedHint => 'update File Syncer there';
   @override
@@ -1379,15 +1433,11 @@ class _En extends Strings {
   @override
   String get thisComputer => windows ? 'This PC' : 'This Mac';
   @override
-  String get receivingGroup => 'Receiving';
+  String get nameHint => 'This is the name your other devices see.';
   @override
-  String get general => 'General';
+  String get sixDigitCode => 'Enter that code here';
   @override
-  String get nameHint => 'Shown on your other devices';
-  @override
-  String get sixDigitCode => 'Six-digit code';
-  @override
-  String get accessTitle => 'Allow file access';
+  String get accessTitle => 'Save incoming files';
   @override
   String get codeSetupTitle => 'Connect your devices';
   @override
@@ -1396,8 +1446,6 @@ class _En extends Strings {
   String get done => 'Done';
   @override
   String version(String number) => 'Version $number';
-  @override
-  String get updates => 'Updates';
   @override
   String get updateToLatest => 'Check for updates';
   @override
@@ -1409,7 +1457,7 @@ class _En extends Strings {
   @override
   String get cantCheckUpdate => 'Can’t check right now';
   @override
-  String get autoUpdate => 'Check for updates automatically';
+  String get autoUpdate => 'Check automatically';
   @override
   String get updateTitle => 'Update File Syncer?';
   @override
@@ -1438,14 +1486,16 @@ class _En extends Strings {
   String get updateFailed =>
       'The update didn’t work. File Syncer will offer it again tomorrow.';
   @override
-  String get watchTutorial => 'Watch how it works · 1 min';
-  @override
-  String get tutorialRow => 'How to use File Syncer (video)';
+  String get watchTutorial => 'Watch how it works';
 
   @override
   String get checkConnection => 'Check connection';
   @override
   String get checkAgain => 'Check again';
+  @override
+  String get checkReady => 'This device is ready';
+  @override
+  String get checkNotReady => 'This device needs attention';
   @override
   String get checkLooking => 'Checking…';
   @override
@@ -1458,8 +1508,6 @@ class _En extends Strings {
   String get checkVpnContinue => 'The VPN is off: continue';
   @override
   String get checkVpnOff => 'No VPN is on';
-  @override
-  String get checkThisDevice => 'This device';
   @override
   String get checkHasAddress => 'Connected to Wi-Fi or cable';
   @override
@@ -1495,10 +1543,11 @@ class _En extends Strings {
   @override
   String get checkStillListening => 'Still listening…';
   @override
-  String get checkPictures => 'The same network?';
+  String get checkPictures => 'Do the pictures match?';
   @override
   String get checkPicturesHelp =>
-      'Open Check connection on the other device too, and compare the three pictures.';
+      'Open Check connection on the other device. Compare all three '
+      'pictures in order.';
   @override
   String get checkMatch => 'They match';
   @override
@@ -1531,16 +1580,20 @@ class _En extends Strings {
   @override
   String get checkYours => 'Yours';
   @override
-  String get checkNotAdded => 'Not added to your devices';
+  String get checkNotAdded => 'Not added';
   @override
-  String get checkKindNotSetUp => 'Not set up yet';
+  String get checkKindNotSetUp => 'Not set up';
   @override
   String get checkVersion1 => 'Version 1: update File Syncer there';
   @override
   String get copyReport => 'Copy report';
   @override
+  String get reportTitle => 'Copy connection report?';
+  @override
   String get reportNote =>
-      'The report holds the names of devices and their addresses on this network. It holds no key, no file names and no text you sent.';
+      'The report includes device names, local addresses and recent '
+      'connection events. It excludes codes, keys, file names and '
+      'sent text.';
   @override
   String get reportCopied => 'Report copied';
   @override
@@ -1938,14 +1991,12 @@ class _Ru extends Strings {
   @override
   String get saveTo => 'Папка для файлов';
   @override
-  String get change => 'Изменить';
-  @override
   String get showInFinder =>
       windows ? 'Показать в Проводнике' : 'Показать в Finder';
   @override
   String get afterSaved => 'После сохранения';
   @override
-  String get justNotify => windows ? 'Ничего не делать' : 'Только уведомлять';
+  String get justNotify => 'Только уведомлять';
   @override
   String get showThemInFinder =>
       windows ? 'Показывать в Проводнике' : 'Показывать в Finder';
@@ -1959,10 +2010,6 @@ class _Ru extends Strings {
   String get menuSettings => 'Настройки…';
   @override
   String get menuQuit => 'Завершить';
-  @override
-  String get versionLabel => 'Версия';
-  @override
-  String get receivingFolder => 'Папка для полученных файлов';
   @override
   String get quitNote =>
       'После закрытия окна File Syncer работает дальше: его значок '
@@ -2032,93 +2079,151 @@ class _Ru extends Strings {
   String get channelEvents => 'Файлы, тексты и вопросы';
 
   @override
-  String get firstDevice => 'Это моё первое устройство';
+  String get firstDevice => 'Настроить первое устройство';
   @override
-  String get addToMine => 'Присоединиться к другим устройствам';
+  String get firstDeviceHint =>
+      'Начните здесь, если File Syncer у вас впервые.';
+  @override
+  String get joinMineHint =>
+      'Введите код с устройства, которым уже пользуетесь.';
   @override
   String get circleSetupText =>
-      'У ваших устройств общий ключ, который знают только они. Начните с '
-      'первого устройства, затем добавьте с него остальные.';
+      'Откройте File Syncer на обоих устройствах и подключите их к '
+      'одной сети Wi-Fi.';
   @override
-  String get addDevice => 'Добавить устройство';
+  String get addDevice => 'Добавить ещё устройство';
   @override
   String get addingText =>
-      'На новом устройстве выберите «Присоединиться к другим '
-      'устройствам» и введите:';
+      'На новом устройстве выберите «Присоединиться к моим '
+      'устройствам». Введите там этот код.';
   @override
-  String addingOpenFor(Duration left) => 'Цифры действуют ещё ${clock(left)}';
+  String addingOpenFor(Duration left) => 'Действует ещё ${clock(left)}';
   @override
   String get addingWaiting => 'Ждём новое устройство…';
   @override
-  String get addingAlready =>
-      'Эта кнопка есть на первом экране нового устройства и в '
-      'настройках уже настроенного (на компьютере: «Другие устройства» › '
-      '«Присоединиться»).';
+  String get addingKeepOpen =>
+      'Не закрывайте этот экран. Оба устройства должны быть в одной '
+      'сети Wi-Fi.';
+  @override
+  String get connectedTitle => 'Подключено';
+  @override
+  String get connectedText =>
+      'Теперь между этими устройствами можно отправлять файлы и '
+      'текст.';
+  @override
+  String get expiredTitle => 'Код истёк';
+  @override
+  String get showNewCode => 'Показать новый код';
+  @override
+  String get tooManyTitle => 'Слишком много попыток';
   @override
   String addedName(String name) => 'Добавлено: $name';
   @override
   String get addingTooMany =>
-      'Три неверные попытки. Откройте «Добавить устройство» снова, чтобы '
-      'получить новые цифры.';
+      'После трёх неверных попыток код закрыт. Покажите новый код и '
+      'попробуйте ещё раз.';
   @override
   String get addingExpired =>
-      'Закрыто через пять минут. Откройте «Добавить устройство» снова, '
-      'чтобы получить новые цифры.';
+      'Пять минут истекли. Начните заново с новым кодом.';
   @override
   String get addingStrangers =>
       'Неверные попытки могут быть и от кого-то другого в этой сети Wi-Fi.';
   @override
   String get joinText =>
-      'Введите шесть цифр, которые показывает «Добавить устройство» на '
-      'одном из ваших устройств. Цифры действуют пять минут.';
+      'На устройстве, которым вы уже пользуетесь, откройте '
+      '«Настройки» → «Устройства» → «Добавить ещё устройство». Там '
+      'появятся шесть цифр.';
   @override
   String get joinLooking => 'Ищем ваше другое устройство…';
   @override
-  String get joinNoMatch =>
-      'Код не подошёл. Проверьте шесть цифр на другом устройстве.';
+  String get joinIncomplete => 'Введите все шесть цифр.';
+  @override
+  String get joinLeaves =>
+      'После присоединения это устройство отключится от ваших '
+      'нынешних устройств.';
+  @override
+  String get codeHere => 'Здесь';
+  @override
+  String get codeOther => 'Другое';
+  @override
+  String get addDeviceHint =>
+      'Покажите код здесь. Введите его на новом устройстве.';
+  @override
+  String get joinMineCard =>
+      'Получите код на другом устройстве. Введите его здесь.';
+  @override
+  String get missingDevice => 'Не видно устройства?';
+  @override
+  String get missingDeviceText =>
+      'Проверьте оба устройства в одной сети Wi-Fi.';
+  @override
+  String get recoveryTitle => 'Шифрование и восстановление';
+  @override
+  String get recoveryText =>
+      'Ключ, который защищает ваши файлы и текст, есть только у ваших '
+      'устройств. Любое настроенное устройство может добавить ещё '
+      'одно.';
+  @override
+  String get lostDevice => 'Потеряли устройство?';
+  @override
+  String get lostDeviceText =>
+      'Создайте новый ключ и добавьте только те устройства, которые у '
+      'вас остались.';
+  @override
+  String get resetEncryption => 'Сбросить шифрование';
+  @override
+  String get resetTitle => 'Сбросить шифрование?';
+  @override
+  String get resetWarning =>
+      'Это устройство получит новый ключ. Текущие отправки '
+      'остановятся. Каждое из остальных устройств придётся добавить '
+      'заново.';
+  @override
+  String get newKeyTitle => 'Новый ключ создан';
+  @override
+  String get newKeyText => 'Добавьте остальные устройства заново, по одному.';
+  @override
+  String get rename => 'Переименовать';
+  @override
+  String get renameTitle => 'Переименовать устройство';
+  @override
+  String get nameBlank => 'Сначала введите имя.';
+  @override
+  String get tabSetup => 'Устройства';
+  @override
+  String get tabReceiving => 'Приём';
+  @override
+  String get tabApp => 'Приложение';
+  @override
+  String get settingsSections => 'Разделы настроек';
+  @override
+  String get changeFolder => 'Изменить папку';
+  @override
+  String get backgroundGroup => 'В фоне';
+  @override
+  String get openInFiles => 'Открыть в «Файлах»';
+  @override
+  String get startAtLoginFailed =>
+      'Не удалось включить запуск при входе. Проверьте, что система '
+      'это разрешает, и попробуйте ещё раз.';
+  @override
+  String get joinNoMatch => 'Код не подошёл. Сверьте его с другим экраном.';
   @override
   String get joinNobody =>
-      'Сейчас ни одно устройство не добавляет. Откройте «Добавить '
-      'устройство» на одном из ваших устройств.';
+      'Сейчас ни одно устройство не показывает код. Откройте '
+      '«Добавить ещё устройство» на одном из ваших устройств.';
   @override
   String get joinFailed =>
       'Не удалось добавить это устройство. Попробуйте ещё раз.';
   @override
   String get joinNewDigits =>
-      'Эти цифры пробовали слишком много раз. Откройте «Добавить '
-      'устройство» на другом устройстве снова, чтобы получить новые цифры.';
-  @override
-  String leaveWarning(int count) {
-    final one = count % 10 == 1 && count % 100 != 11;
-    return 'Это устройство отключится от $count '
-        '${one ? 'вашего устройства' : 'ваших устройств'} и подключится к '
-        'новым.';
-  }
+      'Этот код пробовали слишком много раз. Покажите новый код на '
+      'другом устройстве и попробуйте ещё раз.';
 
   @override
-  String get joinOther => 'Присоединиться к другим устройствам';
-  @override
-  String get startOver => 'Начать заново с новым ключом';
-  @override
-  String get startOverWarning =>
-      'Все остальные устройства придётся добавить заново.';
-  @override
-  String get yourDevices => 'Ваши устройства';
-  @override
-  String get otherDevices => 'Другие устройства';
-  @override
-  String get keyLabel => 'Ключ';
+  String get joinMine => 'Присоединиться к моим устройствам';
   @override
   String get joinButton => 'Присоединиться';
-  @override
-  String get startOverButton => 'Начать заново';
-  @override
-  String get circleNote =>
-      'Друг друга видят только устройства с общим ключом. Всё, что они '
-      'отправляют, зашифровано.';
-  @override
-  String get startOverDone =>
-      'Создан новый ключ. Добавьте остальные устройства заново.';
   @override
   String get outdatedHint => 'обновите там File Syncer';
   @override
@@ -2264,15 +2369,11 @@ class _Ru extends Strings {
   @override
   String get thisComputer => windows ? 'Этот компьютер' : 'Этот Mac';
   @override
-  String get receivingGroup => 'Приём файлов';
+  String get nameHint => 'Это имя видят ваши другие устройства.';
   @override
-  String get general => 'Основные';
+  String get sixDigitCode => 'Введите этот код здесь';
   @override
-  String get nameHint => 'Это имя видно на других устройствах';
-  @override
-  String get sixDigitCode => 'Шестизначный код';
-  @override
-  String get accessTitle => 'Разрешите доступ к файлам';
+  String get accessTitle => 'Сохранение полученных файлов';
   @override
   String get codeSetupTitle => 'Соедините устройства';
   @override
@@ -2281,8 +2382,6 @@ class _Ru extends Strings {
   String get done => 'Готово';
   @override
   String version(String number) => 'Версия $number';
-  @override
-  String get updates => 'Обновления';
   @override
   String get updateToLatest => 'Проверить обновления';
   @override
@@ -2294,7 +2393,7 @@ class _Ru extends Strings {
   @override
   String get cantCheckUpdate => 'Сейчас проверить не удаётся';
   @override
-  String get autoUpdate => 'Проверять обновления автоматически';
+  String get autoUpdate => 'Проверять автоматически';
   @override
   String get updateTitle => 'Обновить File Syncer?';
   @override
@@ -2323,14 +2422,16 @@ class _Ru extends Strings {
   String get updateFailed =>
       'Обновить не удалось. File Syncer предложит обновление завтра ещё раз.';
   @override
-  String get watchTutorial => 'Посмотреть, как это работает · 1 мин';
-  @override
-  String get tutorialRow => 'Как пользоваться File Syncer (видео)';
+  String get watchTutorial => 'Посмотреть, как это работает';
 
   @override
   String get checkConnection => 'Проверить связь';
   @override
   String get checkAgain => 'Проверить снова';
+  @override
+  String get checkReady => 'Это устройство готово';
+  @override
+  String get checkNotReady => 'Это устройство требует внимания';
   @override
   String get checkLooking => 'Проверяю…';
   @override
@@ -2343,8 +2444,6 @@ class _Ru extends Strings {
   String get checkVpnContinue => 'VPN выключен: продолжить';
   @override
   String get checkVpnOff => 'VPN не включён';
-  @override
-  String get checkThisDevice => 'Это устройство';
   @override
   String get checkHasAddress => 'Подключено к Wi-Fi или кабелю';
   @override
@@ -2380,10 +2479,11 @@ class _Ru extends Strings {
   @override
   String get checkStillListening => 'Ещё слушаю…';
   @override
-  String get checkPictures => 'Та же сеть?';
+  String get checkPictures => 'Картинки совпадают?';
   @override
   String get checkPicturesHelp =>
-      'Откройте «Проверить связь» и на другом устройстве и сравните три картинки.';
+      'Откройте «Проверить связь» на другом устройстве. Сравните все '
+      'три картинки по порядку.';
   @override
   String get checkMatch => 'Совпадают';
   @override
@@ -2415,16 +2515,20 @@ class _Ru extends Strings {
   @override
   String get checkYours => 'Ваше';
   @override
-  String get checkNotAdded => 'Не добавлено в ваши устройства';
+  String get checkNotAdded => 'Не добавлено';
   @override
-  String get checkKindNotSetUp => 'Ещё не настроено';
+  String get checkKindNotSetUp => 'Не настроено';
   @override
   String get checkVersion1 => 'Версия 1: обновите там File Syncer';
   @override
   String get copyReport => 'Скопировать отчёт';
   @override
+  String get reportTitle => 'Скопировать отчёт о связи?';
+  @override
   String get reportNote =>
-      'В отчёте есть названия устройств и их адреса в этой сети. В нём нет ключа, названий файлов и отправленного текста.';
+      'В отчёте есть названия устройств, локальные адреса и недавние '
+      'события связи. В нём нет кодов, ключей, названий файлов и '
+      'отправленного текста.';
   @override
   String get reportCopied => 'Отчёт скопирован';
   @override
@@ -2828,14 +2932,12 @@ class _Sr extends Strings {
   @override
   String get saveTo => 'Fascikla za fajlove';
   @override
-  String get change => 'Promeni';
-  @override
   String get showInFinder =>
       windows ? 'Prikaži u Exploreru' : 'Prikaži u Finderu';
   @override
   String get afterSaved => 'Nakon čuvanja';
   @override
-  String get justNotify => windows ? 'Ne radi ništa' : 'Samo me obavesti';
+  String get justNotify => 'Samo me obavesti';
   @override
   String get showThemInFinder =>
       windows ? 'Prikaži u Exploreru' : 'Prikaži u Finderu';
@@ -2849,10 +2951,6 @@ class _Sr extends Strings {
   String get menuSettings => 'Podešavanja…';
   @override
   String get menuQuit => 'Izađi';
-  @override
-  String get versionLabel => 'Verzija';
-  @override
-  String get receivingFolder => 'Prijemna fascikla';
   @override
   String get quitNote =>
       'Kada zatvorite prozor, File Syncer radi dalje: njegova ikonica '
@@ -2921,95 +3019,144 @@ class _Sr extends Strings {
   String get channelEvents => 'Fajlovi, tekstovi i pitanja';
 
   @override
-  String get firstDevice => 'Ovo je moj prvi uređaj';
+  String get firstDevice => 'Podesi moj prvi uređaj';
   @override
-  String get addToMine => 'Pridruži se drugim uređajima';
+  String get firstDeviceHint =>
+      'Počnite ovde ako prvi put koristite File Syncer.';
+  @override
+  String get joinMineHint => 'Unesite kod sa uređaja koji već koristite.';
   @override
   String get circleSetupText =>
-      'Vaši uređaji dele ključ koji znaju samo oni. Počnite na prvom '
-      'uređaju, pa sa njega dodajte ostale.';
+      'Otvorite File Syncer na oba uređaja i povežite ih na istu '
+      'Wi-Fi mrežu.';
   @override
-  String get addDevice => 'Dodaj uređaj';
+  String get addDevice => 'Dodaj još jedan uređaj';
   @override
   String get addingText =>
-      'Na novom uređaju izaberite „Pridruži se drugim uređajima“ i '
-      'unesite:';
+      'Na novom uređaju izaberite „Pridruži se mojim uređajima“. Tamo '
+      'unesite ovaj kod.';
   @override
-  String addingOpenFor(Duration left) => 'Cifre važe još ${clock(left)}';
+  String addingOpenFor(Duration left) => 'Važi još ${clock(left)}';
   @override
   String get addingWaiting => 'Čeka se novi uređaj…';
   @override
-  String get addingAlready =>
-      'Ovo dugme je na prvom ekranu novog uređaja i u podešavanjima već '
-      'podešenog (na računaru: „Drugi uređaji“ › „Pridruži se“).';
+  String get addingKeepOpen =>
+      'Ostavite ovaj ekran otvoren i koristite istu Wi-Fi mrežu na '
+      'oba uređaja.';
+  @override
+  String get connectedTitle => 'Povezano';
+  @override
+  String get connectedText =>
+      'Sada možete slati fajlove i tekst između ovih uređaja.';
+  @override
+  String get expiredTitle => 'Kod je istekao';
+  @override
+  String get showNewCode => 'Prikaži novi kod';
+  @override
+  String get tooManyTitle => 'Previše pokušaja';
   @override
   String addedName(String name) => 'Dodato: $name';
   @override
   String get addingTooMany =>
-      'Tri pogrešna pokušaja. Ponovo otvorite „Dodaj uređaj“ za nove cifre.';
+      'Posle tri pogrešna pokušaja kod je zatvoren. Prikažite novi '
+      'kod, pa pokušajte ponovo.';
   @override
   String get addingExpired =>
-      'Zatvoreno posle pet minuta. Ponovo otvorite „Dodaj uređaj“ za nove '
-      'cifre.';
+      'Pet minuta je isteklo. Počnite ponovo sa novim kodom.';
   @override
   String get addingStrangers =>
       'Pogrešni pokušaji mogu doći i od nekog drugog na ovoj Wi-Fi mreži.';
   @override
   String get joinText =>
-      'Unesite šest cifara koje „Dodaj uređaj“ prikazuje na jednom od vaših '
-      'uređaja. Cifre važe pet minuta.';
+      'Na uređaju koji već koristite otvorite Podešavanja → Uređaji → '
+      'Dodaj još jedan uređaj. Prikazaće se šest cifara.';
   @override
   String get joinLooking => 'Traži se vaš drugi uređaj…';
   @override
-  String get joinNoMatch =>
-      'Kod se ne poklapa. Proverite šest cifara na drugom uređaju.';
+  String get joinIncomplete => 'Unesite svih šest cifara.';
+  @override
+  String get joinLeaves =>
+      'Pridruživanjem se ovaj uređaj odvaja od vaših sadašnjih '
+      'uređaja.';
+  @override
+  String get codeHere => 'Ovde';
+  @override
+  String get codeOther => 'Drugi';
+  @override
+  String get addDeviceHint =>
+      'Prikažite kod ovde. Unesite ga na novom uređaju.';
+  @override
+  String get joinMineCard => 'Uzmite kod sa drugog uređaja. Unesite ga ovde.';
+  @override
+  String get missingDevice => 'Nedostaje uređaj?';
+  @override
+  String get missingDeviceText => 'Proverite oba uređaja na istoj Wi-Fi mreži.';
+  @override
+  String get recoveryTitle => 'Šifrovanje i oporavak';
+  @override
+  String get recoveryText =>
+      'Ključ koji štiti vaše fajlove i tekst dele samo vaši uređaji. '
+      'Svaki podešen uređaj može da doda još jedan.';
+  @override
+  String get lostDevice => 'Izgubili ste uređaj?';
+  @override
+  String get lostDeviceText =>
+      'Napravite novi ključ i dodajte samo uređaje koje još imate.';
+  @override
+  String get resetEncryption => 'Resetuj šifrovanje';
+  @override
+  String get resetTitle => 'Resetovati šifrovanje?';
+  @override
+  String get resetWarning =>
+      'Ovaj uređaj će dobiti novi ključ. Slanja u toku će se '
+      'zaustaviti. Svaki od ostalih uređaja moraćete ponovo da '
+      'dodate.';
+  @override
+  String get newKeyTitle => 'Novi ključ je napravljen';
+  @override
+  String get newKeyText => 'Ponovo dodajte ostale uređaje, jedan po jedan.';
+  @override
+  String get rename => 'Preimenuj';
+  @override
+  String get renameTitle => 'Preimenuj ovaj uređaj';
+  @override
+  String get nameBlank => 'Prvo unesite ime.';
+  @override
+  String get tabSetup => 'Uređaji';
+  @override
+  String get tabReceiving => 'Prijem';
+  @override
+  String get tabApp => 'Aplikacija';
+  @override
+  String get settingsSections => 'Odeljci podešavanja';
+  @override
+  String get changeFolder => 'Promeni fasciklu';
+  @override
+  String get backgroundGroup => 'U pozadini';
+  @override
+  String get openInFiles => 'Otvori u aplikaciji Files';
+  @override
+  String get startAtLoginFailed =>
+      'Pokretanje pri prijavi nije uključeno. Proverite da li sistem '
+      'to dozvoljava, pa pokušajte ponovo.';
+  @override
+  String get joinNoMatch => 'Kod se ne poklapa. Proverite drugi ekran.';
   @override
   String get joinNobody =>
-      'Nijedan uređaj trenutno ne dodaje. Otvorite „Dodaj uređaj“ na '
-      'jednom od vaših uređaja.';
+      'Nijedan uređaj trenutno ne prikazuje kod. Otvorite „Dodaj još '
+      'jedan uređaj“ na jednom od vaših uređaja.';
   @override
   String get joinFailed =>
       'Dodavanje ovog uređaja nije uspelo. Pokušajte ponovo.';
   @override
   String get joinNewDigits =>
-      'Ove cifre su isprobane previše puta. Na drugom uređaju ponovo '
-      'otvorite „Dodaj uređaj“ za nove cifre.';
-  @override
-  String leaveWarning(int count) {
-    final ones = count % 10;
-    final tens = count % 100;
-    final mine = ones == 1 && tens != 11
-        ? 'svoj $count uređaj'
-        : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)
-        ? 'svoja $count uređaja'
-        : 'svojih $count uređaja';
-    return 'Ovaj uređaj će napustiti $mine i pridružiti se novima.';
-  }
+      'Ovaj kod je isproban previše puta. Prikažite novi kod na '
+      'drugom uređaju, pa pokušajte ponovo.';
 
   @override
-  String get joinOther => 'Pridruži se drugim uređajima';
-  @override
-  String get startOver => 'Počni ispočetka sa novim ključem';
-  @override
-  String get startOverWarning =>
-      'Sve ostale uređaje moraćete ponovo da dodate.';
-  @override
-  String get yourDevices => 'Vaši uređaji';
-  @override
-  String get otherDevices => 'Drugi uređaji';
-  @override
-  String get keyLabel => 'Ključ';
+  String get joinMine => 'Pridruži se mojim uređajima';
   @override
   String get joinButton => 'Pridruži se';
-  @override
-  String get startOverButton => 'Počni ispočetka';
-  @override
-  String get circleNote =>
-      'Jedan drugog vide samo uređaji sa zajedničkim ključem. Sve što '
-      'šalju je šifrovano.';
-  @override
-  String get startOverDone =>
-      'Napravljen je novi ključ. Ponovo dodajte ostale uređaje.';
   @override
   String get outdatedHint => 'ažurirajte tamo File Syncer';
   @override
@@ -3154,15 +3301,11 @@ class _Sr extends Strings {
   @override
   String get thisComputer => windows ? 'Ovaj računar' : 'Ovaj Mac';
   @override
-  String get receivingGroup => 'Prijem fajlova';
+  String get nameHint => 'Ovo ime vide vaši drugi uređaji.';
   @override
-  String get general => 'Opšte';
+  String get sixDigitCode => 'Unesite taj kod ovde';
   @override
-  String get nameHint => 'Prikazuje se na drugim uređajima';
-  @override
-  String get sixDigitCode => 'Šestocifreni kod';
-  @override
-  String get accessTitle => 'Dozvolite pristup fajlovima';
+  String get accessTitle => 'Čuvanje primljenih fajlova';
   @override
   String get codeSetupTitle => 'Povežite svoje uređaje';
   @override
@@ -3171,8 +3314,6 @@ class _Sr extends Strings {
   String get done => 'Gotovo';
   @override
   String version(String number) => 'Verzija $number';
-  @override
-  String get updates => 'Ažuriranja';
   @override
   String get updateToLatest => 'Proveri ažuriranja';
   @override
@@ -3184,7 +3325,7 @@ class _Sr extends Strings {
   @override
   String get cantCheckUpdate => 'Provera trenutno nije moguća';
   @override
-  String get autoUpdate => 'Automatski proveravaj ažuriranja';
+  String get autoUpdate => 'Proveravaj automatski';
   @override
   String get updateTitle => 'Ažurirati File Syncer?';
   @override
@@ -3214,14 +3355,16 @@ class _Sr extends Strings {
   String get updateFailed =>
       'Ažuriranje nije uspelo. File Syncer će ga sutra ponovo ponuditi.';
   @override
-  String get watchTutorial => 'Pogledaj kako radi · 1 min';
-  @override
-  String get tutorialRow => 'Kako se koristi File Syncer (video)';
+  String get watchTutorial => 'Pogledaj kako radi';
 
   @override
   String get checkConnection => 'Proveri vezu';
   @override
   String get checkAgain => 'Proveri ponovo';
+  @override
+  String get checkReady => 'Ovaj uređaj je spreman';
+  @override
+  String get checkNotReady => 'Ovaj uređaj traži pažnju';
   @override
   String get checkLooking => 'Proveravam…';
   @override
@@ -3234,8 +3377,6 @@ class _Sr extends Strings {
   String get checkVpnContinue => 'VPN je isključen: nastavi';
   @override
   String get checkVpnOff => 'VPN nije uključen';
-  @override
-  String get checkThisDevice => 'Ovaj uređaj';
   @override
   String get checkHasAddress => 'Povezan na Wi-Fi ili kabl';
   @override
@@ -3271,10 +3412,11 @@ class _Sr extends Strings {
   @override
   String get checkStillListening => 'Još slušam…';
   @override
-  String get checkPictures => 'Ista mreža?';
+  String get checkPictures => 'Da li se slike poklapaju?';
   @override
   String get checkPicturesHelp =>
-      'Otvorite „Proveri vezu“ i na drugom uređaju i uporedite tri slike.';
+      'Otvorite „Proveri vezu“ na drugom uređaju. Uporedite sve tri '
+      'slike redom.';
   @override
   String get checkMatch => 'Iste su';
   @override
@@ -3308,16 +3450,20 @@ class _Sr extends Strings {
   @override
   String get checkYours => 'Vaš';
   @override
-  String get checkNotAdded => 'Nije dodat među vaše uređaje';
+  String get checkNotAdded => 'Nije dodat';
   @override
-  String get checkKindNotSetUp => 'Još nije podešen';
+  String get checkKindNotSetUp => 'Nije podešen';
   @override
   String get checkVersion1 => 'Verzija 1: ažurirajte tamo File Syncer';
   @override
   String get copyReport => 'Kopiraj izveštaj';
   @override
+  String get reportTitle => 'Kopirati izveštaj o vezi?';
+  @override
   String get reportNote =>
-      'Izveštaj sadrži nazive uređaja i njihove adrese na ovoj mreži. Ne sadrži ključ, nazive fajlova ni poslati tekst.';
+      'Izveštaj sadrži nazive uređaja, lokalne adrese i nedavne '
+      'događaje veze. Ne sadrži kodove, ključeve, nazive fajlova ni '
+      'poslati tekst.';
   @override
   String get reportCopied => 'Izveštaj je kopiran';
   @override

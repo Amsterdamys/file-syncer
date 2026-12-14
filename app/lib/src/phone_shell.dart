@@ -245,7 +245,7 @@ class PhoneShell implements Shell {
   @override
   Future<void> setMenu(Strings s) async {}
 
-  /// Hears `true` while **Add a device** is open, and `false` once it is
+  /// Hears `true` while **Add another device** is open, and `false` once it is
   /// not: the app keeps the screen on in one place, with what else keeps
   /// it on.
   final void Function(bool on)? awake;

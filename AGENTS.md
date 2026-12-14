@@ -98,7 +98,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-14: protocol 101 tests, receiver 169,
-app 2492. They are judged on the Mac: several use Mac paths and tools.
+app 2466. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
@@ -110,7 +110,7 @@ the owner data.
    log it or paste it. The same for any `Authorization` header, for the
    circle's key in a device's settings (`key` in `settings.json`, since
    2.0: who has it is one of that person's devices), and for the six
-   digits of an open **Add a device** while it is open (and a version 1
+   digits of an open **Add another device** while it is open (and a version 1
    user's six-digit code). A script
    that needs the token reads it inside the script and prints only status
    codes. Since the first release this token is inside every published
@@ -194,7 +194,7 @@ The full list is in `docs/lessons.md`. These six cost the most time:
   to the existing devices.
 - **Devices of 1.x and 2.0 cannot talk at all** (2.0 is a hard cut). All
   of the owner's devices are updated together, and each is added again
-  once (**This is my first device** on one, **Add a device** for the
+  once (**Set up my first device** on one, **Add another device** for the
   others). A 2.0 device lists a 1.x device as "update File Syncer there"
   only when the 1.x one had the same code and the same token.
 - **zsh does not split `$VAR` into words.** `$ADB $DEVICE shell …` fails.

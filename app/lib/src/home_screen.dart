@@ -145,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         body: switch (_hasAccess) {
           null => Center(child: CircularProgressIndicator(color: p.accent)),
           false => IntroPage(
-            emblem: SymbolIcon(Symbol.folder, size: 30, color: p.accent),
+            emblem: SymbolIcon(Symbol.folder, size: 34, color: p.accent),
             title: s.accessTitle,
             text: s.needsAccess(phoneFolderShown(widget.app.settings.folder)),
             actions: [
@@ -239,7 +239,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       send: send,
       s: s,
       panels: panelCount,
-      onAddDevice: () => showAddingBox(context, widget.app),
+      onAddDevice: () => showAddDevice(context, widget.app),
     );
     final shell = widget.app.shell;
     final actions = SendActions(

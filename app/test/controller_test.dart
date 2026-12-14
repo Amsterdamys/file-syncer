@@ -345,6 +345,52 @@ void main() {
     },
   );
 
+  test('setStartAtLogin says whether the system took it', () async {
+    final (c, _) = await started();
+    expect(await c.setStartAtLogin(false), isTrue);
+    expect(await c.setStartAtLogin(true), isTrue);
+    expect(c.settings.startAtLogin, isTrue);
+  });
+
+  test('where the system refuses to start the app at login, setStartAtLogin '
+      'says so and the setting is off, also when it was on', () async {
+    final (c, _) = await started();
+    expect(c.settings.startAtLogin, isTrue, reason: 'on by default');
+    // Where the login items are kept there is a file: nothing can be
+    // written into it.
+    await c.setStartAtLogin(false);
+    loginItem.launchAgentsDir.deleteSync(recursive: true);
+    File(loginItem.launchAgentsDir.path).writeAsStringSync('in the way');
+    expect(await c.setStartAtLogin(true), isFalse);
+    expect(c.settings.startAtLogin, isFalse);
+    expect((await store.load()).startAtLogin, isFalse);
+    // Turning it off is never refused.
+    expect(await c.setStartAtLogin(false), isTrue);
+  });
+
+  test('a Windows login item that reg refuses is a refusal too', () async {
+    final refusing = RunKeyLoginItem(
+      exePath: r'C:\Program Files\File Syncer\screensync.exe',
+      run: (_, _) async => ProcessResult(1, 1, '', 'ERROR: denied'),
+      log: (_) {},
+    );
+    final c = controller = AppController(
+      windows: true,
+      store: store,
+      shell: shell,
+      loginItem: refusing,
+      announcer: announcer,
+      secret: 't0k',
+      port: 0,
+      address: InternetAddress.loopbackIPv4,
+      log: (_) {},
+    );
+    await c.start();
+    expect(await c.setStartAtLogin(true), isFalse);
+    expect(c.settings.startAtLogin, isFalse);
+    expect(c.listeningPort, isNotNull, reason: 'the app runs on');
+  });
+
   test('start applies a saved "don\'t start at login"', () async {
     await loginItem.set(true);
     await started(saved: Settings(folder: folder.path, startAtLogin: false));
@@ -2194,8 +2240,8 @@ void main() {
         'Key: this device was set up',
         'Stopped listening',
         'Listening on port $port',
-        'Add a device: opened',
-        'Add a device: closed',
+        'Add another device: opened',
+        'Add another device: closed',
         'Arrival from Phone: saved, 1 of 1 files saved, 0.0 MB',
         'Key: changed',
         'Stopped listening',
@@ -2306,7 +2352,7 @@ void main() {
       expect((await phone.offer(1, 10))['state'], 'accepted');
     });
 
-    test('This is my first device makes a key and listens over TLS', () async {
+    test('Set up my first device makes a key and listens over TLS', () async {
       keyless();
       final c = build();
       await c.start();
@@ -2358,13 +2404,16 @@ void main() {
       expect(await Phone(port, token: 't0k').put('a', [1], 'x'), 401);
     });
 
-    test('the announcement carries the circle\'s tag, and Add a device is '
-        'not open', () async {
-      final (c, _) = await started();
-      expect(c.tag, testKey.tag);
-      expect(announcer.tags, [testKey.tag]);
-      expect(announcer.joinings, [false]);
-    });
+    test(
+      'the announcement carries the circle\'s tag, and Add another device is '
+      'not open',
+      () async {
+        final (c, _) = await started();
+        expect(c.tag, testKey.tag);
+        expect(announcer.tags, [testKey.tag]);
+        expect(announcer.joinings, [false]);
+      },
+    );
 
     test('the identity is one object for one key, and a new one for a new '
         'key', () async {
@@ -2394,7 +2443,7 @@ void main() {
       // What the screens were told last.
       CircleKey? told;
       c.addListener(() => told = c.circle);
-      // Add a device was open: it closes all the same.
+      // Add another device was open: it closes all the same.
       await c.openAdding();
 
       await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
@@ -2413,22 +2462,25 @@ void main() {
       expect(CircleKey.decode((await store.load()).key!), c.circle);
     });
 
-    test('a Start over that cannot be saved leaves the old circle reaching '
-        'this device, on the receiver it had', () async {
-      final (c, phone) = await started();
-      final port = c.listeningPort;
-      final support = store.file.parent.path;
-      await Process.run('chmod', ['555', support]);
-      addTearDown(() => Process.run('chmod', ['755', support]));
+    test(
+      'a Reset encryption that cannot be saved leaves the old circle reaching '
+      'this device, on the receiver it had',
+      () async {
+        final (c, phone) = await started();
+        final port = c.listeningPort;
+        final support = store.file.parent.path;
+        await Process.run('chmod', ['555', support]);
+        addTearDown(() => Process.run('chmod', ['755', support]));
 
-      await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
-      // Whatever was asked of the receiver meanwhile is over.
-      await c.resume();
-      expect((await phone.offer(1, 10))['state'], 'accepted');
-      expect(c.listeningPort, port);
-    });
+        await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
+        // Whatever was asked of the receiver meanwhile is over.
+        await c.resume();
+        expect((await phone.offer(1, 10))['state'], 'accepted');
+        expect(c.listeningPort, port);
+      },
+    );
 
-    test('This is my first device with a key that cannot be saved is not '
+    test('Set up my first device with a key that cannot be saved is not '
         'used: nothing listens or announces, and a new tap saves it', () async {
       keyless();
       final c = build();
@@ -2489,7 +2541,7 @@ void main() {
       expect((await Phone(c.listeningPort!).offer(1, 10))['state'], 'accepted');
     });
 
-    test('Start over makes a new key: a request with the old bearer gets '
+    test('Reset encryption makes a new key: a request with the old bearer gets '
         '401, and a send after both have the new key goes through', () async {
       final port = await freePort();
       final c = build(port: port);
@@ -2663,7 +2715,7 @@ void main() {
       expect(c.knownDevices, isEmpty);
     });
 
-    test('Start over with a new key: the known devices of the old circle '
+    test('Reset encryption: the known devices of the old circle '
         'and the ticks go; the saved files stay', () async {
       final db = memoryStore();
       known = KnownDevices(store: db);
@@ -2741,7 +2793,7 @@ void main() {
     });
   });
 
-  group('Add a device', () {
+  group('Add another device', () {
     const newDevice = Peer(id: 'a1b2c3d4e5f60011', name: 'Pixel 8');
     late PeerClient guest;
 
@@ -2968,7 +3020,7 @@ void main() {
     });
 
     test('off the screen, a phone that receives in the background keeps the '
-        'locks while Add a device is open: the join it still offers reaches '
+        'locks while Add another device is open: the join it still offers reaches '
         'it there', () async {
       // The countdown does not come by on its own here.
       final (c, _) = await started(countdownEvery: longer);
@@ -3005,7 +3057,7 @@ void main() {
 
     test('off the screen, a phone that does not receive in the background '
         'lets the screen and the locks go, and takes them again on its '
-        'return while Add a device is still open', () async {
+        'return while Add another device is still open', () async {
       // The countdown does not come by on its own here.
       final (c, _) = await started(
         saved: Settings(folder: folder.path, background: false),
@@ -3041,7 +3093,7 @@ void main() {
       expect(kept, [true, false]);
       c.closeAdding();
 
-      // Off the screen it is not taken, even when Add a device opens there.
+      // Off the screen it is not taken, even when Add another device opens there.
       kept.clear();
       await c.leftScreen();
       await c.openAdding();
@@ -3079,7 +3131,7 @@ void main() {
       final (first, _) = await started();
       await first.openAdding();
       final digits = first.adding!.digits;
-      // The system ends the app while Add a device is open; it starts
+      // The system ends the app while Add another device is open; it starts
       // again from its settings.
       await first.close();
       final c = build();

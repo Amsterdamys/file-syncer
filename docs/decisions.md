@@ -1772,6 +1772,10 @@ What the building of it decided:
 
 ## One name for joining: "Join other devices" (2026-12-13)
 
+(The names of this section were replaced on 2026-12-14: see "Tide: first
+start, pairing and settings" at the end. The button is **Join my
+devices** now.)
+
 Up to 2.1.0 the same action had two names: **Add to my devices** on the
 first start and **Join other devices** in the settings of a device that
 was already set up. The page of **Add a device** told the user to choose
@@ -2235,4 +2239,97 @@ wide, a foot that stays with the buttons).
   review and the composer.
 - The progress and result of a send and of an arrival, which keep the
   earlier look until their own step.
+
+## Tide: first start, pairing and settings (2026-12-14)
+
+The fifth step of the design "Tide" (`designs/latest/`): the first
+screen, the pages that add and join devices, the settings, and Check
+connection.
+
+### One name for each action
+
+Every action has one name, in every language, wherever it stands: on a
+button, as a page's title, in a sentence that sends the user to it. The
+names of 2.1.x are gone, and a test fails when a text says one again
+(`l10n_test.dart`, "no text in any language still says an old name").
+
+| Before | Now |
+|---|---|
+| This is my first device | **Set up my first device** |
+| Join other devices (button: Join) | **Join my devices** (button: **Join devices**) |
+| Add a device | **Add another device** |
+| Start over with a new key, Start over, the row "Key" | **Reset encryption** |
+| Device name with Change | **Rename** |
+| "This Mac", "This PC", "This phone" as a section | **Setup** (the line of the device still says "This Mac") |
+| General (computer); Preferences and Updates (phone) | **App** |
+| Do nothing (Windows, after saving) | **Just notify me**, as on a Mac |
+
+In Russian and Serbian the three sections are «Устройства», «Приём»,
+«Приложение» and „Uređaji", „Prijem", „Aplikacija": a word for word
+"Setup" reads as "installing" in both. This is the implementer's choice
+and was not shown to the owner.
+
+### What stayed against the design, and why
+
+- **A name is at most 30 letters.** The design's field has no limit; the
+  limit is what every device and the announcement agree on.
+- **The folder that is chosen is the receiving folder itself.** The
+  design draws "a folder File Syncer inside the one you choose"; rule 8
+  and the owner's files as they lie today come first, and a change would
+  move where an installed app saves.
+- **No "Set up later"** on Android's page that asks for file access.
+  Without the access the app cannot save what it receives; a way past
+  the page would make a device that takes files and loses them.
+- **Set up my first device makes the key and lands on Home**, as before.
+  The design goes on to a page of digits; there is no second device to
+  type them into yet, and **Add another device** is one tap away on
+  Home's empty card.
+- **The rules of adding are untouched:** five minutes, three wrong
+  tries, leaving the page ends the digits, the screen stays awake, and
+  a search starts when the page closes. `AppController.startOver` does
+  what it did.
+
+### Decided while building
+
+- **Pairing, the name, the languages and Encryption & recovery are
+  pages on a computer too**, in the frame of the other pages, no longer
+  boxes and menus over the window. One layout to keep whole in three
+  languages, and Escape leaves each.
+- **A page opened from the settings does not show the three sections.**
+  The design keeps them visible over a subpage; here the page lies over
+  the settings and its bar says "Settings". The section that was open
+  is the one the user returns to; settings opened again start on Setup.
+- **The warning before leaving one's devices is on the join page**,
+  above the button, not a question of its own before it. It shows when
+  this device has a key and its last search found a device of its own
+  (version 1 devices do not count), as the old question did. It no
+  longer says how many devices: the design's sentence has no number.
+- **Join devices can always be pressed.** With fewer than six digits it
+  says "Enter all six digits." under the field instead of being grey:
+  a grey button does not say what is missing. A code that starts with
+  zeros is taken as typed.
+- **Too many wrong tries on the joining side stays a line under the
+  field** ("…needs a new code"); only the device that shows the digits
+  has the page "Too many attempts", with **Show a new code**.
+- **Rename has Cancel beside Save, and Save can always be pressed**; a
+  blank name is refused in words ("Enter a name first.").
+- **The folder is shown by its parts** ("Documents / File Syncer"); the
+  whole path is the tooltip and what a screen reader says.
+- **Start at login tells the truth.** `setStartAtLogin` first asks the
+  system and saves "on" only when the system took it; when it refuses,
+  the switch goes back and a line says so. For that a Windows login
+  item that `reg` refuses now throws (`LoginItemFailure`) instead of
+  only writing to the log.
+- **The film's row left the settings.** It is reached from the "?" on
+  Home and from the first start. The link no longer says "· 1 min".
+- **Check connection:** readiness is one line that opens ("This device
+  is ready"), and opens by itself when something needs a look; hearing
+  no other device counts as that. **Copy report** asks first and says
+  what the report holds; Cancel leaves the clipboard as it was. What is
+  checked and what is left out of the report did not change.
+- **The lines of the log of events** say "Add another device: opened",
+  as the button is named.
+- **A title or a row's name is never cut inside a word**: where the
+  longest word has no room at the system's text size, that one text is
+  drawn as large as lets the word stay whole (`wholeWordScaler`).
 

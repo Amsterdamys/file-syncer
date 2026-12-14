@@ -724,7 +724,7 @@ void main() {
     List<String> targetIds() => [for (final t in app.settings.targets) t.id];
 
     for (final (how, change) in [
-      ('Start over', (AppController app) => app.startOver()),
+      ('Reset encryption', (AppController app) => app.startOver()),
       ('joining', (AppController app) => app.takeKey(CircleKey.random())),
     ]) {
       test('after $how nothing of the old circle is left: its devices are '
@@ -905,7 +905,7 @@ void main() {
         expect(targetIds(), ['mac1']);
       });
 
-      test('after an update from version 1, This is my first device looks '
+      test('after an update from version 1, Set up my first device looks '
           'at once: a device of version 1 that was ticked shows as one to '
           'update as soon as that search finds it', () async {
         onWifi = [outdated('tab3', 'iPad')];
@@ -1522,7 +1522,7 @@ void main() {
       await app.startFirstDevice();
       await send.search();
       for (final (how, change) in [
-        ('Start over', app.startOver),
+        ('Reset encryption', app.startOver),
         ('added to other devices', () => app.takeKey(CircleKey.random())),
       ]) {
         // A new key unticks every device: the user ticks it again.
@@ -1554,31 +1554,34 @@ void main() {
       }
     });
 
-    test('closing Add a device searches again by itself, so that the device '
-        'just added is listed; one that closes during a search is followed '
-        'by another search', () async {
-      final send = await build();
-      await app.startFirstDevice();
-      await send.search();
-      await eventually(() => !send.searching);
-      final before = browses;
+    test(
+      'closing Add another device searches again by itself, so that the device '
+      'just added is listed; one that closes during a search is followed '
+      'by another search',
+      () async {
+        final send = await build();
+        await app.startFirstDevice();
+        await send.search();
+        await eventually(() => !send.searching);
+        final before = browses;
 
-      await app.openAdding();
-      await pumpEventQueue();
-      expect(browses, before, reason: 'opening searches nothing');
-      app.closeAdding();
-      await eventually(() => browses == before + 1);
-      await eventually(() => !send.searching);
+        await app.openAdding();
+        await pumpEventQueue();
+        expect(browses, before, reason: 'opening searches nothing');
+        app.closeAdding();
+        await eventually(() => browses == before + 1);
+        await eventually(() => !send.searching);
 
-      // Closed while a search runs: that search may have looked before the
-      // device joined, so one more follows it.
-      await app.openAdding();
-      final running = send.search();
-      await eventually(() => browses == before + 2);
-      app.closeAdding();
-      await running;
-      await eventually(() => browses == before + 3);
-    });
+        // Closed while a search runs: that search may have looked before the
+        // device joined, so one more follows it.
+        await app.openAdding();
+        final running = send.search();
+        await eventually(() => browses == before + 2);
+        app.closeAdding();
+        await running;
+        await eventually(() => browses == before + 3);
+      },
+    );
 
     test('a search under way with no end in sight starts again at once when '
         'the key changes, not when its time is up', () async {
@@ -1599,35 +1602,38 @@ void main() {
       expect(send.searching, isTrue);
     });
 
-    test('Start over while a search writes what it found: a search with the '
-        'new key follows, and the row shows what it finds', () async {
-      final first = CircleKey.random();
-      final send = await build(
-        around: () => app.settings.key == first.encode() ? onWifi : const [],
-      );
-      // The user presses Start over just as the search, which found one
-      // device and chooses it, writes that choice into the settings.
-      var pressed = false;
-      void pressStartOver() {
-        if (!pressed && app.settings.targets.isNotEmpty) {
-          pressed = true;
-          unawaited(app.startOver());
+    test(
+      'Reset encryption while a search writes what it found: a search with the '
+      'new key follows, and the row shows what it finds',
+      () async {
+        final first = CircleKey.random();
+        final send = await build(
+          around: () => app.settings.key == first.encode() ? onWifi : const [],
+        );
+        // The user presses Reset encryption just as the search, which found one
+        // device and chooses it, writes that choice into the settings.
+        var pressed = false;
+        void pressStartOver() {
+          if (!pressed && app.settings.targets.isNotEmpty) {
+            pressed = true;
+            unawaited(app.startOver());
+          }
         }
-      }
 
-      app.addListener(pressStartOver);
-      addTearDown(() => app.removeListener(pressStartOver));
-      await app.takeKey(first);
-      await eventually(() => pressed);
-      await eventually(() => browses == 2 && !send.searching);
-      expect(app.settings.key, isNot(first.encode()));
-      // The new key finds nothing here: the chosen Mac says so.
-      final row = send.recipients.single;
-      expect(
-        (row.device.id, row.chosen, row.found, row.missing),
-        ('mac1', true, false, true),
-      );
-    });
+        app.addListener(pressStartOver);
+        addTearDown(() => app.removeListener(pressStartOver));
+        await app.takeKey(first);
+        await eventually(() => pressed);
+        await eventually(() => browses == 2 && !send.searching);
+        expect(app.settings.key, isNot(first.encode()));
+        // The new key finds nothing here: the chosen Mac says so.
+        final row = send.recipients.single;
+        expect(
+          (row.device.id, row.chosen, row.found, row.missing),
+          ('mac1', true, false, true),
+        );
+      },
+    );
 
     test('a new key that cannot be saved goes back, and a device found with '
         'the key in use is not shown as not found meanwhile', () async {

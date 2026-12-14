@@ -121,5 +121,19 @@ void main() {
       expect(short(r'D:\Films'), r'D:\Films');
       expect(short(r'C:\Users\sample2\in'), r'C:\Users\sample2\in');
     });
+
+    test('in the settings: its parts set apart, without the sign of the '
+        'home folder', () {
+      expect(folderWords('~/Documents/File Syncer'), 'Documents / File Syncer');
+      expect(folderWords(r'Downloads\File Syncer'), 'Downloads / File Syncer');
+      expect(folderWords('Download/File Syncer'), 'Download / File Syncer');
+      expect(folderWords('/Volumes/Disk/in'), 'Volumes / Disk / in');
+      expect(folderWords(r'D:\Films'), 'D: / Films');
+      expect(folderWords('Desktop'), 'Desktop');
+      // The home folder itself has no part to name: it stays as written.
+      expect(folderWords('~'), '~');
+      // What an iPhone names its one folder is no path.
+      expect(folderWords('Files app › File Syncer'), 'Files app › File Syncer');
+    });
   });
 }

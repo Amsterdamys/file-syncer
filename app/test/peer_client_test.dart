@@ -1280,7 +1280,7 @@ void main() {
       // What the controller gives: both change together, with the key.
       var identity = testIdentity;
       var bearer = 'old-bearer';
-      // Start over, while the connection to the old device is being made:
+      // Reset encryption, while the connection to the old device is being made:
       // it has taken the connection and holds its handshake back.
       final old = await oldDevice(
         const Duration(milliseconds: 800),
