@@ -48,7 +48,8 @@ class KnownDevice {
 /// nothing of a file's contents. Today that is the devices of the user's
 /// circle that were reached ([devices]), each with what it said of
 /// itself to anyone on the network: its name, its type, that it keeps
-/// folders.
+/// folders; and the order the user gave them on Home ([order]): ids and
+/// places.
 ///
 /// The schema has a number (`PRAGMA user_version`); [_steps] brings a file
 /// of an earlier one up to [newest], a step at a time. A later table is
@@ -62,7 +63,7 @@ class LocalStore {
   final Database _db;
 
   /// The number of the schema this version of the app works with.
-  static const int newest = 3;
+  static const int newest = 4;
 
   /// Step `n` takes a database from schema `n` to `n + 1`. A step is
   /// never changed once it was published: a later change is a new step.
@@ -88,6 +89,17 @@ class LocalStore {
     // 2 → 3: that a device said it answers the check for duplicates (1;
     // NULL when it never said). The rows stay.
     (db) => db.execute('ALTER TABLE known_devices ADD COLUMN checks INTEGER'),
+    // 3 → 4: the order the user gave the devices of a circle on Home:
+    // ids and their places, nothing else. A circle without rows has no
+    // order of the user's. The devices stay as they are.
+    (db) => db.execute('''
+      CREATE TABLE device_order (
+        circle TEXT NOT NULL,
+        id TEXT NOT NULL,
+        place INTEGER NOT NULL,
+        PRIMARY KEY (circle, id)
+      )
+    '''),
   ];
 
   /// A database that lives in memory and goes with it: for tests, and for
@@ -255,17 +267,74 @@ class LocalStore {
     );
   }
 
-  /// Drops the device [id] of [circle].
-  void forget(String circle, String id) => _db.execute(
-    'DELETE FROM known_devices WHERE circle = ? AND id = ?',
-    [circle, id],
-  );
+  /// Drops the device [id] of [circle], and its place in the order.
+  void forget(String circle, String id) {
+    _db.execute('DELETE FROM known_devices WHERE circle = ? AND id = ?', [
+      circle,
+      id,
+    ]);
+    _db.execute('DELETE FROM device_order WHERE circle = ? AND id = ?', [
+      circle,
+      id,
+    ]);
+  }
 
-  /// Drops the devices of every circle but [circle]; with `null`, of
-  /// every circle.
-  void keepOnly(String? circle) => circle == null
-      ? _db.execute('DELETE FROM known_devices')
-      : _db.execute('DELETE FROM known_devices WHERE circle <> ?', [circle]);
+  /// Drops the devices of every circle but [circle], and the orders the
+  /// user gave them; with `null`, of every circle.
+  void keepOnly(String? circle) {
+    if (circle == null) {
+      _db.execute('DELETE FROM known_devices');
+      _db.execute('DELETE FROM device_order');
+    } else {
+      _db.execute('DELETE FROM known_devices WHERE circle <> ?', [circle]);
+      _db.execute('DELETE FROM device_order WHERE circle <> ?', [circle]);
+    }
+  }
+
+  /// The ids of the devices of [circle] in the order the user gave them
+  /// on Home; none when they never gave one.
+  List<String> order(String circle) => [
+    for (final row in _db.select(
+      'SELECT id FROM device_order WHERE circle = ? ORDER BY place, rowid',
+      [circle],
+    ))
+      row['id'] as String,
+  ];
+
+  /// Writes [ids] as the order of the devices of [circle], in place of
+  /// the one before: all of it or, when it fails, nothing. An id that
+  /// stands twice is kept at its first place.
+  void setOrder(String circle, List<String> ids) {
+    _db.execute('BEGIN');
+    try {
+      if (_failNext) {
+        _failNext = false;
+        throw StateError('asked to fail');
+      }
+      _db.execute('DELETE FROM device_order WHERE circle = ?', [circle]);
+      final insert = _db.prepare(
+        'INSERT OR IGNORE INTO device_order (circle, id, place) '
+        'VALUES (?, ?, ?)',
+      );
+      try {
+        for (final (place, id) in ids.indexed) {
+          insert.execute([circle, id, place]);
+        }
+      } finally {
+        insert.dispose();
+      }
+      _db.execute('COMMIT');
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  bool _failNext = false;
+
+  /// The next [setOrder] fails as a full disk would: for tests, and for
+  /// nothing else.
+  void failNextWrite() => _failNext = true;
 
   void close() => _db.dispose();
 }

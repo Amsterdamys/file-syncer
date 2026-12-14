@@ -189,6 +189,89 @@ void main() {
     });
   });
 
+  group('The order of the devices in the local database', () {
+    test('none is saved at first', () {
+      final store = memoryStore();
+      expect(store.order('circle'), isEmpty);
+    });
+
+    test('keeps the ids in their order, each group its own', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['cccc', 'aaaa', 'bbbb']);
+      store.setOrder('other', ['bbbb', 'aaaa']);
+      expect(store.order('circle'), ['cccc', 'aaaa', 'bbbb']);
+      expect(store.order('other'), ['bbbb', 'aaaa']);
+    });
+
+    test('a new order takes the place of the one before, whole', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['cccc', 'aaaa', 'bbbb']);
+      store.setOrder('circle', ['aaaa', 'cccc']);
+      expect(store.order('circle'), ['aaaa', 'cccc']);
+    });
+
+    test('an id that stands twice is kept once, at its first place', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['bbbb', 'aaaa', 'bbbb', 'cccc']);
+      expect(store.order('circle'), ['bbbb', 'aaaa', 'cccc']);
+    });
+
+    test('holds ids and places, and nothing else', () {
+      final store = memoryStore();
+      expect(store.columns('device_order'), ['circle', 'id', 'place']);
+    });
+
+    test('says nothing of the devices themselves: when one was first '
+        'seen stays as it was', () {
+      final store = memoryStore();
+      store.saw('circle', id: 'aaaa', name: 'Pixel 8', at: seen);
+      store.saw(
+        'circle',
+        id: 'bbbb',
+        name: 'MacBook Pro',
+        at: seen.add(const Duration(seconds: 1)),
+      );
+      store.setOrder('circle', ['bbbb', 'aaaa']);
+      final devices = store.devices('circle');
+      expect([for (final d in devices) d.id], ['aaaa', 'bbbb']);
+      expect(devices.first.added, seen);
+    });
+
+    test('a forgotten device leaves the order; the others keep theirs', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['cccc', 'aaaa', 'bbbb']);
+      store.setOrder('other', ['aaaa']);
+      store.forget('circle', 'aaaa');
+      expect(store.order('circle'), ['cccc', 'bbbb']);
+      expect(store.order('other'), ['aaaa']);
+    });
+
+    test('the orders of the groups that were left go with their devices', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['cccc', 'aaaa']);
+      store.setOrder('old', ['bbbb', 'aaaa']);
+      store.keepOnly('circle');
+      expect(store.order('old'), isEmpty);
+      expect(store.order('circle'), ['cccc', 'aaaa']);
+      store.keepOnly(null);
+      expect(store.order('circle'), isEmpty);
+    });
+
+    test('a write that fails leaves the order that was saved before', () {
+      final store = memoryStore();
+      store.setOrder('circle', ['cccc', 'aaaa']);
+      store.failNextWrite();
+      expect(
+        () => store.setOrder('circle', ['aaaa', 'cccc']),
+        throwsA(anything),
+      );
+      expect(store.order('circle'), ['cccc', 'aaaa']);
+      // And the next one goes through.
+      store.setOrder('circle', ['aaaa', 'cccc']);
+      expect(store.order('circle'), ['aaaa', 'cccc']);
+    });
+  });
+
   group('The local database in a file', () {
     late Directory dir;
     late File file;
@@ -298,7 +381,7 @@ void main() {
       final store = open()!;
       addTearDown(store.close);
       expect(lines, isEmpty, reason: 'nothing was moved aside');
-      expect(store.schema, 3);
+      expect(store.schema, LocalStore.newest);
       final device = store.devices('circle').single;
       expect(device.type, DeviceType.tablet);
       expect(device.folders, isTrue);
@@ -309,6 +392,66 @@ void main() {
       store.saw('circle', id: 'aaaa1111', name: 'iPad', at: seen);
       expect(store.devices('circle').single.checks, isTrue);
       expect(store.devices('circle').single.folders, isTrue);
+    });
+
+    test('a file of the version before the order of the devices (schema '
+        '3) opens, keeps its devices as they were, and has no order yet', () {
+      final old = rawDatabase(file, version: 0);
+      old.execute('''
+        CREATE TABLE known_devices (
+          circle TEXT NOT NULL,
+          id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          last_seen INTEGER,
+          added INTEGER NOT NULL,
+          type TEXT,
+          folders INTEGER,
+          checks INTEGER,
+          PRIMARY KEY (circle, id)
+        )
+      ''');
+      final ms = seen.millisecondsSinceEpoch;
+      old.execute(
+        'INSERT INTO known_devices VALUES (?, ?, ?, ?, ?, ?, ?, ?), '
+        '(?, ?, ?, ?, ?, ?, ?, ?)',
+        <Object?>['circle', 'aaaa1111', 'iPad', ms, ms, 'tablet', 1, 1] +
+            [
+              'circle',
+              'bbbb2222',
+              'MacBook Pro',
+              ms + 5,
+              ms + 1,
+              'pc',
+              1,
+              null,
+            ],
+      );
+      old.execute('PRAGMA user_version = 3');
+      old.dispose();
+
+      final store = open()!;
+      addTearDown(store.close);
+      expect(lines, isEmpty, reason: 'nothing was moved aside');
+      expect(store.schema, 4);
+      final devices = store.devices('circle');
+      expect([for (final d in devices) d.name], ['iPad', 'MacBook Pro']);
+      expect(devices.first.added, seen);
+      expect(devices.first.lastSeen, seen);
+      expect(devices.first.type, DeviceType.tablet);
+      expect(devices.first.checks, isTrue);
+      expect(devices.last.added, seen.add(const Duration(milliseconds: 1)));
+      expect(store.order('circle'), isEmpty);
+      store.setOrder('circle', ['bbbb2222', 'aaaa1111']);
+      expect(store.order('circle'), ['bbbb2222', 'aaaa1111']);
+    });
+
+    test('the order is there when the file is opened again', () {
+      final first = open()!;
+      first.setOrder('circle', ['bbbb2222', 'aaaa1111']);
+      first.close();
+      final again = open()!;
+      addTearDown(again.close);
+      expect(again.order('circle'), ['bbbb2222', 'aaaa1111']);
     });
 
     test('a damaged file is moved aside, not deleted, and one line says '

@@ -143,6 +143,68 @@ void main() {
       expect(lines, hasLength(1));
     });
 
+    test('no order of the devices is saved at first', () {
+      expect(KnownDevices().order('circle'), isNull);
+      expect(KnownDevices(store: memoryStore()).order('circle'), isNull);
+    });
+
+    test('the order of the devices is there after a restart, each '
+        'circle its own', () {
+      final store = memoryStore();
+      final known = KnownDevices(store: store);
+      expect(known.saveOrder('circle', ['bbbb2222', 'aaaa1111']), isTrue);
+      expect(known.order('circle'), ['bbbb2222', 'aaaa1111']);
+      expect(known.order('other'), isNull);
+      final again = KnownDevices(store: store);
+      expect(again.order('circle'), ['bbbb2222', 'aaaa1111']);
+      expect(again.order('other'), isNull);
+    });
+
+    test('without a database the order lives in memory', () {
+      final known = KnownDevices();
+      expect(known.saveOrder('circle', ['bbbb2222', 'aaaa1111']), isTrue);
+      expect(known.order('circle'), ['bbbb2222', 'aaaa1111']);
+    });
+
+    test('an order that cannot be written is not taken: the one before '
+        'stays, and the next try can go through', () {
+      final lines = <String>[];
+      final store = memoryStore();
+      final known = KnownDevices(store: store, log: lines.add)
+        ..saw('circle', id: 'aaaa1111', name: 'Pixel 8', at: seen);
+      expect(known.saveOrder('circle', ['bbbb2222', 'aaaa1111']), isTrue);
+      store.failNextWrite();
+      expect(known.saveOrder('circle', ['aaaa1111', 'bbbb2222']), isFalse);
+      expect(known.order('circle'), ['bbbb2222', 'aaaa1111']);
+      expect(store.order('circle'), ['bbbb2222', 'aaaa1111']);
+      // The database is still used: the next try is written.
+      expect(known.saveOrder('circle', ['aaaa1111', 'bbbb2222']), isTrue);
+      expect(store.order('circle'), ['aaaa1111', 'bbbb2222']);
+      expect(known.of('circle'), hasLength(1));
+    });
+
+    test('a forgotten device leaves the order, and the order of a circle '
+        'that was left goes with it', () {
+      final store = memoryStore();
+      final known = KnownDevices(store: store)
+        ..saveOrder('old', ['aaaa1111', 'bbbb2222'])
+        ..saveOrder('new', ['cccc3333', 'aaaa1111']);
+      known.forget('new', 'cccc3333');
+      expect(known.order('new'), ['aaaa1111']);
+      expect(known.order('old'), ['aaaa1111', 'bbbb2222']);
+      known.keepOnly('new');
+      expect(known.order('old'), isNull);
+      expect(known.order('new'), ['aaaa1111']);
+      expect(store.order('old'), isEmpty);
+      expect(KnownDevices(store: store).order('new'), ['aaaa1111']);
+    });
+
+    test('the order holds each id once', () {
+      final known = KnownDevices();
+      known.saveOrder('circle', ['bbbb2222', 'aaaa1111', 'bbbb2222']);
+      expect(known.order('circle'), ['bbbb2222', 'aaaa1111']);
+    });
+
     test('beside the settings file: local.db in the same folder', () {
       final dir = Directory.systemTemp.createTempSync('known');
       addTearDown(() => dir.deleteSync(recursive: true));

@@ -116,17 +116,58 @@ class KnownDevices {
     );
   }
 
-  /// Drops the device [id] of [circle].
+  /// Drops the device [id] of [circle], and its place in the order.
   void forget(String circle, String id) {
     _of(circle).remove(id);
+    _orderOf(circle).remove(id);
     _stored((store) => store.forget(circle, id));
   }
 
   /// Drops the devices of every circle but [circle]: this device has
-  /// left the others. With `null`, of every circle.
+  /// left the others. With `null`, of every circle. The orders the user
+  /// gave them go with them.
   void keepOnly(String? circle) {
     _circles.removeWhere((tag, _) => tag != circle);
+    _orders.removeWhere((tag, _) => tag != circle);
     _stored((store) => store.keepOnly(circle));
+  }
+
+  /// The order the user gave the devices of each circle that was asked
+  /// about; empty for a circle they gave none.
+  final _orders = <String, List<String>>{};
+
+  List<String> _orderOf(String circle) =>
+      _orders[circle] ??= [...?_stored((store) => store.order(circle))];
+
+  /// The ids of the devices of [circle] in the order the user gave them
+  /// on Home; `null` when they never gave one. Ids only: an id in it may
+  /// be of a device that is not listed right now.
+  List<String>? order(String circle) {
+    final ids = _orderOf(circle);
+    return ids.isEmpty ? null : List.unmodifiable(ids);
+  }
+
+  /// Takes [ids] as the order of the devices of [circle], each id once.
+  /// `true` when it is kept: written to the database when there is one,
+  /// in memory without one. `false` when the database refused it: the
+  /// order before stays, here and there, and the database is tried again
+  /// the next time (a full disk may have room again).
+  bool saveOrder(String circle, List<String> ids) {
+    final once = <String>{...ids}.toList();
+    final store = _store;
+    if (store != null) {
+      try {
+        store.setOrder(circle, once);
+      } on Object catch (e) {
+        _log?.call(
+          'local database: the order of the devices was not saved '
+          '(${e.runtimeType})',
+        );
+        return false;
+      }
+    }
+    _orders[circle] = once;
+    return true;
   }
 
   /// Closes the database. What is known stays in memory.
