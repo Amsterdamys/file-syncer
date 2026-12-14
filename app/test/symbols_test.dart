@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/symbols.dart';
 
@@ -35,6 +38,94 @@ void main() {
     // The speaker is the same with its sound on and off.
     expect(boundsOf(Symbol.sound).left, boundsOf(Symbol.soundOff).left);
     expect(boundsOf(Symbol.list).left, lessThan(6));
+  });
+
+  test('the symbols of the Tide screens', () {
+    // From the design's own sheet.
+    expect(boundsOf(Symbol.clipboard), const Rect.fromLTRB(5, 2.5, 19, 21.5));
+    expect(boundsOf(Symbol.shield), const Rect.fromLTRB(4, 2, 20, 21.5));
+    expect(boundsOf(Symbol.save), const Rect.fromLTRB(4, 3.5, 20.5, 20));
+    // Drawn for the app in the same hand: an arrow is as long as the
+    // design's arrows to the sides, and the keypad has its ten keys.
+    expect(boundsOf(Symbol.arrowUp), const Rect.fromLTRB(6, 5, 18, 20));
+    expect(boundsOf(Symbol.arrowDown), const Rect.fromLTRB(6, 4, 18, 19));
+    expect(boundsOf(Symbol.keypad).center.dx, closeTo(12, 0.001));
+    expect(boundsOf(Symbol.keypad).height, greaterThan(16));
+  });
+
+  testWidgets('the app\'s icon paints at the size asked for, and says '
+      'nothing', (tester) async {
+    for (final size in [16.0, 28.0, 32.0, 96.0]) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: RepaintBoundary(child: AppIcon(size: size)),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AppIcon)), Size(size, size));
+      // Painting really happens when a picture is made of it.
+      await tester.runAsync(
+        () async =>
+            (await tester
+                    .renderObject<RenderRepaintBoundary>(
+                      find.byType(RepaintBoundary).first,
+                    )
+                    .toImage())
+                .dispose(),
+      );
+      expect(tester.takeException(), isNull);
+    }
+    expect(
+      find.descendant(
+        of: find.byType(AppIcon),
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the app\'s icon is the white mark on the violet-to-pink '
+      'square', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: RepaintBoundary(child: AppIcon(size: 64))),
+      ),
+    );
+    late final ByteData bytes;
+    await tester.runAsync(() async {
+      final image = await tester
+          .renderObject<RenderRepaintBoundary>(
+            find.byType(RepaintBoundary).first,
+          )
+          .toImage();
+      bytes = (await image.toByteData())!;
+      image.dispose();
+    });
+    Color at(int x, int y) {
+      final i = (y * 64 + x) * 4;
+      return Color.fromARGB(
+        bytes.getUint8(i + 3),
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      );
+    }
+
+    // The corner is outside the rounded square.
+    expect(at(0, 0).a, 0);
+    // Near the top left the square is violet, near the bottom right pink.
+    final violet = at(12, 8);
+    final pink = at(54, 56);
+    expect(violet.b, greaterThan(violet.r));
+    expect(pink.r, greaterThan(pink.b));
+    // The phone of the mark is all but white: (60..102, 110..196) of 256.
+    final phone = at(19, 37);
+    expect(phone.r, greaterThan(0.95));
+    expect(phone.g, greaterThan(0.95));
   });
 
   testWidgets('every symbol paints, at the size asked for', (tester) async {

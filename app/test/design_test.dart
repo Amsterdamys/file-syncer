@@ -13,92 +13,140 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('mobileLight has the design\'s colours', () {
-    const p = Palette.mobileLight;
-    expect(p.paper, const Color(0xFFF7F7F4));
-    expect(p.bar, const Color(0xFFFFFFFF));
+  test('the light palette has the design\'s colours', () {
+    const p = Palette.light;
+    expect(p.paper, const Color(0xFFF6FAFD));
+    expect(p.bar, const Color(0xFFF6FAFD));
     expect(p.surface, const Color(0xFFFFFFFF));
-    expect(p.soft, const Color(0xFFF1F1F5));
-    expect(p.ink, const Color(0xFF181C26));
-    expect(p.muted, const Color(0xFF596172));
-    expect(p.line, const Color(0xFFD9DCE2));
-    expect(p.accent, const Color(0xFF5046BD));
+    expect(p.soft, const Color(0xFFF0F2F8));
+    expect(p.ink, const Color(0xFF142C46));
+    expect(p.muted, const Color(0xFF606F81));
+    expect(p.line, const Color(0xFFDCE6EE));
+    expect(p.accent, const Color(0xFF1166BD));
     expect(p.onAccent, const Color(0xFFFFFFFF));
-    expect(p.tint, const Color(0xFFEEEDFF));
-    expect(p.good, const Color(0xFF097256));
-    expect(p.warning, const Color(0xFF87500B));
-    expect(p.danger, const Color(0xFFAF323C));
-    expect(p.goodSoft, const Color(0xFFE7F4EF));
-    expect(p.warningSoft, const Color(0xFFFFF2D9));
-    expect(p.dangerSoft, const Color(0xFFFFF0F0));
+    expect(p.tint, const Color(0xFFE0EFFF));
+    expect(p.good, const Color(0xFF008060));
+    expect(p.warning, const Color(0xFFA35409));
+    expect(p.danger, const Color(0xFFBE363D));
+    expect(p.goodSoft, const Color(0xFFE9F9F2));
+    expect(p.warningSoft, const Color(0xFFFFF4EC));
+    expect(p.dangerSoft, const Color(0xFFFFF1F1));
+    expect(p.fileCard, const Color(0xFFDAEAFF));
+    expect(p.fileInk, const Color(0xFF1454B6));
+    expect(p.textCard, const Color(0xFFE8EBFF));
+    expect(p.textInk, const Color(0xFF4D55AE));
+    expect(p.incoming, const Color(0xFF5159AF));
+    expect(p.onIncoming, const Color(0xFFFFFFFF));
+    expect(p.incomingSoft, const Color(0xFFE8EBFF));
+    expect(p.goodTile, const Color(0xFFDFF7EC));
+    expect(p.goodTileInk, const Color(0xFF07644C));
+    expect(p.goodTileLine, const Color(0xFF99DABF));
+    expect(p.warningTile, const Color(0xFFFFF4EC));
+    expect(p.warningTileInk, const Color(0xFF91440B));
+    expect(p.warningTileLine, const Color(0xFFEFD7C8));
+    expect(p.outgoing, p.accent);
+    expect(p.onOutgoing, p.onAccent);
+    expect(p.outgoingSoft, p.tint);
   });
 
-  test('mobileDark has the design\'s colours', () {
-    const p = Palette.mobileDark;
-    expect(p.paper, const Color(0xFF181A21));
-    expect(p.bar, const Color(0xFF21242D));
-    expect(p.surface, const Color(0xFF21242D));
-    expect(p.soft, const Color(0xFF2B2E38));
-    expect(p.ink, const Color(0xFFF3F2F8));
-    expect(p.muted, const Color(0xFFB3B6C6));
-    expect(p.line, const Color(0xFF424550));
-    expect(p.accent, const Color(0xFFB0A6FF));
-    expect(p.onAccent, const Color(0xFF211C3B));
-    expect(p.tint, const Color(0xFF35314F));
-    expect(p.good, const Color(0xFF83DBB9));
-    expect(p.warning, const Color(0xFFF1C278));
-    expect(p.danger, const Color(0xFFFF9CA6));
-    expect(p.goodSoft, const Color(0xFF203B34));
-    expect(p.warningSoft, const Color(0xFF423621));
-    expect(p.dangerSoft, const Color(0xFF432A31));
+  test('the dark palette has the colours derived for it', () {
+    const p = Palette.dark;
+    expect(p.paper, const Color(0xFF0C1725));
+    expect(p.bar, const Color(0xFF0C1725));
+    expect(p.surface, const Color(0xFF14243A));
+    expect(p.soft, const Color(0xFF1D2F47));
+    expect(p.ink, const Color(0xFFE6EEF7));
+    expect(p.muted, const Color(0xFFA3B3C6));
+    expect(p.line, const Color(0xFF2B3F58));
+    expect(p.accent, const Color(0xFF6FB3F7));
+    expect(p.onAccent, const Color(0xFF04203C));
+    expect(p.tint, const Color(0xFF16365A));
+    expect(p.good, const Color(0xFF5FD4A9));
+    expect(p.warning, const Color(0xFFF2B56E));
+    expect(p.danger, const Color(0xFFFF9BA2));
+    expect(p.goodSoft, const Color(0xFF11362C));
+    expect(p.warningSoft, const Color(0xFF3D2B14));
+    expect(p.dangerSoft, const Color(0xFF42232A));
+    expect(p.fileCard, const Color(0xFF17355A));
+    expect(p.fileInk, const Color(0xFF9CC8FC));
+    expect(p.textCard, const Color(0xFF292D5A));
+    expect(p.textInk, const Color(0xFFBDC2FF));
+    expect(p.incoming, const Color(0xFFA7ADF8));
+    expect(p.onIncoming, const Color(0xFF15183F));
+    expect(p.incomingSoft, const Color(0xFF292D5A));
+    expect(p.goodTile, const Color(0xFF11362C));
+    expect(p.goodTileInk, const Color(0xFF8FE3C2));
+    expect(p.goodTileLine, const Color(0xFF1F5E4B));
+    expect(p.warningTile, const Color(0xFF3D2B14));
+    expect(p.warningTileInk, const Color(0xFFF5C48A));
+    expect(p.warningTileLine, const Color(0xFF6A4A22));
   });
 
-  test('desktopLight has the design\'s colours', () {
-    const p = Palette.desktopLight;
-    expect(p.paper, const Color(0xFFF7F7F5));
-    expect(p.bar, const Color(0xFFFFFFFF));
-    expect(p.surface, const Color(0xFFFFFFFF));
-    expect(p.soft, const Color(0xFFF1F1F5));
-    expect(p.ink, const Color(0xFF181C26));
-    expect(p.muted, const Color(0xFF596172));
-    expect(p.line, const Color(0xFFD9DCE2));
-    expect(p.accent, const Color(0xFF4D43AC));
-    expect(p.onAccent, const Color(0xFFFFFFFF));
-    expect(p.tint, const Color(0xFFEFEDFC));
-    expect(p.good, const Color(0xFF097256));
-    expect(p.warning, const Color(0xFF87500B));
-    expect(p.danger, const Color(0xFFAF323C));
-    expect(p.goodSoft, const Color(0xFFE7F4EF));
-    expect(p.warningSoft, const Color(0xFFFFF2D9));
-    expect(p.dangerSoft, const Color(0xFFFFF0F0));
+  test('a phone and a computer have the same colours', () {
+    expect(Palette.mobileLight, same(Palette.light));
+    expect(Palette.desktopLight, same(Palette.light));
+    expect(Palette.mobileDark, same(Palette.dark));
+    expect(Palette.desktopDark, same(Palette.dark));
   });
 
-  test('desktopDark has the design\'s colours', () {
-    const p = Palette.desktopDark;
-    expect(p.paper, const Color(0xFF191A21));
-    expect(p.bar, const Color(0xFF252630));
-    expect(p.surface, const Color(0xFF22242E));
-    expect(p.soft, const Color(0xFF2B2E38));
-    expect(p.ink, const Color(0xFFF3F2F8));
-    expect(p.muted, const Color(0xFFB3B6C6));
-    expect(p.line, const Color(0xFF424550));
-    expect(p.accent, const Color(0xFFB2A7FF));
-    expect(p.onAccent, const Color(0xFF211C3B));
-    expect(p.tint, const Color(0xFF312E47));
-    expect(p.good, const Color(0xFF83DBB9));
-    expect(p.warning, const Color(0xFFF1C278));
-    expect(p.danger, const Color(0xFFFF9CA6));
-    expect(p.goodSoft, const Color(0xFF203B34));
-    expect(p.warningSoft, const Color(0xFF423621));
-    expect(p.dangerSoft, const Color(0xFF432A31));
+  test('copyWith and lerp keep every colour', () {
+    const a = Palette.light;
+    const b = Palette.dark;
+    List<Color> all(Palette p) => [
+      p.paper,
+      p.bar,
+      p.surface,
+      p.soft,
+      p.ink,
+      p.muted,
+      p.line,
+      p.accent,
+      p.onAccent,
+      p.tint,
+      p.good,
+      p.warning,
+      p.danger,
+      p.goodSoft,
+      p.warningSoft,
+      p.dangerSoft,
+      p.fileCard,
+      p.fileInk,
+      p.textCard,
+      p.textInk,
+      p.incoming,
+      p.onIncoming,
+      p.incomingSoft,
+      p.goodTile,
+      p.goodTileInk,
+      p.goodTileLine,
+      p.warningTile,
+      p.warningTileInk,
+      p.warningTileLine,
+    ];
+    expect(all(a.copyWith()), all(a));
+    expect(all(a.lerp(b, 0)), all(a));
+    expect(all(a.lerp(b, 1)), all(b));
+    expect(a.copyWith(fileCard: b.fileCard).fileCard, b.fileCard);
+    expect(a.copyWith(incoming: b.incoming).incoming, b.incoming);
   });
 
-  final palettes = {
-    'mobileLight': Palette.mobileLight,
-    'mobileDark': Palette.mobileDark,
-    'desktopLight': Palette.desktopLight,
-    'desktopDark': Palette.desktopDark,
-  };
+  test('the shapes are the design\'s', () {
+    expect(Tide.cardRadius, 20);
+    expect(Tide.deviceRadius, 18);
+    expect(Tide.actionRadius, 24);
+    expect(Tide.buttonRadius, 14);
+    expect(Tide.cardShadow, const [
+      BoxShadow(
+        color: Color(0x111C2868),
+        offset: Offset(0, 3),
+        blurRadius: 12,
+        spreadRadius: -4,
+      ),
+      BoxShadow(color: Color(0x09172458), offset: Offset(0, 1), blurRadius: 2),
+    ]);
+  });
+
+  final palettes = {'light': Palette.light, 'dark': Palette.dark};
   for (final MapEntry(key: name, value: p) in palettes.entries) {
     test('$name: text can be read on every background it sits on', () {
       for (final background in [p.paper, p.bar, p.surface, p.soft]) {
@@ -118,6 +166,23 @@ void main() {
         expect(contrast(p.danger, background), greaterThanOrEqualTo(4.5));
       }
       expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5));
+      // The cards that send, and what is drawn and written on them.
+      expect(contrast(p.fileInk, p.fileCard), greaterThanOrEqualTo(4.5));
+      expect(contrast(p.textInk, p.textCard), greaterThanOrEqualTo(4.5));
+      // What is received: its panel with its words, and its number and
+      // its icon on the page, on a card and on its soft ground.
+      expect(contrast(p.onIncoming, p.incoming), greaterThanOrEqualTo(4.5));
+      for (final background in [p.paper, p.surface, p.incomingSoft]) {
+        expect(contrast(p.incoming, background), greaterThanOrEqualTo(4.5));
+      }
+      // The tiles of a device that has everything, and of one that waits.
+      expect(contrast(p.goodTileInk, p.goodTile), greaterThanOrEqualTo(4.5));
+      expect(
+        contrast(p.warningTileInk, p.warningTile),
+        greaterThanOrEqualTo(4.5),
+      );
+      // The name of what is chosen stands on the tint.
+      expect(contrast(p.ink, p.tint), greaterThanOrEqualTo(4.5));
     });
 
     test('$name: every colour is solid', () {
@@ -127,13 +192,19 @@ void main() {
         p.goodSoft,
         p.warningSoft,
         p.dangerSoft,
+        p.fileCard,
+        p.textCard,
+        p.incoming,
+        p.incomingSoft,
+        p.goodTile,
+        p.warningTile,
       ]) {
         expect(c.a, 1.0);
       }
     });
   }
 
-  test('appTheme picks the desktop palette only when asked', () {
+  test('appTheme gives a computer the colours of a phone', () {
     expect(
       appTheme(Brightness.light).extension<Palette>(),
       Palette.mobileLight,

@@ -44,6 +44,12 @@ enum Symbol {
   soundOff,
   captions,
   list,
+  clipboard,
+  keypad,
+  shield,
+  save,
+  arrowUp,
+  arrowDown,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -100,6 +106,13 @@ class _Piece {
     path.fillType = PathFillType.evenOdd;
     return dy == 0 ? path : path.shift(Offset(0, dy));
   }
+}
+
+/// The path that SVG path [data] describes.
+Path svgPath(String data) {
+  final path = Path();
+  writeSvgPathDataToPath(data, _Into(path));
+  return path;
 }
 
 class _Into extends PathProxy {
@@ -270,6 +283,34 @@ const Map<Symbol, List<_Piece>> _pieces = {
       'm-.01 5.5h.01',
     ),
   ],
+  Symbol.clipboard: [
+    _Piece.rect(5, 4.5, 14, 17, 2),
+    _Piece.rect(8.5, 2.5, 7, 4, 1.2),
+  ],
+  // Not in the design's sheet: ten keys, as dots.
+  Symbol.keypad: [
+    _Piece.oval(6, 4.5, 1.3, 1.3, filled: true),
+    _Piece.oval(12, 4.5, 1.3, 1.3, filled: true),
+    _Piece.oval(18, 4.5, 1.3, 1.3, filled: true),
+    _Piece.oval(6, 9.8, 1.3, 1.3, filled: true),
+    _Piece.oval(12, 9.8, 1.3, 1.3, filled: true),
+    _Piece.oval(18, 9.8, 1.3, 1.3, filled: true),
+    _Piece.oval(6, 15.1, 1.3, 1.3, filled: true),
+    _Piece.oval(12, 15.1, 1.3, 1.3, filled: true),
+    _Piece.oval(18, 15.1, 1.3, 1.3, filled: true),
+    _Piece.oval(12, 20.4, 1.3, 1.3, filled: true),
+  ],
+  Symbol.shield: [
+    _Piece.path('m12 2 8 3v6.5c0 5-3.3 8.1-8 10-4.7-1.9-8-5-8-10V5Z'),
+    _Piece.path('m8.5 11.6 2.4 2.4 4.6-5'),
+  ],
+  Symbol.save: [
+    _Piece.path('M4 3.5h12l4.5 4.6V20H4Z'),
+    _Piece.path('M7 3.5v5h9v-5M7.5 20v-7h9v7'),
+  ],
+  // Not in the design's sheet: its arrows to the sides, turned.
+  Symbol.arrowUp: [_Piece.path('M12 20V5m-6 6 6-6 6 6')],
+  Symbol.arrowDown: [_Piece.path('M12 4v15m6-6-6 6-6-6')],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.
@@ -369,7 +410,8 @@ class SymbolIcon extends StatelessWidget {
       _drawn(context, _pathsOf(symbol), size, color, 1.75);
 }
 
-/// The app's mark, as next to its name at the top of the phone's screen.
+/// The app's mark in one colour, as a line drawing: what stands for a
+/// device in a row or a chip. Next to the app's name stands [AppIcon].
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 32, this.color});
 
@@ -379,4 +421,118 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       _drawn(context, _markPaths, size, color, 1.85);
+}
+
+/// The app's icon: the white mark on a rounded square that runs from violet
+/// to pink, as next to the app's name in the top bars. Drawn from the
+/// design's `app-icon.svg`, without its faint lines in the background.
+class AppIcon extends StatelessWidget {
+  const AppIcon({super.key, this.size = 32});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: size,
+      child: const CustomPaint(painter: _AppIconPainter()),
+    ),
+  );
+}
+
+/// Paints the icon, scaled from the drawing's 256 units. The drawing keeps
+/// 12 units free round its square; here the square fills the box.
+class _AppIconPainter extends CustomPainter {
+  const _AppIconPainter();
+
+  static const Color _white = Color(0xFFFFFAF9);
+  static final RRect _tile = RRect.fromRectAndRadius(
+    const Rect.fromLTWH(12, 12, 232, 232),
+    const Radius.circular(53),
+  );
+  static final RRect _screen = RRect.fromRectAndRadius(
+    const Rect.fromLTWH(74, 66, 134, 93),
+    const Radius.circular(11),
+  );
+
+  /// Everything but the room round the phone: the screen and its stand are
+  /// not drawn there.
+  static final Path _notUnderPhone = Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(const Rect.fromLTWH(0, 0, 256, 256))
+    ..addRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(39, 102, 71, 102),
+        const Radius.circular(17),
+      ),
+    );
+  static final Path _stand = svgPath('M142 160v17m-23 1h47');
+  static final Path _arrow = svgPath('m134 97 16 16-16 16');
+  static final Path _arrowBehind = svgPath('m154 97 16 16-16 16');
+  static final Path _phone = svgPath(
+    'M60 110h29a13 13 0 0 1 13 13v60a13 13 0 0 1-13 13H60'
+    'a13 13 0 0 1-13-13v-60a13 13 0 0 1 13-13zm8 73a3 3 0 0 0 0 6h13'
+    'a3 3 0 0 0 0-6z',
+  )..fillType = PathFillType.evenOdd;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.shortestSide / 232);
+    canvas.translate(-12, -12);
+    canvas.clipRRect(_tile);
+    canvas.drawRRect(
+      _tile,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment(0.76, 1),
+          colors: [
+            Color(0xFF332C97),
+            Color(0xFF6843CE),
+            Color(0xFFA242BE),
+            Color(0xFFD34C99),
+          ],
+          stops: [0, 0.46, 0.79, 1],
+        ).createShader(_tile.outerRect),
+    );
+    final line = Paint()
+      ..color = _white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.save();
+    canvas.clipPath(_notUnderPhone);
+    canvas.drawRRect(
+      _screen,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment(1, 0.9),
+          colors: [Color(0x69DDD5FF), Color(0x0FEBBDFF)],
+        ).createShader(_screen.outerRect),
+    );
+    canvas.drawRRect(_screen, line);
+    canvas.drawPath(_stand, line);
+    canvas.restore();
+    line.strokeWidth = 9;
+    canvas.drawPath(_arrow, line..color = const Color(0xFFFFFFFF));
+    canvas.drawPath(_arrowBehind, line..color = const Color(0xFFF2CFFF));
+    canvas.drawPath(_phone, Paint()..color = _white);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(13, 13, 230, 230),
+        const Radius.circular(52),
+      ),
+      Paint()
+        ..color = const Color(0x2EFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AppIconPainter old) => false;
 }
