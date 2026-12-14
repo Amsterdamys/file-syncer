@@ -45,6 +45,41 @@ behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
+## A device that cannot be reached is offline at once: seen on no device (2026-12-14)
+
+Built on 2026-12-14 (`docs/decisions.md`, "A device that cannot be
+reached is shown offline at once"). Everything below was seen only in
+tests with fakes; nothing was run on a phone, a Mac, a laptop, an
+emulator or a simulator.
+
+- **The owner's sequence was not repeated**: close a laptop's lid, send
+  it a text from the phone, see the tile turn offline as "Waiting for
+  …" begins; cancel, see it stay offline; open the lid, see it online
+  again after the next search (within a minute, or at once with
+  **Search again**).
+- **Whether two seconds are enough for a device that is there**
+  (`Search.isThere`): a phone in power saving, or a computer that is
+  just waking, may take longer to accept a connection. It would then be
+  shown offline until the search that follows finds it (that search
+  gives each address half a second, so it may not), while a send to it
+  still goes through, since it tries for longer. Not measured.
+- **How long a send takes to find out** that a sleeping device is not
+  there was not measured either: the look for its announcement (up to
+  5 s) and then the connection to its last address (3 s) come first, so
+  "at once" is some seconds after **Send**. The question at the press
+  of a card is what makes the tile turn before that.
+- **A sleeping Mac or PC may still answer for a while** (wake on
+  network, Power Nap): what the tile does then is not known.
+- **Known limit:** a device that answers a request to send with an
+  HTTP error counts as "not found" and is offline for the about three
+  seconds of the search that follows. The same device, when its check
+  for duplicates fails while it does answer "who is there?", is shown
+  as offline in the review (checked when its send starts) while its
+  tile stays online.
+- **The search that follows runs beside a send that waits**, once each
+  time a device falls silent. A search every minute is still not
+  started while something is sent or waits.
+
 ## Sharing into File Syncer on Android: seen on the emulator, on no real phone (2026-12-14)
 
 `docs/decisions.md`, "Sharing into File Syncer on Android".

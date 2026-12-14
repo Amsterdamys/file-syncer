@@ -2975,6 +2975,78 @@ device that came or went.
   folders flag from the device itself, whatever the announcement says.
 
 
+## A device that cannot be reached is shown offline at once (2026-12-14)
+
+The owner closed the lid of a laptop. On the phone its tile stayed green
+"Online". A text sent to it could not be delivered; they cancelled, and
+on Home the tile was still green. About a minute later it turned red.
+The cause: a computer that sleeps sends no goodbye, the list is what the
+last search found, and a search runs at the start, on coming to the
+front, on **Search again** and every 60 seconds, not during a send.
+
+The owner decided two things, and that **the 60 seconds stay**:
+
+- **A failed connection makes the device offline at once**
+  (`SendController._unreachable`). When a send, a text or a resend ends
+  a try without any connection to its device (`SendEnd.notFound`, the
+  moment "Waiting for …" begins), the device is taken out of what the
+  last search found: its tile is offline, "last seen" stays the last
+  real contact, and it stays ticked (the line "Wait up to 10 min for
+  offline devices." then appears by itself). A search is started at
+  once, without a word, so that the device is online again as soon as
+  it answers. This happens once each time a device falls silent, not at
+  every try of a send that waits: the network is swept once, and the
+  tries of the send itself find the device when it wakes.
+- **The ticked devices are asked the moment the user chooses what to
+  send** (`SendController.checkChosen`): on **Files**, **Text**,
+  **Media** and **Folders** of Home, when another app shares into File
+  Syncer, and on **Review** of what is held. Each ticked device that
+  is listed as online gets one direct "who is there?" (`Search.isThere`,
+  the existing `GET /who`, about 2 seconds), all at the same time, in
+  the background: the chooser or the page opens at once. No answer is
+  offline as above; an answer is a contact (`sawDevice`), with the name
+  and type the device has now. A device that something is being sent to
+  or that is waited for is not asked: its send says how it is.
+
+What counts as "cannot be reached", and why:
+
+- **Counts:** no connection at all: refused, timed out, no route, or
+  TLS that nobody answered, which is how a send ends as "not found".
+- **Does not count:** a device that answered. Declined, busy, asking
+  its user, "can't save", a file it refused: the device is there, and
+  showing it offline would be a lie that also makes the next send wait.
+- **Needs one question first:** a connection that breaks in the middle
+  of a file (`SendEnd.connectionLost`), and a check for duplicates that
+  gets no answer. One broken connection says little (the Wi-Fi may have
+  stood still, the device may have answered with an error), so the
+  device is asked once with `Search.isThere` and is offline only when
+  that fails too (`_askWhetherThere`).
+- **The mark does not fight the search.** There is no flag that could
+  go stale: the device is simply not among the found any more
+  (`_lost` remembers what it was). A search that began after it fell
+  silent and finds it lists it again; so does any contact (a send that
+  reaches it, its answer to the question, its files arriving here). A
+  search that was already under way heard the device before it fell
+  silent: what it says of that device is not taken, and one more search
+  follows it, also without a word.
+- **Known limit:** a device that is there but answers the request to
+  send with an HTTP error is "not found" for the runner today, as it
+  was before, and is therefore offline until the search that follows
+  finds it, about three seconds. Telling the two apart needs the runner
+  to learn why a request got no answer; left out as too large for the
+  release this went into.
+
+In the review this changes one thing. A device that stops answering
+while it is checked (or when its unchecked files are asked about again)
+used to leave its files as "Couldn't check …", which keeps the list from
+being sent until the user takes those files out. It is now the whole
+device that is offline ("… is offline. We'll check it when it
+connects"): the list can be sent, and the device is checked when its
+send starts. A file that one device cannot tell about for a reason of
+its own (no access, a folder in the way) is still "Couldn't check".
+
+Nothing that travels between devices changed.
+
 ## Checking for duplicates before sending (2026-12-14)
 
 The design is `designs/latest/duplicate-check/` (GUIDE.md). Built: what

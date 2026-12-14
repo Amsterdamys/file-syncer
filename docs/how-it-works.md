@@ -35,7 +35,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), quitting in the right order (`quitApp`). |
 | `file_names.dart` | What is said of a file's or a folder's name, with no part of the app behind it: a folder as the window shows it (`shortFolder`) and the kind of a file by its ending (`fileKind`). The shell and the pages both use it, so neither needs the other. |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients` with `online` and `lastSeen`, `toggle`, `selectAll`, `clearAll`, the counts), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients` with `online` and `lastSeen`, `toggle`, `selectAll`, `clearAll`, the counts; `checkChosen`, which asks the ticked devices whether they are there), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once; a file over 200 MB goes alone, `kAloneOver`), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. A new key closes every connection of the key before at once (`keyChanges`, the app's settings). |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
@@ -51,7 +51,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `help_page.dart` (`HelpPage`) | The short guide the question mark opens: four numbered steps, **Watch how it works** (opens `TutorialPage`) and **Set up another device** (opens **Add another device**, only on a device that has its key). The third step names the cards this device has (`Shell.sendsFolders`, `sendsMedia`). The first start's link still opens the film itself. |
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
-| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
+| `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time, and asks one device one quick question (`isThere`). |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add another device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
 | `local_store.dart` (`LocalStore`) | The app's SQLite database beside the settings file: opening it, its schema number and steps, moving a damaged file aside, and the table of known devices. See "The database and the known devices". |
@@ -631,6 +631,34 @@ What this protects against, and what not, is in `docs/decisions.md` under
   `widgets.dart`: `resumed` and `inactive` are on the screen, `hidden`
   and `paused` are not). Not while a send is under way or waits, and
   not before the device has its key.
+- **Between two searches a device can be taken out of the found**
+  (`SendController._unreachable`; the decision is in
+  `docs/decisions.md`, "A device that cannot be reached is shown
+  offline at once"). That happens when a try of a send ends with no
+  connection (`SendEnd.notFound`, once each time the device falls
+  silent), and when the device does not answer one direct question:
+  `Search.isThere(id, address)` asks `GET /who` at the address the
+  device was found at, through a client of its own with 2 seconds for
+  the connection (`DirectSearch.askOnce`), and hands back the device as
+  it answered, or `null` (then the device's proof at that address is
+  dropped too). The question is asked after a send broke in the middle
+  of a file, after a check for duplicates got no answer
+  (`DuplicateCheck.onUnreachable`, `_askWhetherThere`), and for every
+  ticked device that is listed as online when the user chooses what to
+  send (`checkChosen`: called by `chooseFilesToSend`,
+  `chooseMediaToSend` and `chooseFolderToSend` in `widgets.dart`, by
+  the card **Text** of `HomeScreen` and of the window, by `share` and
+  by `reviewHeld`; all at once, nothing waits for it, never for a
+  device that has a send in the queue). A device taken out is kept in
+  `_lost` as it was found; its row is offline, with `lastSeen` and its
+  tick as they were, and a search starts at once in silence (when one
+  is under way, one more follows it, and what the one under way heard
+  of that device is not taken). It is back among the found when a
+  search finds it, when a send reaches it (`_reached`), when it answers
+  the question, and when `AppController.sawDevice` writes a new moment
+  for it (its files arrived here). The answer to `checkChosen` also
+  replaces the device among the found, so its name and type are those
+  it has now.
 - A send that waits takes the address its device is saved at, at every
   try (`_whereNow`), as long as that device is still one of the chosen:
   a search or a new choice made meanwhile lets it go.
@@ -885,7 +913,11 @@ that it can check, and is sent to exactly as before.
   as it is, for all devices) and the comparison in batches of up to 100
   files or 64 MB, asking again every 300 ms for what waits. No answer
   three times running, or "busy" for a minute, leaves the rest
-  unverified. `DuplicateCheck` holds one list's check for all its
+  unverified. In a review, a device that did not answer, or stopped
+  answering in the middle (a finding with `CheckFailure.network`), is
+  `DeviceCheckState.offline` as a whole, with no findings, and
+  `onUnreachable` is told; at the start of a send what could not be
+  checked is simply sent. `DuplicateCheck` holds one list's check for all its
   devices, and `SendController` owns it for the list that is reviewed:
   a new one for every change of the list, the old one cancelled (its
   answers are dropped, and the device is told `done`).

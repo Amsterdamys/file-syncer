@@ -753,7 +753,13 @@ receives.
 Under **Send to** each device is a tile: its name, **Online** or
 **Offline** (with "Last seen 12m ago" when it was reached before), and a
 tick when it is chosen. An offline device can be ticked too: what you
-send waits for it, up to 10 minutes. Under the devices a line counts them
+send waits for it, up to 10 minutes. A device that goes to sleep sends
+no goodbye: its tile turns **Offline** at the latest a minute later, and
+at once when something you send finds no connection to it. When you
+press **Files**, **Text**, **Media** or **Folders**, the ticked devices
+are also asked whether they are still there, so a sleeping one is
+offline by the time you have chosen what to send. Under the devices a
+line counts them
 ("2 online · 1 offline"), and **Search again** looks for them once more
 (a phone also searches when you pull the page down). With more devices
 than fit, the devices scroll by themselves and "1–9 of 12" jumps to the
