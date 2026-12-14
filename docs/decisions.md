@@ -1833,7 +1833,9 @@ the Mac, and have it appear "in the same form" on the other device.
   one URL component). A receiver of 2.1.1 or older does not know the
   header and saves the files beside each other: nothing breaks, the
   folders are lost. So all devices should have 2.1.2 for this.
-- **The folder gets a name nothing has yet, once for the whole
+- *(Since 2026-12-14 this holds only for a sender that did not check
+  for duplicates: see "Checking for duplicates before sending".)*
+  **The folder gets a name nothing has yet, once for the whole
   request.** With a `Trip` already in the receiving folder the new one
   is `Trip (2)`: rule 8, nothing that is there is added to or replaced.
 - **A folder that could leave the receiving folder is not taken:** a
@@ -2972,3 +2974,131 @@ device that came or went.
   its direct question (`GET /who`) brings the type, the name and the
   folders flag from the device itself, whatever the announcement says.
 
+
+## Checking for duplicates before sending (2026-12-14)
+
+The design is `designs/latest/duplicate-check/` (GUIDE.md). Built so far:
+everything under the pages (what travels, the receiving side, the
+sending controller's model). The review page still sends everything;
+the pages come next. The owner was told that what travels changes (rule
+5): every device must have the new version for the check to work.
+
+### What the owner decided
+
+- **A match is exact.** A file is "already there" only when a file lies
+  at the same path and name inside the place it would be saved, with
+  exactly the same number of bytes **and** the same SHA-256 of all its
+  contents. Same name and other size, or same size and other contents,
+  is another version: it is sent, and saved beside the one that is there
+  under a numbered name, as ever.
+- **Matches are skipped unless the user says otherwise**, once for each
+  device: "save as copies anyway".
+- **Copies are sent, not made on the receiving device.** The design
+  handoff says the receiver makes a local copy of its own file. The
+  owner chose on 2026-12-14 to send the file instead: "users expect the
+  files to be transferred; it is their choice". A copy is an ordinary
+  upload, marked as a copy in the request, and the receiver saves it
+  under the next free number beside the original (`Trip/Coast (2).mov`).
+  So there is no copy operation on the receiver, no operation id, and a
+  failed copy is a failed upload that **Resend** sends again, still as
+  a copy.
+- **A checked folder goes into the folder of that name.** New files
+  are added inside `Trip/…`, a different version becomes
+  `Trip/Day 1/Beach (2).jpg`, nothing that is there is replaced or
+  renamed. **This replaces the rule of 2026-12-13** ("the folder gets a
+  name nothing has yet"), which now holds only for a sender that did
+  not check: a version from before, or a send without a plan, still
+  gets `Trip (2)`.
+- **The check asks nobody on the receiving device**, also with **Ask me
+  first**. Only a device with the circle's key gets an answer (the
+  bearer of every request), and it learns one of four words about each
+  path it named itself: not there, another size, the same, cannot tell.
+  Never a list of what is in the folder, and never a digest. Writing
+  still follows **Ask me first**: the question is handed how many files
+  are new, how many are copies and how many were skipped, with sizes,
+  and "no" changes nothing.
+- **A device that is not there at the review** cannot be asked then.
+  The list can be confirmed all the same; the check for that device
+  runs by itself when the send to it starts, with copies off: what it
+  verifiably has is skipped, the rest is sent, and the result says what
+  was skipped.
+- **A device that cannot check** (a version from before) is sent to
+  exactly as before, and the model says "cannot check", which is not
+  the same as "could not check just now".
+- **What could not be verified is never skipped silently.** At the
+  review such a file keeps **Send** off until it is checked again or
+  taken out. In the check at the start of a send to a device that was
+  away, where nobody can be asked, it is sent.
+
+### Builder's calls
+
+- **Two steps, so that only candidates are read.** First the sender
+  names the files (place, name, folder, exact size) and the receiver
+  answers from the file system alone: not there, another size, the same
+  size, cannot tell. Only for "the same size" are contents compared.
+  Most files of a first send are settled without reading a byte.
+- **The sender sends its digest; the receiver answers yes or no.** The
+  other way round (the receiver hands out the digests of its files)
+  would let any device of the circle collect digests of whatever lies
+  under a path it can guess. This way the receiver gives away one bit,
+  and only about contents the asker already has.
+- **Start, then ask again.** `POST /check/same` holds its answer for up
+  to 3 seconds; a file that is still being read is answered "wait", and
+  the sender asks again with the same request. So no request is silent
+  for longer than the time limits allow, however big the file. The
+  receiver reads at most 2 files at once, keeps at most 16 reading or
+  waiting (more are answered "busy" and asked again), and gives up a
+  file nobody asked about for 15 seconds, or whose check the sender
+  ended (`POST /check/<id>/done`, sent when the review closes or the
+  list changes).
+- **A digest is kept while its file stays as it is** (path, size, time
+  of change), on both sides, for the life of the process: the sender's
+  is used for every device, the receiver's for every later check.
+- **Reading is done in pieces on the app's own thread**, not in an
+  isolate: between two pieces everything else gets its turn. Simpler to
+  stop and to test; how fast it is on a phone is not measured
+  (`docs/open-items.md`).
+- **Links are never followed**, wherever they lead: a link on the way
+  to a file, or in the file's place, is "cannot tell", and an upload of
+  a checked request is refused rather than written through one. Telling
+  a link that stays inside the receiving folder from one that leaves it
+  would need the real paths of both, for a case nobody needs.
+- **Capitals count as the disk says.** The receiver looks the path up
+  on its disk and takes the disk's answer; it compares no names itself.
+- **"Not there" is only said when the folder's own list agrees.** Dart
+  reports a path it may not look at as not found; a name that is in the
+  folder's list but cannot be looked at is "cannot tell", and so is
+  everything in a folder that cannot be listed.
+- **The receiving folder has a token** (`place`), made from its path
+  and a secret of the running app. Every answer of the check carries
+  it, and the plan of a request carries it back. A request whose plan
+  names another token than the folder has now is answered `stale` and
+  nothing is done: the files were checked against another folder. The
+  send ends with "The receiving folder on X changed. Check the files
+  again." (The token is also another after the app there was started
+  again: then, too, the files are chosen and checked again.)
+- **An edited list is checked from the start**, with every choice of
+  copies off. The design allows keeping what is still valid; with the
+  digests kept on both sides a fresh check costs one request, and it
+  cannot get anything wrong.
+- **A file that changed between its check and Send** (another size or
+  time of change than when it was read): nothing is sent, the list is
+  checked again, and `confirmChecked` says `changed`, for the page to
+  ask for **Send** once more.
+- **A device with nothing to do is asked nothing** and is part of the
+  result as "nothing to send". When no device has anything to do,
+  **Send** makes no send at all and closes the list.
+- **Skipped counts as there.** A skipped file is never in a resend and
+  never counts as missing. `SendResult.skipped` says how many.
+- **The name a file was saved under comes back with `200 saved`**, in
+  the header `x-saved-as`, so the result can show `Trip/Coast (2).mov`.
+- **A resend of a checked send carries the plan again** (the place and
+  which files are copies), so that it still goes into the folder that
+  is there. It is not checked anew.
+- **A lost acknowledgment is as before**: a file whose answer was lost
+  counts as not sent, and a resend sends it again (the device then has
+  it twice, the second under a numbered name). The check is not run
+  again to find out.
+- **The review as it is today sends without the check.** `sendPrepared`
+  is unchanged: everything goes, with no plan, so a folder still gets
+  `Trip (2)`. The new page calls `confirmChecked`.

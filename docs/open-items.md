@@ -4,6 +4,54 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The check for duplicates: the part under the pages is built, seen only in tests (2026-12-14)
+
+What travels, the receiving side and the sending model
+(`docs/decisions.md`, "Checking for duplicates before sending"). The
+pages are not built: the review still sends everything, and nothing a
+user sees has changed.
+
+- **Nothing was run on any device, emulator or simulator.** Everything
+  was seen in the three test suites on the Mac only, with temporary
+  folders: the receiver's rules against real files, the app's client
+  against the real receiver in one process, the controller against a
+  made-up device.
+- **Not seen at all:** Android's shared storage (whether a file another
+  app wrote there can be read for its digest, and what the disk says
+  about capitals), iOS, Windows (the names Windows changes, links), a
+  folder on an external or network disk, a file of several gigabytes
+  on a phone.
+- **How fast a phone reads a film for its digest is not measured.** The
+  reading runs in pieces on the app's own thread (Dart's SHA-256, not
+  the system's). If it is too slow, or the screen stutters, it belongs
+  in an isolate or in native code. The two sides also read one after
+  the other, not at the same time.
+- **A device that was away is checked while its row says "looking".**
+  No step of its own says "checking", and how far that check is, is not
+  shown.
+- **The last line of a send to several devices** still counts all the
+  files ("Sent 8 to MacBook Pro and iPad.") when some were skipped; a
+  send to one device says "Sent 3 to MacBook Pro. 5 already there."
+- **Left out of the design:**
+  - the pages, their words and their plural forms (three new texts
+    exist: a result with skipped files, "all already there", "the
+    receiving folder changed");
+  - keeping the findings of unchanged files when the list is edited
+    (a fresh check instead);
+  - telling "the file changed" from "the destination changed" in the
+    review: both lead to a fresh check, a changed destination only when
+    the device answers `stale` at **Send**;
+  - a lost acknowledgment still leads to a second, numbered file after
+    a resend, as before the check;
+  - a file that could not be verified when a device that was away is
+    checked at the start of its send is sent, not asked about;
+  - the tutorial film is unchanged.
+- **Known to be imperfect:** the token of the receiving folder is new
+  after the receiving app starts again, so a list confirmed across such
+  a restart ends with "the receiving folder changed" though it did not.
+  A link inside the receiving folder that leads to another place inside
+  it is refused like one that leads outside.
+
 ## Resend said "can't be read" for a film that was still on the phone: not explained (2026-12-14)
 
 What the owner did on an Android phone with the test build: one large

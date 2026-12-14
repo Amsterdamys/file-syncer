@@ -761,8 +761,12 @@ device".)
    file of a folder that was sent as a folder also carries `x-folder:
    <the folder it lies in, from the sent folder's name down, as one URL
    component>`: the receiver saves it there, under a top folder name
-   that nothing has yet; a receiver that does not know the header saves
-   the file beside the others. An upload whose connection broke off is
+   that nothing has yet (or, for a request with a plan, in the folder
+   of that name that is there: "The check for duplicates"); a receiver
+   that does not know the header saves the file beside the others.
+   Since the version after 2.1.2 the answer `200 saved` has the header
+   `x-saved-as: <the name it was saved under, with its folder, as one
+   URL component>`; a sender from before passes it by. An upload whose connection broke off is
    sent again from its start while `GET /offer/<id>` says `accepted`
    (asked every second for up to 40 seconds, three times a file); the
    receiver keeps the request open for 30 seconds after such a break.
@@ -798,6 +802,75 @@ half file is deleted. The receiver's code prepares a `408` or `409` for
 it, but ending the reading of a request makes Dart's server drop the
 connection first. The sender therefore reads a broken upload as "lost",
 and asks how the request stands to learn more (below).
+
+### The check for duplicates
+
+Since the version after 2.1.2; `protocol/lib/check.dart` has every name
+and limit, `receiver/lib/src/presence.dart` the looking and the reading,
+`app/lib/src/duplicate_check.dart` the sender's side. All of it is
+added: a device from before answers these paths with `404`, never says
+that it can check, and is sent to exactly as before.
+
+- **A device says that it can check**: `check=1` in its announcement,
+  `"check": true` in its answer to "who is there?" (`kChecksKey`), read
+  and remembered like `folders` (`FoundDevice.checks`,
+  `KnownDevice.checks`).
+- **Which files are there?** `POST /check` with
+  `{"check": "<16 hex, the sender's id for this check>", "items": [{"i": 0, "name": "Coast.mov", "bytes": 600, "folder": "Trip"}, …]}`,
+  at most 500 items and 256 KB a request (`kMaxCheckItems`,
+  `kMaxCheckBytes`); a longer list goes in several requests. The answer:
+  `{"place": "<token of the receiving folder>", "items": [{"i": 0, "is": "same", "copy": "Coast (2).mov"}, …], "who": …}`.
+  `is` is `absent`, `size` (a file of that name with another size),
+  `same` (that name and that size: the contents decide) or `unknown`
+  with `why`: `access`, `path`, `conflict`, `unstable`. `copy` is the
+  name a copy would get now, as an example. Nothing is read for this
+  and nobody is asked.
+- **Are they the same?** `POST /check/same` with the same shape, each
+  item also with `"sha256": "<64 hex>"`, the sender's digest; at most
+  100 items. The answer's `is`: `match`, `differs`, `absent`, `wait`
+  (still being read: ask again with the same request) or `unknown`
+  (`why` as above, or `busy`). The request holds its answer for up to
+  3 s (`checkHold`).
+- **The check is over.** `POST /check/<id>/done`: what the device still
+  reads for that check is given up.
+- **The plan.** A request to send that was checked carries
+  `"plan": {"place": "<the token>", "skipped": 5, "skippedBytes": 1200, "copies": 2, "copyBytes": 700}`,
+  and each file of `files` that is a copy the user asked for has
+  `"copy": true`. `count`, `bytes` and `files` are what is uploaded, as
+  ever. A plan whose `place` is not the token of the receiving folder
+  now is answered `{"state": "stale"}`: nothing is done.
+- **Where a path is looked for.** Inside the receiving folder, where an
+  upload with that name and folder would be saved: the name through
+  `safeFileName`, each part of the folder through `safeFolderPath`
+  (at most `kMaxFolderDepth`), on Windows both through
+  `windowsFileName`. A link anywhere on the way is `path`; a folder in
+  the file's place or a file in a folder's place is `conflict`; a name
+  ending in `.screensync.part` is `path`, and a half file never counts
+  as the file. Whether capitals matter is the disk's answer.
+- **Reading.** `HashJobs`: at most 2 files at once, at most 16 reading
+  or waiting, one given up after 15 s without a question or when its
+  check ended; digests kept by path, size and time of change (20 000 at
+  most). `sha256OfFile` (`protocol/lib/digest.dart`) reads in pieces
+  and throws when the file's size or time changed meanwhile
+  (`unstable`).
+- **The sender** (`checkDevice`): pages of the first step, then for the
+  candidates its own digest (`SourceDigests`: one reading for each file
+  as it is, for all devices) and the comparison in batches of up to 100
+  files or 64 MB, asking again every 300 ms for what waits. No answer
+  three times running, or "busy" for a minute, leaves the rest
+  unverified. `DuplicateCheck` holds one list's check for all its
+  devices, and `SendController` owns it for the list that is reviewed:
+  a new one for every change of the list, the old one cancelled (its
+  answers are dropped, and the device is told `done`).
+- **Send** is `SendController.confirmChecked`: each device's send keeps
+  what was found for it (`_Row.act`: send, copy, skip; `_Send.place`).
+  A try hands the runner only the files that go, with a `SendPlan`; a
+  device that was not there at the review has `checkAtStart`, and the
+  runner calls the check (`checkFirst`) at the first address that
+  answers, before it asks to send. A file that is skipped has the stage
+  `FileStage.skipped`, which counts as there.
+- **In the log**: how many files were asked about and how many are to
+  be compared. Never a name, a folder or a digest.
 
 ### Stopping a transfer
 
@@ -1061,6 +1134,9 @@ Each device counts for itself; no numbers travel.
 | Receiver: the body of a refused upload of the user's own device | as an upload: no more than 10 s between two pieces |
 | Receiver: an answer, from when it is given | 10 s |
 | Receiver: an asked or declined request nobody checks on | 5 s |
+| Receiver: a comparison of contents holds its answer | 3 s, then "wait" for what is still read |
+| Receiver: a file read for a check nobody asks about | 15 s, then given up |
+| Sender: one question of the check | 10 s |
 | Receiver: an accepted request with no traffic | 10 s |
 | Either side: a closed connection whose last bytes the other side does not read | 5 s, then it is ended, its TLS and its socket, and reset |
 | Device list: one search | 3 s |
@@ -1107,6 +1183,17 @@ line holds no address, path, header or body.
   Leftover parts from an earlier run are removed at start, without holding
   up the start.
 - Nothing is replaced: a taken name becomes `name (2).ext`.
+- A request that carries a plan (its sender checked for duplicates)
+  is saved into the folders that are there: the top folder is the one
+  of that name when it is a folder, or does not exist; inside, names
+  that are taken get a number as everywhere. When a file or a link
+  stands where the top folder would be, the folder gets a free name as
+  for any request; a link or a file further in refuses that upload
+  (`409 bad place`). A request without a plan gets a top folder nothing
+  has, as before.
+- `Offer.plan` (handed to `decide`) and `OfferFile.copy` say what the
+  sender confirmed; the app's `Incoming` and `Arrival` carry it on
+  (`checked`, `skipped`, `copies`, their sizes, `FileView.copy`).
 - A file of the user's own device (the bearer is right) that is refused
   (more bytes or files than were asked for, a name that cannot be saved,
   no length) is read to its end and thrown away before the refusal is
@@ -1328,7 +1415,7 @@ app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
 Beside the settings file lies `local.db`, one SQLite file
 (`LocalStore` in `local_store.dart`, through the packages `sqlite3` and
 `sqlite3_flutter_libs`, with no generated code). Its schema has a number
-(`PRAGMA user_version`, today 2); `LocalStore._steps` holds one function
+(`PRAGMA user_version`, today 3); `LocalStore._steps` holds one function
 for each step from one number to the next, and a later table is one more
 step. A file that cannot be used (no database, damaged by
 `PRAGMA quick_check`, or of a later number) is renamed to
@@ -1347,11 +1434,12 @@ It has one table:
 | `added` | When it was first written down, UTC milliseconds. |
 | `type` | Since schema 2: the type it last said (`phone`, `tablet`, `pc`); empty until it said one. A contact that says none keeps what is there. |
 | `folders` | Since schema 2: `1` when it last said that it keeps folders; empty when it never did. |
+| `checks` | Since schema 3: `1` when it last said that it answers the check for duplicates; empty when it never did. |
 
 Step 1 → 2 adds the two columns to the table (`ALTER TABLE … ADD
 COLUMN`); the rows stay. They give a device that is away its picture,
 and keep the note about folders from showing for a device that was up to
-date when it was last reached.
+date when it was last reached. Step 2 → 3 adds `checks` the same way.
 
 Home's list of devices is `RecipientList` in `recipients.dart`: tiles
 (`RecipientTile`, measured by `TileStyle`) in a grid that shows two rows
