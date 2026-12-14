@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/review_sort.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 void main() {
@@ -1067,6 +1068,15 @@ void main() {
 
 /// Every phrase of [s], with sample values put in.
 Map<String, String> phrases(Strings s) => {
+  'foldersCount': s.foldersCount(2),
+  'includesSubfolders': s.includesSubfolders,
+  'foldersAndFiles': s.foldersAndFiles,
+  'day': s.day(DateTime(2026, 12, 9)),
+  'sortBy': s.sortBy,
+  for (final by in ReviewSort.values) 'sort ${by.name}': s.sortChoice(by),
+  for (final by in ReviewSort.values)
+    for (final reversed in [false, true])
+      'sorted ${by.name} $reversed': s.sortedAs(ReviewOrder(by, reversed)),
   'deviceType': s.deviceType,
   'typePhone': s.typePhone,
   'typeTablet': s.typeTablet,

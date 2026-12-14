@@ -313,7 +313,8 @@ void main() {
       expect(find.text('Save incoming files?'), findsOneWidget);
       expect(find.text('Pixel 8'), findsOneWidget);
       expect(find.text('Itinerary.pdf'), findsOneWidget);
-      expect(find.text('and 1 more'), findsOneWidget);
+      // Every file it names is in the list, which scrolls.
+      expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
       expect(find.text('Save to ~/Documents/File Syncer'), findsOneWidget);
       await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));

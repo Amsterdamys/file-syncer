@@ -2781,6 +2781,60 @@ void main() {
         expect(peer.uploads.map((u) => u.$1), ['a.pdf', 'c.pdf']);
       });
 
+      test('each file has the day its own file was last changed, where it '
+          'can be read from; a copy made for sending has none, unless the '
+          'chooser said the day of what it was copied from', () async {
+        final send = await ready();
+        final own = named('a.pdf');
+        final changed = DateTime(2026, 12, 9, 14, 30);
+        own.file.setLastModifiedSync(changed);
+        final copy = named('b.jpg', copy: true);
+        copy.file.setLastModifiedSync(DateTime(2026, 12, 14));
+        final told = PickedFile(
+          File('${tmp.path}/c.jpg')..writeAsStringSync('c'),
+          temporary: true,
+          modified: DateTime(2026, 12, 1, 8),
+        );
+        await send.prepare([own, copy, told]);
+        final files = send.shown!.files;
+        expect(files[0].modified, changed);
+        expect(files[1].modified, isNull);
+        expect(files[2].modified, DateTime(2026, 12, 1, 8));
+        expect(
+          [for (final file in files) file.source],
+          [own.file.path, copy.file.path, told.file.path],
+        );
+        expect([for (final file in files) file.index], [0, 1, 2]);
+      });
+
+      test('a file that is gone since it was picked has no day', () async {
+        final send = await ready();
+        final gone = PickedFile(File('${tmp.path}/gone.pdf'));
+        await send.prepare([gone, named('b.pdf')]);
+        expect(send.shown!.files.first.modified, isNull);
+      });
+
+      test('with one left out the others keep their days, and each list '
+          'that is reviewed is another one', () async {
+        final send = await ready();
+        final a = named('a.pdf');
+        final b = named('b.pdf');
+        a.file.setLastModifiedSync(DateTime(2026, 12, 2));
+        b.file.setLastModifiedSync(DateTime(2026, 12, 3));
+        await send.prepare([a, b]);
+        final first = send.shown!.draft;
+        expect(first, isNotNull);
+        send.leaveOut(0);
+        expect(send.shown!.files.single.modified, DateTime(2026, 12, 3));
+        expect(send.shown!.files.single.index, 0);
+        expect(send.shown!.draft, same(first));
+        await send.prepare([a, b]);
+        expect(send.shown!.draft, isNot(same(first)));
+        await send.sendPrepared();
+        expect(send.shown!.draft, isNull);
+        expect(send.shown!.files.first.modified, isNull);
+      });
+
       test('a file of the user is never deleted by leaving it out', () async {
         final send = await ready();
         final own = named('a.pdf');

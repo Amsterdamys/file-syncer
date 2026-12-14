@@ -13,7 +13,18 @@ import 'settings.dart';
 /// A file the user picked to send. A [temporary] one is a copy made only for
 /// sending and is deleted afterwards.
 class PickedFile {
-  const PickedFile(this.file, {this.temporary = false, this.folder});
+  const PickedFile(
+    this.file, {
+    this.temporary = false,
+    this.folder,
+    this.modified,
+  });
+
+  /// When what was picked was last changed, as the chooser said it of the
+  /// thing itself. Without it the review asks the file, unless it is a
+  /// [temporary] copy: a copy was changed when it was made, which says
+  /// nothing about what it was made from.
+  final DateTime? modified;
 
   final File file;
   final bool temporary;

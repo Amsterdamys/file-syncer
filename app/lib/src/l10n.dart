@@ -4,6 +4,7 @@ library;
 import 'package:screensync_protocol/protocol.dart' show DeviceType;
 
 import 'known_devices.dart' show SeenAgo, SeenUnit;
+import 'review_sort.dart';
 
 /// The languages of the interface.
 enum Lang {
@@ -293,6 +294,22 @@ abstract class Strings {
   /// Under the name of a folder that is about to be sent: what it is.
   /// The card that sends folders is [sendFolder].
   String get folderKind;
+
+  /// Over a review of the files of several folders: how many folders
+  /// ("2 folders"), and under that what they are: with all that lies in
+  /// them, or with files that lie in none of them besides.
+  String foldersCount(int count);
+  String get includesSubfolders;
+  String get foldersAndFiles;
+
+  /// A day as a file's row says it: "Dec 9, 2026".
+  String day(DateTime at);
+
+  /// The row that sorts the review: its word, each thing to sort by, and
+  /// what a screen reader is told of an order ("Largest first").
+  String get sortBy;
+  String sortChoice(ReviewSort by);
+  String sortedAs(ReviewOrder order);
 
   /// What the files come to, beside their count: "200 MB per device".
   String sizePerDevice(int bytes) => '${size(bytes)} $perDevice';
@@ -1146,6 +1163,30 @@ class _En extends Strings {
   String get folderAndFiles => 'Folder and separate files';
   @override
   String get folderKind => 'Folder';
+  @override
+  String foldersCount(int count) => count == 1 ? '1 folder' : '$count folders';
+  @override
+  String get includesSubfolders => 'Includes subfolders';
+  @override
+  String get foldersAndFiles => 'Folders and separate files';
+  @override
+  String day(DateTime at) => _day(at, year: true);
+  @override
+  String get sortBy => 'Sort by';
+  @override
+  String sortChoice(ReviewSort by) => switch (by) {
+    ReviewSort.original => 'Original',
+    ReviewSort.size => 'Size',
+    ReviewSort.date => 'Date',
+  };
+  @override
+  String sortedAs(ReviewOrder order) => switch ((order.by, order.reversed)) {
+    (ReviewSort.original, _) => 'Original order',
+    (ReviewSort.size, false) => 'Largest first',
+    (ReviewSort.size, true) => 'Smallest first',
+    (ReviewSort.date, false) => 'Newest first',
+    (ReviewSort.date, true) => 'Oldest first',
+  };
   @override
   String sendToCount(int devices) =>
       devices <= 1 ? 'Send' : 'Send to $devices devices';
@@ -2241,6 +2282,31 @@ class _Ru extends Strings {
   String get folderAndFiles => 'Папка и отдельные файлы';
   @override
   String get folderKind => 'Папка';
+  @override
+  String foldersCount(int count) =>
+      '$count ${_slavic(count, 'папка', 'папки', 'папок')}';
+  @override
+  String get includesSubfolders => 'Вместе с вложенными папками';
+  @override
+  String get foldersAndFiles => 'Папки и отдельные файлы';
+  @override
+  String day(DateTime at) => _day(at, year: true);
+  @override
+  String get sortBy => 'Сортировка';
+  @override
+  String sortChoice(ReviewSort by) => switch (by) {
+    ReviewSort.original => 'Исходный',
+    ReviewSort.size => 'Размер',
+    ReviewSort.date => 'Дата',
+  };
+  @override
+  String sortedAs(ReviewOrder order) => switch ((order.by, order.reversed)) {
+    (ReviewSort.original, _) => 'Исходный порядок',
+    (ReviewSort.size, false) => 'Сначала большие',
+    (ReviewSort.size, true) => 'Сначала маленькие',
+    (ReviewSort.date, false) => 'Сначала новые',
+    (ReviewSort.date, true) => 'Сначала старые',
+  };
   @override
   String sendToCount(int devices) => devices <= 1
       ? 'Отправить'
@@ -3367,6 +3433,31 @@ class _Sr extends Strings {
   String get folderAndFiles => 'Fascikla i zasebni fajlovi';
   @override
   String get folderKind => 'Fascikla';
+  @override
+  String foldersCount(int count) =>
+      '$count ${_slavic(count, 'fascikla', 'fascikle', 'fascikli')}';
+  @override
+  String get includesSubfolders => 'Sa potfasciklama';
+  @override
+  String get foldersAndFiles => 'Fascikle i zasebni fajlovi';
+  @override
+  String day(DateTime at) => _day(at, year: true);
+  @override
+  String get sortBy => 'Redosled';
+  @override
+  String sortChoice(ReviewSort by) => switch (by) {
+    ReviewSort.original => 'Izvorni',
+    ReviewSort.size => 'Veličina',
+    ReviewSort.date => 'Datum',
+  };
+  @override
+  String sortedAs(ReviewOrder order) => switch ((order.by, order.reversed)) {
+    (ReviewSort.original, _) => 'Izvorni redosled',
+    (ReviewSort.size, false) => 'Prvo najveći',
+    (ReviewSort.size, true) => 'Prvo najmanji',
+    (ReviewSort.date, false) => 'Prvo najnoviji',
+    (ReviewSort.date, true) => 'Prvo najstariji',
+  };
   @override
   String sendToCount(int devices) => devices <= 1
       ? 'Pošalji'

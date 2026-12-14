@@ -159,11 +159,12 @@ class InApp {
 }
 
 /// The question about incoming files, as a whole page: who sends, how
-/// many files and what they come to, the files the sender listed (the
-/// first [offerCap] of them, then how many more), where they would be
-/// saved, and Decline and Save. When the sender said where the files lie
+/// many files and what they come to, the files the sender listed (all
+/// of them, in a card they scroll in by themselves, then how many more
+/// it sends without a name), where they would be saved, and Decline and
+/// Save: everything but the rows stays where it is. When the sender said where the files lie
 /// (a folder was sent), each folder is a row with its files under it
-/// ([FileTree]); a sender from before that lists plain names.
+/// ([offerRows]); a sender from before that lists plain names.
 ///
 /// Nothing but its two buttons answers: Back and Escape do not, and the
 /// bar has no way back. It opens by itself, over whatever the user was
@@ -187,18 +188,18 @@ class OfferPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final cap = offerCap(context);
-    final listed = request.files;
-    final shown = listed.length <= cap ? listed : listed.sublist(0, cap);
-    final rest =
-        (request.count > listed.length ? request.count : listed.length) -
-        shown.length;
-    // How many of the listed files each folder has, shown or not.
-    final counts = <String, int>{};
-    for (final file in listed) {
-      final folder = file.folder;
-      if (folder != null) counts[folder] = (counts[folder] ?? 0) + 1;
-    }
+    final rows = offerRows([
+      for (final (i, file) in request.files.indexed)
+        FileView(
+          name: file.name,
+          bytes: file.bytes,
+          folder: file.folder,
+          index: i,
+        ),
+    ]);
+    // What the sender sends and did not list by name.
+    final rest = request.count - request.files.length;
+    final more = rest > 0 && rows.isNotEmpty;
     return PopScope(
       canPop: false,
       child: Steady(
@@ -211,33 +212,34 @@ class OfferPage extends StatelessWidget {
               count: s.files(request.count),
               total: s.size(request.bytes),
             ),
-            if (shown.any((file) => file.folder != null))
-              // The sender said where each file lies: the folders, each
-              // with its files under it.
-              FileTree(
-                files: [
-                  for (final file in shown)
-                    FileView(
+          ],
+          list: rows.isEmpty
+              ? null
+              : FileList(
+                  count: rows.length + (more ? 1 : 0),
+                  label: s.files(request.count),
+                  rowBuilder: (context, i) {
+                    if (i == rows.length) return MoreRow(s.moreFiles(rest));
+                    final row = rows[i];
+                    if (row.folder case final folder?) {
+                      return FileTreeFolder(
+                        key: ValueKey('folder-row-$folder'),
+                        name: folder,
+                        count: s.files(row.count!),
+                      );
+                    }
+                    final file = row.file!;
+                    return FileRow(
+                      place: row.place,
                       name: file.name,
-                      bytes: file.bytes,
-                      folder: file.folder,
-                    ),
-                ],
-                counts: counts,
-                s: s,
-                more: rest > 0 ? s.moreFiles(rest) : null,
-              )
-            else if (shown.isNotEmpty)
-              FileRows(
-                files: [
-                  for (final file in shown)
-                    FileView(name: file.name, bytes: file.bytes),
-                ],
-                s: s,
-                more: rest > 0 ? s.moreFiles(rest) : null,
-              ),
+                      detail: s.size(file.bytes),
+                      indent: row.inside ? OfferRow.indent : 0,
+                    );
+                  },
+                ),
+          after: [
             Padding(
-              padding: const EdgeInsets.only(top: 15),
+              padding: EdgeInsets.only(top: rows.isEmpty ? 0 : 15),
               child: Text(
                 s.saveToFolder(folder),
                 key: const ValueKey('offer-folder'),

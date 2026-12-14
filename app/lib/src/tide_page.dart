@@ -1,12 +1,14 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'design.dart';
 import 'file_names.dart';
-import 'l10n.dart';
 import 'parts.dart';
+import 'review_sort.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
@@ -257,6 +259,13 @@ class TideFoot extends StatelessWidget {
 /// side, the quiet one at the left; in a computer's window at the right.
 /// There the column is [kTidePageWidth] wide at the most, in the middle.
 ///
+/// With a [list] (the rows of files, which scroll by themselves) the
+/// [body] does not scroll: it stays over the list, [after] stays under
+/// it, and the list takes the room that is left, as far as its rows
+/// need it. Where that room would be less than about three rows (a short
+/// phone, large text) the list keeps that much and the whole page
+/// scrolls.
+///
 /// The foot stands over the keyboard, so its buttons stay in reach while
 /// something is typed.
 class TidePage extends StatelessWidget {
@@ -270,7 +279,19 @@ class TidePage extends StatelessWidget {
     this.takesFocus = true,
     this.barTitle,
     this.width = kTidePageWidth,
+    this.list,
+    this.after = const [],
   });
+
+  /// What scrolls by itself between [body] and [after]: a [FileList].
+  final Widget? list;
+
+  /// What stays under the [list].
+  final List<Widget> after;
+
+  /// How high the [list] is at the least, at the usual size of text:
+  /// near three rows.
+  static const double kLeastList = 150;
 
   /// What the bar says beside the way back in place of the app's name:
   /// "Settings" on the pages that the settings open.
@@ -312,7 +333,7 @@ class TidePage extends StatelessWidget {
             kTidePagePad,
             !phone && width >= 760 ? 28 : 19,
             kTidePagePad,
-            19,
+            list == null ? 19 : 0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -346,6 +367,8 @@ class TidePage extends StatelessWidget {
                 ),
               ),
               ...body,
+              // With no list, what would stand under it follows here.
+              if (list == null) ...after,
             ],
           ),
         ),
@@ -361,7 +384,12 @@ class TidePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             bar,
-            Expanded(child: SingleChildScrollView(child: column)),
+            Expanded(
+              child: switch (list) {
+                null => SingleChildScrollView(child: column),
+                final list => _aroundList(context, column, list),
+              },
+            ),
             ?foot,
           ],
         ),
@@ -374,6 +402,90 @@ class TidePage extends StatelessWidget {
       child: Focus(autofocus: takesFocus, skipTraversal: true, child: page),
     );
   }
+
+  /// [head] over [list], which gets what is left of the page's height
+  /// and never less than [kLeastList]: with less than that left, the page
+  /// is higher than its room and scrolls as a whole.
+  Widget _aroundList(BuildContext context, Widget head, Widget list) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          final scale = math.max(
+            1.0,
+            MediaQuery.textScalerOf(context).scale(100) / 100,
+          );
+          final side = math.max(
+            kTidePagePad,
+            (box.maxWidth - width) / 2 + kTidePagePad,
+          );
+          // What stays under the list, as far as can be told before it
+          // is laid out.
+          final under = after.isEmpty ? 0.0 : 60 * scale;
+          return CustomScrollView(
+            key: const ValueKey('tide-scroll'),
+            slivers: [
+              SliverToBoxAdapter(child: head),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: LeastHeight(
+                  // Near three rows, and never more than the page shows
+                  // at once: the list is never cut by the page.
+                  height:
+                      math.min(
+                        kLeastList * scale,
+                        math.max(120.0, box.maxHeight - 19 - under),
+                      ) +
+                      19 +
+                      under,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(side, 0, side, 19),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Flexible(child: list),
+                        ...after,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+}
+
+/// Says that its [child] needs [height] and no more, whatever the child
+/// would say: what fills the rest of a page asks it for how high it
+/// would be, and a list that scrolls has no answer to that.
+class LeastHeight extends SingleChildRenderObjectWidget {
+  const LeastHeight({super.key, required this.height, super.child});
+
+  final double height;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLeast(height);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderLeast).height = height;
+  }
+}
+
+class _RenderLeast extends RenderProxyBox {
+  _RenderLeast(this._height);
+
+  double _height;
+  set height(double value) {
+    if (value == _height) return;
+    _height = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height;
 }
 
 /// The tinted bar under a page's title that says who: "To" and the
@@ -525,15 +637,54 @@ _Thumb _thumbOf(String name) {
 /// content: a coast by day for an image, the same at dusk with a play
 /// sign for a video, a pink page that says PDF, a grey page for the rest
 /// (`fileArt` in the design's `views.js`).
+///
+/// With a [source] (a picture that is chosen and can be read on this
+/// device) the picture itself is drawn in that place, decoded no bigger
+/// than it is shown, and never the whole picture into memory; the drawn
+/// one stands there until it is ready and where it cannot be drawn. A
+/// film keeps the drawn one: nothing here makes a picture of a film.
 class FileThumb extends StatelessWidget {
-  const FileThumb(this.name, {super.key});
+  const FileThumb(this.name, {super.key, this.source});
 
   final String name;
+
+  /// Where the file can be read, for a picture of its own.
+  final String? source;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final kind = _thumbOf(name);
+    final drawn = _drawn(context, p, kind);
+    final source = this.source;
+    if (kind != _Thumb.image || source == null) return drawn;
+    final dots = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 44,
+        height: 40,
+        child: Image(
+          key: const ValueKey('thumb-own'),
+          // Decoded 44 wide, as it is shown; its height follows.
+          image: ResizeImage(
+            FileImage(File(source)),
+            width: (44 * dots).round(),
+            policy: ResizeImagePolicy.fit,
+          ),
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          frameBuilder: (context, child, frame, _) => frame == null
+              ? drawn
+              : ClipRRect(borderRadius: BorderRadius.circular(7), child: child),
+          errorBuilder: (context, _, _) => drawn,
+        ),
+      ),
+    );
+  }
+
+  /// The drawn picture of a file of [kind].
+  Widget _drawn(BuildContext context, Palette p, _Thumb kind) {
     final Widget picture = switch (kind) {
       _Thumb.image || _Thumb.video => SizedBox(
         width: 40,
@@ -718,133 +869,56 @@ String? folderHead(List<FileView> files) {
   return tops.length == 1 ? tops.single : null;
 }
 
-/// The files of a review or of a question in one card (`.sheet` of
-/// `.fileLine`): the picture of each, its name and, under it, the folder
-/// it lies in (as [folderUnder] says it under [head]) and its size:
-/// "Day 1 · 18 MB". With [onLeaveOut] each has the round cross that
-/// leaves it out. A [more] stands as the last row: "and 3 more".
-class FileRows extends StatelessWidget {
-  const FileRows({
+/// One file's row of a list of files (`.fileLine`): its picture, its
+/// name and, under it, the folder it lies in ([folder], on a line of its
+/// own, where it has one) and what else is said of it ([detail]: its
+/// size, and the day it was changed: "18 MB · Dec 12, 2026"). With
+/// [onLeaveOut] it has the round cross that leaves it out.
+///
+/// [place] is the row's place in the list as it is shown, from 0: its
+/// keys on the screen are `file-row-<place>`, `file-name-<place>`,
+/// `file-folder-<place>` and `leave-out-<place>`.
+class FileRow extends StatelessWidget {
+  const FileRow({
     super.key,
-    required this.files,
-    required this.s,
-    this.head,
+    required this.place,
+    required this.name,
+    required this.detail,
+    this.folder = '',
+    this.source,
+    this.indent = 0,
     this.onLeaveOut,
-    this.more,
+    this.leaveOutLabel,
   });
 
-  final List<FileView> files;
-  final Strings s;
-  final String? head;
-  final void Function(int index)? onLeaveOut;
-  final String? more;
+  final int place;
+  final String name;
+  final String detail;
+  final String folder;
+
+  /// Where the file can be read, for a picture of its own ([FileThumb]).
+  final String? source;
+
+  /// How far in the row stands: a file under its folder, in a tree.
+  final double indent;
+  final VoidCallback? onLeaveOut;
+
+  /// What the cross says it does: "Don't send Beach.jpg".
+  final String? leaveOutLabel;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final leave = onLeaveOut;
-    Widget row(int i, FileView file) {
-      final under = folderUnder(file.folder, head);
-      return Padding(
-        key: ValueKey('file-row-$i'),
-        padding: EdgeInsets.fromLTRB(11, 8, leave == null ? 13 : 4, 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 41),
-          child: Row(
-            children: [
-              FileThumb(file.name),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      file.name,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.28,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.34,
-                        color: p.ink,
-                      ),
-                    ),
-                    Text(
-                      [
-                        if (under.isNotEmpty) under,
-                        s.size(file.bytes),
-                      ].join(' · '),
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        color: p.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (leave != null)
-                IconButton(
-                  key: ValueKey('leave-out-$i'),
-                  // Two files of one name are told apart by their folders.
-                  tooltip: s.leaveOut(
-                    file.folder == null
-                        ? file.name
-                        : '${file.folder}/${file.name}',
-                  ),
-                  onPressed: () => leave(i),
-                  icon: Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p.paper,
-                      shape: BoxShape.circle,
-                    ),
-                    child: SymbolIcon(Symbol.close, size: 18, color: p.ink),
-                  ),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(48, 48),
-                    minimumSize: const Size(48, 48),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return TxRows(
-      rows: [
-        for (final (i, file) in files.indexed) row(i, file),
-        if (more case final more?)
-          Padding(
-            key: const ValueKey('file-rows-more'),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                more,
-                style: TextStyle(fontSize: 14, height: 1.36, color: p.muted),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// One file's row of a list of files: its picture, its name and a line
-/// under it.
-Widget _fileRow(Palette p, String name, String under, {double indent = 0}) =>
-    Padding(
-      padding: EdgeInsets.fromLTRB(11 + indent, 8, 13, 8),
+    final quiet = TextStyle(fontSize: 13.5, height: 1.4, color: p.muted);
+    return Padding(
+      key: ValueKey('file-row-$place'),
+      padding: EdgeInsets.fromLTRB(11 + indent, 8, leave == null ? 13 : 4, 8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 41),
         child: Row(
           children: [
-            FileThumb(name),
+            FileThumb(name, source: source),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -852,6 +926,7 @@ Widget _fileRow(Palette p, String name, String under, {double indent = 0}) =>
                 children: [
                   Text(
                     name,
+                    key: ValueKey('file-name-$place'),
                     style: TextStyle(
                       fontSize: 16,
                       height: 1.28,
@@ -860,23 +935,375 @@ Widget _fileRow(Palette p, String name, String under, {double indent = 0}) =>
                       color: p.ink,
                     ),
                   ),
-                  Text(
-                    under,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.4,
-                      color: p.muted,
+                  if (folder.isNotEmpty)
+                    Text(
+                      folder,
+                      key: ValueKey('file-folder-$place'),
+                      style: quiet,
                     ),
-                  ),
+                  Text(detail, style: quiet),
                 ],
               ),
             ),
+            if (leave != null)
+              IconButton(
+                key: ValueKey('leave-out-$place'),
+                tooltip: leaveOutLabel,
+                onPressed: leave,
+                icon: Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.paper,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SymbolIcon(Symbol.close, size: 18, color: p.ink),
+                ),
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(48, 48),
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
           ],
         ),
       ),
     );
+  }
+}
 
-/// The row of a folder in a [FileTree]: the picture of a folder, where it
+/// The rows of a review or of a question in one card (`.sheet`), which
+/// scroll inside it by themselves, with a thin bar at the side that says
+/// how far: what stands round the card stays where it is. A row is made
+/// when it comes into view, so a list of thousands costs no more than a
+/// list of twenty.
+///
+/// A list of up to [kHug] rows is as high as its rows where it has the
+/// room; a longer one takes all the room it is given.
+class FileList extends StatefulWidget {
+  const FileList({
+    super.key,
+    required this.count,
+    required this.rowBuilder,
+    this.controller,
+    this.label,
+  });
+
+  final int count;
+  final IndexedWidgetBuilder rowBuilder;
+  final ScrollController? controller;
+
+  /// What a screen reader calls the list.
+  final String? label;
+
+  /// Up to how many rows a list is laid out whole, to be as high as they
+  /// are.
+  static const int kHug = 40;
+
+  @override
+  State<FileList> createState() => _FileListState();
+}
+
+class _FileListState extends State<FileList> {
+  ScrollController? _own;
+  ScrollController get _scroll =>
+      widget.controller ?? (_own ??= ScrollController());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Semantics(
+      container: true,
+      label: widget.label,
+      child: TxCard(
+        child: Material(
+          type: MaterialType.transparency,
+          child: ScrollConfiguration(
+            // The one bar is this list's own.
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              child: ListView.builder(
+                key: const ValueKey('file-list'),
+                controller: _scroll,
+                primary: false,
+                shrinkWrap: widget.count <= FileList.kHug,
+                padding: EdgeInsets.zero,
+                itemCount: widget.count,
+                itemBuilder: (context, i) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+                    widget.rowBuilder(context, i),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The last row of a list that does not name every file: "and 3 more".
+class MoreRow extends StatelessWidget {
+  const MoreRow(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return Padding(
+      key: const ValueKey('file-rows-more'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          words,
+          style: TextStyle(fontSize: 14, height: 1.36, color: p.muted),
+        ),
+      ),
+    );
+  }
+}
+
+/// The row over the list of a review that sorts it (`orderBar` in the
+/// design): [label] ("Sort by") and one button for each of [choices], in
+/// a soft bar; the one that is chosen is raised, and says with an arrow
+/// which way it runs. Where the words do not fit one line the bar stands
+/// under the label, and where they do not fit the bar either, one under
+/// the other.
+///
+/// A screen reader hears each button with whether it is chosen and, of
+/// the chosen one, which way it runs ([saidOf]); and, when the order
+/// changes, [said] once.
+class SortRow extends StatelessWidget {
+  const SortRow({
+    super.key,
+    required this.label,
+    required this.choices,
+    required this.order,
+    required this.wordOf,
+    required this.saidOf,
+    required this.onChoose,
+    this.said = '',
+  });
+
+  final String label;
+  final List<ReviewSort> choices;
+  final ReviewOrder order;
+  final String Function(ReviewSort by) wordOf;
+  final String Function(ReviewOrder order) saidOf;
+  final void Function(ReviewSort by) onChoose;
+  final String said;
+
+  static const _word = TextStyle(
+    fontSize: 14,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final labelStyle = TextStyle(
+      fontSize: 14,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      color: p.muted,
+    );
+    return Padding(
+      key: const ValueKey('sort-row'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          double wide(String words, TextStyle style) =>
+              textWidths(context, words, style).line;
+          // Each button: its word, 13 at each side, and room for the
+          // arrow, whichever is chosen.
+          final each = [
+            for (final by in choices) wide(wordOf(by), _word) + 26 + 20,
+          ];
+          final bar = each.fold(0.0, (all, one) => all + one) + 6;
+          final beside = wide(label, labelStyle) + 14 + bar <= box.maxWidth;
+          final inLine = bar <= box.maxWidth;
+          Widget button(ReviewSort by) {
+            final chosen = by == order.by;
+            return _SortButton(
+              key: ValueKey('sort-${by.name}'),
+              word: wordOf(by),
+              style: _word,
+              chosen: chosen,
+              arrow: !chosen || by == ReviewSort.original
+                  ? null
+                  : order.reversed
+                  ? Symbol.arrowUp
+                  : Symbol.arrowDown,
+              value: chosen && by != ReviewSort.original ? saidOf(order) : null,
+              onTap: () => onChoose(by),
+            );
+          }
+
+          final buttons = Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: p.soft,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: inLine
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final by in choices) button(by)],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final by in choices) button(by)],
+                  ),
+          );
+          final words = Text(label, style: labelStyle);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // What changed, for a screen reader: a line that is not
+              // seen.
+              Semantics(
+                key: const ValueKey('sort-announce'),
+                liveRegion: true,
+                label: said,
+                child: const SizedBox(height: 0, width: double.infinity),
+              ),
+              if (beside)
+                Row(children: [words, const Spacer(), buttons])
+              else ...[
+                words,
+                const SizedBox(height: 7),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: inLine ? null : 1,
+                  child: inLine
+                      ? buttons
+                      : SizedBox(width: box.maxWidth, child: buttons),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SortButton extends StatefulWidget {
+  const _SortButton({
+    super.key,
+    required this.word,
+    required this.style,
+    required this.chosen,
+    required this.arrow,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String word;
+  final TextStyle style;
+  final bool chosen;
+  final Symbol? arrow;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  State<_SortButton> createState() => _SortButtonState();
+}
+
+class _SortButtonState extends State<_SortButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final chosen = widget.chosen;
+    final ink = chosen ? p.fileInk : p.muted;
+    final ring =
+        _focused &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: widget.word,
+      value: widget.value,
+      child: Material(
+        color: chosen ? p.surface : Colors.transparent,
+        elevation: chosen ? 1 : 0,
+        shadowColor: const Color(0x330F3453),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: ring ? BorderSide(color: p.ink, width: 2) : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.word,
+                        style: widget.style.copyWith(color: ink),
+                      ),
+                    ),
+                    if (widget.arrow case final arrow?) ...[
+                      const SizedBox(width: 4),
+                      SymbolIcon(
+                        arrow,
+                        key: ValueKey(
+                          arrow == Symbol.arrowUp
+                              ? 'sort-arrow-up'
+                              : 'sort-arrow-down',
+                        ),
+                        size: 15,
+                        color: ink,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The row of a folder in the tree of a question ([offerRows]): the
+/// picture of a folder, where it
 /// lies ([name]: `Trip/Day 1`) and how many files it has ([count]).
 class FileTreeFolder extends StatelessWidget {
   const FileTreeFolder({super.key, required this.name, required this.count});
@@ -927,83 +1354,56 @@ class FileTreeFolder extends StatelessWidget {
   }
 }
 
-/// The files of a question whose sender said where each lies, as a tree
-/// in one card: each folder a row ([FileTreeFolder]) with its files under
-/// it, further in; the folders in the order their first file comes in,
-/// and a file that lies in no folder where it comes. [counts] says how
-/// many files a folder has in all, when not all of them are in [files]. A
-/// [more] stands as the last row: "and 3 more".
-class FileTree extends StatelessWidget {
-  const FileTree({
-    super.key,
-    required this.files,
-    required this.s,
-    this.counts = const {},
-    this.more,
-  });
+/// One row of the list of a question about incoming files: a folder
+/// with how many files it has ([count]), or a file ([file], with its
+/// [place] among the files), further in when it lies in a folder.
+class OfferRow {
+  const OfferRow.folder(String this.folder, int this.count)
+    : file = null,
+      place = 0,
+      inside = false;
+  const OfferRow.file(FileView this.file, this.place, {required this.inside})
+    : folder = null,
+      count = null;
 
-  final List<FileView> files;
-  final Strings s;
-  final Map<String, int> counts;
-  final String? more;
+  final String? folder;
+  final int? count;
+  final FileView? file;
+  final int place;
+  final bool inside;
 
   /// How far a file stands in under its folder.
   static const double indent = 22;
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    // The files of each folder together, where the folder's first file
-    // comes; a file in no folder is a group of its own.
-    final groups = <(String?, List<FileView>)>[];
-    final at = <String, int>{};
-    for (final file in files) {
-      final folder = file.folder;
-      if (folder == null) {
-        groups.add((null, [file]));
-      } else if (at[folder] case final place?) {
-        groups[place].$2.add(file);
-      } else {
-        at[folder] = groups.length;
-        groups.add((folder, [file]));
-      }
+/// The [files] of a question as rows: where the sender said where each
+/// lies, a tree, each folder a row with its files under it, the folders
+/// in the order their first file comes in, and a file that lies in no
+/// folder where it comes; else each file a row.
+List<OfferRow> offerRows(List<FileView> files) {
+  // The files of each folder together, where the folder's first file
+  // comes; a file in no folder is a group of its own.
+  final groups = <(String?, List<FileView>)>[];
+  final at = <String, int>{};
+  for (final file in files) {
+    final folder = file.folder;
+    if (folder == null) {
+      groups.add((null, [file]));
+    } else if (at[folder] case final place?) {
+      groups[place].$2.add(file);
+    } else {
+      at[folder] = groups.length;
+      groups.add((folder, [file]));
     }
-    var row = 0;
-    return TxRows(
-      rows: [
-        for (final (folder, inside) in groups) ...[
-          if (folder != null)
-            FileTreeFolder(
-              key: ValueKey('folder-row-$folder'),
-              name: folder,
-              count: s.files(counts[folder] ?? inside.length),
-            ),
-          for (final file in inside)
-            KeyedSubtree(
-              key: ValueKey('file-row-${row++}'),
-              child: _fileRow(
-                p,
-                file.name,
-                s.size(file.bytes),
-                indent: folder == null ? 0 : indent,
-              ),
-            ),
-        ],
-        if (more case final more?)
-          Padding(
-            key: const ValueKey('file-rows-more'),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                more,
-                style: TextStyle(fontSize: 14, height: 1.36, color: p.muted),
-              ),
-            ),
-          ),
-      ],
-    );
   }
+  var place = 0;
+  return [
+    for (final (folder, inside) in groups) ...[
+      if (folder != null) OfferRow.folder(folder, inside.length),
+      for (final file in inside)
+        OfferRow.file(file, place++, inside: folder != null),
+    ],
+  ];
 }
 
 /// The folder that was chosen, over the list of its files (`.path`): the
@@ -1083,13 +1483,4 @@ class StatusNote extends StatelessWidget {
             ),
     );
   }
-}
-
-/// How many rows of files a question shows before it counts the rest:
-/// six on a phone, and in a computer's window as many as its height has
-/// room for, between four and twelve.
-int offerCap(BuildContext context) {
-  if (Device.phoneOf(context)) return 6;
-  final height = MediaQuery.sizeOf(context).height;
-  return math.max(4, math.min(12, ((height - 330) / 58).floor()));
 }

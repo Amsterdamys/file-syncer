@@ -251,7 +251,13 @@ class SendView {
     this.resending = false,
     this.canResend = false,
     this.mayLoseFolders = const [],
+    this.draft,
   });
+
+  /// Of a list that is reviewed: what it is, as one thing. Choosing
+  /// files anew gives another, leaving a file out does not. `null` from
+  /// Send on.
+  final Object? draft;
 
   /// Of a list with a file that lies in a folder: the names of the
   /// devices it is for that have not said that they keep folders. A
@@ -392,7 +398,10 @@ class _Row {
 /// The files the user chose and has not sent yet, and the devices that
 /// were chosen at that moment.
 class _Draft {
-  _Draft(this.targets, this.files, this.sizes, this.source);
+  _Draft(this.targets, this.files, this.sizes, this.dates, this.source);
+
+  /// When each file was last changed, where that is known for certain.
+  final List<DateTime?> dates;
 
   /// What the files were chosen with.
   final PickSource source;
@@ -1095,9 +1104,12 @@ class SendController extends ChangeNotifier {
               bytes: draft.sizes[i],
               folder: picked.folder,
               index: i,
+              modified: draft.dates[i],
+              source: picked.file.path,
             ),
         ],
         phase: SendPhase.choosing,
+        draft: draft,
         source: draft.source,
         mayLoseFolders: draft.files.any((picked) => picked.folder != null)
             ? [
@@ -1358,6 +1370,20 @@ class SendController extends ChangeNotifier {
     }
   }
 
+  /// When [picked] was last changed, for the review: what its chooser
+  /// said of it; else what the file says, unless it is a copy made for
+  /// sending, whose time is that of the copying. `null` where nothing
+  /// certain is known.
+  static Future<DateTime?> _changedAt(PickedFile picked) async {
+    if (picked.modified case final told?) return told;
+    if (picked.temporary) return null;
+    try {
+      return await picked.file.lastModified();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   /// Lists [picked] for the devices that are chosen, for the user to
   /// look at: nothing is sent before [sendPrepared]. A list that is
   /// already shown gives way to this one.
@@ -1377,6 +1403,7 @@ class SendController extends ChangeNotifier {
       return;
     }
     final sizes = <int>[];
+    final dates = <DateTime?>[];
     for (final file in picked) {
       try {
         sizes.add(await file.file.length());
@@ -1384,11 +1411,12 @@ class SendController extends ChangeNotifier {
         // Gone since it was picked: it will not go, and says so then.
         sizes.add(0);
       }
+      dates.add(await _changedAt(file));
     }
     if (_disposed) return _deleteCopies(picked);
     final old = _draft;
     if (old != null) _deleteCopies(old.files);
-    _draft = _Draft([...chosen], [...picked], sizes, from);
+    _draft = _Draft([...chosen], [...picked], sizes, dates, from);
     _changed();
   }
 
@@ -1400,6 +1428,7 @@ class SendController extends ChangeNotifier {
     if (draft == null || index < 0 || index >= draft.files.length) return;
     _deleteCopies([draft.files.removeAt(index)]);
     draft.sizes.removeAt(index);
+    draft.dates.removeAt(index);
     _changed();
   }
 

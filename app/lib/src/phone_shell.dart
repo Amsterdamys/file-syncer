@@ -379,7 +379,20 @@ class PhoneShell implements Shell {
           'uri': field('uri'),
           'name': field('name') ?? 'file',
         });
-        if (copy != null) files.add(PickedFile(File(copy), temporary: true));
+        if (copy != null) {
+          // The copy is new; the day is that of what it was made from,
+          // where the phone knows it.
+          final at = document['modified'];
+          files.add(
+            PickedFile(
+              File(copy),
+              temporary: true,
+              modified: at is int && at > 0
+                  ? DateTime.fromMillisecondsSinceEpoch(at)
+                  : null,
+            ),
+          );
+        }
       } on PlatformException {
         // It can't be read at all; the others are still sent.
       }

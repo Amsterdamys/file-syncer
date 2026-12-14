@@ -186,11 +186,15 @@ class MainActivity : FlutterActivity() {
     /**
      * What the app needs to find a picked document's real path, so it can
      * send it from where it is: its provider, its id there, and the path the
-     * system knows for it, if any.
+     * system knows for it, if any. And when the document itself was last
+     * changed, or the photo taken, in milliseconds, where its provider
+     * says so: the review shows it for a file that is sent as a copy,
+     * whose own time is that of the copying.
      */
-    private fun describe(uri: Uri): Map<String, String?> {
+    private fun describe(uri: Uri): Map<String, Any?> {
         var name: String? = null
         var data: String? = null
+        var modified: Long? = null
         try {
             contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
@@ -198,6 +202,7 @@ class MainActivity : FlutterActivity() {
                     if (n >= 0) name = c.getString(n)
                     val d = c.getColumnIndex(MediaStore.MediaColumns.DATA)
                     if (d >= 0) data = c.getString(d)
+                    modified = changedAt(c)
                 }
             }
         } catch (e: Exception) {
@@ -215,7 +220,32 @@ class MainActivity : FlutterActivity() {
             "docId" to docId,
             "data" to data,
             "name" to name,
+            "modified" to modified,
         )
+    }
+
+    /**
+     * When the row [c] stands on was last changed: a document's
+     * `last_modified`, a photo's `datetaken` (both in milliseconds), or the
+     * media store's `date_modified` (in seconds). `null` when its provider
+     * has none of them, or says nothing.
+     */
+    private fun changedAt(c: android.database.Cursor): Long? {
+        for ((column, scale) in listOf(
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED to 1L,
+            MediaStore.MediaColumns.DATE_TAKEN to 1L,
+            MediaStore.MediaColumns.DATE_MODIFIED to 1000L,
+        )) {
+            val at = c.getColumnIndex(column)
+            if (at < 0 || c.isNull(at)) continue
+            val value = try {
+                c.getLong(at)
+            } catch (e: Exception) {
+                continue
+            }
+            if (value > 0) return value * scale
+        }
+        return null
     }
 
     /** The path of a picture, video or download the media store knows by number. */

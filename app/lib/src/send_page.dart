@@ -8,6 +8,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'popups.dart';
+import 'review_sort.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
@@ -378,6 +379,14 @@ bool briefGroups(BuildContext context, {required bool dual}) {
 /// and Send. From Send on the send is followed on the page of the
 /// transfers ([SendDetail] in `TransfersPage`).
 ///
+/// Only the rows of the files scroll, in their card; everything round
+/// them stays. **Sort by** changes the order the rows are shown in, and
+/// nothing else: what is sent, and in which order, is the list as it was
+/// picked, and a row's cross leaves out the file it stands beside by its
+/// place in that list. The order is the page's own: it stays while files
+/// are left out, and files that are chosen anew start as they were
+/// picked.
+///
 /// Leaving it (Cancel, Escape, Android's back button) is
 /// [SendController.closeShown]; the page itself goes when the controller
 /// has no list to show.
@@ -394,6 +403,30 @@ class SendPage extends StatefulWidget {
 class _SendPageState extends State<SendPage> {
   AppController get app => widget.app;
   SendController get send => widget.send;
+
+  /// The order the rows are shown in, of the list [_of].
+  var _order = const ReviewOrder();
+  Object? _of;
+
+  /// What a screen reader was told of the order last.
+  String _said = '';
+  final _rows = ScrollController();
+
+  @override
+  void dispose() {
+    _rows.dispose();
+    super.dispose();
+  }
+
+  void _sort(ReviewSort by, List<FileView> files) {
+    final next = _order.chosen(by);
+    setState(() {
+      _order = next;
+      _said = app.strings.sortedAs(next);
+    });
+    // A new order is read from its start.
+    if (_rows.hasClients) _rows.jumpTo(0);
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -437,6 +470,20 @@ class _SendPageState extends State<SendPage> {
     final files = view.files;
     final several = view.targets.length > 1;
     final head = folderHead(files);
+    // Files that are chosen anew are shown as they were picked.
+    if (!identical(view.draft, _of)) {
+      _of = view.draft;
+      _order = const ReviewOrder();
+      _said = '';
+    }
+    final choices = ReviewOrder.choices(files);
+    final order = _order = _order.among(files);
+    final shown = order.of(files);
+    final folders = {
+      for (final file in files)
+        if (file.folder case final folder?) folder.split('/').first,
+    };
+    final loose = files.any((file) => file.folder == null);
     return TidePage(
       title: files.isEmpty ? s.nothingSelected : s.reviewFiles,
       onBack: send.closeShown,
@@ -475,17 +522,55 @@ class _SendPageState extends State<SendPage> {
           if (head != null)
             FolderHead(
               name: head,
-              kind: files.any((file) => file.folder == null)
-                  ? s.folderAndFiles
-                  : s.folderKind,
+              kind: loose ? s.folderAndFiles : s.folderKind,
+            )
+          else if (folders.length > 1)
+            // Several folders: how many, and what goes with them.
+            FolderHead(
+              name: s.foldersCount(folders.length),
+              kind: loose ? s.foldersAndFiles : s.includesSubfolders,
             ),
           CountLine(
             count: s.files(files.length),
             total: several ? s.sizePerDevice(view.bytes) : s.size(view.bytes),
           ),
-          FileRows(files: files, s: s, head: head, onLeaveOut: send.leaveOut),
+          if (choices.isNotEmpty)
+            SortRow(
+              label: s.sortBy,
+              choices: choices,
+              order: order,
+              wordOf: s.sortChoice,
+              saidOf: s.sortedAs,
+              said: _said,
+              onChoose: (by) => _sort(by, files),
+            ),
         ],
       ],
+      list: files.isEmpty
+          ? null
+          : FileList(
+              count: shown.length,
+              controller: _rows,
+              label: s.files(files.length),
+              rowBuilder: (context, i) {
+                final file = shown[i];
+                return FileRow(
+                  place: i,
+                  name: file.name,
+                  folder: folderUnder(file.folder, head),
+                  detail: [
+                    s.size(file.bytes),
+                    if (file.modified case final at?) s.day(at),
+                  ].join(' · '),
+                  source: file.source,
+                  // Two files of one name are told apart by their
+                  // folders, and each is left out by its own place in
+                  // the list as it was picked.
+                  leaveOutLabel: s.leaveOut(file.path),
+                  onLeaveOut: () => send.leaveOut(file.index),
+                );
+              },
+            ),
       actions: [
         TideAction(label: s.cancel, onPressed: send.closeShown),
         TideAction(

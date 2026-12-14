@@ -26,7 +26,20 @@ class FileView {
     this.folder,
     this.index = 0,
     this.lost = false,
+    this.modified,
+    this.source,
   });
+
+  /// Of a file that is chosen and not sent yet: when the file it was
+  /// chosen from was last changed, where that is known for certain;
+  /// `null` where it is not (a copy made for sending has the time of the
+  /// copying, which is never shown). Only the review shows and sorts by
+  /// it: it does not travel.
+  final DateTime? modified;
+
+  /// Of a file that is chosen and not sent yet: where it can be read on
+  /// this device, for the review to draw a small picture of it.
+  final String? source;
 
   /// Of a file that was to be sent again: it can no longer be read on
   /// this device (it was moved or deleted, or its disk is gone), so it

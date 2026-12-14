@@ -171,25 +171,76 @@ void main() {
       await pump(tester, phone: phone, size: size);
       final answer = ask(en);
       await tester.pumpAndSettle();
-      expect(find.byType(FileRows), findsNothing);
+      expect(find.byType(FileList), findsNothing);
       expect(find.text('3 files'), findsOneWidget);
+      expect(find.byKey(const ValueKey('offer-folder')), findsOneWidget);
       expect(find.text('4.2 MB'), findsOneWidget);
       inApp.answer(false);
       await tester.pumpAndSettle();
       expect(await answer, isFalse);
     });
 
-    testWidgets('on $where a long offer shows the first files and counts '
-        'the rest; Save and Decline stay in reach', (tester) async {
+    testWidgets('on $where a long offer lists every file in a card the '
+        'rows scroll in by themselves: who sends, the count, where they '
+        'would be saved, and Save and Decline stay where they are', (
+      tester,
+    ) async {
       await pump(tester, phone: phone, size: size);
       final answer = inApp.ask(offerOf(200), en, folder: 'Downloads');
       await tester.pumpAndSettle();
-      final cap = phone ? 6 : 5;
-      expect(find.byType(FileThumb), findsNWidgets(cap));
-      expect(find.text('photo $cap.jpg'), findsOneWidget);
-      expect(find.text('photo ${cap + 1}.jpg'), findsNothing);
-      expect(find.text('and ${200 - cap} more'), findsOneWidget);
-      expect(find.text('200 files'), findsOneWidget);
+      Map<String, Rect> fixed() => {
+        'title': tester.getRect(find.text('Save incoming files?')),
+        'from': tester.getRect(find.byKey(const ValueKey('envelope'))),
+        'count': tester.getRect(find.text('200 files')),
+        'list': tester.getRect(find.byType(FileList)),
+        'folder': tester.getRect(find.byKey(const ValueKey('offer-folder'))),
+        'save': tester.getRect(find.text('Save')),
+        'decline': tester.getRect(find.text('Decline')),
+      };
+      final before = fixed();
+      for (final rect in before.values) {
+        expect(rect.top, greaterThanOrEqualTo(0));
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+      }
+      expect(before['list']!.height, greaterThanOrEqualTo(150));
+      expect(
+        before['folder']!.top,
+        greaterThanOrEqualTo(before['list']!.bottom),
+      );
+      expect(before['save']!.top, greaterThan(before['folder']!.bottom));
+      expect(find.text('photo 1.jpg'), findsOneWidget);
+      expect(find.text('photo 200.jpg'), findsNothing);
+      expect(
+        tester.widgetList(find.byType(FileThumb)).length,
+        lessThan(40),
+        reason: 'rows are built lazily',
+      );
+      expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
+      final page = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('tide-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(page.position.maxScrollExtent, 0);
+      final list = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(FileList),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.drag(find.byType(FileList), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(list.position.pixels, greaterThan(0));
+      expect(fixed(), before);
+      for (var i = 0; i < 5; i++) {
+        list.position.jumpTo(list.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('photo 200.jpg'), findsOneWidget);
+      expect(fixed(), before);
       expect(find.text('Save').hitTestable(), findsOneWidget);
       expect(find.text('Decline').hitTestable(), findsOneWidget);
       inApp.answer(false);
@@ -216,13 +267,19 @@ void main() {
     });
   }
 
-  testWidgets('an offer of just as many files as fit shows them all, with '
-      'no count of more', (tester) async {
+  testWidgets('an offer of a few files shows them all in a card as high as '
+      'they are, with no count of more', (tester) async {
     await pump(tester, phone: true, size: const Size(396, 840));
     final answer = inApp.ask(offerOf(6), en, folder: 'Downloads');
     await tester.pumpAndSettle();
     expect(find.byType(FileThumb), findsNWidgets(6));
     expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
+    expect(tester.getSize(find.byType(FileList)).height, lessThan(420));
+    final folder = tester.getRect(find.byKey(const ValueKey('offer-folder')));
+    expect(
+      folder.top - tester.getRect(find.byType(FileList)).bottom,
+      lessThan(30),
+    );
     inApp.answer(false);
     await tester.pumpAndSettle();
     await answer;
@@ -278,7 +335,7 @@ void main() {
       for (final element
           in find
               .descendant(
-                of: find.byType(FileTree),
+                of: find.byType(FileList),
                 matching: find.byType(FileThumb),
               )
               .evaluate()) {
@@ -301,7 +358,6 @@ void main() {
         );
         final answer = inApp.ask(tree, en, folder: 'Downloads');
         await tester.pumpAndSettle();
-        expect(find.byType(FileRows), findsNothing);
         expect(rows(tester), [
           '[Trip/Day 1 | 2 files]',
           'Beach.jpg',
@@ -325,16 +381,15 @@ void main() {
       });
     }
 
-    testWidgets('a long one shows the first files with their folders, and '
-        'counts the rest; a folder says how many files it has in all', (
-      tester,
-    ) async {
+    testWidgets('a long one lists every file under its folder, and the '
+        'rows scroll; a folder says how many files it has in all; only '
+        'what the sender did not name is counted at the end', (tester) async {
       await pump(tester, phone: true, size: const Size(396, 840));
       final answer = inApp.ask(
         Incoming(
           from: 'iPad',
-          count: 40,
-          bytes: 40,
+          count: 43,
+          bytes: 43,
           folder: 'x',
           files: [
             for (var i = 1; i <= 4; i++)
@@ -347,7 +402,7 @@ void main() {
         folder: 'Downloads',
       );
       await tester.pumpAndSettle();
-      expect(rows(tester), [
+      expect(rows(tester).take(8), [
         '[Trip/Day 1 | 4 files]',
         'a1.jpg',
         'a2.jpg',
@@ -357,7 +412,19 @@ void main() {
         'b1.jpg',
         'b2.jpg',
       ]);
-      expect(find.text('and 34 more'), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
+      final list = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(FileList),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        list.position.jumpTo(list.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('b36.jpg'), findsOneWidget);
+      expect(find.text('and 3 more'), findsOneWidget);
       expect(find.text('Save').hitTestable(), findsOneWidget);
       inApp.answer(false);
       await tester.pumpAndSettle();
@@ -370,8 +437,7 @@ void main() {
       await pump(tester, phone: true, size: const Size(396, 840));
       final answer = inApp.ask(offerOf(3), en, folder: 'Downloads');
       await tester.pumpAndSettle();
-      expect(find.byType(FileRows), findsOneWidget);
-      expect(find.byType(FileTree), findsNothing);
+      expect(find.byType(FileList), findsOneWidget);
       expect(find.byType(FileTreeFolder), findsNothing);
       inApp.answer(false);
       await tester.pumpAndSettle();
@@ -379,18 +445,48 @@ void main() {
     });
   });
 
-  testWidgets('a tall window lists more of a long offer than a low one', (
-    tester,
-  ) async {
-    await pump(tester, size: const Size(1190, 1100));
-    final answer = inApp.ask(offerOf(200), en, folder: 'Downloads');
-    await tester.pumpAndSettle();
-    expect(find.byType(FileThumb), findsNWidgets(12));
-    expect(find.text('and 188 more'), findsOneWidget);
-    inApp.answer(false);
-    await tester.pumpAndSettle();
-    await answer;
-  });
+  for (final (size, scale) in [
+    (const Size(320, 420), 2.0),
+    (const Size(420, 300), 1.0),
+  ]) {
+    testWidgets('where what stays leaves the rows of a long offer too '
+        'little room (${size.width.toInt()} x ${size.height.toInt()} at '
+        'x$scale) the whole page scrolls, and Save and Decline stay', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, phone: size.width < 400, size: size);
+      final answer = inApp.ask(offerOf(200), en, folder: 'Downloads');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final page = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('tide-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(page.position.maxScrollExtent, greaterThan(0));
+      expect(
+        tester.getSize(find.byType(FileList, skipOffstage: false)).height,
+        greaterThanOrEqualTo(100),
+      );
+      expect(find.text('Save').hitTestable(), findsOneWidget);
+      expect(find.text('Decline').hitTestable(), findsOneWidget);
+      page.position.jumpTo(page.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('offer-folder')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      inApp.answer(false);
+      await tester.pumpAndSettle();
+      await answer;
+    });
+  }
 
   for (final choice in ['Save', 'Decline']) {
     testWidgets('a tap on $choice in the first moments does nothing, a later '
@@ -743,6 +839,12 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'question $code');
+          // The first row of the list, in sight or under the fold.
+          fit.notCutToNothing(
+            tester,
+            find.text(longFile, skipOffstage: false),
+            longFile,
+          );
           inApp.answer(false);
           await tester.pumpAndSettle();
           await answer;
@@ -765,8 +867,17 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'tree $code');
-          expect(find.byType(FileTreeFolder), findsNWidgets(2));
-          fit.notCutToNothing(tester, find.text(longFolder), longFolder);
+          // In the list, as far as its rows are made: the long folder
+          // is the first of them.
+          expect(
+            find.byType(FileTreeFolder, skipOffstage: false),
+            findsWidgets,
+          );
+          fit.notCutToNothing(
+            tester,
+            find.text(longFolder, skipOffstage: false),
+            longFolder,
+          );
           fit.wordsWhole(
             tester,
             'question $code',
@@ -785,9 +896,7 @@ void main() {
               reason: label,
             );
           }
-          for (final name in [longSender, longFile]) {
-            fit.notCutToNothing(tester, find.text(name), name);
-          }
+          fit.notCutToNothing(tester, find.text(longSender), longSender);
           inApp.answer(false);
           await tester.pumpAndSettle();
           await answer;

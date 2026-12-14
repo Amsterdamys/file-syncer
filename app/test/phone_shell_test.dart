@@ -320,6 +320,57 @@ void main() {
       expect(files[1].temporary, isTrue);
     });
 
+    test('a copy has the day the phone said of what was picked, and none '
+        'when the phone said none; a file sent from its own path is asked '
+        'itself', () async {
+      final real = File('${tmp.path}/DCIM/a.jpg')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('jpg');
+      final taken = DateTime(2026, 12, 9, 14, 30);
+      picked = [
+        {
+          'uri': 'content://media/picker/0/1',
+          'authority': 'media',
+          'docId': '',
+          'data': real.path,
+          'name': 'a.jpg',
+          'modified': taken.millisecondsSinceEpoch,
+        },
+        {
+          'uri': 'content://media/picker/0/2',
+          'authority': 'media',
+          'docId': '',
+          'data': null,
+          'name': 'film.mp4',
+          'modified': taken.millisecondsSinceEpoch,
+        },
+        {
+          'uri': 'content://cloud/3',
+          'authority': 'cloud',
+          'docId': '',
+          'data': null,
+          'name': 'notes.pdf',
+        },
+        {
+          'uri': 'content://cloud/4',
+          'authority': 'cloud',
+          'docId': '',
+          'data': null,
+          'name': 'zero.pdf',
+          'modified': 0,
+        },
+      ];
+      final files = await shell.chooseMediaToSend(en);
+      expect(files, hasLength(4));
+      expect(files[0].temporary, isFalse);
+      expect(files[0].modified, isNull);
+      expect(files[1].temporary, isTrue);
+      expect(files[1].modified, taken);
+      expect(files[2].temporary, isTrue);
+      expect(files[2].modified, isNull);
+      expect(files[3].modified, isNull);
+    });
+
     test('a photo picker that fails or is left gives nothing', () async {
       picked = [];
       expect(await shell.chooseMediaToSend(en), isEmpty);
