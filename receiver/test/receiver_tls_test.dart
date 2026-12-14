@@ -133,6 +133,7 @@ void main() {
       'v': '2',
       'circle': key.tag,
       'folders': true,
+      'check': true,
       'who': hostPeer.toJson(),
     });
     joining = true;
@@ -142,6 +143,7 @@ void main() {
       'circle': key.tag,
       'join': true,
       'folders': true,
+      'check': true,
       'who': hostPeer.toJson(),
     });
   });

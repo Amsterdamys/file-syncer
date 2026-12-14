@@ -66,6 +66,7 @@ void main() {
       'v': '2',
       'circle': 'a1b2c3d4e5f60718',
       'folders': true,
+      'check': true,
     });
   });
 
@@ -117,6 +118,7 @@ void main() {
       'v': '2',
       'circle': 'ffffffffffffffff',
       'folders': true,
+      'check': true,
     });
   });
 

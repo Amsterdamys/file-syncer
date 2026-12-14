@@ -164,6 +164,7 @@ class Wire {
     String offerId = '',
     String? file,
     String? folder,
+    void Function(HttpHeaders headers)? onHeaders,
   }) async {
     final client = _client();
     try {
@@ -181,6 +182,7 @@ class Wire {
       if (!chunked) req.contentLength = body.length;
       req.add(body);
       final res = await req.close();
+      onHeaders?.call(res.headers);
       return (res.statusCode, await res.transform(utf8.decoder).join());
     } finally {
       client.close(force: true);
@@ -231,6 +233,13 @@ class Wire {
     ),
     token,
   );
+
+  /// Posts [body] as JSON to [path] and reads the answer as JSON.
+  Future<(int, Map<String, dynamic>?)> post(
+    String path,
+    Object? body, {
+    String? token = 't0k',
+  }) => _json('POST', path, utf8.encode(jsonEncode(body)), token);
 
   Future<(int, Map<String, dynamic>?)> check(
     String id, {

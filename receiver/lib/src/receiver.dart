@@ -9,6 +9,7 @@ import 'package:screensync_protocol/tls_socket.dart';
 
 import 'filename.dart';
 import 'free_name.dart';
+import 'presence.dart';
 
 /// What a device asks before it sends: [count] files, [bytes] in all, of
 /// one [kind], from the device [from].
@@ -20,7 +21,15 @@ class Offer {
     required this.kind,
     required this.from,
     this.files = const [],
+    this.plan,
   });
+
+  /// What the sender's user confirmed after a check for duplicates, when
+  /// the sender made one: how many files it leaves out because they are
+  /// here, and how many of [files] are copies the user asked for of files
+  /// that are here (each marked, [OfferFile.copy]). `null` for a sender
+  /// that did not check.
+  final OfferPlan? plan;
 
   final String id;
   final int count;
@@ -143,8 +152,7 @@ class FolderUnusable extends ReceiverEvent {
   final Directory folder;
 }
 
-/// Suffix of the temporary file an upload is written to before its rename.
-const String _partSuffix = '.screensync.part';
+const String _partSuffix = kPartSuffix;
 
 class _Open {
   _Open(this.offer, this.folder);
@@ -356,7 +364,25 @@ class Receiver {
     this._progressEvery,
     this._tally,
     this._setUp,
+    this._hashes,
+    this.checkHold,
   );
+
+  /// The files that are read to compare them with a sender's.
+  final HashJobs _hashes;
+
+  /// How long a comparison waits for the files to be read before it
+  /// answers "wait" for those that are not.
+  final Duration checkHold;
+
+  /// What makes the name of the receiving folder a token nobody can read
+  /// the folder from: new with each start.
+  late final String _salt = newCheckId(_random) + newCheckId(_random);
+
+  /// The token of the receiving folder [folder] ([PresenceReply.place]):
+  /// another when the folder is another, and after a new start.
+  String _placeOf(Directory folder) =>
+      sha256OfBytes(utf8.encode('$_salt\n${folder.path}')).substring(0, 16);
 
   /// Whether this device has its key. One that has none only says who it
   /// is, and that it is not set up; everything else is not there.
@@ -436,6 +462,11 @@ class Receiver {
     Duration closeLinger = kCloseLinger,
     Duration connectionIdleTimeout = const Duration(seconds: 20),
     Duration tallyEvery = const Duration(minutes: 1),
+    FileHasher? hasher,
+    int hashesAtOnce = 2,
+    int maxCheckJobs = 16,
+    Duration checkHold = const Duration(seconds: 3),
+    Duration checkIdle = const Duration(seconds: 15),
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -477,6 +508,13 @@ class Receiver {
       progressEvery,
       tally,
       setUp,
+      HashJobs(
+        hasher: hasher,
+        atOnce: hashesAtOnce,
+        most: maxCheckJobs,
+        idle: checkIdle,
+      ),
+      checkHold,
     );
     server.listen(
       (request) {
@@ -572,6 +610,7 @@ class Receiver {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _hashes.close();
     _end(_open);
     await _listener.close();
     await _server.close(force: true);
@@ -695,6 +734,8 @@ class Receiver {
         if (_joining?.call() ?? false) kJoinKey: true,
         // It saves a file in the folder it comes with.
         kFoldersKey: true,
+        // It answers the check for duplicates.
+        kChecksKey: true,
         // The picture the other devices show it with.
         kTypeKey: ?_type?.call().wire,
       });
@@ -740,6 +781,23 @@ class Receiver {
       route = () {
         final open = _open;
         if (open != null && open.offer.id == segments[1]) _end(open);
+        return _replyState(request, kStateGone);
+      };
+    } else if (method == 'POST' &&
+        segments.length == 1 &&
+        segments[0] == kCheckSegment) {
+      route = () => _presence(request, reject);
+    } else if (method == 'POST' &&
+        segments.length == 2 &&
+        segments[0] == kCheckSegment &&
+        segments[1] == kSameSegment) {
+      route = () => _same(request, reject);
+    } else if (method == 'POST' &&
+        segments.length == 3 &&
+        segments[0] == kCheckSegment &&
+        segments[2] == kDoneSegment) {
+      route = () {
+        _hashes.end(segments[1]);
         return _replyState(request, kStateGone);
       };
     } else {
@@ -888,8 +946,20 @@ class Receiver {
       return;
     }
 
-    _end(_open);
     final folder = _folder();
+    // What the sender's user confirmed after a check. It was made for
+    // one receiving folder: when that is another by now, nothing of it
+    // holds, and the sender checks again. Nobody is asked, and a request
+    // that is open stays.
+    final plan = kind == OfferKind.files
+        ? OfferPlan.fromJson(body is Map ? body[kPlanKey] : null)
+        : null;
+    if (plan != null && plan.place != _placeOf(folder)) {
+      _log('request from ${from.id}: its check was for another folder');
+      await _replyState(request, kStateStale);
+      return;
+    }
+    _end(_open);
     // A text is shown, not saved, so it needs no folder.
     if (kind != OfferKind.text) {
       try {
@@ -927,6 +997,7 @@ class Receiver {
                   bytes: bytes,
                 ),
               ),
+        plan: plan,
       ),
       folder,
     );
@@ -1006,20 +1077,41 @@ class Receiver {
       } on FileSystemException {
         // Said below, as for any file.
       }
+      // A request that was checked goes into the folder of that name
+      // that is there: the sender looked in it, and sends only what it
+      // found missing or different. Nothing in it is replaced: a name
+      // that is taken there gets a number, as everywhere.
+      final checked = open.offer.plan != null;
+      bool isFolderOrFree(String name) {
+        final type = FileSystemEntity.typeSync(
+          '${folder.path}/$name',
+          followLinks: false,
+        );
+        return type == FileSystemEntityType.directory ||
+            (type == FileSystemEntityType.notFound && !open.isWriting(name));
+      }
+
       final top = open.tops.putIfAbsent(
         under.first,
-        () => freeName(
-          under.first,
-          (candidate) =>
-              open.tops.values.any(
-                (other) => other.toLowerCase() == candidate.toLowerCase(),
-              ) ||
-              open.isWriting(candidate) ||
-              FileSystemEntity.typeSync('${folder.path}/$candidate') !=
-                  FileSystemEntityType.notFound,
-        ),
+        () => checked && isFolderOrFree(under.first)
+            ? under.first
+            : freeName(
+                under.first,
+                (candidate) =>
+                    open.tops.values.any(
+                      (other) => other.toLowerCase() == candidate.toLowerCase(),
+                    ) ||
+                    open.isWriting(candidate) ||
+                    FileSystemEntity.typeSync('${folder.path}/$candidate') !=
+                        FileSystemEntityType.notFound,
+              ),
       );
       final inside = [top, ...under.skip(1)].join('/');
+      if (checked && !_plainFolders(folder, [top, ...under.skip(1)])) {
+        // A link, or a file, stands where a folder would be: nothing is
+        // written through it.
+        return _refuseUpload(request, 409, 'bad place', reject);
+      }
       prefix = '$inside/';
       into = Directory('${folder.path}/$inside');
     }
@@ -1158,6 +1250,8 @@ class Receiver {
           ),
         );
       }
+      // The name it has here, for the sender to show.
+      request.response.headers.set(kSavedAsHeader, Uri.encodeComponent(known));
       await _reply(request, 200, kSavedBody);
     } catch (e) {
       if (part.existsSync()) part.deleteSync();
@@ -1213,6 +1307,148 @@ class Receiver {
     }
   }
 
+  /// Whether each of [parts], from [root] down, is a folder or is not
+  /// there yet: no link, and nothing else.
+  static bool _plainFolders(Directory root, List<String> parts) {
+    var path = root.path;
+    for (final part in parts) {
+      path = '$path/$part';
+      switch (FileSystemEntity.typeSync(path, followLinks: false)) {
+        case FileSystemEntityType.directory:
+          continue;
+        case FileSystemEntityType.notFound:
+          return true;
+        default:
+          return false;
+      }
+    }
+    return true;
+  }
+
+  /// `POST /check`: which of these files are here? Each is looked for
+  /// where it would be saved, and nowhere else; the answer says of each
+  /// only whether a file of that name is there and whether it has that
+  /// size. Nothing is read, nothing is written, and nobody is asked: only
+  /// a device with the key gets here.
+  Future<void> _presence(
+    HttpRequest request,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxCheckBytes, reject);
+    if (read == null) return;
+    final asked = PresenceRequest.fromJson(read.json);
+    if (asked == null) return reject(400, 'bad request');
+    final folder = _folder();
+    final listings = <String, Set<String>?>{};
+    var candidates = 0;
+    final answers = <PresenceAnswer>[];
+    for (final item in asked.items) {
+      final at = locate(
+        folder,
+        item.name,
+        item.folder,
+        windowsNames: _windowsNames,
+        listings: listings,
+      );
+      if (at.why != null) {
+        answers.add(PresenceAnswer(item.index, Presence.unknown, why: at.why));
+      } else if (!at.exists) {
+        answers.add(PresenceAnswer(item.index, Presence.absent));
+      } else if (at.size != item.bytes) {
+        answers.add(PresenceAnswer(item.index, Presence.size));
+      } else {
+        candidates++;
+        answers.add(
+          PresenceAnswer(
+            item.index,
+            Presence.same,
+            copyName: copyNameIn(at.dir!, at.name!),
+          ),
+        );
+      }
+    }
+    // How many, never which.
+    _log(
+      'check: ${asked.items.length} files asked about, $candidates to compare',
+    );
+    await _replyJson(
+      request,
+      PresenceReply(_placeOf(folder), answers).toJson(),
+    );
+  }
+
+  /// `POST /check/same`: are these files the same as the sender's? Each
+  /// is read here, whole, and its SHA-256 compared with the one the
+  /// sender says; the answer is yes or no, never a digest. A file that is
+  /// still being read after [checkHold] is answered "wait", and the
+  /// sender asks again with the same request.
+  Future<void> _same(
+    HttpRequest request,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxCheckBytes, reject);
+    if (read == null) return;
+    final asked = SameRequest.fromJson(read.json);
+    if (asked == null) return reject(400, 'bad request');
+    final folder = _folder();
+    final listings = <String, Set<String>?>{};
+    final answers = <int, SameAnswer>{};
+    final reading = <SameItem, (Located, HashJob)>{};
+    SameAnswer compared(SameItem item, Located at, String digest) =>
+        digest == item.sha256
+        ? SameAnswer(
+            item.index,
+            Sameness.match,
+            copyName: copyNameIn(at.dir!, at.name!),
+          )
+        : SameAnswer(item.index, Sameness.differs);
+    for (final item in asked.items) {
+      final i = item.index;
+      final at = locate(
+        folder,
+        item.name,
+        item.folder,
+        windowsNames: _windowsNames,
+        listings: listings,
+      );
+      if (at.why != null) {
+        answers[i] = SameAnswer(i, Sameness.unknown, why: at.why);
+      } else if (!at.exists) {
+        answers[i] = SameAnswer(i, Sameness.absent);
+      } else if (at.size != item.bytes) {
+        answers[i] = SameAnswer(i, Sameness.differs);
+      } else if (_hashes.known(at) case final digest?) {
+        answers[i] = compared(item, at, digest);
+      } else {
+        final job = _hashes.want(at, asked.check);
+        if (job == null) {
+          answers[i] = SameAnswer(i, Sameness.unknown, why: CheckWhy.busy);
+        } else {
+          reading[item] = (at, job);
+        }
+      }
+    }
+    if (reading.isNotEmpty) {
+      await Future.wait([for (final (_, job) in reading.values) job.whenOver])
+          .timeout(checkHold, onTimeout: () => const []);
+    }
+    for (final MapEntry(key: item, value: (at, job)) in reading.entries) {
+      final i = item.index;
+      final digest = job.digest;
+      answers[i] = !job.over
+          ? SameAnswer(i, Sameness.wait)
+          : digest == null
+          ? SameAnswer(i, Sameness.unknown, why: job.why)
+          : compared(item, at, digest);
+    }
+    await _replyJson(
+      request,
+      SameReply(_placeOf(folder), [
+        for (final item in asked.items) answers[item.index]!,
+      ]).toJson(),
+    );
+  }
+
   /// [files] as the sender listed them, each with its folder only when
   /// that could be a folder here (as an upload's is checked): one that
   /// could not is left out, and its file is listed by its name alone, as
@@ -1224,7 +1460,7 @@ class Receiver {
         file.folder == null ||
                 safeFolderPath(file.folder!, deepest: kMaxFolderDepth) != null
             ? file
-            : OfferFile(file.name, file.bytes),
+            : OfferFile(file.name, file.bytes, copy: file.copy),
     ]);
   }
 
