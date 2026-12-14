@@ -301,7 +301,6 @@ abstract class Strings {
   /// files come from on an iPhone or iPad.
   String get composeTo;
   String get message;
-  String get chooseFiles;
   String get preparingTitle;
 
   String get textTooLong;
@@ -313,6 +312,8 @@ abstract class Strings {
   String get noDevices;
   String get cancel;
   String get sendFiles;
+  String get sendFolder;
+  String get sendMedia;
   String get sendTextButton;
   String get sendTextTitle;
   String get deviceName;
@@ -360,12 +361,7 @@ abstract class Strings {
   String get chooseFolderMessage;
   String get chooseFilesPrompt;
   String get chooseFilesMessage;
-
-  /// The question before files or a folder are chosen, where the system
-  /// chooses the two in different dialogs, and its two answers.
-  String get sendWhatTitle;
-  String get sendWhatFiles;
-  String get sendWhatFolder;
+  String get sendFolderMessage;
 
   /// Said when the folder that was chosen to be sent has no file in it
   /// that can be sent.
@@ -388,10 +384,6 @@ abstract class Strings {
   String get phoneNote;
 
   // An iPhone or iPad only.
-
-  /// The two places files to send come from.
-  String get photosAndVideos;
-  String get fromFiles;
 
   /// Said while picked photos are copied out of the library.
   String get preparingFiles;
@@ -962,8 +954,6 @@ class _En extends Strings {
   @override
   String get message => 'Message';
   @override
-  String get chooseFiles => 'Choose files';
-  @override
   String get preparingTitle => 'Preparing files';
   @override
   String get textTooLong =>
@@ -980,7 +970,11 @@ class _En extends Strings {
   @override
   String get cancel => 'Cancel';
   @override
-  String get sendFiles => apple != null ? 'Files' : 'Files & folders';
+  String get sendFiles => 'Files';
+  @override
+  String get sendFolder => 'Folder';
+  @override
+  String get sendMedia => 'Media';
   @override
   String get sendTextButton => 'Text';
   @override
@@ -1051,11 +1045,7 @@ class _En extends Strings {
   @override
   String get chooseFilesMessage => 'Choose the files or folders to send';
   @override
-  String get sendWhatTitle => 'What do you want to send?';
-  @override
-  String get sendWhatFiles => 'Files';
-  @override
-  String get sendWhatFolder => 'A folder';
+  String get sendFolderMessage => 'Choose the folder to send';
   @override
   String get folderNothing => 'No files to send were found in that folder.';
 
@@ -1078,10 +1068,6 @@ class _En extends Strings {
   String get phoneNote =>
       'This ${apple ?? 'phone'} receives only while File Syncer is on '
       'screen.';
-  @override
-  String get photosAndVideos => 'Photos and videos';
-  @override
-  String get fromFiles => 'Files';
   @override
   String get preparingFiles => 'Getting your selection ready…';
   @override
@@ -1809,8 +1795,6 @@ class _Ru extends Strings {
   @override
   String get message => 'Сообщение';
   @override
-  String get chooseFiles => 'Выберите файлы';
-  @override
   String get preparingTitle => 'Подготовка файлов';
   @override
   String get textTooLong =>
@@ -1828,7 +1812,11 @@ class _Ru extends Strings {
   @override
   String get cancel => 'Отмена';
   @override
-  String get sendFiles => apple != null ? 'Файлы' : 'Файлы и папки';
+  String get sendFiles => 'Файлы';
+  @override
+  String get sendFolder => 'Папка';
+  @override
+  String get sendMedia => 'Медиа';
   @override
   String get sendTextButton => 'Текст';
   @override
@@ -1901,11 +1889,7 @@ class _Ru extends Strings {
   @override
   String get chooseFilesMessage => 'Выберите файлы или папки для отправки';
   @override
-  String get sendWhatTitle => 'Что отправить?';
-  @override
-  String get sendWhatFiles => 'Файлы';
-  @override
-  String get sendWhatFolder => 'Папку';
+  String get sendFolderMessage => 'Выберите папку для отправки';
   @override
   String get folderNothing => 'В этой папке не нашлось файлов для отправки.';
 
@@ -1928,10 +1912,6 @@ class _Ru extends Strings {
   String get phoneNote =>
       '${apple ?? 'Телефон'} принимает файлы, только пока File Syncer '
       'открыт на экране.';
-  @override
-  String get photosAndVideos => 'Фото и видео';
-  @override
-  String get fromFiles => 'Файлы';
   @override
   String get preparingFiles => 'Готовим выбранные файлы…';
   @override
@@ -2674,8 +2654,6 @@ class _Sr extends Strings {
   @override
   String get message => 'Poruka';
   @override
-  String get chooseFiles => 'Izaberite fajlove';
-  @override
   String get preparingTitle => 'Priprema fajlova';
   @override
   String get textTooLong =>
@@ -2693,7 +2671,11 @@ class _Sr extends Strings {
   @override
   String get cancel => 'Otkaži';
   @override
-  String get sendFiles => apple != null ? 'Fajlovi' : 'Fajlovi i fascikle';
+  String get sendFiles => 'Fajlovi';
+  @override
+  String get sendFolder => 'Fascikla';
+  @override
+  String get sendMedia => 'Mediji';
   @override
   String get sendTextButton => 'Tekst';
   @override
@@ -2765,11 +2747,7 @@ class _Sr extends Strings {
   @override
   String get chooseFilesMessage => 'Izaberite fajlove ili fascikle za slanje';
   @override
-  String get sendWhatTitle => 'Šta želite da pošaljete?';
-  @override
-  String get sendWhatFiles => 'Fajlove';
-  @override
-  String get sendWhatFolder => 'Fasciklu';
+  String get sendFolderMessage => 'Izaberite fasciklu za slanje';
   @override
   String get folderNothing => 'U toj fascikli nema fajlova za slanje.';
 
@@ -2792,10 +2770,6 @@ class _Sr extends Strings {
   String get phoneNote =>
       '${apple ?? 'Telefon'} prima fajlove samo dok je File Syncer otvoren '
       'na ekranu.';
-  @override
-  String get photosAndVideos => 'Fotografije i video';
-  @override
-  String get fromFiles => 'Fajlovi';
   @override
   String get preparingFiles => 'Pripremamo izabrane fajlove…';
   @override

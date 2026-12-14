@@ -408,6 +408,35 @@ void main() {
     ]);
   });
 
+  test('a Mac has a card for a folder and none for photos and videos', () {
+    expect(shell.sendsFolders, isTrue);
+    expect(shell.sendsMedia, isFalse);
+  });
+
+  test('chooseFolderToSend opens the folder chooser with the words of a '
+      'send, and gives the folder\'s files with where they lie', () async {
+    final tmp = Directory.systemTemp.createTempSync('fs_folder');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    File('${tmp.path}/Trip/a.jpg')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('a');
+    File('${tmp.path}/Trip/day 1/b.jpg')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('b');
+    answer = '${tmp.path}/Trip';
+    final picked = await shell.chooseFolderToSend(en);
+    expect(calls.single.method, 'chooseFolder');
+    expect(calls.single.arguments, {
+      'current': '',
+      'prompt': 'Send',
+      'message': 'Choose the folder to send',
+    });
+    expect(picked!.map((f) => f.folder).toSet(), {'Trip', 'Trip/day 1'});
+    answer = null;
+    expect(await shell.chooseFolderToSend(en), isNull);
+    expect(await shell.chooseMediaToSend(en), isEmpty);
+  });
+
   test('chooseFiles cancelled → no files', () async {
     answer = <String>[];
     expect(await shell.chooseFiles(en), isEmpty);

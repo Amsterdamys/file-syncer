@@ -6,7 +6,7 @@ import 'symbols.dart';
 /// The pictures of what can be sent, from the approved design
 /// (`prototype/art.js`): a folder with a file in it, two speech bubbles, a
 /// stack of pages.
-enum SendArtKind { filesAndFolders, text, files }
+enum SendArtKind { filesAndFolders, text, files, media }
 
 /// How wide the lines of a picture are, in its 64 units.
 const double kSendArtStroke = 2.65;
@@ -80,6 +80,19 @@ final Map<SendArtKind, List<_Shape>> _shapes = {
     ),
     _Shape(svgPath('M40 9v8a4 4 0 0 0 4 4h8M27 28h17m-17 8h11')),
   ],
+  // A photo with its sun and hills, and a play mark in front of it.
+  SendArtKind.media: [
+    _Shape(_rounded(6, 10, 46, 37, 6), _Fill.face),
+    _Shape(
+      Path()..addOval(Rect.fromCircle(center: Offset(19, 22), radius: 3.6)),
+    ),
+    _Shape(svgPath('M7 40l12-10 8 7 6-5 4 3')),
+    _Shape(
+      Path()..addOval(Rect.fromCircle(center: Offset(44, 43), radius: 14)),
+      _Fill.back,
+    ),
+    _Shape(svgPath('M40 36.5v13l10.5-6.5Z'), _Fill.ground),
+  ],
 };
 
 /// The box that holds everything [kind] draws, in the picture's 64 units,
@@ -143,7 +156,7 @@ class SendArt extends StatelessWidget {
     this.ground,
   });
 
-  /// A folder with a file in it: **Files & folders**.
+  /// A folder with a file in it.
   const SendArt.filesAndFolders({
     super.key,
     this.size = 64,
@@ -166,6 +179,14 @@ class SendArt extends StatelessWidget {
     required this.color,
     this.ground,
   }) : kind = SendArtKind.text;
+
+  /// A photo with a play mark: photos and videos.
+  const SendArt.media({
+    super.key,
+    this.size = 64,
+    required this.color,
+    this.ground,
+  }) : kind = SendArtKind.media;
 
   /// A stack of pages: files alone.
   const SendArt.files({

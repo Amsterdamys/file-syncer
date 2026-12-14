@@ -232,6 +232,7 @@ void main() {
           case 'deviceName':
             return 'Xiaomi 11T Pro';
           case 'pickFiles':
+          case 'pickMedia':
             return picked;
           case 'copyToCache':
             final args = call.arguments as Map;
@@ -277,6 +278,52 @@ void main() {
       expect(files.single.file.path, real.path);
       expect(files.single.temporary, isFalse);
       expect(calls.map((c) => c.method), ['pickFiles']);
+    });
+
+    test('an Android phone has a card for a folder and one for photos and '
+        'videos', () {
+      expect(shell.sendsFolders, isTrue);
+      expect(shell.sendsMedia, isTrue);
+    });
+
+    test('photos and videos come from the phone\'s photo picker, and are '
+        'sent as picked files are: from their path, or as a copy', () async {
+      final real = File('${tmp.path}/DCIM/a.jpg')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('jpg');
+      picked = [
+        {
+          'uri': 'content://media/picker/0/1',
+          'authority': 'media',
+          'docId': '',
+          'data': real.path,
+          'name': 'a.jpg',
+        },
+        {
+          'uri': 'content://media/picker/0/2',
+          'authority': 'media',
+          'docId': '',
+          'data': null,
+          'name': 'film.mp4',
+        },
+      ];
+      final files = await shell.chooseMediaToSend(en);
+      expect(calls.first.method, 'pickMedia');
+      expect(calls.where((c) => c.method == 'pickFiles'), isEmpty);
+      expect(files, hasLength(2));
+      expect(files[0].file.path, real.path);
+      expect(files[0].temporary, isFalse);
+      expect(files[1].file.path, endsWith('film.mp4'));
+      expect(files[1].temporary, isTrue);
+    });
+
+    test('a photo picker that fails or is left gives nothing', () async {
+      picked = [];
+      expect(await shell.chooseMediaToSend(en), isEmpty);
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'pick');
+      });
+      expect(await shell.chooseMediaToSend(en), isEmpty);
     });
 
     test('a document that can\'t be read by path is copied and marked '

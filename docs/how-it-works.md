@@ -58,11 +58,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
-| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the two cards, beside each other from 760 of width). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Join other devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
-| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices), `RecipientTile` (a device with its presence and its tick; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files & folders** and **Text**). |
+| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices), `RecipientTile` (a device with its presence and its tick; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files**, **Folder**, **Media** and **Text**, of which a system has three or four: `Shell.sendsFolders`, `Shell.sendsMedia`). |
 | `design.dart` | The colours of the design "Tide" for light and dark (`Palette`: one pair for a phone and a computer), its shapes (`Tide`: the radii, the heights of buttons, the card's shadow) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
 | `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
 | `art.dart` | The pictures of what can be sent (`SendArt`: a folder with a file, two speech bubbles, a stack of pages), drawn from path data in the colour given. |
@@ -122,7 +122,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
     searches on a pull down. With no device there is a card with **Add a
     device** (the same flow as in the settings), and **Check
     connection** stands beside **Search again**.
-  - **Files & folders** and **Text** are off with no device ticked that
+  - The cards under **What to send** are off with no device ticked that
     can be sent to (`SendController.sendable`: not one the last search
     found with version 1) and while `send.running`; the heading over the
     devices then reads **Next send**.
@@ -132,10 +132,25 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
     then (`_endOutdated`, and in `_try`). A device not found at all is
     waited for as before: it may be a device of version 2 that is off.
   - On a computer the width of the window decides (`kDeskWide` 760,
-    `kDeskBroad` 1100): under 760 one column with the two cards at the
+    `kDeskBroad` 1100): under 760 one column with the cards at the
     foot, without their heading; from 760 the cards beside the devices
     with a hairline between; from 1100 roomier. The page is at most 1100
     wide and scrolls as a whole when the window is too low.
+- **What to send** (`SendActions` in `recipients.dart`). Which cards a
+  system has: Android **Files**, **Folder**, **Media**, **Text**; an
+  iPhone and iPad **Files**, **Media**, **Text**; a Mac and Windows
+  **Files**, **Folder**, **Text**. Four stand two by two (lower than
+  wide, so the devices keep their room); three stand in one row; where a
+  word would not fit, fewer stand in a row, down to one. **Media** is
+  `Shell.chooseMediaToSend`: on Android the channel's `pickMedia`
+  (`MainActivity.pickMedia`: the system's photo picker,
+  `MediaStore.ACTION_PICK_IMAGES`, from Android 13 and on 11 and 12
+  with the system's extension; on older phones the one Google Play
+  services bring, when it is there; otherwise the chooser of documents
+  showing only `image/*` and `video/*`), answered like `pickFiles`. On
+  a Mac **Folder** is the native folder chooser that also chooses the
+  receiving folder (`chooseFolder` with no folder to start in); the
+  Mac's file chooser still takes folders too.
 - **`homePanelsOf`** (`home_panels.dart`) picks the panels, in this
   order: a line that has no send behind it (`SendController.notice`,
   gone on a tap or with the next send); the send on the wire (or the
@@ -236,8 +251,10 @@ On the Dart side an iPhone or iPad is the phone's app (`iosMain` in
 `phone_main.dart`: the same controllers and screens) with three things of
 its own:
 
-- `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Files** (the card that reads **Files & folders** elsewhere)
-  first shows a sheet, **Photos and videos** or **Files**; while `preparing`
+- `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. The card
+  **Files** opens the Files app's picker and **Media** the photo
+  library's (`pickFiles` with `from` `files` or `photos`; until
+  2026-12-14 one card asked which); there is no **Folder**. While `preparing`
   was said and `pickFiles` has not answered, a sheet says "Getting your
   selection ready…", the device is kept awake (`busy`), and the sheet's one
   button, **Cancel**, calls `cancelPick`. When `failed` is not zero a sheet
@@ -273,7 +290,7 @@ Android, `app/android/app/src/main/kotlin/dev/screensync/screensync/`:
   `Notices` hears the screen go off and the unlocking, and puts the
   notification up again without or with the words.
 - `MainActivity.kt`: answers the channel `screensync/phone`: the file
-  picker, the folder chooser (`pickFolder`: it answers with the picked
+  picker, the picker of photos and videos (`pickMedia`), the folder chooser (`pickFolder`: it answers with the picked
   folder's provider and id, and Dart turns those into a path,
   `pickedFolder`), the phone's own name, telling the gallery about new
   files.
@@ -857,7 +874,7 @@ for each device, so every published version receives it.
   deleted when the group is over. A text is back in the box unless
   every device got it.
 - A send keeps the devices that were chosen when it was made (for
-  **Files & folders**, when the list of files was made), whatever is chosen
+  files, when the list of files was made), whatever is chosen
   afterwards.
 
 ### The popups
@@ -867,7 +884,10 @@ for each device, so every published version receives it.
 The popup of a send and the popup of an arrival are drawn from the two
 controllers and keep nothing themselves (`popups.dart`).
 
-- **Files & folders** hands the chosen files to `SendController.prepare`. That
+- **Files**, **Folder** and **Media** hand what was chosen to `SendController.prepare`
+  (`chooseFilesToSend`, `chooseFolderToSend`, `chooseMediaToSend` in
+  `widgets.dart`, each straight to the system's chooser: nothing asks
+  "files or a folder?" any more). That
   is the list (a draft): nothing is in the queue yet. `leaveOut` takes a
   file out, `sendPrepared` turns the list into a send like any other,
   `closeShown` on a list drops it and deletes the copies made for it.

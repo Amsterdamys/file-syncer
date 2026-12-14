@@ -49,6 +49,7 @@ void main() {
     expect(const SendArt.folder(color: ink).kind, SendArtKind.filesAndFolders);
     expect(const SendArt.text(color: ink).kind, SendArtKind.text);
     expect(const SendArt.files(color: ink).kind, SendArtKind.files);
+    expect(const SendArt.media(color: ink).kind, SendArtKind.media);
     expect(const SendArt.text(color: ink).size, 64);
   });
 

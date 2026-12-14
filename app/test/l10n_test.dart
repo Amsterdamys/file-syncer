@@ -552,16 +552,10 @@ void main() {
     });
 
     test('what only these devices show: where files come from and go to', () {
-      expect(en.photosAndVideos, 'Photos and videos');
-      expect(en.fromFiles, 'Files');
       expect(en.preparingFiles, 'Getting your selection ready…');
       expect(en.filesFolder, 'Files app › File Syncer');
-      expect(ru.photosAndVideos, 'Фото и видео');
-      expect(ru.fromFiles, 'Файлы');
       expect(ru.preparingFiles, 'Готовим выбранные файлы…');
       expect(ru.filesFolder, 'Приложение «Файлы» › File Syncer');
-      expect(sr.photosAndVideos, 'Fotografije i video');
-      expect(sr.fromFiles, 'Fajlovi');
       expect(sr.preparingFiles, 'Pripremamo izabrane fajlove…');
       expect(sr.filesFolder, 'Aplikacija Files › File Syncer');
       expect(en.notRead(1), "Couldn't read 1 file");
@@ -672,9 +666,6 @@ void main() {
       expect(en.message, 'Message');
       expect(ru.message, 'Сообщение');
       expect(sr.message, 'Poruka');
-      expect(en.chooseFiles, 'Choose files');
-      expect(ru.chooseFiles, 'Выберите файлы');
-      expect(sr.chooseFiles, 'Izaberite fajlove');
       expect(en.preparingTitle, 'Preparing files');
       expect(ru.preparingTitle, 'Подготовка файлов');
       expect(sr.preparingTitle, 'Priprema fajlova');
@@ -986,6 +977,9 @@ Map<String, String> phrases(Strings s) => {
   'noDevices': s.noDevices,
   'cancel': s.cancel,
   'sendFiles': s.sendFiles,
+  'sendFolder': s.sendFolder,
+  'sendMedia': s.sendMedia,
+  'sendFolderMessage': s.sendFolderMessage,
   'sendTextButton': s.sendTextButton,
   'sendTextTitle': s.sendTextTitle,
   'deviceName': s.deviceName,
@@ -1165,14 +1159,11 @@ Map<String, String> phrases(Strings s) => {
   'moreFiles': s.moreFiles(2),
   'composeTo': s.composeTo,
   'message': s.message,
-  'chooseFiles': s.chooseFiles,
   'preparingTitle': s.preparingTitle,
   'send': s.send,
   'receivedTextTitle': s.receivedTextTitle,
   'askTitle': s.askTitle,
   'thisPhone': s.thisPhone,
-  'photosAndVideos': s.photosAndVideos,
-  'fromFiles': s.fromFiles,
   'preparingFiles': s.preparingFiles,
   'filesFolder': s.filesFolder,
   'notRead': s.notRead(3),

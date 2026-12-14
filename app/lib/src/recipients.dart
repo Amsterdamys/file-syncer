@@ -1156,36 +1156,49 @@ class _RecipientTileState extends State<RecipientTile> {
   }
 }
 
-/// **What to send**: the heading ([heading]) and the two cards, **Files &
-/// folders** (**Files** on an iPhone or iPad) and **Text**, as the
-/// design's `.action`: each in its own colour, its picture above its
-/// words, as high as it is wide, or higher where its words need it. A
-/// null callback turns that card off. Where a word of either would not
-/// fit in half the row, they stand one under the other instead, each as
-/// wide as the row: a word is never cut in two.
+/// **What to send**: a card for each thing this device can send. Files
+/// and Text are everywhere; [folder] and [media] say whether the system
+/// has a chooser of its own for a folder and for photos and videos. A
+/// card without its callback is there and off.
+///
+/// The design "Tide" draws two cards; the owner asked for these four on
+/// 2026-12-14 and a design is to follow (`docs/decisions.md`). Until
+/// then: four stand two by two (in a row in a computer's small window,
+/// while their words fit), three in a row; where a word would not fit
+/// there are fewer in a row, down to one.
 class SendActions extends StatelessWidget {
   const SendActions({
     super.key,
     required this.s,
     this.onFile,
+    this.onFolder,
+    this.onMedia,
     this.onText,
+    this.folder = false,
+    this.media = false,
     this.desktop = false,
     this.heading = true,
   });
 
   final Strings s;
   final VoidCallback? onFile;
+  final VoidCallback? onFolder;
+  final VoidCallback? onMedia;
   final VoidCallback? onText;
+
+  /// Whether there is a card **Folder**, and one **Media**.
+  final bool folder;
+  final bool media;
   final bool desktop;
 
   /// Whether **What to send** stands above the cards; a computer's small
   /// window has the cards alone.
   final bool heading;
 
-  /// The widest the two cards are together, as the design's `.twins`; in
-  /// a computer's small window.
+  /// The widest the cards are together, as the design's `.twins`; in a
+  /// computer's small window a card is at most [_sideCompact] wide.
   static const double _widest = 438;
-  static const double _widestCompact = 278;
+  static const double _sideCompact = 112;
 
   static double _gap(BuildContext context, bool desktop) =>
       desktop && _windowWidth(context) >= kDeskWide ? 12 : 14;
@@ -1194,28 +1207,37 @@ class SendActions extends StatelessWidget {
     final window = _windowWidth(context);
     return TextStyle(
       fontSize: desktop
-          ? (window >= kDeskBroad ? 20 : (window >= kDeskWide ? 16 : 15))
-          : 17,
+          ? (window >= kDeskBroad ? 18 : (window >= kDeskWide ? 16 : 15))
+          : 16,
       fontWeight: FontWeight.w600,
       letterSpacing: -0.42,
       height: 1.2,
     );
   }
 
-  /// Whether the two cards, in a row [width] wide, stand one under the
-  /// other: a word of one would not fit in half of it.
-  static bool stacks(
+  /// How many of the cards named [labels] stand in a row [width] wide:
+  /// as many as the layout wants, or fewer where a word of one would not
+  /// fit in its share.
+  static int columns(
     BuildContext context,
-    Strings s,
+    List<String> labels,
     double width, {
     bool desktop = false,
   }) {
     final style = _labelStyle(context, desktop);
-    final room = (width - _gap(context, desktop)) / 2 - 2 * _cardPadX;
-    return ![
-      s.sendFiles,
-      s.sendTextButton,
-    ].every((label) => wordsFit(context, label, style, room));
+    final gap = _gap(context, desktop);
+    final compact = desktop && _windowWidth(context) < kDeskWide;
+    bool fits(int cols) {
+      final room = (width - (cols - 1) * gap) / cols - 2 * _cardPadX;
+      return labels.every((label) => wordsFit(context, label, style, room));
+    }
+
+    // Four stand two by two; a computer's small window has them in a row.
+    var cols = labels.length == 4 && !compact ? 2 : labels.length;
+    while (cols > 1 && !fits(cols)) {
+      cols = cols > 2 ? 2 : 1;
+    }
+    return cols;
   }
 
   @override
@@ -1238,81 +1260,101 @@ class SendActions extends StatelessWidget {
         ),
       ),
     );
+    final kinds = [
+      ('action-file', SendArtKind.files, s.sendFiles, true, onFile),
+      if (folder)
+        (
+          'action-folder',
+          SendArtKind.filesAndFolders,
+          s.sendFolder,
+          true,
+          onFolder,
+        ),
+      if (media)
+        ('action-media', SendArtKind.media, s.sendMedia, false, onMedia),
+      ('action-text', SendArtKind.text, s.sendTextButton, false, onText),
+    ];
     final cards = LayoutBuilder(
       builder: (context, box) {
         final gap = _gap(context, desktop);
-        final width = math.min(
-          box.maxWidth,
-          compact ? _widestCompact : _widest,
-        );
-        final stacked = stacks(context, s, width, desktop: desktop);
-        final side = stacked ? width : ((width - gap) / 2).floorToDouble();
-        Widget card(
-          String key,
-          SendArtKind picture,
-          String label,
-          Color fill,
-          Color ink,
-          VoidCallback? tap,
-        ) => _ActionCard(
-          key: ValueKey(key),
-          picture: picture,
-          label: label,
-          fill: fill,
-          ink: ink,
-          onTap: tap,
-          // Side by side, a card is as high as it is wide; alone in its
-          // row it is as low as a button of this kind can be.
-          height: stacked ? (narrow ? 84 : 108) : side,
-          art: stacked
-              ? (narrow ? 30 : 40)
-              : (side * 0.39).clamp(24.0, 80.0).toDouble(),
-          gap: compact ? 9 : (desktop && window >= kDeskBroad ? 17 : 13),
-          radius: compact ? Tide.actionRadiusCompact : Tide.actionRadius,
-          style: _labelStyle(context, desktop),
-        );
-        final file = card(
-          'action-file',
-          s.apple != null ? SendArtKind.files : SendArtKind.filesAndFolders,
-          s.sendFiles,
-          p.fileCard,
-          p.fileInk,
-          onFile,
-        );
-        final text = card(
-          'action-text',
-          SendArtKind.text,
-          s.sendTextButton,
-          p.textCard,
-          p.textInk,
-          onText,
-        );
-        final Widget pair = stacked
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  file,
-                  SizedBox(height: gap),
-                  text,
-                ],
-              )
-            // Both cards are as high as the taller one.
-            : IntrinsicHeight(
+        final n = kinds.length;
+        final labels = [for (final kind in kinds) kind.$3];
+        var width = math.min(box.maxWidth, _widest);
+        var cols = columns(context, labels, width, desktop: desktop);
+        if (compact && cols > 1) {
+          // No wider than its cards are at their most.
+          width = math.min(width, cols * _sideCompact + (cols - 1) * gap);
+          cols = columns(context, labels, width, desktop: desktop);
+        }
+        final rows = (n / cols).ceil();
+        final side = ((width - (cols - 1) * gap) / cols).floorToDouble();
+        // In one row a card is as high as it is wide. In more rows it is
+        // lower, so that the devices keep their room; in a computer's
+        // wide window, where there is room, it stays a square.
+        final double height;
+        if (rows == 1) {
+          height = side;
+        } else if (cols == 1) {
+          height = narrow || compact ? 64 : 72;
+        } else if (desktop && !compact) {
+          height = math.min(side, 150);
+        } else {
+          height = compact ? 70 : (narrow ? 76 : 86);
+        }
+        final art = rows == 1 || (desktop && !compact && cols > 1)
+            ? (math.min(side, height) * 0.39).clamp(24.0, 80.0).toDouble()
+            : (height * 0.36).clamp(24.0, 34.0).toDouble();
+        Widget card((String, SendArtKind, String, bool, VoidCallback?) kind) =>
+            _ActionCard(
+              key: ValueKey(kind.$1),
+              picture: kind.$2,
+              label: kind.$3,
+              // Files and Folder in the colour of files, Media and Text in
+              // the colour of text.
+              fill: kind.$4 ? p.fileCard : p.textCard,
+              ink: kind.$4 ? p.fileInk : p.textInk,
+              onTap: kind.$5,
+              height: height,
+              art: art,
+              gap: rows > 1 && !(desktop && !compact)
+                  ? 6
+                  : (compact ? 8 : (desktop && window >= kDeskBroad ? 15 : 11)),
+              radius: compact || rows > 1
+                  ? Tide.actionRadiusCompact
+                  : Tide.actionRadius,
+              style: _labelStyle(context, desktop),
+            );
+        final grid = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var row = 0; row < rows; row++) ...[
+              if (row > 0) SizedBox(height: gap),
+              // The cards of a row are as high as its tallest; a row
+              // that is not full is filled by what it has.
+              IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: file),
-                    SizedBox(width: gap),
-                    Expanded(child: text),
+                    for (
+                      var i = row * cols;
+                      i < math.min(n, (row + 1) * cols);
+                      i++
+                    ) ...[
+                      if (i > row * cols) SizedBox(width: gap),
+                      Expanded(child: card(kinds[i])),
+                    ],
                   ],
                 ),
-              );
+              ),
+            ],
+          ],
+        );
         return Align(
           alignment: compact
               ? Alignment.topCenter
               : AlignmentDirectional.topStart,
-          child: SizedBox(width: width, child: pair),
+          child: SizedBox(width: width, child: grid),
         );
       },
     );

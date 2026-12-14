@@ -4,9 +4,11 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.ext.SdkExtensions
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -98,6 +100,67 @@ class MainActivity : FlutterActivity() {
             result.success(emptyList<Any>())
         }
     }
+
+    /**
+     * Opens the system's photo picker: photos and videos, any number at
+     * once. Where the phone has no photo picker, the picker of documents
+     * opens instead and shows only pictures and videos. What was picked is
+     * answered as [pickFiles] answers it.
+     */
+    fun pickMedia(result: MethodChannel.Result) {
+        if (pendingPick != null) {
+            result.success(emptyList<Any>())
+            return
+        }
+        pendingPick = result
+        for (intent in listOfNotNull(photoPicker(), mediaDocuments())) {
+            try {
+                startActivityForResult(intent, PICK_FILES)
+                return
+            } catch (e: ActivityNotFoundException) {
+                // The next one is tried.
+            } catch (e: SecurityException) {
+                // The same.
+            }
+        }
+        pendingPick = null
+        result.success(emptyList<Any>())
+    }
+
+    /**
+     * The photo picker this phone has, or nothing: the system's own from
+     * Android 13, and on Android 11 and 12 where the system's update has
+     * brought it; on older phones the one Google Play services bring.
+     * With no type it offers photos and videos.
+     */
+    private fun photoPicker(): Intent? {
+        val own = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2)
+        if (own) {
+            return Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                val most = MediaStore.getPickImagesMaxLimit()
+                if (most > 1) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, most)
+            }
+        }
+        val backport = Intent(GMS_PICK_IMAGES)
+        val there = packageManager.resolveActivity(
+            backport,
+            PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY,
+        )
+        if (there == null) return null
+        // The backport says nothing of its limit: the system's own is 100.
+        return backport.apply { putExtra(GMS_PICK_IMAGES_MAX, 100) }
+    }
+
+    /** The picker of documents, showing only pictures and videos. */
+    private fun mediaDocuments(): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -200,6 +263,10 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val PICK_FILES = 4711
         const val PICK_FOLDER = 4712
+
+        /** The photo picker that Google Play services bring to older phones. */
+        const val GMS_PICK_IMAGES = "com.google.android.gms.provider.action.PICK_IMAGES"
+        const val GMS_PICK_IMAGES_MAX = "com.google.android.gms.provider.extra.PICK_IMAGES_MAX"
         const val STORAGE = "com.android.externalstorage.documents"
     }
 }

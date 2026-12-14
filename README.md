@@ -16,11 +16,12 @@ was tried only in Apple's simulator so far;
   <img src="designs/redesign/screens/mac-01-window.png" alt="The Mac's window" width="330">
 </p>
 
-- **Files & folders**: pick any files, look at the list, tap **Send**; they land
+- **Files**: pick any files, look at the list, tap **Send**; they land
   in the other device's folder. Both devices show each file on its way.
-- **Send a folder**: pick a whole folder the same way (on Windows and
-  Android **Files & folders** first asks: files or a folder). Its files go one
+- **Folder**: pick a whole folder the same way. Its files go one
   by one and arrive in the same folders. Not from an iPhone or iPad yet.
+- **Media** (on a phone or tablet): pick photos and videos from the
+  system's photo picker; they are sent like files.
 - **Text**: type or paste a text (a link, a note); the other device
   shows it with **Copy** and **Save as file**.
 - **To one device or to several**: tick the devices under **Send to**,
@@ -419,18 +420,18 @@ is not what the app is made for.
   every device and forgets the devices of before: they were of the old
   key. The files you received stay where they are. A device of yours that still has version 1 says
   "update File Syncer there": it cannot be ticked, nothing is sent to
-  it, and with only such a device ticked **Files & folders** and **Text**
+  it, and with only such a device ticked the cards under **What to send**
   are off. No device is ticked for you: a device that is found for the
   first time waits for your tick. Two devices with the same name each
   show "ID ending" and four characters, to tell them apart. A device
   whose app was installed again is a new device to the others; when it is
   found under the same name as a ticked device that is not, it takes that
   one's place and tick by itself. (So give your devices different names.)
-  **Files & folders** and **Text** are off until a device is ticked, and
+  The cards under **What to send** are off until a device is ticked, and
   while a send is on its way; ticks can be changed meanwhile, and count
   for the next send (the heading then reads **Next send**). What is already on its way keeps its devices.
 - **Several devices.** (New in 2.0.) With several devices ticked,
-  **Files & folders** and **Text** send to each of them, one device after
+  each card sends to each of them, one device after
   another; the devices that are around go first. A device that is asleep
   is waited for (see below) while the others get theirs, and what one
   device does (declines, is busy, loses the connection) changes nothing
@@ -442,7 +443,8 @@ is not what the app is made for.
   not over; what a device already has stays there. At the end one line
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
   found."
-- **Files & folders.** Nothing is sent when you pick files. A page, "Review
+- **Files, Folder, Media.** Nothing is sent when you pick files, a
+  folder, or photos and videos. A page, "Review
   files", lists them with their sizes and the devices they go to: the
   minus beside a file takes it out, **Cancel** drops the list, **Send**
   sends it. The same page then shows the send: each device with a bar
@@ -528,7 +530,7 @@ is not what the app is made for.
 ## Mac
 
 - **The window:** home is for sending: the devices with a box each,
-  **Files & folders** and **Text** (beside them in a wide window, under
+  **Files**, **Folder** and **Text** (beside them in a wide window, under
   them in a narrow one), and above them a panel for whatever runs. **Settings** (the button in the
   bar, or ⌘, ) has its own page with three sections. **This Mac**: its
   name, **Add a device**, **Join** other devices and **Start over** with
@@ -636,8 +638,8 @@ receives.
   iPhone**) **› File Syncer**. The folder cannot be changed. **Save files
   to** in the settings opens the Files app where that folder is; the Files
   app shows the folder once the first file has arrived.
-- **Files** asks where from: **Photos and videos** opens the photo
-  library, **Files** the Files app. Pick as many as you like. File Syncer
+- **Media** opens the photo library, **Files** the Files app; there is
+  no card for a folder. Pick as many as you like. File Syncer
   needs no permission for either: iOS hands over only what you picked.
   A photo or video goes as your library has it now, in its own format
   (also HEIC), with your edits. If iOS cannot hand over something you

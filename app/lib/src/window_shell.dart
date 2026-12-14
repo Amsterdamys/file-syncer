@@ -189,7 +189,13 @@ class WindowShell implements Shell {
   }
 
   @override
-  bool get folderApart => true;
+  bool get sendsFolders => true;
+
+  @override
+  bool get sendsMedia => false;
+
+  @override
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
 
   @override
   Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {

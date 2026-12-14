@@ -154,6 +154,13 @@ void main() {
       },
     );
 
+    test('Windows has a card for a folder and none for photos and '
+        'videos', () async {
+      expect(shell.sendsFolders, isTrue);
+      expect(shell.sendsMedia, isFalse);
+      expect(await shell.chooseMediaToSend(en), isEmpty);
+    });
+
     test('nothing picked → nothing', () async {
       expect(await shell.chooseFiles(en), isEmpty);
     });

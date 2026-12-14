@@ -139,6 +139,8 @@ void main() {
         targets: const [mac],
         key: testKey.encode(),
       );
+    // An Android phone: it has all four cards.
+    app.fakeShell.sendsMedia = true;
     send = FakeSend(app);
     joiner = FakeJoiner(app);
     access = true;
@@ -146,7 +148,7 @@ void main() {
   });
 
   testWidgets('home has the devices with their ticks under Send to, then '
-      'What to send with its two cards, in that order; a send that went '
+      'What to send with its four cards, in that order; a send that went '
       'well leaves nothing on it', (tester) async {
     app.current = app.current.copyWith(
       targets: const [
@@ -169,7 +171,7 @@ void main() {
       'MacBook Pro',
       '3 online',
       'What to send',
-      'Files & folders',
+      'Files',
     ];
     var above = -1.0;
     for (final label in labels) {
@@ -179,8 +181,12 @@ void main() {
       above = top;
     }
     expect(
+      tester.getTopLeft(find.text('Folder')).dy,
+      tester.getTopLeft(find.text('Files')).dy,
+    );
+    expect(
       tester.getTopLeft(find.text('Text')).dy,
-      tester.getTopLeft(find.text('Files & folders')).dy,
+      tester.getTopLeft(find.text('Media')).dy,
     );
     // The three share one row.
     expect(
@@ -192,7 +198,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('both cards are off with no device ticked', (tester) async {
+  testWidgets('the cards are off with no device ticked', (tester) async {
     app.current = Settings(
       id: 'p1',
       name: 'Phone',
@@ -203,7 +209,7 @@ void main() {
     await pump(tester);
     expect(actions(tester).onFile, isNull);
     expect(actions(tester).onText, isNull);
-    await tester.tap(find.text('Files & folders'), warnIfMissed: false);
+    await tester.tap(find.text('Files'), warnIfMissed: false);
     await tester.tap(find.text('Text'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(app.fakeShell.calls, isEmpty);
@@ -211,7 +217,7 @@ void main() {
     expect(find.text('Tap to select'), findsOneWidget);
   });
 
-  testWidgets('with only a device of version 1 ticked, both cards are off; '
+  testWidgets('with only a device of version 1 ticked, the cards are off; '
       'with a device of version 2 ticked beside it they are on', (
     tester,
   ) async {
@@ -317,15 +323,18 @@ void main() {
     await fit.reachable(tester, find.text(s.sendTextButton), size, 'text');
   });
 
-  testWidgets('in English the two cards stand beside each other on a '
-      '320 × 568 phone, at text ×2 too', (tester) async {
+  testWidgets('in English the four cards stand two by two on a 320 × 568 '
+      'phone, at text ×2 too', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pump(tester, size: const Size(320, 568), wordFont: true);
     final file = tester.getRect(find.byKey(const ValueKey('action-file')));
+    final folder = tester.getRect(find.byKey(const ValueKey('action-folder')));
     final text = tester.getRect(find.byKey(const ValueKey('action-text')));
-    expect(text.top, file.top);
-    expect(text.left, greaterThan(file.right));
+    expect(folder.top, file.top);
+    expect(folder.left, greaterThan(file.right));
+    expect(text.top, greaterThan(folder.bottom));
+    expect(text.left, folder.left);
     fit.wordsWhole(tester, 'English ×2');
   });
 
@@ -333,7 +342,7 @@ void main() {
     for (final lang in Lang.values) {
       testWidgets('with $count devices in ${lang.code} on a 396 × 840 phone '
           'everything is on the screen at once: the devices, the line under '
-          'them and the two cards, no word cut', (tester) async {
+          'them and the cards, no word cut', (tester) async {
         app.current = app.current.copyWith(language: lang.code);
         final s = app.strings;
         send.rows = [
@@ -352,7 +361,13 @@ void main() {
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, '${lang.code}, $count');
         // Nothing has to be scrolled to.
-        for (final label in [s.searchAgain, s.sendFiles, s.sendTextButton]) {
+        for (final label in [
+          s.searchAgain,
+          s.sendFiles,
+          s.sendFolder,
+          s.sendMedia,
+          s.sendTextButton,
+        ]) {
           final box = tester.getRect(find.text(label));
           expect(box.top, greaterThan(0), reason: label);
           expect(box.bottom, lessThanOrEqualTo(size.height), reason: label);
@@ -371,7 +386,7 @@ void main() {
   }
 
   testWidgets('with many devices the tiles scroll inside their grid, and '
-      'the two cards stay in view', (tester) async {
+      'the cards stay in view', (tester) async {
     send.rows = [
       for (var i = 0; i < 12; i++) row('d$i', 'Device $i', chosen: i == 0),
     ];
@@ -416,11 +431,11 @@ void main() {
     final list = tester.getRect(find.byType(RecipientList));
     final actionsBox = tester.getRect(find.byType(SendActions));
     expect(actionsBox.left, greaterThan(list.right));
-    await fit.reachable(tester, find.text('Files & folders'), size, 'files');
+    await fit.reachable(tester, find.text('Files'), size, 'files');
     await fit.reachable(tester, find.text('MacBook Pro'), size, 'device');
   });
 
-  testWidgets('the two cards stand at the foot of the screen while there '
+  testWidgets('the cards stand at the foot of the screen while there '
       'is room', (tester) async {
     await pump(tester);
     final box = tester.getRect(find.byType(SendActions));
@@ -466,7 +481,12 @@ void main() {
       );
       await pump(tester);
       expect(tester.takeException(), isNull);
-      for (final label in [s.sendFiles, s.sendTextButton]) {
+      for (final label in [
+        s.sendFiles,
+        s.sendFolder,
+        s.sendMedia,
+        s.sendTextButton,
+      ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text(s.sendTo), findsOneWidget);
@@ -720,7 +740,7 @@ void main() {
     expect(send.calls, isNot(contains('search')));
   });
 
-  testWidgets('without a target the two cards are off, and no line at the '
+  testWidgets('without a target the cards are off, and no line at the '
       'foot says anything', (tester) async {
     app.current = Settings(
       id: 'p1',
@@ -745,65 +765,135 @@ void main() {
     expect(find.byType(CodeTicket), findsOneWidget);
   });
 
-  testWidgets('Files & folders lists what the picker returned, and sends '
+  testWidgets('Files lists what the picker returned, and sends '
       'nothing by itself', (tester) async {
     app.fakeShell.nextFiles = [PickedFile(File('/sdcard/Download/a.pdf'))];
     await pump(tester);
-    await tester.tap(find.text('Files & folders'));
+    await tester.tap(find.text('Files'));
     await tester.pump();
     expect(send.calls, contains('prepare 1'));
     expect(send.prepared.single.file.path, '/sdcard/Download/a.pdf');
     expect(send.calls.where((call) => call.startsWith('sendFiles')), isEmpty);
   });
 
-  testWidgets('where files and a folder are chosen apart, the card asks '
-      'which: a folder lists its files with where they lie', (tester) async {
-    app.fakeShell
-      ..folderApart = true
-      ..folderPicked = [
-        PickedFile(File('/sdcard/Trip/a.jpg'), folder: 'Trip'),
-        PickedFile(File('/sdcard/Trip/day 1/b.jpg'), folder: 'Trip/day 1'),
-      ];
-    await pump(tester);
-    await tester.tap(find.text('Files & folders'));
-    await tester.pumpAndSettle();
-    expect(find.text('What do you want to send?'), findsOneWidget);
-    expect(app.fakeShell.calls, isNot(contains('chooseFiles')));
-    await tester.tap(find.text('A folder'));
+  testWidgets('an Android phone has four cards, two by two: Files, Folder, '
+      'Media and Text; nothing asks which', (tester) async {
+    await pump(tester, wordFont: true);
+    final boxes = [
+      for (final key in [
+        'action-file',
+        'action-folder',
+        'action-media',
+        'action-text',
+      ])
+        tester.getRect(find.byKey(ValueKey(key))),
+    ];
+    expect(boxes[1].top, boxes[0].top);
+    expect(boxes[2].top, greaterThan(boxes[0].bottom));
+    expect(boxes[3].top, boxes[2].top);
+    for (final label in ['Files', 'Folder', 'Media', 'Text']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    await tester.tap(find.text('Files'));
     await tester.pumpAndSettle();
     expect(find.text('What do you want to send?'), findsNothing);
-    expect(app.fakeShell.calls, contains('chooseFolderToSend'));
+    expect(app.fakeShell.calls, ['chooseFiles']);
+  });
+
+  testWidgets('Folder opens the folder chooser and lists its files with '
+      'where they lie', (tester) async {
+    app.fakeShell.folderPicked = [
+      PickedFile(File('/sdcard/Trip/a.jpg'), folder: 'Trip'),
+      PickedFile(File('/sdcard/Trip/day 1/b.jpg'), folder: 'Trip/day 1'),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(app.fakeShell.calls, ['chooseFolderToSend']);
     expect(send.calls, contains('prepare 2'));
     expect(send.prepared.map((f) => f.folder), ['Trip', 'Trip/day 1']);
   });
 
-  testWidgets('the question answered with Files opens the file chooser; '
-      'a folder with nothing to send is said, and nothing is listed', (
-    tester,
-  ) async {
-    app.fakeShell
-      ..folderApart = true
-      ..nextFiles = [PickedFile(File('/sdcard/Download/a.pdf'))]
-      ..folderPicked = [];
+  testWidgets('a folder with nothing to send is said, and nothing is '
+      'listed; no folder chosen does nothing', (tester) async {
+    app.fakeShell.folderPicked = [];
     await pump(tester);
-    await tester.tap(find.text('Files & folders'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Files'));
-    await tester.pumpAndSettle();
-    expect(app.fakeShell.calls, contains('chooseFiles'));
-    expect(send.calls, contains('prepare 1'));
-    send.calls.clear();
-    await tester.tap(find.text('Files & folders'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('A folder'));
+    await tester.tap(find.text('Folder'));
     await tester.pumpAndSettle();
     expect(send.calls, ['nothingInFolder']);
+    send.calls.clear();
+    app.fakeShell.folderPicked = null;
+    await tester.tap(find.text('Folder'));
+    await tester.pumpAndSettle();
+    expect(send.calls, isEmpty);
+  });
+
+  testWidgets('Media opens the picker of photos and videos and lists what '
+      'it gave; nothing picked lists nothing', (tester) async {
+    app.fakeShell.nextMedia = [
+      PickedFile(File('/sdcard/DCIM/a.jpg')),
+      PickedFile(File('/sdcard/DCIM/b.mp4')),
+    ];
+    await pump(tester);
+    await tester.tap(find.text('Media'));
+    await tester.pumpAndSettle();
+    expect(app.fakeShell.calls, ['chooseMediaToSend']);
+    expect(send.calls, contains('prepare 2'));
+    send.calls.clear();
+    app.fakeShell.nextMedia = [];
+    await tester.tap(find.text('Media'));
+    await tester.pumpAndSettle();
+    expect(send.calls, isEmpty);
+  });
+
+  testWidgets('an iPhone has Files, Media and Text in one row, and no '
+      'Folder', (tester) async {
+    final settings = app.current;
+    app = FakeApp(apple: 'iPhone')..current = settings;
+    send = FakeSend(app);
+    addTearDown(send.dispose);
+    joiner = FakeJoiner(app);
+    await pump(tester, wordFont: true);
+    expect(find.byKey(const ValueKey('action-folder')), findsNothing);
+    final file = tester.getRect(find.byKey(const ValueKey('action-file')));
+    final media = tester.getRect(find.byKey(const ValueKey('action-media')));
+    final text = tester.getRect(find.byKey(const ValueKey('action-text')));
+    expect(media.top, file.top);
+    expect(text.top, file.top);
+    expect(text.left, greaterThan(media.right));
+    await tester.tap(find.text('Media'));
+    await tester.pumpAndSettle();
+    expect(app.fakeShell.calls, ['chooseMediaToSend']);
+  });
+
+  testWidgets('with no device ticked all four cards are off', (tester) async {
+    app.current = Settings(
+      id: 'p1',
+      name: 'Phone',
+      folder: '/f',
+      key: testKey.encode(),
+    );
+    send.rows = [row('mac1', 'MacBook Pro')];
+    await pump(tester);
+    final cards = actions(tester);
+    expect(cards.folder, isTrue);
+    expect(cards.media, isTrue);
+    expect(cards.onFile, isNull);
+    expect(cards.onFolder, isNull);
+    expect(cards.onMedia, isNull);
+    expect(cards.onText, isNull);
+    for (final label in ['Files', 'Folder', 'Media', 'Text']) {
+      await tester.tap(find.text(label), warnIfMissed: false);
+    }
+    await tester.pumpAndSettle();
+    expect(app.fakeShell.calls, isEmpty);
+    expect(find.byType(ComposePage), findsNothing);
   });
 
   testWidgets('nothing picked: no list', (tester) async {
     app.fakeShell.nextFiles = [];
     await pump(tester);
-    await tester.tap(find.text('Files & folders'));
+    await tester.tap(find.text('Files'));
     await tester.pump();
     expect(send.calls.where((call) => call.startsWith('prepare')), isEmpty);
   });
@@ -986,11 +1076,9 @@ void main() {
     expect(find.byType(SendPage), findsNothing);
   });
 
-  testWidgets('Files & folders with nothing picked sends nothing', (
-    tester,
-  ) async {
+  testWidgets('Files with nothing picked sends nothing', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Files & folders'));
+    await tester.tap(find.text('Files'));
     await tester.pump();
     expect(send.calls, isEmpty);
   });
@@ -1231,7 +1319,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.byType(PhoneSettings), findsNothing);
-    expect(find.text('Files & folders'), findsOneWidget);
+    expect(find.text('Files'), findsOneWidget);
   });
 
   group('the tutorial', () {
@@ -1273,7 +1361,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
-      expect(find.text('Files & folders'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
     });
 
     testWidgets('files that arrive while the film plays: their page comes '
@@ -1386,14 +1474,14 @@ void main() {
       findsNWidgets(2),
     );
     expect(find.byType(TxButton), findsOneWidget);
-    expect(find.text('Files & folders'), findsNothing);
+    expect(find.text('Files'), findsNothing);
     expect(find.byTooltip('Settings'), findsNothing);
     // The heading and the button say the same.
     expect(find.text('Allow file access'), findsNWidgets(2));
     await tester.tap(find.widgetWithText(TxButton, 'Allow file access'));
     await tester.pumpAndSettle();
     expect(asked, 1);
-    expect(find.text('Files & folders'), findsOneWidget);
+    expect(find.text('Files'), findsOneWidget);
   });
 
   for (final lang in Lang.values) {
@@ -1523,7 +1611,7 @@ void main() {
       // Nothing to go back to, no settings, nothing to send with.
       expect(find.byType(IconButton), findsNothing);
       expect(find.byType(AppButton), findsNothing);
-      expect(find.text('Files & folders'), findsNothing);
+      expect(find.text('Files'), findsNothing);
       expect(find.byType(RecipientList), findsNothing);
       expect(find.byType(HomePanels), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -1540,7 +1628,7 @@ void main() {
       expect(app.calls, ['startFirstDevice']);
       expect(app.hasKey, isTrue);
       expect(find.text('Connect your devices'), findsNothing);
-      expect(find.text('Files & folders'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
       expect(find.byTooltip('Settings'), findsOneWidget);
       // With nothing chosen yet, a lone device would be chosen at once.
       expect(send.calls, ['search']);
@@ -1557,7 +1645,7 @@ void main() {
       await tester.tap(button('This is my first device'));
       await tester.pumpAndSettle();
       expect(app.calls, ['startFirstDevice']);
-      expect(find.text('Files & folders'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
       expect(send.calls, ['search']);
     });
 
@@ -1568,7 +1656,7 @@ void main() {
       await tester.tap(button('Join other devices'));
       await tester.pumpAndSettle();
       expect(find.text(en.joinText), findsOneWidget);
-      expect(find.text('Files & folders'), findsNothing);
+      expect(find.text('Files'), findsNothing);
       await tester.enterText(find.byType(TextField), '418205');
       await tester.pump();
 
@@ -1578,7 +1666,7 @@ void main() {
       expect(find.text(en.joinNoMatch), findsOneWidget);
       expect(joiner.typed, ['418 205']);
       expect(app.hasKey, isFalse);
-      expect(find.text('Files & folders'), findsNothing);
+      expect(find.text('Files'), findsNothing);
 
       joiner.result = JoinResult.added;
       await tester.tap(button('Join'));
@@ -1587,7 +1675,7 @@ void main() {
       expect(app.calls, ['takeKey']);
       await tester.tap(button('Done'));
       await tester.pumpAndSettle();
-      expect(find.text('Files & folders'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
       expect(find.text(en.joinText), findsNothing);
       expect(send.calls, contains('search'));
     });
@@ -1601,7 +1689,7 @@ void main() {
       await tester.tap(find.widgetWithText(TxButton, 'Allow file access'));
       await tester.pumpAndSettle();
       expect(find.text('Connect your devices'), findsOneWidget);
-      expect(find.text('Files & folders'), findsNothing);
+      expect(find.text('Files'), findsNothing);
     });
 
     // Review Focus 3: file access, the first start and joining on small

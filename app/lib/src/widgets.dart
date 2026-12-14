@@ -367,54 +367,23 @@ class _LocalizedAppState extends State<LocalizedApp>
   );
 }
 
-/// Lets the user choose what to send and lists it for them ([SendController
+/// Lets the user choose files to send and lists them ([SendController
 /// .prepare]): nothing is sent before they say so there.
-///
-/// Where the system chooses files and a folder in different dialogs
-/// ([Shell.folderApart]: Windows, Android), the user is first asked which
-/// of the two; elsewhere the one chooser takes both, or only files.
-Future<void> chooseWhatToSend(
-  BuildContext context,
-  AppController app,
-  SendController send,
-) async {
-  final shell = app.shell;
-  final s = app.strings;
-  var folder = false;
-  if (shell.folderApart) {
-    final what = await showPanel<bool>(
-      context,
-      builder: (context) => Panel(
-        title: s.sendWhatTitle,
-        symbol: Symbol.file,
-        cancelLabel: s.cancel,
-        actions: [
-          AppButton(
-            key: const ValueKey('send-what-files'),
-            label: s.sendWhatFiles,
-            kind: AppButtonKind.primary,
-            symbol: Symbol.file,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-          AppButton(
-            key: const ValueKey('send-what-folder'),
-            label: s.sendWhatFolder,
-            symbol: Symbol.folder,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-        child: const SizedBox.shrink(),
-      ),
-    );
-    if (what == null) return;
-    folder = what;
-  }
-  if (!folder) {
-    final picked = await shell.chooseFiles(s);
-    if (picked.isNotEmpty) await send.prepare(picked);
-    return;
-  }
-  final picked = await shell.chooseFolderToSend(s);
+Future<void> chooseFilesToSend(AppController app, SendController send) async {
+  final picked = await app.shell.chooseFiles(app.strings);
+  if (picked.isNotEmpty) await send.prepare(picked);
+}
+
+/// The same for photos and videos, from the system's own picker.
+Future<void> chooseMediaToSend(AppController app, SendController send) async {
+  final picked = await app.shell.chooseMediaToSend(app.strings);
+  if (picked.isNotEmpty) await send.prepare(picked);
+}
+
+/// The same for a folder: its files are listed with where they lie. A
+/// folder with nothing to send is said, and nothing is listed.
+Future<void> chooseFolderToSend(AppController app, SendController send) async {
+  final picked = await app.shell.chooseFolderToSend(app.strings);
   if (picked == null) return;
   if (picked.isEmpty) return send.nothingInFolder();
   await send.prepare(picked);

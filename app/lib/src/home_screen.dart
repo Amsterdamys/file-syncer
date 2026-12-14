@@ -94,11 +94,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _checkAccess();
   }
 
-  /// The chosen files are listed in a popup; nothing is sent before the
-  /// user says so there.
-  Future<void> _sendFiles() async {
-    await chooseWhatToSend(context, widget.app, widget.send);
-  }
+  /// What is chosen is listed on a page; nothing is sent before the user
+  /// says so there.
+  Future<void> _sendFiles() => chooseFilesToSend(widget.app, widget.send);
+  Future<void> _sendFolder() => chooseFolderToSend(widget.app, widget.send);
+  Future<void> _sendMedia() => chooseMediaToSend(widget.app, widget.send);
 
   Future<void> _sendText() async {
     final targets = widget.send.targets;
@@ -241,9 +241,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       panels: panelCount,
       onAddDevice: () => showAddingBox(context, widget.app),
     );
+    final shell = widget.app.shell;
     final actions = SendActions(
       s: s,
+      folder: shell.sendsFolders,
+      media: shell.sendsMedia,
       onFile: canSend ? _sendFiles : null,
+      onFolder: canSend ? _sendFolder : null,
+      onMedia: canSend ? _sendMedia : null,
       onText: canSend ? _sendText : null,
     );
     // The design's `.home`: more air with few devices, less under panels.

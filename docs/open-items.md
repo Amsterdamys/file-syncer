@@ -62,7 +62,7 @@ ticked by itself any more.
 
 Home on a phone and on a computer is rebuilt to the design "Tide"
 (`docs/decisions.md`, "Tide: Home"): device tiles with their presence,
-the cards **Files & folders** and **Text**, panels above the devices in
+the cards **Files**, **Folder**, **Media** and **Text**, panels above the devices in
 place of Activity.
 
 - **Nothing was seen on any device, emulator or simulator.** Not the
@@ -71,6 +71,25 @@ place of Activity.
   English and in Russian at text ×2, light and dark), which have no
   system fonts, no shadows of the system and no real pointer. Everything
   else was judged by the tests.
+- **The Media card on Android was never run.** `MainActivity.pickMedia`
+  (Kotlin) was only compiled (`flutter build apk --debug`): not which
+  picker opens on which Android, not picking several, not what a picked
+  photo or video is sent as (from its own path, or as a copy in the
+  cache when the picker gives no path), not the fallback to the chooser
+  of documents. To try on the emulator and on a real phone.
+- **The four cards have no design yet.** The owner will send one; the
+  layout, the colours of Folder and Media and the picture of Media are
+  the builder's (`docs/decisions.md`).
+- **An iPhone's Files and Media cards open their pickers with no
+  question before.** The Swift was not changed (the same `pickFiles`
+  with `files` or `photos`); seen only in tests with a fake channel,
+  not in the simulator.
+- **A Mac's Folder card**: the Swift of the folder chooser was changed
+  by three lines (no starting folder when none is given) and compiled
+  (`flutter build macos --debug`); the chooser was not seen. It still
+  offers "New Folder", as for the receiving folder.
+- **Windows was not compiled.** Its Dart changed (no question before
+  the file dialog; the folder dialog straight from the Folder card).
 - **A tablet and a phone held sideways have no design.** An iPad shows
   the phone's column 720 wide; a phone sideways puts the cards beside
   the devices. Both are the builder's guess and only tested for

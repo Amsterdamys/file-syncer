@@ -814,67 +814,106 @@ void main() {
   });
 
   group('What to send', () {
+    const keys = [
+      'action-file',
+      'action-folder',
+      'action-media',
+      'action-text',
+    ];
+
     Widget cards({
       VoidCallback? onFile,
+      VoidCallback? onFolder,
+      VoidCallback? onMedia,
       VoidCallback? onText,
+      bool folder = true,
+      bool media = true,
       Strings strings = en,
       bool desktop = false,
       bool heading = true,
     }) => SendActions(
       s: strings,
+      folder: folder,
+      media: media,
       onFile: onFile,
+      onFolder: onFolder,
+      onMedia: onMedia,
       onText: onText,
       desktop: desktop,
       heading: heading,
     );
 
-    testWidgets('the heading, and the two cards with their pictures, each '
-        'about as high as it is wide', (tester) async {
+    Finder card(String key) => find.byKey(ValueKey(key));
+
+    SendArtKind art(WidgetTester tester, String key) => tester
+        .widget<SendArt>(
+          find.descendant(of: card(key), matching: find.byType(SendArt)),
+        )
+        .kind;
+
+    Color fill(WidgetTester tester, String key) => tester
+        .widget<Material>(
+          find.descendant(of: card(key), matching: find.byType(Material)),
+        )
+        .color!;
+
+    testWidgets('the heading, and four cards, two by two on a phone: Files, '
+        'Folder, Media and Text, each with its picture, its colour and its '
+        'action', (tester) async {
       final handle = tester.ensureSemantics();
-      var files = 0;
-      var texts = 0;
-      await pump(tester, cards(onFile: () => files++, onText: () => texts++));
+      final taps = <String>[];
+      await pump(
+        tester,
+        cards(
+          onFile: () => taps.add('file'),
+          onFolder: () => taps.add('folder'),
+          onMedia: () => taps.add('media'),
+          onText: () => taps.add('text'),
+        ),
+      );
       expect(
         tester.getSemantics(find.text('What to send')),
         matchesSemantics(label: 'What to send', isHeader: true),
       );
-      final file = find.byKey(const ValueKey('action-file'));
-      final text = find.byKey(const ValueKey('action-text'));
+      for (final (key, label) in [
+        ('action-file', 'Files'),
+        ('action-folder', 'Folder'),
+        ('action-media', 'Media'),
+        ('action-text', 'Text'),
+      ]) {
+        expect(
+          find.descendant(of: card(key), matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(art(tester, 'action-file'), SendArtKind.files);
+      expect(art(tester, 'action-folder'), SendArtKind.filesAndFolders);
+      expect(art(tester, 'action-media'), SendArtKind.media);
+      expect(art(tester, 'action-text'), SendArtKind.text);
+      const p = Palette.light;
+      expect(fill(tester, 'action-file'), p.fileCard);
+      expect(fill(tester, 'action-folder'), p.fileCard);
+      expect(fill(tester, 'action-media'), p.textCard);
+      expect(fill(tester, 'action-text'), p.textCard);
+      // Two rows of two, all of one size, and lower than they are wide:
+      // the devices keep their room.
+      final boxes = [for (final key in keys) tester.getRect(card(key))];
+      expect(boxes[1].top, boxes[0].top);
+      expect(boxes[1].left, greaterThan(boxes[0].right));
+      expect(boxes[2].top, greaterThan(boxes[0].bottom));
+      expect(boxes[2].left, boxes[0].left);
+      expect(boxes[3].top, boxes[2].top);
+      expect(boxes[3].left, boxes[1].left);
+      for (final box in boxes) {
+        expect(box.size, boxes[0].size);
+      }
+      expect(boxes[0].height, lessThan(boxes[0].width));
+      expect(boxes[3].bottom - boxes[0].top, lessThanOrEqualTo(190));
       expect(
-        find.descendant(of: file, matching: find.text('Files & folders')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: text, matching: find.text('Text')),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<SendArt>(
-              find.descendant(of: file, matching: find.byType(SendArt)),
-            )
-            .kind,
-        SendArtKind.filesAndFolders,
-      );
-      expect(
-        tester
-            .widget<SendArt>(
-              find.descendant(of: text, matching: find.byType(SendArt)),
-            )
-            .kind,
-        SendArtKind.text,
-      );
-      final size = tester.getSize(file);
-      expect(size.height, closeTo(size.width, 1));
-      expect(tester.getSize(text), size);
-      expect(
-        tester.getTopLeft(text).dx,
-        greaterThan(tester.getTopRight(file).dx),
-      );
-      expect(
-        tester.getSemantics(file),
+        tester.getSemantics(card('action-media')),
         matchesSemantics(
-          label: 'Files & folders',
+          label: 'Media',
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
@@ -883,135 +922,233 @@ void main() {
           isFocusable: true,
         ),
       );
-      await tester.tap(file);
-      await tester.tap(text);
-      expect((files, texts), (1, 1));
+      for (final key in keys) {
+        await tester.tap(card(key));
+      }
+      expect(taps, ['file', 'folder', 'media', 'text']);
       handle.dispose();
+    });
+
+    testWidgets('a card is there only where the system offers it: without '
+        'Folder (an iPhone) or without Media (a computer) the three stand '
+        'in one row', (tester) async {
+      await pump(
+        tester,
+        cards(folder: false, onFile: () {}, onMedia: () {}, onText: () {}),
+      );
+      expect(card('action-folder'), findsNothing);
+      expect(find.text('Folder'), findsNothing);
+      var boxes = [
+        for (final key in ['action-file', 'action-media', 'action-text'])
+          tester.getRect(card(key)),
+      ];
+      expect(boxes[1].top, boxes[0].top);
+      expect(boxes[2].top, boxes[0].top);
+      expect(boxes[1].left, greaterThan(boxes[0].right));
+      expect(boxes[2].left, greaterThan(boxes[1].right));
+      expect(boxes[0].height, closeTo(boxes[0].width, 1));
+
+      await pump(
+        tester,
+        cards(
+          media: false,
+          desktop: true,
+          onFile: () {},
+          onFolder: () {},
+          onText: () {},
+        ),
+        desktop: true,
+      );
+      expect(card('action-media'), findsNothing);
+      expect(find.text('Media'), findsNothing);
+      boxes = [
+        for (final key in ['action-file', 'action-folder', 'action-text'])
+          tester.getRect(card(key)),
+      ];
+      expect(boxes[1].top, boxes[0].top);
+      expect(boxes[2].top, boxes[0].top);
+      expect(boxes[2].left, greaterThan(boxes[1].right));
     });
 
     testWidgets('with no callback a card is off: faded, and a tap does '
         'nothing', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, cards());
-      final file = find.byKey(const ValueKey('action-file'));
-      expect(
-        find.descendant(of: file, matching: find.byType(ColorFiltered)),
-        findsOneWidget,
-      );
-      expect(
-        tester.getSemantics(
-          find.descendant(of: file, matching: find.byType(Semantics)).first,
-        ),
-        matchesSemantics(
-          label: 'Files & folders',
-          isButton: true,
-          hasEnabledState: true,
-        ),
-      );
-      await tester.tap(file, warnIfMissed: false);
+      for (final (key, label) in [
+        ('action-file', 'Files'),
+        ('action-folder', 'Folder'),
+        ('action-media', 'Media'),
+        ('action-text', 'Text'),
+      ]) {
+        expect(
+          find.descendant(of: card(key), matching: find.byType(ColorFiltered)),
+          findsOneWidget,
+          reason: label,
+        );
+        expect(
+          tester.getSemantics(
+            find
+                .descendant(of: card(key), matching: find.byType(Semantics))
+                .first,
+          ),
+          matchesSemantics(label: label, isButton: true, hasEnabledState: true),
+        );
+        await tester.tap(card(key), warnIfMissed: false);
+      }
       expect(tester.takeException(), isNull);
       handle.dispose();
     });
 
-    testWidgets('on an iPhone or iPad the first card is Files, with the '
-        'picture of files alone', (tester) async {
-      await pump(tester, cards(strings: stringsOf(Lang.en, apple: 'iPad')));
-      final file = find.byKey(const ValueKey('action-file'));
-      expect(
-        find.descendant(of: file, matching: find.text('Files')),
-        findsOneWidget,
-      );
-      expect(find.text('Files & folders'), findsNothing);
-      expect(
-        tester
-            .widget<SendArt>(
-              find.descendant(of: file, matching: find.byType(SendArt)),
-            )
-            .kind,
-        SendArtKind.files,
-      );
-    });
-
-    testWidgets('the keyboard reaches a card, and Enter presses it', (
-      tester,
-    ) async {
-      var files = 0;
-      await pump(tester, cards(onFile: () => files++, onText: () {}));
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(files, 1);
-    });
-
-    testWidgets('a computer\'s small window has the cards alone, in the '
-        'middle and no wider than the design has them', (tester) async {
+    testWidgets('the keyboard reaches each card in turn, and Enter presses '
+        'it', (tester) async {
+      final taps = <String>[];
       await pump(
         tester,
-        cards(desktop: true, heading: false, onFile: () {}, onText: () {}),
+        cards(
+          onFile: () => taps.add('file'),
+          onFolder: () => taps.add('folder'),
+          onMedia: () => taps.add('media'),
+          onText: () => taps.add('text'),
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      }
+      expect(taps, ['file', 'folder', 'media', 'text']);
+    });
+
+    testWidgets('a computer\'s small window has the three cards alone, in '
+        'one row in the middle', (tester) async {
+      await pump(
+        tester,
+        cards(
+          desktop: true,
+          heading: false,
+          media: false,
+          onFile: () {},
+          onFolder: () {},
+          onText: () {},
+        ),
         desktop: true,
         size: const Size(420, 540),
       );
       expect(find.text('What to send'), findsNothing);
-      final file = find.byKey(const ValueKey('action-file'));
-      final text = find.byKey(const ValueKey('action-text'));
-      expect(
-        tester.getTopRight(text).dx - tester.getTopLeft(file).dx,
-        closeTo(278, 1),
+      final file = tester.getRect(card('action-file'));
+      final folder = tester.getRect(card('action-folder'));
+      final text = tester.getRect(card('action-text'));
+      expect(folder.top, file.top);
+      expect(text.top, file.top);
+      expect(file.left, closeTo(420 - text.right, 1));
+      expect(file.height, closeTo(file.width, 1));
+      expect(file.height, lessThanOrEqualTo(112));
+    });
+
+    testWidgets('a computer\'s wide window with four cards has them two by '
+        'two', (tester) async {
+      await pump(
+        tester,
+        SizedBox(
+          width: 330,
+          child: cards(
+            desktop: true,
+            onFile: () {},
+            onFolder: () {},
+            onMedia: () {},
+            onText: () {},
+          ),
+        ),
+        desktop: true,
       );
-      expect(
-        tester.getTopLeft(file).dx,
-        closeTo(420 - tester.getTopRight(text).dx, 1),
-      );
-      final size = tester.getSize(file);
-      expect(size.height, closeTo(size.width, 1));
+      final boxes = [for (final key in keys) tester.getRect(card(key))];
+      expect(boxes[1].top, boxes[0].top);
+      expect(boxes[2].top, greaterThan(boxes[0].bottom));
+      expect(boxes[3].left, boxes[1].left);
     });
 
     for (final lang in Lang.values) {
       for (final desktop in [false, true]) {
-        testWidgets('at text ×2 in ${lang.code} '
-            '(${desktop ? 'computer' : 'phone'}): the words are whole, the '
-            'cards grow to hold them', (tester) async {
-          final s = stringsOf(lang);
-          final size = desktop ? const Size(420, 540) : const Size(320, 568);
-          await pump(
+        for (final (folder, media) in [
+          (true, true),
+          (false, true),
+          (true, false),
+        ]) {
+          testWidgets('at text ×2 in ${lang.code} '
+              '(${desktop ? 'computer' : 'phone'}, '
+              '${folder ? 'Folder' : 'no Folder'}, '
+              '${media ? 'Media' : 'no Media'}): the words are whole, the '
+              'cards grow to hold them, and each can be reached', (
             tester,
-            cards(strings: s, desktop: desktop, onFile: () {}, onText: () {}),
-            desktop: desktop,
-            size: size,
-            textScale: 2,
-          );
-          expect(tester.takeException(), isNull);
-          fit.wordsWhole(tester, '${lang.code} ×2');
-          fit.whole(tester, find.text(s.sendFiles), 'files');
-          fit.whole(tester, find.text(s.sendTextButton), 'text');
-          await fit.reachable(tester, find.text(s.sendFiles), size, 'files');
-          await fit.reachable(
-            tester,
-            find.text(s.sendTextButton),
-            size,
-            'text',
-          );
-        });
+          ) async {
+            final s = stringsOf(lang);
+            final size = desktop ? const Size(420, 540) : const Size(320, 568);
+            await pump(
+              tester,
+              cards(
+                strings: s,
+                desktop: desktop,
+                folder: folder,
+                media: media,
+                onFile: () {},
+                onFolder: () {},
+                onMedia: () {},
+                onText: () {},
+              ),
+              desktop: desktop,
+              size: size,
+              textScale: 2,
+            );
+            expect(tester.takeException(), isNull);
+            fit.wordsWhole(tester, '${lang.code} ×2');
+            for (final label in [
+              s.sendFiles,
+              if (folder) s.sendFolder,
+              if (media) s.sendMedia,
+              s.sendTextButton,
+            ]) {
+              fit.whole(tester, find.text(label), label);
+              await fit.reachable(tester, find.text(label), size, label);
+            }
+          });
+        }
       }
     }
 
-    testWidgets('where a word would not fit in half the row, the cards '
+    testWidgets('where a word would not fit beside another, the cards '
         'stand one under the other', (tester) async {
       // The test font is near twice as wide as a real one.
       await pump(
         tester,
-        cards(strings: ru, onFile: () {}, onText: () {}),
+        cards(strings: sr, onFile: () {}, onText: () {}),
         size: const Size(320, 568),
         textScale: 2,
         wordFont: false,
       );
-      final file = find.byKey(const ValueKey('action-file'));
-      final text = find.byKey(const ValueKey('action-text'));
-      expect(
-        tester.getTopLeft(text).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(file).dy),
+      final boxes = [for (final key in keys) tester.getRect(card(key))];
+      for (var i = 1; i < 4; i++) {
+        expect(boxes[i].top, greaterThanOrEqualTo(boxes[i - 1].bottom));
+        expect(boxes[i].width, boxes[0].width);
+      }
+      fit.wordsWhole(tester, 'stacked');
+    });
+
+    testWidgets('three cards that do not fit in one row stand two and one, '
+        'the third as wide as both', (tester) async {
+      await pump(
+        tester,
+        cards(folder: false, strings: sr, onFile: () {}, onText: () {}),
+        size: const Size(320, 568),
+        textScale: 1.5,
       );
-      expect(tester.getSize(file).width, tester.getSize(text).width);
+      final file = tester.getRect(card('action-file'));
+      final media = tester.getRect(card('action-media'));
+      final text = tester.getRect(card('action-text'));
+      expect(media.top, file.top);
+      expect(text.top, greaterThan(file.bottom));
+      expect(text.left, file.left);
+      expect(text.right, media.right);
+      fit.wordsWhole(tester, 'two and one');
     });
 
     testWidgets('dark: the cards paint, on and off', (tester) async {

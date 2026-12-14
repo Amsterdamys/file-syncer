@@ -27,8 +27,9 @@ void main() {
       'Text is too long. Shorten your draft in Text and try again.',
     );
     expect(en.chooseDeviceFirst, 'Choose a recipient to start sending.');
-    expect(en.sendFiles, 'Files & folders');
-    expect(stringsOf(Lang.en, apple: 'iPhone').sendFiles, 'Files');
+    expect(en.sendFiles, 'Files');
+    expect(en.sendFolder, 'Folder');
+    expect(en.sendMedia, 'Media');
     expect(en.whatToSend, 'What to send');
     expect(en.nextSend, 'Next send');
     expect(en.sendTextButton, 'Text');
@@ -60,8 +61,9 @@ void main() {
     expect(ru.declined('MacBook Pro'), 'Отклонено на MacBook Pro.');
     expect(ru.chooseDeviceFirst, 'Выберите получателя для отправки.');
     expect(ru.sendTo, 'Куда отправить');
-    expect(ru.sendFiles, 'Файлы и папки');
-    expect(stringsOf(Lang.ru, apple: 'iPad').sendFiles, 'Файлы');
+    expect(ru.sendFiles, 'Файлы');
+    expect(ru.sendFolder, 'Папка');
+    expect(ru.sendMedia, 'Медиа');
     expect(ru.sendTextButton, 'Текст');
     expect(ru.askTitle, 'Сохранить файлы?');
     expect(ru.receiveInBackground, 'Принимать, когда приложение закрыто');
@@ -78,8 +80,9 @@ void main() {
     expect(sr.declined('MacBook Pro'), 'Odbijeno na uređaju „MacBook Pro“.');
     expect(sr.chooseDeviceFirst, 'Izaberite primaoca da počnete slanje.');
     expect(sr.sendTo, 'Pošalji na');
-    expect(sr.sendFiles, 'Fajlovi i fascikle');
-    expect(stringsOf(Lang.sr, apple: 'iPhone').sendFiles, 'Fajlovi');
+    expect(sr.sendFiles, 'Fajlovi');
+    expect(sr.sendFolder, 'Fascikla');
+    expect(sr.sendMedia, 'Mediji');
     expect(sr.sendTextButton, 'Tekst');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');
     expect(sr.codeSetupTitle, 'Povežite svoje uređaje');

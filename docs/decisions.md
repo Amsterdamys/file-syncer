@@ -2058,15 +2058,42 @@ the owner's decisions and the builder's calls where it says nothing.
 - **A problem of the device is an amber strip above everything** (owner
   agreed 2026-12-14), one at a time: `AppController.problem`, or on a
   computer the notifications hint when there is no problem.
-- **The two actions are "Files & folders" and "Text"** under the heading
-  "What to send" (on an iPhone and iPad "Files": it cannot send a
-  folder). The sentences that quoted "Send text" say "Text" now. The
+- **Four cards replace the design's two cards and its chooser sheet**
+  (the owner's word of 2026-12-14; a design for them is to follow):
+  **Files**, **Folder**, **Media** and **Text** under the heading "What
+  to send". The design "Tide" draws two, "Files & folders" and "Text",
+  and a sheet that asks what to pick; the app's own question "What do
+  you want to send? Files / A folder" (Windows, Android) and an
+  iPhone's "Photos and videos / Files" are gone with it. Each card
+  opens its chooser at once. Which a system has: Android all four; an
+  iPhone and iPad Files, Media, Text; Windows and a Mac Files, Folder,
+  Text. The sentences that quoted "Send text" say "Text" now. The
   button inside the text box still reads "Send text".
 - **An offline device can be ticked**, and the note "Wait up to 10 min
   for offline devices." says what that means.
 
 ### Builder's calls
 
+- **How the cards are laid out, until the design comes**: four stand
+  two by two, each lower than it is wide (86 high on a phone) so that
+  the devices keep their room, with a smaller picture; three stand in
+  one row as squares, on a phone, in a computer's pane and in its small
+  window. Where a word would not fit at the text size in use, fewer
+  stand in a row: two (three cards then stand two and one, the third as
+  wide as both), then one. Files and Folder have the colours of the
+  design's file card, Media and Text those of its text card: two of
+  each, and Media stands with Text as what is looked at rather than
+  filed. The picture of Media, a photo with a play mark, is the
+  builder's drawing in the style of the other three. The labels are a
+  size smaller than the design's two cards had (16 for 17 on a phone,
+  18 for 20 in a wide window).
+- **A Mac's Folder card uses the chooser of the receiving folder**, with
+  the words of a send, opening where the system last was. The Mac's
+  file chooser keeps taking folders as well.
+- **Google Play services are not asked to install their photo picker.**
+  The documented manifest entry that makes them fetch it was left out:
+  the app asks the internet for nothing but its own updates. A phone
+  before Android 11 uses that picker only when it is already there.
 - **Which panels, and in what order**: a line with no send behind it;
   the send on the wire; files arriving; a send with something unsent;
   an arrival that broke off; the sends that wait; files that were saved

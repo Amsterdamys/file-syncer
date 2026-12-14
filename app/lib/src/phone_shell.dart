@@ -316,7 +316,10 @@ class PhoneShell implements Shell {
       phoneChannel.invokeMethod<void>('copy', {'text': text});
 
   @override
-  bool get folderApart => true;
+  bool get sendsFolders => true;
+
+  @override
+  bool get sendsMedia => true;
 
   /// The system's folder chooser. A folder the phone cannot read by a
   /// path (one in a cloud) gives no files.
@@ -335,12 +338,24 @@ class PhoneShell implements Shell {
   }
 
   @override
-  Future<List<PickedFile>> chooseFiles(Strings s) async {
-    final picked =
-        await phoneChannel.invokeListMethod<Map<Object?, Object?>>(
-          'pickFiles',
-        ) ??
-        const [];
+  Future<List<PickedFile>> chooseFiles(Strings s) => _pick('pickFiles');
+
+  /// The system's photo picker, for photos and videos; where the phone
+  /// has none, its chooser of documents showing only those.
+  @override
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) => _pick('pickMedia');
+
+  /// What the chooser behind [method] gave, each as a file that can be
+  /// read: by its own path, or as a copy.
+  Future<List<PickedFile>> _pick(String method) async {
+    final List<Map<Object?, Object?>> picked;
+    try {
+      picked =
+          await phoneChannel.invokeListMethod<Map<Object?, Object?>>(method) ??
+          const [];
+    } on PlatformException {
+      return const [];
+    }
     final files = <PickedFile>[];
     for (final document in picked) {
       String? field(String key) => document[key] as String?;

@@ -86,7 +86,7 @@ class DeskBar extends StatelessWidget {
 
 /// A computer's home, as the design "Tide" has it: what runs or needs a
 /// look across the top, then the devices to send to with their ticks and
-/// the two cards, **Files & folders** and **Text**. From [kDeskWide] of
+/// the cards of what can be sent: **Files**, **Folder** and **Text**. From [kDeskWide] of
 /// window width the cards stand beside the devices, a hairline between
 /// them; below that under them, without their heading. The page scrolls
 /// as a whole where the window is too low for it.
@@ -97,6 +97,8 @@ class DeskHome extends StatelessWidget {
     required this.send,
     required this.onSendFiles,
     required this.onSendText,
+    this.onSendFolder,
+    this.onSendMedia,
     this.onAddDevice,
   });
 
@@ -106,6 +108,8 @@ class DeskHome extends StatelessWidget {
   /// Null turns the action off.
   final VoidCallback? onSendFiles;
   final VoidCallback? onSendText;
+  final VoidCallback? onSendFolder;
+  final VoidCallback? onSendMedia;
 
   /// Opens **Add a device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
@@ -144,7 +148,11 @@ class DeskHome extends StatelessWidget {
             s: s,
             desktop: true,
             heading: wide,
+            folder: app.shell.sendsFolders,
+            media: app.shell.sendsMedia,
             onFile: onSendFiles,
+            onFolder: onSendFolder,
+            onMedia: onSendMedia,
             onText: onSendText,
           );
           final side = wide ? (broad ? 42.0 : 34.0) : 22.0;

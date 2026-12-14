@@ -118,15 +118,23 @@ abstract class Shell {
   /// cancelled.
   Future<List<PickedFile>> chooseFiles(Strings s);
 
-  /// Whether a folder to send is chosen in a dialog of its own here
-  /// ([chooseFolderToSend]); where it is not, [chooseFiles] takes folders
-  /// too, or folders cannot be sent from this device.
-  bool get folderApart;
+  /// Whether a folder can be chosen to send here ([chooseFolderToSend]):
+  /// home then has the card **Folder**. Not on an iPhone or iPad.
+  bool get sendsFolders;
 
   /// The files of a folder the user chooses to send, each with the folder
   /// it lies in ([filesUnder]); `null` when nothing was chosen, empty when
   /// the folder holds nothing that can be sent.
   Future<List<PickedFile>?> chooseFolderToSend(Strings s);
+
+  /// Whether the system has a chooser of its own for photos and videos
+  /// ([chooseMediaToSend]): home then has the card **Media**. On a phone
+  /// and a tablet, not on a computer.
+  bool get sendsMedia;
+
+  /// Lets the user pick photos and videos to send, any number of them;
+  /// empty when cancelled.
+  Future<List<PickedFile>> chooseMediaToSend(Strings s);
 
   /// Opens [folder] in Finder with [names] selected; with no names, just
   /// opens the folder.
@@ -274,10 +282,25 @@ class ChannelShell implements Shell {
   }
 
   @override
-  bool get folderApart => false;
+  bool get sendsFolders => true;
+
+  /// The Mac's folder chooser, the one that chooses the receiving folder,
+  /// with the words of a send. It starts where the system last was.
+  @override
+  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async {
+    final path = await _channel.invokeMethod<String>('chooseFolder', {
+      'current': '',
+      'prompt': s.chooseFilesPrompt,
+      'message': s.sendFolderMessage,
+    });
+    return path == null ? null : filesUnder(Directory(path));
+  }
 
   @override
-  Future<List<PickedFile>?> chooseFolderToSend(Strings s) async => null;
+  bool get sendsMedia => false;
+
+  @override
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) async => const [];
 
   @override
   Future<void> showInFinder(String folder, List<String> names) => _channel

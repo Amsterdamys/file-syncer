@@ -10,7 +10,6 @@ import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
-import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
 
 import 'fit.dart' as fit;
@@ -112,115 +111,21 @@ void main() {
     },
   );
 
-  group('choosing files to send', () {
-    testWidgets('Send file on an iPhone asks for the source on its own '
-        'page', (tester) async {
-      await pump(tester);
-      unawaited(shell.chooseFiles(en));
-      await tester.pumpAndSettle();
-      expect(find.text('Choose files'), findsOneWidget);
-      expect(find.text('Photos and videos'), findsOneWidget);
-      expect(find.text('Files'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
-      // Nothing was asked of iOS yet.
-      expect(calls, isEmpty);
-      // A page, not a sheet: it fills the screen.
-      expect(find.byType(Panel), findsNothing);
-      expect(tester.getSize(find.byType(StepScaffold)), const Size(390, 844));
+  group('choosing what to send', () {
+    testWidgets('an iPhone has the cards Files and Media and none for a '
+        'folder', (tester) async {
+      expect(shell.sendsMedia, isTrue);
+      expect(shell.sendsFolders, isFalse);
+      expect(await shell.chooseFolderToSend(en), isNull);
     });
 
-    testWidgets('Escape on the source page is Cancel', (tester) async {
-      await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(await chosen, isEmpty);
-      expect(calls, isEmpty);
-      expect(find.text('home'), findsOneWidget);
-    });
-
-    testWidgets('the source rows are buttons with ink arrows, 13 before them', (
+    testWidgets('Media: the system\'s photo picker, at once and with no '
+        'question before it; what comes back are copies made for sending', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await pump(tester);
-      unawaited(shell.chooseFiles(en));
+      final files = await shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Photos and videos')),
-        matchesSemantics(
-          label: 'Photos and videos',
-          isButton: true,
-          isEnabled: true,
-          isFocusable: true,
-          hasEnabledState: true,
-          hasTapAction: true,
-          hasFocusAction: true,
-        ),
-      );
-      final p = Palette.of(tester.element(find.byType(StepScaffold)));
-      final arrow = find.descendant(
-        of: find.ancestor(
-          of: find.text('Photos and videos'),
-          matching: find.byType(InkWell),
-        ),
-        matching: find.byWidgetPredicate(
-          (w) => w is SymbolIcon && w.symbol == Symbol.chevronRight,
-        ),
-      );
-      expect(tester.widget<SymbolIcon>(arrow).color, p.ink);
-      expect(
-        tester.getTopLeft(arrow).dx -
-            tester.getTopRight(find.text('Photos and videos')).dx,
-        13,
-      );
-      handle.dispose();
-    });
-
-    for (final lang in Lang.values) {
-      for (final scale in [1.0, 2.0]) {
-        testWidgets('the source page in "${lang.code}" at text ×$scale on a '
-            '320 × 568 phone: nothing overflows, both rows and Cancel are '
-            'reachable', (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final s = stringsOf(lang, apple: 'iPhone');
-          await pump(tester, size: const Size(320, 568));
-          unawaited(shell.chooseFiles(s));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          fit.wordsWhole(tester, 'here');
-          for (final label in [s.photosAndVideos, s.fromFiles, s.cancel]) {
-            expect(
-              find.text(label).hitTestable(),
-              findsOneWidget,
-              reason: label,
-            );
-          }
-        });
-      }
-    }
-
-    testWidgets('Cancel on the source page chooses nothing', (tester) async {
-      await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(await chosen, isEmpty);
-      expect(calls, isEmpty);
-      expect(find.text('home'), findsOneWidget);
-    });
-
-    testWidgets('photos: the system\'s photo picker; what comes back are '
-        'copies made for sending', (tester) async {
-      await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
-      await tester.pumpAndSettle();
-      final files = await chosen;
       expect(calls.single.method, 'pickFiles');
       expect(calls.single.arguments, {'from': 'photos'});
       expect(
@@ -228,28 +133,23 @@ void main() {
         ['/tmp/picked/1/IMG_0001.HEIC', '/tmp/picked/2/film.mov'],
       );
       expect(files.every((f) => f.temporary), isTrue);
-      expect(find.text('Photos and videos'), findsNothing);
+      // No page of the app's own came up.
+      expect(find.byType(StepScaffold), findsNothing);
+      expect(find.byType(Panel), findsNothing);
+      expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('files: the system\'s document picker', (tester) async {
+    testWidgets('Files: the system\'s document picker, at once', (
+      tester,
+    ) async {
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
+      final files = await shell.chooseFiles(en);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Files'));
-      await tester.pumpAndSettle();
-      await chosen;
+      expect(calls.single.method, 'pickFiles');
       expect(calls.single.arguments, {'from': 'files'});
-    });
-
-    testWidgets('the source page left with Back → no files, and iOS is not '
-        'asked', (tester) async {
-      await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(await chosen, isEmpty);
-      expect(calls, isEmpty);
+      expect(files, hasLength(2));
+      expect(find.byType(StepScaffold), findsNothing);
+      expect(find.text('Photos and videos'), findsNothing);
     });
 
     testWidgets('a picker left without a choice, or one that fails → no '
@@ -262,37 +162,10 @@ void main() {
         (_) async => throw PlatformException(code: 'pick', message: 'busy'),
       ]) {
         answer = said;
-        final chosen = shell.chooseFiles(en);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Files'));
-        await tester.pumpAndSettle();
-        expect(await chosen, isEmpty);
+        expect(await shell.chooseFiles(en), isEmpty);
+        expect(await shell.chooseMediaToSend(en), isEmpty);
       }
     });
-
-    test('with no screen to ask on → no files', () async {
-      expect(await shell.chooseFiles(en), isEmpty);
-      expect(calls, isEmpty);
-    });
-
-    testWidgets('the words are in the language given', (tester) async {
-      await pump(tester);
-      unawaited(shell.chooseFiles(ru));
-      await tester.pumpAndSettle();
-      expect(find.text('Выберите файлы'), findsOneWidget);
-      expect(find.text('Фото и видео'), findsOneWidget);
-      expect(find.text('Файлы'), findsOneWidget);
-    });
-
-    for (final lang in Lang.values) {
-      testWidgets('on the narrowest iPhone, in "${lang.code}": nothing runs '
-          'over', (tester) async {
-        await pump(tester, size: const Size(320, 568));
-        unawaited(shell.chooseFiles(stringsOf(lang, apple: 'iPhone')));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      });
-    }
   });
 
   group('while picked photos are copied out of the library', () {
@@ -310,9 +183,7 @@ void main() {
       (tester) async {
         holdTheAnswer();
         await pump(tester);
-        final chosen = shell.chooseFiles(en);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Photos and videos'));
+        final chosen = shell.chooseMediaToSend(en);
         await tester.pumpAndSettle();
         expect(find.text('Getting your selection ready…'), findsNothing);
 
@@ -346,9 +217,7 @@ void main() {
           final s = stringsOf(lang, apple: 'iPhone');
           holdTheAnswer();
           await pump(tester, size: const Size(320, 568));
-          final chosen = shell.chooseFiles(s);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(s.photosAndVideos));
+          final chosen = shell.chooseMediaToSend(s);
           await tester.pumpAndSettle();
           await sayPreparing();
           await tester.pump();
@@ -370,9 +239,7 @@ void main() {
     ) async {
       holdTheAnswer();
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       await sayPreparing();
       await tester.pump();
@@ -393,9 +260,7 @@ void main() {
     testWidgets('said twice, it is one sheet', (tester) async {
       holdTheAnswer();
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       await sayPreparing();
       await sayPreparing();
@@ -420,9 +285,7 @@ void main() {
         return null;
       };
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       await sayPreparing();
       await tester.pump();
@@ -441,9 +304,7 @@ void main() {
     ) async {
       holdTheAnswer();
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       expect(busy, isEmpty);
       await sayPreparing();
@@ -460,11 +321,8 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
+      await shell.chooseFiles(en);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Files'));
-      await tester.pumpAndSettle();
-      await chosen;
       expect(busy, isEmpty);
     });
 
@@ -486,9 +344,7 @@ void main() {
         'failed': 2,
       };
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       expect(find.text("Couldn't read 2 files"), findsOneWidget);
       expect(find.text(en.notReadText), findsOneWidget);
@@ -505,9 +361,7 @@ void main() {
     ) async {
       answer = (_) async => {'paths': <String>[], 'failed': 1};
       await pump(tester);
-      final chosen = shell.chooseFiles(en);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Photos and videos'));
+      final chosen = shell.chooseMediaToSend(en);
       await tester.pumpAndSettle();
       expect(find.text("Couldn't read 1 file"), findsOneWidget);
       await tester.tap(find.text('Close'));
@@ -521,9 +375,7 @@ void main() {
         final s = stringsOf(lang, apple: 'iPhone');
         answer = (_) async => {'paths': <String>[], 'failed': 12};
         await pump(tester, size: const Size(320, 568));
-        final chosen = shell.chooseFiles(s);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(s.photosAndVideos));
+        final chosen = shell.chooseMediaToSend(s);
         await tester.pumpAndSettle();
         expect(find.text(s.notRead(12)), findsOneWidget);
         expect(find.text(s.notReadText), findsOneWidget);

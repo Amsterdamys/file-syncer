@@ -80,42 +80,27 @@ class IosShell implements Shell {
   @override
   Future<String?> chooseFolder(String current, Strings s) async => null;
 
-  /// Asks where the files are, in the photo library or in the Files app,
-  /// then lets iOS show its picker for that place.
-  @override
-  bool get folderApart => false;
-
   /// Folders are not sent from an iPhone or iPad yet.
+  @override
+  bool get sendsFolders => false;
+
   @override
   Future<List<PickedFile>?> chooseFolderToSend(Strings s) async => null;
 
   @override
-  Future<List<PickedFile>> chooseFiles(Strings s) async {
-    final context = navigator.currentContext;
-    if (context == null || !context.mounted) return const [];
-    final from = await showPage<String>(
-      context,
-      builder: (context) => StepScaffold(
-        cancelLabel: s.cancel,
-        onCancel: () => Navigator.of(context).pop(),
-        title: s.chooseFiles,
-        body: [
-          const SizedBox(height: 25),
-          _SourceChoice(
-            symbol: Symbol.image,
-            label: s.photosAndVideos,
-            onTap: () => Navigator.of(context).pop('photos'),
-          ),
-          const SizedBox(height: 10),
-          _SourceChoice(
-            symbol: Symbol.folder,
-            label: s.fromFiles,
-            onTap: () => Navigator.of(context).pop('files'),
-          ),
-        ],
-      ),
-    );
-    if (from == null) return const [];
+  bool get sendsMedia => true;
+
+  /// The Files app's picker.
+  @override
+  Future<List<PickedFile>> chooseFiles(Strings s) => _pick('files', s);
+
+  /// The photo library's picker, for photos and videos.
+  @override
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) => _pick('photos', s);
+
+  /// Lets iOS show its picker for [from] (`files` or `photos`), and gives
+  /// what was picked, each as a copy of its own.
+  Future<List<PickedFile>> _pick(String from, Strings s) async {
     _picking = s;
     Object? answer;
     try {
@@ -303,75 +288,4 @@ class IosShell implements Shell {
 
   @override
   Future<void> keepAwake(bool on) async => awake?.call(on);
-}
-
-/// One place the files can come from, as a row on the source page: a tinted
-/// icon, what it is called, and an arrow.
-class _SourceChoice extends StatelessWidget {
-  const _SourceChoice({
-    required this.symbol,
-    required this.label,
-    required this.onTap,
-  });
-
-  final Symbol symbol;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return Semantics(
-      button: true,
-      enabled: true,
-      container: true,
-      child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: p.line),
-        ),
-        child: InkWell(
-          customBorder: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 68),
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: Row(
-                children: [
-                  Container(
-                    width: 39,
-                    height: 39,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p.tint,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: SymbolIcon(symbol, size: 24, color: p.accent),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 13),
-                  SymbolIcon(Symbol.chevronRight, size: 19, color: p.ink),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

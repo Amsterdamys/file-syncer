@@ -15,7 +15,7 @@ import 'widgets.dart';
 import 'tutorial_page.dart';
 
 /// The app's one window on a computer: a home for sending (the devices
-/// with their ticks, the two cards and what runs) and, apart, the
+/// with their ticks, the cards and what runs) and, apart, the
 /// Settings page, opened from the bar, with ⌘, on a Mac or Ctrl+, on
 /// Windows, and from a Mac's app menu.
 class DesktopWindow extends StatefulWidget {
@@ -102,12 +102,6 @@ class _DesktopWindowState extends State<DesktopWindow> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _settingsButton.requestFocus();
     });
-  }
-
-  /// The chosen files are listed in a popup; nothing is sent before the
-  /// user says so there.
-  Future<void> _sendFiles(BuildContext context) async {
-    await chooseWhatToSend(context, app, send);
   }
 
   Future<void> _sendText(BuildContext context) async {
@@ -223,8 +217,17 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         : DeskHome(
                             app: app,
                             send: send,
+                            // What is chosen is listed on a page;
+                            // nothing is sent before the user says so
+                            // there.
                             onSendFiles: canSend
-                                ? () => _sendFiles(context)
+                                ? () => chooseFilesToSend(app, send)
+                                : null,
+                            onSendFolder: canSend
+                                ? () => chooseFolderToSend(app, send)
+                                : null,
+                            onSendMedia: canSend
+                                ? () => chooseMediaToSend(app, send)
                                 : null,
                             onSendText: canSend
                                 ? () => _sendText(context)

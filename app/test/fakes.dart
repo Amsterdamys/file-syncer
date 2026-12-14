@@ -73,8 +73,21 @@ class FakeShell implements Shell {
   /// What the file chooser returns next (empty = cancelled).
   List<PickedFile> nextFiles = const [];
 
+  /// Which cards this system has besides Files and Text.
   @override
-  bool folderApart = false;
+  bool sendsFolders = true;
+
+  @override
+  bool sendsMedia = false;
+
+  /// What the picker of photos and videos returns next.
+  List<PickedFile> nextMedia = const [];
+
+  @override
+  Future<List<PickedFile>> chooseMediaToSend(Strings s) async {
+    calls.add('chooseMediaToSend');
+    return nextMedia;
+  }
 
   /// What [chooseFolderToSend] answers.
   List<PickedFile>? folderPicked;
@@ -432,7 +445,16 @@ class FakeApp extends AppController {
     bool windows = false,
     String? apple,
     List<String> Function()? systemLanguages,
-  }) : this._(FakeShell(), windows, apple, systemLanguages);
+  }) : this._(
+         // An iPhone and an iPad send no folder and have their photo
+         // picker; a test of an Android phone turns `sendsMedia` on.
+         FakeShell()
+           ..sendsFolders = apple == null
+           ..sendsMedia = apple != null,
+         windows,
+         apple,
+         systemLanguages,
+       );
 
   FakeApp._(
     this.fakeShell,

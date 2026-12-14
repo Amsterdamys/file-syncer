@@ -116,12 +116,16 @@ final class Shell: NSObject {
     panel.allowsMultipleSelection = false
     panel.prompt = prompt
     panel.message = message
-    // The folder may not exist yet: start in the nearest one that does.
-    var start = URL(fileURLWithPath: current, isDirectory: true)
-    while !FileManager.default.fileExists(atPath: start.path) && start.path != "/" {
-      start.deleteLastPathComponent()
+    // With no folder given (a folder to send), the panel opens where the
+    // system last was.
+    if !current.isEmpty {
+      // The folder may not exist yet: start in the nearest one that does.
+      var start = URL(fileURLWithPath: current, isDirectory: true)
+      while !FileManager.default.fileExists(atPath: start.path) && start.path != "/" {
+        start.deleteLastPathComponent()
+      }
+      panel.directoryURL = start
     }
-    panel.directoryURL = start
     NSApp.activate(ignoringOtherApps: true)
     panel.begin { response in
       result(response == .OK ? panel.url?.path : nil)

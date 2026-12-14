@@ -60,6 +60,7 @@ object Engine {
         when (call.method) {
             "deviceName" -> result.success(deviceName(app))
             "pickFiles" -> activity?.pickFiles(result) ?: result.success(emptyList<Any>())
+            "pickMedia" -> activity?.pickMedia(result) ?: result.success(emptyList<Any>())
             "pickFolder" -> activity?.pickFolder(call.argument<String>("docId"), result)
                 ?: result.success(null)
             "copyToCache" -> activity?.copyToCache(

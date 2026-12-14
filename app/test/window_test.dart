@@ -248,13 +248,13 @@ void main() {
 
   group('what the window holds', () {
     testWidgets('home shows Send to with the devices, and What to send '
-        'with its two cards; nothing else', (tester) async {
+        'with its cards; nothing else', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
       for (final label in [
         'Send to',
         'What to send',
-        'Files & folders',
+        'Files',
         'Text',
         'Settings',
         'File Syncer',
@@ -314,7 +314,7 @@ void main() {
       );
     });
 
-    testWidgets('at 810 wide the two cards stand beside the devices, a '
+    testWidgets('at 810 wide the cards stand beside the devices, a '
         'hairline between them', (tester) async {
       await pump(tester);
       final list = tester.getRect(find.byType(RecipientList));
@@ -1128,13 +1128,11 @@ void main() {
   });
 
   group('sending', () {
-    testWidgets('Files & folders and Text are off without a target', (
-      tester,
-    ) async {
+    testWidgets('Files and Text are off without a target', (tester) async {
       await pump(tester);
       expect(actions(tester).onFile, isNull);
       expect(actions(tester).onText, isNull);
-      await tester.tap(find.text('Files & folders'));
+      await tester.tap(find.text('Files'));
       await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       expect(app.fakeShell.calls, isEmpty);
@@ -1189,7 +1187,7 @@ void main() {
       expect(send.calls, ['toggle p1']);
     });
 
-    testWidgets('the two actions carry the design\'s pictures', (tester) async {
+    testWidgets('the cards carry the design\'s pictures', (tester) async {
       await pump(tester);
       SendArt art(String key) => tester.widget<SendArt>(
         find.descendant(
@@ -1197,7 +1195,8 @@ void main() {
           matching: find.byType(SendArt),
         ),
       );
-      expect(art('action-file').kind, SendArtKind.filesAndFolders);
+      expect(art('action-file').kind, SendArtKind.files);
+      expect(art('action-folder').kind, SendArtKind.filesAndFolders);
       expect(art('action-file').color, Palette.light.fileInk);
       expect(art('action-text').kind, SendArtKind.text);
       expect(art('action-text').color, Palette.light.textInk);
@@ -1212,7 +1211,7 @@ void main() {
         PickedFile(File('/Users/me/b.pdf')),
       ];
       await pump(tester);
-      await tester.tap(find.text('Files & folders'));
+      await tester.tap(find.text('Files'));
       await tester.pump();
       expect(app.fakeShell.calls, ['chooseFiles']);
       // They are listed for the user to look at, not sent.
@@ -1223,29 +1222,35 @@ void main() {
       ]);
     });
 
-    testWidgets('on Windows, Send file first asks: files or a folder; the '
-        'folder is listed with where its files lie, Cancel lists nothing', (
-      tester,
-    ) async {
+    testWidgets('a computer has three cards in one row, Files, Folder and '
+        'Text, and none for Media; Folder lists the folder with where its '
+        'files lie, and nothing asks which', (tester) async {
       app.current = app.current.copyWith(target: phone);
-      app.fakeShell
-        ..folderApart = true
-        ..folderPicked = [PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip')];
-      await pump(tester);
-      await tester.tap(find.text('Files & folders'));
+      app.fakeShell.folderPicked = [
+        PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip'),
+      ];
+      await pump(tester, wordFont: true);
+      expect(find.byKey(const ValueKey('action-media')), findsNothing);
+      final file = tester.getRect(find.byKey(const ValueKey('action-file')));
+      final folder = tester.getRect(
+        find.byKey(const ValueKey('action-folder')),
+      );
+      final text = tester.getRect(find.byKey(const ValueKey('action-text')));
+      expect(folder.top, file.top);
+      expect(text.top, file.top);
+      expect(folder.left, greaterThan(file.right));
+      expect(text.left, greaterThan(folder.right));
+      await tester.tap(find.text('Folder'));
       await tester.pumpAndSettle();
-      expect(find.text('What do you want to send?'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(app.fakeShell.calls, isEmpty);
-      expect(send.calls, isEmpty);
-      await tester.tap(find.text('Files & folders'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('A folder'));
-      await tester.pumpAndSettle();
+      expect(find.text('What do you want to send?'), findsNothing);
       expect(app.fakeShell.calls, ['chooseFolderToSend']);
       expect(send.calls, ['prepare 1']);
       expect(send.prepared.single.folder, 'Trip');
+      send.calls.clear();
+      app.fakeShell.folderPicked = [];
+      await tester.tap(find.text('Folder'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['nothingInFolder']);
     });
 
     testWidgets('the popup of a send comes up in the window', (tester) async {
@@ -1355,7 +1360,7 @@ void main() {
     testWidgets('Send file cancelled sends nothing', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(find.text('Files & folders'));
+      await tester.tap(find.text('Files'));
       await tester.pump();
       expect(app.fakeShell.calls, ['chooseFiles']);
       expect(send.calls, isEmpty);
@@ -1967,7 +1972,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
-      expect(find.text('Files & folders'), findsOneWidget);
+      expect(find.text('Files'), findsOneWidget);
     });
 
     testWidgets('a Mac keeps the ? in its bar in Settings too', (tester) async {
@@ -2338,9 +2343,7 @@ void main() {
     for (final code in ['ru', 'sr']) {
       testWidgets('everything above the devices at text x2 in "$code" in a '
           '420 x 540 window: a problem, something unsent and a wait with '
-          'long names; the panels and Files & folders can be reached', (
-        tester,
-      ) async {
+          'long names; the panels and Files can be reached', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         app.current = app.current.copyWith(language: code, target: phone);
@@ -2414,6 +2417,7 @@ void main() {
       for (final label in [
         s.sendTo,
         s.sendFiles,
+        s.sendFolder,
         s.sendTextButton,
         s.settings,
       ]) {
@@ -2527,7 +2531,7 @@ void main() {
             );
             expect(tester.takeException(), isNull, reason: 'overflow');
             fit.wordsWhole(tester, 'overflow', known: knownCuts);
-            for (final label in [s.sendFiles, s.sendTextButton]) {
+            for (final label in [s.sendFiles, s.sendFolder, s.sendTextButton]) {
               final words = find.descendant(
                 of: find.byType(SendActions),
                 matching: find.text(label),
@@ -2863,7 +2867,12 @@ void main() {
         // Home with no device.
         holds('home with no device');
         await reachable(find.text(s.searchAgain), 'search again');
-        for (final label in [s.settings, s.sendFiles, s.sendTextButton]) {
+        for (final label in [
+          s.settings,
+          s.sendFiles,
+          s.sendFolder,
+          s.sendTextButton,
+        ]) {
           await reachable(find.text(label), label);
         }
 
@@ -2908,6 +2917,7 @@ void main() {
         for (final label in [
           s.selectAll,
           s.sendFiles,
+          s.sendFolder,
           s.sendTextButton,
           s.settings,
         ]) {
@@ -2975,7 +2985,7 @@ void main() {
   for (final windows in [false, true]) {
     for (final code in ['en', 'ru', 'sr']) {
       for (final scale in [1.0, 1.5, 2.0]) {
-        testWidgets('the two cards hold their words in "$code" at text '
+        testWidgets('the cards hold their words in "$code" at text '
             '×$scale on ${windows ? 'Windows' : 'a Mac'}, at every width '
             'from 420 to 829', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -3006,7 +3016,7 @@ void main() {
             await tester.pump();
             final e = tester.takeException();
             if (e != null) off.add('$w: ${e.toString().split('\n').first}');
-            for (final label in [s.sendFiles, s.sendTextButton]) {
+            for (final label in [s.sendFiles, s.sendFolder, s.sendTextButton]) {
               final words = tester.renderObject<RenderParagraph>(
                 find.descendant(
                   of: find.byType(SendActions),
@@ -3234,7 +3244,7 @@ void main() {
     testWidgets('two devices that are away, first of eight, with '
         '30-character names, in "$code" at text ×2 with panels above them '
         'at 420 × 540: each says so, can be reached and ticked, and nothing '
-        'is left blank under the two cards', (tester) async {
+        'is left blank under the cards', (tester) async {
       final eight = await pumpEight(
         tester,
         code,
@@ -3424,6 +3434,7 @@ void main() {
         s.settings,
         s.selectAll,
         s.sendFiles,
+        s.sendFolder,
         s.sendTextButton,
       ]) {
         final finder = find.text(label);
@@ -3457,7 +3468,7 @@ void main() {
       // yet; nothing to send with.
       expect(find.byType(DeskBar), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
-      expect(find.text('Files & folders'), findsNothing);
+      expect(find.text('Files'), findsNothing);
       expect(find.byType(HomePanels), findsNothing);
       expect(find.byType(TextField), findsNothing);
       final bar = tester.getRect(find.byType(DeskBar));
@@ -3793,6 +3804,7 @@ void main() {
             for (final label in [
               s.searchAgain,
               s.sendFiles,
+              s.sendFolder,
               s.sendTextButton,
             ]) {
               fit.whole(tester, find.text(label), '$where: $label');
