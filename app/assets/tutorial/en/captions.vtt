@@ -36,27 +36,27 @@ We’ll use the PC.
 
 00:00:28.500 --> 00:00:31.800
 On just one device, choose
-“This is my first device”.
+“Set up my first device”.
 
 00:00:31.800 --> 00:00:34.500
 Open Settings in File Syncer.
 
 00:00:34.500 --> 00:00:37.600
-Under This PC, click “Add a device”.
+Under Setup, click “Add another device”.
 
 00:00:37.600 --> 00:00:39.500
 Leave the code window open.
 
 00:00:39.500 --> 00:00:42.500
-Step 3. On the other device, pick
-“Add to my devices”.
+Step 3. On your phone, tap
+“Join my devices”.
 
 00:00:42.500 --> 00:00:46.000
 On your phone, enter the six digits
 shown on your PC.
 
 00:00:46.000 --> 00:00:48.670
-Tap Join on your phone.
+Tap “Join devices” on your phone.
 
 00:00:48.670 --> 00:00:51.500
 Once connected, tap Done
@@ -67,16 +67,17 @@ Step 4. On your phone, select your PC
 under “Send to”.
 
 00:00:55.000 --> 00:00:57.600
-Tap “Send file”.
+Tap “Media” to see your photos.
 
-00:00:57.600 --> 00:01:01.500
-Choose the cat photo from Recent files.
+00:00:57.600 --> 00:01:01.500 line:16%
+Choose the cat photo and tap “Add (1)”.
 
 00:01:01.500 --> 00:01:04.000
-Step 5. Check the recipient and photo.
+Step 5. Review the photo.
+File Syncer checks for duplicates.
 
 00:01:04.000 --> 00:01:06.000 line:16%
-Tap Send.
+Tap “Send 1 new file”.
 
 00:01:06.000 --> 00:01:08.250
 [The photo transfers over Wi-Fi.]

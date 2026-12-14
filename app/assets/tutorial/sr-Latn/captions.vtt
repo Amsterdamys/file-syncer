@@ -36,22 +36,22 @@ Mi počinjemo na računaru.
 
 00:00:28.500 --> 00:00:31.800
 Samo na jednom uređaju izaberite
-„Ovo je moj prvi uređaj“.
+„Podesi moj prvi uređaj“.
 
 00:00:31.800 --> 00:00:34.500
 U aplikaciji File Syncer
 otvorite „Podešavanja“.
 
 00:00:34.500 --> 00:00:37.600
-U odeljku „Ovaj računar“ kliknite na
-„Dodaj uređaj“.
+Na kartici „Uređaji“ kliknite na
+„Dodaj još jedan uređaj“.
 
 00:00:37.600 --> 00:00:39.500
 Ne zatvarajte prozor sa kodom.
 
 00:00:39.500 --> 00:00:42.500
-Korak 3. Na drugom uređaju izaberite
-„Dodaj mojim uređajima“.
+Korak 3. Na telefonu izaberite
+„Pridruži se mojim uređajima“.
 
 00:00:42.500 --> 00:00:46.000
 Na telefonu unesite šest cifara
@@ -69,17 +69,18 @@ Korak 4. Na telefonu izaberite računar
 u odeljku „Pošalji na“.
 
 00:00:55.000 --> 00:00:57.600
-Dodirnite „Pošalji fajl“.
+Dodirnite „Mediji“ da vidite fotografije.
 
-00:00:57.600 --> 00:01:01.500
-U odeljku „Nedavno“ izaberite
-fotografiju mačke.
+00:00:57.600 --> 00:01:01.500 line:16%
+Izaberite fotografiju mačke
+i dodirnite „Dodaj (1)“.
 
 00:01:01.500 --> 00:01:04.000
-Korak 5. Proverite primaoca i fotografiju.
+Korak 5. Proverite fotografiju.
+File Syncer traži duplikate.
 
 00:01:04.000 --> 00:01:06.000 line:16%
-Dodirnite „Pošalji“.
+Dodirnite „Pošalji 1 novi fajl“.
 
 00:01:06.000 --> 00:01:08.250
 [Slika se šalje preko Wi-Fi mreže.]

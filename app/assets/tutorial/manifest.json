@@ -12,8 +12,8 @@
     "audioCodec": "AAC-LC",
     "sampleRateHz": 48000,
     "channels": 2,
-    "bytes": 3823581,
-    "sha256": "1a4fe361afb16f762b0a62fbbe2872c8c3a4f4de5412d508a9ee800b17982ec3",
+    "bytes": 3907379,
+    "sha256": "3f1250cbf70bbc8dbbd850422ae7ea74605136374f1390bf0fa5c5caba7ae186",
     "chapters": [
       {
         "startMs": 0,
@@ -70,8 +70,8 @@
     "audioCodec": "AAC-LC",
     "sampleRateHz": 48000,
     "channels": 2,
-    "bytes": 3990025,
-    "sha256": "ef65292f9aade0ae52e2319155ebf9f5a4adb8afbfc4062a57dee16ffc186ecd",
+    "bytes": 4080429,
+    "sha256": "d2452d1c02b832285babc0612dceaa56063620b0ab213d97a03f09e445fa93f3",
     "chapters": [
       {
         "startMs": 0,
@@ -128,8 +128,8 @@
     "audioCodec": "AAC-LC",
     "sampleRateHz": 48000,
     "channels": 2,
-    "bytes": 3933349,
-    "sha256": "e9fe3bb31c0b0dcaf31fb659234abaf190a4358cd03d540ae1a3e2bc9d671128",
+    "bytes": 4005904,
+    "sha256": "c12b2ec396654b3c68e7e2a68bade4f72fd92254e6d317f4edd924d560c2a227",
     "chapters": [
       {
         "startMs": 0,
