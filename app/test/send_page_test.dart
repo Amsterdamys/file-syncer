@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
 import 'package:screensync/src/file_names.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -214,7 +215,10 @@ void main() {
       expect(find.text('Sending · 28%'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
       expect(find.text('To MacBook Pro'), findsOneWidget);
-      expect(find.text('56.3 MB of 200.0 MB · 14.0 MB/s'), findsOneWidget);
+      expect(
+        find.text(partsWhole('56.3 MB of 200.0 MB · 14.0 MB/s')),
+        findsOneWidget,
+      );
       expect(find.text('28%'), findsOneWidget);
       expect(find.text('0 of 5 sent'), findsOneWidget);
       expect(find.text('Less than a minute left'), findsOneWidget);
@@ -254,7 +258,7 @@ void main() {
           ),
         ]),
       );
-      expect(find.text('56.3 MB of 200.0 MB'), findsOneWidget);
+      expect(find.text(partsWhole('56.3 MB of 200.0 MB')), findsOneWidget);
       expect(find.textContaining('MB/s'), findsNothing);
       expect(find.textContaining('left'), findsNothing);
       // One device: no tiles, and the heading counts it.

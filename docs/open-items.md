@@ -28,17 +28,6 @@ behind:
   sheet of another app (only the plain chooser that `adb` brings up),
   the update while it downloads.
 - **Windows, the iPhone and the iPad** have no pictures at all.
-- **Seen while painting, in the window of a computer at 810 x 620
-  (its size at the first start), not fixed:** in the dark panel of a
-  send ("To Pixel 8"), the line "56.3 MB of 200.0 MB · 14.0 MB/s" does
-  not fit beside the percent and breaks before the unit ("14.0" /
-  "MB/s"; in Russian "14,0" / "МБ/с"). With sending and receiving side
-  by side at that width it breaks inside the unit ("14.0 MB/" / "s").
-  The receiving panel's line ("64.4 MB of 112.0 MB · 9.0 MB/s") fits
-  with these numbers and would break the same way with longer ones. At
-  420 x 540 and 1190 x 735, and on the phone, the line holds. See
-  `desktop/mac-sending.png`, `mac-sending-russian.png` and
-  `mac-transfers.png`.
 - **Seen while painting, no defect:** in Russian the phone's **Stop
   sending** button takes two lines ("Остановить отправку"); a tile
   named "Windows laptop" takes two lines in the window at 810 wide.

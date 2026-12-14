@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/design.dart';
 import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/l10n.dart';
@@ -85,7 +86,10 @@ void main() {
       expect(find.text('Receiving'), findsOneWidget);
       expect(find.text('5 files'), findsOneWidget);
       expect(find.text('From iPad'), findsOneWidget);
-      expect(find.text('64.4 MB of 112.0 MB · 9.0 MB/s'), findsOneWidget);
+      expect(
+        find.text(partsWhole('64.4 MB of 112.0 MB · 9.0 MB/s')),
+        findsOneWidget,
+      );
       expect(find.text('57%'), findsOneWidget);
       expect(find.text('1 of 5 saved'), findsOneWidget);
       expect(find.text('Less than a minute left'), findsOneWidget);

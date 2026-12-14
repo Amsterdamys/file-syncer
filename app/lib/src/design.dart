@@ -734,6 +734,22 @@ TextScaler wholeWordScaler(
   return widths;
 }
 
+/// [line], whose parts have " · " between them ("56.3 MB of 200.0 MB ·
+/// 14.0 MB/s"), with each part made one word: its spaces are ones that
+/// no line ends at, and none ends after its slash. Where it is drawn, a
+/// line ends only between two parts.
+String partsWhole(String line) => line
+    .split(' · ')
+    .map((part) => part.replaceAll(' ', '\u00A0').replaceAll('/', '/\u2060'))
+    .join(' · ');
+
+/// [line] with each number kept with its unit ("56.3 MB", "14.0 MB/s"):
+/// no line ends between the two, nor after a slash. For where a whole
+/// part ([partsWhole]) is wider than its place.
+String unitsWhole(String line) => line
+    .replaceAllMapped(RegExp(r'(\d) (?=\S)'), (found) => '${found[1]}\u00A0')
+    .replaceAll('/', '/\u2060');
+
 /// Whether the longest word of [text], in [style] as a [Text] here draws
 /// it, is no wider than [room]. Where it is wider, a line would cut the
 /// word in two: what holds it must give it more room.

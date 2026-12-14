@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/arrival_page.dart';
@@ -462,6 +463,114 @@ void main() {
               'tile-$long',
             ]);
           }
+        });
+      }
+    }
+  });
+
+  group('the line that says how far it is', () {
+    /// The lines of each panel's "56.3 MB of 200.0 MB · 14.0 MB/s" as
+    /// they are drawn, with plain spaces.
+    List<List<String>> drawn(WidgetTester tester) {
+      final all = <List<String>>[];
+      final found = find.descendant(
+        of: find.byKey(const ValueKey('hero')),
+        matching: find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains(' · '),
+        ),
+      );
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(found)) {
+        final text = paragraph.text.toPlainText();
+        final lines = <double, StringBuffer>{};
+        for (var i = 0; i < text.length; i++) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          );
+          if (boxes.isEmpty) continue;
+          (lines[boxes.first.top] ??= StringBuffer()).write(text[i]);
+        }
+        all.add([
+          for (final line in lines.values)
+            '$line'.replaceAll(' ', ' ').replaceAll('⁠', '').trim(),
+        ]);
+      }
+      return all;
+    }
+
+    /// Every part between the dots stands whole on one line; where
+    /// [parts] is false (a part is wider than the panel), at least no
+    /// number is parted from its unit, and no unit is cut.
+    void expectWhole(
+      WidgetTester tester,
+      int panels,
+      String where, {
+      bool parts = true,
+    }) {
+      final all = drawn(tester);
+      expect(all, hasLength(panels), reason: where);
+      for (final lines in all) {
+        for (final line in lines) {
+          expect(
+            RegExp(r'[0-9/]$').hasMatch(line),
+            isFalse,
+            reason: '$where: a unit is cut off in $lines',
+          );
+        }
+        if (!parts) continue;
+        for (final part in lines.join(' ').split('·').map((p) => p.trim())) {
+          if (part.isEmpty) continue;
+          expect(
+            lines.any((line) => line.contains(part)),
+            isTrue,
+            reason: '$where: "$part" is cut in $lines',
+          );
+        }
+      }
+    }
+
+    for (final code in ['en', 'ru', 'sr']) {
+      for (final (name, desktop, size, scale) in [
+        ('a standard window', true, standardSize, 1.0),
+        ('a small window', true, compactSize, 1.0),
+        ('a phone', false, phoneSize, 1.0),
+        ('a standard window with large text', true, standardSize, 2.0),
+        ('a small window with large text', true, compactSize, 2.0),
+        ('a phone with large text', false, phoneSize, 2.0),
+      ]) {
+        testWidgets('breaks only between its parts: $code, $name', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          app.current = app.current.copyWith(language: code);
+          await pumpHost(
+            tester,
+            app,
+            send,
+            desktop: desktop,
+            size: size,
+            wordFont: true,
+          );
+          // In the standard window with text twice as large, "56.3 MB of
+          // 200.0 MB" is wider than the panel.
+          final parts = !(scale > 1 && size == standardSize);
+          // A send alone.
+          send.show(parallel(first: 'Pixel 8'));
+          await rest(tester);
+          expectWhole(tester, 1, 'sending alone', parts: parts);
+          // With an arrival: side by side, or the arrival's tab in front.
+          app.arriving = const Transfer(
+            done: 64400000,
+            total: 1120 * mb,
+            speed: 109 * mb,
+          );
+          app.show(receivingScene());
+          await rest(tester);
+          final beside = find
+              .byKey(const ValueKey('tab-out'))
+              .evaluate()
+              .isEmpty;
+          expectWhole(tester, beside ? 2 : 1, 'with an arrival', parts: parts);
         });
       }
     }

@@ -368,6 +368,7 @@ class HeroView {
     required this.tone,
     required this.title,
     this.info,
+    this.infoInParts = false,
     this.percent,
     this.fraction,
     this.count,
@@ -377,6 +378,11 @@ class HeroView {
   });
 
   final HeroTone tone;
+
+  /// [info] is made of parts with " · " between them, each of which
+  /// stays whole where it is drawn ("56.3 MB of 200.0 MB", "14.0 MB/s"):
+  /// a line ends only between two of them ([partsWhole]).
+  final bool infoInParts;
 
   /// "To iPad", "From iPad", "Delivered to iPad".
   final String title;
@@ -473,7 +479,7 @@ class TransferHero extends StatelessWidget {
       fontFeatures: [FontFeature.tabularFigures()],
     );
     final percent = view.percent;
-    final info = view.info;
+    final plain = view.info;
     return Container(
       key: const ValueKey('hero'),
       padding: EdgeInsets.symmetric(
@@ -500,6 +506,18 @@ class TransferHero extends StatelessWidget {
             var room = box.maxWidth - 39 - 11;
             final sign = wordsFit(context, view.title, titleStyle, room);
             if (!sign) room = box.maxWidth;
+            // Its parts whole; where one of them is wider than the panel,
+            // at least each number with its unit; else as any words.
+            var info = plain;
+            if (plain != null && view.infoInParts) {
+              info =
+                  [partsWhole(plain), unitsWhole(plain)]
+                      .where(
+                        (glued) => wordsFit(context, glued, infoStyle, room),
+                      )
+                      .firstOrNull ??
+                  plain;
+            }
             final beside =
                 percent != null &&
                 wordsFit(context, view.title, titleStyle, room - percentWide) &&
@@ -523,7 +541,11 @@ class TransferHero extends StatelessWidget {
                           if (info != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
-                              child: Text(info, style: infoStyle),
+                              child: Text(
+                                info,
+                                style: infoStyle,
+                                semanticsLabel: plain,
+                              ),
                             ),
                         ],
                       ),
