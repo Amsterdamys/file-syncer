@@ -623,6 +623,7 @@ class SendController extends ChangeNotifier {
     this.progressEvery = const Duration(milliseconds: 200),
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
+    this.searchEvery = const Duration(seconds: 60),
     this.connection,
   }) : _seenKey = app.settings.key {
     app.addListener(_appChanged);
@@ -649,6 +650,10 @@ class SendController extends ChangeNotifier {
 
   /// How long one search for devices takes.
   final Duration searchFor;
+
+  /// How often the devices are looked for again while the app is on the
+  /// screen ([onScreen]).
+  final Duration searchEvery;
 
   /// The shortest time between two redraws for the progress of a send: the
   /// network takes a piece far more often than anyone can read.
@@ -752,7 +757,39 @@ class SendController extends ChangeNotifier {
   /// The devices the last search found, by name, without this one.
   List<FoundDevice> get devices => _devices;
 
-  bool get searching => _search != null;
+  bool get searching => _search != null && !_quiet;
+
+  /// The search under way is one of those that [onScreen] starts, which
+  /// nobody asked for: it is not shown as searching.
+  bool _quiet = false;
+
+  /// Looks again every [searchEvery] while the app is on the screen.
+  Timer? _again;
+
+  /// Says whether the app is on the screen: a phone's app open, a
+  /// computer's window shown. While it is, the devices are looked for
+  /// again every [searchEvery], without a word. What the list shows is
+  /// what the last search found, and nothing else brings news of the
+  /// other devices: without this a device that came, went, was renamed
+  /// or now says its type stayed as it was until the app was started
+  /// again, was brought to the front, or **Search again** was pressed.
+  /// Off the screen nothing looks, nor while something is sent or waits
+  /// to be.
+  void onScreen(bool visible) {
+    if (_disposed) return;
+    if (!visible) {
+      _again?.cancel();
+      _again = null;
+      return;
+    }
+    _again ??= Timer.periodic(searchEvery, (_) {
+      if (_disposed || !app.hasKey || _search != null) return;
+      // A send looks for its own device, and the network is busy.
+      if (_queue.isNotEmpty) return;
+      _quiet = true;
+      unawaited(search());
+    });
+  }
 
   /// The devices files are sent to, in the order they were chosen in;
   /// none before the first choice, and when every one was unticked.
@@ -1779,6 +1816,8 @@ class SendController extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposed) return;
+    _again?.cancel();
+    _again = null;
     _disposed = true;
     app.removeListener(_appChanged);
     _cancel?.cancel();
@@ -1833,9 +1872,17 @@ class SendController extends ChangeNotifier {
   /// are two devices, and nothing is changed for them.
   Future<void> search() {
     final already = _search;
-    if (already != null) return already;
+    if (already != null) {
+      // Asked for now: it is shown, though it began in silence.
+      if (_quiet) {
+        _quiet = false;
+        _changed();
+      }
+      return already;
+    }
     final started = _search = _doSearch().whenComplete(() {
       _search = null;
+      _quiet = false;
       _touched.clear();
       _changed();
       // The key changed while this search wrote what it found, too late

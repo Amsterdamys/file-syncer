@@ -595,6 +595,15 @@ What this protects against, and what not, is in `docs/decisions.md` under
   `resumed`), by the search of the **Send to** box, and by every send
   that reaches the device. A device that sleeps is reached only at that
   address, so it has to be the one the device has now.
+- The list of devices is what the last search found, nothing more: a
+  device's name, type, folders flag and whether it is there change on
+  the screen only with a search. So while the app is on the screen it
+  searches again every 60 seconds, without showing "Searching"
+  (`SendController.onScreen` and `searchEvery`; told from the lifecycle
+  by `HomeScreen` and by `OnFront` around the window, `onScreenIn` in
+  `widgets.dart`: `resumed` and `inactive` are on the screen, `hidden`
+  and `paused` are not). Not while a send is under way or waits, and
+  not before the device has its key.
 - A send that waits takes the address its device is saved at, at every
   try (`_whereNow`), as long as that device is still one of the chosen:
   a search or a new choice made meanwhile lets it go.

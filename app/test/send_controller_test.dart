@@ -200,6 +200,7 @@ void main() {
     KnownDevices? known,
     int retries = 0,
     Duration retryWait = const Duration(milliseconds: 20),
+    Duration searchEvery = const Duration(seconds: 60),
   }) async {
     app = AppController(
       known: known,
@@ -253,6 +254,7 @@ void main() {
       searchFor: searchFor,
       waitFor: waitFor,
       retryEvery: retryEvery,
+      searchEvery: searchEvery,
     );
     // The user of most of these tests: who ticks the one device that can
     // be sent to as soon as a search has found it alone, once, and only
@@ -544,6 +546,100 @@ void main() {
           {for (final row in send.recipients) row.device.id: row.type},
           {'mac1': DeviceType.pc, 'tab3': DeviceType.tablet},
         );
+      });
+
+      // Seen on a laptop: its app ran while the other devices were
+      // replaced by builds that say their type, and its tiles kept the
+      // neutral picture until it was started again. Nothing had looked.
+      test('while the app is on the screen it looks again every so often, '
+          'without a word: a device that now says its type, has another '
+          'name and keeps folders is shown so with nobody asking', () async {
+        onWifi = [device('mac1', 'Mac')];
+        final send = await build(
+          ticks: false,
+          searchEvery: const Duration(milliseconds: 20),
+        );
+        await app.startFirstDevice();
+        await send.search();
+        expect(send.recipients.single.type, DeviceType.unknown);
+        var shown = false;
+        send.addListener(() => shown = shown || send.searching);
+        onWifi = [typed('mac1', 'MacBook Pro', DeviceType.pc, folders: true)];
+        send.onScreen(true);
+        await eventually(() => send.recipients.single.type == DeviceType.pc);
+        expect(send.recipients.single.device.name, 'MacBook Pro');
+        expect(app.knownDevices['mac1']!.folders, isTrue);
+        // And one that is gone is offline.
+        onWifi = [];
+        await eventually(() => !send.recipients.single.online);
+        expect(send.recipients.single.type, DeviceType.pc);
+        expect(shown, isFalse, reason: 'these searches say nothing');
+        // Off the screen, nothing looks.
+        send.onScreen(false);
+        await eventually(() => !send.searching);
+        final before = browses;
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(browses, before);
+        // Back on it, it looks again.
+        send.onScreen(true);
+        await eventually(() => browses > before);
+      });
+
+      test('a search that was asked for while one of these runs is shown '
+          'as searching', () async {
+        final holding = StreamController<FoundDevice>();
+        addTearDown(holding.close);
+        var hold = false;
+        final send = await build(
+          ticks: false,
+          browsing: () => hold ? holding.stream : const Stream.empty(),
+          searchFor: const Duration(seconds: 5),
+          searchEvery: const Duration(milliseconds: 5),
+        );
+        await app.startFirstDevice();
+        await eventually(() => !send.searching);
+        await send.search();
+        hold = true;
+        final before = browses;
+        send.onScreen(true);
+        await eventually(() => browses > before);
+        expect(send.searching, isFalse);
+        final asked = send.search();
+        expect(send.searching, isTrue);
+        await holding.close();
+        await asked;
+        send.onScreen(false);
+      });
+
+      test('while something is sent or waits to be, nothing looks by '
+          'itself: a send finds its own device', () async {
+        onWifi = [device('mac1', 'Mac')];
+        final send = await build(searchEvery: const Duration(milliseconds: 5));
+        await app.startFirstDevice();
+        await send.search();
+        await eventually(() => send.target != null);
+        final file = File('${tmp.path}/a.pdf')..writeAsStringSync('a');
+        peer.hold = Completer<void>();
+        final sending = send.sendFiles([PickedFile(file)]);
+        await eventually(() => send.running && !send.searching);
+        send.onScreen(true);
+        final before = browses;
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(browses, before);
+        peer.hold!.complete();
+        await sending;
+        await eventually(() => browses > before);
+      });
+
+      test('before this device has its key nothing looks, on the screen '
+          'or not', () async {
+        final send = await build(
+          ticks: false,
+          searchEvery: const Duration(milliseconds: 5),
+        );
+        send.onScreen(true);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(browses, 0);
       });
 
       test('back with another type, it has the new one at once and keeps '

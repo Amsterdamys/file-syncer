@@ -57,16 +57,28 @@ two Android phones.
   it, starts, shows the violet Home with the gradient, the moon button,
   the four cards (three since Media was taken off computers, not yet
   seen there) and the tiles of two devices found.
-- **A running app does not notice that another device now says its
-  type.** The laptop's app was started while the other devices still ran
+- **A running app did not notice that another device now says its
+  type**: the laptop's app was started while the other devices still ran
   the build before; after they were updated and announced `type`, its
-  tiles kept the neutral picture. After the laptop's app was started
-  again the Mac had the monitor and the phone the phone. Not looked at:
-  whether **Search again** would have done it, and whether a type changed
-  in Settings → Setup → Device type reaches a running app on another
-  device (the same road). To do: see why a new announcement of a device
-  already found is not read again (Windows first; unknown for the
-  others).
+  tiles kept the neutral picture until its app was started again.
+  **The cause:** nothing had searched. The list shows what the last
+  search found, and a search ran only at the start, when the window came
+  to the front and on **Search again**; each search does read the type,
+  the name and the folders flag anew (tests had that already). **Fixed
+  in Dart:** while the app is on the screen it searches again every 60
+  seconds, without a word (`docs/decisions.md`, "A running app looks
+  for the devices again by itself"). **Seen only in tests.** Not seen on
+  any device: that the tiles change within a minute; that Windows calls
+  a window behind another program's "inactive" and a window closed to
+  the tray "hidden", as the app takes it (if it says "hidden" for a
+  window that is only behind another, nothing looks until it is clicked;
+  if it never says "hidden", the app in the tray goes on searching every
+  minute); whether **Search again** alone would have done it on the
+  laptop (by the code it does); and whether Windows hands a new search
+  an old announcement of a device it knew (then the type comes from the
+  device's own answer to `GET /who`, which wins over the announcement
+  when it arrives; a device that is announced but does not answer that
+  question would keep the old type until it does).
 - Everything else of stages 2 and 3 and of V03 is unseen on real
   devices until the owner tries it.
 

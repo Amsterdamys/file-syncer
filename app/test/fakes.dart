@@ -849,6 +849,14 @@ class FakeSend extends SendController {
       );
 
   final calls = <String>[];
+
+  /// What the screen last said of itself ([onScreen]); `null` before it
+  /// said anything. No search is started by it here.
+  bool? visible;
+
+  @override
+  void onScreen(bool visible) => this.visible = visible;
+
   List<FoundDevice> found = const [];
   bool busySearching = false;
   bool busySending = false;

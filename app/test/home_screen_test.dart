@@ -857,6 +857,25 @@ void main() {
     expect(send.calls.where((c) => c == 'search'), hasLength(2));
   });
 
+  testWidgets('while the app is on the screen the devices are looked for '
+      'again every so often; put away, they are not', (tester) async {
+    await pump(tester);
+    expect(send.visible, isTrue);
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(send.visible, isFalse);
+    await leaveAndReturn(tester);
+    expect(send.visible, isTrue);
+    await tester.pumpWidget(const SizedBox());
+    expect(send.visible, isFalse);
+  });
+
   testWidgets('before this phone has its key, coming back starts no search', (
     tester,
   ) async {

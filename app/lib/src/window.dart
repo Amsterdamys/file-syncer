@@ -129,6 +129,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
       // And a day may have gone by since a newer version was looked for.
       widget.updater?.cameToFront();
     },
+    // While the window is shown, they are looked for again every so
+    // often: nothing else brings news of them.
+    onVisible: send.onScreen,
     child: PopupHost(
       app: app,
       send: send,

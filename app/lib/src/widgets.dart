@@ -42,13 +42,31 @@ InputDecoration fieldDecoration(BuildContext context, {String? hint}) {
   );
 }
 
+/// Whether the app is on the screen in [state]: a phone's app open, a
+/// computer's window shown, also behind another program's. Before the
+/// system has said anything it is taken to be.
+bool onScreenIn(AppLifecycleState? state) => switch (state) {
+  null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+  AppLifecycleState.hidden ||
+  AppLifecycleState.paused ||
+  AppLifecycleState.detached => false,
+};
+
 /// Tells [onFront] each time the app comes back to the front: a phone's
 /// app opened again, a computer's window made the active one or shown
-/// again after it was hidden.
+/// again after it was hidden. And tells [onVisible] whether the app is on
+/// the screen ([onScreenIn]): from the start, at each change, and that it
+/// is not when this goes.
 class OnFront extends StatefulWidget {
-  const OnFront({super.key, required this.onFront, required this.child});
+  const OnFront({
+    super.key,
+    required this.onFront,
+    this.onVisible,
+    required this.child,
+  });
 
   final VoidCallback onFront;
+  final void Function(bool visible)? onVisible;
   final Widget child;
 
   @override
@@ -60,16 +78,19 @@ class _OnFrontState extends State<OnFront> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.onVisible?.call(onScreenIn(WidgetsBinding.instance.lifecycleState));
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.onVisible?.call(false);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.onVisible?.call(onScreenIn(state));
     if (state == AppLifecycleState.resumed) widget.onFront();
   }
 

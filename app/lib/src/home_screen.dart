@@ -64,17 +64,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // While the app is on the screen, the devices are looked for again
+    // every so often: nothing else brings news of them.
+    widget.send.onScreen(onScreenIn(WidgetsBinding.instance.lifecycleState));
     _checkAccess();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.send.onScreen(false);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.send.onScreen(onScreenIn(state));
     if (state != AppLifecycleState.resumed) return;
     // The user may be coming back from the system's settings.
     _checkAccess();

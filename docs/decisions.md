@@ -2937,3 +2937,38 @@ Decided here, where the design left room:
   permission for the whole library ("No Media card on computers",
   above).
 
+## A running app looks for the devices again by itself (2026-12-14)
+
+What the list of devices shows is what the last search found, and
+nothing else brings news of the other devices: no connection is held,
+and the announcements are listened to only while a search runs. A search
+ran at the start, when the app came to the front, on **Search again**,
+and that was all (a send finds its own device and does not touch the
+list). So an app that stayed open showed a device as it had been at that
+moment: seen on the Windows laptop, whose tiles kept the neutral picture
+after the other devices had been replaced by builds that say their type.
+The same held for a new name, for a type changed in Settings, and for a
+device that came or went.
+
+- **While the app is on the screen it searches again every 60 seconds**
+  (`SendController.onScreen`, `searchEvery`), told by the phone's Home
+  and the computer's window from the app's lifecycle: a phone's app
+  open; a computer's window shown, also behind another program's. Not
+  while the window is hidden or the phone's app is put away.
+- **Without a word.** Such a search does not show "Searching": an empty
+  Home keeps its card. A search the user asks for while one runs is
+  shown at once.
+- **Not while something is sent or waits to be sent**: a send finds its
+  own device, and a sweep of the network beside a large file is not
+  wanted. Not before the device has its key.
+- **Why 60 seconds:** one search asks every address of the network once
+  (`docs/lessons.md`, "Asking many addresses at once"); a minute is soon
+  enough for a picture or a name and rare enough to cost nothing.
+- **Why not listen all the time:** that would be a second way of finding
+  beside the search, with its own rules of proof (an announcement alone
+  proves nothing), and on Windows nobody has seen whether the system
+  tells a running browse of a changed announcement at all. A whole
+  search every minute uses only what is already built and tested, and
+  its direct question (`GET /who`) brings the type, the name and the
+  folders flag from the device itself, whatever the announcement says.
+

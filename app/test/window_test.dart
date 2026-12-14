@@ -1026,6 +1026,28 @@ void main() {
       expect(send.calls.where((c) => c == 'search'), hasLength(2));
     });
 
+    testWidgets('while the window is shown the devices are looked for '
+        'again every so often, also when another program is in front; '
+        'hidden, they are not', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      expect(send.visible, isTrue);
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(send.visible, isTrue);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(send.visible, isFalse);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(send.visible, isTrue);
+      // The window is gone: nothing looks any more.
+      await tester.pumpWidget(const SizedBox());
+      expect(send.visible, isFalse);
+    });
+
     testWidgets('a window that was hidden and is shown again does too', (
       tester,
     ) async {
