@@ -7,7 +7,9 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 
 export 'certificate.dart';
+export 'check.dart';
 export 'circle.dart';
+export 'digest.dart';
 export 'join.dart';
 
 /// TCP port the receiver listens on.
@@ -226,6 +228,11 @@ const int kMaxOfferBytes = 256 * 1024;
 /// reads the name and the size and passes this by.
 const String kOfferFolderKey = 'folder';
 
+/// JSON key, in one file of a request's list, that says the file is a
+/// copy the user asked for of one that is there (`true`): see
+/// [OfferFile.copy].
+const String kOfferCopyKey = 'copy';
+
 /// What a device says, in its announcement (as a TXT attribute with the
 /// value [kKeepsFolders]) and in its answer to "who is there?" (as
 /// `true`), when it saves a file that comes with [kFolderHeader] in that
@@ -272,7 +279,14 @@ enum DeviceType {
 
 /// One file of a request, as its sender names it before it sends.
 class OfferFile {
-  const OfferFile(this.name, this.bytes, {this.folder});
+  const OfferFile(this.name, this.bytes, {this.folder, this.copy = false});
+
+  /// The sender checked that a file with this path, size and contents is
+  /// on the receiving device already, and its user chose to send it once
+  /// more ([kOfferCopyKey]): it will be saved under the next free name
+  /// beside that file. Only for the question to say so; a device from
+  /// before passes it by.
+  final bool copy;
 
   final String name;
   final int bytes;
@@ -292,6 +306,7 @@ class OfferFile {
     kNameKey: name,
     kBytesKey: bytes,
     if (folder case final folder?) kOfferFolderKey: folder,
+    if (copy) kOfferCopyKey: true,
   };
 
   /// The files in [json] when it lists exactly [count] of them, each with
@@ -326,6 +341,7 @@ class OfferFile {
                   folder.length <= maxFolder
               ? folder
               : null,
+          copy: entry[kOfferCopyKey] == true,
         ),
       );
     }

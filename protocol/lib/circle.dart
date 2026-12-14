@@ -24,8 +24,9 @@ const kNotSetUp = '0';
 
 /// The order n of the NIST P-256 curve.
 final BigInt p256Order = BigInt.parse(
-    'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',
-    radix: 16);
+  'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',
+  radix: 16,
+);
 
 /// HKDF-SHA256 (RFC 5869).
 Uint8List hkdfSha256(
@@ -34,9 +35,10 @@ Uint8List hkdfSha256(
   required List<int> info,
   required int length,
 }) {
-  final prk = Hmac(sha256, salt.isEmpty ? Uint8List(32) : salt)
-      .convert(ikm)
-      .bytes;
+  final prk = Hmac(
+    sha256,
+    salt.isEmpty ? Uint8List(32) : salt,
+  ).convert(ikm).bytes;
   final out = BytesBuilder();
   var t = <int>[];
   for (var i = 1; out.length < length; i++) {
