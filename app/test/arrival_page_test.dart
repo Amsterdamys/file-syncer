@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/design.dart';
 import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/l10n.dart';
@@ -86,9 +85,22 @@ void main() {
       expect(find.text('Receiving'), findsOneWidget);
       expect(find.text('5 files'), findsOneWidget);
       expect(find.text('From iPad'), findsOneWidget);
+      // The numbers, in as many lines as their place asks for.
       expect(
-        find.text(partsWhole('64.4 MB of 112.0 MB · 9.0 MB/s')),
-        findsOneWidget,
+        tester
+            .widgetList<Text>(
+              find.byWidgetPredicate((widget) {
+                final key = widget.key;
+                return widget is Text &&
+                    key is ValueKey<String> &&
+                    key.value.startsWith('hero-info-');
+              }),
+            )
+            .map((line) => line.data!)
+            .join(' ')
+            .replaceAll('\u00A0', ' ')
+            .replaceAll('\u2060', ''),
+        '64.4 MB of 112.0 MB 9.0 MB/s',
       );
       expect(find.text('57%'), findsOneWidget);
       expect(find.text('1 of 5 saved'), findsOneWidget);

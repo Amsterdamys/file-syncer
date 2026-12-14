@@ -470,34 +470,51 @@ void main() {
 
   group('the line that says how far it is', () {
     /// The lines of each panel's "56.3 MB of 200.0 MB · 14.0 MB/s" as
-    /// they are drawn, with plain spaces.
+    /// they are drawn, with plain spaces; none is wider than its place.
     List<List<String>> drawn(WidgetTester tester) {
       final all = <List<String>>[];
-      final found = find.descendant(
-        of: find.byKey(const ValueKey('hero')),
-        matching: find.byWidgetPredicate(
-          (w) => w is RichText && w.text.toPlainText().contains(' · '),
-        ),
-      );
-      for (final paragraph in tester.renderObjectList<RenderParagraph>(found)) {
-        final text = paragraph.text.toPlainText();
-        final lines = <double, StringBuffer>{};
-        for (var i = 0; i < text.length; i++) {
-          final boxes = paragraph.getBoxesForSelection(
-            TextSelection(baseOffset: i, extentOffset: i + 1),
+      // Each line of the numbers is a text of its own, drawn as one
+      // line (hero_steady_test.dart): the lines are what they hold.
+      for (final hero in find.byKey(const ValueKey('hero')).evaluate()) {
+        final lines = find.descendant(
+          of: find.byElementPredicate((element) => element == hero),
+          matching: find.byWidgetPredicate((widget) {
+            final key = widget.key;
+            return widget is Text &&
+                key is ValueKey<String> &&
+                key.value.startsWith('hero-info-');
+          }),
+        );
+        if (lines.evaluate().isEmpty) continue;
+        for (final line in lines.evaluate()) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.byElementPredicate((element) => element == line),
+              matching: find.byType(RichText),
+            ),
           );
-          if (boxes.isEmpty) continue;
-          (lines[boxes.first.top] ??= StringBuffer()).write(text[i]);
+          expect(paragraph.didExceedMaxLines, isFalse);
+          expect(
+            paragraph.getMaxIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(paragraph.size.width + 0.01),
+            reason:
+                'a line of the numbers is wider than its place: '
+                '"${paragraph.text.toPlainText()}"',
+          );
         }
         all.add([
-          for (final line in lines.values)
-            '$line'.replaceAll(' ', ' ').replaceAll('⁠', '').trim(),
+          for (final text in tester.widgetList<Text>(lines))
+            if (text.data!.trim().isNotEmpty)
+              text.data!
+                  .replaceAll('\u00A0', ' ')
+                  .replaceAll('\u2060', '')
+                  .trim(),
         ]);
       }
       return all;
     }
 
-    /// Every part between the dots stands whole on one line; where
+    /// Every part (the amount, the speed) stands whole on one line; where
     /// [parts] is false (a part is wider than the panel), at least no
     /// number is parted from its unit, and no unit is cut.
     void expectWhole(
@@ -517,13 +534,13 @@ void main() {
           );
         }
         if (!parts) continue;
-        for (final part in lines.join(' ').split('·').map((p) => p.trim())) {
-          if (part.isEmpty) continue;
-          expect(
-            lines.any((line) => line.contains(part)),
-            isTrue,
-            reason: '$where: "$part" is cut in $lines',
-          );
+        // All of it on one line, or the amount on the first and the
+        // speed on the second, each whole.
+        expect(lines.length, lessThanOrEqualTo(2), reason: '$where: $lines');
+        if (lines.length == 2) {
+          expect(lines.first, isNot(contains('/')), reason: '$where: $lines');
+          expect(lines.last, contains('/'), reason: '$where: $lines');
+          expect(lines.join(), isNot(contains('·')), reason: '$where: $lines');
         }
       }
     }
@@ -551,9 +568,10 @@ void main() {
             size: size,
             wordFont: true,
           );
-          // In the standard window with text twice as large, "56.3 MB of
-          // 200.0 MB" is wider than the panel.
-          final parts = !(scale > 1 && size == standardSize);
+          // With text twice as large, the widest amount the line can
+          // show ("999.9 MB of 999.9 GB", which decides its lines) is
+          // wider than the panel of the standard window and of a phone.
+          final parts = !(scale > 1 && (size == standardSize || !desktop));
           // A send alone.
           send.show(parallel(first: 'Pixel 8'));
           await rest(tester);

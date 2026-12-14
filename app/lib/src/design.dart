@@ -750,6 +750,115 @@ String unitsWhole(String line) => line
     .replaceAllMapped(RegExp(r'(\d) (?=\S)'), (found) => '${found[1]}\u00A0')
     .replaceAll('/', '/\u2060');
 
+/// [line] ("56.3 MB of 200.0 MB · 14.0 MB/s", or only its first part,
+/// before the speed is known) as the lines it is drawn in, each of which
+/// is drawn as one line. Where they end is decided by [samples] alone:
+/// the same line with the widest numbers it can show and all its parts,
+/// once for each set of units it can have (a megabyte is not as wide as a
+/// gigabyte), all of the same words in the same order. And by [fits],
+/// which says whether a text fits on one line of the place. So the lines
+/// stay as they are while the numbers change.
+///
+/// Where every one of [samples] fits, [line] is one line ([partsWhole]).
+/// Else each part has lines of its own: the samples' parts are cut where
+/// one of them must be, between two words and never between a number and
+/// its unit ([unitsWhole]), and [line]'s parts are cut after the same
+/// words. A part that [line] does not have yet keeps its lines, empty.
+List<String> steadyLines(
+  String line,
+  List<String> samples,
+  bool Function(String text) fits,
+) {
+  if (samples.isEmpty || samples.every((wide) => fits(partsWhole(wide)))) {
+    return [partsWhole(line)];
+  }
+  List<String> words(String part) => unitsWhole(part).split(' ');
+  final parts = line.split(' · ');
+  // Each sample's parts, as words.
+  final wide = [
+    for (final sample in samples)
+      [for (final part in sample.split(' · ')) words(part)],
+  ];
+  final lines = <String>[];
+  for (var i = 0; i < wide.first.length; i++) {
+    final shapes = [
+      for (final sample in wide)
+        if (i < sample.length) sample[i],
+    ];
+    final most = shapes.fold(
+      0,
+      (n, shape) => shape.length > n ? shape.length : n,
+    );
+    // How many words each line of this part takes.
+    final counts = <int>[];
+    var from = 0;
+    for (var word = 0; word < most; word++) {
+      final longer = [
+        for (final shape in shapes)
+          shape
+              .sublist(
+                from.clamp(0, shape.length),
+                (word + 1).clamp(0, shape.length),
+              )
+              .join(' '),
+      ];
+      if (word > from && !longer.every(fits)) {
+        counts.add(word - from);
+        from = word;
+      }
+    }
+    counts.add(most - from);
+    final own = i < parts.length ? words(parts[i]) : const <String>[];
+    var at = 0;
+    for (final (n, count) in counts.indexed) {
+      final end = n == counts.length - 1
+          ? own.length
+          : (at + count).clamp(0, own.length);
+      lines.add(at < end ? own.sublist(at, end).join(' ') : ' ');
+      if (end > at) at = end;
+    }
+  }
+  return lines;
+}
+
+/// [text] with each of its digits replaced by the digit that is widest
+/// in [style] here: as wide as [text] can get while its numbers change.
+String widestDigits(BuildContext context, String text, TextStyle style) {
+  var widest = '0';
+  var width = -1.0;
+  for (var digit = 0; digit < 10; digit++) {
+    final wide = textWidths(context, '$digit', style).line;
+    if (wide > width) {
+      width = wide;
+      widest = '$digit';
+    }
+  }
+  return text.replaceAll(RegExp(r'\d'), widest);
+}
+
+/// How high [text] is in [style] as a [Text] here draws it in a place
+/// [width] wide.
+double textHeight(
+  BuildContext context,
+  String text,
+  TextStyle style,
+  double width,
+) {
+  var drawn = DefaultTextStyle.of(context).style.merge(style);
+  if (MediaQuery.boldTextOf(context)) {
+    drawn = drawn.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: drawn),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  )..layout(maxWidth: width < 0 ? 0 : width);
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
 /// Whether the longest word of [text], in [style] as a [Text] here draws
 /// it, is no wider than [room]. Where it is wider, a line would cut the
 /// word in two: what holds it must give it more room.

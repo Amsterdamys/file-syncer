@@ -213,6 +213,7 @@ HeroView deviceHero(DeviceView row, Strings s, {required bool text}) {
           speed: progress.speed,
         ),
         infoInParts: true,
+        steady: HeroSteady.of(s, count: s.briefPart(total, total)),
         percent: s.percent(progress.done, progress.total),
         fraction: progress.fraction,
         count: s.briefPart(row.sentCount, total),

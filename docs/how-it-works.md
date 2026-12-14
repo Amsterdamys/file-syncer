@@ -659,6 +659,19 @@ What this protects against, and what not, is in `docs/decisions.md` under
   for it (its files arrived here). The answer to `checkChosen` also
   replaces the device among the found, so its name and type are those
   it has now.
+- **The big panel of a transfer under way is laid out by its widest
+  numbers** (`docs/decisions.md`, "The numbers of a transfer's panel
+  stand still"). `deviceHero` and `arrivalHero` give their `HeroView` a
+  `HeroSteady` (`HeroSteady.of`: the meter with the largest numbers in
+  three sets of units, the line of the files when all are through, the
+  shapes of the time left). `TransferHero` widens their digits
+  (`widestDigits`), and `steadyLines` (`design.dart`) says where the
+  lines end: one line where every sample fits, else each part cut where
+  a sample must be, with the lines of a part that is not there yet kept
+  empty. Each line is a `Text` of its own (`hero-info-0`, …) that never
+  wraps; a screen reader hears the whole as one. `_steadyUnder` does the
+  line under the bar. A panel without `steady` (waiting, over, a text)
+  is laid out as before.
 - **A device that speaks to this one is online** (`docs/decisions.md`,
   "A device that talks to us is online"). The receiver calls
   `onHeard(from, address)` (a parameter of `Receiver.start`; without it

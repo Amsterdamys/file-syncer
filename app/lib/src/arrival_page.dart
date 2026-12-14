@@ -42,6 +42,10 @@ HeroView arrivalHero(
               speed: progress.speed,
             ),
       infoInParts: true,
+      steady: HeroSteady.of(
+        s,
+        count: s.savedCount(arrival.count, arrival.count),
+      ),
       percent: progress == null
           ? null
           : s.percent(progress.done, progress.total),

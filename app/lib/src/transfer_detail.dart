@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'design.dart';
+import 'l10n.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -362,6 +363,45 @@ class _RecipientTileState extends State<RecipientTile> {
 /// all get there (amber), or everything is there (green).
 enum HeroTone { moving, held, good }
 
+/// What the numbers of a big panel are at their widest, so that the
+/// panel can be laid out once for all of them: its lines must not come
+/// and go while a transfer runs.
+class HeroSteady {
+  const HeroSteady({
+    required this.info,
+    required this.count,
+    required this.left,
+  });
+
+  /// For a panel whose files move, in the language of [s]. [count] is the
+  /// line of the files when all of them are through ("5 of 5 sent").
+  HeroSteady.of(Strings s, {required this.count})
+    : info = [
+        // Megabytes of megabytes, megabytes of gigabytes, gigabytes of
+        // gigabytes: the units are not equally wide.
+        for (final (done, total) in const [
+          (999900000, 999900000),
+          (999900000, 999900000000),
+          (999900000000, 999900000000),
+        ])
+          s.meter(done: done, total: total, speed: 999900000),
+      ],
+      left = [
+        s.timeLeftLine(const Duration(hours: 23, minutes: 59)),
+        s.timeLeftLine(Duration.zero),
+      ];
+
+  /// [HeroView.info] with the largest numbers and its speed, once for
+  /// each set of units it can have: "999.9 MB of 999.9 GB · 999.9 MB/s".
+  final List<String> info;
+
+  /// [HeroView.count] at its longest.
+  final String count;
+
+  /// The shapes [HeroView.left] can have, each at its longest.
+  final List<String> left;
+}
+
 /// What the big panel of the device that is looked at says.
 class HeroView {
   const HeroView({
@@ -369,6 +409,7 @@ class HeroView {
     required this.title,
     this.info,
     this.infoInParts = false,
+    this.steady,
     this.percent,
     this.fraction,
     this.count,
@@ -383,6 +424,13 @@ class HeroView {
   /// stays whole where it is drawn ("56.3 MB of 200.0 MB", "14.0 MB/s"):
   /// a line ends only between two of them ([partsWhole]).
   final bool infoInParts;
+
+  /// For a panel whose numbers change while it is shown: what they are at
+  /// their widest. The panel is then laid out by these and by the room
+  /// alone, and stands still: [info] is one line where the widest fits,
+  /// else the amount and the speed on lines of their own, and the room
+  /// of the speed and of [left] is kept before they are known.
+  final HeroSteady? steady;
 
   /// "To iPad", "From iPad", "Delivered to iPad".
   final String title;
@@ -424,6 +472,77 @@ class TransferHero extends StatelessWidget {
   final bool dense;
   final HeroView view;
   final Way way;
+
+  /// What stands under the bar of a panel that stands still, [width]
+  /// wide: how many files are through, and how long it still takes. Both
+  /// on one line where they fit at their widest ([steady]); else one
+  /// under the other, each in the room it takes at its widest, which the
+  /// time has before it is known.
+  Widget _steadyUnder(
+    BuildContext context,
+    HeroSteady steady,
+    double width,
+    TextStyle countStyle,
+    TextStyle leftStyle,
+  ) {
+    final count = view.count ?? '';
+    final left = view.left;
+    final wideCount = widestDigits(context, steady.count, countStyle);
+    final wideLeft = [
+      for (final shape in steady.left) widestDigits(context, shape, leftStyle),
+    ];
+    final leftWidth = wideLeft.fold(
+      0.0,
+      (most, shape) => [
+        most,
+        textWidths(context, shape, leftStyle).line,
+      ].reduce((a, b) => a > b ? a : b),
+    );
+    final together =
+        textWidths(context, wideCount, countStyle).line + 12 + leftWidth <=
+        width;
+    final countText = Text(
+      count,
+      key: const ValueKey('hero-count'),
+      style: countStyle,
+      maxLines: together ? 1 : null,
+      softWrap: !together,
+    );
+    final leftText = left == null
+        ? null
+        : Text(
+            left,
+            key: const ValueKey('hero-left'),
+            style: leftStyle,
+            maxLines: together ? 1 : null,
+            softWrap: !together,
+          );
+    if (together) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [countText, ?leftText],
+      );
+    }
+    final leftHeight = wideLeft.fold(
+      0.0,
+      (most, shape) => [
+        most,
+        textHeight(context, shape, leftStyle, width),
+      ].reduce((a, b) => a > b ? a : b),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: width,
+          height: textHeight(context, wideCount, countStyle, width),
+          child: countText,
+        ),
+        const SizedBox(height: 2),
+        SizedBox(width: width, height: leftHeight, child: leftText),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -470,7 +589,22 @@ class TransferHero extends StatelessWidget {
       fontWeight: FontWeight.w600,
       letterSpacing: -0.55,
     );
-    const infoStyle = TextStyle(fontSize: 13.5, height: 1.4);
+    const infoStyle = TextStyle(
+      fontSize: 13.5,
+      height: 1.4,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    const countStyle = TextStyle(
+      fontSize: 13,
+      height: 1.35,
+      fontWeight: FontWeight.w600,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    const leftStyle = TextStyle(
+      fontSize: 13,
+      height: 1.35,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
     const percentStyle = TextStyle(
       fontSize: 23,
       height: 1.15,
@@ -480,6 +614,7 @@ class TransferHero extends StatelessWidget {
     );
     final percent = view.percent;
     final plain = view.info;
+    final steady = view.steady;
     return Container(
       key: const ValueKey('hero'),
       padding: EdgeInsets.symmetric(
@@ -496,9 +631,22 @@ class TransferHero extends StatelessWidget {
         style: TextStyle(color: ink),
         child: LayoutBuilder(
           builder: (context, box) {
+            // Of a panel that stands still, the percentage at its widest:
+            // three digits.
             final percentWide = percent == null
                 ? 0.0
-                : textWidths(context, percent, percentStyle).line + 11;
+                : textWidths(
+                        context,
+                        steady == null
+                            ? percent
+                            : widestDigits(
+                                context,
+                                percent.replaceFirst(RegExp(r'\d+'), '000'),
+                                percentStyle,
+                              ),
+                        percentStyle,
+                      ).line +
+                      11;
             // The room the words have beside the badge; where the title's
             // longest word does not fit beside the percentage, that
             // stands under the words; where it still does not fit, the
@@ -509,7 +657,18 @@ class TransferHero extends StatelessWidget {
             // Its parts whole; where one of them is wider than the panel,
             // at least each number with its unit; else as any words.
             var info = plain;
-            if (plain != null && view.infoInParts) {
+            // What decides where the words go: of a panel that stands
+            // still, its numbers at their widest, not those of now.
+            final wide = plain == null || steady == null
+                ? null
+                : [
+                    for (final sample in steady.info)
+                      widestDigits(context, sample, infoStyle),
+                  ];
+            if (wide != null) {
+              // One under the other: the longest word of them all counts.
+              info = wide.map(unitsWhole).join('\n');
+            } else if (plain != null && view.infoInParts) {
               info =
                   [partsWhole(plain), unitsWhole(plain)]
                       .where(
@@ -518,11 +677,40 @@ class TransferHero extends StatelessWidget {
                       .firstOrNull ??
                   plain;
             }
+            // The percentage stands beside the words where the title has
+            // room for it and what is under the title does not need its
+            // place: of a panel that stands still, where the widest
+            // amount is one line beside it.
             final beside =
                 percent != null &&
                 wordsFit(context, view.title, titleStyle, room - percentWide) &&
-                (info == null ||
-                    wordsFit(context, info, infoStyle, room - percentWide));
+                (wide != null
+                    ? wide.every(
+                        (sample) =>
+                            textWidths(
+                              context,
+                              partsWhole(sample.split(' · ').first),
+                              infoStyle,
+                            ).line <=
+                            room - percentWide,
+                      )
+                    : (info == null ||
+                          wordsFit(
+                            context,
+                            info,
+                            infoStyle,
+                            room - percentWide,
+                          )));
+            // The lines of the numbers, each drawn as one line.
+            final infoRoom = beside ? room - percentWide : room;
+            final lines = plain == null || wide == null
+                ? null
+                : steadyLines(
+                    plain,
+                    wide,
+                    (text) =>
+                        textWidths(context, text, infoStyle).line <= infoRoom,
+                  );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -538,7 +726,30 @@ class TransferHero extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(view.title, style: titleStyle),
-                          if (info != null)
+                          if (lines != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Semantics(
+                                label: plain,
+                                child: ExcludeSemantics(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      for (final (i, line) in lines.indexed)
+                                        Text(
+                                          line,
+                                          key: ValueKey('hero-info-$i'),
+                                          style: infoStyle,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          else if (info != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
@@ -553,7 +764,19 @@ class TransferHero extends StatelessWidget {
                     if (percent != null && beside) ...[
                       const SizedBox(width: 11),
                       ExcludeSemantics(
-                        child: Text(percent, style: percentStyle),
+                        // As wide as it gets, so that the words beside
+                        // it keep their room while it grows.
+                        child: SizedBox(
+                          width: steady == null ? null : percentWide - 11,
+                          child: Text(
+                            percent,
+                            key: const ValueKey('hero-percent'),
+                            style: percentStyle,
+                            textAlign: TextAlign.end,
+                            maxLines: steady == null ? null : 1,
+                            softWrap: steady == null,
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -562,7 +785,11 @@ class TransferHero extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: ExcludeSemantics(
-                      child: Text(percent, style: percentStyle),
+                      child: Text(
+                        percent,
+                        key: const ValueKey('hero-percent'),
+                        style: percentStyle,
+                      ),
                     ),
                   ),
                 if (view.fraction case final fraction?)
@@ -577,7 +804,18 @@ class TransferHero extends StatelessWidget {
                       value: percent ?? '',
                     ),
                   ),
-                if (view.count != null || view.left != null)
+                if (steady != null && view.count != null)
+                  Padding(
+                    padding: EdgeInsets.only(top: dense ? 5 : 9),
+                    child: _steadyUnder(
+                      context,
+                      steady,
+                      box.maxWidth,
+                      countStyle,
+                      leftStyle,
+                    ),
+                  )
+                else if (view.count != null || view.left != null)
                   Padding(
                     padding: EdgeInsets.only(top: dense ? 5 : 9),
                     child: Wrap(
@@ -586,19 +824,9 @@ class TransferHero extends StatelessWidget {
                       runSpacing: 2,
                       children: [
                         if (view.count case final count?)
-                          Text(
-                            count,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.35,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          Text(count, style: countStyle),
                         if (view.left case final left?)
-                          Text(
-                            left,
-                            style: const TextStyle(fontSize: 13, height: 1.35),
-                          ),
+                          Text(left, style: leftStyle),
                       ],
                     ),
                   ),

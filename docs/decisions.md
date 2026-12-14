@@ -3096,6 +3096,37 @@ Decided:
 
 Nothing that travels between devices changed.
 
+## The numbers of a transfer's panel stand still (2026-12-14, 2.2.1)
+
+On a phone in Serbian the line "539,6 MB od 5,1 GB · 11,8 MB/s" of the
+big panel was one line or two as its numbers changed, so the panel
+jumped while a transfer ran. The owner wants it steady, and on one line
+where that is possible.
+
+- **The room and the language decide, never the numbers of the
+  moment.** The panel measures the line as wide as it can get: every
+  digit the widest of the font, the largest numbers ("999,9 MB od
+  999,9 GB · 999,9 MB/s"), made from the real words, once for each set
+  of units (megabytes are not as wide as gigabytes), and always with
+  the speed.
+- **Where that fits on one line, it is always one line. Where it does
+  not, it is always two:** the amount on the first, the speed on the
+  second, with no dot between. The second line is there, empty, before
+  the speed is known. Where even the widest amount is wider than the
+  panel (text twice as large on a phone), the amount is cut after the
+  same word every time, never between a number and its unit.
+- **The percentage keeps the width of "100%"**, so the title beside it
+  does not move as it grows; it stands under the words where the widest
+  amount needs its place.
+- **Under the bar the same:** "0 of 5 sent" and "About 7 min left"
+  share a line where both fit at their widest, else each has its own,
+  and the room of the time is kept before it is known.
+- **Figures of one width** for these lines, the percentage and each
+  file's percentage, so nothing shifts sideways.
+- The cost, accepted: on a phone at the usual text size the widest line
+  does not fit beside the percentage, so it is two lines there always,
+  also for numbers that would have fitted on one.
+
 ## Checking for duplicates before sending (2026-12-14)
 
 The design is `designs/latest/duplicate-check/` (GUIDE.md). Built: what

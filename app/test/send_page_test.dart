@@ -215,10 +215,9 @@ void main() {
       expect(find.text('Sending · 28%'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
       expect(find.text('To MacBook Pro'), findsOneWidget);
-      expect(
-        find.text(partsWhole('56.3 MB of 200.0 MB · 14.0 MB/s')),
-        findsOneWidget,
-      );
+      // On a phone the amount and the speed each have their line.
+      expect(find.text(partsWhole('56.3 MB of 200.0 MB')), findsOneWidget);
+      expect(find.text(partsWhole('14.0 MB/s')), findsOneWidget);
       expect(find.text('28%'), findsOneWidget);
       expect(find.text('0 of 5 sent'), findsOneWidget);
       expect(find.text('Less than a minute left'), findsOneWidget);

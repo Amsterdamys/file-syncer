@@ -80,6 +80,27 @@ emulator or a simulator.
   time a device falls silent. A search every minute is still not
   started while something is sent or waits.
 
+## The numbers of a transfer's panel stand still: seen only in tests (2026-12-14)
+
+Built for 2.2.1 (`docs/decisions.md`, "The numbers of a transfer's
+panel stand still"). Seen only in tests (`hero_steady_test.dart`), in
+the test's font: on no phone, in no window, with no real transfer.
+
+- In the tests, at the usual text size: one line in the small window
+  (420 wide) and the wide one (1190), also side by side there; two
+  lines (amount, speed) on a phone (396 and 320 wide) and in the
+  standard window (810), alone and side by side. With text twice as
+  large: three lines on a phone and in the standard window alone (the
+  amount is cut after "of"), two elsewhere. A real device's font is
+  another, so where one line fits may differ there; that it does not
+  change while a transfer runs does not depend on the font.
+- **Before the first bytes of an arrival are measured** its panel has
+  no numbers, no percentage and no bar yet; when they come, the panel
+  grows once. Not changed.
+- A number larger than the widest that was measured (more than
+  999.9 GB, or a count of files with more digits than the total) is
+  drawn on its line all the same and may be cut at the panel's edge.
+
 ## A device that talks to us is online: seen on no device; the Windows delay is not explained (2026-12-14)
 
 Built for 2.2.1 (`docs/decisions.md`, "A device that talks to us is
