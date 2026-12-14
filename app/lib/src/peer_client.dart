@@ -188,6 +188,32 @@ class Asked<T> {
   final Peer? who;
 }
 
+/// The answer to a question of auto-sync: [reply] and [who] gave it; or
+/// the rule is not allowed there ([refused] says why); or the device
+/// knows no such question ([cannot]: a version from before); or no
+/// usable answer came (none of them).
+class SyncReply<T> {
+  const SyncReply(T this.reply, Peer this.who) : refused = null, cannot = false;
+  const SyncReply.refused(SyncWhy this.refused, Peer this.who)
+    : reply = null,
+      cannot = false;
+  const SyncReply.cannot()
+    : reply = null,
+      who = null,
+      refused = null,
+      cannot = true;
+  const SyncReply.none()
+    : reply = null,
+      who = null,
+      refused = null,
+      cannot = false;
+
+  final T? reply;
+  final Peer? who;
+  final SyncWhy? refused;
+  final bool cannot;
+}
+
 /// A device's answer to a new request; [id] names the request from then
 /// on, [who] is the device that answered.
 class OfferReply {
@@ -408,6 +434,9 @@ class PeerClient {
     List<OfferFile> files = const [],
     OfferPlan? plan,
     Duration timeout = const Duration(seconds: 5),
+    String? sync,
+    SyncScope syncScope = SyncScope.fresh,
+    void Function(SyncWhy why)? onUnapproved,
   }) async {
     final url = _at(base, [kOfferSegment]);
     List<int> body({required bool listed, bool folders = true}) => utf8.encode(
@@ -420,6 +449,11 @@ class PeerClient {
         // What the user confirmed after a check: a device from before
         // is never sent one.
         kPlanKey: ?plan?.toJson(),
+        // A batch of a rule of auto-sync: only ever to a device that
+        // said it knows them ([syncOffer]).
+        kSyncKey: ?sync,
+        if (sync != null && syncScope == SyncScope.all)
+          kScopeKey: syncScope.wire,
         if (listed)
           kFilesKey: [
             for (final file in files)
@@ -457,6 +491,12 @@ class PeerClient {
     final id = json?[kIdKey];
     final who = Peer.fromJson(json?[kWhoKey]);
     if (who == null) return null;
+    if (sync != null) {
+      if (SyncRefusal.fromJson(json) case final refusal?) {
+        onUnapproved?.call(refusal.why);
+        return null;
+      }
+    }
     final said = json?[kAtOnceKey];
     final atOnce = said is int && said >= 1
         ? (said > kUploadsAtOnce ? kUploadsAtOnce : said)
@@ -596,6 +636,7 @@ class PeerClient {
     void Function(int sent)? onProgress,
     void Function(String savedAs)? onSaved,
     CancelSignal? cancel,
+    String? delivery,
   }) async {
     bool stopped() => cancel?.cancelled ?? false;
     if (stopped()) return UploadOutcome.cancelled;
@@ -612,6 +653,7 @@ class PeerClient {
         onProgress,
         cancel,
         onSaved,
+        delivery,
       );
     } on FileSystemException {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.failed;
@@ -637,6 +679,7 @@ class PeerClient {
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
     void Function(String savedAs)? onSaved,
+    String? delivery,
   ) async {
     final modified = await file.lastModified();
     // Taken here, right before the connection, and kept to the end.
@@ -679,6 +722,7 @@ class PeerClient {
         ..set(kTakenAtHeader, '${modified.millisecondsSinceEpoch}')
         ..set(kOfferHeader, offerId);
       if (index != null) request.headers.set(kFileHeader, '$index');
+      if (delivery != null) request.headers.set(kSyncFileHeader, delivery);
       if (folder != null && folder.isNotEmpty) {
         request.headers.set(kFolderHeader, Uri.encodeComponent(folder));
       }
@@ -721,6 +765,127 @@ class PeerClient {
       waiting = null;
     }
   }
+
+  /// Asks whatever listens at [base], as a device of this circle, who
+  /// it is and whether it can be asked to receive a folder by itself
+  /// (`"sync": true` in `GET /who`). `null` when no device of the circle
+  /// answered.
+  Future<({Peer who, bool sync})?> whoSyncs(
+    Uri base, {
+    Duration timeout = const Duration(seconds: 3),
+  }) async {
+    final json = await _call('GET', _at(base, [kWhoSegment]), timeout);
+    final who = Peer.fromJson(json?[kWhoKey]);
+    if (json == null || who == null) return null;
+    return (who: who, sync: json[kSyncKey] == true);
+  }
+
+  /// One question of auto-sync: [body] to [segments], read with [read].
+  /// Never sent to a device that did not say it knows them: the caller
+  /// sees to that.
+  Future<SyncReply<T>> _sync<T>(
+    Uri base,
+    List<String> segments,
+    Map<String, Object> body,
+    Duration timeout,
+    T? Function(Object? json) read,
+  ) async {
+    final (status, json) = await _exchange(
+      'POST',
+      _at(base, segments),
+      timeout,
+      body: utf8.encode(jsonEncode(body)),
+      limit: kMaxCheckBytes,
+    );
+    if (status == HttpStatus.notFound) return const SyncReply.cannot();
+    final who = Peer.fromJson(json?[kWhoKey]);
+    if (json == null || who == null) return const SyncReply.none();
+    if (SyncRefusal.fromJson(json) case final refusal?) {
+      return SyncReply.refused(refusal.why, who);
+    }
+    final reply = read(json);
+    return reply == null ? const SyncReply.none() : SyncReply(reply, who);
+  }
+
+  /// `POST /sync/ask`: may the rule's folder be copied to the device at
+  /// [base] by itself? The answer is how the rule stands there.
+  Future<SyncReply<SyncAnswer>> syncAsk(
+    Uri base,
+    SyncAsk ask, {
+    Duration timeout = const Duration(seconds: 5),
+  }) => _sync(
+    base,
+    [kSyncSegment, kSyncAskSegment],
+    ask.toJson(),
+    timeout,
+    SyncAnswer.fromJson,
+  );
+
+  /// `POST /sync/<rule>/end`: the rule is over for the device at [base].
+  /// Whether it was told.
+  Future<bool> syncEnd(
+    Uri base,
+    String rule,
+    SyncEnd end, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final reply = await _sync(
+      base,
+      [kSyncSegment, rule, kSyncEndSegment],
+      end.toJson(),
+      timeout,
+      (json) => json is Map && json[kStateKey] == kStateEnded ? true : null,
+    );
+    return reply.reply ?? false;
+  }
+
+  /// `POST /sync/<rule>/known`: which of these deliveries are in the
+  /// book of the device at [base]?
+  Future<SyncReply<SyncKnownReply>> syncKnown(
+    Uri base,
+    String rule,
+    SyncKnownRequest request, {
+    Duration timeout = const Duration(seconds: 10),
+  }) => _sync(
+    base,
+    [kSyncSegment, rule, kSyncKnownSegment],
+    request.toJson(),
+    timeout,
+    SyncKnownReply.fromJson,
+  );
+
+  /// [presence], for the rule [rule] of this device ([from]): the files
+  /// are looked for in the folder of that rule, when it is allowed.
+  Future<SyncReply<PresenceReply>> syncPresence(
+    Uri base,
+    String check,
+    List<CheckItem> items, {
+    required String rule,
+    required Peer from,
+    Duration timeout = const Duration(seconds: 10),
+  }) => _sync(
+    base,
+    [kCheckSegment],
+    PresenceRequest(check, items, sync: rule, from: from).toJson(),
+    timeout,
+    PresenceReply.fromJson,
+  );
+
+  /// [same], for the rule [rule] of this device ([from]).
+  Future<SyncReply<SameReply>> syncSame(
+    Uri base,
+    String check,
+    List<SameItem> items, {
+    required String rule,
+    required Peer from,
+    Duration timeout = const Duration(seconds: 10),
+  }) => _sync(
+    base,
+    [kCheckSegment, kSameSegment],
+    SameRequest(check, items, sync: rule, from: from).toJson(),
+    timeout,
+    SameReply.fromJson,
+  );
 
   /// The new device's first step of being added by the device at [base]:
   /// this device [from] and its [share]. The answer is the session that
