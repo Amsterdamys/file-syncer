@@ -751,6 +751,7 @@ class SendController extends ChangeNotifier {
     this.searchEvery = const Duration(seconds: 60),
     this.connection,
     this.checker,
+    this.isThere,
   }) : _seenKey = app.settings.key,
        _digests = SourceDigests(checker?.hasher ?? sha256OfFile) {
     app.addListener(_appChanged);
@@ -767,6 +768,13 @@ class SendController extends ChangeNotifier {
   /// How the check for duplicates asks the other devices. Without it
   /// nothing is checked, and everything is sent as it always was.
   final CheckNet? checker;
+
+  /// Asks the device with this id, at the address it was last at, whether
+  /// it is there now (`Search.isThere`: one direct "who is there?" with a
+  /// short time limit): the device as it answers, or `null`. Without it
+  /// nothing is asked: a send that breaks off says nothing about its
+  /// device, and [checkChosen] does nothing.
+  final Future<FoundDevice?> Function(String id, Uri address)? isThere;
 
   /// The digests of this device's files, each read once.
   final SourceDigests _digests;
@@ -965,6 +973,75 @@ class SendController extends ChangeNotifier {
   /// The last known device of every id that was listed.
   final _known = <String, SavedDevice>{};
 
+  /// The devices that were listed as found and then could not be reached
+  /// ([_unreachable]), each as it was found and with when it was last
+  /// seen then: taken out of [devices], so their rows are offline, until
+  /// a search finds them or they answer something. A search that does
+  /// not find one leaves it here: when it answers a send that waits for
+  /// it, it is listed as found again.
+  final _lost = <String, (FoundDevice, DateTime?)>{};
+
+  /// Of those, the ones that fell silent while the search under way was
+  /// looking: what that search heard of them is from before, and does
+  /// not count.
+  final _lostInSearch = <String>{};
+
+  /// The search that follows the one under way is one nobody asked for.
+  bool _onceMoreQuietly = false;
+
+  /// The device with [id] cannot be reached: a connection to it was
+  /// refused or got no answer. Its row is offline from this moment (when
+  /// it was last seen stays as it is, and so does its tick), and the
+  /// devices are looked for again, without a word, so that it is online
+  /// again as soon as it answers. Nothing for a device that is not
+  /// listed as found.
+  void _unreachable(String id) {
+    final was = _devices
+        .where((device) => device.peer.id == id && !device.outdated)
+        .firstOrNull;
+    if (was == null || _disposed) return;
+    _lost[id] = (was, app.knownDevices[id]?.lastSeen);
+    _devices = [
+      for (final device in _devices)
+        if (device.peer.id != id) device,
+    ];
+    // In the review it is a device that is checked when it connects.
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
+    if (_search != null) {
+      _lostInSearch.add(id);
+      if (!_searchOnceMore) _onceMoreQuietly = true;
+      _searchOnceMore = true;
+    } else if (app.hasKey) {
+      _quiet = true;
+      unawaited(search());
+    }
+    _changed();
+  }
+
+  /// The device with [id] answered: when it was taken for unreachable,
+  /// it is listed as found again, as it was found before, at [address]
+  /// when that is known.
+  void _reached(String id, [Uri? address]) {
+    _lostInSearch.remove(id);
+    final was = _lost.remove(id)?.$1;
+    if (was == null) return;
+    _devices = [
+      for (final other in _devices)
+        if (other.peer.id != id) other,
+      address == null || address == was.address
+          ? was
+          : FoundDevice(
+              peer: was.peer,
+              address: address,
+              folders: was.folders,
+              type: was.type,
+              checks: was.checks,
+            ),
+    ];
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
+    _changed();
+  }
+
   /// The ids of the devices that said, in a search of this run of the
   /// app, that they keep the folders of what they are sent
   /// ([FoundDevice.folders]). What a device of the circle said is also
@@ -1107,6 +1184,12 @@ class SendController extends ChangeNotifier {
       _newKey(key);
     }
     _keyChanged();
+    // Something of a device that was taken for unreachable got here
+    // since (its files arrived): it is there.
+    for (final id in [..._lost.keys]) {
+      final seen = app.knownDevices[id]?.lastSeen;
+      if (seen != null && seen != _lost[id]?.$2) _reached(id);
+    }
     // Add another device was closed: the device that was just added is on the
     // network now, so the list looks for it by itself. A search that is
     // under way may have looked before it joined; another follows it.
@@ -1137,6 +1220,8 @@ class SendController extends ChangeNotifier {
   void _newKey(String? key) {
     if (_searched && _searchedWith == key) return;
     _devices = const [];
+    _lost.clear();
+    _lostInSearch.clear();
     _touched.clear();
     _known.clear();
     _keepsFolders.clear();
@@ -1780,6 +1865,8 @@ class SendController extends ChangeNotifier {
       onChanged: () {
         if (identical(_draft, draft)) _changed();
       },
+      // One quick question says whether it is the device that is gone.
+      onUnreachable: (id) => unawaited(_askWhetherThere(id)),
     )..start();
   }
 
@@ -2313,7 +2400,10 @@ class SendController extends ChangeNotifier {
       final key = app.settings.key;
       final more = _searchOnceMore;
       _searchOnceMore = false;
+      final quietly = _onceMoreQuietly;
+      _onceMoreQuietly = false;
       if (!_disposed && key != null && (more || _searchedWith != key)) {
+        _quiet = quietly && _searchedWith == key;
         unawaited(search());
       }
     });
@@ -2362,6 +2452,17 @@ class SendController extends ChangeNotifier {
     _cut = null;
     app.events.searchEnded(found, took: now().difference(began));
     unawaited(_noteNetwork());
+    // A device that fell silent while this search looked was heard
+    // before that: the search that follows says whether it is there.
+    // Any other that was taken for unreachable and is found is there.
+    if (_lostInSearch.isNotEmpty) {
+      found = [
+        for (final device in found)
+          if (!_lostInSearch.contains(device.peer.id)) device,
+      ];
+    }
+    _lost.removeWhere((id, _) => found.any((device) => device.peer.id == id));
+    _lostInSearch.clear();
     _devices = found;
     _keepsFolders.addAll([
       for (final device in found)
@@ -2961,6 +3062,7 @@ class SendController extends ChangeNotifier {
         },
         onReached: (address) async {
           reached = true;
+          _reached(id, address);
           // It answered as itself, with the circle's key: seen now.
           if (app.settings.key == _triedWith) {
             // Under the last name a search gave it, if one did.
@@ -3010,9 +3112,17 @@ class SendController extends ChangeNotifier {
       _changed();
       return;
     }
+    // No connection to it: it is offline from now. Once for each time
+    // it falls silent, not for every try while it is waited for.
+    if (result.end == SendEnd.notFound && _away[id]?.end != SendEnd.notFound) {
+      _unreachable(id);
+    }
     if (result.end != SendEnd.notFound && result.end != SendEnd.busy) {
       _away.remove(id);
       _finish(send, result);
+      // It answered and then fell silent: it is asked once whether it is
+      // still there.
+      if (result.end == SendEnd.connectionLost) unawaited(_askWhetherThere(id));
       return;
     }
     if (cancel.cancelled && !madeWay) {
@@ -3059,6 +3169,31 @@ class SendController extends ChangeNotifier {
       });
     }
     _changed();
+  }
+
+  /// Something broke off with the device with [id] after it had been
+  /// found: a send to it in the middle of a file, or its check for
+  /// duplicates. It is asked once whether it is there ([isThere]), at the
+  /// address it was found at, and is offline when it does not answer.
+  /// One broken connection alone says little: the Wi-Fi may have stood
+  /// still for a moment, or the device answered with an error.
+  Future<void> _askWhetherThere(String id) async {
+    final ask = isThere;
+    final was = _devices
+        .where((device) => device.peer.id == id && !device.outdated)
+        .firstOrNull;
+    if (ask == null || was == null) return;
+    FoundDevice? answer;
+    try {
+      answer = await ask(id, was.address);
+    } on Object {
+      answer = null;
+    }
+    if (_disposed) return;
+    // Something is being sent to it again: that says how it is.
+    if (answer == null && !_queue.any((send) => send.target.id == id)) {
+      _unreachable(id);
+    }
   }
 
   /// [result] as it is, but ended as [end].

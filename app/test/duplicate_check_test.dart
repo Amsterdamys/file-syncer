@@ -14,7 +14,11 @@ void main() {
   late SourceDigests digests;
   late int changes;
 
+  /// The devices the check said it could not reach, in that order.
+  late List<String> unreached;
+
   setUp(() {
+    unreached = [];
     tmp = Directory.systemTemp.createTempSync('duplicate_check_test');
     devices = {};
     digests = SourceDigests();
@@ -94,6 +98,7 @@ void main() {
       sources: sources,
       targets: targets,
       onChanged: () => changes++,
+      onUnreachable: unreached.add,
     );
   }
 
@@ -355,16 +360,20 @@ void main() {
       expect(view.devices.single.state, DeviceCheckState.offline);
     });
 
-    test('one that stops answering in the middle leaves what was not '
-        'compared unchecked; checking again asks only about that', () async {
+    test('one that stops answering in the middle is offline, not a device '
+        'with files that could not be checked: nothing is asked of the '
+        'user, and whoever made the check is told; asking again asks '
+        'about everything', () async {
       final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)))
         ..silentFrom = 1;
       final check = checkOf(sourcesOf(trip), [target(mac)])..start();
       var view = await settled(check);
-      expect(view.devices.single.state, DeviceCheckState.unverified);
-      expect(view.devices.single.unverified, [0, 1, 2, 3, 4]);
-      expect(view.devices.single.findings[0].why, CheckFailure.network);
-      expect(view.devices.single.newCount, 3);
+      expect(view.devices.single.state, DeviceCheckState.offline);
+      expect(view.devices.single.unverified, isEmpty);
+      expect(view.unresolved, isFalse);
+      expect(view.canConfirm, isTrue);
+      expect(view.devices.single.sendCount, 8);
+      expect(unreached, ['mac1']);
       mac
         ..silentFrom = null
         ..presenceCalls.clear();
@@ -373,7 +382,44 @@ void main() {
       view = await settled(check);
       expect(view.devices.single.state, DeviceCheckState.done);
       expect(view.devices.single.matchCount, 5);
-      expect(mac.presenceCalls.single.map((i) => i.index), [0, 1, 2, 3, 4]);
+      expect(mac.presenceCalls.single, hasLength(8));
+    });
+
+    test('one that does not answer at all is offline, and that is told '
+        'too', () async {
+      final mac = add(FakeDevice('mac1', 'MacBook Pro')..away = true);
+      final view = await settled(
+        checkOf(sourcesOf(trip), [target(mac)])..start(),
+      );
+      expect(view.devices.single.state, DeviceCheckState.offline);
+      expect(unreached, ['mac1']);
+    });
+
+    test('one that is gone when its unchecked files are asked about again '
+        'is offline', () async {
+      final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)))
+        ..unknown['Trip/Route.pdf'] = CheckWhy.access;
+      final check = checkOf(sourcesOf(trip), [target(mac)])..start();
+      var view = await settled(check);
+      expect(view.devices.single.state, DeviceCheckState.unverified);
+      expect(unreached, isEmpty);
+      mac.away = true;
+      check.retry('mac1');
+      view = await settled(check);
+      expect(view.devices.single.state, DeviceCheckState.offline);
+      expect(view.canConfirm, isTrue);
+      expect(unreached, ['mac1']);
+    });
+
+    test('a device from before, or one that cannot tell about a file, is '
+        'not told as unreachable', () async {
+      final old = add(FakeDevice('pix1', 'Pixel 8')..old = true);
+      final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)))
+        ..unknown['Trip/Route.pdf'] = CheckWhy.access;
+      await settled(
+        checkOf(sourcesOf(trip), [target(old), target(mac)])..start(),
+      );
+      expect(unreached, isEmpty);
     });
 
     test('a device that was offline and is found is asked then', () async {

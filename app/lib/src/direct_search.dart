@@ -356,6 +356,24 @@ class DirectSearch {
   Future<FoundDevice?> askChecked(Uri base, {required String tag}) =>
       ask(_circleClient(identity()), base, tag: tag);
 
+  /// Asks [base] once, as [askChecked] does, but through a client of its
+  /// own that gives the device [patience] to take the connection, where
+  /// a search gives each address [connectTimeout]: this is one question
+  /// to one device that was there a moment ago, not one of hundreds to
+  /// addresses that mostly belong to nobody.
+  Future<FoundDevice?> askOnce(
+    Uri base, {
+    required String tag,
+    Duration patience = const Duration(seconds: 2),
+  }) async {
+    final client = circleClient(identity(), connectTimeout: patience);
+    try {
+      return await ask(client, base, tag: tag);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   HttpClient get _anyClient =>
       _anyCertificate ??= anyCertificateClient(connectTimeout: connectTimeout);
 
@@ -614,6 +632,30 @@ class Search {
   /// could not reach it there. The address may be someone else's by now,
   /// so the proof there is dropped, and the next search or send asks again.
   void unreached(String id, Uri address) => _proved.remove((id, address));
+
+  /// Whether the device with [id] is at [address] right now: one direct
+  /// "who is there?" (`GET /who`) to that address alone, answered or
+  /// given up within about two seconds. The device as it answered (its
+  /// name, its type, what it can do), or `null`: nothing answered there,
+  /// something else did, or another device. Then its proof there is
+  /// dropped as well ([unreached]). What the app asks when the user is
+  /// about to send to a device, and when something broke off with one.
+  Future<FoundDevice?> isThere(String id, Uri address) async {
+    final asking = tag();
+    if (asking == null) return null;
+    FoundDevice? answer;
+    try {
+      answer = await direct.askOnce(address, tag: asking);
+    } on Object {
+      // Something that is no device of the circle answers there.
+      answer = null;
+    }
+    if (answer != null && answer.peer.id == id && !answer.outdated) {
+      return answer;
+    }
+    unreached(id, address);
+    return null;
+  }
 
   /// The proofs of the circle that [identity] gives now; those of another
   /// circle are dropped.

@@ -1103,6 +1103,63 @@ void main() {
         sendAfter: Duration.zero,
       );
 
+      group('one quick question to one device (isThere)', () {
+        Search searching(
+          Future<FoundDevice?> Function(Uri base) answer, {
+          String? Function()? tagNow,
+        }) => Search(
+          tag: tagNow ?? () => tag,
+          oldTag: () => null,
+          identity: () => testIdentity,
+          announced: ({required tag, oldTag}) => const Stream.empty(),
+          direct: DirectSearch(
+            tag: tagNow ?? () => tag,
+            identity: () => testIdentity,
+            where: () async => const [],
+            ask: (client, base, {required tag}) => answer(base),
+          ),
+        );
+
+        test('the device answers as itself: it is handed back as it '
+            'answered, and only its address was asked', () async {
+          final asked = <Uri>[];
+          final search = searching((base) async {
+            asked.add(base);
+            return mac;
+          });
+          expect(await search.isThere(macId, mac.address), same(mac));
+          expect(asked, [mac.address]);
+        });
+
+        test('nothing answers there: null', () async {
+          final search = searching((base) async => null);
+          expect(await search.isThere(macId, mac.address), isNull);
+        });
+
+        test('another device answers there: null', () async {
+          final search = searching((base) async => phone);
+          expect(await search.isThere(macId, mac.address), isNull);
+        });
+
+        test('something that is no device of the circle answers there: '
+            'null', () async {
+          final search = searching(
+            (base) async => throw const HandshakeException('not ours'),
+          );
+          expect(await search.isThere(macId, mac.address), isNull);
+        });
+
+        test('without a key nothing is asked', () async {
+          var asked = 0;
+          final search = searching((base) async {
+            asked++;
+            return mac;
+          }, tagNow: () => null);
+          expect(await search.isThere(macId, mac.address), isNull);
+          expect(asked, 0);
+        });
+      });
+
       test(
         'the list holds what is announced and what answers when asked',
         () async {

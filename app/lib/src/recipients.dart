@@ -1502,9 +1502,7 @@ class _RecipientTileState extends State<RecipientTile> {
       children: [
         Padding(
           // The tick's room.
-          padding: EdgeInsetsDirectional.only(
-            end: TileStyle.markRoom,
-          ),
+          padding: EdgeInsetsDirectional.only(end: TileStyle.markRoom),
           child: Text(
             words.name,
             maxLines: 2,

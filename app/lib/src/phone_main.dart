@@ -193,6 +193,8 @@ Future<void> _run({
       same: client.same,
       end: client.endCheck,
     ),
+    // One quick question to one device: is it there right now?
+    isThere: search.isThere,
   );
   final joiner = Joiner(
     app: app,

@@ -114,7 +114,9 @@ enum CheckFailure {
   /// This device's own file could not be read, or changed meanwhile.
   source,
 
-  /// The other device stopped answering in the middle.
+  /// The other device stopped answering in the middle. In a review
+  /// ([DuplicateCheck]) that makes the whole device offline; no file is
+  /// shown with it.
   network,
 
   /// The other device said it cannot tell, and not why.
@@ -549,9 +551,10 @@ enum DeviceCheckState {
   /// way it always was, and it may save numbered copies.
   cannotCheck,
 
-  /// It is not there now. Everything can be confirmed all the same: it
-  /// is checked by itself when the send to it starts, and what it has
-  /// is skipped then.
+  /// It is not there now: it was not found, did not answer, or stopped
+  /// answering in the middle of its check. Everything can be confirmed
+  /// all the same: it is checked by itself when the send to it starts,
+  /// and what it has is skipped then.
   offline,
 
   /// It is being asked.
@@ -746,6 +749,7 @@ class DuplicateCheck {
     required List<CheckSource> sources,
     required List<CheckTarget> targets,
     required this.onChanged,
+    this.onUnreachable,
   }) : sources = List.unmodifiable(sources) {
     for (final target in targets) {
       _devices[target.id] = _Device(target);
@@ -756,6 +760,10 @@ class DuplicateCheck {
   final SourceDigests digests;
   final List<CheckSource> sources;
   final void Function() onChanged;
+
+  /// Told the id of a device that did not answer the check, or stopped
+  /// answering in the middle of it.
+  final void Function(String id)? onUnreachable;
   final _devices = <String, _Device>{};
   bool _cancelled = false;
 
@@ -820,24 +828,23 @@ class DuplicateCheck {
       }
       if (result == null || stale()) return;
       device.current = null;
+      // It did not answer, or stopped answering in the middle: the whole
+      // device is not there, which is not the same as a file that
+      // cannot be told about. Nothing of it is asked of the user: it is
+      // checked when the send to it starts.
+      final silent =
+          !result.cannot &&
+          (!result.reached ||
+              result.findings.values.any((f) => f.why == CheckFailure.network));
       if (result.cannot) {
         device
           ..state = DeviceCheckState.cannotCheck
           ..findings.clear();
-      } else if (!result.reached) {
-        if (only == null) {
-          device.state = DeviceCheckState.offline;
-        } else {
-          // It was there for the first check: what was asked again is
-          // still not checked.
-          for (final index in only) {
-            device.findings[index] = const FileFinding(
-              Finding.unverified,
-              why: CheckFailure.network,
-            );
-          }
-          device.state = DeviceCheckState.unverified;
-        }
+      } else if (silent) {
+        device
+          ..state = DeviceCheckState.offline
+          ..findings.clear();
+        onUnreachable?.call(target.id);
       } else if (only != null && result.place != device.place) {
         // Another receiving folder than the first check looked in:
         // nothing of that check holds.

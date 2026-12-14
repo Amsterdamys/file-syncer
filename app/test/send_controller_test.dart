@@ -215,6 +215,7 @@ void main() {
     int retries = 0,
     Duration retryWait = const Duration(milliseconds: 20),
     Duration searchEvery = const Duration(seconds: 60),
+    Future<FoundDevice?> Function(String id, Uri address)? isThere,
   }) async {
     app = AppController(
       known: known,
@@ -269,6 +270,7 @@ void main() {
       waitFor: waitFor,
       retryEvery: retryEvery,
       searchEvery: searchEvery,
+      isThere: isThere,
     );
     // The user of most of these tests: who ticks the one device that can
     // be sent to as soon as a search has found it alone, once, and only
@@ -5644,6 +5646,264 @@ void main() {
       shell().nextShared = const Shared.files([]);
       await send.takeShared();
       expect(send.held, isNull);
+    });
+  });
+
+  group('a device that cannot be reached is offline at once', () {
+    const wait = Duration(minutes: 10);
+
+    PickedFile named(String name) =>
+        PickedFile(File('${tmp.path}/$name')..writeAsStringSync(name));
+
+    DeviceChoice row(SendController send, [String id = 'mac1']) =>
+        send.recipients.singleWhere((row) => row.device.id == id);
+
+    /// A device with its key that has found Mac, with Mac ticked.
+    Future<SendController> ready({
+      Future<FoundDevice?> Function(String id, Uri address)? isThere,
+      Duration searchFor = const Duration(milliseconds: 50),
+      Stream<FoundDevice> Function()? browsing,
+    }) async {
+      final send = await build(
+        waitFor: wait,
+        isThere: isThere,
+        searchFor: searchFor,
+        browsing: browsing,
+      );
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      await send.search();
+      await eventually(() => send.targets.isNotEmpty);
+      return send;
+    }
+
+    /// Mac found, ticked and seen at [clock]; then it sleeps: it answers
+    /// nothing, and a search does not find it.
+    Future<SendController> withMacAsleep({
+      Future<FoundDevice?> Function(String id, Uri address)? isThere,
+    }) async {
+      final send = await ready(isThere: isThere);
+      expect(row(send).online, isTrue);
+      peer.away.add('mac1');
+      onWifi = [];
+      return send;
+    }
+
+    test(
+      'a send that cannot connect turns the tile offline as its waiting '
+      'begins, and the devices are looked for again without a word; the '
+      'device stays ticked, and last seen stays the last real contact',
+      () async {
+        final send = await withMacAsleep();
+        final seen = row(send).lastSeen;
+        expect(seen, isNotNull);
+        final before = browses;
+        var shownSearching = false;
+        send.addListener(() => shownSearching |= send.searching);
+        clock = clock.add(const Duration(minutes: 5));
+        unawaited(send.sendFiles([named('a.pdf')]));
+        await eventually(() => send.waiting != null);
+        expect(row(send).online, isFalse);
+        expect(row(send).chosen, isTrue);
+        expect(row(send).lastSeen, seen);
+        expect(send.onlineCount, 0);
+        expect(browses, before + 1);
+        expect(shownSearching, isFalse);
+        // It is tried again and again; the network is swept once only.
+        final then = peer.tried;
+        await eventually(() => peer.tried >= then + 3);
+        expect(browses, before + 1);
+        send.cancelWaiting();
+      },
+    );
+
+    test('a text that cannot connect does the same', () async {
+      final send = await withMacAsleep();
+      unawaited(send.sendText('hello'));
+      await eventually(() => send.waiting != null);
+      expect(row(send).online, isFalse);
+      send.cancelWaiting();
+    });
+
+    test('sending again to a device that has fallen asleep since does the '
+        'same', () async {
+      final send = await ready();
+      peer.outcomes.add(UploadOutcome.failed);
+      await send.prepare([named('a.pdf')]);
+      await send.sendPrepared();
+      expect(send.shown!.canResend, isTrue);
+      expect(row(send).online, isTrue);
+      peer.away.add('mac1');
+      onWifi = [];
+      unawaited(send.resend());
+      await eventually(() => send.waiting != null);
+      expect(row(send).online, isFalse);
+      send.cancelWaiting();
+    });
+
+    test('the send is cancelled: the tile stays offline until a search '
+        'finds the device', () async {
+      final send = await withMacAsleep();
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      send.cancelWaiting();
+      await sending;
+      expect(row(send).online, isFalse);
+      await send.search();
+      expect(row(send).online, isFalse);
+
+      onWifi = [device('mac1', 'Mac')];
+      await send.search();
+      expect(row(send).online, isTrue);
+    });
+
+    test('the device answers the send that waits: online again', () async {
+      final send = await withMacAsleep();
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      expect(row(send).online, isFalse);
+      peer.away.clear();
+      await sending;
+      expect(peer.uploads, [('a.pdf', 'a.pdf')]);
+      expect(row(send).online, isTrue);
+    });
+
+    test('any contact with it makes it online again: its files arrive '
+        'here', () async {
+      final send = await withMacAsleep();
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      send.cancelWaiting();
+      await sending;
+      expect(row(send).online, isFalse);
+      clock = clock.add(const Duration(minutes: 1));
+      app.sawDevice(mac);
+      expect(row(send).online, isTrue);
+      expect(row(send).lastSeen, clock.toUtc());
+    });
+
+    test('a search that was under way when the device did not answer does '
+        'not bring it back: one more follows it, in silence', () async {
+      StreamController<FoundDevice>? air;
+      final send = await ready(
+        searchFor: const Duration(minutes: 1),
+        browsing: () => air?.stream ?? Stream.fromIterable(onWifi),
+      );
+      // A search begins, and hears the device just before it sleeps.
+      final first = air = StreamController<FoundDevice>();
+      send.cameToFront();
+      await eventually(() => first.hasListener);
+      first.add(device('mac1', 'Mac'));
+      peer.away.add('mac1');
+      final second = air = StreamController<FoundDevice>();
+      final before = browses;
+      unawaited(send.sendFiles([named('a.pdf')]));
+      await eventually(() => send.waiting != null);
+      expect(row(send).online, isFalse);
+      expect(browses, before);
+      await first.close();
+      await eventually(() => second.hasListener);
+      expect(row(send).online, isFalse);
+      expect(send.searching, isFalse);
+      // The one after it began after the device fell silent: it counts.
+      second.add(device('mac1', 'Mac'));
+      await second.close();
+      await eventually(() => row(send).online);
+      send.cancelWaiting();
+    });
+
+    test('a device that answers "busy" is not offline', () async {
+      final send = await ready();
+      peer.busy.add('mac1');
+      final before = browses;
+      unawaited(send.sendFiles([named('a.pdf')]));
+      await eventually(() => send.waiting != null);
+      expect(row(send).online, isTrue);
+      expect(browses, before);
+      send.cancelWaiting();
+    });
+
+    test('nor one whose user says no', () async {
+      final send = await ready();
+      peer.declining.add('mac1');
+      final before = browses;
+      await send.sendFiles([named('a.pdf')]);
+      expect(send.lastSent!.$1, 'Declined on Mac.');
+      expect(row(send).online, isTrue);
+      expect(browses, before);
+    });
+
+    test('nor one whose user is being asked', () async {
+      final send = await ready();
+      peer.asking.add('mac1');
+      final before = browses;
+      unawaited(send.sendFiles([named('a.pdf')]));
+      await eventually(() => underWay(send, 'Mac', SendStage.asking));
+      expect(row(send).online, isTrue);
+      expect(browses, before);
+      send.cancel();
+    });
+
+    test('nor one that refuses a file', () async {
+      final asked = <String>[];
+      final send = await ready(
+        isThere: (id, address) async {
+          asked.add(id);
+          return null;
+        },
+      );
+      peer.outcomes.add(UploadOutcome.failed);
+      final before = browses;
+      await send.sendFiles([named('a.pdf')]);
+      expect(send.lastSentOk, isFalse);
+      expect(row(send).online, isTrue);
+      expect(browses, before);
+      expect(asked, isEmpty);
+    });
+
+    group('the connection breaks in the middle of a file', () {
+      Future<(SendController, List<(String, Uri)>)> broken(
+        FoundDevice? Function() answer,
+      ) async {
+        final asked = <(String, Uri)>[];
+        final send = await ready(
+          isThere: (id, address) async {
+            asked.add((id, address));
+            return answer();
+          },
+        );
+        peer
+          ..outcomes.add(UploadOutcome.networkError)
+          ..gone = true;
+        await send.sendFiles([named('a.pdf')]);
+        expect(send.lastSentOk, isFalse);
+        return (send, asked);
+      }
+
+      test('the device is asked once whether it is there; it answers: it '
+          'is not offline', () async {
+        final (send, asked) = await broken(() => device('mac1', 'Mac'));
+        final before = browses;
+        await eventually(() => asked.isNotEmpty);
+        await pumpEventQueue();
+        expect(asked, [('mac1', Uri.parse('http://192.168.1.23:8765'))]);
+        expect(row(send).online, isTrue);
+        expect(browses, before);
+      });
+
+      test('it does not answer: offline, and the devices are looked for '
+          'again', () async {
+        late int before;
+        final (send, asked) = await broken(() {
+          before = browses;
+          // It sleeps: the search that follows does not find it either.
+          onWifi = [];
+          return null;
+        });
+        await eventually(() => !row(send).online);
+        expect(asked, hasLength(1));
+        expect(browses, before + 1);
+      });
     });
   });
 }

@@ -33,6 +33,10 @@ void main() {
   late Set<String> checking;
   SourceHasher? hasher;
 
+  /// The devices that were asked whether they are there, and what each
+  /// answers: those of [onWifi] by default.
+  late List<String> askedThere;
+
   FakeDevice at(Uri base) =>
       devices.values.firstWhere((device) => device.base == base);
 
@@ -116,6 +120,17 @@ void main() {
       searchFor: const Duration(milliseconds: 30),
       waitFor: const Duration(seconds: 30),
       retryEvery: const Duration(milliseconds: 5),
+      isThere: (id, address) async {
+        askedThere.add(id);
+        final device = devices[id]!;
+        return device.away
+            ? null
+            : FoundDevice(
+                peer: device.peer,
+                address: device.base,
+                checks: checking.contains(id),
+              );
+      },
       checker: checker
           ? CheckNet(
               presence: (base, check, items) => at(base).presence(check, items),
@@ -193,6 +208,7 @@ void main() {
     onWifi = {};
     checking = {};
     hasher = null;
+    askedThere = [];
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
@@ -365,6 +381,37 @@ void main() {
       view = await reviewed(send);
       expect(view.canConfirm, isTrue);
       expect(send.confirmChecked(), Confirmed.sent);
+    });
+
+    test('a device that falls asleep while it is checked is offline in the '
+        'review and on Home, not a device with files that could not be '
+        'checked: the list can be confirmed', () async {
+      final mac = add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5)))
+        ..silentFrom = 1;
+      final send = await build();
+      expect(send.recipients.single.online, isTrue);
+      await send.prepare(pick(trip));
+      // The lid is closed: it answers nothing more, and no search finds it.
+      mac.away = true;
+      onWifi.clear();
+      final view = await reviewed(send);
+      expect(view.of('mac1')!.state, DeviceCheckState.offline);
+      expect(view.of('mac1')!.unverified, isEmpty);
+      expect(view.canConfirm, isTrue);
+      await eventually(() => !send.recipients.single.online);
+      expect(askedThere, ['mac1']);
+      expect(send.recipients.single.chosen, isTrue);
+    });
+
+    test('a device whose check fails and that says it is there stays '
+        'online', () async {
+      add(FakeDevice('mac1', 'MacBook Pro', having(trip, 5))).silentFrom = 1;
+      final send = await build();
+      await send.prepare(pick(trip));
+      await reviewed(send);
+      await eventually(() => askedThere.isNotEmpty);
+      await pumpEventQueue();
+      expect(send.recipients.single.online, isTrue);
     });
 
     test('while a device is being asked nothing can be confirmed', () async {
