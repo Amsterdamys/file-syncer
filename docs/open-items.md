@@ -35,7 +35,10 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 
 ## 2.1.2: folders: not tried; the Windows parts seen on one laptop
 
-Built on 2026-12-13 (`docs/decisions.md`). Seen on the laptop (Windows
+Built on 2026-12-13 (`docs/decisions.md`) and published as 2.1.2
+(build 11) on 2026-12-14, when the owner asked for it; a test build
+(build 10) was on their Mac, two phones and laptop for a short while
+before, and what they tried on it was not reported. Seen on the laptop (Windows
 10) on 2026-12-14 with the build run from its build folder, not
 installed: closing the window hides it and its taskbar button, the icon
 stays next to the clock, a click on it (sent as a message, not with the
