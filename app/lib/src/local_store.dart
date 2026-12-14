@@ -1,0 +1,219 @@
+import 'dart:io';
+
+import 'package:sqlite3/sqlite3.dart';
+
+/// A device of the user's that this one has reached at some time.
+class KnownDevice {
+  const KnownDevice({
+    required this.id,
+    required this.name,
+    required this.added,
+    this.lastSeen,
+  });
+
+  final String id;
+
+  /// The name it gave itself when it was last reached.
+  final String name;
+
+  /// When it last answered as a device of the circle (UTC); `null` when
+  /// that is not known.
+  final DateTime? lastSeen;
+
+  /// When it was first written down (UTC).
+  final DateTime added;
+}
+
+/// The app's own small database: one SQLite file beside the settings
+/// file. It holds what the app has learned and could learn again, never
+/// what it was told in confidence: no key, no code, no digits, no token,
+/// nothing of a file's contents. Today that is the devices of the user's
+/// circle that were reached ([devices]).
+///
+/// The schema has a number (`PRAGMA user_version`); [_steps] brings a file
+/// of an earlier one up to [newest], a step at a time. A later table is
+/// one more step.
+///
+/// Every method here can throw a [SqliteException]; `KnownDevices` is what
+/// the app talks to, and it goes on without the database then.
+class LocalStore {
+  LocalStore._(this._db);
+
+  final Database _db;
+
+  /// The number of the schema this version of the app works with.
+  static const int newest = 1;
+
+  /// Step `n` takes a database from schema `n` to `n + 1`. A step is
+  /// never changed once it was published: a later change is a new step.
+  static final List<void Function(Database db)> _steps = [
+    // 0 → 1: the devices of the circle that were reached. `circle` is the
+    // circle's public tag (what its devices announce), never its key.
+    (db) => db.execute('''
+      CREATE TABLE known_devices (
+        circle TEXT NOT NULL,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        last_seen INTEGER,
+        added INTEGER NOT NULL,
+        PRIMARY KEY (circle, id)
+      )
+    '''),
+  ];
+
+  /// A database that lives in memory and goes with it: for tests, and for
+  /// nothing else.
+  factory LocalStore.memory() => LocalStore._(_ready(sqlite3.openInMemory()));
+
+  /// Opens the database in [file], making it and its folder when they are
+  /// not there. A file that cannot be used (damaged, no database at all,
+  /// or of a later version of the app) is moved aside under the name
+  /// `<name>.damaged-<time>` in the same folder, never deleted, and a new
+  /// one is started in its place; [log] gets one line about it, which
+  /// names no folder. `null` when even that fails: the app then runs
+  /// without a database. Never throws.
+  static LocalStore? open(File file, {required void Function(String) log}) {
+    try {
+      file.parent.createSync(recursive: true);
+      return _open(file);
+    } on Object catch (first) {
+      try {
+        if (file.existsSync()) {
+          _moveAside(file);
+          final store = _open(file);
+          log(
+            'local database: could not be used (${_why(first)}); it was '
+            'moved aside and a new one started',
+          );
+          return store;
+        }
+      } on Object {
+        // Said below.
+      }
+      log(
+        'local database: cannot be opened (${_why(first)}); going on '
+        'without it',
+      );
+      return null;
+    }
+  }
+
+  /// What went wrong, without the path that an error's own text may hold.
+  static String _why(Object error) => switch (error) {
+    SqliteException(:final resultCode) => 'SQLite error $resultCode',
+    FileSystemException(:final osError) =>
+      'file error ${osError?.errorCode ?? '?'}',
+    _ => '${error.runtimeType}',
+  };
+
+  static LocalStore _open(File file) {
+    final db = sqlite3.open(file.path);
+    try {
+      return LocalStore._(_ready(db));
+    } on Object {
+      db.dispose();
+      rethrow;
+    }
+  }
+
+  /// [db] at the newest schema, checked: throws for one that is damaged
+  /// or of a later version.
+  static Database _ready(Database db) {
+    final check = db.select('PRAGMA quick_check');
+    if (check.length != 1 || check.single.values.single != 'ok') {
+      throw StateError('damaged');
+    }
+    final at = db.userVersion;
+    if (at > newest) throw StateError('of a later version');
+    if (at < newest) {
+      db.execute('BEGIN');
+      try {
+        for (var step = at; step < newest; step++) {
+          _steps[step](db);
+        }
+        db.userVersion = newest;
+        db.execute('COMMIT');
+      } on Object {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
+    return db;
+  }
+
+  /// Renames [file], and what SQLite keeps beside it, out of the way.
+  static void _moveAside(File file) {
+    final mark = '.damaged-${DateTime.now().toUtc().millisecondsSinceEpoch}';
+    file.renameSync('${file.path}$mark');
+    for (final tail in const ['-journal', '-wal', '-shm']) {
+      final beside = File('${file.path}$tail');
+      if (beside.existsSync()) beside.renameSync('${file.path}$mark$tail');
+    }
+  }
+
+  /// The number of the schema the database is at.
+  int get schema => _db.userVersion;
+
+  /// The names of the columns of [table], in their order.
+  List<String> columns(String table) => [
+    for (final row in _db.select(
+      'SELECT name FROM pragma_table_info(?) ORDER BY cid',
+      [table],
+    ))
+      row['name'] as String,
+  ];
+
+  /// The devices written down for the circle with the tag [circle], in
+  /// the order they were first written down in.
+  List<KnownDevice> devices(String circle) => [
+    for (final row in _db.select(
+      'SELECT id, name, last_seen, added FROM known_devices '
+      'WHERE circle = ? ORDER BY added, rowid',
+      [circle],
+    ))
+      KnownDevice(
+        id: row['id'] as String,
+        name: row['name'] as String,
+        lastSeen: switch (row['last_seen']) {
+          final int ms => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+          _ => null,
+        },
+        added: DateTime.fromMillisecondsSinceEpoch(
+          row['added'] as int,
+          isUtc: true,
+        ),
+      ),
+  ];
+
+  /// The device [id] of [circle] answered at the moment [at], under
+  /// [name]: written down, or its name and time brought up to date.
+  void saw(
+    String circle, {
+    required String id,
+    required String name,
+    required DateTime at,
+  }) {
+    final ms = at.toUtc().millisecondsSinceEpoch;
+    _db.execute(
+      'INSERT INTO known_devices (circle, id, name, last_seen, added) '
+      'VALUES (?, ?, ?, ?, ?) '
+      'ON CONFLICT (circle, id) DO UPDATE SET '
+      'name = excluded.name, last_seen = excluded.last_seen',
+      [circle, id, name, ms, ms],
+    );
+  }
+
+  /// Drops the device [id] of [circle].
+  void forget(String circle, String id) => _db.execute(
+    'DELETE FROM known_devices WHERE circle = ? AND id = ?',
+    [circle, id],
+  );
+
+  /// Drops the devices of every circle but [circle]; with `null`, of
+  /// every circle.
+  void keepOnly(String? circle) => circle == null
+      ? _db.execute('DELETE FROM known_devices')
+      : _db.execute('DELETE FROM known_devices WHERE circle <> ?', [circle]);
+
+  void close() => _db.dispose();
+}

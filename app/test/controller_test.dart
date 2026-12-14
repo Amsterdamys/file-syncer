@@ -6,6 +6,7 @@ import 'package:screensync/src/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
+import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/settings.dart';
@@ -14,6 +15,7 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'store_helpers.dart';
 import 'tls_helpers.dart';
 
 void main() {
@@ -30,6 +32,7 @@ void main() {
   late Duration closeAfter;
   late Duration resultStays;
   AppController? controller;
+  KnownDevices? known;
 
   AppController build({
     int port = 0,
@@ -52,6 +55,7 @@ void main() {
     log: (_) {},
     retryEvery: const Duration(milliseconds: 100),
     countdownEvery: countdownEvery,
+    known: known,
   );
 
   /// A device of the test circle, with [saved] in its settings (and the
@@ -91,6 +95,7 @@ void main() {
       appPath: '/Applications/File Syncer.app',
     );
     shell = FakeShell();
+    known = null;
     announcer = FakeAnnouncer();
     awake = [];
     system = ['en'];
@@ -2500,6 +2505,190 @@ void main() {
       await other.takeKey(fresh);
       expect(await send(), isTrue);
       expect(folder.listSync(), hasLength(2));
+    });
+  });
+
+  group('the devices it has reached', () {
+    const pixel = Peer(id: 'aaaaaaaa11111111', name: 'Pixel 8');
+    const tablet = Peer(id: 'bbbbbbbb22222222', name: 'iPad');
+    final ticked = [
+      SavedDevice(id: pixel.id, name: pixel.name),
+      SavedDevice(id: tablet.id, name: tablet.name),
+    ];
+
+    test('a device that was seen is known with this moment, and with a '
+        'new name when it shows one', () async {
+      final (c, _) = await started();
+      expect(c.knownDevices, isEmpty);
+      var told = 0;
+      c.addListener(() => told++);
+      c.sawDevice(pixel);
+      expect(told, 1);
+      expect(c.knownDevices[pixel.id]!.name, 'Pixel 8');
+      expect(c.knownDevices[pixel.id]!.lastSeen, clock.toUtc());
+      clock = clock.add(const Duration(minutes: 12));
+      c.sawDevice(const Peer(id: 'aaaaaaaa11111111', name: 'Pixel 8 Pro'));
+      expect(c.knownDevices.values.single.name, 'Pixel 8 Pro');
+      expect(c.knownDevices.values.single.lastSeen, clock.toUtc());
+    });
+
+    test('not this device itself, and nothing without a key', () async {
+      final (c, _) = await started();
+      c.sawDevice(Peer(id: c.settings.id, name: 'Me'));
+      expect(c.knownDevices, isEmpty);
+      await c.close();
+      keyless();
+      final bare = build();
+      await bare.start();
+      bare.sawDevice(pixel);
+      expect(bare.knownDevices, isEmpty);
+    });
+
+    test('they are kept in the database, under the circle\'s tag and '
+        'never its key', () async {
+      final db = memoryStore();
+      known = KnownDevices(store: db);
+      final (c, _) = await started();
+      c.sawDevice(pixel);
+      expect(db.devices(testKey.tag).single.id, pixel.id);
+      expect(testKey.tag, isNot(contains(testKey.encode())));
+    });
+
+    test('a device whose files arrived is known from then', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                1,
+                3,
+                from: {'id': pixel.id, 'name': 'Pixel 8'},
+              ))['id']
+              as String;
+      await phone.put('a.txt', [1, 2, 3], id);
+      await phone.done(id);
+      await eventually(() => c.lastArrival != null);
+      expect(c.knownDevices.keys, [pixel.id]);
+    });
+
+    test('a sender that names itself with no device id is not written '
+        'down', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 3))['id'] as String;
+      await phone.put('a.txt', [1, 2, 3], id);
+      await phone.done(id);
+      await eventually(() => c.lastArrival != null);
+      expect(c.knownDevices, isEmpty);
+    });
+
+    test('a device whose text arrived is known from then', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                1,
+                2,
+                kind: 'text',
+                from: {'id': tablet.id, 'name': 'iPad'},
+              ))['id']
+              as String;
+      await phone.put('Text.txt', utf8.encode('hi'), id);
+      await phone.done(id);
+      await eventually(() => shell.shownTexts.isNotEmpty);
+      expect(c.knownDevices.keys, [tablet.id]);
+    });
+
+    test('a device whose request saved nothing is not written down', () async {
+      final (c, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      final id =
+          (await phone.offer(
+                1,
+                3,
+                from: {'id': pixel.id, 'name': 'Pixel 8'},
+              ))['id']
+              as String;
+      await eventually(() => shell.askOpen);
+      shell.answer(false);
+      await eventually(() => !shell.askOpen);
+      await phone.state(id);
+      await pumpEventQueue();
+      expect(c.knownDevices, isEmpty);
+    });
+
+    test('Start over with a new key: the known devices of the old circle '
+        'and the ticks go; the saved files stay', () async {
+      final db = memoryStore();
+      known = KnownDevices(store: db);
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, targets: ticked),
+      );
+      folder.createSync(recursive: true);
+      File('${folder.path}/kept.txt').writeAsStringSync('kept');
+      c.sawDevice(pixel);
+      c.sawDevice(tablet);
+      await c.startOver();
+      expect(c.knownDevices, isEmpty);
+      expect(db.devices(testKey.tag), isEmpty);
+      expect(c.settings.targets, isEmpty);
+      expect((await store.load()).targets, isEmpty);
+      expect(File('${folder.path}/kept.txt').readAsStringSync(), 'kept');
+    });
+
+    test('added to other devices: the same', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, targets: ticked),
+      );
+      c.sawDevice(pixel);
+      await c.takeKey(otherKey);
+      expect(c.knownDevices, isEmpty);
+      expect(c.settings.targets, isEmpty);
+      // Back in the first circle, nothing of before is there.
+      await c.takeKey(testKey);
+      expect(c.knownDevices, isEmpty);
+    });
+
+    test('the same key again changes nothing', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, targets: ticked),
+      );
+      c.sawDevice(pixel);
+      await c.takeKey(testKey);
+      expect(c.knownDevices, hasLength(1));
+      expect(c.settings.targets, hasLength(2));
+    });
+
+    test('a first key keeps the ticks the device had', () async {
+      store.file.writeAsStringSync(
+        jsonEncode({
+          'targets': [for (final device in ticked) device.toJson()],
+        }),
+      );
+      final c = build();
+      await c.start();
+      await c.startFirstDevice();
+      expect(c.settings.targets, hasLength(2));
+      expect((await store.load()).targets, hasLength(2));
+    });
+
+    test('a new key that cannot be saved leaves the ticks and the known '
+        'devices as they were', () async {
+      final (c, _) = await started(
+        saved: Settings(folder: folder.path, targets: ticked),
+      );
+      c.sawDevice(pixel);
+      final support = store.file.parent.path;
+      await Process.run('chmod', ['555', support]);
+      addTearDown(() => Process.run('chmod', ['755', support]));
+      await expectLater(c.startOver(), throwsA(isA<FileSystemException>()));
+      expect(c.settings.targets, hasLength(2));
+      expect(c.knownDevices.keys, [pixel.id]);
+    });
+
+    test('a device that has another id now is forgotten', () async {
+      final (c, _) = await started();
+      c.sawDevice(pixel);
+      c.sawDevice(tablet);
+      c.forgetDevice(pixel.id);
+      expect(c.knownDevices.keys, [tablet.id]);
     });
   });
 

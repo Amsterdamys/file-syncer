@@ -50,7 +50,6 @@ class Settings {
     this.startAtLogin = true,
     this.showOnReceive = false,
     this.targets = const [],
-    this.targetsChosen = false,
     this.language,
     this.background = true,
     this.key,
@@ -82,16 +81,12 @@ class Settings {
   final bool showOnReceive;
 
   /// The devices this one sends to, in the order they were chosen in;
-  /// none before the first choice.
+  /// none before the first choice. Only the user chooses them: a device
+  /// that is found is never ticked by itself.
   final List<SavedDevice> targets;
 
   /// The first of [targets]: "the" device wherever one is asked for.
   SavedDevice? get target => targets.firstOrNull;
-
-  /// Whether devices were chosen at some time, also when none is left
-  /// of them. Only before that is a device that is found alone chosen
-  /// by itself: who unticked every device wants none.
-  final bool targetsChosen;
 
   /// The language of the interface, as a code ("en", "ru", "sr"); `null`
   /// follows the system.
@@ -163,7 +158,6 @@ class Settings {
     startAtLogin: startAtLogin ?? this.startAtLogin,
     showOnReceive: showOnReceive ?? this.showOnReceive,
     targets: targets ?? (target != null ? [target] : this.targets),
-    targetsChosen: targetsChosen || targets != null || target != null,
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
     key: identical(key, _keep) ? this.key : key as String?,
@@ -283,7 +277,6 @@ class SettingsStore {
           ? showOnReceive
           : defaultShowOnReceive,
       targets: targets,
-      targetsChosen: targets.isNotEmpty || map['targets'] is List,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
       key: key is String ? CircleKey.decode(key)?.encode() : null,
@@ -332,9 +325,7 @@ class SettingsStore {
       // The first one also as a version from before the list reads
       // it: that version then still has its device.
       if (s.target != null) 'target': s.target!.toJson(),
-      // An empty list says that every device was unticked.
-      if (s.targets.isNotEmpty || s.targetsChosen)
-        'targets': [for (final device in s.targets) device.toJson()],
+      'targets': [for (final device in s.targets) device.toJson()],
       if (s.language != null) 'language': s.language,
       'background': s.background,
       'key': ?s.key,

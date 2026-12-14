@@ -7,6 +7,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'announcer.dart';
 import 'events.dart';
+import 'known_devices.dart';
 import 'l10n.dart';
 import 'login_item.dart';
 import 'peer_client.dart' show CircleAccess;
@@ -242,7 +243,42 @@ class AppController extends ChangeNotifier {
     this.closeAfter = const Duration(seconds: 2),
     this.resultStays = kResultStays,
     this.countdownEvery = const Duration(seconds: 1),
-  }) : _settings = Settings(folder: store.defaultFolder);
+    KnownDevices? known,
+  }) : _settings = Settings(folder: store.defaultFolder),
+       _known = known ?? KnownDevices();
+
+  /// The devices of the circle that were reached at some time; without a
+  /// database, for this run only.
+  final KnownDevices _known;
+
+  /// The devices of this device's circle that it has reached, by their
+  /// ids, each with when it last answered; none without a key.
+  Map<String, KnownDevice> get knownDevices {
+    final circle = tag;
+    return circle == null ? const {} : _known.byId(circle);
+  }
+
+  /// The device [peer] answered just now as one of this device's circle,
+  /// or sent something to it: a search found it and it proved itself, a
+  /// send reached it, or its files or text arrived. It is written down
+  /// with this moment and the name it has now. Never called for a device
+  /// that was only looked for, for one with version 1, or for one that is
+  /// not of the circle.
+  void sawDevice(Peer peer) {
+    final circle = tag;
+    if (circle == null || _closed || peer.id == _settings.id) return;
+    _known.saw(circle, id: peer.id, name: peer.name, at: now());
+    _changed();
+  }
+
+  /// Drops the device with [id] from what is known of the circle: it has
+  /// another id now.
+  void forgetDevice(String id) {
+    final circle = tag;
+    if (circle == null) return;
+    _known.forget(circle, id);
+    _changed();
+  }
 
   /// How long the popup of an arrival that went well stays before it
   /// closes by itself.
@@ -987,6 +1023,7 @@ class AppController extends ChangeNotifier {
         _folderBad = true;
         _changed();
       case TextReceived():
+        _sentHere(event.from);
         _changed();
         _textShown = _textShown
             .then((_) => _showText(event))
@@ -1001,9 +1038,19 @@ class AppController extends ChangeNotifier {
         _receiving = null;
         _arriving = null;
         _pace = Pace();
-        if (event.names.isNotEmpty) unawaited(_arrived(event));
+        if (event.names.isNotEmpty) {
+          _sentHere(event.from);
+          unawaited(_arrived(event));
+        }
         _changed();
     }
+  }
+
+  /// Something of [from] arrived: only a device with the circle's key
+  /// gets this far, so it is seen now. It names itself, though, so what
+  /// is no device's id is not written down.
+  void _sentHere(Peer from) {
+    if (isDeviceId(from.id)) sawDevice(from);
   }
 
   /// Says what arrived, and shows it if the user wants that.
@@ -1182,6 +1229,12 @@ class AppController extends ChangeNotifier {
   /// key that cannot be saved is not used: this run goes back to the key in
   /// the file, as the device would after a restart, and the error is the
   /// caller's to tell. Trying the same key again saves it again.
+  ///
+  /// A device that had a key leaves its circle with this: the devices it
+  /// had ticked are of the old circle and are unticked, and what was
+  /// known of them (their names, when they were last seen) is dropped
+  /// once the new key is saved. A device that gets its first key keeps
+  /// its ticks. Saved files are never touched.
   Future<void> _useKey(CircleKey key) async {
     if (_closed) return;
     final text = key.encode();
@@ -1189,14 +1242,17 @@ class AppController extends ChangeNotifier {
     // What was announced last: Add a device, open.
     final announced = _adding?.state == JoinHostState.open;
     final first = _savedKey == null;
+    final ticked = _settings.targets;
     _endAdding();
     final turn = ++_keyTurns;
     try {
-      await _save(_settings.copyWith(key: text));
+      await _save(
+        _settings.copyWith(key: text, targets: first ? null : const []),
+      );
     } catch (_) {
       // Unless another key came meanwhile, which goes on as its own.
       if (turn == _keyTurns && !_closed) {
-        _settings = _settings.copyWith(key: _savedKey);
+        _settings = _settings.copyWith(key: _savedKey, targets: ticked);
         _changed();
         if (announced) unawaited(_startAnnouncing());
         // A listen that started while the key was being written (back on
@@ -1206,6 +1262,8 @@ class AppController extends ChangeNotifier {
       }
       rethrow;
     }
+    // Only the last key's circle is kept, when several came in a row.
+    if (turn == _keyTurns) _known.keepOnly(key.tag);
     events.keyChanged(first: first);
     await _relisten();
   }
@@ -1446,6 +1504,7 @@ class AppController extends ChangeNotifier {
     await _events?.cancel();
     await _receiver?.close();
     _receiver = null;
+    _known.close();
   }
 
   @override

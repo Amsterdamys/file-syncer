@@ -897,6 +897,11 @@ class FakeSend extends SendController {
   }
 
   @override
+  Future<void> clearAll() async {
+    calls.add('clearAll');
+  }
+
+  @override
   Future<void> sendFiles(List<PickedFile> files) async {
     calls.add('sendFiles ${files.length}');
     sentFiles = files;

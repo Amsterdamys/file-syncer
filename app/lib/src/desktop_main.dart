@@ -12,6 +12,7 @@ import 'connection_check.dart';
 import 'controller.dart';
 import 'direct_search.dart';
 import 'joiner.dart';
+import 'known_devices.dart';
 import 'login_item.dart';
 import 'peer_client.dart';
 import 'send_controller.dart';
@@ -79,14 +80,15 @@ Future<void> _macMain() async {
   final shell = ChannelShell();
   // A film takes longer than a Mac waits before it sleeps.
   final awake = Awake(caffeinate, log: log);
+  final store = SettingsStore(
+    File('$home/Library/Application Support/dev.screensync.mac/settings.json'),
+    defaultFolder: '$home/Documents/phone-screenshots',
+    defaultName: shell.deviceName,
+  );
   final controller = AppController(
-    store: SettingsStore(
-      File(
-        '$home/Library/Application Support/dev.screensync.mac/settings.json',
-      ),
-      defaultFolder: '$home/Documents/phone-screenshots',
-      defaultName: shell.deviceName,
-    ),
+    store: store,
+    // The devices that were reached, in the database beside the settings.
+    known: KnownDevices.beside(store.file, log: log),
     shell: shell,
     announcer: DnsSdAnnouncer(log: log),
     loginItem: LoginItem(
@@ -148,8 +150,11 @@ Future<void> _windowsMain() async {
   final navigator = GlobalKey<NavigatorState>();
   final window = ChannelWindow();
   final shell = WindowShell(navigator, home: places.home, window: window);
+  final store = windowsStore(places, name: shell.deviceName);
   final controller = AppController(
-    store: windowsStore(places, name: shell.deviceName),
+    store: store,
+    // The devices that were reached, in the database beside the settings.
+    known: KnownDevices.beside(store.file, log: log),
     shell: shell,
     announcer: BonsoirAnnouncer(),
     loginItem: RunKeyLoginItem(exePath: Platform.resolvedExecutable, log: log),

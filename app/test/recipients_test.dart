@@ -555,6 +555,34 @@ void main() {
       expect(find.text('Search again'), findsOneWidget);
     });
 
+    for (final desktop in [false, true]) {
+      testWidgets('a device that was reached before and is not around '
+          '(${desktop ? 'computer' : 'phone'}) stands after the ones that '
+          'are, says "Not found in last search", and can be ticked', (
+        tester,
+      ) async {
+        send.rows = [
+          row('m', 'MacBook Pro'),
+          DeviceChoice(
+            const SavedDevice(id: 'p1', name: 'Pixel 8'),
+            found: false,
+            chosen: false,
+            lastSeen: DateTime.utc(2026, 12, 14, 10),
+          ),
+        ];
+        expect(send.rows.last.online, isFalse);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        expect(find.text('Not found in last search'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Pixel 8')).dy,
+          greaterThan(tester.getTopLeft(find.text('MacBook Pro')).dy),
+        );
+        await tester.tap(find.text('Pixel 8'));
+        await tester.pump();
+        expect(send.calls, ['toggle p1']);
+      });
+    }
+
     testWidgets('two rows of one name say which is which', (tester) async {
       send.rows = [row('p-A1B2', 'Pixel 8'), row('p-C3D4', 'Pixel 8')];
       await pump(tester, list());

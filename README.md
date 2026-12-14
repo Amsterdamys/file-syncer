@@ -298,7 +298,7 @@ Open File Syncer on the phone:
 3. Allow notifications when asked.
 
 The Mac now appears under **Send to** on the phone, and the phone on the
-Mac. With only one other device around, it is chosen for you.
+Mac. Tick it there to send to it.
 
 ### 4. A Windows PC
 
@@ -404,19 +404,24 @@ is not what the app is made for.
 - **Names.** Each device has a name, shown on the others. It starts as the
   system's name ("Pixel 8") and can be changed in the app: in the window on
   the Mac, behind the gear on the phone.
-- **Send to.** Home lists the devices found on the network right now,
-  each with its own box. A device is listed only once it has proved that
-  it is one of yours, by holding your key. Tick one or several (**Select
+- **Send to.** Home lists your devices, each with its own box: first
+  those found on the network right now, then those that were reached
+  before and are not around at the moment (the app remembers each device
+  of yours it has reached, and when). A device is listed only once it
+  has proved that it is one of yours, by holding your key. Tick one or several (**Select
   all** ticks every one that can be ticked); the tick counts at once,
-  there is nothing to confirm. Your choice is remembered. A ticked device that is not around
-  right now stays in the list, marked "Not found in last search", so that
-  you can untick it. When this device gets a key (the first start,
+  there is nothing to confirm. Your choice is remembered. A device that is not around
+  right now is marked "Not found in last search"; it can be ticked all
+  the same, and what you send then waits for it for up to ten minutes.
+  When this device gets a key (the first start,
   joining your devices, Start over), the list looks again at once with
-  it; the ticks stay. A device of yours that still has version 1 says
+  it. Joining other devices or starting over with a new key unticks
+  every device and forgets the devices of before: they were of the old
+  key. The files you received stay where they are. A device of yours that still has version 1 says
   "update File Syncer there": it cannot be ticked, nothing is sent to
   it, and with only such a device ticked **Send file** and **Send text**
-  are off. Before your first choice, when exactly one device is
-  around, that one is picked for you. Two devices with the same name each
+  are off. No device is ticked for you: a device that is found for the
+  first time waits for your tick. Two devices with the same name each
   show "ID ending" and four characters, to tell them apart. A device
   whose app was installed again is a new device to the others; when it is
   found under the same name as a ticked device that is not, it takes that

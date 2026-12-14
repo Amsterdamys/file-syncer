@@ -14,6 +14,7 @@ import 'direct_search.dart';
 import 'home_screen.dart';
 import 'ios_shell.dart';
 import 'joiner.dart';
+import 'known_devices.dart';
 import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'send_controller.dart';
@@ -145,6 +146,9 @@ Future<void> _run({
   awake ??= _Awake();
   final app = AppController(
     store: store,
+    // The devices that were reached, in the database beside the settings:
+    // the app's own storage, which no file manager shows.
+    known: KnownDevices.beside(store.file, log: debugPrint),
     shell: shell,
     announcer: BonsoirAnnouncer(),
     secret: kToken,

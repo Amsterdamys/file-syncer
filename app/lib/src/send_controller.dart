@@ -142,14 +142,26 @@ class DeviceChoice {
     required this.chosen,
     this.outdated = false,
     this.searched = true,
+    this.lastSeen,
   });
 
   final SavedDevice device;
 
   /// The last search found it. One that it did not find is listed
-  /// because it is chosen, so that it can be unticked.
+  /// because it is chosen, so that it can be unticked, or because it was
+  /// reached at some time (a known device of the circle): it is offline.
   final bool found;
   final bool chosen;
+
+  /// It is there now: the last search found it. The devices that are
+  /// online come first in the list.
+  bool get online => found;
+
+  /// When it last answered as a device of the circle, or sent something
+  /// here; `null` when that is not known (a device that was ticked by a
+  /// version before these times were kept, and not reached since). What
+  /// to say of it is [seenAgo]'s to sort out.
+  final DateTime? lastSeen;
 
   /// A search with this device's key has ended: whether it found the
   /// device says something. Not so after a new key, until its search
@@ -619,16 +631,21 @@ class SendController extends ChangeNotifier {
   final _known = <String, SavedDevice>{};
 
   /// The rows of the list on the home screen: what the last search
-  /// found, each chosen device it did not find, and each one touched
-  /// since that search ended, in the order they were first listed in.
+  /// found, each chosen device it did not find, each device of the
+  /// circle that was reached at some time (`AppController.knownDevices`),
+  /// and each one touched since that search ended. Those that are online
+  /// come first, then those that are offline; in each part, in the order
+  /// they were first listed in.
   /// A device that is listed is found, or is the saved one, or the last
   /// one known by its id.
   List<DeviceChoice> get recipients {
     final chosen = targets;
     final found = devices;
+    final reached = app.knownDevices;
     final listed = <String>[
       for (final device in found) device.peer.id,
       for (final device in chosen) device.id,
+      ...reached.keys,
       ..._touched,
     ];
     final rows = <String, DeviceChoice>{};
@@ -637,7 +654,14 @@ class SendController extends ChangeNotifier {
       if (rows.containsKey(id)) continue;
       final foundOne = found.where((d) => d.peer.id == id).firstOrNull;
       final saved = chosen.where((t) => t.id == id).firstOrNull;
-      final device = foundOne != null ? _saved(foundOne) : saved ?? _known[id];
+      final before = reached[id];
+      final device = foundOne != null
+          ? _saved(foundOne)
+          : saved ??
+                _known[id] ??
+                (before == null
+                    ? null
+                    : SavedDevice(id: id, name: before.name));
       if (device == null) continue;
       _known[id] = device;
       rows[id] = DeviceChoice(
@@ -646,14 +670,28 @@ class SendController extends ChangeNotifier {
         chosen: saved != null,
         outdated: foundOne?.outdated ?? false,
         searched: searched,
+        lastSeen: before?.lastSeen,
       );
     }
     _order.removeWhere((id) => !rows.containsKey(id));
     for (final id in rows.keys) {
       if (!_order.contains(id)) _order.add(id);
     }
-    return [for (final id in _order) rows[id]!];
+    final inOrder = [for (final id in _order) rows[id]!];
+    return [
+      ...inOrder.where((row) => row.online),
+      ...inOrder.where((row) => !row.online),
+    ];
   }
+
+  /// How many of the listed devices are ticked.
+  int get selectedCount => recipients.where((row) => row.chosen).length;
+
+  /// How many of the listed devices are there now.
+  int get onlineCount => recipients.where((row) => row.online).length;
+
+  /// How many of the listed devices are not there now.
+  int get offlineCount => recipients.where((row) => !row.online).length;
 
   /// Ticks or unticks the listed device with this [id], and saves it at
   /// once, in the order of the rows. Sends that exist keep the devices
@@ -671,8 +709,18 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
-  /// Ticks every listed device but the outdated ones, and saves that at
-  /// once. An outdated one that is ticked from before stays so.
+  /// Unticks every device, and saves that at once. Sends that exist keep
+  /// the devices they were made with.
+  Future<void> clearAll() async {
+    if (targets.isEmpty) return;
+    _touched.addAll(targets.map((device) => device.id));
+    await app.setTargets(const []);
+    _changed();
+  }
+
+  /// Ticks every listed device but the outdated ones, those that are
+  /// offline too, and saves that at once. An outdated one that is ticked
+  /// from before stays so.
   Future<void> selectAll() async {
     final rows = [
       for (final row in recipients)
@@ -737,10 +785,14 @@ class SendController extends ChangeNotifier {
   /// one it was handed (joining) or a new one (Start over). What was found
   /// with another key, or with none, is not shown as found any more, and
   /// a search with this one starts at once; a search under way with
-  /// another key starts again. The ticks stay.
+  /// another key starts again. The ticks are the app's to clear, with
+  /// what was known of the old circle's devices (`AppController`); the
+  /// rows that were only kept here go with them.
   void _newKey(String? key) {
     if (_searched && _searchedWith == key) return;
     _devices = const [];
+    _touched.clear();
+    _known.clear();
     // Until a search with this key has ended, nothing is "not found": a
     // key that goes back (its save failed) would otherwise show what that
     // key found as missing.
@@ -1272,9 +1324,12 @@ class SendController extends ChangeNotifier {
     unawaited(search());
   }
 
-  /// Looks for devices on the Wi-Fi. Before the first choice, exactly
-  /// one device that is found is chosen. Each chosen device that is
-  /// found under a new name or address is remembered that way.
+  /// Looks for devices on the Wi-Fi. No device is ticked by this: only
+  /// the user chooses. Each device of the circle that is found (it has
+  /// proved itself to the search) is written down as seen now, under the
+  /// name it has now; one that is not found is left as it was. Each
+  /// chosen device that is found under a new name or address is
+  /// remembered that way.
   ///
   /// A chosen device that is not found, while exactly one device of the
   /// same name is, is taken to be that device under a new id: an app
@@ -1352,15 +1407,14 @@ class SendController extends ChangeNotifier {
       for (final device in found)
         if (!device.outdated) device,
     ];
-    final chosen = targets;
-    if (chosen.isEmpty) {
-      // Who unticked every device wants none: only before the first
-      // choice is one made here.
-      if (!app.settings.targetsChosen && reachable.length == 1) {
-        await choose(reachable.single);
-      }
-      return;
+    // What was found is of this circle and has proved itself: it is
+    // known from now on, with this moment. What was not found is not
+    // touched.
+    for (final device in reachable) {
+      app.sawDevice(device.peer);
     }
+    final chosen = targets;
+    if (chosen.isEmpty) return;
     var moved = false;
     final fresh = <SavedDevice>[];
     // The ids that stand among the chosen after this search.
@@ -1381,6 +1435,9 @@ class SendController extends ChangeNotifier {
             _order[place] = heir.peer.id;
           }
           if (kept.add(heir.peer.id)) fresh.add(_saved(heir));
+          // The old id is nobody now: it is not listed as offline.
+          app.forgetDevice(device.id);
+          _known.remove(device.id);
         } else {
           fresh.add(device);
         }
@@ -1756,6 +1813,12 @@ class SendController extends ChangeNotifier {
         },
         onReached: (address) async {
           reached = true;
+          // It answered as itself, with the circle's key: seen now.
+          if (app.settings.key == _triedWith) {
+            // Under the last name a search gave it, if one did.
+            final name = app.knownDevices[id]?.name ?? send.target.name;
+            app.sawDevice(Peer(id: id, name: name));
+          }
           // Under the name it has now: a search may have renamed it.
           final chosen = targets;
           final at = chosen.indexWhere((device) => device.id == id);

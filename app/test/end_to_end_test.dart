@@ -948,8 +948,9 @@ void main() {
       return send;
     }
 
-    test('the computer is listed on the phone, chosen as the only one, '
-        'and a file sent to it arrives', () async {
+    test('the computer is listed on the phone, and known there from then '
+        'on; ticked, a file sent to it arrives, and the computer knows the '
+        'phone from that', () async {
       final computer = await appNamed('Office PC');
       final phone = await appNamed('Pixel 8');
       final send = senderOf(phone, computer);
@@ -957,6 +958,11 @@ void main() {
       await send.search();
 
       expect(send.devices.map((d) => d.peer.name), ['Office PC']);
+      // Found alone, it is still the user who ticks it.
+      expect(send.target, isNull);
+      expect(phone.knownDevices.keys, [computer.settings.id]);
+      expect(computer.knownDevices, isEmpty);
+      await send.toggle(computer.settings.id);
       expect(send.target!.id, computer.settings.id);
       expect(
         send.target!.address,
@@ -971,6 +977,9 @@ void main() {
         File('${computer.settings.folder}/note.txt').readAsStringSync(),
         'by cable',
       );
+      await eventually(() => computer.knownDevices.isNotEmpty);
+      expect(computer.knownDevices.values.single.name, 'Pixel 8');
+      expect(computer.knownDevices.keys, [phone.settings.id]);
     });
 
     test('and the phone on the computer', () async {

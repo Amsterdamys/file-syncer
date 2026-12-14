@@ -26,6 +26,8 @@ dependencies:
   crypto: ^3.0.8
   video_player: ^2.14.1
   video_player_win: ^3.3.2
+  sqlite3: ^2.9.0
+  sqlite3_flutter_libs: ^0.5.40
 
 dev_dependencies:
   flutter_test:

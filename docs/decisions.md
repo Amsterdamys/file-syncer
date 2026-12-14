@@ -407,7 +407,8 @@ this page disagree, this page is newer.
     taps (untick, tick, Done) where it was one.
   - **Who unticks every device is left with none.** The app chooses a
     device by itself (the only one it finds) only before the first
-    choice was ever made.
+    choice was ever made. *(Superseded on 2026-12-14: the app never
+    ticks a device by itself; "Known devices and last seen".)*
   - **Cancel on the status line stops the whole send too,** as Stop
     sending does. Left as it was, the next device would start right
     after the one that was stopped.
@@ -1629,7 +1630,9 @@ that pass found.
   again at once.** On the first key, on joining and on Start over: what
   was found with no key or with the old one is not shown as found, and a
   search with the new key starts (one under way starts again). The
-  ticks stay. "Not found in last search" shows only once a search with
+  ticks stay. *(Superseded on 2026-12-14 for a device that had a key:
+  joining and Start over untick every device; "Known devices and last
+  seen".)* "Not found in last search" shows only once a search with
   this key has ended; until then the row has no note, and the list shows
   that it is searching. The search after the first start is no longer
   made by the first screens only when nothing was chosen. A key that
@@ -1948,3 +1951,94 @@ shared look only; the screens keep their structure until their own step.
   and the arrows up and down (the design's side arrows, turned). The
   sheet has none.
 
+## The local database (2026-12-14)
+
+The owner decided on 2026-12-14 that the app gets a local SQLite
+database now. Home in the design "Tide" shows every device of the user's,
+also the ones that are not around, with when each was last seen; that
+needs a place for a time per device. A later step adds a history of what
+was sent and received, which is too much for the settings file (written
+whole at every save). One database for both, started with the smaller
+need.
+
+- **Plain SQLite**, through the packages `sqlite3` and
+  `sqlite3_flutter_libs`: SQL written by hand in one class
+  (`LocalStore`), no generated code, no ORM. The package versions are
+  the last line that brings its own library for every system the usual
+  way (`sqlite3` 2.x); the line after it builds the library with a
+  newer mechanism of Dart and was not tried.
+- **One file, `local.db`, beside the settings file** on every system.
+  On an iPhone or iPad that is the app's `Library/Application Support`,
+  not `Documents`: the Files app does not show it among the received
+  files.
+- **What goes in:** what the app has learned and could learn again.
+  Today the known devices: the circle's public tag, a device's id and
+  name, when it was last seen and first written down.
+- **What never goes in:** the key, the six digits, a version 1 code,
+  the token, anything of a file's or a text's contents. The settings
+  file stays the one place of the key, with its own protection. The
+  database is an ordinary file of the user's and is not made readable
+  by the user alone.
+- **The circle is named by its tag** (`CircleKey.tag`), which every
+  device of the circle announces on the Wi-Fi anyway and which is made
+  from the key one way (HKDF). The key cannot be had from it.
+- **The schema has a number** (`PRAGMA user_version`) and one step
+  function per number. A step is not changed after it was published.
+- **A database that cannot be used never stops the app.** A file that
+  is damaged, is no database, or was written by a later version is
+  renamed to `local.db.damaged-<time>` beside it, never deleted, and a
+  new one is started; the log gets one line, without a path. When no
+  database can be made at all, or one stops working while the app
+  runs, the app goes on with what it holds in memory: the known
+  devices then last until it is closed. Sending and receiving do not
+  wait for the database and do not depend on it.
+- **Builder's call: a file of a later version is moved aside like a
+  damaged one.** Somebody who installs an older app over a newer one
+  starts with an empty database; the newer file stays in the folder
+  under its new name, and nothing brings it back by itself.
+- **Builder's call: the damaged files are never cleaned up.** Each is a
+  few kilobytes today. When the history is added this needs another
+  look.
+
+## Known devices and last seen (2026-12-14)
+
+- **A device is written down only on verified contact**: a search found
+  it and it proved the key; a send reached it; its files were saved
+  here or its text arrived. Each of these sets its "last seen" to that
+  moment and takes the name it has now.
+- **Not finding a device changes nothing.** The time does not move and
+  the device is not removed: it is listed as offline.
+- **Devices of version 1, devices that are not set up and devices of
+  other people are never written down.** The first cannot prove
+  anything; the others never get as far as the list.
+- **Builder's call: a request that was declined, or that saved
+  nothing, does not count** as an arrival. The device will be seen by
+  the next search anyway.
+- **The app never ticks a device by itself.** Until now a device that
+  was found alone, before any choice was made, was ticked. The design's
+  rule is that a new discovery starts unticked. `targetsChosen` is gone
+  from the settings; the file always holds the list `targets`, which an
+  older version reads as before.
+- **An offline device can be ticked.** What is sent then waits for it
+  for up to ten minutes, as it always did for a ticked device that was
+  not found.
+- **Online first, then offline**, each in the order the rows were first
+  listed in. A row therefore moves when its device comes or goes.
+- **Changing the circle clears what belonged to the old one**: joining
+  other devices or Start over on a device that had a key unticks every
+  device and drops the known devices. The chosen devices are cleared in
+  the same save as the new key, so a key that cannot be saved leaves
+  both as they were. A first key (also on a device that came from
+  version 1 with ticks) keeps the ticks. Saved files are not touched.
+- **Builder's call: a ticked device that comes back under a new id**
+  (the old rule: the same name, found alone, while the ticked one is
+  not) has its old id forgotten, so that it does not stay in the list
+  as an offline twin. An unticked device that was installed again does
+  leave such a twin: nothing tells the app that the two are one
+  (`docs/open-items.md`).
+- **Builder's call: the time kept is this device's own clock**, in UTC.
+  A clock that was set back makes a time in the future; that is worded
+  as "just now" (`seenAgo`).
+- **Builder's call: "last seen" in buckets**: under a minute is just
+  now; then whole minutes up to an hour, whole hours up to a day, whole
+  days up to a week, then the date. The words are the next step's.

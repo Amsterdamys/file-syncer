@@ -700,6 +700,22 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 
 ## Flutter and Dart
 
+- **The first Mac build after SQLite came in needs the internet.** The
+  package `sqlite3_flutter_libs` brings SQLite to a Mac as a Swift
+  package: Xcode fetches `CSQLite` from GitHub during
+  `flutter build macos`, once, and writes two `Package.resolved` files
+  under `app/macos/` that pin its revision (they are in git). Without a
+  connection that build fails. Android gets `libsqlite3.so` from Gradle
+  the same way it gets everything else.
+- **`flutter test` needs no SQLite of its own on a Mac.** The tests open
+  databases with the system's library. What a test needs of SQLite is in
+  `app/test/store_helpers.dart`; a system without the library says so
+  there.
+- **"NoSuchFileException … .gradle/caches/…/transforms/…jar" at once,
+  in under a second, is a Gradle daemon that remembers a cache which is
+  gone.** It was started by another build and is not yours to stop.
+  `GRADLE_OPTS="-Dorg.gradle.daemon=false" flutter build apk --release`
+  builds in a process of its own (about three minutes instead of one).
 - **`pumpEventQueue()` is no wait for a file or the network.** It lets a
   fixed number of turns pass; a file written or read for real finishes
   when the system is done, which under load is later. Two send tests

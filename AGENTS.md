@@ -98,7 +98,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-14: protocol 101 tests, receiver 169,
-app 2308. They are judged on the Mac: several use Mac paths and tools.
+app 2368. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/finder.dart';
+import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_runner.dart';
@@ -17,6 +18,7 @@ import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
+import 'store_helpers.dart';
 
 FoundDevice device(String id, String name, [String host = '192.168.1.23']) =>
     FoundDevice(
@@ -180,8 +182,12 @@ void main() {
     Stream<FoundDevice> Function()? browsing,
     Duration searchFor = const Duration(milliseconds: 50),
     Duration retryEvery = const Duration(milliseconds: 1),
+    bool ticks = true,
+    KnownDevices? known,
   }) async {
     app = AppController(
+      known: known,
+      now: now ?? () => clock,
       store: store,
       shell: FakeShell(),
       loginItem: null,
@@ -231,7 +237,24 @@ void main() {
       retryEvery: retryEvery,
       closeAfter: closeAfter,
     );
+    // The user of most of these tests: who ticks the one device that can
+    // be sent to as soon as a search has found it alone, once, and only
+    // while nothing was ever ticked. The app itself ticks nothing.
+    var ticked = !ticks;
+    Future<void>? ticking;
+    send.addListener(() {
+      if (app.settings.targets.isNotEmpty) ticked = true;
+      if (ticked || send.searching) return;
+      final reachable = [
+        for (final device in send.devices)
+          if (!device.outdated) device,
+      ];
+      if (reachable.length != 1) return;
+      ticked = true;
+      ticking = send.choose(reachable.single).catchError((Object _) {});
+    });
     addTearDown(() async {
+      await ticking;
       send.dispose();
       await app.close();
     });
@@ -290,9 +313,22 @@ void main() {
       expect(send.searching, isFalse);
     });
 
-    test('one device and nothing chosen → it is chosen and saved', () async {
-      final send = await build();
+    test('one device and nothing chosen → it is listed, and not ticked by '
+        'itself', () async {
+      final send = await build(ticks: false);
       await send.search();
+      expect(send.target, isNull);
+      expect(send.recipients.single.chosen, isFalse);
+      expect((await store.load()).targets, isEmpty);
+      // Not by a later search either.
+      await send.search();
+      expect(send.target, isNull);
+    });
+
+    test('choose makes a found device the one device, and saves it', () async {
+      final send = await build(ticks: false);
+      await send.search();
+      await send.choose(send.devices.single);
       expect(send.target!.id, 'mac1');
       final saved = (await store.load()).target!;
       expect(
@@ -341,9 +377,10 @@ void main() {
       final send = await build();
       await app.startFirstDevice();
       await send.search();
+      final before = browses;
       onWifi = [device('mac1', 'Mac', '192.168.1.99')];
       send.cameToFront();
-      await eventually(() => browses == 2 && !send.searching);
+      await eventually(() => browses == before + 1 && !send.searching);
       expect(send.target!.name, 'Mac');
       expect('${send.target!.address}', 'http://192.168.1.99:8765');
       expect(
@@ -357,9 +394,10 @@ void main() {
       final send = await build();
       await app.startFirstDevice();
       await send.search();
+      final before = browses;
       onWifi = [];
       send.cameToFront();
-      await eventually(() => browses == 2 && !send.searching);
+      await eventually(() => browses == before + 1 && !send.searching);
       expect('${send.target!.address}', 'http://192.168.1.23:8765');
     });
 
@@ -389,6 +427,290 @@ void main() {
     });
   });
 
+  group('the devices that were reached before', () {
+    const wait = Duration(minutes: 10);
+
+    List<String> names(SendController send) => [
+      for (final row in send.recipients) row.device.name,
+    ];
+    List<String> targetIds() => [for (final t in app.settings.targets) t.id];
+
+    /// A device that has its key, and whose first search is over.
+    Future<SendController> withKey({
+      KnownDevices? known,
+      Duration waitFor = Duration.zero,
+    }) async {
+      final send = await build(ticks: false, known: known, waitFor: waitFor);
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      await send.search();
+      return send;
+    }
+
+    test('a device that a search finds is online, and seen at that '
+        'moment', () async {
+      final send = await withKey();
+      final row = send.recipients.single;
+      expect((row.online, row.found, row.chosen), (true, true, false));
+      expect(row.lastSeen, clock.toUtc());
+      expect(app.knownDevices.keys, ['mac1']);
+    });
+
+    test('a search that does not find it changes nothing about it: it '
+        'stays in the list, offline, with the time it was seen at', () async {
+      final send = await withKey();
+      final seen = clock.toUtc();
+      clock = clock.add(const Duration(minutes: 12));
+      onWifi = [];
+      await send.search();
+      final row = send.recipients.single;
+      expect(row.device.name, 'Mac');
+      expect((row.online, row.missing, row.chosen), (false, true, false));
+      expect(row.lastSeen, seen);
+      // And again: it is neither dropped nor moved in time.
+      await send.search();
+      expect(send.recipients.single.lastSeen, seen);
+      expect(app.knownDevices['mac1']!.lastSeen, seen);
+    });
+
+    test('found again, its time moves on', () async {
+      final send = await withKey();
+      clock = clock.add(const Duration(hours: 3));
+      await send.search();
+      expect(send.recipients.single.lastSeen, clock.toUtc());
+    });
+
+    test('a known device that shows a new name is known under it, also '
+        'once it is gone', () async {
+      final send = await withKey();
+      onWifi = [device('mac1', 'Desk')];
+      await send.search();
+      expect(app.knownDevices['mac1']!.name, 'Desk');
+      onWifi = [];
+      await send.search();
+      expect(names(send), ['Desk']);
+    });
+
+    test('a device of version 1 is listed while it is found, and never '
+        'written down', () async {
+      onWifi = [
+        FoundDevice(
+          peer: const Peer(id: 'tab3', name: 'iPad'),
+          address: Uri.parse('http://192.168.1.24:8765'),
+          outdated: true,
+        ),
+        device('mac1', 'Mac'),
+      ];
+      final send = await withKey();
+      expect(names(send), ['iPad', 'Mac']);
+      expect(app.knownDevices.keys, ['mac1']);
+      expect(send.recipients.first.lastSeen, isNull);
+      onWifi = [];
+      await send.search();
+      expect(names(send), ['Mac']);
+    });
+
+    test('a device without its key writes nothing down', () async {
+      final send = await build(ticks: false);
+      await send.search();
+      expect(send.devices, hasLength(1));
+      expect(app.knownDevices, isEmpty);
+      expect(send.recipients.single.lastSeen, isNull);
+    });
+
+    test('online first, then offline; each part in the order its rows '
+        'were first listed in', () async {
+      onWifi = [
+        device('mac1', 'MacBook Pro'),
+        device('pc2', 'Windows laptop'),
+        device('tab3', 'iPad'),
+        device('p4', 'Pixel 8'),
+      ];
+      final send = await withKey();
+      // A search lists what it finds by name.
+      expect(names(send), ['iPad', 'MacBook Pro', 'Pixel 8', 'Windows laptop']);
+      onWifi = [device('p4', 'Pixel 8'), device('pc2', 'Windows laptop')];
+      await send.search();
+      expect(names(send), ['Pixel 8', 'Windows laptop', 'iPad', 'MacBook Pro']);
+      expect(
+        [for (final row in send.recipients) row.online],
+        [true, true, false, false],
+      );
+      // Back again, each is where it was.
+      onWifi = [
+        device('tab3', 'iPad'),
+        device('p4', 'Pixel 8'),
+        device('pc2', 'Windows laptop'),
+        device('mac1', 'MacBook Pro'),
+      ];
+      await send.search();
+      expect(names(send), ['iPad', 'MacBook Pro', 'Pixel 8', 'Windows laptop']);
+    });
+
+    test('how many are ticked, online and offline', () async {
+      onWifi = [
+        device('mac1', 'MacBook Pro'),
+        device('pc2', 'Windows laptop'),
+        device('tab3', 'iPad'),
+      ];
+      final send = await withKey();
+      expect(
+        (send.selectedCount, send.onlineCount, send.offlineCount),
+        (0, 3, 0),
+      );
+      onWifi = [device('mac1', 'MacBook Pro')];
+      await send.search();
+      await send.toggle('tab3');
+      expect(
+        (send.selectedCount, send.onlineCount, send.offlineCount),
+        (1, 1, 2),
+      );
+    });
+
+    test('Select all ticks the offline devices too; Clear all unticks '
+        'every one, and both are saved', () async {
+      onWifi = [
+        device('mac1', 'MacBook Pro'),
+        device('pc2', 'Windows laptop'),
+        device('tab3', 'iPad'),
+      ];
+      final send = await withKey();
+      onWifi = [device('pc2', 'Windows laptop')];
+      await send.search();
+      var told = 0;
+      send.addListener(() => told++);
+      await send.selectAll();
+      expect(targetIds(), ['pc2', 'tab3', 'mac1']);
+      expect(send.selectedCount, 3);
+      expect((await store.load()).targets, hasLength(3));
+      expect(told, greaterThan(0));
+
+      told = 0;
+      await send.clearAll();
+      expect(targetIds(), isEmpty);
+      expect(send.selectedCount, 0);
+      expect((await store.load()).targets, isEmpty);
+      expect(told, greaterThan(0));
+      // The rows are all still there.
+      expect(names(send), ['Windows laptop', 'iPad', 'MacBook Pro']);
+      // With nothing ticked it does nothing.
+      told = 0;
+      await send.clearAll();
+      expect(told, 0);
+    });
+
+    test('Clear all keeps the row of a ticked device that was never '
+        'reached, until the next search ends', () async {
+      final send = await withKey();
+      await app.setTargets([const SavedDevice(id: 'tab3', name: 'iPad')]);
+      expect(names(send), ['Mac', 'iPad']);
+      await send.clearAll();
+      expect(names(send), ['Mac', 'iPad']);
+      await send.search();
+      expect(names(send), ['Mac']);
+    });
+
+    test('an offline device can be ticked, and what is sent to it waits '
+        'for it', () async {
+      final send = await withKey(waitFor: wait);
+      onWifi = [];
+      await send.search();
+      await send.toggle('mac1');
+      expect(targetIds(), ['mac1']);
+      expect(send.recipients.single.chosen, isTrue);
+      peer.away.add('mac1');
+      final sending = send.sendFiles([
+        PickedFile(File('${tmp.path}/a.pdf')..writeAsStringSync('a')),
+      ]);
+      await eventually(() => send.waiting != null);
+      expect(send.waiting!.targets, ['Mac']);
+      send.cancelWaiting();
+      await sending;
+    });
+
+    test('a send that reaches a device is contact too: it is seen at that '
+        'moment', () async {
+      final send = await withKey();
+      await send.toggle('mac1');
+      final found = clock.toUtc();
+      clock = clock.add(const Duration(minutes: 30));
+      await send.sendFiles([
+        PickedFile(File('${tmp.path}/a.pdf')..writeAsStringSync('a')),
+      ]);
+      expect(peer.uploads, hasLength(1));
+      expect(app.knownDevices['mac1']!.lastSeen, clock.toUtc());
+      expect(app.knownDevices['mac1']!.lastSeen, isNot(found));
+    });
+
+    test('a send that does not reach its device is none', () async {
+      final send = await withKey();
+      await send.toggle('mac1');
+      final found = clock.toUtc();
+      clock = clock.add(const Duration(minutes: 30));
+      peer.away.add('mac1');
+      await send.sendFiles([
+        PickedFile(File('${tmp.path}/a.pdf')..writeAsStringSync('a')),
+      ]);
+      expect(app.knownDevices['mac1']!.lastSeen, found);
+    });
+
+    test('after a restart the known devices are listed before any search, '
+        'and the ticks are on the same devices', () async {
+      final db = memoryStore();
+      onWifi = [device('mac1', 'MacBook Pro'), device('pc2', 'Windows laptop')];
+      final first = await withKey(known: KnownDevices(store: db));
+      await first.toggle('pc2');
+      final seen = clock.toUtc();
+
+      // The app again, with nobody around; its search has not ended.
+      final never = Completer<void>();
+      addTearDown(never.complete);
+      final again = await build(
+        ticks: false,
+        known: KnownDevices(store: db),
+        browsing: () =>
+            Stream.fromFuture(never.future).map((_) => device('x', 'x')),
+      );
+      final rows = again.recipients;
+      expect(
+        [for (final row in rows) row.device.name],
+        ['Windows laptop', 'MacBook Pro'],
+      );
+      expect([for (final row in rows) row.chosen], [true, false]);
+      expect([for (final row in rows) row.online], [false, false]);
+      // Nothing was looked for yet: not "not found".
+      expect([for (final row in rows) row.missing], [false, false]);
+      expect([for (final row in rows) row.lastSeen], [seen, seen]);
+    });
+
+    test('a ticked device back under a new id: the old id is not left in '
+        'the list as an offline one', () async {
+      onWifi = [device('mac1', 'MacBook Pro'), device('p1', 'Pixel 8')];
+      final send = await withKey();
+      await send.toggle('p1');
+      onWifi = [device('mac1', 'MacBook Pro'), device('p9', 'Pixel 8')];
+      await send.search();
+      expect(
+        [for (final row in send.recipients) row.device.id],
+        ['mac1', 'p9'],
+      );
+      expect(targetIds(), ['p9']);
+      expect(app.knownDevices.keys, ['mac1', 'p9']);
+    });
+
+    test('two devices of one name stay two rows, one online and one '
+        'offline', () async {
+      onWifi = [device('aaaa1111', 'Pixel 8'), device('bbbb2222', 'Pixel 8')];
+      final send = await withKey();
+      onWifi = [device('bbbb2222', 'Pixel 8')];
+      await send.search();
+      expect(
+        [for (final row in send.recipients) row.device.id],
+        ['bbbb2222', 'aaaa1111'],
+      );
+    });
+  });
+
   group('home rows', () {
     const wait = Duration(minutes: 10);
 
@@ -401,9 +723,9 @@ void main() {
       ('Start over', (AppController app) => app.startOver()),
       ('joining', (AppController app) => app.takeKey(CircleKey.random())),
     ]) {
-      test('after $how no device is shown as found before a search with the '
-          'new key finds it; that search starts at once, and the ticks '
-          'stay', () async {
+      test('after $how nothing of the old circle is left: its devices are '
+          'not listed and not ticked; a search with the new key starts at '
+          'once', () async {
         final first = CircleKey.random();
         final send = await build(
           around: () => app.settings.key == first.encode() ? onWifi : const [],
@@ -412,25 +734,36 @@ void main() {
         await eventually(() => !send.searching);
         await send.search();
         expect(send.devices.map((d) => d.peer.id), ['mac1']);
-        // The one device found was chosen by itself.
+        // The user ticked the one device found.
         expect(targetIds(), ['mac1']);
+        expect(app.knownDevices.keys, ['mac1']);
 
         final changed = change(app);
         // At once: nothing the old key found stands, and the new key looks.
-        // Not found by it either, before it has looked.
         expect(send.devices, isEmpty);
         expect(send.searching, isTrue);
-        expect(send.recipients.single.found, isFalse);
-        expect(send.recipients.single.missing, isFalse);
+        expect(send.recipients, isEmpty);
+        expect(targetIds(), isEmpty);
         await changed;
         await eventually(() => !send.searching);
-        // The new key finds nobody here. The tick stays, and now says so.
+        // The new key finds nobody here.
         expect(send.devices, isEmpty);
-        expect(targetIds(), ['mac1']);
-        expect(
-          (send.recipients.single.chosen, send.recipients.single.missing),
-          (true, true),
-        );
+        expect(send.recipients, isEmpty);
+        expect(app.knownDevices, isEmpty);
+        expect((await store.load()).targets, isEmpty);
+      });
+
+      test('after $how a send that was made for a device of the old circle '
+          'keeps no row in the list', () async {
+        final send = await build(ticks: false);
+        await app.startFirstDevice();
+        await eventually(() => !send.searching);
+        await send.toggle('mac1');
+        expect(names(send), ['Mac']);
+        onWifi = [];
+        await change(app);
+        await eventually(() => !send.searching);
+        expect(send.recipients, isEmpty);
       });
     }
 
@@ -491,7 +824,7 @@ void main() {
         expect(names(send), ['iPad', 'MacBook Pro']);
         expect([for (final row in rows) row.outdated], [true, false]);
 
-        // The one device that can be sent to was chosen by itself.
+        // The user ticked the one device that can be sent to.
         expect(targetIds(), ['mac1']);
         await send.toggle('tab3');
         expect(targetIds(), ['mac1']);
@@ -1191,6 +1524,8 @@ void main() {
         ('Start over', app.startOver),
         ('added to other devices', () => app.takeKey(CircleKey.random())),
       ]) {
+        // A new key unticks every device: the user ticks it again.
+        await app.setTargets([const SavedDevice(id: 'mac1', name: 'Mac')]);
         peer.hold = Completer<void>();
         peer.signal = null;
         final sending = send.sendFiles([

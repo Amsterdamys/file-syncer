@@ -366,19 +366,14 @@ void main() {
       );
     });
 
-    test('every device unticked: the file holds an empty list, so that '
-        'this is told from never having chosen', () async {
+    test('every device unticked: the file holds an empty list', () async {
       final fresh = await store.load();
-      expect(fresh.targetsChosen, isFalse);
       await store.save(fresh.copyWith(targets: [laptop]));
-      expect((await store.load()).targetsChosen, isTrue);
       await store.save((await store.load()).copyWith(targets: const []));
       final onDisk = jsonDecode(store.file.readAsStringSync()) as Map;
       expect(onDisk.containsKey('target'), isFalse);
       expect(onDisk['targets'], isEmpty);
-      final loaded = await store.load();
-      expect(loaded.targets, isEmpty);
-      expect(loaded.targetsChosen, isTrue);
+      expect((await store.load()).targets, isEmpty);
     });
 
     test('a list that is no list falls back to the one device', () async {
@@ -389,21 +384,12 @@ void main() {
       );
       final loaded = await store.load();
       expect([for (final t in loaded.targets) t.id], ['ab12']);
-      expect(loaded.targetsChosen, isTrue);
-    });
-
-    test('a settings file from before with no device counts as never '
-        'having chosen', () async {
-      store.file.parent.createSync(recursive: true);
-      store.file.writeAsStringSync('{"id":"me","name":"Mac"}');
-      expect((await store.load()).targetsChosen, isFalse);
     });
 
     test('choosing one device makes it the only one', () async {
       final s = (await store.load()).copyWith(targets: [laptop, phone]);
       final one = s.copyWith(target: tablet);
       expect([for (final t in one.targets) t.id], ['ef56']);
-      expect(one.targetsChosen, isTrue);
     });
   });
 
@@ -570,7 +556,6 @@ void main() {
       expect((s.code, s.codeChosen), ('483920', true));
       expect([for (final t in s.targets) t.name], ['Pixel 8', 'iPad']);
       expect(s.target!.address, Uri.parse('http://192.168.0.20:8765'));
-      expect(s.targetsChosen, isTrue);
       expect((s.id, s.askFirst), ('a1b2c3d4e5f60011', true));
       // A later save keeps them: the code for the devices that still have
       // version 1, the devices for the sends.

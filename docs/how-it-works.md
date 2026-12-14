@@ -35,7 +35,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `computer.dart` | What differs between a Mac and a Windows PC and is plain Dart: the app's places on Windows (`windowsPlaces`), quitting in the right order (`quitApp`). |
 | `file_names.dart` | What is said of a file's or a folder's name, with no part of the app behind it: a folder as the window shows it (`shortFolder`) and the kind of a file by its ending (`fileKind`). The shell and the pages both use it, so neither needs the other. |
 | `controller.dart` (`AppController`) | Everything besides drawing and sending: settings, the receiver, announcing, questions, received texts, the status of receiving, and what the popup of an arrival shows (`arrival`). |
-| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients`, `toggle`, `selectAll`), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
+| `send_controller.dart` (`SendController`) | The sending side as the screen sees it: which devices are around, which of them are chosen (`targets`, `recipients` with `online` and `lastSeen`, `toggle`, `selectAll`, `clearAll`, the counts), the list of chosen files that is not sent yet (`prepare`, `sendPrepared`), the queue of what was sent and is not over yet (one send for each chosen device, tied together), the send in front and how far it is, what waits for its device (`Waiting`), the ways to stop either, the unsent text, and what the popup of a send shows (`shown`). |
 | `send_runner.dart` (`SendRunner`) | One try of one send from start to end: find the device, ask, wait, upload (up to three files at once; a file over 200 MB goes alone, `kAloneOver`), finish, and say how it went. It reports how many bytes of all the files are through and how each file stands, and can be stopped at every step. |
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. A new key closes every connection of the key before at once (`keyChanges`, the app's settings). |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
@@ -53,6 +53,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add a device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
+| `local_store.dart` (`LocalStore`) | The app's SQLite database beside the settings file: opening it, its schema number and steps, moving a damaged file aside, and the table of known devices. See "The database and the known devices". |
+| `known_devices.dart` | `KnownDevices`: the devices of the circle that were reached, in memory and written through to the database; it goes on without one. `seenAgo`: how long ago a device was seen, as a kind and a number, with no words. |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
@@ -503,15 +505,19 @@ What this protects against, and what not, is in `docs/decisions.md` under
     place.
     The checks that a search still waited for when it ended are not
     asked.
-- A search lasts 3 seconds. Before the first choice, exactly one device
-  that is found is chosen by itself. Once devices were chosen
-  (`targetsChosen` in the settings), also when every one of them was
-  unticked again, nothing is chosen by itself.
+- A search lasts 3 seconds. Nothing is chosen by it: only the user
+  ticks a device (until 2026-12-14 a device that was found alone, before
+  the first choice, was ticked by itself). Each device of the circle
+  that it finds is written down as seen at this moment
+  (`AppController.sawDevice`, "Known devices" below).
 - Several devices can be chosen: the **Send to** list on home
   (`RecipientList`) has a tick box in each row and **Select all**. Its
   rows are `SendController.recipients`: what the search found, each
-  chosen device it did not find (which says so) and each one touched
-  since the last search ended, in the order they were first listed in.
+  chosen device it did not find (which says so), each known device of
+  the circle it did not find (offline, with `lastSeen`) and each one
+  touched since the last search ended. Those that are online come
+  first, then the others; each part in the order its rows were first
+  listed in.
   A tick applies at once (`toggle`, `selectAll`) and is saved in the
   order of the rows; there is no **Done**. **Select all** ticks every
   row but a device that still has version 1 and is not ticked. It is
@@ -1155,6 +1161,7 @@ pubspec's). `docs/lessons.md` has the recipe.
 | What | Mac | Phone | Windows |
 |---|---|---|---|
 | Settings (`settings.json`) | `~/Library/Application Support/dev.screensync.mac/` | the app's private storage (on iOS: `Library/Application Support` of the app) | `%APPDATA%\File Syncer\` |
+| The database (`local.db`) | the same folder as the settings | the same folder as the settings (on iOS that is not `Documents`, so the Files app does not show it) | the same folder as the settings |
 | Received files | the folder chosen in the window; at first `~/Documents/phone-screenshots` | the folder chosen in the settings; at first `Download/File Syncer` | the folder chosen in the window; at first `Downloads\File Syncer` in the user's own folder |
 | Log | `~/Library/Logs/screensync.log` | none | `%LOCALAPPDATA%\File Syncer\file-syncer.log` |
 | Start at login | `~/Library/LaunchAgents/dev.screensync.mac.plist` | the foreground service | the value `File Syncer` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
@@ -1188,14 +1195,62 @@ save at a time), `code` and `codeChosen` (version 1's, kept for the hint),
 `autoUpdate`, `updateCheckedAt` (when the app last asked for the newest
 version and got an answer), and
 `targets` (the chosen devices, each with its last `address`, in the
-order they were ticked in; an empty list says that every device was
-unticked) and `target` (the first of them once more, which is what a
+order they were ticked in; always written, also when empty) and `target` (the first of them once more, which is what a
 version before 1.6.0 reads; such a version writes only `target`, and a
 file without `targets` is read as that one device). A value that is
 missing takes its first value: `showOnReceive` is off on a Mac and a phone
 and on on a Windows PC (`windowsStore` in `computer.dart`), which has no
 notifications. Uninstalling the phone
 app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
+
+### The database and the known devices
+
+Beside the settings file lies `local.db`, one SQLite file
+(`LocalStore` in `local_store.dart`, through the packages `sqlite3` and
+`sqlite3_flutter_libs`, with no generated code). Its schema has a number
+(`PRAGMA user_version`, today 1); `LocalStore._steps` holds one function
+for each step from one number to the next, and a later table is one more
+step. A file that cannot be used (no database, damaged by
+`PRAGMA quick_check`, or of a later number) is renamed to
+`local.db.damaged-<milliseconds>` in the same folder and a new one is
+started; if that fails too the app runs without a database. One line in
+the log says which, without a path.
+
+It has one table:
+
+| `known_devices` | |
+|---|---|
+| `circle` | The circle's tag (`CircleKey.tag`): the 16 hex characters every device of the circle announces on the Wi-Fi, made from the key by HKDF, one way. Never the key. |
+| `id` | The device's id. With `circle` the primary key. |
+| `name` | The name it had when it was last reached. |
+| `last_seen` | When it last answered, UTC milliseconds; may be empty. |
+| `added` | When it was first written down, UTC milliseconds. |
+
+`KnownDevices` (`known_devices.dart`) is what the app talks to: the same
+devices in memory, written through to the database when there is one.
+`AppController` holds it (`knownDevices`, `sawDevice`, `forgetDevice`).
+A device is written down, or its name and time are brought up to date,
+in three places and nowhere else:
+
+- a search ended and found it (`SendController._doSearch`): the search
+  passes on only devices that proved the key, and those of version 1
+  are left out;
+- a send reached it (`onReached` in `SendController._try`): it answered
+  the request as itself over the circle's TLS;
+- its files were saved here, or its text arrived (`BatchFinished`,
+  `TextReceived` in `AppController._onEvent`): only a request with the
+  circle's bearer gets that far. A sender whose id is no device id is
+  left out.
+
+A search that does not find a device changes nothing about it. A new key
+on a device that had one (`AppController._useKey`: joining, Start over)
+saves the settings with no chosen devices and then drops the known
+devices of every other circle (`KnownDevices.keepOnly`); a first key
+keeps the ticks. A chosen device that comes back under a new id (same
+name, see "Finding each other") has its old id dropped
+(`forgetDevice`). `seenAgo(now, lastSeen)` in `known_devices.dart` turns
+a time into what the screen can word: just now, minutes, hours, days,
+or the date from a week on; a time in the future counts as just now.
 
 A phone that had the app before 2026-12-01 may also hold `sent-<id>.txt`
 files in its private storage. They are the lists of the removed Sync

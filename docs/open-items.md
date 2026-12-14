@@ -4,6 +4,60 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The local database and the known devices: built, seen only in tests (2026-12-14)
+
+The app has a SQLite database beside its settings file, and remembers in
+it each device of the circle it has reached and when
+(`docs/decisions.md`, "The local database" and "Known devices and last
+seen"; `docs/how-it-works.md`, "The database and the known devices").
+Home lists those devices also when they are not around, and no device is
+ticked by itself any more.
+
+- **Nothing was seen on any device, emulator or simulator.** The
+  database was opened only by the tests, on the build Mac, with the
+  Mac's own SQLite library. Nobody has seen the file `local.db` made by
+  an installed app, on any system.
+- **The Mac app and the Android app were built with the new library
+  (release builds, 2026-12-14) and not installed or started.** The APK
+  holds `libsqlite3.so` for its three kinds of processor and is about
+  5 MB bigger (79.1 MB, from 74.1 MB for a build made earlier the same
+  day). Whether the library loads on a phone or a Mac was not seen.
+- **The Windows and the iPhone and iPad builds were not tried** with
+  `sqlite3` and `sqlite3_flutter_libs`. If the library does not load on
+  a system, the app is meant to start without a database and say so in
+  one line of its log; that path was tested only by closing a database
+  under the app in a test.
+- **`sqlite3_flutter_libs` has reached its end** (the newest one on
+  pub.dev is marked `eol`): the `sqlite3` package from 3.0 on brings
+  the library by itself with a newer build mechanism. The app uses
+  `sqlite3` 2.9 with `sqlite3_flutter_libs` 0.5, the last pair of the
+  old way. Moving on is a task of its own and needs every system built.
+- **There is no way to forget one known device.** A device that was
+  given away, or an app that was installed again while its device was
+  not ticked (it then has a new id), stays in the list as offline
+  until this device changes its circle (**Join other devices** or
+  **Start over with a new key**). Only a ticked device that comes back
+  under a new id, with the same name, has its old row replaced.
+- **Home still shows an offline device with "Not found in last
+  search"** and nothing of when it was seen. The time is in the model
+  (`DeviceChoice.lastSeen`, `seenAgo`); the words and the tiles are the
+  next step.
+- **A user who updates has nothing ticked by a search any more.** Their
+  ticks from before stay. But a new user, with one other device, now
+  has to tick it before **Send file** works; the old screens say only
+  that the buttons are off until a device is ticked. The next step's
+  Home is designed for this; until then it is a step back in ease.
+- **The first search after the update fills the known devices**: until
+  a device is found once (or sends something), it is not known, and it
+  is listed only while it is found or ticked, as before.
+- **A file moved aside as damaged stays for ever** (`local.db.damaged-…`
+  in the app's data folder). Nothing cleans these up or tells the user.
+- **An older app installed over a newer one** would move the newer
+  database aside and start empty. Not tried.
+- **The rows now move**: a device that goes offline drops below the ones
+  that are online at the end of a search. Whether that is pleasant in
+  the old list was not seen.
+
 ## Tide, the first step: the look is built, seen only in tests (2026-12-14)
 
 The colours, shapes, buttons, top bars, symbols and pictures of the
