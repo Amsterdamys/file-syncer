@@ -181,6 +181,10 @@ class DeviceChoice {
   bool get selectable => !outdated || chosen;
 }
 
+/// What the files of a list were chosen with: the review opens the same
+/// chooser again when its last file was left out.
+enum PickSource { files, folder, media }
+
 /// What the popup of a send shows: the list of chosen files before they
 /// are sent, or what was sent from then on, to one device or to several.
 class SendView {
@@ -193,7 +197,11 @@ class SendView {
     this.kind = OfferKind.files,
     this.ended,
     this.id,
+    this.source = PickSource.files,
   });
+
+  /// What the files of a list were chosen with.
+  final PickSource source;
 
   /// The names of the devices the files are for.
   final List<String> targets;
@@ -274,7 +282,10 @@ class _Row {
 /// The files the user chose and has not sent yet, and the devices that
 /// were chosen at that moment.
 class _Draft {
-  _Draft(this.targets, this.files, this.sizes);
+  _Draft(this.targets, this.files, this.sizes, this.source);
+
+  /// What the files were chosen with.
+  final PickSource source;
 
   final List<SavedDevice> targets;
   final List<PickedFile> files;
@@ -953,9 +964,14 @@ class SendController extends ChangeNotifier {
         targets: [for (final device in draft.targets) device.name],
         files: [
           for (final (i, picked) in draft.files.indexed)
-            FileView(name: fileName(picked.file), bytes: draft.sizes[i]),
+            FileView(
+              name: fileName(picked.file),
+              bytes: draft.sizes[i],
+              folder: picked.folder,
+            ),
         ],
         phase: SendPhase.choosing,
+        source: draft.source,
       );
     }
     final group = _shown;
@@ -1190,7 +1206,13 @@ class SendController extends ChangeNotifier {
   /// Lists [picked] for the devices that are chosen, for the user to
   /// look at: nothing is sent before [sendPrepared]. A list that is
   /// already shown gives way to this one.
-  Future<void> prepare(List<PickedFile> picked) async {
+  ///
+  /// [from] is what they were chosen with, for the review to open the
+  /// same chooser again.
+  Future<void> prepare(
+    List<PickedFile> picked, {
+    PickSource from = PickSource.files,
+  }) async {
     if (picked.isEmpty) return;
     _noteFolders(picked);
     final chosen = targets;
@@ -1211,18 +1233,18 @@ class SendController extends ChangeNotifier {
     if (_disposed) return _deleteCopies(picked);
     final old = _draft;
     if (old != null) _deleteCopies(old.files);
-    _draft = _Draft([...chosen], [...picked], sizes);
+    _draft = _Draft([...chosen], [...picked], sizes, from);
     _changed();
   }
 
   /// Takes the file at [index] out of the list: it is not sent. With the
-  /// last file gone the list is given up.
+  /// last file gone the list stays, empty: the review says so and offers
+  /// to choose again, and nothing can be sent from it.
   void leaveOut(int index) {
     final draft = _draft;
     if (draft == null || index < 0 || index >= draft.files.length) return;
     _deleteCopies([draft.files.removeAt(index)]);
     draft.sizes.removeAt(index);
-    if (draft.files.isEmpty) return closeShown();
     _changed();
   }
 
@@ -1231,7 +1253,7 @@ class SendController extends ChangeNotifier {
   /// without a list.
   Future<void> sendPrepared() async {
     final draft = _draft;
-    if (draft == null) return;
+    if (draft == null || draft.files.isEmpty) return;
     // The list is gone and the send is shown before anyone is told: the
     // popup turns from the one into the other and never leaves.
     _draft = null;

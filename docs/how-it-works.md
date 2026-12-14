@@ -41,7 +41,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
 | `popups.dart` | `Steady` (buttons that have just appeared wait a moment before they act), and `PopupHost` (it knows the user's `home` folder), which puts the send's page (`SendPage`), the arrival's page (`ArrivalPage`) and the update's popup on the screen and takes them away as the controllers say. |
 | `arrival_page.dart` | `ArrivalPage`: files coming in, as a page: the sender with how far it is, the files, **Stop receiving** and **Hide**; once over, **Close**, with where the files are. The controller keeps `incoming` (what comes in now, page shown or not), `lastArrival` (kept until the next one ends; `showLastArrival` opens it again) and `textReceipt` (what was done with the last text: set by Copy and Save as file, cleared by Close). Home's panels say the arrivals (`home_panels.dart`); the text receipt is kept by the controller and shown nowhere since the home of "Tide".dart`) above the card on a phone and in its place on a computer. |
-| `send_page.dart`, `compose_page.dart`, `transfer_parts.dart` | The page of a send, a full page: the review ("Review files": recipients, files with a minus each, Cancel and Send), then, on the same route, the send itself. The page where a text is written (`showComposer`). Their shared parts: `TransferScaffold` (the frame, sized by the design's `transfers.css`), `StepScaffold` (a link, a title, a body and a foot: the composer and the iPhone's source and preparing pages), `SectionHead`, `FileTile`, `NameChip`, `TxButton`. `pageRoute` and `showPage` are in `sheets.dart`. |
+| `send_page.dart`, `compose_page.dart`, `tide_page.dart`, `transfer_parts.dart` | The page of a send, a full page: the review ("Review files": the **To** bar, the folder that was chosen, each file with its folder and size and a round cross, Cancel and Send; with no file left "Nothing selected" and **Choose more files**, which opens the chooser the files came from, `SendView.source`), then, on the same route, the send itself. The page where a text is written (`showComposer`): the field in a card with **Paste**, which reads the clipboard only when pressed, and the count of characters. `tide_page.dart` holds the frame of these pages and of the question and a received text, as the design "Tide" draws it: `TidePage` (the bar with the way back, the title, a column at most 610 wide, the foot with the buttons, over the keyboard), `ButtonRow`, `Envelope` (the **To** / **From** bar), `CountLine`, `FileRows` with `FileThumb` (drawn pictures by the file's kind, never its content), `FolderHead`, `StatusNote`, `offerCap`. `transfer_parts.dart` holds what the progress pages are made of until they are rebuilt: `TransferScaffold`, `StepScaffold` (the iPhone's source and preparing pages), `SectionHead`, `FileTile`, `TxButton`. `pageRoute` and `showPage` are in `sheets.dart`. |
 | `version.dart` | The app's version and its number as the app knows them (a test holds them equal to `pubspec.yaml`), and `isPublishedBuild`: whether the app carries the key of the published apps. Only such an app looks for updates. |
 | `update_info.dart` | The small signed file that names the newest version (`UpdateInfo`, `UpdateFile`, the strict `parse`), its signature (`signedBy`, `sign`), the public half of the signing key (`kUpdateKey`) and the addresses on GitHub. Plain Dart: `app/tool/update_file.dart`, which writes and signs the file for a release, uses the same code. |
 | `update_source.dart` (`UpdateSource`) | The one part of the app that talks to the internet: `latest` (the newest version, believed only with a fitting signature) and `download` (a file that is kept only with the signed size and SHA-256). Whatever goes wrong comes out as `null`. |
@@ -57,7 +57,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `known_devices.dart` | `KnownDevices`: the devices of the circle that were reached, in memory and written through to the database; it goes on without one. `seenAgo`: how long ago a device was seen, as a kind and a number, with no words. |
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
-| `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
+| `in_app.dart` (`InApp`) | The question about incoming files (`OfferPage`: the sender, the count and the size, the first files the sender listed and "and N more", the folder, **Decline** and **Save**; Back and Escape do not answer) and a received text (`ReceivedTextPage`: **Copy** and **Save as file** act through callbacks of the controller and the page stays, with a line that says how it went), shown inside the app as whole pages on every system: the phone, the iPhone and iPad, Windows, and since 2026-12-14 the Mac. |
 | `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the cards of what can be sent, beside each other from 760 of width). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
@@ -84,11 +84,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   and fades in over 150 ms in a computer's window. `panelRoute` is a box:
   a sheet from the bottom on a phone, a box in the middle on a computer.
   Every step of a transfer uses `pageRoute` (review, sending, receiving,
-  the composer, the question and a received text on a phone, the update
-  offer on a phone, the iPhone's sources and preparing). `panelRoute`
-  stays for the name and the update offer on a computer, a received text
-  on Windows, and a computer's boxes of joining, of **Add a device** and
-  of their questions (the warning before joining, Start over's). On a
+  the composer, the question and a received text on every system, the
+  update offer on a phone, the iPhone's sources and preparing).
+  `panelRoute` stays for the name and the update offer on a computer,
+  and a computer's boxes of joining, of **Add a device** and of their
+  questions (the warning before joining, Start over's). On a
   phone those are pages. `PopupHost` (`popups.dart`) opens and
   removes the routes of a send, an arrival and an update as the
   controllers say.
@@ -196,18 +196,14 @@ Mac, `app/macos/Runner/`:
   and has the colour of the app's bar under it. Closing it hides it; the
   app keeps running.
 - `Shell.swift`: answers the channel `screensync/shell`: folder and file
-  choosers, the "ask" panel, the received-text panel, copying, notifications,
-  showing files in Finder. The two panels are borderless floating cards,
-  480 pt wide and wider when their buttons need it, in colours of their
-  own for light and dark (those the app had before "Tide":
-  `docs/open-items.md`); the question is as high as what it
-  lists, up to the screen's height, and scrolls between its bar and its
-  buttons beyond that. Their buttons answer only a click, never the
-  keyboard. `ask` gets its words in parts: `title`, `meta`, `fromTitle`,
-  `from`, `filesTitle`, `files` (the first four the sender listed, each
-  `name`, `size` and `kind`: `image`, `video` or `other`), `more` ("and 2
-  more", or empty), `saveToTitle`, `folder` (inside the home folder
-  shortened to `~/…`), `save`, `decline`.
+  choosers, copying, notifications, showing files in Finder, and
+  `showWindow`, which brings the window forward as the menu bar's "Open
+  File Syncer" does (`AppDelegate.showMainWindow`). The question about
+  incoming files and a received text are no longer panels of macOS:
+  since 2026-12-14 they are pages inside the window (`InApp`, through
+  `ChannelShell`, which is given the app's navigator), and the Swift
+  that drew the two panels is gone. `Tint.bar`, the colour of the
+  window's title bar, is what is left of their palette.
 
 The Mac app is not sandboxed and is signed ad hoc (identity `-`), so no
 Apple developer account is needed.

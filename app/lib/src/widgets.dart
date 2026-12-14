@@ -377,7 +377,7 @@ Future<void> chooseFilesToSend(AppController app, SendController send) async {
 /// The same for photos and videos, from the system's own picker.
 Future<void> chooseMediaToSend(AppController app, SendController send) async {
   final picked = await app.shell.chooseMediaToSend(app.strings);
-  if (picked.isNotEmpty) await send.prepare(picked);
+  if (picked.isNotEmpty) await send.prepare(picked, from: PickSource.media);
 }
 
 /// The same for a folder: its files are listed with where they lie. A
@@ -386,5 +386,5 @@ Future<void> chooseFolderToSend(AppController app, SendController send) async {
   final picked = await app.shell.chooseFolderToSend(app.strings);
   if (picked == null) return;
   if (picked.isEmpty) return send.nothingInFolder();
-  await send.prepare(picked);
+  await send.prepare(picked, from: PickSource.folder);
 }

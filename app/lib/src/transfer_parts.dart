@@ -16,9 +16,10 @@ import 'sheets.dart';
 import 'symbols.dart';
 import 'transfer.dart';
 
-// The pieces of the pages that take over the whole screen: the review of
-// the files, the writing of a text, and the iPhone's questions about
-// where the files are. The sizes come from the design's own style sheets
+// The pieces of the pages that take over the whole screen: a send and
+// an arrival as they go, and the iPhone's questions about where the files
+// are. (The review of the files, the writing of a text, the question and
+// a received text are in `tide_page.dart`.) The sizes come from the design's own style sheets
 // (`designs/mobile/transfers.css`, `send.css`, `designs/desktop/desktop.css`):
 // every breakpoint there measures the page's container, which is the
 // whole screen on a phone and the whole window on a computer.
@@ -560,133 +561,6 @@ class FolderLine extends StatelessWidget {
   }
 }
 
-/// The files of a review or of a question, as the design's `plainFiles`:
-/// a tile, the name and the size of each. With [onLeaveOut] each has the
-/// minus that leaves it out.
-class PlainFileList extends StatelessWidget {
-  const PlainFileList({
-    super.key,
-    required this.files,
-    required this.s,
-    this.onLeaveOut,
-  });
-
-  final List<FileView> files;
-  final Strings s;
-  final void Function(int index)? onLeaveOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    final narrow = MediaQuery.sizeOf(context).width <= 350;
-    final leave = onLeaveOut;
-    return TxRows(
-      rows: [
-        for (final (i, file) in files.indexed)
-          Padding(
-            padding: narrow
-                ? const EdgeInsets.symmetric(horizontal: 9, vertical: 7)
-                : const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 43),
-              child: Row(
-                children: [
-                  FileTile(file.name),
-                  SizedBox(width: narrow ? 7 : 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          file.name,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.27,
-                            color: p.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          s.size(file.bytes),
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.3,
-                            color: p.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (leave != null)
-                    IconButton(
-                      tooltip: s.leaveOut(file.name),
-                      onPressed: () => leave(i),
-                      icon: SymbolIcon(Symbol.minus, size: 17, color: p.muted),
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size(48, 48),
-                        minimumSize: const Size(48, 48),
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// A device's name in a frame, with the app's mark before it. With
-/// [small] the lighter chip that stands after "To" in the composer.
-class NameChip extends StatelessWidget {
-  const NameChip(this.name, {super.key, this.small = false});
-
-  final String name;
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: small ? p.soft : p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(small ? 7 : 9),
-      ),
-      child: Padding(
-        padding: small
-            ? const EdgeInsets.symmetric(horizontal: 7, vertical: 4)
-            : const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrandMark(size: small ? 15 : 18, color: small ? p.ink : p.muted),
-            SizedBox(width: small ? 5 : 7),
-            Flexible(
-              child: Text(
-                name,
-                style: TextStyle(
-                  fontSize: small ? 13 : 14,
-                  height: 1.3,
-                  fontWeight: small ? FontWeight.w500 : FontWeight.w600,
-                  color: p.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// A button of the transfer pages, as the design's `.footbar button`: 48
 /// high, rounded 14, the same on a phone and on a computer, and without a
 /// frame. [AppButtonKind.primary] is the one thing to do, solid blue;
@@ -700,6 +574,8 @@ class TxButton extends StatelessWidget {
     required this.onPressed,
     this.kind = AppButtonKind.base,
     this.symbol,
+    this.back,
+    this.front,
   });
 
   final String label;
@@ -707,10 +583,14 @@ class TxButton extends StatelessWidget {
   final AppButtonKind kind;
   final Symbol? symbol;
 
+  /// Other colours than the kind's own, as the violet of the text pages.
+  final Color? back;
+  final Color? front;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final (Color back, Color front) = switch (kind) {
+    final (Color ownBack, Color ownFront) = switch (kind) {
       AppButtonKind.primary => (p.accent, p.onAccent),
       AppButtonKind.stop ||
       AppButtonKind.stopLink ||
@@ -720,8 +600,13 @@ class TxButton extends StatelessWidget {
       AppButtonKind.link => (Colors.transparent, p.accent),
       AppButtonKind.base => (p.soft, p.ink),
     };
+    // The main button that is off is grey, as the design draws it
+    // (`.footbar .big:disabled`); the others fade.
+    final offMain = onPressed == null && kind == AppButtonKind.primary;
+    final back = offMain ? p.soft : (this.back ?? ownBack);
+    final front = offMain ? p.muted : (this.front ?? ownFront);
     return Opacity(
-      opacity: onPressed == null ? 0.5 : 1,
+      opacity: onPressed == null && !offMain ? 0.5 : 1,
       child: TextButton(
         onPressed: onPressed,
         style: ButtonStyle(

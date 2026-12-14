@@ -23,11 +23,17 @@ class FileView {
     this.stage = FileStage.waiting,
     this.through = 0,
     this.progress,
+    this.folder,
   });
 
   final String name;
   final int bytes;
   final FileStage stage;
+
+  /// The folder it lies in, when it was chosen with a folder: from that
+  /// folder's own name down (`Trip/Day 1`). Two files of one name in
+  /// different folders are told apart by it.
+  final String? folder;
 
   /// How many of its bytes are on the other side, or in.
   final int through;

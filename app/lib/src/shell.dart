@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:screensync_protocol/protocol.dart';
 
 import 'file_names.dart';
+import 'in_app.dart';
 import 'l10n.dart';
 
 /// A file the user picked to send. A [temporary] one is a copy made only for
@@ -64,18 +66,6 @@ List<PickedFile> filesUnder(Directory folder) {
 
   walk(Directory(path), top);
   return found;
-}
-
-/// What the user did with a text that was shown to them.
-enum TextAction {
-  /// Put it on the clipboard.
-  copy,
-
-  /// Save it as a file in the receiving folder.
-  save,
-
-  /// Neither.
-  close,
 }
 
 /// Files another device wants to send: who, how many, how big.
@@ -161,12 +151,16 @@ abstract class Shell {
   });
 
   /// Shows a [text] that arrived from the device named [from], with the
-  /// buttons Copy, Save as file and Close; completes with the one clicked,
-  /// which also closes the window.
-  Future<TextAction> showText({
+  /// buttons Copy, Save as file and Close, until it is closed; completes
+  /// then. Copy calls [copy] (whether the text is on the clipboard now)
+  /// and Save as file [save] (the name of the file that was written,
+  /// `null` when it could not be); the page stays and says how it went.
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   });
 
   /// Puts [text] on the clipboard.
@@ -197,9 +191,12 @@ abstract class Shell {
 }
 
 /// [Shell] on a Mac, through the method channel that `Shell.swift` answers.
+/// The question about incoming files and a received text are pages inside
+/// the app's window, which needs the app's [NavigatorState] for them.
 class ChannelShell implements Shell {
-  ChannelShell({String? home})
-    : home = home ?? Platform.environment['HOME'] ?? '' {
+  ChannelShell({GlobalKey<NavigatorState>? navigator, String? home})
+    : home = home ?? Platform.environment['HOME'] ?? '',
+      _inApp = InApp(navigator ?? GlobalKey<NavigatorState>()) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'showFolder':
@@ -217,8 +214,8 @@ class ChannelShell implements Shell {
   /// Empty when it is not known: folders are then shown whole.
   final String home;
 
-  /// How many files the question lists by name; the others it counts.
-  static const _listed = 4;
+  /// Shows the question and a received text in the app's window.
+  final InApp _inApp;
 
   @override
   void Function()? onShowFolder;
@@ -306,53 +303,51 @@ class ChannelShell implements Shell {
   Future<void> showInFinder(String folder, List<String> names) => _channel
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
-  /// The panel says who sends, the files the sender listed (the first
-  /// four by name, size and kind, the rest as "and 2 more"; none when it
-  /// listed none) and the folder they go to.
-  @override
-  Future<bool> ask(Incoming request, Strings s) async {
-    final files = request.files;
-    return await _channel.invokeMethod<bool>('ask', {
-          'title': s.askTitle,
-          'meta': s.batchMeta(request.count, request.bytes, perDevice: false),
-          'fromTitle': s.fromHeading,
-          'from': request.from,
-          'filesTitle': s.filesHeading,
-          'files': [
-            for (final file in files.take(_listed))
-              {
-                'name': file.name,
-                'size': s.size(file.bytes),
-                'kind': fileKind(file.name).name,
-              },
-          ],
-          'more': files.length > _listed
-              ? s.moreFiles(files.length - _listed)
-              : '',
-          'saveToTitle': s.saveToHeading,
-          'folder': home.isEmpty
-              ? request.folder
-              : shortFolder(request.folder, home, windows: false),
-          'save': s.save,
-          'decline': s.decline,
-        }) ??
-        false;
+  /// Brings the app's window to the front, as the menu bar's "Open File
+  /// Syncer" does: a question or a text that arrived is shown in it.
+  Future<void> _showWindow() async {
+    try {
+      await _channel.invokeMethod<void>('showWindow');
+    } on PlatformException {
+      // The page is in the window all the same.
+    } on MissingPluginException {
+      // The same.
+    }
   }
 
+  /// The question is a page inside the window (the owner's decision of
+  /// 2026-12-14), which is brought forward for it.
   @override
-  Future<TextAction> showText({
+  Future<bool> ask(Incoming request, Strings s) async {
+    if (!_inApp.ready) return false;
+    await _showWindow();
+    return _inApp.ask(
+      request,
+      s,
+      folder: home.isEmpty
+          ? request.folder
+          : shortFolder(request.folder, home, windows: false),
+    );
+  }
+
+  /// A received text is a page inside the window too.
+  @override
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) async {
-    final clicked = await _channel.invokeMethod<String>('showText', {
-      'title': s.textTitle(from),
-      'text': text,
-      'copy': s.copy,
-      'save': s.saveAsFile,
-      'close': s.close,
-    });
-    return TextAction.values.asNameMap()[clicked] ?? TextAction.close;
+    if (!_inApp.ready) return;
+    await _showWindow();
+    return _inApp.showText(
+      from: from,
+      text: text,
+      s: s,
+      copy: copy,
+      save: save,
+    );
   }
 
   @override
@@ -360,7 +355,7 @@ class ChannelShell implements Shell {
       _channel.invokeMethod<void>('copyText', {'text': text});
 
   @override
-  Future<void> closeAsk() => _channel.invokeMethod<void>('closeAsk');
+  Future<void> closeAsk() async => _inApp.answer(false);
 
   @override
   Future<bool> allowNotifications() async =>

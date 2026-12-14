@@ -4,18 +4,15 @@ import 'package:flutter/material.dart';
 
 import 'design.dart';
 import 'l10n.dart';
-import 'parts.dart';
 import 'popups.dart';
 import 'sheets.dart';
 import 'shell.dart';
 import 'symbols.dart';
+import 'tide_page.dart';
 import 'transfer.dart';
-import 'transfer_parts.dart';
 
 /// The question about incoming files and a received text, shown inside the
-/// app: sheets at the bottom of a phone, boxes in the middle of a
-/// computer's window. For a device whose system has no pop-up of its own
-/// for them.
+/// app, each as a whole page, on every system.
 class InApp {
   InApp(this.navigator);
 
@@ -28,8 +25,10 @@ class InApp {
   /// Completes the [ask] of the question that is open now with its answer.
   Completer<bool>? _answered;
 
-  /// The route of the received text that is open now, if any.
-  Route<TextAction>? _text;
+  /// The route of the received text that is open now, if any, and what
+  /// copies it.
+  Route<void>? _text;
+  Future<bool> Function()? _copy;
 
   /// Whether the app has anything to show a box on yet.
   bool get ready => navigator.currentState != null;
@@ -50,57 +49,8 @@ class InApp {
     final route = _ask = pageRoute<bool>(
       state.context,
       // It stays until it is answered.
-      builder: (context) => PopScope(
-        canPop: false,
-        // It opens by itself, over whatever the user was doing: a stray tap
-        // on Save or Decline would act on someone else's files.
-        child: Steady(
-          mark: request,
-          builder: (context, late) => TransferScaffold(
-            title: s.askTitle,
-            meta: s.batchMeta(request.count, request.bytes, perDevice: false),
-            body: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionHead(s.fromHeading),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: NameChip(request.from),
-                  ),
-                ],
-              ),
-              if (request.files.isNotEmpty)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SectionHead(s.filesHeading),
-                    PlainFileList(
-                      files: [
-                        for (final file in request.files)
-                          FileView(name: file.name, bytes: file.bytes),
-                      ],
-                      s: s,
-                    ),
-                  ],
-                ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [SectionHead(s.saveToHeading), FolderLine(folder)],
-              ),
-            ],
-            actions: [
-              TxButton(label: s.decline, onPressed: late(() => answer(false))),
-              TxButton(
-                label: s.save,
-                kind: AppButtonKind.primary,
-                symbol: Symbol.download,
-                onPressed: late(() => answer(true)),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (context) =>
+          OfferPage(request: request, s: s, folder: folder, onAnswer: answer),
     );
     unawaited(
       state.push(route).then((save) {
@@ -155,160 +105,132 @@ class InApp {
       ..scheduleFrame();
   }
 
-  /// Shows a [text] that arrived from the device named [from]; completes
-  /// with the button that was chosen, which also closes the box.
-  Future<TextAction> showText({
+  /// Shows a [text] that arrived from the device named [from], on a page
+  /// that stays until it is closed; completes then. Copy and Save as file
+  /// there call [copy] (whether it went) and [save] (the name of the file
+  /// it wrote, `null` when it could not), and the page says how it went.
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) async {
     final state = navigator.currentState;
-    if (state == null) return TextAction.close;
-    final phone = Device.phoneOf(state.context);
-    final Route<TextAction> route;
-    if (phone) {
-      // Only its buttons close it; Back counts as Close.
-      route = pageRoute<TextAction>(
-        state.context,
-        builder: (context) => AuxPage(
-          title: s.receivedTextTitle,
-          backLabel: MaterialLocalizations.of(context).backButtonTooltip,
-          // The way back is Close.
-          onBack: () => Navigator.of(context).pop(TextAction.close),
-          // The whole page scrolls: the byline, the quote and the buttons,
-          // as the design's `.aux` page does.
-          body: [
-            _Byline(s.fromDevice(from)),
-            _Quote(text),
-            for (final (label, symbol, kind, action) in [
-              (s.copy, Symbol.copy, AppButtonKind.primary, TextAction.copy),
-              (s.saveAsFile, Symbol.file, AppButtonKind.base, TextAction.save),
-              (s.close, null, AppButtonKind.quiet, TextAction.close),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(top: 9),
-                child: TxButton(
-                  label: label,
-                  kind: kind,
-                  symbol: symbol,
-                  onPressed: () => Navigator.of(context).pop(action),
-                ),
-              ),
-          ],
-        ),
-      );
-    } else {
-      route = panelRoute<TextAction>(
-        state.context,
-        dismissible: false,
-        builder: (context) => Panel(
-          title: s.textTitle(from),
-          actions: [
-            AppButton(
-              label: s.copy,
-              kind: AppButtonKind.primary,
-              symbol: Symbol.copy,
-              onPressed: () => Navigator.of(context).pop(TextAction.copy),
-            ),
-            AppButton(
-              label: s.saveAsFile,
-              onPressed: () => Navigator.of(context).pop(TextAction.save),
-            ),
-          ],
-          aside: AppButton(
-            label: s.close,
-            kind: AppButtonKind.quiet,
-            onPressed: () => Navigator.of(context).pop(TextAction.close),
-          ),
-          child: _Message(text),
-        ),
-      );
-    }
+    if (state == null) return;
+    final route = pageRoute<void>(
+      state.context,
+      builder: (context) => ReceivedTextPage(
+        from: from,
+        text: text,
+        s: s,
+        copy: copy,
+        save: save,
+        onClose: () => _closeText(),
+      ),
+    );
     _text = route;
-    final clicked = await state.push(route);
-    if (identical(_text, route)) _text = null;
-    return clicked ?? TextAction.close;
+    _copy = copy;
+    await state.push(route);
+    if (identical(_text, route)) {
+      _text = null;
+      _copy = null;
+    }
   }
 
-  /// Answers the open text as if [action] had been tapped in its box,
-  /// wherever it lies among the boxes; nothing when none is open.
-  void answerText(TextAction action) {
+  void _closeText() {
     final route = _text;
     if (route == null || !route.isActive) return;
     _text = null;
-    navigator.currentState?.removeRoute(route, action);
+    _copy = null;
+    navigator.currentState?.removeRoute(route);
+  }
+
+  /// Copies the open text and closes its page, wherever it lies among the
+  /// pages, as Copy of its notification does while the app is not on the
+  /// screen; nothing when none is open. When the copy fails the page
+  /// stays, for another try.
+  Future<void> copyAndClose() async {
+    final copy = _copy;
+    final route = _text;
+    if (copy == null || route == null || !route.isActive) return;
+    if (await copy() && identical(_text, route)) _closeText();
   }
 }
 
-/// Who a text is from, under the page's heading, as the design's
-/// `.aux-byline`: the device mark and the name in bold.
-class _Byline extends StatelessWidget {
-  const _Byline(this.text);
+/// The question about incoming files, as a whole page: who sends, how
+/// many files and what they come to, the files the sender listed (the
+/// first [offerCap] of them, then how many more), where they would be
+/// saved, and Decline and Save.
+///
+/// Nothing but its two buttons answers: Back and Escape do not, and the
+/// bar has no way back. It opens by itself, over whatever the user was
+/// doing, so the buttons wait a moment before they act ([Steady]).
+class OfferPage extends StatelessWidget {
+  const OfferPage({
+    super.key,
+    required this.request,
+    required this.s,
+    required this.folder,
+    required this.onAnswer,
+  });
 
-  final String text;
+  final Incoming request;
+  final Strings s;
+
+  /// The folder the files would go to, as the user knows it.
+  final String folder;
+  final void Function(bool save) onAnswer;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        children: [
-          BrandMark(size: 19, color: p.ink),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.3,
-                fontWeight: FontWeight.w700,
-                color: p.ink,
-              ),
+    final cap = offerCap(context);
+    final listed = request.files;
+    final shown = listed.length <= cap ? listed : listed.sublist(0, cap);
+    final rest =
+        (request.count > listed.length ? request.count : listed.length) -
+        shown.length;
+    return PopScope(
+      canPop: false,
+      child: Steady(
+        mark: request,
+        builder: (context, late) => TidePage(
+          title: s.askTitle,
+          body: [
+            Envelope(label: s.fromHeading, names: [request.from]),
+            CountLine(
+              count: s.files(request.count),
+              total: s.size(request.bytes),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A text that arrived, on a phone's page, as the design's `blockquote`:
-/// a card with a bar of the accent at its start, to select from.
-class _Quote extends StatelessWidget {
-  const _Quote(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Palette.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.line),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          children: [
+            if (shown.isNotEmpty)
+              FileRows(
+                files: [
+                  for (final file in shown)
+                    FileView(name: file.name, bytes: file.bytes),
+                ],
+                s: s,
+                more: rest > 0 ? s.moreFiles(rest) : null,
+              ),
             Padding(
-              padding: const EdgeInsets.all(17),
-              child: SizedBox(
-                width: double.infinity,
-                child: SelectableText(
-                  text,
-                  style: TextStyle(fontSize: 18, height: 1.5, color: p.ink),
-                ),
+              padding: const EdgeInsets.only(top: 15),
+              child: Text(
+                s.saveToFolder(folder),
+                key: const ValueKey('offer-folder'),
+                style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
               ),
             ),
-            PositionedDirectional(
-              start: 0,
-              top: 0,
-              bottom: 0,
-              width: 3,
-              child: ColoredBox(color: p.accent),
+          ],
+          actions: [
+            TideAction(
+              label: s.decline,
+              onPressed: late(() => onAnswer(false)),
+            ),
+            TideAction(
+              label: s.save,
+              primary: true,
+              symbol: Symbol.download,
+              onPressed: late(() => onAnswer(true)),
             ),
           ],
         ),
@@ -317,36 +239,153 @@ class _Quote extends StatelessWidget {
   }
 }
 
-/// A text that arrived, in a computer's box, as the design's
-/// `.dp-message-body blockquote`. A long one scrolls inside its box, so
-/// the buttons under it stay in reach.
-class _Message extends StatelessWidget {
-  const _Message(this.text);
+/// A text that arrived, as a whole page: who it is from, the text in a
+/// card to select from (a long one scrolls inside the card, so the
+/// buttons stay in reach), **Copy** and **Save as file**, and Close.
+///
+/// Copy and Save act only when pressed, and the page stays: a line under
+/// them says "Copied" or "Saved as NAME", or what went wrong, and the
+/// text is still there for another try. Close, Back and Escape leave.
+class ReceivedTextPage extends StatefulWidget {
+  const ReceivedTextPage({
+    super.key,
+    required this.from,
+    required this.text,
+    required this.s,
+    required this.copy,
+    required this.save,
+    required this.onClose,
+  });
 
+  final String from;
   final String text;
+  final Strings s;
+
+  /// Puts the text on the clipboard; whether it did.
+  final Future<bool> Function() copy;
+
+  /// Writes the text into the receiving folder; the file's name, `null`
+  /// when it could not be written.
+  final Future<String?> Function() save;
+  final VoidCallback onClose;
+
+  @override
+  State<ReceivedTextPage> createState() => _ReceivedTextPageState();
+}
+
+class _ReceivedTextPageState extends State<ReceivedTextPage> {
+  String? _note;
+  bool _bad = false;
+
+  /// While one of the two is at work, neither starts again.
+  bool _busy = false;
+
+  Future<void> _act(Future<(String, bool)> Function() what) async {
+    if (_busy) return;
+    _busy = true;
+    (String, bool) said;
+    try {
+      said = await what();
+    } finally {
+      _busy = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _note = said.$1;
+      _bad = said.$2;
+    });
+  }
+
+  Future<void> _copy() => _act(() async {
+    final s = widget.s;
+    bool done;
+    try {
+      done = await widget.copy();
+    } catch (_) {
+      done = false;
+    }
+    return done ? (s.copiedText, false) : (s.cantCopy, true);
+  });
+
+  Future<void> _save() => _act(() async {
+    final s = widget.s;
+    String? name;
+    try {
+      name = await widget.save();
+    } catch (_) {
+      name = null;
+    }
+    return name != null ? (s.savedAs(name), false) : (s.cantSave, true);
+  });
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     final p = Palette.of(context);
-    return Container(
-      constraints: const BoxConstraints(maxHeight: 260),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: p.paper,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: p.line),
-      ),
-      child: Scrollbar(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(14),
-          child: SizedBox(
-            width: double.infinity,
-            child: SelectableText(
-              text,
-              style: TextStyle(fontSize: 14, height: 1.55, color: p.ink),
+    final media = MediaQuery.of(context);
+    // What the page holds besides the text: about 390; the card takes the
+    // rest, and never less than a few lines.
+    final most = (media.size.height - media.padding.vertical - 390).clamp(
+      130.0,
+      1e6,
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onClose();
+      },
+      child: TidePage(
+        title: s.receivedTextTitle,
+        onBack: widget.onClose,
+        onEscape: widget.onClose,
+        body: [
+          Envelope(label: s.fromHeading, names: [widget.from], text: true),
+          Container(
+            key: const ValueKey('received-text'),
+            constraints: BoxConstraints(maxHeight: most.toDouble()),
+            clipBehavior: Clip.antiAlias,
+            decoration: Tide.card(p),
+            child: Scrollbar(
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.all(18),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SelectableText(
+                    widget.text,
+                    style: TextStyle(fontSize: 18, height: 1.55, color: p.ink),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: 12),
+          ButtonRow(
+            gap: 10,
+            actions: [
+              TideAction(
+                key: const ValueKey('text-copy'),
+                label: s.copy,
+                symbol: Symbol.copy,
+                back: p.textCard,
+                front: p.textInk,
+                onPressed: _copy,
+              ),
+              TideAction(
+                key: const ValueKey('text-save'),
+                label: s.saveAsFile,
+                symbol: Symbol.save,
+                back: p.textCard,
+                front: p.textInk,
+                onPressed: _save,
+              ),
+            ],
+          ),
+          StatusNote(_note, bad: _bad),
+        ],
+        actions: [
+          TideAction(label: s.close, primary: true, onPressed: widget.onClose),
+        ],
       ),
     );
   }

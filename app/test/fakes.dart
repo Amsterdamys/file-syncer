@@ -28,6 +28,40 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'tls_helpers.dart';
 
+/// What a test's user does with a text that is shown to them.
+enum TextAction { copy, save, close }
+
+/// Shows a text as the app does, for a test of a [Shell]'s own page.
+extension ShownText on Shell {
+  /// Shows [text]; completes, once its page is closed, with what was
+  /// pressed there, in order: each Copy and each Save as file, and at
+  /// the end the closing itself. Copy goes when [copies], and Save as
+  /// file gives [file] as the file's name.
+  Future<List<TextAction>> shownText({
+    required String from,
+    required String text,
+    required Strings s,
+    bool copies = true,
+    String? file = 'Text.txt',
+  }) async {
+    final pressed = <TextAction>[];
+    await showText(
+      from: from,
+      text: text,
+      s: s,
+      copy: () async {
+        pressed.add(TextAction.copy);
+        return copies;
+      },
+      save: () async {
+        pressed.add(TextAction.save);
+        return file;
+      },
+    );
+    return pressed..add(TextAction.close);
+  }
+}
+
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements Shell {
   /// What the system calls this device.
@@ -125,24 +159,44 @@ class FakeShell implements Shell {
     return (_ask = Completer<bool>()).future;
   }
 
-  /// The texts shown to the user, and the pop-up that is open now.
+  /// The texts shown to the user, and the page that is open now.
   final shownTexts = <({String from, String text})>[];
-  Completer<TextAction>? _shown;
+  Completer<void>? _shown;
+  Future<bool> Function()? _copy;
+  Future<String?> Function()? _save;
 
   bool get textOpen => _shown != null && !_shown!.isCompleted;
 
-  /// The user clicks Copy, Save as file or Close.
-  void clickText(TextAction action) => _shown!.complete(action);
+  /// What the page's Copy last said (whether it went), and its Save as
+  /// file (the name of the file).
+  bool? copyWent;
+  String? savedAs;
+
+  /// The user presses Copy or Save as file, and the page stays; or Close.
+  Future<void> clickText(TextAction action) async {
+    switch (action) {
+      case TextAction.copy:
+        copyWent = await _copy!();
+      case TextAction.save:
+        savedAs = await _save!();
+      case TextAction.close:
+        _shown!.complete();
+    }
+  }
 
   @override
-  Future<TextAction> showText({
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) {
     calls.add('showText');
     shownTexts.add((from: from, text: text));
-    return (_shown = Completer<TextAction>()).future;
+    _copy = copy;
+    _save = save;
+    return (_shown = Completer<void>()).future;
   }
 
   /// The language each question was asked in, and each menu was set in.
@@ -854,11 +908,16 @@ class FakeSend extends SendController {
 
   /// The files of the last prepare.
   List<PickedFile> prepared = const [];
+  PickSource? preparedFrom;
 
   @override
-  Future<void> prepare(List<PickedFile> picked) async {
+  Future<void> prepare(
+    List<PickedFile> picked, {
+    PickSource from = PickSource.files,
+  }) async {
     calls.add('prepare ${picked.length}');
     prepared = picked;
+    preparedFrom = from;
   }
 
   @override

@@ -2156,3 +2156,83 @@ the owner's decisions and the builder's calls where it says nothing.
   empty tick are the muted colour mixed with the card's; the dark
   theme's tiles and panels follow `Palette.dark`, which the builder
   derived.
+
+## Tide: review, text, question, received text (2026-12-14)
+
+The four pages around a transfer are rebuilt to the design "Tide"
+(`designs/latest/`, sections `files`, `text`, `receive-files`,
+`receive-text`): one frame for all of them (`TidePage`: the white button
+that goes back and "File Syncer", a large title, a column at most 610
+wide, a foot that stays with the buttons).
+
+### What the owner decided
+
+- **On the Mac the question and a received text are inside the window**
+  (2026-12-14). The Mac no longer has floating panels of its own for
+  them: it shows the same pages as Windows, and brings its window
+  forward when one arrives. One look on every system, and one piece of
+  code in place of a second one in Swift.
+- **Paste reads the clipboard only when it is pressed.** The app never
+  looks at the clipboard at any other moment: not when the page opens,
+  not while typing. What it reads is plain text; it goes in at the caret
+  or over what is selected, and Send stays a press of its own.
+- **Copy and Save as file leave a received text open.** They act only
+  when pressed, a line says what happened ("Copied", "Saved as" and the
+  file's real name) or what went wrong, and the text is still there.
+- **With the last file left out the review stays.** It says "Nothing
+  selected", Send is off, and **Choose more files** opens the chooser
+  the files came from (files, a folder, or photos and videos).
+- **No chooser of our own between Files and Folder.** Home's cards open
+  the system's choosers directly; the design's sheet "Files / A folder"
+  and its sample file browser are not built.
+
+### Builder's calls
+
+- **"Send" for one device, "Send to N devices" for several**, as the
+  design's own script writes it (`views.js`); the name of the one device
+  stands in the **To** bar right above.
+- **One folder gets a head, several get none.** When every file that
+  lies in a folder comes from the same chosen folder, that folder stands
+  over the list ("Trip", "Folder", or "Folder and separate files" when
+  files from outside it go too) and each file says only what comes after
+  it ("Day 1 · 18.0 MB"). With several folders chosen at once (a Mac
+  can) there is no head and each file says its whole folder.
+- **The names in the To bar are cut after two lines**; pointing at the
+  bar shows all of them and a screen reader hears all of them. The
+  design lets the bar scroll instead.
+- **The pictures of files are drawn, never read from the file**: the
+  design's coast for an image, the same at dusk with a play sign for a
+  video, a pink page that says PDF, a grey page for the rest.
+- **The question lists six files on a phone**, and in a computer's
+  window as many as its height has room for (four to twelve), then "and
+  N more". The count covers files the sender did not list at all.
+- **Buttons side by side only while their words fit.** On a phone Cancel
+  is narrower than Send (0.65 to 1, as drawn); where a word of either
+  would be cut, they stand one under the other, the main one on top.
+  The same for Copy and Save as file.
+- **The main button that is off is grey**, not faded, as drawn; the
+  grey is the palette's soft fill, not a slot of its own.
+- **Copy on Android's notification still closes the text's page**: the
+  user is in another app and nobody is looking at it. When that copy
+  fails the page stays.
+- **Closing a text after Copy or Save keeps what home says of it**; a
+  text closed with neither clears it, as before.
+- **A text over the size limit says so on the page** in its own words
+  ("Shorten it to send"); the sentence that named the **Text** card is
+  kept for a send that fails later.
+- **On the Mac the question now takes the keyboard's window.** The old
+  panel never took it, so that a key typed into another app could not
+  answer; the page has no button that Escape or Back presses, its two
+  buttons wait 0.6 s before they act, and nothing on it has the focus
+  when it opens. Whether Space or Return can still reach a button there
+  was not tried on a Mac (`docs/open-items.md`).
+
+### Left for a later step
+
+- The note that an older receiver loses the folders, and the folder
+  tree in the question: both need an addition to what travels.
+- The line "We'll wait up to 10 minutes for offline devices" on the
+  review and the composer.
+- The progress and result of a send and of an arrival, which keep the
+  earlier look until their own step.
+

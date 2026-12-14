@@ -2662,13 +2662,45 @@ void main() {
         expect(own.file.existsSync(), isTrue);
       });
 
-      test('the last file left out is Cancel', () async {
+      test('the last file left out leaves the list open and empty: nothing '
+          'can be sent from it, its copy is deleted, and a new choice '
+          'fills it again', () async {
         final send = await ready();
-        await send.prepare([named('a.pdf')]);
+        final copy = named('a.pdf', copy: true);
+        await send.prepare([copy], from: PickSource.media);
         send.leaveOut(0);
-        expect(send.shown, isNull);
+        expect(send.shown, isNotNull);
+        expect(send.shown!.phase, SendPhase.choosing);
+        expect(send.shown!.files, isEmpty);
+        expect(send.shown!.source, PickSource.media);
+        expect(copy.file.existsSync(), isFalse);
+        await send.sendPrepared();
         await pumpEventQueue();
         expect(peer.tried, 0);
+        expect(send.shown!.phase, SendPhase.choosing);
+        await send.prepare([named('b.pdf')]);
+        expect(listed(send), [('b.pdf', 5)]);
+        expect(send.shown!.source, PickSource.files);
+        send.leaveOut(0);
+        send.closeShown();
+        expect(send.shown, isNull);
+      });
+
+      test('each file of the list says the folder it was chosen with; two '
+          'of one name in different folders stay two', () async {
+        final send = await ready();
+        final one = named('a.pdf');
+        final other = named('b.pdf');
+        await send.prepare([
+          PickedFile(one.file, folder: 'Trip/Day 1'),
+          PickedFile(other.file, folder: 'Trip/Day 2'),
+          named('c.pdf'),
+        ], from: PickSource.folder);
+        expect(
+          [for (final file in send.shown!.files) file.folder],
+          ['Trip/Day 1', 'Trip/Day 2', null],
+        );
+        expect(send.shown!.source, PickSource.folder);
       });
 
       test('a number that is no file of the list does nothing', () async {

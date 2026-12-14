@@ -1087,39 +1087,42 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// Shows a received text and does what the user clicks: copy it, save it
-  /// as a file, or nothing. A Copy that fails shows the text again, so it
-  /// isn't lost: it can still be saved, or selected by hand.
+  /// Shows a received text until the user closes it. Copy and Save as
+  /// file act while it is shown, as often as they are pressed, and it
+  /// stays: a Copy or a Save that fails loses nothing.
   Future<void> _showText(TextReceived received) async {
-    while (!_closed) {
-      final TextAction action;
-      try {
-        action = await shell.showText(
-          from: received.from.name,
-          text: received.text,
-          s: strings,
-        );
-      } catch (e) {
-        log('show text: $e');
-        return;
-      }
-      if (_closed) return;
-      switch (action) {
-        case TextAction.copy:
+    var acted = false;
+    try {
+      await shell.showText(
+        from: received.from.name,
+        text: received.text,
+        s: strings,
+        copy: () async {
+          if (_closed) return false;
           try {
             await shell.copyText(received.text);
-            _receipt(received, copied: true);
-            return;
           } catch (e) {
             log('copy text: $e');
+            return false;
           }
-        case TextAction.save:
-          return _saveText(received);
-        case TextAction.close:
-          _receipt(received);
-          return;
-      }
+          acted = true;
+          _receipt(received, copied: true);
+          return true;
+        },
+        save: () async {
+          if (_closed) return null;
+          final name = await _saveText(received);
+          if (name != null) acted = true;
+          return name;
+        },
+      );
+    } catch (e) {
+      log('show text: $e');
+      return;
     }
+    if (_closed) return;
+    // Closed with neither: the last receipt goes.
+    if (!acted) _receipt(received);
   }
 
   /// Copy and Save as file leave a receipt; Close (`neither`) takes the
@@ -1148,8 +1151,9 @@ class AppController extends ChangeNotifier {
   }
 
   /// Writes a received text into the folder, under the name it was sent
-  /// with, or a free one when that is taken.
-  Future<void> _saveText(TextReceived received) async {
+  /// with, or a free one when that is taken; the name it has now, `null`
+  /// when it could not be written.
+  Future<String?> _saveText(TextReceived received) async {
     final folder = Directory(_settings.folder);
     final String name;
     try {
@@ -1167,7 +1171,7 @@ class AppController extends ChangeNotifier {
       log('save text: ${e.message}');
       _folderBad = true;
       _changed();
-      return;
+      return null;
     }
     if (_folderBad) {
       _folderBad = false;
@@ -1187,6 +1191,7 @@ class AppController extends ChangeNotifier {
           )
           .then(_notificationsAllowed),
     );
+    return name;
   }
 
   Future<void> _save(Settings next) async {

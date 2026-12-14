@@ -77,7 +77,8 @@ Future<void> _macMain() async {
     // Nothing to clean up with.
   }
 
-  final shell = ChannelShell();
+  final navigator = GlobalKey<NavigatorState>();
+  final shell = ChannelShell(navigator: navigator);
   // A film takes longer than a Mac waits before it sleeps.
   final awake = Awake(caffeinate, log: log);
   final store = SettingsStore(
@@ -110,6 +111,8 @@ Future<void> _macMain() async {
       send: send,
       joiner: joiner,
       home: home,
+      // The question and a received text are pages inside the window.
+      navigatorKey: navigator,
       updater: !_published
           ? null
           : makeUpdater(

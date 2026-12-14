@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart' show ShownText, TextAction;
+
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/ios_shell.dart';
 import 'package:screensync/src/l10n.dart';
@@ -415,8 +418,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save incoming files?'), findsOneWidget);
       expect(find.text('MacBook Pro'), findsOneWidget);
-      expect(find.text('3 files · 4.2 MB'), findsOneWidget);
-      expect(find.text('Files app › File Syncer'), findsOneWidget);
+      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('4.2 MB'), findsOneWidget);
+      expect(find.text('Save to Files app › File Syncer'), findsOneWidget);
       expect(find.textContaining('Containers'), findsNothing);
       await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
@@ -455,17 +459,26 @@ void main() {
         ('Save as file', TextAction.save),
         ('Close', TextAction.close),
       ]) {
-        final clicked = shell.showText(
+        final clicked = shell.shownText(
           from: 'Pixel 8',
           text: 'Buy milk',
           s: en,
         );
         await tester.pumpAndSettle();
         expect(find.text('Buy milk'), findsOneWidget);
-        expect(find.text('From Pixel 8'), findsOneWidget);
+        expect(find.text('Pixel 8'), findsOneWidget);
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        expect(await clicked, action);
+        // Copy and Save as file leave the page open.
+        if (action != TextAction.close) {
+          expect(find.text('Buy milk'), findsOneWidget);
+          await tester.tap(find.text('Close'));
+          await tester.pumpAndSettle();
+        }
+        expect(await clicked, [
+          if (action != TextAction.close) action,
+          TextAction.close,
+        ]);
       }
     });
 

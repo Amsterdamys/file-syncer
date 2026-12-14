@@ -10,7 +10,6 @@ import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/login_item.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/settings.dart';
-import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -1532,31 +1531,56 @@ void main() {
         'hello',
         saved: Settings(folder: '${tmp.path}/blocker/sub'),
       );
-      shell.clickText(TextAction.save);
+      await shell.clickText(TextAction.save);
+      // The page is told that nothing was written, and stays.
+      expect(shell.savedAs, isNull);
+      expect(shell.textOpen, isTrue);
       await eventually(() => c.problem != null);
       expect(c.problem, "Can't save to this folder. Choose another one.");
     });
 
-    test('a Copy that fails shows the text again, and later texts still '
-        'come', () async {
+    test('a Copy that fails says so to the page, which stays with the '
+        'text for another try; later texts still come', () async {
       final (_, phone) = await withText('first');
       shell.copyError = StateError('the clipboard said no');
-      shell.clickText(TextAction.copy);
-      await eventually(() => shell.shownTexts.length == 2);
-      expect(shell.shownTexts.last, (from: 'Phone', text: 'first'));
+      await shell.clickText(TextAction.copy);
+      expect(shell.copyWent, isFalse);
+      expect(shell.textOpen, isTrue);
+      expect(shell.shownTexts, hasLength(1));
       expect(shell.copied, isEmpty);
-      shell.clickText(TextAction.close);
+      // The same page, pressed again.
+      await shell.clickText(TextAction.copy);
+      expect(shell.copyWent, isTrue);
+      expect(shell.copied, ['first']);
+      expect(shell.textOpen, isTrue);
+      await shell.clickText(TextAction.close);
 
       final bytes = utf8.encode('second');
       final id =
           (await phone.offer(1, bytes.length, kind: 'text'))['id'] as String;
       await phone.put('Text 2026-11-29 12.31.00.txt', bytes, id);
       await phone.done(id);
-      await eventually(() => shell.shownTexts.length == 3);
+      await eventually(() => shell.shownTexts.length == 2);
       expect(shell.shownTexts.last.text, 'second');
-      shell.clickText(TextAction.copy);
-      await eventually(() => shell.copied.isNotEmpty);
-      expect(shell.copied, ['second']);
+      await shell.clickText(TextAction.copy);
+      expect(shell.copied, ['first', 'second']);
+    });
+
+    test('Save as file tells the page the name the file has, and the page '
+        'stays; a second save gets a name of its own', () async {
+      final (c, _) = await withText('hello');
+      await shell.clickText(TextAction.save);
+      expect(shell.savedAs, 'Text 2026-11-29 12.30.05.txt');
+      expect(shell.textOpen, isTrue);
+      // Once more: never over the first one.
+      await shell.clickText(TextAction.save);
+      expect(shell.savedAs, 'Text 2026-11-29 12.30.05 (2).txt');
+      expect(inFolder(), hasLength(2));
+      expect(c.textReceipt, isNotNull);
+      await shell.clickText(TextAction.close);
+      await pumpEventQueue();
+      // Closing after it was saved keeps what home says of it.
+      expect(c.textReceipt, isNotNull);
     });
 
     test('Close does nothing', () async {
@@ -1572,17 +1596,19 @@ void main() {
       final (c, _) = await withText('first');
       expect(c.textReceipt, isNull);
       shell.copyError = StateError('the clipboard said no');
-      shell.clickText(TextAction.copy);
-      await eventually(() => shell.shownTexts.length == 2);
+      await shell.clickText(TextAction.copy);
       expect(c.textReceipt, isNull);
-      shell.clickText(TextAction.copy);
-      await eventually(() => c.textReceipt != null);
+      await shell.clickText(TextAction.copy);
       final receipt = c.textReceipt!;
       expect(
         (receipt.from, receipt.copied, receipt.folder),
         ('Phone', true, null),
       );
       expect(receipt.at, clock);
+      // Closing the page after that does not take it away.
+      await shell.clickText(TextAction.close);
+      await pumpEventQueue();
+      expect(c.textReceipt, isNotNull);
     });
 
     test('the receipt of a text goes by itself after a while, and the '
@@ -1625,8 +1651,10 @@ void main() {
       'a closed text leaves no receipt, and clears an earlier one',
       () async {
         final (c, phone) = await withText('first');
-        shell.clickText(TextAction.copy);
-        await eventually(() => c.textReceipt != null);
+        await shell.clickText(TextAction.copy);
+        await shell.clickText(TextAction.close);
+        await pumpEventQueue();
+        expect(c.textReceipt, isNotNull);
         var told = 0;
         c.addListener(() => told++);
 

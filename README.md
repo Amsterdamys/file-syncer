@@ -22,8 +22,9 @@ was tried only in Apple's simulator so far;
   by one and arrive in the same folders. Not from an iPhone or iPad yet.
 - **Media** (on a phone or tablet): pick photos and videos from the
   system's photo picker; they are sent like files.
-- **Text**: type or paste a text (a link, a note); the other device
-  shows it with **Copy** and **Save as file**.
+- **Text**: type a text (a link, a note), or press **Paste** to put in
+  what you copied (the clipboard is read only when you press it); the
+  other device shows it with **Copy** and **Save as file**.
 - **To one device or to several**: tick the devices under **Send to**,
   and each of them gets what you send, one after another.
 - **Every device sends and receives.** The Mac receives from its menu bar
@@ -445,9 +446,12 @@ is not what the app is made for.
   found."
 - **Files, Folder, Media.** Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review
-  files", lists them with their sizes and the devices they go to: the
-  minus beside a file takes it out, **Cancel** drops the list, **Send**
-  sends it. The same page then shows the send: each device with a bar
+  files", lists them with their sizes, the folder each lies in when you
+  picked a folder, and the devices they go to: the round cross beside a
+  file takes it out, **Cancel** drops the list, **Send** (or "Send to 2
+  devices") sends it. With every file taken out the page says "Nothing
+  selected" and offers **Choose more files**. The same page then shows
+  the send: each device with a bar
   for its files, the percentage, how much is through and the time left
   ("55% · 2.1 MB of 3.8 MB · about 1 min left"), a check when a file has
   arrived. Up to three files travel at the same time. **Hide** only puts
@@ -510,14 +514,18 @@ is not what the app is made for.
   nor receive from it. Update it, and add it again: see
   [Connecting your devices](#connecting-your-devices).
 - **Ask me first.** With this on, a device asks before it saves files,
-  and names each file with its size and the folder it goes to (on a
-  phone and on Windows the question is a page, on a Mac a panel that
-  lists the first four files and "and 2 more"). After **Save** the page
+  and names the files with their sizes and the folder they go to. The
+  question is a page inside the app on every system (a computer brings
+  its window forward for it); a long list shows its first files and
+  "and 12 more". Only **Save** or **Decline** answers it. After **Save**
+  the page
   with the bars opens. A text is never asked about, because it is only
   shown.
 - **A received text** is not saved and not copied by itself. It shows
   who sent it, with **Copy**, **Save as file** (into the receiving
-  folder) and **Close**. Texts can be up to 1 MB.
+  folder) and **Close**. Copy and Save as file leave the page open and
+  say what they did ("Copied", "Saved as …" with the file's name).
+  Texts can be up to 1 MB.
 - **A text that couldn't be sent** is still in the **Text** box the
   next time you open it. While a text waits for its device the box is
   empty, for the next one. A text sent to several devices is back in the

@@ -10,7 +10,9 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'tide_page.dart';
 import 'transfer_parts.dart';
+import 'widgets.dart';
 
 export 'transfer_parts.dart' show RowTone;
 
@@ -240,44 +242,70 @@ class _SendPageState extends State<SendPage> {
     ),
   );
 
+  /// Opens again the chooser the files of [view] were chosen with.
+  Future<void> _chooseAgain(SendView view) => switch (view.source) {
+    PickSource.files => chooseFilesToSend(app, send),
+    PickSource.folder => chooseFolderToSend(app, send),
+    PickSource.media => chooseMediaToSend(app, send),
+  };
+
+  /// The list of the chosen files, before anything is sent: who they are
+  /// for, the folder they were chosen with, each file with where it lies
+  /// and its size, and Cancel and Send. With every file left out it says
+  /// so, offers to choose again, and Send is off.
   Widget _review(BuildContext context, SendView view) {
     final s = app.strings;
-    final count = view.files.length;
-    return TransferScaffold(
-      title: s.reviewFiles,
-      meta: s.batchMeta(count, view.bytes, perDevice: view.targets.length > 1),
-      note: send.running ? s.afterTransfer : null,
+    final p = Palette.of(context);
+    final files = view.files;
+    final several = view.targets.length > 1;
+    final head = folderHead(files);
+    return TidePage(
+      title: files.isEmpty ? s.nothingSelected : s.reviewFiles,
+      onBack: send.closeShown,
       body: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionHead(
-              view.targets.length == 1
-                  ? s.recipientHeading
-                  : s.recipientsHeading,
+        Envelope(label: s.composeTo, names: view.targets),
+        if (send.running)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 15),
+            child: Text(
+              s.afterTransfer,
+              style: TextStyle(fontSize: 13.5, height: 1.4, color: p.muted),
             ),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [for (final name in view.targets) NameChip(name)],
+          ),
+        if (files.isEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TxButton(
+              key: const ValueKey('choose-more'),
+              label: s.chooseMoreFiles,
+              symbol: Symbol.plus,
+              back: p.fileCard,
+              front: p.fileInk,
+              onPressed: () => _chooseAgain(view),
             ),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionHead(s.filesHeading, trailing: s.files(count)),
-            PlainFileList(files: view.files, s: s, onLeaveOut: send.leaveOut),
-          ],
-        ),
+          )
+        else ...[
+          if (head != null)
+            FolderHead(
+              name: head,
+              kind: files.any((file) => file.folder == null)
+                  ? s.folderAndFiles
+                  : s.sendFolder,
+            ),
+          CountLine(
+            count: s.files(files.length),
+            total: several ? s.sizePerDevice(view.bytes) : s.size(view.bytes),
+          ),
+          FileRows(files: files, s: s, head: head, onLeaveOut: send.leaveOut),
+        ],
       ],
       actions: [
-        TxButton(label: s.cancel, onPressed: send.closeShown),
-        TxButton(
-          label: s.send,
-          kind: AppButtonKind.primary,
+        TideAction(label: s.cancel, onPressed: send.closeShown),
+        TideAction(
+          label: s.sendToCount(view.targets.length),
+          primary: true,
           symbol: Symbol.send,
-          onPressed: send.sendPrepared,
+          onPressed: files.isEmpty ? null : send.sendPrepared,
         ),
       ],
     );

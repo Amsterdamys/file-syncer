@@ -58,6 +58,50 @@ ticked by itself any more.
   that are online at the end of a search. Whether that is pleasant in
   the old list was not seen.
 
+## Tide: review, text, question, received text: built, seen only in tests (2026-12-14)
+
+The review of the files, the writing of a text, the question about
+incoming files and a received text are rebuilt to the design "Tide"
+(`docs/decisions.md`, "Tide: review, text, question, received text").
+
+- **Nothing was seen on any device, emulator or simulator.** Not the
+  phone, not the iPad, not the Mac, not Windows. Only the widget tests
+  ran: a phone at 396 × 840 and 320 × 568, a computer's window at
+  420 × 540, 810 × 620 and 1190 × 735, in three languages, at text ×1
+  and ×2. No picture of these pages was compared with the design's.
+- **The Mac's new path was never run.** The question and a received
+  text inside the Mac's window, and the window coming forward for them
+  (`showWindow` in `Shell.swift`), were compiled (`flutter build macos
+  --debug`) and nothing more. To see on a Mac: a question while the
+  window is closed, while the app was started hidden at login, and
+  while another app is in front; that Space or Return typed at that
+  moment does not answer it; a received text the same way; that the
+  window's own notification of saved files still comes. The Swift of
+  the two old panels was deleted, about a thousand lines.
+- **Paste was not tried on a real system.** Android shows its own
+  "pasted from your clipboard" notice; an iPhone asks "Allow paste?"
+  the first time, and what the page says when that is refused was seen
+  only with a played refusal. The caret and the selection after a paste
+  with the on-screen keyboard open were not seen.
+- **The on-screen keyboard was played with a number** (the test's bottom
+  inset). That the foot's buttons really stand over a real keyboard on a
+  small phone, and how little of the field is then left, was not seen.
+- **Selecting inside a received text** (handles on a phone, ⌘C / Ctrl+C
+  on a computer) inside the card that scrolls was not tried.
+- **Left out, on purpose**: the note about older receivers losing
+  folders and the folder tree in the question (both need a protocol
+  addition); the notice about waiting for offline devices; the
+  progress and result views, which keep the earlier look and its
+  buttons until their step. The review turns into that older-looking
+  page at Send.
+- **Small differences from the drawing**: the folder's picture in the
+  review's head is the plain folder symbol, not the design's
+  illustration; the size reads "18.0 MB" where the design writes
+  "18 MB"; Cancel and Send stack on a phone when a word would be cut,
+  which the test font makes more often than a real font will.
+- **The dark theme of these pages was not looked at**; the PDF picture
+  keeps its light pink in the dark.
+
 ## Tide: Home is built, seen only in tests (2026-12-14)
 
 Home on a phone and on a computer is rebuilt to the design "Tide"
@@ -155,10 +199,9 @@ approved design "Tide" are in the shared parts (`docs/decisions.md`,
   design's button size was not tried again alone
   (`docs/decisions.md`). A phone's action cards have
   the old heights too. The steps that rebuild each screen settle this.
-- **The Mac's two native panels keep the old colours.** The question
-  about a file and the received text, drawn in Swift
-  (`app/macos/Runner/Shell.swift`), have their own copy of the violet
-  palette. Swift was not changed in this step.
+- **The Mac's two native panels are gone** (2026-12-14): the question
+  and a received text are pages inside the window now ("Tide: review,
+  text, question, received text" above).
 - **Palette slots the design has and this step left out**: the dots of
   "Online" and "Offline" (`#14B889`, `#A8AFBD`, `#DE8123`), the border of
   an empty tick (`#AEB5C6`), the fill of a main button that is off
@@ -636,12 +679,11 @@ The tests on that branch were 22, 129 and 1752
     their control beside their name (from 436): "После сохранения",
     "Сохранять автоматически", and the buttons "Добавить устройство" and
     "Присоединиться".
-  - **Copy** in the box of a received text at 420 × 540 in Russian at ×2,
-    beside Close and Save as file.
 
   The tests allow exactly these: `knownCuts` holds the Russian texts
-  above, in the Mac's words and in Windows'; `in_app_test.dart` allows
-  Copy in Russian only. (The two send cards and the count under the
+  above, in the Mac's words and in Windows'. (Copy in the box of a
+  received text was on this list until that box became a page; the two
+  send cards and the count under the
   devices were on this list until home was rebuilt for "Tide".) A cut of
   any other text, or of these in another language, fails.
 - **Not built:** the Android notification's **Open** button (the design

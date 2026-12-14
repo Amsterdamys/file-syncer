@@ -241,13 +241,21 @@ class WindowShell implements Shell {
   Future<void> closeAsk() async => _inApp.answer(false);
 
   @override
-  Future<TextAction> showText({
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) async {
     await _window.show();
-    return _inApp.showText(from: from, text: text, s: s);
+    return _inApp.showText(
+      from: from,
+      text: text,
+      s: s,
+      copy: copy,
+      save: save,
+    );
   }
 
   @override

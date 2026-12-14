@@ -4,6 +4,9 @@ import 'package:file_selector_platform_interface/file_selector_platform_interfac
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart' show ShownText, TextAction;
+
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/popups.dart';
@@ -246,7 +249,7 @@ void main() {
     expect(window.calls, ['show']);
     expect(find.text('Save incoming files?'), findsOneWidget);
     expect(find.text('Pixel 8'), findsOneWidget);
-    expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
+    expect(find.text(r'Save to Downloads\File Syncer'), findsOneWidget);
     // A page that fills the window, with its buttons at the foot.
     expect(find.text('Decline').hitTestable(), findsOneWidget);
     await tester.pump(kPopupSettle);
@@ -270,13 +273,16 @@ void main() {
   testWidgets('a received text brings the window forward and is shown '
       'inside it', (tester) async {
     await pump(tester);
-    final clicked = shell.showText(from: 'Pixel 8', text: 'hello', s: en);
+    final clicked = shell.shownText(from: 'Pixel 8', text: 'hello', s: en);
     await tester.pumpAndSettle();
     expect(window.calls, ['show']);
     expect(find.text('hello'), findsOneWidget);
     await tester.tap(find.text('Save as file'));
     await tester.pumpAndSettle();
-    expect(await clicked, TextAction.save);
+    expect(find.text('Saved as Text.txt'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(await clicked, [TextAction.save, TextAction.close]);
   });
 
   test('copyText puts the text on the clipboard', () async {

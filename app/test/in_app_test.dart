@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/in_app.dart';
-import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/parts.dart';
+import 'package:screensync/src/popups.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
-import 'package:screensync/src/symbols.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -23,22 +23,45 @@ const offer = Incoming(
   folder: r'C:\Users\sample\Downloads\File Syncer',
 );
 
-/// The question and a received text as boxes inside a computer's window.
+const longSender = 'Office laptop with a very long device name';
+const longFile = 'Quarterly-report-final-version-with-a-very-long-name.docx';
+
+/// An offer of [count] files, all listed.
+Incoming offerOf(int count) => Incoming(
+  from: 'iPad',
+  count: count,
+  bytes: count * 1000000,
+  folder: 'x',
+  files: [for (var i = 1; i <= count; i++) OfferFile('photo $i.jpg', 1000000)],
+);
+
+/// The question and a received text as pages inside the app, on a phone
+/// and in a computer's window.
 void main() {
   setUpAll(fit.loadWordFont);
 
   late GlobalKey<NavigatorState> navigator;
   late InApp inApp;
 
+  /// What the page's Copy and Save as file are told, and how often.
+  late bool copyGoes;
+  late String? saveGives;
+  late int copies;
+  late int saves;
+
   setUp(() {
     navigator = GlobalKey<NavigatorState>();
     inApp = InApp(navigator);
+    copyGoes = true;
+    saveGives = 'Text 2026-12-14 09.41.00.txt';
+    copies = 0;
+    saves = 0;
   });
 
   Future<void> pump(
     WidgetTester tester, {
     bool phone = false,
-    Size size = const Size(800, 600),
+    Size size = const Size(810, 620),
   }) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -58,22 +81,46 @@ void main() {
   Future<bool> ask(Strings s) =>
       inApp.ask(offer, s, folder: r'Downloads\File Syncer');
 
-  for (final phone in [true, false]) {
-    final where = phone ? 'a phone' : 'Windows';
+  Future<void> showText(
+    Strings s, {
+    String from = 'iPad',
+    String text = 'Meet at the lake at 10.',
+  }) => inApp.showText(
+    from: from,
+    text: text,
+    s: s,
+    copy: () async {
+      copies++;
+      return copyGoes;
+    },
+    save: () async {
+      saves++;
+      return saveGives;
+    },
+  );
 
-    testWidgets('on $where the question is a page with the sender, the '
-        'files, the folder, Decline and Save', (tester) async {
-      await pump(tester, phone: phone);
+  for (final phone in [true, false]) {
+    final where = phone ? 'a phone' : 'a computer';
+    final size = phone ? const Size(396, 840) : const Size(810, 620);
+
+    testWidgets('on $where the question is a page in the frame: the app\'s '
+        'name with no way back, the sender, the count and the size, the '
+        'files with their pictures, the folder, Decline and Save', (
+      tester,
+    ) async {
+      await pump(tester, phone: phone, size: size);
       expect(inApp.ready, isTrue);
       final answer = inApp.ask(
         const Incoming(
           from: 'Pixel 8',
-          count: 2,
-          bytes: 4200000,
+          count: 4,
+          bytes: 6600000,
           folder: 'x',
           files: [
             OfferFile('photo.jpg', 4100000),
             OfferFile('notes.pdf', 100000),
+            OfferFile('film.mov', 2100000),
+            OfferFile('list.docx', 300000),
           ],
         ),
         en,
@@ -81,76 +128,82 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(Panel), findsNothing);
-      expect(find.byType(TransferScaffold), findsOneWidget);
+      expect(find.byType(OfferPage), findsOneWidget);
+      expect(find.byType(TidePage), findsOneWidget);
+      expect(find.byType(BarBrand), findsOneWidget);
+      expect(find.byType(BarButton), findsNothing);
       expect(find.text('Save incoming files?'), findsOneWidget);
-      expect(find.text('2 files · 4.2 MB'), findsOneWidget);
       expect(find.text('From'), findsOneWidget);
-      expect(find.byType(NameChip), findsOneWidget);
       expect(find.text('Pixel 8'), findsOneWidget);
-      expect(find.text('Files'), findsOneWidget);
-      expect(find.byType(FileTile), findsNWidgets(2));
+      expect(find.text('4 files'), findsOneWidget);
+      expect(find.text('6.6 MB'), findsOneWidget);
       expect(find.text('photo.jpg'), findsOneWidget);
       expect(find.text('4.1 MB'), findsOneWidget);
       expect(find.text('notes.pdf'), findsOneWidget);
       expect(find.text('0.1 MB'), findsOneWidget);
-      // Nothing can be taken out of what another device sends.
-      expect(find.byTooltip('Don’t send photo.jpg'), findsNothing);
-      expect(find.text('Save to'), findsOneWidget);
-      expect(find.text(r'Downloads\File Syncer'), findsOneWidget);
-      expect(find.text('Decline').hitTestable(), findsOneWidget);
-      expect(find.text('Save').hitTestable(), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('thumb-image')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thumb-pdf')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thumb-video')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thumb-other')), findsOneWidget);
+      expect(find.text(r'Save to Downloads\File Syncer'), findsOneWidget);
+      // Nothing to leave out here.
+      expect(find.byKey(const ValueKey('leave-out-0')), findsNothing);
+      final save = tester.widget<TxButton>(
+        find.widgetWithText(TxButton, 'Save'),
+      );
+      expect(save.kind, AppButtonKind.primary);
+      expect(save.symbol, isNotNull);
+      final decline = tester.getRect(find.widgetWithText(TxButton, 'Decline'));
+      expect(
+        decline.right,
+        lessThan(tester.getRect(find.widgetWithText(TxButton, 'Save')).left),
+      );
       await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
-      expect(find.text('Save incoming files?'), findsNothing);
+      expect(find.text('home'), findsOneWidget);
     });
 
     testWidgets('on $where a sender that lists nothing: no list', (
       tester,
     ) async {
-      await pump(tester, phone: phone);
+      await pump(tester, phone: phone, size: size);
       final answer = ask(en);
       await tester.pumpAndSettle();
-      expect(find.text('Files'), findsNothing);
-      expect(find.byType(FileTile), findsNothing);
-      expect(find.text('3 files · 4.2 MB'), findsOneWidget);
-      await tester.pump(kPopupSettle);
-      await tester.tap(find.text('Decline'));
+      expect(find.byType(FileRows), findsNothing);
+      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('4.2 MB'), findsOneWidget);
+      inApp.answer(false);
       await tester.pumpAndSettle();
       expect(await answer, isFalse);
     });
 
-    testWidgets('on $where two hundred listed files: the list scrolls, Save '
-        'and Decline stay in reach', (tester) async {
-      await pump(tester, phone: phone);
-      final answer = inApp.ask(
-        Incoming(
-          from: 'Pixel 8',
-          count: 200,
-          bytes: 200,
-          folder: 'x',
-          files: [for (var i = 0; i < 200; i++) OfferFile('photo-$i.jpg', 1)],
-        ),
-        en,
-        folder: 'Downloads',
-      );
+    testWidgets('on $where a long offer shows the first files and counts '
+        'the rest; Save and Decline stay in reach', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      final answer = inApp.ask(offerOf(200), en, folder: 'Downloads');
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
+      final cap = phone ? 6 : 5;
+      expect(find.byType(FileThumb), findsNWidgets(cap));
+      expect(find.text('photo $cap.jpg'), findsOneWidget);
+      expect(find.text('photo ${cap + 1}.jpg'), findsNothing);
+      expect(find.text('and ${200 - cap} more'), findsOneWidget);
+      expect(find.text('200 files'), findsOneWidget);
       expect(find.text('Save').hitTestable(), findsOneWidget);
-      await tester.pump(kPopupSettle);
-      await tester.tap(find.text('Decline'));
+      expect(find.text('Decline').hitTestable(), findsOneWidget);
+      inApp.answer(false);
       await tester.pumpAndSettle();
-      expect(await answer, isFalse);
+      await answer;
     });
 
     testWidgets('on $where the question cannot be backed away: Back and '
-        'Escape do nothing', (tester) async {
-      await pump(tester, phone: phone);
+        'Escape neither save nor decline', (tester) async {
+      await pump(tester, phone: phone, size: size);
       var answered = false;
       final answer = ask(en)..then((_) => answered = true);
       await tester.pumpAndSettle();
+      await tester.pump(kPopupSettle);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -163,10 +216,56 @@ void main() {
     });
   }
 
+  testWidgets('an offer of just as many files as fit shows them all, with '
+      'no count of more', (tester) async {
+    await pump(tester, phone: true, size: const Size(396, 840));
+    final answer = inApp.ask(offerOf(6), en, folder: 'Downloads');
+    await tester.pumpAndSettle();
+    expect(find.byType(FileThumb), findsNWidgets(6));
+    expect(find.byKey(const ValueKey('file-rows-more')), findsNothing);
+    inApp.answer(false);
+    await tester.pumpAndSettle();
+    await answer;
+  });
+
+  testWidgets('a sender that lists fewer files than it sends: the rest are '
+      'counted', (tester) async {
+    await pump(tester, phone: true, size: const Size(396, 840));
+    final answer = inApp.ask(
+      const Incoming(
+        from: 'iPad',
+        count: 9,
+        bytes: 5,
+        folder: 'x',
+        files: [OfferFile('a.jpg', 1), OfferFile('b.jpg', 1)],
+      ),
+      en,
+      folder: 'Downloads',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('and 7 more'), findsOneWidget);
+    inApp.answer(false);
+    await tester.pumpAndSettle();
+    await answer;
+  });
+
+  testWidgets('a tall window lists more of a long offer than a low one', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(1190, 1100));
+    final answer = inApp.ask(offerOf(200), en, folder: 'Downloads');
+    await tester.pumpAndSettle();
+    expect(find.byType(FileThumb), findsNWidgets(12));
+    expect(find.text('and 188 more'), findsOneWidget);
+    inApp.answer(false);
+    await tester.pumpAndSettle();
+    await answer;
+  });
+
   for (final choice in ['Save', 'Decline']) {
     testWidgets('a tap on $choice in the first moments does nothing, a later '
         'one answers', (tester) async {
-      await pump(tester, phone: true);
+      await pump(tester, phone: true, size: const Size(396, 840));
       var done = false;
       final answer = ask(en).then((save) {
         done = true;
@@ -185,7 +284,7 @@ void main() {
   }
 
   for (final phone in [true, false]) {
-    testWidgets('on ${phone ? 'a phone' : 'Windows'} Save leads straight to '
+    testWidgets('on ${phone ? 'a phone' : 'a computer'} Save leads straight to '
         'the page of the files: home never shows between them, and the '
         'question is gone once that page is there', (tester) async {
       await pump(tester, phone: phone);
@@ -226,22 +325,6 @@ void main() {
     });
   }
 
-  testWidgets('Save with nothing coming after it: the question goes and '
-      'home is there', (tester) async {
-    await pump(tester, phone: true);
-    final answer = ask(en);
-    await tester.pumpAndSettle();
-    await tester.pump(kPopupSettle);
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(await answer, isTrue);
-    expect(
-      find.text('Save incoming files?', skipOffstage: false),
-      findsNothing,
-    );
-    expect(find.text('home'), findsOneWidget);
-  });
-
   testWidgets('Decline → false', (tester) async {
     await pump(tester);
     final answer = ask(en);
@@ -250,6 +333,7 @@ void main() {
     await tester.tap(find.text('Decline'));
     await tester.pumpAndSettle();
     expect(await answer, isFalse);
+    expect(find.text('home'), findsOneWidget);
   });
 
   testWidgets('in the language it is given', (tester) async {
@@ -258,24 +342,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(ru.askTitle), findsOneWidget);
     expect(find.text(ru.save), findsOneWidget);
+    expect(find.text(ru.files(3)), findsOneWidget);
+    inApp.answer(false);
+    await tester.pumpAndSettle();
+    await answer;
+  });
+
+  testWidgets('answer() closes an open question, as when the sender gives '
+      'up, and does nothing when none is open', (tester) async {
+    await pump(tester);
+    inApp.answer(false);
+    final answer = ask(en);
+    await tester.pumpAndSettle();
+    expect(find.byType(OfferPage), findsOneWidget);
     inApp.answer(false);
     await tester.pumpAndSettle();
     expect(await answer, isFalse);
-  });
-
-  testWidgets('answer() closes an open question, and does nothing when none '
-      'is open', (tester) async {
-    await pump(tester);
-    inApp.answer(true);
-    final answer = ask(en);
-    await tester.pumpAndSettle();
-    inApp.answer(true);
-    await tester.pumpAndSettle();
-    expect(await answer, isTrue);
-    expect(find.text('Save incoming files?'), findsNothing);
-    inApp.answer(false);
-    await tester.pumpAndSettle();
+    expect(find.byType(OfferPage), findsNothing);
     expect(find.text('home'), findsOneWidget);
+    inApp.answer(true);
   });
 
   testWidgets('one question at a time: a second one answers the first with '
@@ -286,262 +371,227 @@ void main() {
     final second = ask(en);
     await tester.pumpAndSettle();
     expect(await first, isFalse);
-    expect(find.text('Save incoming files?'), findsOneWidget);
-    await tester.pump(kPopupSettle);
-    await tester.tap(find.text('Save'));
+    expect(find.byType(OfferPage), findsOneWidget);
+    inApp.answer(true);
     await tester.pumpAndSettle();
     expect(await second, isTrue);
   });
 
-  testWidgets('a question that comes while another box is open lies over '
-      'it, and that box is still there afterwards', (tester) async {
+  testWidgets('a question that comes while a text is open lies over it, '
+      'and the text is still there afterwards', (tester) async {
     await pump(tester);
-    showPanel<void>(
-      navigator.currentContext!,
-      builder: (_) => const Panel(
-        title: 'Change code',
-        cancelLabel: 'Cancel',
-        child: Text('the other box'),
-      ),
-    );
+    final text = showText(en);
     await tester.pumpAndSettle();
     final answer = ask(en);
     await tester.pumpAndSettle();
-    expect(find.text('Save incoming files?').hitTestable(), findsOneWidget);
-    await tester.pump(kPopupSettle);
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(await answer, isTrue);
-    expect(find.text('the other box').hitTestable(), findsOneWidget);
-  });
-
-  testWidgets('a received text is a page on a phone and a box on Windows', (
-    tester,
-  ) async {
-    await pump(tester, phone: true);
-    var clicked = inApp.showText(from: 'Pixel 8', text: 'Meet at 10:30', s: en);
-    await tester.pumpAndSettle();
-    expect(find.byType(Panel), findsNothing);
-    // The design's `.aux` page: the arrow and the app's name, then the
-    // heading.
-    expect(find.byType(AuxPage), findsOneWidget);
-    expect(find.byType(TransferScaffold), findsNothing);
-    expect(find.text('File Syncer'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
-    expect(find.text('Received text'), findsOneWidget);
-    expect(find.text('From Pixel 8'), findsOneWidget);
-    expect(find.text('Meet at 10:30'), findsOneWidget);
-    inApp.answerText(TextAction.close);
-    await tester.pumpAndSettle();
-    expect(await clicked, TextAction.close);
-
-    await pump(tester, phone: false);
-    clicked = inApp.showText(from: 'Pixel 8', text: 'Meet at 10:30', s: en);
-    await tester.pumpAndSettle();
-    expect(find.byType(Panel), findsOneWidget);
-    expect(find.byType(AuxPage), findsNothing);
-    expect(find.text('Text from Pixel 8'), findsOneWidget);
-    expect(find.text('Meet at 10:30'), findsOneWidget);
-    final box = tester.getRect(find.byType(Panel));
-    expect(box.center.dx, 400);
-    // Close stands at the left, the others at the right, Copy last.
-    final close = tester.getCenter(find.text('Close'));
-    final save = tester.getCenter(find.text('Save as file'));
-    final copy = tester.getCenter(find.text('Copy'));
-    expect(close.dx, lessThan(save.dx));
-    expect(save.dx, lessThan(copy.dx));
-    inApp.answerText(TextAction.close);
-    await tester.pumpAndSettle();
-    expect(await clicked, TextAction.close);
-  });
-
-  for (final phone in [true, false]) {
-    testWidgets('on ${phone ? 'a phone' : 'Windows'} Copy, Save as file and '
-        'Close answer, and Back means Close', (tester) async {
-      await pump(tester, phone: phone);
-      for (final (label, action) in [
-        ('Copy', TextAction.copy),
-        ('Save as file', TextAction.save),
-        ('Close', TextAction.close),
-      ]) {
-        final clicked = inApp.showText(
-          from: 'Pixel 8',
-          text: 'Meet at 10:30',
-          s: en,
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Meet at 10:30'), findsOneWidget);
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-        expect(await clicked, action);
-        expect(find.text('Meet at 10:30'), findsNothing);
-      }
-      final clicked = inApp.showText(from: 'Pixel 8', text: 'x', s: en);
-      await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(await clicked, TextAction.close);
-    });
-
-    testWidgets('on ${phone ? 'a phone' : 'Windows'} a very long text '
-        'scrolls, and the buttons stay in the window', (tester) async {
-      await pump(tester, phone: phone);
-      final clicked = inApp.showText(
-        from: 'Pixel 8',
-        text: 'word ' * 4000,
-        s: en,
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      // A phone's page scrolls as a whole; a box keeps its buttons in sight.
-      if (phone) await tester.ensureVisible(find.text('Close'));
-      await tester.pumpAndSettle();
-      expect(find.text('Close').hitTestable(), findsOneWidget);
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
-      expect(await clicked, TextAction.close);
-    });
-  }
-
-  for (final width in [390.0, 700.0]) {
-    testWidgets('the received text on a ${width == 700 ? 'tablet' : 'phone'}: '
-        'the byline says who with the device mark, and Copy, Save as file '
-        'and Close stand stacked, each the width of the quote, in that order', (
-      tester,
-    ) async {
-      await pump(tester, phone: true, size: Size(width, 844));
-      final clicked = inApp.showText(
-        from: 'Pixel 8',
-        text: 'Meet at 10:30',
-        s: en,
-      );
-      await tester.pumpAndSettle();
-      // The sender is in the byline, not in a line under the heading.
-      final byline = find.text('From Pixel 8');
-      expect(byline, findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.ancestor(of: byline, matching: find.byType(Row)).first,
-          matching: find.byType(BrandMark),
-        ),
-        findsOneWidget,
-      );
-      final quote = tester.getRect(find.byType(SelectableText));
-      // The card the quote stands in: the buttons are as wide as it is.
-      final card = tester.getRect(
-        find
-            .ancestor(
-              of: find.byType(SelectableText),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      final copy = tester.getRect(find.byType(TxButton).at(0));
-      final save = tester.getRect(find.byType(TxButton).at(1));
-      final close = tester.getRect(find.byType(TxButton).at(2));
-      expect(find.text('Copy'), findsOneWidget);
-      expect(copy.top, greaterThan(quote.bottom));
-      expect(save.top, greaterThanOrEqualTo(copy.bottom + 9));
-      expect(close.top, greaterThanOrEqualTo(save.bottom + 9));
-      for (final r in [copy, save, close]) {
-        expect(r.height, greaterThanOrEqualTo(48));
-        expect(r.left, card.left);
-        expect(r.width, card.width);
-      }
-      expect(copy.width, greaterThan(width * 0.6));
-      // Close is the quiet one, in the accent, with no frame.
-      final p = Palette.of(tester.element(find.text('Close')));
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Close'))
-            .style!
-            .foregroundColor!
-            .resolve({}),
-        p.accent,
-      );
-      inApp.answerText(TextAction.close);
-      await tester.pumpAndSettle();
-      await clicked;
-    });
-  }
-
-  testWidgets('the arrow of the received text\'s page means Close', (
-    tester,
-  ) async {
-    await pump(tester, phone: true);
-    final clicked = inApp.showText(from: 'Pixel 8', text: 'x', s: en);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    expect(await clicked, TextAction.close);
-  });
-
-  testWidgets('a long text at 320 x 568 and text x2: Copy can be scrolled '
-      'to and tapped', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pump(tester, phone: true, size: const Size(320, 568));
-    final clicked = inApp.showText(from: 'Pixel 8', text: 'word ' * 600, s: en);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Copy'));
-    await tester.pumpAndSettle();
-    expect(find.text('Copy').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Copy'));
-    await tester.pumpAndSettle();
-    expect(await clicked, TextAction.copy);
-  });
-
-  testWidgets('the question and the review share one file list, and the '
-      'question\'s folder is a FolderLine', (tester) async {
-    await pump(tester, phone: true);
-    final answer = inApp.ask(
-      const Incoming(
-        from: 'Pixel 8',
-        count: 1,
-        bytes: 5,
-        folder: 'x',
-        files: [OfferFile('a.pdf', 5)],
-      ),
-      en,
-      folder: 'Downloads',
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(PlainFileList), findsOneWidget);
-    expect(find.byType(FolderLine), findsOneWidget);
-    // Nothing can be taken out of what another device sends.
-    expect(find.byIcon(Icons.remove), findsNothing);
+    expect(find.text('Save incoming files?'), findsOneWidget);
     inApp.answer(false);
     await tester.pumpAndSettle();
     await answer;
+    expect(find.text('Received text'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await text;
+    expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('the Windows box holds the text in at most 260 and its '
-      'buttons in sight', (tester) async {
-    await pump(tester, phone: false);
-    final clicked = inApp.showText(
-      from: 'Pixel 8',
-      text: 'word ' * 4000,
-      s: en,
-    );
+  for (final phone in [true, false]) {
+    final where = phone ? 'a phone' : 'a computer';
+    final size = phone ? const Size(396, 840) : const Size(810, 620);
+
+    testWidgets('on $where a received text is a page in the frame: the way '
+        'back, the title, who it is from in the Text card\'s colours, the '
+        'text to select from, Copy, Save as file and Close', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      final shown = showText(en);
+      await tester.pumpAndSettle();
+      expect(find.byType(Panel), findsNothing);
+      expect(find.byType(ReceivedTextPage), findsOneWidget);
+      expect(find.byType(BarButton), findsOneWidget);
+      expect(find.text('Received text'), findsOneWidget);
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('iPad'), findsOneWidget);
+      final bar = tester.widget<Container>(
+        find.byKey(const ValueKey('envelope')),
+      );
+      expect((bar.decoration! as BoxDecoration).color, Palette.light.textCard);
+      expect(
+        find.widgetWithText(SelectableText, 'Meet at the lake at 10.'),
+        findsOneWidget,
+      );
+      final copy = tester.widget<TxButton>(
+        find.widgetWithText(TxButton, 'Copy'),
+      );
+      expect(copy.back, Palette.light.textCard);
+      expect(find.widgetWithText(TxButton, 'Save as file'), findsOneWidget);
+      final close = tester.widget<TxButton>(
+        find.widgetWithText(TxButton, 'Close'),
+      );
+      expect(close.kind, AppButtonKind.primary);
+      // Nothing was copied or saved by showing it.
+      expect(copies, 0);
+      expect(saves, 0);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+      expect(find.text('home'), findsOneWidget);
+      expect(copies, 0);
+      expect(saves, 0);
+    });
+
+    testWidgets('on $where Copy copies, says Copied, and the page stays; '
+        'Save as file says the file\'s real name, and the page stays', (
+      tester,
+    ) async {
+      await pump(tester, phone: phone, size: size);
+      var closed = false;
+      final shown = showText(en)..then((_) => closed = true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(copies, 1);
+      expect(find.text('Copied'), findsOneWidget);
+      expect(find.byType(ReceivedTextPage), findsOneWidget);
+      expect(closed, isFalse);
+      await tester.tap(find.text('Save as file'));
+      await tester.pumpAndSettle();
+      expect(saves, 1);
+      expect(find.text('Copied'), findsNothing);
+      expect(
+        find.text('Saved as Text 2026-12-14 09.41.00.txt'),
+        findsOneWidget,
+      );
+      expect(find.text('Meet at the lake at 10.'), findsOneWidget);
+      expect(closed, isFalse);
+      // And again, as often as wanted.
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(copies, 2);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+    });
+
+    testWidgets('on $where a Copy or a Save that fails says so, and the '
+        'text stays for another try', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      copyGoes = false;
+      saveGives = null;
+      final shown = showText(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.cantCopy), findsOneWidget);
+      expect(find.text('Copied'), findsNothing);
+      expect(find.text('Meet at the lake at 10.'), findsOneWidget);
+      await tester.tap(find.text('Save as file'));
+      await tester.pumpAndSettle();
+      expect(find.text(en.cantSave), findsOneWidget);
+      expect(find.textContaining('Saved as'), findsNothing);
+      expect(find.byType(ReceivedTextPage), findsOneWidget);
+      copyGoes = true;
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copied'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+    });
+
+    testWidgets('on $where Back, the button at the top and Escape close it, '
+        'and do nothing else', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      var shown = showText(en);
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await shown;
+      expect(find.text('home'), findsOneWidget);
+      shown = showText(en);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BarButton));
+      await tester.pumpAndSettle();
+      await shown;
+      expect(find.text('home'), findsOneWidget);
+      shown = showText(en);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await shown;
+      expect(find.text('home'), findsOneWidget);
+      expect(copies, 0);
+      expect(saves, 0);
+    });
+
+    testWidgets('on $where a very long text scrolls inside its card, and '
+        'Copy, Save as file and Close stay in the window', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      final shown = showText(en, text: 'line of the text\n' * 400);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byKey(const ValueKey('received-text')));
+      expect(card.bottom, lessThan(size.height));
+      for (final label in ['Copy', 'Save as file', 'Close']) {
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+        expect(
+          tester.getRect(find.widgetWithText(TxButton, label)).bottom,
+          lessThanOrEqualTo(size.height),
+          reason: label,
+        );
+      }
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+    });
+
+    testWidgets('on $where a long string with no space wraps inside the '
+        'card', (tester) async {
+      await pump(tester, phone: phone, size: size);
+      final shown = showText(en, text: 'x' * 500);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byKey(const ValueKey('received-text')));
+      final text = tester.getRect(find.byType(SelectableText));
+      expect(text.left, greaterThanOrEqualTo(card.left));
+      expect(text.right, lessThanOrEqualTo(card.right));
+      expect(text.height, greaterThan(40));
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await shown;
+    });
+  }
+
+  testWidgets('copyAndClose, as Copy of the notification: the text is '
+      'copied and its page closes; when the copy fails it stays', (
+    tester,
+  ) async {
+    await pump(tester, phone: true, size: const Size(396, 840));
+    await inApp.copyAndClose();
+    expect(copies, 0);
+    copyGoes = false;
+    var closed = false;
+    final shown = showText(en)..then((_) => closed = true);
     await tester.pumpAndSettle();
-    final quote = find.ancestor(
-      of: find.byType(SelectableText),
-      matching: find.byType(Container),
-    );
-    expect(tester.getSize(quote.first).height, 260);
-    expect(find.text('Copy').hitTestable(), findsOneWidget);
-    inApp.answerText(TextAction.close);
+    await inApp.copyAndClose();
     await tester.pumpAndSettle();
-    await clicked;
+    expect(copies, 1);
+    expect(closed, isFalse);
+    copyGoes = true;
+    await inApp.copyAndClose();
+    await tester.pumpAndSettle();
+    await shown;
+    expect(copies, 2);
+    expect(find.text('home'), findsOneWidget);
   });
 
-  const longSender = 'Xiaomi 11T Pro рабочий телефон 12';
-  const longFile = 'Отчёт о проделанной работе за четвёртый квартал 2026.docx';
   for (final (code, s) in [('en', en), ('ru', ru), ('sr', sr)]) {
     for (final scale in [1.0, 2.0]) {
       for (final (phone, size) in [
+        (true, const Size(396, 840)),
         (true, const Size(320, 568)),
         (false, const Size(420, 540)),
+        (false, const Size(810, 620)),
+        (false, const Size(1190, 735)),
       ]) {
         testWidgets('the question and a received text hold in "$code" at '
             'x$scale on ${size.width.toInt()} x ${size.height.toInt()}', (
@@ -563,81 +613,67 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'question $code');
-          fit.wordsWhole(tester, 'question $code');
-          expect(find.text(s.decline).hitTestable(), findsOneWidget);
-          expect(find.text(s.save).hitTestable(), findsOneWidget);
+          fit.wordsWhole(
+            tester,
+            'question $code',
+            names: const ['Download/File Syncer/Очень длинная папка'],
+          );
           // All of each, not only its middle, is in the window.
           for (final label in [s.decline, s.save]) {
+            final button = find.widgetWithText(TxButton, label);
+            expect(button.hitTestable(), findsOneWidget, reason: label);
             expect(
-              tester.getRect(find.widgetWithText(TextButton, label)).bottom,
+              tester.getRect(button).bottom,
               lessThanOrEqualTo(size.height),
               reason: label,
             );
           }
           for (final name in [longSender, longFile]) {
-            expect(
-              tester.getSize(find.text(name).first).width,
-              greaterThan(40),
-              reason: name,
-            );
+            fit.notCutToNothing(tester, find.text(name), name);
           }
           inApp.answer(false);
           await tester.pumpAndSettle();
           await answer;
 
-          final clicked = inApp.showText(
-            from: longSender,
-            text: 'word ' * 300,
-            s: s,
-          );
+          final shown = showText(s, from: longSender, text: 'word ' * 300);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'text $code');
-          // A computer's box still cuts Copy in Russian at text ×2 in a
-          // 420 wide window (`docs/open-items.md`); nothing else.
+          fit.wordsWhole(tester, 'text $code');
+          fit.notCutToNothing(tester, find.text(longSender), 'the sender');
+          expect(find.byType(BarButton).hitTestable(), findsOneWidget);
+          final close = find.widgetWithText(TxButton, s.close);
+          expect(close.hitTestable(), findsOneWidget);
+          expect(tester.getRect(close).bottom, lessThanOrEqualTo(size.height));
+          for (final label in [s.copy, s.saveAsFile]) {
+            await fit.reachable(tester, find.text(label), size, label);
+          }
+          await tester.tap(find.text(s.saveAsFile));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'saved $code');
           fit.wordsWhole(
             tester,
-            'text $code',
-            known: !phone && code == 'ru' ? [s.copy] : const [],
+            'saved $code',
+            names: const ['Text 2026-12-14 09.41.00.txt'],
           );
-          // The byline is not cut away, and a phone's arrow can be hit.
-          if (phone) {
-            expect(
-              tester.getSize(find.text(s.fromDevice(longSender))).width,
-              greaterThan(40),
-            );
-            expect(
-              find
-                  .byTooltip(
-                    MaterialLocalizations.of(tester.element(find.text(s.close)))
-                        .backButtonTooltip,
-                  )
-                  .hitTestable(),
-              findsOneWidget,
-            );
-          }
-          for (final label in [s.copy, s.saveAsFile, s.close]) {
-            // A phone's page scrolls as a whole.
-            if (phone) await tester.ensureVisible(find.text(label));
-            await tester.pumpAndSettle();
-            expect(find.text(label).hitTestable(), findsOneWidget);
-          }
-          inApp.answerText(TextAction.close);
+          await tester.ensureVisible(find.byKey(const ValueKey('status-note')));
           await tester.pumpAndSettle();
-          await clicked;
+          expect(
+            find.byKey(const ValueKey('status-note')).hitTestable(),
+            findsOneWidget,
+          );
+          await tester.tap(close);
+          await tester.pumpAndSettle();
+          await shown;
         });
       }
     }
   }
 
-  test(
-    'before the app has a window nothing can be shown: no, and Close',
-    () async {
-      expect(inApp.ready, isFalse);
-      expect(await ask(en), isFalse);
-      expect(
-        await inApp.showText(from: 'Pixel 8', text: 'x', s: en),
-        TextAction.close,
-      );
-    },
-  );
+  test('before the app has a window nothing can be shown: the question is '
+      'answered no, a text returns at once', () async {
+    expect(inApp.ready, isFalse);
+    expect(await ask(en), isFalse);
+    await showText(en);
+    expect(copies, 0);
+  });
 }

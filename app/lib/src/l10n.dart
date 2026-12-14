@@ -297,6 +297,37 @@ abstract class Strings {
   /// them: "and 2 more".
   String moreFiles(int count);
 
+  /// The review of the files with none left in it, and its way to choose
+  /// again; under the name of a folder that was chosen, when files that
+  /// lie outside it go with it.
+  String get nothingSelected;
+  String get chooseMoreFiles;
+  String get folderAndFiles;
+
+  /// What the files come to, beside their count: "200 MB per device".
+  String sizePerDevice(int bytes) => '${size(bytes)} $perDevice';
+
+  /// The button that sends: "Send" to one device, "Send to 2 devices".
+  String sendToCount(int devices);
+
+  /// Writing a text: the button that puts the clipboard's text into the
+  /// field, what it says when there is none or the system refuses, how
+  /// long the text is ("12 characters"), and that it is too long.
+  String get paste;
+  String get nothingToPaste;
+  String get clipboardRefused;
+  String characters(int count);
+  String get textTooLongHere;
+
+  /// Under the files of the question: "Save to Download/File Syncer".
+  String saveToFolder(String folder);
+
+  /// A received text: what its page says after Copy and Save as file, and
+  /// when Copy failed.
+  String get copiedText;
+  String savedAs(String name);
+  String get cantCopy;
+
   /// The page where a text is written, and the pages that ask where the
   /// files come from on an iPhone or iPad.
   String get composeTo;
@@ -949,6 +980,34 @@ class _En extends Strings {
   String get perDevice => 'per device';
   @override
   String moreFiles(int count) => 'and $count more';
+  @override
+  String get nothingSelected => 'Nothing selected';
+  @override
+  String get chooseMoreFiles => 'Choose more files';
+  @override
+  String get folderAndFiles => 'Folder and separate files';
+  @override
+  String sendToCount(int devices) =>
+      devices <= 1 ? 'Send' : 'Send to $devices devices';
+  @override
+  String get paste => 'Paste';
+  @override
+  String get nothingToPaste => 'Nothing to paste.';
+  @override
+  String get clipboardRefused => 'Can’t read the clipboard.';
+  @override
+  String characters(int count) =>
+      count == 1 ? '1 character' : '$count characters';
+  @override
+  String get textTooLongHere => 'Text is too long. Shorten it to send.';
+  @override
+  String saveToFolder(String folder) => 'Save to $folder';
+  @override
+  String get copiedText => 'Copied';
+  @override
+  String savedAs(String name) => 'Saved as $name';
+  @override
+  String get cantCopy => 'Couldn’t copy. Try again.';
   @override
   String get composeTo => 'To';
   @override
@@ -1790,6 +1849,37 @@ class _Ru extends Strings {
   String get perDevice => 'на устройство';
   @override
   String moreFiles(int count) => 'и ещё $count';
+  @override
+  String get nothingSelected => 'Ничего не выбрано';
+  @override
+  String get chooseMoreFiles => 'Выбрать другие файлы';
+  @override
+  String get folderAndFiles => 'Папка и отдельные файлы';
+  @override
+  String sendToCount(int devices) => devices <= 1
+      ? 'Отправить'
+      : 'Отправить на $devices '
+            '${_slavic(devices, 'устройство', 'устройства', 'устройств')}';
+  @override
+  String get paste => 'Вставить';
+  @override
+  String get nothingToPaste => 'Нечего вставить.';
+  @override
+  String get clipboardRefused => 'Не удалось прочитать буфер обмена.';
+  @override
+  String characters(int count) =>
+      '$count ${_slavic(count, 'символ', 'символа', 'символов')}';
+  @override
+  String get textTooLongHere =>
+      'Текст слишком длинный. Сократите его, чтобы отправить.';
+  @override
+  String saveToFolder(String folder) => 'Сохранить в $folder';
+  @override
+  String get copiedText => 'Скопировано';
+  @override
+  String savedAs(String name) => 'Сохранено как $name';
+  @override
+  String get cantCopy => 'Не удалось скопировать. Попробуйте ещё раз.';
   @override
   String get composeTo => 'Кому';
   @override
@@ -2649,6 +2739,37 @@ class _Sr extends Strings {
   String get perDevice => 'po uređaju';
   @override
   String moreFiles(int count) => 'i još $count';
+  @override
+  String get nothingSelected => 'Ništa nije izabrano';
+  @override
+  String get chooseMoreFiles => 'Izaberi druge fajlove';
+  @override
+  String get folderAndFiles => 'Fascikla i zasebni fajlovi';
+  @override
+  String sendToCount(int devices) => devices <= 1
+      ? 'Pošalji'
+      : 'Pošalji na $devices '
+            '${_slavic(devices, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String get paste => 'Nalepi';
+  @override
+  String get nothingToPaste => 'Nema šta da se nalepi.';
+  @override
+  String get clipboardRefused => 'Nije moguće pročitati klipbord.';
+  @override
+  String characters(int count) =>
+      '$count ${_slavic(count, 'znak', 'znaka', 'znakova')}';
+  @override
+  String get textTooLongHere =>
+      'Tekst je predugačak. Skratite ga da biste ga poslali.';
+  @override
+  String saveToFolder(String folder) => 'Sačuvaj u $folder';
+  @override
+  String get copiedText => 'Kopirano';
+  @override
+  String savedAs(String name) => 'Sačuvano kao $name';
+  @override
+  String get cantCopy => 'Kopiranje nije uspelo. Pokušajte ponovo.';
   @override
   String get composeTo => 'Za';
   @override

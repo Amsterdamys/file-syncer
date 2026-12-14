@@ -254,13 +254,21 @@ class IosShell implements Shell {
   Future<void> closeAsk() async => _inApp.answer(false);
 
   @override
-  Future<TextAction> showText({
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) async {
-    if (!_inApp.ready) return TextAction.close;
-    return _inApp.showText(from: from, text: text, s: s);
+    if (!_inApp.ready) return;
+    return _inApp.showText(
+      from: from,
+      text: text,
+      s: s,
+      copy: copy,
+      save: save,
+    );
   }
 
   /// The app runs only on the screen, where its status line says what

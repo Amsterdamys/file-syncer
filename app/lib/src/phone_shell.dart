@@ -111,10 +111,11 @@ class PhoneShell implements Shell {
         // A button of the question's notification was tapped.
         case 'answer':
           _inApp.answer(call.arguments == true);
-        // Copy of a text's notification was tapped: the same as Copy in
-        // its box, which closes. The app is not brought to the screen.
+        // Copy of a text's notification was tapped: the text is copied
+        // and its page, which nobody is looking at, closes. The app is
+        // not brought to the screen.
         case 'copyTapped':
-          _inApp.answerText(TextAction.copy);
+          await _inApp.copyAndClose();
         // Android did not replace the app with the update it was handed.
         case 'updateEnded':
           onUpdateEnded?.call(aborted: call.arguments == true);
@@ -417,12 +418,14 @@ class PhoneShell implements Shell {
   Future<void> closeAsk() async => _inApp.answer(false);
 
   @override
-  Future<TextAction> showText({
+  Future<void> showText({
     required String from,
     required String text,
     required Strings s,
+    required Future<bool> Function() copy,
+    required Future<String?> Function() save,
   }) async {
-    if (!_inApp.ready) return TextAction.close;
+    if (!_inApp.ready) return;
     // With the beginning of the text and a Copy button, so that it can
     // be copied without leaving the app the user is working in (the
     // owner's choice, 2026-12-07). On a locked phone it says "Tap to
@@ -434,8 +437,7 @@ class PhoneShell implements Shell {
       copy: s.copy,
       hidden: s.tapToOpen,
     );
-    final clicked = await _inApp.showText(from: from, text: text, s: s);
+    await _inApp.showText(from: from, text: text, s: s, copy: copy, save: save);
     if (noticed) _cancelNotice('text');
-    return clicked;
   }
 }

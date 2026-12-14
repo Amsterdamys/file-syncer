@@ -1,3 +1,4 @@
+import 'package:screensync/src/in_app.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/popups.dart';
 
@@ -7,10 +8,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart' show ShownText, TextAction;
+
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/phone_shell.dart';
 import 'package:screensync/src/sheets.dart';
-import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/shell.dart';
 
 const three = Incoming(
@@ -197,9 +200,9 @@ void main() {
 
     /// What the user did with a text, once they did it. A test that waited
     /// for an answer that never comes would hang instead of failing.
-    List<TextAction> answers(Future<TextAction> shown) {
+    List<TextAction> answers(Future<List<TextAction>> shown) {
       final got = <TextAction>[];
-      unawaited(shown.then(got.add));
+      unawaited(shown.then(got.addAll));
       return got;
     }
 
@@ -417,8 +420,8 @@ void main() {
         en,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Documents/Received'), findsOneWidget);
-      expect(find.text('Download/File Syncer'), findsNothing);
+      expect(find.text('Save to Documents/Received'), findsOneWidget);
+      expect(find.textContaining('Download/File Syncer'), findsNothing);
     });
 
     test('a cancelled picker → no files', () async {
@@ -451,11 +454,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Save incoming files?'), findsOneWidget);
       expect(find.text('Mac'), findsOneWidget);
-      expect(find.text('3 files · 4.2 MB'), findsOneWidget);
-      expect(find.text('Download/File Syncer'), findsOneWidget);
+      expect(find.text('3 files'), findsOneWidget);
+      expect(find.text('4.2 MB'), findsOneWidget);
+      expect(find.text('Save to Download/File Syncer'), findsOneWidget);
       expect(find.text('Decline'), findsOneWidget);
       // A page of its own, with its buttons at the foot.
-      expect(find.byType(TransferScaffold), findsOneWidget);
+      expect(find.byType(OfferPage), findsOneWidget);
       await tester.pump(kPopupSettle);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -475,15 +479,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(await answer, isTrue);
 
-      final clicked = shell.showText(from: 'Mac', text: 'zdravo', s: sr);
+      final clicked = shell.shownText(from: 'Mac', text: 'zdravo', s: sr);
       await tester.pumpAndSettle();
       expect(find.text('Primljen tekst'), findsOneWidget);
-      expect(find.text('Sa uređaja Mac'), findsOneWidget);
+      expect(find.text('Šalje'), findsOneWidget);
+      expect(find.text('Mac'), findsOneWidget);
       expect(find.text('Sačuvaj kao fajl'), findsOneWidget);
-      expect(find.text('Zatvori'), findsOneWidget);
       await tester.tap(find.text('Kopiraj'));
       await tester.pumpAndSettle();
-      expect(await clicked, TextAction.copy);
+      expect(find.text('Kopirano'), findsOneWidget);
+      await tester.tap(find.text('Zatvori'));
+      await tester.pumpAndSettle();
+      expect(await clicked, [TextAction.copy, TextAction.close]);
     });
 
     testWidgets('Decline → false', (tester) async {
@@ -538,25 +545,34 @@ void main() {
         ('Save as file', TextAction.save),
         ('Close', TextAction.close),
       ]) {
-        final clicked = shell.showText(
+        final clicked = shell.shownText(
           from: 'Mac',
           text: 'Buy milk\nand eggs',
           s: en,
         );
         await tester.pumpAndSettle();
         expect(find.text('Received text'), findsOneWidget);
-        expect(find.text('From Mac'), findsOneWidget);
+        expect(find.text('Mac'), findsOneWidget);
         expect(find.text('Buy milk\nand eggs'), findsOneWidget);
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
-        expect(await clicked, action);
+        // Copy and Save as file leave the page open.
+        if (action != TextAction.close) {
+          expect(find.text('Received text'), findsOneWidget);
+          await tester.tap(find.text('Close'));
+          await tester.pumpAndSettle();
+        }
+        expect(await clicked, [
+          if (action != TextAction.close) action,
+          TextAction.close,
+        ]);
         expect(find.text('Received text'), findsNothing);
       }
     });
 
     testWidgets('a very long text still fits the screen', (tester) async {
       await pump(tester);
-      shell.showText(
+      shell.shownText(
         from: 'Mac',
         text: '${'line\n' * 2000}https://example.com/${'a' * 300}',
         s: ru,
@@ -594,7 +610,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: '$size, question');
           await shell.closeAsk();
           await tester.pumpAndSettle();
-          shell.showText(from: 'W' * 30, text: 'x', s: s);
+          shell.shownText(from: 'W' * 30, text: 'x', s: s);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: '$size, text');
           await tester.ensureVisible(find.text(s.close));
@@ -637,7 +653,7 @@ void main() {
       await pump(tester);
       final answer = shell.ask(one, en);
       await tester.pumpAndSettle();
-      final clicked = shell.showText(from: 'Mac', text: 'hello', s: en);
+      final clicked = shell.shownText(from: 'Mac', text: 'hello', s: en);
       await tester.pumpAndSettle();
       await shell.closeAsk();
       await tester.pumpAndSettle();
@@ -646,7 +662,7 @@ void main() {
       expect(find.text('hello'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
-      expect(await clicked, TextAction.close);
+      expect(await clicked, [TextAction.close]);
       expect(find.text('home'), findsOneWidget);
     });
 
@@ -876,7 +892,7 @@ void main() {
           'when the text was dealt with', (tester) async {
         await pump(tester);
         onScreen = false;
-        final clicked = shell.showText(
+        final clicked = shell.shownText(
           from: 'Mac',
           text: 'https://example.com/a/link',
           s: sr,
@@ -892,7 +908,7 @@ void main() {
         });
         await tester.tap(find.text(sr.close));
         await tester.pumpAndSettle();
-        expect(await clicked, TextAction.close);
+        expect(await clicked, [TextAction.close]);
         expect(told().last.arguments, {'id': 'text'});
       });
 
@@ -901,7 +917,7 @@ void main() {
         await pump(tester);
         onScreen = false;
         final long = 'word ' * 400;
-        final clicked = shell.showText(from: 'Mac', text: long, s: en);
+        final clicked = shell.shownText(from: 'Mac', text: long, s: en);
         await tester.pumpAndSettle();
         final shown = (told().single.arguments as Map)['text'] as String;
         expect(shown, noticeText(long));
@@ -919,13 +935,13 @@ void main() {
         await pump(tester);
         onScreen = false;
         final clicked = answers(
-          shell.showText(from: 'Mac', text: 'Buy milk', s: en),
+          shell.shownText(from: 'Mac', text: 'Buy milk', s: en),
         );
         await tester.pumpAndSettle();
         expect(find.text('Buy milk'), findsOneWidget);
         await tapCopy();
         await tester.pumpAndSettle();
-        expect(clicked, [TextAction.copy]);
+        expect(clicked, [TextAction.copy, TextAction.close]);
         expect(find.text('Buy milk'), findsNothing);
         expect(told().last.method, 'cancelNotice');
         expect(told().last.arguments, {'id': 'text'});
@@ -936,14 +952,14 @@ void main() {
         await pump(tester);
         onScreen = false;
         final clicked = answers(
-          shell.showText(from: 'Mac', text: 'Buy milk', s: en),
+          shell.shownText(from: 'Mac', text: 'Buy milk', s: en),
         );
         await tester.pumpAndSettle();
         final answer = shell.ask(one, en);
         await tester.pumpAndSettle();
         await tapCopy();
         await tester.pumpAndSettle();
-        expect(clicked, [TextAction.copy]);
+        expect(clicked, [TextAction.copy, TextAction.close]);
         expect(find.text(en.decline), findsOneWidget);
         await shell.closeAsk();
         await tester.pumpAndSettle();
@@ -965,7 +981,7 @@ void main() {
       ) async {
         await pump(tester);
         onScreen = false;
-        final first = answers(shell.showText(from: 'Mac', text: 'one', s: en));
+        final first = answers(shell.shownText(from: 'Mac', text: 'one', s: en));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
@@ -974,18 +990,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(first, [TextAction.close]);
         expect(tester.takeException(), isNull);
-        final second = answers(shell.showText(from: 'Mac', text: 'two', s: en));
+        final second = answers(
+          shell.shownText(from: 'Mac', text: 'two', s: en),
+        );
         await tester.pumpAndSettle();
         await tapCopy();
         await tester.pumpAndSettle();
-        expect(second, [TextAction.copy]);
+        expect(second, [TextAction.copy, TextAction.close]);
         expect(find.text('two'), findsNothing);
       });
 
       testWidgets('a text that comes while it is on screen: no '
           'notification', (tester) async {
         await pump(tester);
-        final clicked = shell.showText(from: 'Mac', text: 't', s: en);
+        final clicked = shell.shownText(from: 'Mac', text: 't', s: en);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();

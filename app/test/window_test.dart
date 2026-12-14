@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/art.dart';
 import 'package:screensync/src/circle_screens.dart';
@@ -1267,7 +1268,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SendPage), findsOneWidget);
       expect(find.text('Review files'), findsOneWidget);
-      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
+      expect(find.widgetWithText(Envelope, 'Pixel 8'), findsOneWidget);
       send.show(null);
       await tester.pumpAndSettle();
       expect(find.byType(SendPage), findsNothing);
@@ -1374,7 +1375,7 @@ void main() {
       await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       expect(find.byType(ComposePage), findsOneWidget);
-      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
+      expect(find.widgetWithText(Envelope, 'Pixel 8'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
     });
 
@@ -1388,8 +1389,7 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
-      expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
+      expect(find.widgetWithText(Envelope, 'Pixel 8, PC'), findsOneWidget);
     });
 
     testWidgets('Send text opens the composer and sends what it gives back, '
@@ -1401,7 +1401,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
-      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+      await tester.tap(find.widgetWithText(TxButton, 'Send'));
       await tester.pumpAndSettle();
       expect(send.sentText, 'Buy milk');
       expect(send.sentDraft, 'draft');
@@ -1414,7 +1414,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
-      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+      await tester.tap(find.widgetWithText(TxButton, 'Send'));
       await tester.pumpAndSettle();
       expect(send.calls, ['sendText']);
       expect(send.sentText, 'Buy milk');
@@ -1432,7 +1432,7 @@ void main() {
       send.unsent = 'came back meanwhile';
       await tester.enterText(find.byType(TextField).last, 'Buy milk and bread');
       await tester.pump();
-      await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+      await tester.tap(find.widgetWithText(TxButton, 'Send'));
       await tester.pumpAndSettle();
       expect(send.sentText, 'Buy milk and bread');
       expect(send.sentDraft, 'Buy milk');

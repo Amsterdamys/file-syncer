@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
@@ -1091,7 +1092,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ComposePage), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
-    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
+    expect(find.widgetWithText(Envelope, 'MacBook Pro'), findsOneWidget);
   });
 
   testWidgets('Text names every chosen device', (tester) async {
@@ -1104,8 +1105,8 @@ void main() {
     await pump(tester);
     await tester.tap(find.text('Text'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(NameChip, 'MacBook Pro'), findsOneWidget);
-    expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
+    expect(find.widgetWithText(Envelope, 'MacBook Pro, PC'), findsOneWidget);
+    expect(find.widgetWithText(TxButton, 'Send to 2 devices'), findsOneWidget);
   });
 
   testWidgets('Text opens the composer and sends what it gives back, with '
@@ -1116,7 +1117,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Buy milk');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.tap(find.widgetWithText(TxButton, 'Send'));
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk');
     expect(send.sentDraft, 'draft');
@@ -1128,7 +1129,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Buy milk');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.tap(find.widgetWithText(TxButton, 'Send'));
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk');
     expect(send.sentDraft, '');
@@ -1144,7 +1145,7 @@ void main() {
     send.unsent = 'came back meanwhile';
     await tester.enterText(find.byType(TextField), 'Buy milk and bread');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppButton, 'Send text'));
+    await tester.tap(find.widgetWithText(TxButton, 'Send'));
     await tester.pumpAndSettle();
     expect(send.sentText, 'Buy milk and bread');
     expect(send.sentDraft, 'Buy milk');
