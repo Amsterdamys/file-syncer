@@ -162,7 +162,6 @@ class DeskHome extends StatelessWidget {
           final panels = HomePanels(
             app: app,
             send: send,
-            composeText: onSendText,
             compact: !wide,
             sideBySide: wide,
           );

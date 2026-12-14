@@ -31,6 +31,7 @@ class Arrival {
     this.stopped = false,
     this.ended,
     this.folder,
+    this.canShowSaved = false,
   });
 
   /// The name of the device that sends.
@@ -49,9 +50,15 @@ class Arrival {
   final bool stopped;
   final DateTime? ended;
 
-  /// The folder the files were saved to, kept with the arrival when it
-  /// ends: the receiving folder may be another by the time it is reopened.
+  /// Where the files were saved, kept with the arrival when it ends (the
+  /// receiving folder may be another by the time it is reopened): the
+  /// receiving folder, or, when they arrived as one folder, that folder
+  /// in it under the name it got there ("Trip (2)" beside an older
+  /// "Trip").
   final String? folder;
+
+  /// Whether `AppController.showSaved` has files of it to show.
+  final bool canShowSaved;
 }
 
 /// How long home shows a result of receiving that went well (files
@@ -79,8 +86,10 @@ class TextReceipt {
 
 /// One file of an arrival, while the arrival is shown.
 class _Row {
-  _Row(this.name, this.bytes);
+  _Row(this.index, this.name, this.bytes);
 
+  /// The row the receiver names it by: its place in the request.
+  final int index;
   String name;
   int bytes;
   FileStage stage = FileStage.waiting;
@@ -94,6 +103,7 @@ class _Row {
     stage: stage,
     through: received,
     progress: progress,
+    index: index,
   );
 }
 
@@ -101,7 +111,7 @@ class _Row {
 class _Coming {
   _Coming(this.offer) {
     for (final (i, file) in offer.files.indexed) {
-      rows[i] = _Row(file.name, file.bytes);
+      rows[i] = _Row(i, file.name, file.bytes);
     }
   }
 
@@ -114,7 +124,26 @@ class _Coming {
   bool ok = false;
   bool stopped = false;
   DateTime? ended;
-  String? folder;
+
+  /// Once it is over: the receiving folder its files went into, and the
+  /// names they were saved under there (`Trip (2)/Day 1/a.jpg`).
+  String? base;
+  List<String> names = const [];
+
+  /// Where the files are: [base], or, when all of them arrived in one
+  /// folder of their own, that folder in it, under the name it was saved
+  /// with (a second "Trip" is "Trip (2)").
+  String? get folder {
+    final base = this.base;
+    if (base == null) return null;
+    final tops = {
+      for (final name in names) name.contains('/') ? name.split('/').first : '',
+    };
+    if (tops.length != 1 || tops.single.isEmpty) return base;
+    final end = base.endsWith('/') || base.endsWith('\\');
+    final slash = base.contains('\\') && !base.contains('/') ? '\\' : '/';
+    return '$base${end ? '' : slash}${tops.single}';
+  }
 
   /// Whether its popup is open.
   bool shown = true;
@@ -240,7 +269,6 @@ class AppController extends ChangeNotifier {
     this.windows = false,
     this.apple,
     this.progressEvery = const Duration(milliseconds: 250),
-    this.closeAfter = const Duration(seconds: 2),
     this.resultStays = kResultStays,
     this.countdownEvery = const Duration(seconds: 1),
     KnownDevices? known,
@@ -279,10 +307,6 @@ class AppController extends ChangeNotifier {
     _known.forget(circle, id);
     _changed();
   }
-
-  /// How long the popup of an arrival that went well stays before it
-  /// closes by itself.
-  final Duration closeAfter;
 
   /// How long a result of receiving that went well stays on home
   /// ([kResultStays]).
@@ -394,9 +418,8 @@ class AppController extends ChangeNotifier {
   /// files may start to arrive.
   Offer? _offered;
 
-  /// The arrival a popup shows, and what closes it once it went well.
+  /// The arrival a page shows.
   _Coming? _coming;
-  Timer? _closingArrival;
 
   Arrival? _lastArrival;
   bool _lastOpen = false;
@@ -525,7 +548,22 @@ class AppController extends ChangeNotifier {
     stopped: coming.stopped,
     ended: coming.ended,
     folder: coming.folder,
+    canShowSaved: coming.over && coming.names.isNotEmpty,
   );
+
+  /// What the last arrival that ended left in the folder, to show there.
+  (String, List<String>)? _savedLast;
+
+  /// Shows the files of the last arrival that ended where they were
+  /// saved: selected in Finder or Explorer, or their folder in the Files
+  /// app. Of a folder that arrived as a folder, the folder itself.
+  /// Nothing when none was saved.
+  Future<void> showSaved() async {
+    final saved = _savedLast;
+    if (saved == null || saved.$2.isEmpty) return;
+    final shown = <String>{for (final name in saved.$2) name.split('/').first};
+    await shell.showInFinder(saved.$1, [...shown]);
+  }
 
   /// Closes the page of the arrival (also one that [showLastArrival]
   /// opened). The files go on arriving without it; one that is over is
@@ -626,11 +664,16 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  /// The arrival is over with [saved] files in the folder. A file that
-  /// was still on its way did not come. A popup that was put away is
-  /// gone with it; one that is shown goes by itself when everything was
-  /// saved, and stays to say so when not.
-  void _endArrival(_Coming coming, int saved) {
+  /// The arrival is over with [saved] files in the folder: in [into],
+  /// under [names], when the receiver said so. A file that was still on
+  /// its way did not come. A page that was put away is gone with it; one
+  /// that is shown stays to say how it went, until it is closed.
+  void _endArrival(
+    _Coming coming,
+    int saved, {
+    Directory? into,
+    List<String> names = const [],
+  }) {
     for (final row in coming.rows.values) {
       if (row.stage == FileStage.going) {
         row
@@ -642,12 +685,14 @@ class AppController extends ChangeNotifier {
     coming
       ..over = true
       ..ended = now()
-      ..folder = _settings.folder
+      ..base = into?.path ?? _settings.folder
+      ..names = names
       ..saved = saved
       ..ok =
           saved == coming.offer.count &&
           coming.rows.values.every((r) => r.stage == FileStage.done);
     _lastArrival = _viewOf(coming);
+    _savedLast = (coming.base ?? _settings.folder, coming.names);
     events.arrivalEnded(
       coming.offer.from.name,
       saved: saved,
@@ -659,20 +704,10 @@ class AppController extends ChangeNotifier {
       // Closed while it arrived: its end is for home.
       _dropArrival();
       _arrivalOnHome();
-    } else if (coming.ok) {
-      _closingArrival?.cancel();
-      _closingArrival = Timer(closeAfter, () {
-        if (_coming != coming) return;
-        _dropArrival();
-        _arrivalOnHome();
-        _changed();
-      });
     }
   }
 
   void _dropArrival() {
-    _closingArrival?.cancel();
-    _closingArrival = null;
     _coming = null;
   }
 
@@ -1018,7 +1053,7 @@ class AppController extends ChangeNotifier {
         if (coming == null) break;
         final file = coming.rows.putIfAbsent(
           row,
-          () => _Row(event.name, event.bytes),
+          () => _Row(row, event.name, event.bytes),
         );
         file
           // What really comes counts, whatever the list said.
@@ -1051,7 +1086,12 @@ class AppController extends ChangeNotifier {
         if (_offered?.id == event.id) _offered = null;
         final coming = _coming;
         if (coming != null && coming.offer.id == event.id && !coming.over) {
-          _endArrival(coming, event.names.length);
+          _endArrival(
+            coming,
+            event.names.length,
+            into: event.folder,
+            names: event.names,
+          );
         }
         _receiving = null;
         _arriving = null;
@@ -1526,7 +1566,6 @@ class AppController extends ChangeNotifier {
     _closed = true;
     _release(_active);
     _retry?.cancel();
-    _closingArrival?.cancel();
     _arrivalGoing?.cancel();
     _receiptGoing?.cancel();
     _endAdding();

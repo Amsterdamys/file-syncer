@@ -231,7 +231,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final panels = HomePanels(
       app: widget.app,
       send: send,
-      composeText: canSend ? _sendText : null,
       // A phone says in its settings that notifications are off.
       hints: false,
     );

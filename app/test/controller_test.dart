@@ -28,7 +28,6 @@ void main() {
   late List<bool> awake;
   late List<String> system;
   late bool windows;
-  late Duration closeAfter;
   late Duration resultStays;
   AppController? controller;
   KnownDevices? known;
@@ -39,7 +38,6 @@ void main() {
   }) => controller = AppController(
     windows: windows,
     progressEvery: Duration.zero,
-    closeAfter: closeAfter,
     resultStays: resultStays,
     store: store,
     shell: shell,
@@ -99,7 +97,6 @@ void main() {
     awake = [];
     system = ['en'];
     windows = false;
-    closeAfter = const Duration(milliseconds: 80);
     // Long enough for a test not to see a result go, unless it asks.
     resultStays = const Duration(seconds: 30);
     clock = DateTime(2026, 11, 28, 14, 9);
@@ -791,7 +788,8 @@ void main() {
       await eventually(() => c.arrival!.files[0].stage == FileStage.done);
     });
 
-    test('everything saved: it says so, and closes by itself', () async {
+    test('everything saved: it says so and where, and stays until it is '
+        'closed', () async {
       final (c, phone) = await started();
       final id =
           (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
@@ -806,10 +804,61 @@ void main() {
         [for (final f in arrival.files) f.stage],
         [FileStage.done, FileStage.done],
       );
-      await eventually(() => c.arrival == null);
+      expect(arrival.folder, folder.path);
+      expect([for (final f in arrival.files) f.index], [0, 1]);
+      // Nothing closes it by itself: it says "Saved" until Done.
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(c.arrival, isNotNull);
+      // Its files are shown where they were saved.
+      expect(arrival.canShowSaved, isTrue);
+      await c.showSaved();
+      expect(shell.shown.last.$1, folder.path);
+      expect(shell.shown.last.$2, ['a.bin', 'b.bin']);
+      c.closeArrival();
+      expect(c.arrival, isNull);
       // Gone for good: nothing brings it back.
       c.showArrival();
       expect(c.arrival, isNull);
+    });
+
+    test('files that arrived as a folder are said to be in that folder, '
+        'under the name it was saved with: a second one is "Trip '
+        '(2)"', () async {
+      final (c, phone) = await started();
+      Directory('${folder.path}/Trip').createSync(recursive: true);
+      File('${folder.path}/Trip/a.bin').writeAsBytesSync([9]);
+      final id =
+          (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+              as String;
+      await phone.put('a.bin', [1], id, file: 0, folder: 'Trip');
+      await phone.put('b.bin', [2], id, file: 1, folder: 'Trip/Day 2');
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      final arrival = c.arrival!;
+      expect(arrival.ok, isTrue);
+      final where = arrival.folder!;
+      expect(where, startsWith('${folder.path}/Trip'));
+      expect(Directory(where).existsSync(), isTrue);
+      expect(File('$where/b.bin').existsSync() ||
+          File('$where/Day 2/b.bin').existsSync(), isTrue);
+      await c.showSaved();
+      expect(shell.shown.last.$1, folder.path);
+      expect(shell.shown.last.$2, [where.substring(folder.path.length + 1)]);
+    });
+
+    test('an arrival of which nothing was saved has nothing to show in '
+        'the folder', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(1, 2000, files: {'a.bin': 2000}))['id'] as String;
+      await half(phone, 'a.bin', id, 2000, List.filled(500, 2), file: 0);
+      await eventually(() => c.arrival?.files[0].through == 500);
+      c.cancelReceiving();
+      await eventually(() => c.arrival?.over ?? false);
+      expect(c.arrival!.canShowSaved, isFalse);
+      final before = shell.shown.length;
+      await c.showSaved();
+      expect(shell.shown.length, before);
     });
 
     test('stopped here: it says how many were saved, and stays until it '
@@ -1226,14 +1275,15 @@ void main() {
       });
 
       test('an arrival that went well is gone from Activity that long after '
-          'its page closed by itself, and the screen is told', () async {
+          'its page was closed, and the screen is told', () async {
         resultStays = const Duration(milliseconds: 150);
         final c = await arrived();
         expect(c.lastArrival!.ok, isTrue);
         // Its page is still up: the time has not started.
         expect(c.arrival, isNotNull);
         expect(c.resultsGoneAt, isNull);
-        await eventually(() => c.arrival == null);
+        c.closeArrival();
+        expect(c.arrival, isNull);
         expect(c.resultsGoneAt, isNull);
         var told = 0;
         c.addListener(() => told++);
@@ -1247,7 +1297,6 @@ void main() {
       });
 
       test('closed by the user, it goes that long after the close', () async {
-        closeAfter = const Duration(seconds: 30);
         resultStays = const Duration(milliseconds: 100);
         final c = await arrived();
         await wait(const Duration(milliseconds: 250));
@@ -1286,9 +1335,8 @@ void main() {
 
       test('nothing is told after the app closed', () async {
         resultStays = const Duration(milliseconds: 60);
-        closeAfter = const Duration(milliseconds: 10);
         final c = await arrived();
-        await eventually(() => c.arrival == null);
+        c.closeArrival();
         await c.close();
         var told = 0;
         c.addListener(() => told++);
@@ -1420,7 +1468,8 @@ void main() {
       await phone.done(id);
       await eventually(() => c.arrival?.over ?? false);
       final before = told;
-      await eventually(() => c.arrival == null);
+      c.closeArrival();
+      expect(c.arrival, isNull);
       expect(told, greaterThan(before));
     });
   });

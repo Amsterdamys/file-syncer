@@ -418,6 +418,7 @@ class Phone {
     List<int> body, {
     String offerId = '',
     int? file,
+    String? folder,
   }) async {
     final client = circleClient(identity);
     try {
@@ -428,6 +429,9 @@ class Phone {
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
       if (file != null) req.headers.set('x-file', '$file');
+      if (folder != null) {
+        req.headers.set('x-folder', Uri.encodeComponent(folder));
+      }
       req.contentLength = body.length;
       req.add(body);
       final res = await req.close();
@@ -473,8 +477,20 @@ class Phone {
   Future<void> done(String id) => _send('POST', '/offer/$id/done', const []);
 
   /// Uploads a file; [file] is its place in the list of its request.
-  Future<int> put(String name, List<int> bytes, String id, {int? file}) async =>
-      (await _send('PUT', '/upload/$name', bytes, offerId: id, file: file)).$1;
+  Future<int> put(
+    String name,
+    List<int> bytes,
+    String id, {
+    int? file,
+    String? folder,
+  }) async => (await _send(
+    'PUT',
+    '/upload/$name',
+    bytes,
+    offerId: id,
+    file: file,
+    folder: folder,
+  )).$1;
 }
 
 /// Polls [condition] every 20 ms until it holds; throws after [timeout].

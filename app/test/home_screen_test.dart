@@ -1040,11 +1040,10 @@ void main() {
     expect(find.byType(HomePanel), findsNothing);
   });
 
-  testWidgets('a text that was not sent: its panel opens the box with the '
-      'text still in it', (tester) async {
+  testWidgets('a text that was not sent: its panel opens its page, and the '
+      'box for a text still has it', (tester) async {
     send
       ..unsent = 'Buy milk'
-      ..unsentShowable = false
       ..unsentView = const SendView(
         targets: ['MacBook Pro'],
         files: [],
@@ -1053,11 +1052,14 @@ void main() {
         devices: [DeviceView(name: 'MacBook Pro', stage: DeviceStage.failed)],
       );
     await pump(tester);
-    await tester.tap(find.text('Text not sent · Open draft'));
+    await tester.tap(find.text('Text not sent · Review'));
+    await tester.pumpAndSettle();
+    expect(send.calls, contains('showUndelivered'));
+    send.calls.clear();
+    await tester.tap(find.byKey(const ValueKey('action-text')));
     await tester.pumpAndSettle();
     expect(find.byType(ComposePage), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Buy milk'), findsOneWidget);
-    expect(send.calls, contains('dismissUndelivered'));
   });
 
   testWidgets('the popup of a send comes up over the screen', (tester) async {

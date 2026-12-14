@@ -128,14 +128,15 @@ void main() {
       expect(panel.meta, '3.0 MB left');
     });
 
-    test('a text going out has no bar and no page', () {
+    test('a text going out has no bar, and opens its page', () {
       send.activeView = going([under('iPad')], kind: OfferKind.text);
       send.busySending = true;
       final panel = only();
       expect(panel.title, 'Sending text to iPad');
       expect(panel.meta, 'Text message');
       expect(panel.fraction, isNull);
-      expect(panel.onOpen, isNull);
+      panel.onOpen!();
+      expect(send.calls, ['showCurrent']);
     });
 
     test('a send that needs the other device\'s yes waits, with no time and '
@@ -240,24 +241,14 @@ void main() {
       expect(send.calls, ['showUndelivered']);
     });
 
-    test('a text that was not sent opens the box it is kept in, and is '
-        'looked at with that', () {
-      send
-        ..unsentView = over([
-          failed('iPad', sent: 0, total: 1),
-        ], kind: OfferKind.text)
-        ..unsentShowable = false;
-      var composed = 0;
-      final panel = homePanelsOf(
-        app,
-        send,
-        composeText: () => composed++,
-      ).single;
-      expect(panel.meta, 'Text not sent · Open draft');
+    test('a text that was not sent opens its page, as files do', () {
+      send.unsentView = over([
+        failed('iPad', sent: 0, total: 1),
+      ], kind: OfferKind.text);
+      final panel = homePanelsOf(app, send).single;
+      expect(panel.meta, 'Text not sent · Review');
       panel.onOpen!();
-      expect(composed, 1);
-      expect(send.calls, ['dismissUndelivered']);
-      expect(homePanelsOf(app, send), isEmpty);
+      expect(send.calls, ['showUndelivered']);
     });
 
     test('a send that went well leaves nothing on home', () {
@@ -395,7 +386,6 @@ void main() {
       double textScale = 1,
       Brightness brightness = Brightness.light,
       bool sideBySide = false,
-      VoidCallback? composeText,
     }) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -418,7 +408,6 @@ void main() {
                   send: send,
                   sideBySide: sideBySide,
                   compact: desktop && !sideBySide,
-                  composeText: composeText,
                 ),
               ),
             ),
@@ -605,20 +594,14 @@ void main() {
       expect(find.byType(HomePanel), findsNothing);
     });
 
-    testWidgets('a text that was not sent opens the box for a text', (
-      tester,
-    ) async {
-      send
-        ..unsentView = over([
-          failed('iPad', sent: 0, total: 1),
-        ], kind: OfferKind.text)
-        ..unsentShowable = false;
-      var composed = 0;
-      await pump(tester, composeText: () => composed++);
-      await tester.tap(find.text('Text not sent · Open draft'));
+    testWidgets('a text that was not sent opens its page', (tester) async {
+      send.unsentView = over([
+        failed('iPad', sent: 0, total: 1),
+      ], kind: OfferKind.text);
+      await pump(tester);
+      await tester.tap(find.text('Text not sent · Review'));
       await tester.pump();
-      expect(composed, 1);
-      expect(find.byType(HomePanel), findsNothing);
+      expect(send.calls, ['showUndelivered']);
     });
 
     testWidgets('more than two: two panels and a line that opens the '

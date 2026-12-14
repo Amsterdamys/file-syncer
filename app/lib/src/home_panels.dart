@@ -87,13 +87,11 @@ int unsentCount(SendView view) {
 /// the sends that wait for their devices, and an arrival that went well
 /// for as long as the app keeps it (`AppController.resultStays`).
 ///
-/// A send or an arrival that went well leaves nothing here. [composeText]
-/// opens the box for a text, for one that was not sent; [stopWaiting]
-/// asks whether to give up texts that wait, which have no page.
+/// A send or an arrival that went well leaves nothing here. [stopWaiting]
+/// asks whether to give up what waits, where its page cannot be opened.
 List<HomePanelView> homePanelsOf(
   AppController app,
   SendController send, {
-  VoidCallback? composeText,
   VoidCallback? stopWaiting,
 }) {
   final s = app.strings;
@@ -127,9 +125,7 @@ List<HomePanelView> homePanelsOf(
         .where((other) => other != row && other.stage == DeviceStage.waiting)
         .length;
     final note = more > 0 ? s.moreDevices(more) : '';
-    // A text has no page; and `showCurrent` opens the send in front only
-    // when it is files.
-    final open = !text && send.canShowCurrent ? send.showCurrent : null;
+    final open = send.canShowCurrent ? send.showCurrent : null;
     if (row?.step == SendStage.asking) {
       panels.add(
         HomePanelView(
@@ -202,12 +198,7 @@ List<HomePanelView> homePanelsOf(
         meta: text ? s.textUnsentReview : s.unsentReview(unsentCount(unsent)),
         tone: PanelTone.held,
         symbol: Symbol.alert,
-        onOpen: text
-            ? () {
-                send.dismissUndelivered();
-                composeText?.call();
-              }
-            : (send.canShowUndelivered ? send.showUndelivered : null),
+        onOpen: send.canShowUndelivered ? send.showUndelivered : null,
         hint: s.showDetails,
       ),
     );
@@ -295,7 +286,6 @@ class HomePanels extends StatefulWidget {
     super.key,
     required this.app,
     required this.send,
-    this.composeText,
     this.compact = false,
     this.sideBySide = false,
     this.hints = true,
@@ -304,8 +294,6 @@ class HomePanels extends StatefulWidget {
   final AppController app;
   final SendController send;
 
-  /// Opens the box for a text; for a text that was not sent.
-  final VoidCallback? composeText;
   final bool compact;
   final bool sideBySide;
 
@@ -365,7 +353,6 @@ class _HomePanelsState extends State<HomePanels> {
     final all = homePanelsOf(
       widget.app,
       widget.send,
-      composeText: widget.composeText,
       stopWaiting: _stopWaiting,
     );
     _count(all.any((panel) => panel.counts));

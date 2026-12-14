@@ -1727,7 +1727,7 @@ class _En extends Strings {
   @override
   String unsentReview(int count) => '$count unsent · Review';
   @override
-  String get textUnsentReview => 'Text not sent · Open draft';
+  String get textUnsentReview => 'Text not sent · Review';
   @override
   String viewAllTransfers(int count) => 'View all $count transfers';
   @override
@@ -2667,7 +2667,7 @@ class _Ru extends Strings {
   @override
   String unsentReview(int count) => 'Не отправлено: $count · Проверить';
   @override
-  String get textUnsentReview => 'Текст не отправлен · Открыть черновик';
+  String get textUnsentReview => 'Текст не отправлен · Проверить';
   @override
   String viewAllTransfers(int count) => 'Все передачи: $count';
   @override
@@ -3602,7 +3602,7 @@ class _Sr extends Strings {
   @override
   String unsentReview(int count) => 'Neposlato: $count · Pregledaj';
   @override
-  String get textUnsentReview => 'Tekst nije poslat · Otvori nacrt';
+  String get textUnsentReview => 'Tekst nije poslat · Pregledaj';
   @override
   String viewAllTransfers(int count) => 'Svi prenosi: $count';
   @override

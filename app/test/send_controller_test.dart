@@ -180,7 +180,6 @@ void main() {
   Future<SendController> build({
     Duration waitFor = Duration.zero,
     Future<bool> Function()? vpnOn,
-    Duration closeAfter = const Duration(milliseconds: 1),
     DateTime Function()? now,
     List<FoundDevice> Function()? around,
     Stream<FoundDevice> Function()? browsing,
@@ -239,7 +238,6 @@ void main() {
       searchFor: searchFor,
       waitFor: waitFor,
       retryEvery: retryEvery,
-      closeAfter: closeAfter,
     );
     // The user of most of these tests: who ticks the one device that can
     // be sent to as soon as a search has found it alone, once, and only
@@ -2407,8 +2405,8 @@ void main() {
       });
     });
 
-    test('the card of a text in front opens nothing, though a files send '
-        'waits; the card of a files send opens that send', () async {
+    test('the card of a text in front opens the text\'s page, though a '
+        'files send waits; the card of a files send opens that send', () async {
       final send = await withMacAway();
       final first = send.sendFiles([named('a.pdf')]);
       await eventually(() => send.waiting != null);
@@ -2417,10 +2415,16 @@ void main() {
       final text = send.sendText('Buy milk');
       await eventually(() => peer.signal != null);
       expect(send.active!.kind, OfferKind.text);
-      // The waiting files send could be opened, but it is not this card's.
+      // A text has its page from Send on; put away, its card opens it
+      // again, and not the files that wait.
+      expect(send.shown!.kind, OfferKind.text);
+      send.closeShown();
       expect(send.canShowCurrent, isTrue);
       expect(panelOf(app, send, 'sending')!.title, 'Sending text to PC');
-      expect(panelOf(app, send, 'sending')!.onOpen, isNull);
+      panelOf(app, send, 'sending')!.onOpen!();
+      expect(send.shown!.kind, OfferKind.text);
+      expect(send.shown!.id, send.active!.id);
+      send.closeShown();
       peer.hold!.complete();
       await text;
 
@@ -2593,10 +2597,8 @@ void main() {
     /// A sender with Mac chosen and answering.
     Future<SendController> ready({
       Duration waitFor = Duration.zero,
-      // Long enough to look at a popup that is about to close by itself.
-      Duration closeAfter = const Duration(milliseconds: 80),
     }) async {
-      final send = await build(waitFor: waitFor, closeAfter: closeAfter);
+      final send = await build(waitFor: waitFor);
       await send.search();
       return send;
     }
@@ -2734,8 +2736,8 @@ void main() {
         expect(awake, isEmpty);
       });
 
-      test('Send sends them; the popup goes on with that send, says how '
-          'it went, and closes by itself', () async {
+      test('Send sends them; the page goes on with that send, says how '
+          'it went, and stays until it is closed', () async {
         final send = await ready();
         final copy = named('b.pdf', copy: true);
         await send.prepare([named('a.pdf'), copy]);
@@ -2750,7 +2752,11 @@ void main() {
         expect(stages(send), [FileStage.done, FileStage.done]);
         expect(copy.file.existsSync(), isFalse);
 
-        await eventually(() => send.shown == null);
+        // Nothing closes it by itself: it says "Delivered" until Done.
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(send.shown!.id, shown.id);
+        send.closeShown();
+        expect(send.shown, isNull);
       });
 
       test('from Send on there is no moment without the popup: the list '
@@ -2893,17 +2899,32 @@ void main() {
         expect(peer.uploads, isEmpty);
       });
 
-      test('a text has no popup', () async {
+      test('a text has its page too, from Send on: who it goes to, what '
+          'was written, and no files', () async {
         final send = await ready();
         peer.hold = Completer<void>();
         final sending = send.sendText('hello');
         await pumpEventQueue();
         expect(send.running, isTrue);
+        final shown = send.shown!;
+        expect(shown.kind, OfferKind.text);
+        expect(shown.text, 'hello');
+        expect(shown.phase, SendPhase.underWay);
+        expect(shown.devices.single.name, 'Mac');
+        expect(shown.devices.single.files, isEmpty);
+        // Put away, it goes on, and opens again.
+        send.closeShown();
         expect(send.shown, isNull);
+        expect(send.canShowCurrent, isTrue);
         send.showCurrent();
-        expect(send.shown, isNull);
+        expect(send.shown!.id, shown.id);
         peer.hold!.complete();
         await sending;
+        // Over, it stays to say so.
+        expect(send.shown!.phase, SendPhase.over);
+        expect(send.shown!.ok, isTrue);
+        expect(send.shown!.text, 'hello');
+        send.closeShown();
         expect(send.shown, isNull);
       });
     });
@@ -2985,7 +3006,7 @@ void main() {
       test(
         'the view tells files from a text and knows when it ended',
         () async {
-          final send = await ready(closeAfter: const Duration(seconds: 5));
+          final send = await ready();
           peer.hold = Completer<void>();
           await send.prepare([named('a.pdf')]);
           final sending = send.sendPrepared();
@@ -3007,7 +3028,7 @@ void main() {
         expect(send.canShowLatest, isFalse);
         await send.prepare([named('a.pdf')]);
         await send.sendPrepared();
-        await eventually(() => send.shown == null);
+        send.closeShown();
         final latest = send.latest!;
         expect(latest.phase, SendPhase.over);
         expect(latest.ok, isTrue);
@@ -3030,7 +3051,7 @@ void main() {
         final send = await ready();
         await send.prepare([named('a.pdf')]);
         await send.sendPrepared();
-        await eventually(() => send.shown == null);
+        send.closeShown();
         await send.prepare([named('b.pdf')]);
         expect(send.canShowLatest, isFalse);
         send.showLatest();
@@ -3043,15 +3064,15 @@ void main() {
         final send = await ready();
         await send.prepare([named('a.pdf')]);
         await send.sendPrepared();
-        await eventually(() => send.shown == null);
+        send.closeShown();
         final first = send.latest!.id;
         await send.prepare([named('b.pdf')]);
         await send.sendPrepared();
-        await eventually(() => send.shown == null);
+        send.closeShown();
         expect(send.latest!.id, isNot(first));
       });
 
-      test('a text is the latest too, but has no page', () async {
+      test('a text is the latest too, and its page opens again', () async {
         final send = await ready();
         peer.hold = Completer<void>();
         final sending = send.sendText('Buy milk');
@@ -3065,9 +3086,12 @@ void main() {
         expect(send.latest!.kind, OfferKind.text);
         expect(send.latest!.ended, endedAt);
         expect(send.latest!.ok, isTrue);
+        // Its page stands open from Send on.
         expect(send.canShowLatest, isFalse);
+        send.closeShown();
+        expect(send.canShowLatest, isTrue);
         send.showLatest();
-        expect(send.shown, isNull);
+        expect(send.shown!.kind, OfferKind.text);
       });
 
       test('a send with something unsent waits to be looked at: it is '
@@ -3115,7 +3139,7 @@ void main() {
         final failed = send.undelivered!.id;
         await send.prepare([named('b.pdf')]);
         await send.sendPrepared();
-        await eventually(() => send.shown == null);
+        send.closeShown();
         expect(send.latest!.ok, isTrue);
         expect(send.undelivered!.id, failed);
         send.showUndelivered();
@@ -3124,15 +3148,39 @@ void main() {
         expect(send.undelivered, isNull);
       });
 
-      test('a text that was not sent is unsent too, has no page, and is '
-          'dismissed', () async {
+      test('a text that was not sent is unsent too: its page says so, '
+          'closing it is looking at it, and the text is kept for the '
+          'box', () async {
         final send = await ready();
         peer.broken = true;
         await send.sendText('Buy milk');
         expect(send.undelivered!.kind, OfferKind.text);
-        expect(send.canShowUndelivered, isFalse);
-        send.dismissUndelivered();
+        expect(send.shown!.id, send.undelivered!.id);
+        expect(send.shown!.ok, isFalse);
+        send.closeShown();
         expect(send.undelivered, isNull);
+        expect(send.unsentText, 'Buy milk');
+      });
+
+      test('a text that failed with its page put away is opened from '
+          'home, and looked at when that page is closed', () async {
+        final send = await ready();
+        peer.hold = Completer<void>();
+        peer.outcomes.add(UploadOutcome.networkError);
+        final sending = send.sendText('Buy milk');
+        await eventually(() => peer.signal != null);
+        send.closeShown();
+        peer.hold!.complete();
+        await sending;
+        expect(send.shown, isNull);
+        expect(send.canShowUndelivered, isTrue);
+        final panel = panelOf(app, send, 'unsent')!;
+        expect(panel.meta, 'Text not sent · Review');
+        panel.onOpen!();
+        expect(send.shown!.kind, OfferKind.text);
+        send.closeShown();
+        expect(send.undelivered, isNull);
+        expect(panelOf(app, send, 'unsent'), isNull);
       });
 
       test('what is said with no send behind it is a notice, until it is '
@@ -3210,7 +3258,7 @@ void main() {
       });
 
       test('active is the send in front, its page shown or not', () async {
-        final send = await ready(closeAfter: const Duration(seconds: 5));
+        final send = await ready();
         expect(send.active, isNull);
         peer.hold = Completer<void>();
         await send.prepare([named('a.pdf')]);
@@ -3560,7 +3608,6 @@ void main() {
     /// name), with all three chosen.
     Future<SendController> withThree({
       Duration waitFor = Duration.zero,
-      Duration closeAfter = const Duration(milliseconds: 80),
       Future<bool> Function()? vpnOn,
     }) async {
       onWifi = [
@@ -3570,8 +3617,7 @@ void main() {
       ];
       final send = await build(
         waitFor: waitFor,
-        closeAfter: closeAfter,
-        vpnOn: vpnOn,
+          vpnOn: vpnOn,
       );
       await send.search();
       await send.selectAll();
@@ -4213,8 +4259,142 @@ void main() {
           DeviceStage.sent,
         ]);
         expect(lines(send), ['Delivered', 'Delivered', 'Delivered']);
-        // Everything went: it closes by itself.
-        await eventually(() => send.shown == null);
+        // Everything went: it stays to say so, until it is closed.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        expect(send.shown!.phase, SendPhase.over);
+        send.closeShown();
+        expect(send.shown, isNull);
+      });
+
+      test('every device has its own files, each with where it stands '
+          'for that device; a device that has all of them is delivered '
+          'while the next goes on', () async {
+        final send = await withThree();
+        await pick(send, ['mac1', 'pc2']);
+        await send.prepare([named('a.pdf'), named('b.pdf')]);
+        // The Mac takes both; the PC is held at its first file.
+        var uploads = 0;
+        final hold = Completer<void>();
+        peer.during = (_) async {
+          if (++uploads > 2) await hold.future;
+        };
+        final sending = send.sendPrepared();
+        await eventually(() => uploads > 2);
+        final shown = send.shown!;
+        expect(shown.phase, SendPhase.underWay);
+        final [mac, pc] = shown.devices;
+        expect((mac.id, mac.name, mac.stage), ('mac1', 'Mac', DeviceStage.sent));
+        expect(mac.over, isTrue);
+        expect([for (final f in mac.files) (f.index, f.name, f.stage)], [
+          (0, 'a.pdf', FileStage.done),
+          (1, 'b.pdf', FileStage.done),
+        ]);
+        expect(mac.sentCount, 2);
+        expect(mac.through, mac.bytes);
+        expect(mac.missing, isEmpty);
+        expect((pc.id, pc.stage), ('pc2', DeviceStage.underWay));
+        expect(pc.over, isFalse);
+        expect([for (final f in pc.files) (f.index, f.name, f.stage)], [
+          (0, 'a.pdf', FileStage.going),
+          (1, 'b.pdf', FileStage.waiting),
+        ]);
+        expect(pc.sentCount, 0);
+        expect(pc.missing, isEmpty, reason: 'not over yet');
+        hold.complete();
+        await sending;
+        expect(send.shown!.ok, isTrue);
+        expect([for (final d in send.shown!.devices) d.sentCount], [2, 2]);
+      });
+
+      test('a device that ended with files missing keeps which ones: one '
+          'failed file is no delivery', () async {
+        final send = await withThree();
+        await pick(send, ['mac1', 'pc2']);
+        await send.prepare([named('a.pdf'), named('b.pdf'), named('c.pdf')]);
+        // Mac: all three. PC: the second breaks off, and the send with it.
+        peer.outcomes.addAll([
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.saved,
+          UploadOutcome.networkError,
+        ]);
+        await send.sendPrepared();
+        final shown = send.shown!;
+        expect(shown.phase, SendPhase.over);
+        expect(shown.ok, isFalse);
+        final pc = shown.devices[1];
+        expect(pc.stage, DeviceStage.failed);
+        expect(pc.sentCount, lessThan(3));
+        expect(pc.missing, isNotEmpty);
+        expect(
+          {for (final f in pc.files) f.index},
+          {0, 1, 2},
+          reason: 'every file keeps its place',
+        );
+        expect(
+          [for (final f in pc.missing) f.stage],
+          everyElement(isNot(FileStage.done)),
+        );
+        expect(pc.sentCount + pc.missing.length, 3);
+        expect(shown.devices[0].stage, DeviceStage.sent);
+        expect(shown.devices[0].missing, isEmpty);
+      });
+
+      test('two files of one name in different folders stay two files, '
+          'each with its place and its folder', () async {
+        final send = await withThree();
+        await pick(send, ['mac1']);
+        final one = Directory('${tmp.path}/Trip/Day 1')
+          ..createSync(recursive: true);
+        final two = Directory('${tmp.path}/Trip/Day 2')
+          ..createSync(recursive: true);
+        await send.prepare([
+          PickedFile(
+            File('${one.path}/a.jpg')..writeAsStringSync('1'),
+            folder: 'Trip/Day 1',
+          ),
+          PickedFile(
+            File('${two.path}/a.jpg')..writeAsStringSync('22'),
+            folder: 'Trip/Day 2',
+          ),
+        ]);
+        expect(
+          [for (final f in send.shown!.files) (f.index, f.path)],
+          [(0, 'Trip/Day 1/a.jpg'), (1, 'Trip/Day 2/a.jpg')],
+        );
+        await send.sendPrepared();
+        final files = send.shown!.devices.single.files;
+        expect(
+          [for (final f in files) (f.index, f.path, f.bytes, f.stage)],
+          [
+            (0, 'Trip/Day 1/a.jpg', 1, FileStage.done),
+            (1, 'Trip/Day 2/a.jpg', 2, FileStage.done),
+          ],
+        );
+      });
+
+      test('a device that never had its turn has every file missing once '
+          'the send was stopped', () async {
+        final send = await withThree(waitFor: wait);
+        await pick(send, ['mac1', 'tab3']);
+        peer.away.add('tab3');
+        await send.prepare([named('a.pdf'), named('b.pdf')]);
+        final sending = send.sendPrepared();
+        await eventually(() => peer.sentTo.length == 2 && !send.running);
+        final waits = send.shown!.devices[1];
+        expect(waits.stage, DeviceStage.waiting);
+        expect(waits.away, isTrue);
+        expect([for (final f in waits.files) f.stage], [
+          FileStage.waiting,
+          FileStage.waiting,
+        ]);
+        send.stopShown();
+        await sending;
+        final ended = send.shown!.devices[1];
+        expect(ended.stage, DeviceStage.failed);
+        expect(ended.missing.length, 2);
+        expect(send.shown!.devices[0].sentCount, 2);
       });
 
       test('a device that is waited for says so, with the time left; Stop '
@@ -4375,7 +4555,10 @@ void main() {
         expect(send.lastSent!.$1, 'Text sent to Mac, PC and Tablet.');
         expect(send.lastSentOk, isTrue);
         expect(send.unsentText, isNull);
-        expect(send.shown, isNull);
+        // Its page names every device, and what was written.
+        expect(send.shown!.kind, OfferKind.text);
+        expect(send.shown!.text, 'hello');
+        expect(names(send), ['Mac', 'PC', 'Tablet']);
         expect(leftIn(temp), isEmpty);
       });
 

@@ -50,8 +50,7 @@ class Waiting {
   final bool vpn;
 
   /// The devices that have what the others are waited for: the rest of
-  /// a send to several devices. A text has no popup, so the line is the
-  /// one place that says who has it already.
+  /// a send to several devices.
   final List<String> have;
 }
 
@@ -100,7 +99,45 @@ class DeviceView {
     this.left,
     this.result,
     this.outdated = false,
+    this.id = '',
+    this.files = const [],
   });
+
+  /// The device's id: with a file's [FileView.index] it says which file
+  /// for which device, whatever the device is called by now.
+  final String id;
+
+  /// Its files, each with where it stands for this device, in the order
+  /// they were sent in; none for a text. Once the device is over, a file
+  /// that is not [FileStage.done] did not get there ([missing]).
+  final List<FileView> files;
+
+  /// Whether nothing more is tried for it: it has everything, or it ended
+  /// some other way.
+  bool get over => stage == DeviceStage.sent || stage == DeviceStage.failed;
+
+  /// All its files together, and what of them is on the device: the
+  /// files that are there whole and what is through of those on their
+  /// way.
+  int get bytes => files.fold(0, (all, file) => all + file.bytes);
+  int get through => files.fold(
+    0,
+    (all, file) =>
+        all + (file.stage == FileStage.done ? file.bytes : file.through),
+  );
+
+  /// How many of its files are on the device, whole.
+  int get sentCount =>
+      files.where((file) => file.stage == FileStage.done).length;
+
+  /// The files that are not on the device, once it is [over]; none while
+  /// it is not.
+  List<FileView> get missing => over
+      ? [
+          for (final file in files)
+            if (file.stage != FileStage.done) file,
+        ]
+      : const [];
 
   final String name;
   final DeviceStage stage;
@@ -198,7 +235,11 @@ class SendView {
     this.ended,
     this.id,
     this.source = PickSource.files,
+    this.text,
   });
+
+  /// Of a text: what was written, for its page to show on this device.
+  final String? text;
 
   /// What the files of a list were chosen with.
   final PickSource source;
@@ -253,10 +294,15 @@ List<String> notFoundSentences(
 
 /// One file of a send, while the send exists.
 class _Row {
-  _Row(this.name, this.bytes);
+  _Row(this.index, this.name, this.bytes, this.folder);
 
+  /// Its place among the files that were sent, from 0.
+  final int index;
   final String name;
   final int bytes;
+
+  /// The folder it lies in, when it was picked with a folder.
+  final String? folder;
   FileStage stage = FileStage.waiting;
   int sent = 0;
   Pace pace = Pace();
@@ -276,6 +322,8 @@ class _Row {
     stage: stage,
     through: sent,
     progress: progress,
+    folder: folder,
+    index: index,
   );
 }
 
@@ -343,9 +391,12 @@ class _Send {
 /// was chosen. The popup and the last line of the status are about all
 /// of it; with one device it is that send and nothing more.
 class _Group {
-  _Group(this.kind);
+  _Group(this.kind, {this.text});
 
   final OfferKind kind;
+
+  /// Of a text: what was written.
+  final String? text;
 
   /// One for each device, in the order the devices were chosen in.
   final sends = <_Send>[];
@@ -479,7 +530,6 @@ class SendController extends ChangeNotifier {
     this.progressEvery = const Duration(milliseconds: 200),
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
-    this.closeAfter = const Duration(seconds: 2),
     this.connection,
   }) : _seenKey = app.settings.key {
     app.addListener(_appChanged);
@@ -517,10 +567,6 @@ class SendController extends ChangeNotifier {
 
   /// The pause after a try that did not reach its device, before the next.
   final Duration retryEvery;
-
-  /// How long the popup of a send that went well stays before it closes
-  /// by itself.
-  final Duration closeAfter;
 
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
@@ -609,9 +655,6 @@ class SendController extends ChangeNotifier {
   /// What was said with no send behind it ([notice]).
   String Function(Strings s)? _notice;
   final _wanting = <_Group>[];
-
-  /// Closes the popup of a send that went well.
-  Timer? _closing;
 
   /// The devices the last search found, by name, without this one.
   List<FoundDevice> get devices => _devices;
@@ -876,10 +919,9 @@ class SendController extends ChangeNotifier {
       if (send != _front && send.group != _front?.group) send,
   ];
 
-  /// The oldest files that wait apart from the send in front: what
+  /// The oldest send that waits apart from the send in front: what
   /// [showWaiting] opens.
-  _Group? get _waitingFiles =>
-      _apart.where((send) => send.kind == OfferKind.files).firstOrNull?.group;
+  _Group? get _waitingFiles => _apart.firstOrNull?.group;
 
   /// Whether [showWaiting] would open anything.
   bool get canShowWaiting {
@@ -888,13 +930,11 @@ class SendController extends ChangeNotifier {
     return group != null && group != _shown;
   }
 
-  /// Opens the page of the oldest files that wait apart from the send in
-  /// front. Nothing for a text, which has no page, and nothing while a
-  /// list of chosen files is shown.
+  /// Opens the page of the oldest send that waits apart from the send in
+  /// front. Nothing while a list of chosen files is shown.
   void showWaiting() {
     final group = _waitingFiles;
     if (!canShowWaiting || group == null) return;
-    _closing?.cancel();
     _shown = group;
     _wanting.remove(group);
     _changed();
@@ -951,9 +991,9 @@ class SendController extends ChangeNotifier {
 
   /// What the popup of a send shows, or `null` when there is none: the
   /// list of the files that were chosen, until they are sent or given
-  /// up; after that what they became, until it is closed, or over with
-  /// everything through: one send, or the sends to several devices as
-  /// one.
+  /// up; after that what they became, until it is closed: one send, or
+  /// the sends to several devices as one. A send that is over stays, also
+  /// one that went well: its page says so until **Done**.
   ///
   /// A popup that was closed opens again by itself only when a send that
   /// waited reaches its device; and by [showCurrent].
@@ -968,6 +1008,7 @@ class SendController extends ChangeNotifier {
               name: fileName(picked.file),
               bytes: draft.sizes[i],
               folder: picked.folder,
+              index: i,
             ),
         ],
         phase: SendPhase.choosing,
@@ -997,14 +1038,11 @@ class SendController extends ChangeNotifier {
     return group == null ? null : _viewOf(group);
   }
 
-  /// Whether [showLatest] would open anything: the last send is files,
-  /// its page is not shown, and no list of chosen files is.
+  /// Whether [showLatest] would open anything: the page of the last send
+  /// is not shown, and no list of chosen files is.
   bool get canShowLatest {
     final group = _latest;
-    return group != null &&
-        group.kind == OfferKind.files &&
-        _draft == null &&
-        group != _shown;
+    return group != null && _draft == null && group != _shown;
   }
 
   /// Opens the page of the last send that ended. It stays until it is
@@ -1012,7 +1050,6 @@ class SendController extends ChangeNotifier {
   void showLatest() {
     final group = _latest;
     if (!canShowLatest || group == null) return;
-    _closing?.cancel();
     _shown = group;
     _wanting.remove(group);
     _changed();
@@ -1028,14 +1065,11 @@ class SendController extends ChangeNotifier {
     return group == null ? null : _viewOf(group);
   }
 
-  /// Whether [showUndelivered] would open anything: files, whose page is not
+  /// Whether [showUndelivered] would open anything: its page is not
   /// shown, and no list of chosen files is.
   bool get canShowUndelivered {
     final group = _unreviewed;
-    return group != null &&
-        group.kind == OfferKind.files &&
-        _draft == null &&
-        group != _shown;
+    return group != null && _draft == null && group != _shown;
   }
 
   /// Opens the page of [undelivered]. It stays until it is closed, and with
@@ -1043,13 +1077,12 @@ class SendController extends ChangeNotifier {
   void showUndelivered() {
     final group = _unreviewed;
     if (!canShowUndelivered || group == null) return;
-    _closing?.cancel();
     _shown = group;
     _wanting.remove(group);
     _changed();
   }
 
-  /// [undelivered] was looked at some other way: a text has no page.
+  /// [undelivered] was looked at some other way.
   void dismissUndelivered() {
     if (_unreviewed == null) return;
     _unreviewed = null;
@@ -1080,6 +1113,7 @@ class SendController extends ChangeNotifier {
       kind: send.kind,
       ended: send.group.endedAt,
       id: send.group,
+      text: send.group.text,
     );
   }
 
@@ -1097,8 +1131,11 @@ class SendController extends ChangeNotifier {
     final id = send.target.id;
     // Found with version 1 by the last search: it is never reached.
     final outdated = _devices.any((d) => d.peer.id == id && d.outdated);
+    final files = [for (final row in send.rows) row.view];
     if (send.ended) {
       return DeviceView(
+        id: id,
+        files: files,
         name: name,
         stage: send.ok ? DeviceStage.sent : DeviceStage.failed,
         line: _Group.brief(send),
@@ -1108,6 +1145,8 @@ class SendController extends ChangeNotifier {
     }
     if (send == front) {
       return DeviceView(
+        id: id,
+        files: files,
         name: name,
         stage: DeviceStage.underWay,
         step: _stage,
@@ -1118,6 +1157,8 @@ class SendController extends ChangeNotifier {
     final away = _away[id];
     if (away == null) {
       return DeviceView(
+        id: id,
+        files: files,
         name: name,
         stage: DeviceStage.waiting,
         outdated: outdated,
@@ -1126,6 +1167,8 @@ class SendController extends ChangeNotifier {
     final left = _left(send);
     final busy = away.end == SendEnd.busy;
     return DeviceView(
+      id: id,
+      files: files,
       name: name,
       stage: DeviceStage.waiting,
       away: true,
@@ -1145,7 +1188,13 @@ class SendController extends ChangeNotifier {
     // The files as a plain list: which of them a device has, or misses,
     // is said in that device's row.
     List<FileView> plain(_Send send) => [
-      for (final row in send.rows) FileView(name: row.name, bytes: row.bytes),
+      for (final row in send.rows)
+        FileView(
+          name: row.name,
+          bytes: row.bytes,
+          folder: row.folder,
+          index: row.index,
+        ),
     ];
     if (group.ended) {
       final first = group.sends.first;
@@ -1160,6 +1209,7 @@ class SendController extends ChangeNotifier {
         kind: kind,
         ended: group.endedAt,
         id: group,
+        text: group.text,
       );
     }
     if (front != null) {
@@ -1170,6 +1220,7 @@ class SendController extends ChangeNotifier {
         phase: SendPhase.underWay,
         kind: kind,
         id: group,
+        text: group.text,
       );
     }
     final open = [
@@ -1183,6 +1234,7 @@ class SendController extends ChangeNotifier {
       phase: SendPhase.waiting,
       kind: kind,
       id: group,
+      text: group.text,
     );
   }
 
@@ -1296,11 +1348,9 @@ class SendController extends ChangeNotifier {
       // left to say.
       final under = _shown;
       if (under != null && under.ended && under.ok) {
-        _closing?.cancel();
-        _shown = null;
+          _shown = null;
       }
     } else if (_shown != null) {
-      _closing?.cancel();
       // What ended with something unsent was looked at.
       if (_shown == _unreviewed && _shown!.ended) _unreviewed = null;
       _shown = null;
@@ -1321,33 +1371,23 @@ class SendController extends ChangeNotifier {
   }
 
   /// What [showCurrent] is about: what the send in front belongs to, or
-  /// else the oldest send that waits. A text has no popup.
-  _Group? get _current {
-    final front = _front;
-    final send = front != null && front.kind == OfferKind.files
-        ? front
-        : _queue
-              .where((s) => s != front && s.kind == OfferKind.files)
-              .firstOrNull;
-    return send?.group;
-  }
+  /// else the oldest send that waits.
+  _Group? get _current => (_front ?? _queue.firstOrNull)?.group;
 
-  /// Whether [showCurrent] would open anything: files are under way or
-  /// wait, and their popup was put away.
+  /// Whether [showCurrent] would open anything: something is under way or
+  /// waits, and its page was put away.
   bool get canShowCurrent {
     if (_draft != null) return false;
     final group = _current;
     return group != null && group != _shown;
   }
 
-  /// Opens the popup for the send in front, or else for the oldest that
-  /// waits. Nothing for a text, which has no popup, and nothing while a
-  /// list of chosen files is shown.
+  /// Opens the page of the send in front, or else of the oldest that
+  /// waits. Nothing while a list of chosen files is shown.
   void showCurrent() {
     if (_draft != null) return;
     final group = _current;
     if (group == null || group == _shown) return;
-    _closing?.cancel();
     _shown = group;
     _wanting.remove(group);
     _changed();
@@ -1357,10 +1397,9 @@ class SendController extends ChangeNotifier {
   /// opens, or waits its turn behind what is shown and not dealt with.
   /// What is shown and went well has nothing left to say, and makes way.
   void _reopen(_Group group) {
-    if (group.kind != OfferKind.files || group == _shown) return;
+    if (group == _shown) return;
     final shown = _shown;
     if (shown == null || (shown.ended && shown.ok)) {
-      _closing?.cancel();
       _shown = group;
       _wanting.remove(group);
     } else if (!_wanting.contains(group)) {
@@ -1416,7 +1455,6 @@ class SendController extends ChangeNotifier {
       if (!group.over.isCompleted) group.over.complete();
     }
     _queue.clear();
-    _closing?.cancel();
     final draft = _draft;
     _draft = null;
     if (draft != null) _deleteCopies(draft.files);
@@ -1656,7 +1694,8 @@ class SendController extends ChangeNotifier {
       holder = await tempDir.createTemp('text');
       final file = File('${holder.path}/${app.strings.textFileName(now())}');
       await file.writeAsString(text, flush: true);
-      final sent = await _send([file], OfferKind.text);
+      // Its page shows it from the first moment, as the files' does.
+      final sent = await _send([file], OfferKind.text, text: text, show: true);
       if (sent == null || !sent.ok) keep();
       _changed();
     } on FileSystemException {
@@ -1686,8 +1725,13 @@ class SendController extends ChangeNotifier {
   /// Puts [files] into the queue for the chosen devices and returns
   /// what that became, once all of it is over; `null` when nothing was
   /// sent because there is no device.
-  Future<_Group?> _send(List<File> files, OfferKind kind) async {
-    final group = _enqueue(files, kind);
+  Future<_Group?> _send(
+    List<File> files,
+    OfferKind kind, {
+    String? text,
+    bool show = false,
+  }) async {
+    final group = _enqueue(files, kind, text: text, show: show);
     await group?.over.future;
     return group;
   }
@@ -1703,6 +1747,7 @@ class SendController extends ChangeNotifier {
     List<int>? sizes,
     List<SavedDevice>? to,
     bool show = false,
+    String? text,
   }) {
     final chosen = to ?? targets;
     if (chosen.isEmpty) {
@@ -1713,13 +1758,18 @@ class SendController extends ChangeNotifier {
     _notice = null;
     final made = now();
     final until = made.add(waitFor);
-    final group = _Group(kind);
+    final group = _Group(kind, text: text);
     for (final device in chosen) {
       group.sends.add(
         _Send(group, files, kind, device, made, until, [
           if (kind == OfferKind.files)
             for (final (i, file) in files.indexed)
-              _Row(fileName(file), sizes?[i] ?? _sizeNow(file)),
+              _Row(
+                i,
+                fileName(file),
+                sizes?[i] ?? _sizeNow(file),
+                _folders[file.path],
+              ),
         ]),
       );
     }
@@ -1730,7 +1780,6 @@ class SendController extends ChangeNotifier {
       if (under != null && !under.ended && !_wanting.contains(under)) {
         _wanting.insert(0, under);
       }
-      _closing?.cancel();
       _shown = group;
     }
     // The devices the last search found go first: one that sleeps and
@@ -2103,16 +2152,6 @@ class SendController extends ChangeNotifier {
       _latest = group;
       if (!group.ok) _unreviewed = group;
       _wanting.remove(group);
-      if (_shown == group && group.ok) {
-        // Everything went: nothing to deal with, so it goes by itself.
-        _closing?.cancel();
-        _closing = Timer(closeAfter, () {
-          if (_shown != group) return;
-          _shown = null;
-          _showNext();
-          _changed();
-        });
-      }
       _lastSent = (group.message, at);
       _lastSentOk = group.ok;
     }

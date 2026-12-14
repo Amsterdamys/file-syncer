@@ -24,7 +24,19 @@ class FileView {
     this.through = 0,
     this.progress,
     this.folder,
+    this.index = 0,
   });
+
+  /// Its place among the files of what was sent, or of what arrives, from
+  /// 0: the same for every device of a send, and the same from the first
+  /// moment to the last. With [folder] and [name] it says which file it
+  /// is; two files of one name in different folders have different
+  /// places.
+  final int index;
+
+  /// The folder it lies in and its name, as one path: `Trip/Day 1/a.jpg`,
+  /// or the name alone for a file that lies in no folder.
+  String get path => folder == null ? name : '$folder/$name';
 
   final String name;
   final int bytes;
