@@ -18,6 +18,17 @@ import 'dart:math';
 
 import 'protocol.dart';
 
+/// The rule a check belongs to and who asks, as they stand in [json]:
+/// both or neither. `null` when one is there without the other, or is
+/// not what it should be.
+({String? sync, Peer? from})? _ruleOf(Map<Object?, Object?> json) {
+  final sync = json[kSyncKey];
+  if (sync == null) return (sync: null, from: null);
+  final from = Peer.fromJson(json[kFromKey]);
+  if (!isRuleId(sync) || from == null) return null;
+  return (sync: sync as String, from: from);
+}
+
 /// What a device says, in its announcement (as a TXT attribute with the
 /// value [kCanCheck]) and in its answer to "who is there?" (as `true`),
 /// when it answers the check for duplicates. A device that says nothing
@@ -142,22 +153,36 @@ class CheckItem {
 /// ([check]), by which the sender ends the work it caused
 /// (`POST /check/<id>/done`).
 class PresenceRequest {
-  const PresenceRequest(this.check, this.items);
+  const PresenceRequest(this.check, this.items, {this.sync, this.from});
 
   final String check;
   final List<CheckItem> items;
 
+  /// The rule of auto-sync the check is for, and the device that asks:
+  /// the files are then looked for in the folder of that rule, and only
+  /// when it is allowed for that device. Both or neither.
+  final String? sync;
+  final Peer? from;
+
   Map<String, Object> toJson() => {
     kCheckSegment: check,
     kItemsKey: [for (final item in items) item.toJson()],
+    if (sync case final sync?) kSyncKey: sync,
+    if (from case final from?) kFromKey: from.toJson(),
   };
 
   static PresenceRequest? fromJson(Object? json) {
     if (json is! Map) return null;
     final check = json[kCheckSegment];
     final items = CheckItem.listFrom(json[kItemsKey]);
-    if (!isCheckId(check) || items == null) return null;
-    return PresenceRequest(check as String, items);
+    final rule = _ruleOf(json);
+    if (!isCheckId(check) || items == null || rule == null) return null;
+    return PresenceRequest(
+      check as String,
+      items,
+      sync: rule.sync,
+      from: rule.from,
+    );
   }
 }
 
@@ -316,22 +341,36 @@ class SameItem extends CheckItem {
 /// `POST /check/same`: the files to compare, and the check they belong
 /// to.
 class SameRequest {
-  const SameRequest(this.check, this.items);
+  const SameRequest(this.check, this.items, {this.sync, this.from});
 
   final String check;
   final List<SameItem> items;
 
+  /// The rule of auto-sync the check is for, and the device that asks:
+  /// the files are then looked for in the folder of that rule, and only
+  /// when it is allowed for that device. Both or neither.
+  final String? sync;
+  final Peer? from;
+
   Map<String, Object> toJson() => {
     kCheckSegment: check,
     kItemsKey: [for (final item in items) item.toJson()],
+    if (sync case final sync?) kSyncKey: sync,
+    if (from case final from?) kFromKey: from.toJson(),
   };
 
   static SameRequest? fromJson(Object? json) {
     if (json is! Map) return null;
     final check = json[kCheckSegment];
     final items = SameItem.listFrom(json[kItemsKey]);
-    if (!isCheckId(check) || items == null) return null;
-    return SameRequest(check as String, items);
+    final rule = _ruleOf(json);
+    if (!isCheckId(check) || items == null || rule == null) return null;
+    return SameRequest(
+      check as String,
+      items,
+      sync: rule.sync,
+      from: rule.from,
+    );
   }
 }
 
