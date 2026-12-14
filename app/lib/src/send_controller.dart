@@ -345,12 +345,19 @@ class ResendPart {
 /// What **Resend** would send, for the question that asks first: for each
 /// device the files it misses ([parts]), and the files that are missing
 /// somewhere but can no longer be read on this device ([lost]: each once,
-/// they are not sent).
+/// they are not sent). Of those, [copies] are the places
+/// ([FileView.index]) of the ones the app had made a copy of for sending:
+/// what is gone is that copy, not the file it was made from.
 class ResendPlan {
-  const ResendPlan({this.parts = const [], this.lost = const []});
+  const ResendPlan({
+    this.parts = const [],
+    this.lost = const [],
+    this.copies = const {},
+  });
 
   final List<ResendPart> parts;
   final List<FileView> lost;
+  final Set<int> copies;
 
   /// How many files go, counted once for each device.
   int get count => parts.fold(0, (all, part) => all + part.files.length);
@@ -374,6 +381,9 @@ class _Row {
 
   /// It was to be sent again and could not be read.
   bool lost = false;
+
+  /// Why it could not be read is in the log.
+  bool told = false;
 
   /// As before the first try.
   void reset() {
@@ -1585,11 +1595,34 @@ class SendController extends ChangeNotifier {
             send.rows.any((row) => row.stage != FileStage.done && !row.lost),
       );
 
-  /// Whether [file] can be read now.
-  static bool _readable(File file) {
+  /// Whether the file of [row] in [send] can be read now. Why one cannot
+  /// goes into the log, once: what kind of file and the system's error,
+  /// never its name or where it lies.
+  bool _readable(_Send send, _Row row) {
+    final file = send.files[row.index];
     try {
       file.openSync().closeSync();
       return true;
+    } on FileSystemException catch (e) {
+      if (!row.told) {
+        row.told = true;
+        app.events.resendUnreadable(
+          copy: _isCopy(send.group, file),
+          there: _there(file),
+          error: e.osError?.errorCode,
+        );
+      }
+      return false;
+    }
+  }
+
+  /// Whether [file] is a copy that was made only for sending [group].
+  static bool _isCopy(_Group group, File file) =>
+      group.copies.any((copy) => copy.path == file.path);
+
+  static bool _there(File file) {
+    try {
+      return file.existsSync();
     } on FileSystemException {
       return false;
     }
@@ -1626,6 +1659,7 @@ class SendController extends ChangeNotifier {
   ResendPlan resendPlan({String? device, int? index}) {
     final parts = <ResendPart>[];
     final lost = <int, FileView>{};
+    final copies = <int>{};
     final seen = <int, bool>{};
     for (final MapEntry(key: send, value: rows) in _missing(
       device: device,
@@ -1633,7 +1667,7 @@ class SendController extends ChangeNotifier {
     ).entries) {
       final files = <FileView>[];
       for (final row in rows) {
-        final readable = seen[row.index] ??= _readable(send.files[row.index]);
+        final readable = seen[row.index] ??= _readable(send, row);
         if (readable) {
           files.add(row.view);
         } else {
@@ -1644,6 +1678,9 @@ class SendController extends ChangeNotifier {
             index: row.index,
             lost: true,
           );
+          if (_isCopy(send.group, send.files[row.index])) {
+            copies.add(row.index);
+          }
         }
       }
       if (files.isNotEmpty) {
@@ -1652,7 +1689,7 @@ class SendController extends ChangeNotifier {
         );
       }
     }
-    return ResendPlan(parts: parts, lost: lost.values.toList());
+    return ResendPlan(parts: parts, lost: lost.values.toList(), copies: copies);
   }
 
   /// Sends again what is missing of the result that is shown, and returns
@@ -1677,7 +1714,7 @@ class SendController extends ChangeNotifier {
     for (final MapEntry(key: send, value: rows) in missing.entries) {
       final places = <int>[];
       for (final row in rows) {
-        final readable = seen[row.index] ??= _readable(send.files[row.index]);
+        final readable = seen[row.index] ??= _readable(send, row);
         if (row.lost == readable) {
           row.lost = !readable;
           marked = true;

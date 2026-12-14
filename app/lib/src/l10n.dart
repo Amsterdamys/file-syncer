@@ -952,6 +952,9 @@ abstract class Strings {
   /// In the question about sending again: the files that can no longer be read here, which are not sent.
   String resendLost(String names);
 
+  /// In the question about sending again: the files of which the copy the app made for sending is gone, which are not sent.
+  String resendLostCopy(String names);
+
   /// On the review of a folder: the devices that have not said that they keep folders may save the files beside each other.
   String mayLoseFolders(String names);
 
@@ -2053,6 +2056,10 @@ class _En extends Strings {
   @override
   String resendLost(String names) =>
       'Can’t be read on this device any more: $names. Choose again to send.';
+
+  @override
+  String resendLostCopy(String names) =>
+      'The copy made for sending is no longer on this device: $names. Choose again to send.';
 
   @override
   String mayLoseFolders(String names) =>
@@ -3204,6 +3211,10 @@ class _Ru extends Strings {
       'Больше не читается на этом устройстве: $names. Выберите заново, чтобы отправить.';
 
   @override
+  String resendLostCopy(String names) =>
+      'Копии, сделанной для отправки, больше нет на этом устройстве: $names. Выберите заново, чтобы отправить.';
+
+  @override
   String mayLoseFolders(String names) =>
       '$names: файлы могут сохраниться без папок. Обновите там File Syncer, чтобы папки сохранились.';
 
@@ -4342,6 +4353,10 @@ class _Sr extends Strings {
   @override
   String resendLost(String names) =>
       'Više ne može da se pročita na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
+
+  @override
+  String resendLostCopy(String names) =>
+      'Kopija napravljena za slanje više nije na ovom uređaju: $names. Izaberite ponovo da biste poslali.';
 
   @override
   String mayLoseFolders(String names) =>

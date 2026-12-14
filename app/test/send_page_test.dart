@@ -1013,6 +1013,28 @@ void main() {
       );
     });
 
+    testWidgets('a copy made for sending that is gone is said as that, '
+        'apart from a file that cannot be read', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      send.plan = const ResendPlan(
+        lost: [
+          FileView(name: 'Film.mkv', bytes: 5, lost: true),
+          FileView(name: 'Day two.mov', bytes: 5, index: 1, lost: true),
+        ],
+        copies: {0},
+      );
+      await tester.tap(find.byKey(const ValueKey('send-resend-all')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('resend-lost'))).data,
+        'Can’t be read on this device any more: Day two.mov. Choose '
+        'again to send.\n'
+        'The copy made for sending is no longer on this device: Film.mkv. '
+        'Choose again to send.',
+      );
+    });
+
     testWidgets('with nothing left that can be read the question has '
         'nothing to send', (tester) async {
       await pump(tester);

@@ -1457,6 +1457,7 @@ Map<String, String> phrases(Strings s) => {
   'resendingTo': s.resendingTo('iPad'),
   'needsAttention': s.needsAttention,
   'resendLost': s.resendLost('Beach.jpg'),
+  'resendLostCopy': s.resendLostCopy('Beach.jpg'),
   'mayLoseFolders': s.mayLoseFolders('iPad'),
   'updateWaiting': s.updateWaiting,
   'updateInstalling': s.updateInstalling,

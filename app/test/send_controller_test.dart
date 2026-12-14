@@ -127,8 +127,15 @@ class FakePeer {
     return OfferReply(state, id, whoAnswers);
   }
 
-  Future<OfferState?> check(Uri base, String id) async =>
-      asking.contains(_askedOf[id]) ? OfferState.asking : OfferState.accepted;
+  /// When set, the device is no longer there: it says nothing of a
+  /// request when it is asked.
+  bool gone = false;
+
+  Future<OfferState?> check(Uri base, String id) async => gone
+      ? null
+      : asking.contains(_askedOf[id])
+      ? OfferState.asking
+      : OfferState.accepted;
 
   Future<void> done(Uri base, String id) async => dones.add(id);
 
@@ -191,6 +198,8 @@ void main() {
     Duration retryEvery = const Duration(milliseconds: 1),
     bool ticks = true,
     KnownDevices? known,
+    int retries = 0,
+    Duration retryWait = const Duration(milliseconds: 20),
   }) async {
     app = AppController(
       known: known,
@@ -234,7 +243,9 @@ void main() {
         vpnOn: vpnOn,
         // A broken file is not sent again here: these tests are about
         // what the controller does with a send that was lost.
-        retries: 0,
+        retries: retries,
+        retryWait: retryWait,
+        pollEvery: const Duration(milliseconds: 2),
       ),
       tempDir: temp,
       now: now ?? () => clock,
@@ -4991,6 +5002,89 @@ void main() {
       expect(send.resendPlan().parts, isEmpty);
       expect(send.resendPlan().lost.single.name, 'c.pdf');
     });
+
+    test(
+      'a copy made for sending that the device took away is said as '
+      'that, and the log says why it cannot be read, never its name',
+      () async {
+        final send = await build();
+        await send.search();
+        await send.selectAll();
+        final film = named('Film.mkv', copy: true);
+        final own = named('Notes.pdf');
+        peer.outcomes.addAll([failed, failed]);
+        await send.prepare([film, own]);
+        await send.sendPrepared();
+        // The phone clears the app's cache; the other file is deleted.
+        film.file.deleteSync();
+        own.file.deleteSync();
+        final plan = send.resendPlan();
+        expect(
+          [for (final file in plan.lost) file.name],
+          ['Film.mkv', 'Notes.pdf'],
+        );
+        expect(plan.copies, {0});
+        List<String> said() => [
+          for (final event in app.events.recent)
+            if (event.text.startsWith('Resend')) event.text,
+        ];
+        expect(said(), [
+          'Resend: a file cannot be read (the copy made for sending, '
+              'not there, error 2)',
+          'Resend: a file cannot be read (its own path, not there, error 2)',
+        ]);
+        expect(said().join(), isNot(contains('Film')));
+        // Each file is written down once, however often it is looked at.
+        send.resendPlan();
+        await send.resend();
+        expect(said(), hasLength(2));
+      },
+    );
+
+    // What the owner did on a phone: one film to a computer whose app
+    // was quit in the middle; the result stays on the screen, the
+    // computer's app is started again, then Resend.
+    for (final copy in [true, false]) {
+      test(
+        'one file whose connection broke off for good, its result left '
+        'open, can be sent again (${copy ? 'a copy' : 'its own path'})',
+        () async {
+          final send = await build(retries: 3);
+          await send.search();
+          await send.selectAll();
+          final film = named('Film.mkv', copy: copy);
+          // The computer's app is quit while the file travels.
+          peer.during = (say) {
+            say(3);
+            peer.gone = true;
+          };
+          peer.outcomes.add(UploadOutcome.networkError);
+          await send.prepare([film]);
+          await send.sendPrepared();
+          expect(send.shown!.phase, SendPhase.over);
+          expect(send.shown!.ok, isFalse);
+          expect(send.shown!.canResend, isTrue);
+          // Home is looked at meanwhile, and a search finds the computer
+          // again.
+          peer
+            ..gone = false
+            ..during = null;
+          await send.search();
+          send.cameToFront();
+          await send.search();
+          expect(film.file.existsSync(), isTrue);
+          final plan = send.resendPlan();
+          expect(plan.lost, isEmpty);
+          expect(pairs(plan), ['Mac: Film.mkv']);
+          await send.resend();
+          expect(send.shown!.ok, isTrue);
+          expect(peer.uploads.single.$1, 'Film.mkv');
+          // Closed with Done: a copy is needed no more.
+          send.closeShown();
+          expect(film.file.existsSync(), !copy);
+        },
+      );
+    }
 
     test('files of one name in different folders stay apart, and go again '
         'with their folders', () async {

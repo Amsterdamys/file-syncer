@@ -360,6 +360,23 @@ List<ResendLines> resendLines(ResendPlan plan) {
   ];
 }
 
+/// What the question about sending again says of the files that cannot
+/// be read any more, or `null` when there is none: the files themselves,
+/// and apart from them those of which only the copy made for sending is
+/// gone.
+String? resendLostWords(ResendPlan plan, Strings s) {
+  String names(bool copies) => [
+    for (final file in plan.lost)
+      if (plan.copies.contains(file.index) == copies) file.path,
+  ].join(', ');
+  final (own, copies) = (names(false), names(true));
+  final lines = [
+    if (own.isNotEmpty) s.resendLost(own),
+    if (copies.isNotEmpty) s.resendLostCopy(copies),
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
+}
+
 /// The review of the chosen files, drawn from [SendController.shown]
 /// while nothing of them is sent: who they are for, each file, and Cancel
 /// and Send. From Send on the send is followed on the page of the
@@ -791,9 +808,7 @@ class SendDetailState extends State<SendDetail> {
       title: index == null ? s.resendAllTitle : s.resendOneTitle,
       text: s.resendText,
       parts: resendLines(plan),
-      lost: plan.lost.isEmpty
-          ? null
-          : s.resendLost([for (final file in plan.lost) file.path].join(', ')),
+      lost: resendLostWords(plan, s),
       resend: s.resend,
       cancel: plan.parts.isEmpty ? s.close : s.cancel,
     );

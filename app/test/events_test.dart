@@ -101,6 +101,18 @@ void main() {
     ]);
   });
 
+  test('a file that cannot be sent again says why, never which', () {
+    log.resendUnreadable(copy: true, there: false, error: 2);
+    log.resendUnreadable(copy: false, there: true, error: 13);
+    log.resendUnreadable(copy: false, there: true);
+    expect(lines(), [
+      'Resend: a file cannot be read (the copy made for sending, '
+          'not there, error 2)',
+      'Resend: a file cannot be read (its own path, there, error 13)',
+      'Resend: a file cannot be read (its own path, there, no error number)',
+    ]);
+  });
+
   test('a send says how much went, never what; an arrival the same', () {
     log.sendEnded('MacBook Pro', 'done', files: 3, bytes: 4200000);
     log.sendEnded('MacBook Pro', 'declined', text: true);

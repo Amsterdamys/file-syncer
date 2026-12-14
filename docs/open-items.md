@@ -4,6 +4,50 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Resend said "can't be read" for a film that was still on the phone: not explained (2026-12-14)
+
+What the owner did on an Android phone with the test build: one large
+film (.mkv, picked with **Files**) to a computer; the computer's app
+quit in the middle; "Delivery incomplete · Connection lost" left open;
+the computer's app started again; **Resend** → "Can't be read on this
+device any more: …".
+
+- **What the Dart code does was followed and is right for this
+  sequence.** A test does exactly it (one file, the connection gone
+  after the three automatic restarts, the result left open, a search
+  that finds the computer again, then `resendPlan` and `resend`), for a
+  copy made for sending and for a file sent from its own path: both go
+  again. Nothing in the app deletes a copy while its result is on the
+  screen or on Home's panel; the app has one engine on Android, so the
+  clearing at start-up (`phone_main.dart`) cannot run beside a result.
+  So at that moment the phone refused `open` on the file the send had
+  read a minute before.
+- **Not known: which of two it was.** (1) The film had no path the app
+  could read when it was picked (no all-files access, or a provider
+  without a path), so `MainActivity.copyToCache` made a copy of the
+  whole film in the app's cache (`cacheDir/picked/…`), and Android took
+  it away: the system may clear an app's cache at any time when it
+  wants room, and a copy of some gigabytes is far over the cache's
+  share. (2) It was sent from its own path and the system refused to
+  open it again, for a reason nobody has seen.
+- **What was done so that the next time tells:** the log of **Check
+  connection** gets one line for each file that cannot be opened for a
+  resend: whether it was the copy made for sending or the file's own
+  path, whether it is still there, and the system's error number
+  ("Resend: a file cannot be read (the copy made for sending, not
+  there, error 2)"). Never its name or path. And the question no longer
+  says of a lost copy that the file cannot be read: it says "The copy
+  made for sending is no longer on this device: … Choose again to
+  send."
+- **To do, on the phone:** do it again with a large film, and read the
+  line in Settings → Check connection within the hour. If it says "the
+  copy made for sending, not there": keep the copies out of the cache
+  (the app's files folder, cleared at start-up as now), or better send
+  such a file without a copy (keep the document's address and the
+  permission to read it, and read it through the system). If it says
+  "its own path": the error number says what to look for.
+- Seen only in tests; nothing of this was run on a phone.
+
 ## The test build with all of Tide and V03 is on four devices (2026-12-14)
 
 Test version 2.2.0 (inner build 11) on the Windows laptop, the Mac and

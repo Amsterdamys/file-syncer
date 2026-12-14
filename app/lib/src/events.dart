@@ -136,6 +136,21 @@ class EventLog {
     '${vpn ? ' (a VPN seemed on)' : ''}',
   );
 
+  /// A file that was to be sent again could not be opened: whether it was
+  /// a [copy] the app made for sending or the file at its own path,
+  /// whether it is still [there], and the system's [error] number where it
+  /// gave one. Never which file: no name and no path.
+  void resendUnreadable({
+    required bool copy,
+    required bool there,
+    int? error,
+  }) => _add(
+    'Resend: a file cannot be read '
+    '(${copy ? 'the copy made for sending' : 'its own path'}, '
+    '${there ? 'there' : 'not there'}, '
+    '${error == null ? 'no error number' : 'error $error'})',
+  );
+
   /// Files from [device] stopped arriving: [saved] of [count] were saved.
   void arrivalEnded(
     String device, {
