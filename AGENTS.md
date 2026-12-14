@@ -69,8 +69,9 @@ reaches strangers with the next release: `docs/releasing.md`.
 - `designs/mobile/` and `designs/desktop/`: approved editable interfaces. Start at
   [the handoff](designs/README.md) for screen references and native checks.
   `designs/redesign/` is the earlier Android and Mac study.
-  `designs/screenshots/` holds pictures of the apps as they are (version
-  2.1.0, taken 2026-12-13): `mobile/` the phone, `desktop/` the Mac, with
+  `designs/screenshots/` holds pictures of the apps as they are (taken
+  2026-12-14 from the branch `tutorial`: what was built after 2.1.2 and
+  is not published yet): `mobile/` the phone, `desktop/` the Mac, with
   a page that says what each shows and how it was taken.
 - [`designs/video/`](designs/video/README.md) holds the editable tutorial,
   Full HD masters and offline player. [`app/assets/tutorial/`](app/assets/tutorial/manifest.json)

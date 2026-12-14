@@ -1955,6 +1955,40 @@ no room for a throwaway Mac build and no devices were played:
   tags of the pictures' page,** by the pattern of their names: keep
   both in step when the names change.
 
+What the pictures of 2026-12-14 needed, when all but eight were painted
+(two hundred of them, in a quarter of an hour of test runs):
+
+- **Flutter's Roboto has no arrow.** "Settings → Setup" was painted
+  with boxes: Android takes "→" from Noto Sans Symbols. Pull
+  `NotoSansSymbols-Regular-Subsetted.ttf` from the emulator's
+  `/system/fonts` and name it as a second fallback, after the emoji.
+- **One file of scenes for both platforms:** a small `Stage` that
+  knows whether it is the phone or the window (size, fonts, target
+  platform, name prefix), and scenes that tap their way on with the
+  widgets' keys (`setup-add`, `segment-<tab>`, `copies-<id>`,
+  `tile-<name>`). `find.bySemanticsLabel` finds nothing in such a test;
+  find a button without a key by its widget and label.
+- **Dark is a setting:** `Settings.appearance = Appearance.dark`, and
+  the test's root passes `themeModeOf(...)` on.
+- **A picture of the foot of a page** is worth taking only when the
+  page scrolled: let the helper that scrolls to the end say whether it
+  moved, or the picture is a twin of the one before. `ensureVisible`
+  before a tap can also leave the page a few points down: tap without
+  it where the target is in sight.
+- **The overlays of the status bar must be the transparent ones.** The
+  opaque strips paint a band of another colour over every page that has
+  the purple wash; it shows only when the pictures are looked at.
+- **Captures cost one release build and ten minutes** and gave eight
+  pictures; two of them (the page that asks for access, the first
+  start) were laid beside their painted twins and matched. `adb shell
+  am start -a android.intent.action.SEND -t text/plain --es
+  android.intent.extra.TEXT "…"` brings Android's chooser up with File
+  Syncer in it; pass the whole command as one quoted argument to `adb
+  shell`, or the spaces in the text arrive with backslashes.
+- **The emulator's app was set up as a first device and removed
+  afterwards** (`adb uninstall`, on the emulator only), and its folder
+  `Download/File Syncer` was deleted there.
+
 ### A widget test that reads an asset twice gets the first test's copy
 
 `rootBundle` caches what it loaded. A test that opens the tutorial page

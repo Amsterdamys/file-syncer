@@ -22,7 +22,7 @@ Notes are local to the browser and file location. To move or share notes, explic
 
 - Each section of [FEATURES.md](FEATURES.md) identifies the controls, transitions, platform differences, source owners and observable outcomes. Tick **Implement** and **Verify** independently as work lands. Record the build and native device used for verification.
 - Both previews use sample files and devices. The native app owns discovery, transfers, platform pickers, notifications, foreground and background behavior, and persisted settings. Implementation paths in the guides resolve when the handoff is inside the File Syncer checkout.
-- The guides compare the approved design with captures of the app before 2.0 (test version 1.5.9, 11 December 2026); those are kept in the repository’s history. [Pictures of the app as built](screenshots/README.md) (2.1.0, 13 December 2026) have taken their place. Approved targets are under `mobile/` and `desktop/`; `legacy.md` and `redesign/` in the repository preserve the earlier interface study. The iOS and status icon masters used by the approved design live in `redesign/assets/`.
+- The guides compare the approved design with captures of the app before 2.0 (test version 1.5.9, 11 December 2026); those are kept in the repository’s history. [Pictures of the app as built](screenshots/README.md) (14 December 2026, the unpublished state after 2.1.2) have taken their place. Approved targets are under `mobile/` and `desktop/`; `legacy.md` and `redesign/` in the repository preserve the earlier interface study. The iOS and status icon masters used by the approved design live in `redesign/assets/`.
 
 ## Move or rebuild the handoff
 

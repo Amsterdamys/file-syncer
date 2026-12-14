@@ -4,6 +4,58 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The pictures of 2026-12-14 are nearly all painted
+
+`designs/screenshots/` holds 110 pictures of the phone and 117 of the
+Mac since 2026-12-14, of the branch `tutorial` (what was built after
+2.1.2, not published); its page says of each how it was made. Left
+behind:
+
+- **No transfer, no review and no list of found devices is a real
+  capture.** 8 phone pictures are captures from the emulator (the page
+  that asks for access to files, the first start, the six digits and
+  the name with their keyboards, Home with no device, the settings,
+  Android's chooser with File Syncer in it, a shared text held on
+  Home); the other 102 and every Mac picture are painted from a
+  throwaway widget test with the fakes. A painted picture shows how a
+  screen looks in a state, not that the app gets there.
+- **The Mac pictures have no title bar,** and the menu bar's icon, its
+  menu and the notifications are not pictured. They need a throwaway
+  copy of the Mac app (`docs/lessons.md`, "Take pictures for
+  `designs/`").
+- **Not pictured on the phone:** the notifications, the pull down's
+  turning sign, a phone held sideways (but the film's page), the share
+  sheet of another app (only the plain chooser that `adb` brings up),
+  the update while it downloads.
+- **Windows, the iPhone and the iPad** have no pictures at all.
+- **Seen while painting, in the window of a computer at 810 x 620
+  (its size at the first start), not fixed:** in the dark panel of a
+  send ("To Pixel 8"), the line "56.3 MB of 200.0 MB · 14.0 MB/s" does
+  not fit beside the percent and breaks before the unit ("14.0" /
+  "MB/s"; in Russian "14,0" / "МБ/с"). With sending and receiving side
+  by side at that width it breaks inside the unit ("14.0 MB/" / "s").
+  The receiving panel's line ("64.4 MB of 112.0 MB · 9.0 MB/s") fits
+  with these numbers and would break the same way with longer ones. At
+  420 x 540 and 1190 x 735, and on the phone, the line holds. See
+  `desktop/mac-sending.png`, `mac-sending-russian.png` and
+  `mac-transfers.png`.
+- **Seen while painting, no defect:** in Russian the phone's **Stop
+  sending** button takes two lines ("Остановить отправку"); a tile
+  named "Windows laptop" takes two lines in the window at 810 wide.
+- **The tutorial film is the one thing that still shows the old app:**
+  the old Home, the old review, the old names; its first picture (on
+  the film's page in the pictures) still says "From phone to PC,
+  Android to Windows in 5 steps". The entries below say where.
+- **`designs/file-syncer-design-handoff.zip` still holds the pictures
+  of 1.5.9** and their old page. It was not packed again:
+  `python3 designs/package_handoff.py --check` stops at
+  `designs/FEATURES.md`, which points at `app/lib/src/text.dart`, a
+  file that is not there (seen again 2026-12-14, not looked into). The
+  script takes the pictures' names from the `<img>` tags of the
+  pictures' page, so it will pack the new set.
+- **The design guides no longer link the captures of 1.5.9** that they
+  compare the design with: those are in the history only.
+
 ## Sharing into File Syncer on Android: seen on the emulator, on no real phone (2026-12-14)
 
 `docs/decisions.md`, "Sharing into File Syncer on Android".
@@ -91,8 +143,7 @@ What travels, the receiving side, the sending model and the pages
 - **The tutorial film shows the old review.** Its step "review and
   Send" (around 1:01.5) shows "Review files" with rows and a cross; the
   app now shows "Review before sending" with cards. The film and its
-  captions are unchanged, and so are the pictures in
-  `designs/screenshots/`.
+  captions are unchanged.
 - **The hint of the tutorial's step** still says "Check the names, then
   tap Send": the button now reads "Send 3 new files" or the like.
 - **Left out of the design:**
@@ -277,9 +328,9 @@ alone".
   between filters): the app opens each system's own picker, which needs
   no access to the whole library. The design's "add more folders" to a
   list that is reviewed is not built either.
-- **The film and `designs/screenshots/`** show the review without
-  sorting and the pages of a transfer with "Show all". The tutorial's
-  step "review and Send" (1:01.5) shows the old review.
+- **The film** shows the review without sorting and the pages of a
+  transfer with "Show all". Its step "review and Send" (1:01.5) shows
+  the old review.
 - **Words cut in two**: the new rows hold in the three languages at
   text x2 at every tested size, in both looks.
 
@@ -320,7 +371,7 @@ Media card on computers", "Folders on iPhone and iPad".
   was run on the emulator or a phone.
 - **The design's "add more folders" and its media gallery** are not
   built; sorting in the review came with the last step, above.
-- **The film and `designs/screenshots/`** show Home before the tiles.
+- **The film** shows Home before the tiles.
 - **Words cut in two on the computer**: the list in `window_test.dart`
   (`knownCuts`) is as it was; the new row and page of the device type
   hold in the three languages at text ×2 at every tested size.
@@ -364,7 +415,6 @@ cards".
   design's dark set; it keeps the builder's dark words on the pale green.
 - **The film and its poster** still show the earlier colours and the
   earlier Home (`CHANGES.md` says to refresh them after the build).
-- `designs/screenshots/` shows the app before these colours.
 
 ## Tide, the last step: built, seen only in tests (2026-12-14)
 
@@ -470,7 +520,7 @@ connection have the design's look and the new names
 - **The keyboard in the settings on a computer:** Escape and ⌘, were
   tested; the order of Tab through the three sections and the cards was
   not walked through, nor a screen reader on any system.
-- **The tutorial film and the pictures in `designs/screenshots/` show
+- **The tutorial film shows
   the old names and the old screens** ("This is my first device", "Join
   other devices", "Add a device", the old settings). `README.md` is
   updated; `tool/whats_new.json` keeps the words of the versions it
@@ -642,7 +692,7 @@ place of Activity.
 - **More than three things at once**: home draws two panels and **View
   all N transfers** opens the third; a fourth is reached only when one
   of the first ends.
-- **The tutorial film and the pictures in `designs/screenshots/` and in
+- **The tutorial film and the pictures in
   `README.md` show the old home** (Send file, Send text, Activity).
 - **Sentences elsewhere that named the old buttons** were changed in
   `README.md` and `docs/how-it-works.md`; older sections of this file
@@ -690,36 +740,6 @@ approved design "Tide" are in the shared parts (`docs/decisions.md`,
 - **The design's own green on a chosen device's tile** (`#008060` on
   `#DAEAFF`) has a contrast of 4.0. Nothing draws that pair yet; the
   step that builds the tiles must decide.
-- `designs/screenshots/` shows the app before Tide.
-
-## The pictures of 2.1.0 are mostly painted (2026-12-13)
-
-`designs/screenshots/` holds 52 pictures of the phone and 43 of the Mac
-since 2026-12-13; its page says of each how it was made. Left behind:
-
-- **No transfer and no list of found devices is a real capture.** 19
-  phone pictures are captures from the emulator (first start, the
-  digits, the film, the empty main screen, the settings); everything
-  with other devices in it, all of sending and receiving, Check
-  connection and every Mac picture is painted from a widget test with
-  fakes. The disk of the build Mac was nearly full that day, and no
-  devices were played with the new key.
-- **The Mac pictures have no title bar,** and the Mac's two native
-  panels (the question, a text), its film page and **Start over** are
-  not pictured. They need a throwaway copy of the Mac app
-  (`docs/lessons.md`, "Take pictures for `designs/`").
-- **Not pictured on the phone:** the notifications, the pull down's
-  turning sign, the page after a device was added, **Start over**.
-- **`designs/file-syncer-design-handoff.zip` still holds the pictures
-  of 1.5.9** and their old page. It was not packed again:
-  `python3 designs/package_handoff.py --check` already failed before
-  the pictures changed ("Archived bytes differ from README.md"). The
-  script now takes the new names; pack it again when the handoff is
-  next published. Its check of the links stops before that at
-  `designs/FEATURES.md`, which points at `app/lib/src/text.dart`, a
-  file that is not there (seen 2026-12-13, not looked into).
-- **The design guides no longer link the captures of 1.5.9** that they
-  compare the design with: those are in the history only.
 
 ## Updates to the newest version with every skipped version's lines: not tried
 
@@ -784,9 +804,7 @@ two phones and laptop as a test build named 2.1.1 with build 9:
 **Add another device**. The owner asked for the release after it; what they
 looked at was not reported. Seen only in tests by the builder.
 
-- The pictures of the first start, the joining page and **Add a
-  device** in `designs/screenshots/` and the tutorial film show the old
-  name **Add to my devices**.
+- The tutorial film shows the old name **Add to my devices**.
 - The message "No device is adding right now" does not say that the
   network can be the cause, and **Check connection** cannot be opened
   from that page.
@@ -1014,8 +1032,8 @@ and encryption as **2.0**, one release, so one pass on the combined build
 emulator `fs_redesign`, the iOS simulator, a throwaway copy of the Mac app
 (the owner asked first: a copy silences the installed app) and the Windows
 laptop (with the owner's go). Until then everything below was seen only in
-widget tests. The pictures were taken on 2026-12-13, most of them
-painted and not captured:
+widget tests. The pictures of that day (2026-12-13, most of them
+painted and not captured) are in the history; those of 2026-12-14 are in
 [`designs/screenshots/README.md`](../designs/screenshots/README.md).
 The tests on that branch were 22, 129 and 1752
 (2026-12-12).
@@ -2055,7 +2073,7 @@ Known and left:
 - **The README's two pictures are the design's,** not captures of the
   built apps; they differ in the small sign before "Send to". Pictures of
   the built apps are in `designs/screenshots/` (`mobile/` and `desktop/`;
-  since 2026-12-13 those of 2.1.0).
+  since 2026-12-14 those of what was built after 2.1.2).
 - **The card names the chosen devices in the list's order at the last
   Done,** and the list puts a device that is not found last. Ticked
   while one was off, the card goes on saying "iPad, Windows laptop,
