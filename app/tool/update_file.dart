@@ -179,6 +179,29 @@ Map<String, List<String>> newsOf(File file, String version) {
 }
 
 /// The words of a command line and its options (`--name=value`).
+/// What was new in the versions of [file] before [version], the newest
+/// first, at most [kEarlierMost]: an app that skipped them shows their
+/// lines with this update. Each is checked as [newsOf] checks.
+List<VersionNews> earlierOf(File file, String version) {
+  final Object? all;
+  try {
+    all = jsonDecode(file.readAsStringSync());
+  } on FormatException {
+    throw FormatException('${file.path} is not a list of what is new');
+  }
+  if (all is! Map) {
+    throw FormatException('${file.path} is not a list of what is new');
+  }
+  final before = [
+    for (final key in all.keys)
+      if (key is String && versionAfter(version, key)) key,
+  ]..sort((a, b) => versionAfter(a, b) ? -1 : (versionAfter(b, a) ? 1 : 0));
+  return [
+    for (final one in before.take(kEarlierMost))
+      VersionNews(one, newsOf(file, one)),
+  ];
+}
+
 (List<String>, Map<String, String>) splitArgs(List<String> args) {
   final words = <String>[];
   final options = <String, String>{};
@@ -205,6 +228,7 @@ Future<UpdateInfo> describe(
   required String version,
   required int build,
   Map<String, List<String>> news = const {},
+  List<VersionNews> earlier = const [],
 }) async {
   final files = <String, UpdateFile>{};
   for (final MapEntry(key: system, value: name) in kReleaseFiles.entries) {
@@ -216,7 +240,13 @@ Future<UpdateInfo> describe(
       sha256: '$sum',
     );
   }
-  return UpdateInfo(version: version, build: build, files: files, news: news);
+  return UpdateInfo(
+    version: version,
+    build: build,
+    files: files,
+    news: news,
+    earlier: earlier,
+  );
 }
 
 /// Writes `update.json` and its signature into [dist], signed with the
@@ -231,15 +261,23 @@ Future<void> publish(
   required int build,
   String trusted = kUpdateKey,
   Map<String, List<String>> news = const {},
+  List<VersionNews> earlier = const [],
 }) async {
   final seed = base64.decode(keyFile.readAsStringSync().trim());
-  final info = await describe(dist, version: version, build: build, news: news);
+  final info = await describe(
+    dist,
+    version: version,
+    build: build,
+    news: news,
+    earlier: earlier,
+  );
   final bytes = info.encode();
   final read = UpdateInfo.parse(bytes);
   if (read == null) {
     throw FormatException('"$version" with the number $build is no version');
   }
-  if (jsonEncode(read.news) != jsonEncode(news)) {
+  if (jsonEncode(read.news) != jsonEncode(news) ||
+      jsonEncode(read.earlier) != jsonEncode(earlier)) {
     throw const FormatException(
       'The apps would not show the lines of what is new as they are '
       'written. Nothing was written.',
@@ -280,6 +318,9 @@ Future<void> main(List<String> args) async {
       final news = list == null
           ? const <String, List<String>>{}
           : newsOf(list, version);
+      final earlier = list == null
+          ? const <VersionNews>[]
+          : earlierOf(list, version);
       await publish(
         dist,
         keyFile,
@@ -287,6 +328,7 @@ Future<void> main(List<String> args) async {
         build: build,
         trusted: options['trust'] ?? kUpdateKey,
         news: news,
+        earlier: earlier,
       );
       stdout.writeln(
         'Made: $kUpdateInfoName and $kUpdateSignatureName in ${dist.path}, '
@@ -301,6 +343,12 @@ Future<void> main(List<String> args) async {
             stdout.writeln('  $language: $line');
           }
         }
+      }
+      if (earlier.isNotEmpty) {
+        stdout.writeln(
+          'With the lines of the versions before it, for apps that '
+          'skipped them: ${earlier.map((e) => e.version).join(', ')}',
+        );
       }
     default:
       stderr.writeln(

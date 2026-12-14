@@ -135,13 +135,70 @@ List<String> newsFor(Map<String, List<String>> news, String language) =>
 /// A published version: its name ("1.3.0"), the number that tells which
 /// version is newer, its file for each system ("windows", "android",
 /// "macos"), and in a few lines what is new in it, by language.
+/// The most versions before the newest whose lines a file brings along.
+const int kEarlierMost = 10;
+
+final _versionShape = RegExp(r'^\d{1,4}\.\d{1,4}\.\d{1,4}$');
+
+/// Whether version [a] ("2.1.2") is a later one than [b]; `false` when
+/// either is no version.
+bool versionAfter(String a, String b) {
+  if (!_versionShape.hasMatch(a) || !_versionShape.hasMatch(b)) return false;
+  final x = a.split('.').map(int.parse).toList();
+  final y = b.split('.').map(int.parse).toList();
+  for (var i = 0; i < 3; i++) {
+    if (x[i] != y[i]) return x[i] > y[i];
+  }
+  return false;
+}
+
+/// What was new in one version, by language.
+class VersionNews {
+  const VersionNews(this.version, this.news);
+
+  final String version;
+  final Map<String, List<String>> news;
+
+  Map<String, Object?> toJson() => {'version': version, 'news': news};
+}
+
+/// The lines of the versions before the newest, as a file has them:
+/// what can't be read is left out, at most [kEarlierMost] are taken.
+List<VersionNews> readEarlier(Object? json) {
+  if (json is! List) return const [];
+  final read = <VersionNews>[];
+  for (final entry in json) {
+    if (read.length == kEarlierMost) break;
+    if (entry is! Map) continue;
+    final version = entry['version'];
+    if (version is! String || !_versionShape.hasMatch(version)) continue;
+    final news = readNews(entry['news']);
+    if (news.isNotEmpty) read.add(VersionNews(version, news));
+  }
+  return read;
+}
+
 class UpdateInfo {
   const UpdateInfo({
     required this.version,
     required this.build,
     required this.files,
     this.news = const {},
+    this.earlier = const [],
   });
+
+  /// What was new in the versions before this one, the newest first: an
+  /// app that skipped some shows theirs too.
+  final List<VersionNews> earlier;
+
+  /// The lines of the versions before this one that are later than
+  /// [version], the app's own.
+  List<VersionNews> earlierSince(String version) => [
+    for (final one in earlier)
+      if (versionAfter(one.version, version) &&
+          versionAfter(this.version, one.version))
+        one,
+  ];
 
   final String version;
   final int build;
@@ -186,6 +243,7 @@ class UpdateInfo {
       build: build,
       files: read,
       news: readNews(json['news']),
+      earlier: readEarlier(json['earlier']),
     );
   }
 
@@ -198,6 +256,8 @@ class UpdateInfo {
       // Only when there is something: a version without it is written
       // as it was before there were such lines.
       if (news.isNotEmpty) 'news': news,
+      if (earlier.isNotEmpty)
+        'earlier': [for (final one in earlier) one.toJson()],
     })}\n',
   );
 }

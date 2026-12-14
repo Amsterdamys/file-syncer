@@ -34,6 +34,7 @@ class UpdateView {
     this.received = 0,
     this.bytes = 0,
     this.news = const {},
+    this.earlier = const [],
   });
 
   final UpdateStage stage;
@@ -46,6 +47,10 @@ class UpdateView {
   /// What is new in it, in a few lines, by language ("en", "ru"); empty
   /// when the version says nothing. `newsFor` picks the reader's lines.
   final Map<String, List<String>> news;
+
+  /// What was new in the versions between this app's and that one, the
+  /// newest first: the user skipped them and gets them with this update.
+  final List<VersionNews> earlier;
 }
 
 /// What the settings say beside their button.
@@ -224,6 +229,7 @@ class Updater extends ChangeNotifier {
       received: received ?? _view?.received ?? 0,
       bytes: file.bytes,
       news: info.news,
+      earlier: info.earlierSince(version),
     );
     _changed();
   }
@@ -362,24 +368,32 @@ class Updater extends ChangeNotifier {
       version: info.version,
       bytes: file.bytes,
       news: info.news,
+      earlier: info.earlierSince(version),
     );
     // The user has this version before them now: the app does not come
     // with its question about it later the same day.
     unawaited(_remember(info));
-    await accept();
+    await _accept(asked: true);
   }
 
   /// **Yes**: fetches the file of the offered version and hands it to the
   /// system; where the app can't install, opens the page instead.
-  Future<void> accept() async {
+  ///
+  /// The question may have stood there for hours: it asks once more for
+  /// the newest version and takes that one, so that no second update
+  /// waits behind the first. Without an answer it takes the offered one.
+  Future<void> accept() => _accept(asked: false);
+
+  Future<void> _accept({required bool asked}) async {
     final offer = _offer;
     if (_closed || offer == null || _view?.stage != UpdateStage.offered) {
       return;
     }
-    final (info, file) = offer;
+    var (info, file) = offer;
     final install = this.install;
     if (install == null) {
       dismiss();
+      await _forgetChecked();
       try {
         await openPage?.call();
       } catch (e) {
@@ -391,6 +405,20 @@ class Updater extends ChangeNotifier {
     bool stopped() => run != _runs || _closed;
     _drawn = null;
     _show(UpdateStage.downloading, received: 0);
+    if (!asked) {
+      final fresh = await _ask();
+      if (stopped()) return;
+      final newer = fresh == null ? null : fresh.files[system];
+      if (fresh != null && newer != null && fresh.build > info.build) {
+        info = fresh;
+        file = newer;
+        _offer = (fresh, newer);
+        _show(UpdateStage.downloading, received: 0);
+        await _remember(fresh);
+        if (stopped()) return;
+      }
+    }
+    final size = file.bytes;
     File? got;
     try {
       got = await download(
@@ -399,7 +427,7 @@ class Updater extends ChangeNotifier {
         progress: (received) {
           if (stopped()) return;
           final drawn = _since(_drawn);
-          if (received < file.bytes && drawn != null && drawn < progressEvery) {
+          if (received < size && drawn != null && drawn < progressEvery) {
             return;
           }
           _drawn = now();
@@ -428,6 +456,7 @@ class Updater extends ChangeNotifier {
       }
     }
     _show(UpdateStage.installing);
+    await _forgetChecked();
     bool ok;
     try {
       ok = await install(got);
@@ -437,6 +466,16 @@ class Updater extends ChangeNotifier {
     }
     if (stopped()) return;
     if (!ok) _show(UpdateStage.failed);
+  }
+
+  /// The app that starts after an update looks for a newer version at
+  /// once, not two hours later: the last look is forgotten.
+  Future<void> _forgetChecked() async {
+    try {
+      await saveChecked(DateTime.fromMillisecondsSinceEpoch(0));
+    } catch (e) {
+      log('update: $e');
+    }
   }
 
   Future<void> _drop(File? file) async {

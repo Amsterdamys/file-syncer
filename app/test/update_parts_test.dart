@@ -11,6 +11,7 @@ import 'package:screensync/src/settings_parts.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/symbols.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/update_info.dart';
 import 'package:screensync/src/update_parts.dart';
 import 'package:screensync/src/updater.dart';
 import 'package:screensync/src/window.dart';
@@ -73,12 +74,14 @@ void main() {
     UpdateStage stage, {
     int received = 0,
     Map<String, List<String>> news = const {},
+    List<VersionNews> earlier = const [],
   }) => UpdateView(
     stage: stage,
     version: '1.3.0',
     received: received,
     bytes: 11256778,
     news: news,
+    earlier: earlier,
   );
 
   /// What is new in a version, in two of the app's three languages.
@@ -125,6 +128,51 @@ void main() {
         expect(inPopup(find.byType(TransferBar)), findsNothing);
         // The version says nothing of what is new: no heading for it.
         expect(find.text('What is new'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('with versions the user skipped, lists every '
+          'version\'s lines under its number, the newest first', (
+        tester,
+      ) async {
+        await pump(tester, phone: phone);
+        updater.show(
+          view(
+            UpdateStage.offered,
+            news: news,
+            earlier: [
+              const VersionNews('1.2.5', {
+                'en': ['Send a folder'],
+              }),
+              // Nothing in the reader's language or English: left out.
+              const VersionNews('1.2.4', {
+                'ru': ['Только по-русски'],
+              }),
+              VersionNews('1.2.3', most()),
+              VersionNews('1.2.2', most()),
+              VersionNews('1.2.1', most()),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('What is new'), findsOneWidget);
+        // A computer's box names the version at its top as well.
+        expect(inPopup(find.text('Version 1.3.0')), findsWidgets);
+        expect(inPopup(find.text('Version 1.2.5')), findsOneWidget);
+        expect(inPopup(find.text('Version 1.2.4')), findsNothing);
+        expect(find.text('Faster search'), findsOneWidget);
+        expect(find.text('Send a folder'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Version 1.3.0').last).dy,
+          lessThan(tester.getTopLeft(find.text('Version 1.2.5')).dy),
+        );
+        // Much text: it scrolls, nothing is pushed out of its box.
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          find.text('Version 1.2.1'),
+          120,
+          scrollable: inPopup(find.byType(Scrollable)).last,
+        );
         expect(tester.takeException(), isNull);
       });
 

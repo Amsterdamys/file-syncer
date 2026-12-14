@@ -47,6 +47,12 @@ class UpdatePopup extends StatelessWidget {
       final stage = view.stage;
       // What the version brings, in the reader's language.
       final news = newsFor(view.news, s.lang.code);
+      // And what the versions the user skipped brought, the newest first.
+      final skipped = [
+        for (final one in view.earlier)
+          if (newsFor(one.news, s.lang.code).isNotEmpty)
+            (one.version, newsFor(one.news, s.lang.code)),
+      ];
       final words = TextStyle(
         fontSize: phone ? 15 : 13,
         height: 1.45,
@@ -60,6 +66,26 @@ class UpdatePopup extends StatelessWidget {
         color: p.muted,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
+      // The lines of what is new: of the one version as they are; with
+      // skipped versions, each version's under its number.
+      final label = small.copyWith(fontWeight: FontWeight.w600);
+      final newsLines = <Widget>[
+        if (skipped.isEmpty)
+          for (final line in news) _NewsLine(line, style: words)
+        else
+          for (final (index, (number, lines)) in [
+            (view.version, news),
+            ...skipped,
+          ].indexed) ...[
+            if (lines.isNotEmpty) ...[
+              Padding(
+                padding: EdgeInsets.only(top: index == 0 ? 4 : 12),
+                child: Text(s.version(number), style: label),
+              ),
+              for (final line in lines) _NewsLine(line, style: words),
+            ],
+          ],
+      ];
       final title = stage == UpdateStage.offered
           ? s.updateTitle
           : s.updatingTitle;
@@ -81,16 +107,28 @@ class UpdatePopup extends StatelessWidget {
                     s.updateText(view.version, updater.version),
                     style: phone ? lead : words,
                   ),
-                  if (news.isNotEmpty && !phone) ...[
+                  if (newsLines.isNotEmpty && !phone) ...[
                     const SizedBox(height: 12),
                     Text(
                       s.updateNews,
                       style: words.copyWith(fontWeight: FontWeight.w600),
                     ),
-                    for (final line in news) _NewsLine(line, style: words),
+                    if (skipped.isEmpty)
+                      ...newsLines
+                    else
+                      // Several versions can be more than the box holds.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 260),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: newsLines,
+                          ),
+                        ),
+                      ),
                   ],
                   if (!updater.canInstall && !phone) ...[
-                    SizedBox(height: news.isEmpty ? 4 : 10),
+                    SizedBox(height: newsLines.isEmpty ? 4 : 10),
                     Text(s.updateOpensPage, style: small),
                   ],
                 ],
@@ -141,7 +179,7 @@ class UpdatePopup extends StatelessWidget {
                           ...what,
                           // `.aux-section`: what is new, in a box.
                           if (stage == UpdateStage.offered &&
-                              news.isNotEmpty) ...[
+                              newsLines.isNotEmpty) ...[
                             SectionTitle(s.updateNews, first: true),
                             SettingsGroup(
                               children: [
@@ -155,10 +193,7 @@ class UpdatePopup extends StatelessWidget {
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (final line in news)
-                                        _NewsLine(line, style: words),
-                                    ],
+                                    children: newsLines,
                                   ),
                                 ),
                               ],
@@ -175,7 +210,8 @@ class UpdatePopup extends StatelessWidget {
                     ),
                     // 21 under the box of news, 14 under a sentence.
                     SizedBox(
-                      height: stage == UpdateStage.offered && news.isNotEmpty
+                      height:
+                          stage == UpdateStage.offered && newsLines.isNotEmpty
                           ? 21
                           : 14,
                     ),

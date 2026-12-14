@@ -1856,3 +1856,29 @@ Serbian, no choice of folder, no desktop icon. This ends "window only"
   first install (`DisableDirPage=auto`: over an installed copy it goes
   where the app is), and a ticked **desktop icon** box. The app updating
   itself never adds the desktop icon.
+
+## An update is always to the newest version, with the lines of every skipped one
+
+Asked for by the owner on 2026-12-14: after an update there was at once
+another one to wait for, and the lines of a skipped version were never
+shown.
+
+- **Yes asks again.** The question can stand there for hours. When the
+  user says yes, the app asks once more for the newest version and takes
+  that one (`Updater.accept`); with no answer it takes the offered one.
+  The button of the settings asked a moment before and does not ask
+  twice.
+- **The app that starts after an update looks at once.** Before the file
+  is handed to the system (and before a Mac opens the download page) the
+  time of the last look is forgotten, so the two hours between looks do
+  not count for the new app's first start.
+- **The file of a release brings the lines of the versions before it**
+  (`earlier` in `update.json`, the newest first, at most ten; the tool
+  takes them from `tool/whats_new.json`). The app shows those later than
+  its own version, each under its number, by the version's name and not
+  its inner number: a test build named like a release has that
+  release's lines already. An older app does not read `earlier` and
+  shows the newest version's lines only, as before.
+- Not changed: by itself the app looks at most every two hours, and a
+  phone only when it is opened. A version that comes out right after an
+  update is found at the next look.

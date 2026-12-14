@@ -33,6 +33,15 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
+## Updates to the newest version with every skipped version's lines: not tried
+
+Built on 2026-12-14 (`docs/decisions.md`), not published. Seen only in
+tests: no real app has asked again at **Update**, and no real update
+file with `earlier` was read by an app. Apps up to 2.1.2 show the lines
+of the newest version only; the lines of skipped versions are shown
+from the version after 2.1.2 on. With many skipped versions the box of
+a computer scrolls its lines; how that looks was not seen on a screen.
+
 ## 2.1.2: folders: not tried; the Windows parts seen on one laptop
 
 Built on 2026-12-13 (`docs/decisions.md`) and published as 2.1.2

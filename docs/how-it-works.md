@@ -1065,6 +1065,17 @@ checks them strictly (`newsOf`: every language of the app, at most
 the app will show it). A file without lines is written as it always
 was. The apps up to 1.4.0 do not read the field.
 
+Since the version after 2.1.2 the file also brings **the lines of the
+versions before it**: `"earlier": [{"version": "2.1.2", "news": {...}},
+...]`, the newest first, at most `kEarlierMost` (`earlierOf` in the
+tool takes them from the same list). An app shows those later than its
+own version under the newest one's, each under its number
+(`UpdateInfo.earlierSince`), so that a user who skipped versions reads
+all of it. The apps up to 2.1.2 do not read the field. When the user
+says yes, the app asks once more for the newest version and takes that
+one, and it forgets the time of its last look before it installs, so
+that the app that starts afterwards looks at once.
+
 **How the app looks** (`UpdateSource.latest`). It fetches the two files
 from `releases/latest/download/` of the repository on GitHub, at most
 64 KB and 1 KB. The file counts only if the signature fits the built-in

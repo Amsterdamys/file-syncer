@@ -313,6 +313,55 @@ void main() {
       );
     });
 
+    test('of the versions before it comes along, the newest first, for '
+        'apps that skipped them', () async {
+      Map<String, List<String>> one(String word) => {
+        'en': [word],
+        'ru': [word],
+        'sr': [word],
+      };
+      final file = list({
+        '1.4.0': one('four'),
+        '1.10.0': one('ten'),
+        '1.5.0': three,
+        '1.9.0': one('nine'),
+        '2.0.0': one('later than the one signed'),
+      });
+      final earlier = earlierOf(file, '1.10.0');
+      expect(earlier.map((e) => e.version), ['1.9.0', '1.5.0', '1.4.0']);
+      expect(earlier.first.news['en'], ['nine']);
+      expect(earlierOf(file, '1.4.0'), isEmpty);
+
+      final public = await makeKey(keyFile);
+      await publish(
+        dist,
+        keyFile,
+        version: '1.10.0',
+        build: 9,
+        trusted: public,
+        news: one('ten'),
+        earlier: earlier,
+      );
+      final info = UpdateInfo.parse(
+        File('${dist.path}/update.json').readAsBytesSync(),
+      )!;
+      expect(info.earlierSince('1.5.0').map((e) => e.version), ['1.9.0']);
+    });
+
+    test('at most ten versions before it come along', () {
+      final file = list({
+        for (var i = 1; i <= 30; i++)
+          '1.$i.0': {
+            'en': ['x'],
+            'ru': ['x'],
+            'sr': ['x'],
+          },
+      });
+      final earlier = earlierOf(file, '1.30.0');
+      expect(earlier, hasLength(kEarlierMost));
+      expect(earlier.first.version, '1.29.0');
+    });
+
     test('goes into the file of the release', () async {
       final info = await describe(
         dist,

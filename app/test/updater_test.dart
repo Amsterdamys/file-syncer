@@ -619,7 +619,7 @@ void main() {
       await u.check();
       holdDownload = Completer<void>();
       final going = u.accept();
-      await eventually(() => u.shown?.stage == UpdateStage.downloading);
+      await eventually(() => downloads == 1);
       expect(stoppedSeen!(), isFalse);
       u.dismiss();
       expect(u.shown, isNull);
@@ -703,6 +703,82 @@ void main() {
     });
   });
 
+  group('Yes after the question stood there for a while', () {
+    test('takes the version that came out meanwhile, not the offered '
+        'one', () async {
+      final u = updater();
+      await u.check();
+      expect(u.shown?.version, '1.3.0');
+      published = _version('1.3.1', published!.build + 1);
+      await u.accept();
+      expect(asks, 2);
+      expect(u.shown?.version, '1.3.1');
+      expect(u.shown?.stage, UpdateStage.installing);
+      expect(installed, hasLength(1));
+      expect(offered?.$1, published!.build);
+    });
+
+    test('with no answer now takes the offered one', () async {
+      final u = updater();
+      await u.check();
+      published = null;
+      await u.accept();
+      expect(u.shown?.version, '1.3.0');
+      expect(installed, hasLength(1));
+    });
+
+    test('forgets the last look before it installs, so that the app '
+        'that starts after it looks at once', () async {
+      final u = updater();
+      await u.check();
+      await u.accept();
+      expect(checkedAt, DateTime.fromMillisecondsSinceEpoch(0));
+      expect(installed, hasLength(1));
+    });
+  });
+
+  group('the versions between this app and the newest', () {
+    UpdateInfo withEarlier() => UpdateInfo(
+      version: '1.3.0',
+      build: published!.build,
+      files: published!.files,
+      news: const {
+        'en': ['Newest'],
+      },
+      earlier: const [
+        VersionNews('1.2.5', {
+          'en': ['Skipped'],
+        }),
+        VersionNews('1.2.0', {
+          'en': ['This app has it'],
+        }),
+        VersionNews('1.1.0', {
+          'en': ['Long ago'],
+        }),
+      ],
+    );
+
+    test('come with the question: those the user skipped only', () async {
+      published = withEarlier();
+      final u = updater();
+      await u.check();
+      expect(u.shown?.earlier.map((e) => e.version), ['1.2.5']);
+      await u.accept();
+      expect(u.shown?.earlier.map((e) => e.version), ['1.2.5']);
+    });
+
+    test('come with the button of the settings too', () async {
+      published = withEarlier();
+      holdDownload = Completer<void>();
+      final u = updater();
+      final going = u.checkNow();
+      await eventually(() => downloads == 1);
+      expect(u.shown?.earlier.map((e) => e.version), ['1.2.5']);
+      holdDownload!.complete();
+      await going;
+    });
+  });
+
   group('the button in the settings', () {
     test('with a newer version starts the update at once', () async {
       final u = updater();
@@ -710,7 +786,9 @@ void main() {
       expect(u.note, UpdateNote.none);
       expect(installed, hasLength(1));
       expect(u.shown?.stage, UpdateStage.installing);
-      expect(saved, [clock]);
+      // The look, and then its forgetting: the new app looks at once.
+      expect(saved, [clock, DateTime.fromMillisecondsSinceEpoch(0)]);
+      expect(asks, 1, reason: 'the button asked: Yes does not ask again');
       expect(forwards, 0, reason: 'the user is looking at the app');
     });
 
