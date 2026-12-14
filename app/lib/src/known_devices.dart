@@ -39,6 +39,10 @@ class KnownDevices {
   static const String fileName = 'local.db';
 
   LocalStore? _store;
+
+  /// The database, for what else is kept in it (auto-sync folders);
+  /// `null` when there is none or it stopped working.
+  LocalStore? get store => _store;
   final void Function(String line)? _log;
 
   /// What is known of each circle that was asked about or written to.

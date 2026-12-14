@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'sync_store.dart';
+
 /// A device of the user's that this one has reached at some time.
 class KnownDevice {
   const KnownDevice({
@@ -62,7 +64,7 @@ class LocalStore {
   final Database _db;
 
   /// The number of the schema this version of the app works with.
-  static const int newest = 3;
+  static const int newest = 4;
 
   /// Step `n` takes a database from schema `n` to `n + 1`. A step is
   /// never changed once it was published: a later change is a new step.
@@ -88,7 +90,14 @@ class LocalStore {
     // 2 → 3: that a device said it answers the check for duplicates (1;
     // NULL when it never said). The rows stay.
     (db) => db.execute('ALTER TABLE known_devices ADD COLUMN checks INTEGER'),
+    // 3 → 4: the tables of auto-sync folders (`sync_store.dart`). It
+    // touches no table of another step.
+    syncSchemaStep,
   ];
+
+  /// The steps, for a test of one that fails.
+  static List<void Function(Database db)> get steps =>
+      List.unmodifiable(_steps);
 
   /// A database that lives in memory and goes with it: for tests, and for
   /// nothing else.
@@ -109,7 +118,7 @@ class LocalStore {
       try {
         if (file.existsSync()) {
           _moveAside(file);
-          final store = _open(file);
+          final store = _open(file)..startedAnew = true;
           log(
             'local database: could not be used (${_why(first)}); it was '
             'moved aside and a new one started',
@@ -147,7 +156,13 @@ class LocalStore {
 
   /// [db] at the newest schema, checked: throws for one that is damaged
   /// or of a later version.
-  static Database _ready(Database db) {
+  static Database _ready(Database db) => bringUp(db, _steps);
+
+  /// [db] brought up to the schema that [steps] end at, checked. All of
+  /// the steps it still needs are one change: when one fails, the
+  /// database is as it was before the first of them.
+  static Database bringUp(Database db, List<void Function(Database db)> steps) {
+    final newest = steps.length;
     final check = db.select('PRAGMA quick_check');
     if (check.length != 1 || check.single.values.single != 'ok') {
       throw StateError('damaged');
@@ -158,7 +173,7 @@ class LocalStore {
       db.execute('BEGIN');
       try {
         for (var step = at; step < newest; step++) {
-          _steps[step](db);
+          steps[step](db);
         }
         db.userVersion = newest;
         db.execute('COMMIT');
@@ -179,6 +194,17 @@ class LocalStore {
       if (beside.existsSync()) beside.renameSync('${file.path}$mark$tail');
     }
   }
+
+  /// The file that was there could not be used and was moved aside:
+  /// this database began empty in this run, and what the one before held
+  /// (the rules of auto-sync among it) is not in it.
+  bool startedAnew = false;
+
+  /// The database itself, for a test that looks into it.
+  Database get database => _db;
+
+  /// The tables of auto-sync folders.
+  late final SyncStore sync = SyncStore(_db);
 
   /// The number of the schema the database is at.
   int get schema => _db.userVersion;
@@ -256,16 +282,22 @@ class LocalStore {
   }
 
   /// Drops the device [id] of [circle].
-  void forget(String circle, String id) => _db.execute(
-    'DELETE FROM known_devices WHERE circle = ? AND id = ?',
-    [circle, id],
-  );
+  void forget(String circle, String id) {
+    _db.execute('DELETE FROM known_devices WHERE circle = ? AND id = ?', [
+      circle,
+      id,
+    ]);
+    forgetSyncDevice(_db, circle, id);
+  }
 
   /// Drops the devices of every circle but [circle]; with `null`, of
   /// every circle.
-  void keepOnly(String? circle) => circle == null
-      ? _db.execute('DELETE FROM known_devices')
-      : _db.execute('DELETE FROM known_devices WHERE circle <> ?', [circle]);
+  void keepOnly(String? circle) {
+    circle == null
+        ? _db.execute('DELETE FROM known_devices')
+        : _db.execute('DELETE FROM known_devices WHERE circle <> ?', [circle]);
+    clearSyncExcept(_db, circle);
+  }
 
   void close() => _db.dispose();
 }

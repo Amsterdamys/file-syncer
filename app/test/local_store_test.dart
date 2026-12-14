@@ -298,7 +298,7 @@ void main() {
       final store = open()!;
       addTearDown(store.close);
       expect(lines, isEmpty, reason: 'nothing was moved aside');
-      expect(store.schema, 3);
+      expect(store.schema, LocalStore.newest);
       final device = store.devices('circle').single;
       expect(device.type, DeviceType.tablet);
       expect(device.folders, isTrue);
