@@ -21,9 +21,9 @@ was tried only in Apple's simulator so far;
 - **Text**: type a text (a link, a note), or press **Paste** to put in
   what you copied (the clipboard is read only when you press it); the
   other device shows it with **Copy** and **Save as file**.
-- **Media**: pick photos and videos, from the system's photo picker on
-  a phone or tablet, from the usual file dialog showing only pictures
-  and videos on a computer; they are sent like files.
+- **Media** (on a phone or tablet): pick photos and videos from the
+  system's photo picker; they are sent like files. A computer has no
+  such card: **Files** there shows photos and videos too.
 - **Folders**: pick a whole folder the same way as files. Its files go
   one by one and arrive in the same folders. On an iPhone or iPad the
   folder is copied first, which a large one takes a moment for.

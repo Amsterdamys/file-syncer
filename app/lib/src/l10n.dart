@@ -814,10 +814,6 @@ abstract class Strings {
   /// Over the card that shows this device as the others see it.
   String get onOtherDevices;
 
-  /// A computer's dialog for choosing photos and videos: what it asks,
-  /// and what it calls the kind of file it shows.
-  String get chooseMediaMessage;
-  String get mediaFiles;
   String rangeOf(int from, int to, int total);
   String get showMoreDevices;
 
@@ -1883,10 +1879,6 @@ class _En extends Strings {
       'Choose how $name appears on your other devices over Wi-Fi.';
   @override
   String get onOtherDevices => 'On your other devices';
-  @override
-  String get chooseMediaMessage => 'Choose the photos and videos to send';
-  @override
-  String get mediaFiles => 'Photos and videos';
   @override
   String rangeOf(int from, int to, int total) => '$from–$to of $total';
   @override
@@ -3031,10 +3023,6 @@ class _Ru extends Strings {
   @override
   String get onOtherDevices => 'На других ваших устройствах';
   @override
-  String get chooseMediaMessage => 'Выберите фото и видео для отправки';
-  @override
-  String get mediaFiles => 'Фото и видео';
-  @override
   String rangeOf(int from, int to, int total) => '$from–$to из $total';
   @override
   String get showMoreDevices => 'Показать другие устройства';
@@ -4175,11 +4163,6 @@ class _Sr extends Strings {
       'Wi-Fi mreže.';
   @override
   String get onOtherDevices => 'Na vašim drugim uređajima';
-  @override
-  String get chooseMediaMessage =>
-      'Izaberite fotografije i video-snimke za slanje';
-  @override
-  String get mediaFiles => 'Fotografije i video-snimci';
   @override
   String rangeOf(int from, int to, int total) => '$from–$to od $total';
   @override

@@ -239,9 +239,6 @@ class _DesktopWindowState extends State<DesktopWindow> {
                               onSendFolder: canSend
                                   ? () => chooseFolderToSend(app, send)
                                   : null,
-                              onSendMedia: canSend
-                                  ? () => chooseMediaToSend(app, send)
-                                  : null,
                               onSendText: canSend
                                   ? () => _sendText(context)
                                   : null,

@@ -141,8 +141,10 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
     wide and scrolls as a whole when the window is too low.
 - **What to send** (`SendActions` in `recipients.dart`). Which cards a
   system has: Android **Files**, **Folder**, **Media**, **Text**; an
-  iPhone and iPad **Files**, **Media**, **Text**; a Mac and Windows
-  **Files**, **Folder**, **Text**. Four stand two by two (lower than
+  iPhone and iPad **Files**, **Text**, **Media**, **Folders**; a Mac
+  and Windows **Files**, **Text**, **Folders** (no Media: `sendsMedia`
+  is false in `MacShell` and `WindowShell`, and `DeskHome` has no such
+  card). Four stand two by two (lower than
   wide, so the devices keep their room); three stand in one row; where a
   word would not fit, fewer stand in a row, down to one. **Media** is
   `Shell.chooseMediaToSend`: on Android the channel's `pickMedia`

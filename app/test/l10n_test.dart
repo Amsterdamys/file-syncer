@@ -392,17 +392,6 @@ void main() {
       expect(tile(sr, SeenUnit.days, 3), 'pre 3 dana');
     });
 
-    test('choosing photos and videos on a computer', () {
-      expect(en.chooseMediaMessage, 'Choose the photos and videos to send');
-      expect(ru.chooseMediaMessage, 'Выберите фото и видео для отправки');
-      expect(
-        sr.chooseMediaMessage,
-        'Izaberite fotografije i video-snimke za slanje',
-      );
-      expect(en.mediaFiles, 'Photos and videos');
-      expect(ru.mediaFiles, 'Фото и видео');
-      expect(sr.mediaFiles, 'Fotografije i video-snimci');
-    });
   });
 
   test('the tutorial\'s words, as the owner reads them', () {
@@ -1090,8 +1079,6 @@ Map<String, String> phrases(Strings s) => {
     const SeenAgo(SeenUnit.hours, count: 2),
     now: DateTime(2026, 12, 14),
   ),
-  'chooseMediaMessage': s.chooseMediaMessage,
-  'mediaFiles': s.mediaFiles,
   'watchTutorial': s.watchTutorial,
   'checkConnection': s.checkConnection,
   'checkAgain': s.checkAgain,

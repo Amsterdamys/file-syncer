@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -457,38 +458,51 @@ void main() {
 
     for (final (size, shape) in [
       (smallest, 'in one row under the devices'),
-      (usual, 'two by two beside the devices'),
-      (const Size(1190, 735), 'two by two beside the devices'),
+      (usual, 'in one row beside the devices'),
+      (const Size(1190, 735), 'in one row beside the devices'),
     ]) {
       testWidgets('at ${size.width.toInt()} × ${size.height.toInt()} with '
           'twelve devices: three rows of two show and the rest scrolls '
-          'inside the grid, the four cards stand $shape and do not move, '
-          'and the window does not scroll', (tester) async {
+          'inside the grid, the three cards of a computer (Files, Text, '
+          'Folders; no Media) stand $shape and do not move, and the window '
+          'does not scroll', (tester) async {
         app.current = app.current.copyWith(target: phone);
+        // Whatever its shell says: a computer has no card Media.
         app.fakeShell.sendsMedia = true;
         send.rows = twelve();
         await pump(tester, size: size, wordFont: true);
         expect(tester.takeException(), isNull);
         expect(find.text('1–6 of 12'), findsOneWidget);
         expect(homePage(tester).maxScrollExtent, 0);
+        expect(find.byKey(const ValueKey('action-media')), findsNothing);
+        expect(find.text('Media'), findsNothing);
         Rect card(String name) =>
             tester.getRect(find.byKey(ValueKey('action-$name')));
         final before = [
-          for (final name in ['file', 'text', 'media', 'folder']) card(name),
+          for (final name in ['file', 'text', 'folder']) card(name),
         ];
+        // One row of three, equally wide, with no place left empty.
+        expect({for (final box in before) box.top}, hasLength(1));
+        expect({for (final box in before) box.width.round()}, hasLength(1));
+        expect(before[1].left, greaterThan(before[0].right));
+        expect(before[2].left, greaterThan(before[1].right));
+        final all = tester.getRect(find.byType(SendActions));
         if (size == smallest) {
-          expect({for (final box in before) box.top}, hasLength(1));
           expect(
             before.first.top,
             greaterThan(tester.getRect(find.byType(RecipientList)).bottom),
           );
         } else {
-          expect(before[1].top, before[0].top);
-          expect(before[2].top, greaterThan(before[0].bottom));
-          expect(before[3].top, before[2].top);
           expect(
             before[0].left,
             greaterThan(tester.getRect(find.byType(RecipientList)).right),
+          );
+          // The row fills the pane from side to side, as far as the
+          // cards go at their widest.
+          expect(before[0].left, all.left);
+          expect(
+            before[2].right,
+            closeTo(all.left + math.min(all.width, 438), 3),
           );
         }
         for (final box in before) {
@@ -502,7 +516,7 @@ void main() {
         expect(find.text('7–12 of 12'), findsOneWidget);
         expect(find.text('Device 11').hitTestable(), findsOneWidget);
         expect([
-          for (final name in ['file', 'text', 'media', 'folder']) card(name),
+          for (final name in ['file', 'text', 'folder']) card(name),
         ], before);
         expect(homePage(tester).pixels, 0);
       });
@@ -1135,9 +1149,9 @@ void main() {
       ]);
     });
 
-    testWidgets('a computer has the four cards, two by two: Files, Text, '
-        'Media and Folders; Folders lists the folder with where its files '
-        'lie, and nothing asks which', (tester) async {
+    testWidgets('a computer has three cards in one row: Files, Text and '
+        'Folders, and no Media; Folders lists the folder with where its '
+        'files lie, and nothing asks which', (tester) async {
       app.current = app.current.copyWith(target: phone);
       app.fakeShell.folderPicked = [
         PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip'),
@@ -1147,13 +1161,13 @@ void main() {
       final folder = tester.getRect(
         find.byKey(const ValueKey('action-folder')),
       );
-      final media = tester.getRect(find.byKey(const ValueKey('action-media')));
       final text = tester.getRect(find.byKey(const ValueKey('action-text')));
+      expect(find.byKey(const ValueKey('action-media')), findsNothing);
+      expect(find.text('Media'), findsNothing);
       expect(text.top, file.top);
       expect(text.left, greaterThan(file.right));
-      expect(media.top, greaterThan(file.bottom));
-      expect(folder.top, media.top);
-      expect(folder.left, greaterThan(media.right));
+      expect(folder.top, file.top);
+      expect(folder.left, greaterThan(text.right));
       await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(find.text('What do you want to send?'), findsNothing);
@@ -1165,28 +1179,6 @@ void main() {
       await tester.tap(find.text('Folders'));
       await tester.pumpAndSettle();
       expect(send.calls, ['nothingInFolder']);
-    });
-
-    testWidgets('Media on a computer opens its chooser of pictures and '
-        'videos and lists what was picked for review; closed without a '
-        'choice, nothing happens', (tester) async {
-      app.current = app.current.copyWith(target: phone);
-      await pump(tester, wordFont: true);
-      await tester.tap(find.text('Media'));
-      await tester.pumpAndSettle();
-      expect(app.fakeShell.calls, ['chooseMediaToSend']);
-      expect(send.calls, isEmpty);
-      app.fakeShell.nextMedia = [
-        PickedFile(File('/Users/me/a.jpg')),
-        PickedFile(File('/Users/me/b.mov')),
-      ];
-      await tester.tap(find.text('Media'));
-      await tester.pumpAndSettle();
-      expect(send.calls, ['prepare 2']);
-      expect(send.prepared.map((f) => f.file.path), [
-        '/Users/me/a.jpg',
-        '/Users/me/b.mov',
-      ]);
     });
 
     testWidgets('the popup of a send comes up in the window', (tester) async {

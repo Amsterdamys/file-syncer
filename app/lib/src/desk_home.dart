@@ -135,11 +135,11 @@ class DeskBar extends StatelessWidget {
 
 /// A computer's home, as the design "V03 Soft Colors" has it: what runs
 /// or needs a look across the top, then the devices to send to with their
-/// ticks and the cards of what can be sent: **Files**, **Text**,
-/// **Media** and **Folders**. From [kDeskWide] of window width the cards
-/// stand beside the devices, two by two, a hairline between them; below
-/// that under them in one row, without their heading, at the window's
-/// foot.
+/// ticks and the cards of what can be sent: **Files**, **Text** and
+/// **Folders**, three in a row. A computer has no **Media**: its dialog
+/// of files shows photos and videos too. From [kDeskWide] of window width
+/// the cards stand beside the devices, a hairline between them; below
+/// that under them, without their heading, at the window's foot.
 ///
 /// The devices scroll inside their own grid, and the cards stay where
 /// they are. In a small window the grid gives way first, showing fewer
@@ -155,7 +155,6 @@ class DeskHome extends StatefulWidget {
     required this.onSendFiles,
     required this.onSendText,
     this.onSendFolder,
-    this.onSendMedia,
     this.onAddDevice,
   });
 
@@ -166,7 +165,6 @@ class DeskHome extends StatefulWidget {
   final VoidCallback? onSendFiles;
   final VoidCallback? onSendText;
   final VoidCallback? onSendFolder;
-  final VoidCallback? onSendMedia;
 
   /// Opens **Add another device**, from the card that stands for no devices.
   final VoidCallback? onAddDevice;
@@ -220,11 +218,9 @@ class _DeskHomeState extends State<DeskHome> {
             desktop: true,
             heading: wide,
             folder: app.shell.sendsFolders,
-            media: app.shell.sendsMedia,
             panels: panelCount,
             onFile: widget.onSendFiles,
             onFolder: widget.onSendFolder,
-            onMedia: widget.onSendMedia,
             onText: widget.onSendText,
           );
           final side = wide ? (broad ? 42.0 : 34.0) : 22.0;

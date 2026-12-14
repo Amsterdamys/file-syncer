@@ -1,6 +1,5 @@
 import Cocoa
 import FlutterMacOS
-import UniformTypeIdentifiers
 import UserNotifications
 
 /// The macOS side of the `screensync/shell` channel: everything the Dart
@@ -58,9 +57,6 @@ final class Shell: NSObject {
     case "chooseFiles":
       chooseFiles(prompt: args["prompt"] as? String ?? "Send",
                   message: args["message"] as? String ?? "", result)
-    case "chooseMedia":
-      chooseFiles(prompt: args["prompt"] as? String ?? "Send",
-                  message: args["message"] as? String ?? "", mediaOnly: true, result)
     case "setMenu":
       (NSApp.delegate as? AppDelegate)?.setMenu(
         open: args["open"] as? String ?? "Open File Syncer",
@@ -136,16 +132,11 @@ final class Shell: NSObject {
   // MARK: File chooser
 
   /// The files to send: any kind, any number, and folders, whose files the
-  /// Dart side then lists. With `mediaOnly`, pictures and videos alone and
-  /// no folders. An empty list when cancelled.
-  private func chooseFiles(prompt: String, message: String, mediaOnly: Bool = false,
-                           _ result: @escaping FlutterResult) {
+  /// Dart side then lists. An empty list when cancelled.
+  private func chooseFiles(prompt: String, message: String, _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
-    panel.canChooseDirectories = !mediaOnly
+    panel.canChooseDirectories = true
     panel.canChooseFiles = true
-    if mediaOnly {
-      panel.allowedContentTypes = [.image, .movie]
-    }
     panel.allowsMultipleSelection = true
     panel.prompt = prompt
     panel.message = message

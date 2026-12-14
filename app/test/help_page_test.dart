@@ -168,16 +168,12 @@ void main() {
     });
   }
 
-  testWidgets('the third step names the four cards. A computer: it is '
-      'clicked', (tester) async {
+  testWidgets('the third step names the cards. A computer has three, '
+      'without Media, and it is clicked', (tester) async {
+    app.fakeShell.sendsMedia = false;
     await pump(tester, phone: false, size: const Size(810, 620));
-    expect(
-      find.text(
-        'Choose Files, Text, Media and Folders. Media opens photos and '
-        'videos.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Choose Files, Text and Folders.'), findsOneWidget);
+    expect(find.textContaining('Media'), findsNothing);
     expect(
       find.text(
         'Check the names, then click Send. Click Hide to keep working. '

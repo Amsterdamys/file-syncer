@@ -1657,7 +1657,8 @@ class _RecipientTileState extends State<RecipientTile> {
 /// order of the design "V03 Soft Colors": Files, Text, Media, Folders.
 /// Files and Text are everywhere; [folder] and [media] say whether the
 /// system has a chooser of its own for a folder and for photos and
-/// videos. A card without its callback is there and off.
+/// videos (a computer has no Media: three cards). A card without its
+/// callback is there and off.
 ///
 /// Four stand two by two (in a row in a computer's small window, while
 /// their words fit), three in a row; where a word would not fit there

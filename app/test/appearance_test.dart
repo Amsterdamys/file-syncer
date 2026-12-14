@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/art.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/desk_home.dart';
 import 'package:screensync/src/desk_settings.dart';
@@ -831,10 +832,22 @@ void main() {
                 'help',
               );
               await fit.reachable(tester, gear, size, 'settings');
+              // A computer has three cards: no Media.
+              expect(find.text(s.sendMedia), findsNothing);
+              expect(
+                tester
+                    .widgetList(
+                      find.descendant(
+                        of: find.byType(SendActions),
+                        matching: find.byType(ActionArt),
+                      ),
+                    )
+                    .length,
+                3,
+              );
               for (final label in [
                 s.sendFiles,
                 s.sendTextButton,
-                s.sendMedia,
                 s.sendFolder,
               ]) {
                 fit.whole(tester, find.text(label), label);

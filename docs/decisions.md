@@ -2624,7 +2624,9 @@ and the sorting of a review are later steps.
   in a computer's window: it shows what a tap does and sets that look as
   a fixed choice, also from System. System comes back in the settings.
 - **Four cards: Files, Text, Media, Folders**, read across and then
-  down; two by two, in one row in a computer's small window. Each has its
+  down; two by two, in one row in a computer's small window. (Since
+  later the same day a computer has three, without Media: "No Media
+  card on computers", below.) Each has its
   picture in soft colours (blue pages, lilac bubbles, a landscape with a
   play badge, a butter-yellow folder) on one quiet surface with a thin
   violet rim. The card is called "Folders", in the plural.
@@ -2755,18 +2757,34 @@ The second step of the design "V03 Soft Colors" (`designs/latest/`).
 - **No device pictures on the pages of a transfer, the review or the
   question**: the design's pictures of those pages show none.
 
-## Media on computers is the file dialog (2026-12-14)
+## No Media card on computers (2026-12-14)
 
-The card **Media** is on the Mac and on Windows too. It opens the
-system's own dialog of files, limited to pictures and videos, any number
-of them, and goes on to the usual review; closed without a choice,
-nothing happens. No gallery of the app's own, and no access to a photo
-library: the design asks for "the platform's media picker or a file
-dialog restricted to supported images and videos". On the Mac the limit
-is by the system's kinds (images and movies, `chooseMedia` in
-`Shell.swift`), on Windows by the endings of the names (`mediaEndings`
-in `file_names.dart`: the same list that decides a file's picture). A
-folder cannot be chosen there; **Folders** is for that.
+The owner's decision, after trying it on the Mac the same day: the card
+**Media** is on phones and tablets only (Android, iPhone, iPad), where
+the system has a picker of photos and videos of its own. A Mac and
+Windows have three cards: **Files**, **Text**, **Folders**.
+
+- **Why.** On a computer Media opened the same dialog of files as
+  **Files**, only limited to pictures and videos. It added nothing: the
+  dialog of Files shows photos and videos as well. A second card for the
+  same dialog made the user wonder what the difference was.
+- **This replaces "Media on computers is the file dialog"**, decided and
+  built earlier the same day (the Mac's `chooseMedia` with the system's
+  kinds, Windows' dialog limited by the endings of names). That code is
+  taken out again: `MacShell` and `WindowShell` say `sendsMedia` is
+  false, `DeskHome` has no Media at all.
+- **Three in one row**, at every size of the window: under the devices
+  in a small window (as the four were), and beside the devices in a
+  standard and a wide one, under **What to send**, each card as wide as
+  a third of the pane and as high as wide (to 136, to 160 from 1100).
+  No place is left empty. Where a word would not fit a third (large
+  text), there are two and the third fills the row under them, then one
+  under the other: the rule every device's cards already follow.
+- **The guide's third step** names the cards the device has, so a
+  computer reads "Choose Files, Text and Folders." with no sentence
+  about Media.
+- No gallery of the app's own anywhere: each phone's own picker, which
+  needs no access to the whole library.
 
 ## Folders on iPhone and iPad (2026-12-14)
 
@@ -2916,6 +2934,6 @@ Decided here, where the design left room:
   rows are in sight or the list has one group: there is nowhere to go.
 - The design's own gallery of photos (with All, Photos, Videos) is
   **not built**: the app uses each system's own picker, which needs no
-  permission for the whole library ("Media on computers is the file
-  dialog", above).
+  permission for the whole library ("No Media card on computers",
+  above).
 

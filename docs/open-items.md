@@ -55,7 +55,8 @@ two Android phones.
 
 - **Seen on the laptop (Windows 10):** the app builds with everything in
   it, starts, shows the violet Home with the gradient, the moon button,
-  the four cards and the tiles of two devices found.
+  the four cards (three since Media was taken off computers, not yet
+  seen there) and the tiles of two devices found.
 - **A running app does not notice that another device now says its
   type.** The laptop's app was started while the other devices still ran
   the build before; after they were updated and announced `type`, its
@@ -138,8 +139,8 @@ alone".
 
 ## V03 Soft Colors, the second step: device pictures, the device type, the grid, Media on computers, Folders on iPhone: built; one thing seen in the simulator (2026-12-14)
 
-`docs/decisions.md`, "V03: device pictures and the device type", "Media
-on computers is the file dialog", "Folders on iPhone and iPad".
+`docs/decisions.md`, "V03: device pictures and the device type", "No
+Media card on computers", "Folders on iPhone and iPad".
 
 - **Seen in the iOS simulator** (an iPhone 17, with `tool/ios_drive`,
   sample data): Home with the four cards; **Folders** opens the Files
@@ -157,12 +158,13 @@ on computers is the file dialog", "Folders on iPhone and iPad".
 - **Everything else was seen only in tests**, and in pictures painted by
   them: the tiles and their grid, the cards at the foot, the Device type
   page, the type travelling and being remembered.
-- **The Mac's dialog for Media** (`chooseMedia` in `Shell.swift`) was
-  compiled (`flutter build macos --debug`) and never run: not seen that
-  only pictures and videos can be picked, nor what it does with a Photos
-  library or a Live Photo.
-- **The Windows dialog for Media** was never built or run on Windows:
-  the test sees which endings the dialog is given, nothing more.
+- **Media on computers was taken out again** the same day
+  (`docs/decisions.md`, "No Media card on computers"). A computer's Home with
+  three cards was seen only in tests: one row of three at 420 × 540,
+  810 × 620 and 1190 × 735, the words whole in the three languages at
+  text ×2 in both looks. The Mac app compiles without the Swift for it
+  (`flutter build macos --debug`); it was not run, and nothing was
+  built on Windows.
 - **No two real devices have exchanged a type.** The owner's devices
   run a test build from before; updated one by one, the not yet updated
   ones show the neutral picture for a while, and nothing else changes.

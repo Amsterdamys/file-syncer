@@ -161,44 +161,18 @@ void main() {
       },
     );
 
-    test('Windows has a card for a folder and one for photos and '
-        'videos', () {
+    test('Windows has a card for a folder and none for photos and '
+        'videos: its dialog of files shows them as well', () async {
       expect(shell.sendsFolders, isTrue);
-      expect(shell.sendsMedia, isTrue);
+      expect(shell.sendsMedia, isFalse);
+      picker.picksFiles = [r'C:\Users\sample\a.jpg'];
+      expect(await shell.chooseMediaToSend(en), isEmpty);
+      expect(picker.asked, isEmpty);
     });
 
     test('Files is limited to nothing', () async {
       await shell.chooseFiles(en);
       expect(picker.groups, isNull);
-    });
-
-    test('Media opens the dialog of files limited to pictures and videos, '
-        'any number of them', () async {
-      picker.picksFiles = [r'C:\Users\sample\a.jpg', r'D:\Films\b c.mkv'];
-      final files = await shell.chooseMediaToSend(en);
-      expect(files.map((f) => f.file.path), picker.picksFiles);
-      expect(files.every((f) => !f.temporary && f.folder == null), isTrue);
-      expect(picker.asked, ['files with "${en.chooseFilesPrompt}"']);
-      final group = picker.groups!.single;
-      expect(group.label, en.mediaFiles);
-      expect(
-        group.extensions,
-        containsAll(['jpg', 'jpeg', 'png', 'heic', 'gif', 'mp4', 'mov', 'mkv']),
-      );
-      expect(group.extensions, isNot(contains('pdf')));
-      expect(group.extensions, isNot(contains('txt')));
-    });
-
-    test('Media closed without a choice → nothing; a dialog that fails → '
-        'nothing', () async {
-      expect(await shell.chooseMediaToSend(en), isEmpty);
-      final failing = WindowShell(
-        navigator,
-        home: home,
-        picker: _Broken(),
-        window: window,
-      );
-      expect(await failing.chooseMediaToSend(en), isEmpty);
     });
 
     test('nothing picked → nothing', () async {
