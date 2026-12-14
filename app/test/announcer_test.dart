@@ -70,6 +70,8 @@ void main() {
       'circle': 'tag1',
       // It keeps the folders of the files it is sent.
       'folders': '1',
+      // It answers the check for duplicates.
+      'check': '1',
     });
     await start();
     expect(dnsSd.calls.single.txt, announcement(me, 'tag1', false));

@@ -1960,6 +1960,7 @@ class SendController extends ChangeNotifier {
         device.peer,
         type: device.type,
         folders: device.folders ? true : null,
+        checks: device.checks ? true : null,
       );
     }
     final chosen = targets;

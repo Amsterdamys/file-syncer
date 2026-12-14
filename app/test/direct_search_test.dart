@@ -319,6 +319,32 @@ void main() {
       );
     });
 
+    test('the answer says whether the device can check for duplicates; '
+        'one from before says nothing, and cannot be asked', () async {
+      expect(
+        (await askWho(client, await receiver(), tag: tag))!.checks,
+        isTrue,
+      );
+      const old = {
+        'v': '2',
+        'circle': tag,
+        'folders': true,
+        'who': {'id': macId, 'name': 'MacBook Pro'},
+      };
+      expect(
+        (await askWho(client, await saying(old), tag: tag))!.checks,
+        isFalse,
+      );
+      for (final said in ['1', 1, false]) {
+        final found = await askWho(
+          client,
+          await saying({...old, 'check': said}),
+          tag: tag,
+        );
+        expect(found!.checks, isFalse, reason: '$said');
+      }
+    });
+
     test('the answer says whether the device keeps folders; one from '
         'before (2.1.2 and older) says nothing, and is not known to', () async {
       // The receiver of today.
@@ -1549,6 +1575,22 @@ void main() {
         final listed = await search.all().toList();
         expect(listed.single.peer.name, 'Pixel 8');
         expect(listed.single.folders, isTrue);
+      });
+
+      test('and still can check when its announcement said so', () async {
+        final search = searchOf(
+          () => Stream.fromIterable([
+            FoundDevice(
+              peer: const Peer(id: phoneId, name: "Jordan's MacBook Pro"),
+              address: phone.address,
+              checks: true,
+            ),
+          ]),
+          answer: (base) async => base == phone.address ? phone : null,
+        );
+        final listed = await search.all().toList();
+        expect(listed.single.peer.name, 'Pixel 8');
+        expect(listed.single.checks, isTrue);
       });
 
       test('and the type its announcement said', () async {

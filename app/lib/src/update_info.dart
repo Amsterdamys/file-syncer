@@ -256,8 +256,7 @@ class UpdateInfo {
       // Only when there is something: a version without it is written
       // as it was before there were such lines.
       if (news.isNotEmpty) 'news': news,
-      if (earlier.isNotEmpty)
-        'earlier': [for (final one in earlier) one.toJson()],
+      if (earlier.isNotEmpty) 'earlier': [for (final one in earlier) one.toJson()],
     })}\n',
   );
 }

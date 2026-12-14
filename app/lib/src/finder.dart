@@ -12,7 +12,13 @@ class FoundDevice {
     this.outdated = false,
     this.folders = false,
     this.type = DeviceType.unknown,
+    this.checks = false,
   });
+
+  /// It said that it answers the check for duplicates (`kChecksKey`, in
+  /// its announcement or in its answer to "who is there?"). A device
+  /// that did not say so cannot be asked.
+  final bool checks;
 
   /// What kind of device it said it is (`kTypeKey`, in its announcement
   /// or in its answer to "who is there?"), for its picture.
@@ -116,6 +122,7 @@ FoundDevice? _found(
     address: address,
     outdated: outdated,
     folders: attributes[kFoldersKey] == kKeepsFolders,
+    checks: attributes[kChecksKey] == kCanCheck,
     type: DeviceType.read(attributes[kTypeKey]),
   );
 }

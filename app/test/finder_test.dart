@@ -115,8 +115,45 @@ void main() {
         'tag1',
         false,
       );
-      expect({...now}..remove('folders'), old);
+      expect(
+        {...now}
+          ..remove('folders')
+          ..remove('check'),
+        old,
+      );
       expect(read(now).folders, isTrue);
+    });
+
+    test('a device that announces that it can check for duplicates is '
+        'known to; one that says nothing of it cannot be asked', () {
+      FoundDevice read(Map<String, String> attributes) => foundFrom(
+        name: '0123456789abcdef',
+        attributes: attributes,
+        hostAddresses: ['10.0.0.7'],
+        port: 8765,
+        tag: 'tag1',
+      )!;
+      const old = {'name': 'Pixel%208', 'v': '2', 'circle': 'tag1'};
+      expect(read(old).checks, isFalse);
+      expect(read({...old, 'folders': '1'}).checks, isFalse);
+      expect(read({...old, 'check': '1'}).checks, isTrue);
+      expect(read({...old, 'check': '0'}).checks, isFalse);
+      final now = announcement(
+        const Peer(id: '0123456789abcdef', name: 'Pixel 8'),
+        'tag1',
+        false,
+      );
+      expect(now['check'], '1');
+      expect(read(now).checks, isTrue);
+      // A device that is not set up takes no files, and says nothing.
+      expect(
+        announcement(
+          const Peer(id: '0123456789abcdef', name: 'Pixel 8'),
+          null,
+          false,
+        ).containsKey('check'),
+        isFalse,
+      );
     });
 
     test('the type a device announces is read: one of the three; an '
@@ -148,6 +185,7 @@ void main() {
       expect(
         {...now}
           ..remove('folders')
+          ..remove('check')
           ..remove('type'),
         old,
       );

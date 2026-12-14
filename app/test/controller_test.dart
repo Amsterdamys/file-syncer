@@ -2744,6 +2744,19 @@ void main() {
       },
     );
 
+    test(
+      'that it can check for duplicates is known with it, and stays',
+      () async {
+        final (c, _) = await started();
+        c.sawDevice(tablet, checks: true);
+        expect(c.knownDevices[tablet.id]!.checks, isTrue);
+        c.sawDevice(tablet);
+        expect(c.knownDevices[tablet.id]!.checks, isTrue);
+        c.sawDevice(pixel);
+        expect(c.knownDevices[pixel.id]!.checks, isNull);
+      },
+    );
+
     test('not this device itself, and nothing without a key', () async {
       final (c, _) = await started();
       c.sawDevice(Peer(id: c.settings.id, name: 'Me'));

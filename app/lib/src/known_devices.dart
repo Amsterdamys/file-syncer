@@ -87,6 +87,7 @@ class KnownDevices {
     required DateTime at,
     DeviceType type = DeviceType.unknown,
     bool? folders,
+    bool? checks,
   }) {
     final devices = _of(circle);
     final moment = at.toUtc();
@@ -100,6 +101,7 @@ class KnownDevices {
           ? (before?.type ?? DeviceType.unknown)
           : type,
       folders: folders == true ? true : before?.folders,
+      checks: checks == true ? true : before?.checks,
     );
     _stored(
       (store) => store.saw(
@@ -109,6 +111,7 @@ class KnownDevices {
         at: moment,
         type: type,
         folders: folders,
+        checks: checks,
       ),
     );
   }

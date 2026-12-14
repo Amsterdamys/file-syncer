@@ -92,6 +92,7 @@ void main() {
         'added',
         'type',
         'folders',
+        'checks',
       ]);
     });
 
@@ -251,7 +252,7 @@ void main() {
       final store = open()!;
       addTearDown(store.close);
       expect(lines, isEmpty, reason: 'nothing was moved aside');
-      expect(store.schema, 2);
+      expect(store.schema, LocalStore.newest);
       final devices = store.devices('circle');
       expect([for (final d in devices) d.name], ['Pixel 8', 'MacBook Pro']);
       expect(devices.first.lastSeen, seen);
@@ -269,6 +270,45 @@ void main() {
       expect(store.devices('circle').first.type, DeviceType.phone);
       expect(store.devices('circle').first.folders, isTrue);
       expect(store.devices('circle').first.added, seen);
+    });
+
+    test('a file of the version before the check for duplicates (schema '
+        '2) opens, keeps what it knows, and has room for "can check"', () {
+      final old = rawDatabase(file, version: 0);
+      old.execute('''
+        CREATE TABLE known_devices (
+          circle TEXT NOT NULL,
+          id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          last_seen INTEGER,
+          added INTEGER NOT NULL,
+          type TEXT,
+          folders INTEGER,
+          PRIMARY KEY (circle, id)
+        )
+      ''');
+      final ms = seen.millisecondsSinceEpoch;
+      old.execute(
+        'INSERT INTO known_devices VALUES (?, ?, ?, ?, ?, ?, ?)',
+        <Object?>['circle', 'aaaa1111', 'iPad', ms, ms, 'tablet', 1],
+      );
+      old.execute('PRAGMA user_version = 2');
+      old.dispose();
+
+      final store = open()!;
+      addTearDown(store.close);
+      expect(lines, isEmpty, reason: 'nothing was moved aside');
+      expect(store.schema, 3);
+      final device = store.devices('circle').single;
+      expect(device.type, DeviceType.tablet);
+      expect(device.folders, isTrue);
+      expect(device.checks, isNull);
+      store.saw('circle', id: 'aaaa1111', name: 'iPad', at: seen, checks: true);
+      expect(store.devices('circle').single.checks, isTrue);
+      // A contact that says nothing of it keeps it.
+      store.saw('circle', id: 'aaaa1111', name: 'iPad', at: seen);
+      expect(store.devices('circle').single.checks, isTrue);
+      expect(store.devices('circle').single.folders, isTrue);
     });
 
     test('a damaged file is moved aside, not deleted, and one line says '

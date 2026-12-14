@@ -304,6 +304,7 @@ class AppController extends ChangeNotifier {
     Peer peer, {
     DeviceType type = DeviceType.unknown,
     bool? folders,
+    bool? checks,
   }) {
     final circle = tag;
     if (circle == null || _closed || peer.id == _settings.id) return;
@@ -314,6 +315,7 @@ class AppController extends ChangeNotifier {
       at: now(),
       type: type,
       folders: folders,
+      checks: checks,
     );
     _changed();
   }

@@ -72,6 +72,22 @@ void main() {
       expect(again['bbbb2222']!.folders, isNull);
     });
 
+    test('that a device can check for duplicates is there after a '
+        'restart, and stays when a later contact says nothing of it', () {
+      final store = memoryStore();
+      KnownDevices(store: store)
+        ..saw('circle', id: 'aaaa1111', name: 'iPad', at: seen, checks: true)
+        ..saw('circle', id: 'bbbb2222', name: 'Pixel 8', at: seen)
+        ..saw('circle', id: 'aaaa1111', name: 'iPad', at: seen);
+      final again = KnownDevices(store: store).byId('circle');
+      expect(again['aaaa1111']!.checks, isTrue);
+      expect(again['bbbb2222']!.checks, isNull);
+      final memory = KnownDevices()
+        ..saw('circle', id: 'aaaa1111', name: 'iPad', at: seen, checks: true)
+        ..saw('circle', id: 'aaaa1111', name: 'iPad', at: seen);
+      expect(memory.of('circle').single.checks, isTrue);
+    });
+
     test('in memory alone it is the same', () {
       final known = KnownDevices()
         ..saw(

@@ -391,7 +391,6 @@ void main() {
       expect(tile(sr, SeenUnit.days, 1), 'pre 1 dan');
       expect(tile(sr, SeenUnit.days, 3), 'pre 3 dana');
     });
-
   });
 
   test('the tutorial\'s words, as the owner reads them', () {

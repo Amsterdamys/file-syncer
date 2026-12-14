@@ -12,7 +12,12 @@ class KnownDevice {
     this.lastSeen,
     this.type = DeviceType.unknown,
     this.folders,
+    this.checks,
   });
+
+  /// It said that it answers the check for duplicates (`true`); `null`
+  /// when it never said so: it cannot be asked.
+  final bool? checks;
 
   /// What kind of device it said it is when it last said so: its
   /// picture while it is not there. [DeviceType.unknown] for one that
@@ -57,7 +62,7 @@ class LocalStore {
   final Database _db;
 
   /// The number of the schema this version of the app works with.
-  static const int newest = 2;
+  static const int newest = 3;
 
   /// Step `n` takes a database from schema `n` to `n + 1`. A step is
   /// never changed once it was published: a later change is a new step.
@@ -80,6 +85,9 @@ class LocalStore {
     (db) => db
       ..execute('ALTER TABLE known_devices ADD COLUMN type TEXT')
       ..execute('ALTER TABLE known_devices ADD COLUMN folders INTEGER'),
+    // 2 → 3: that a device said it answers the check for duplicates (1;
+    // NULL when it never said). The rows stay.
+    (db) => db.execute('ALTER TABLE known_devices ADD COLUMN checks INTEGER'),
   ];
 
   /// A database that lives in memory and goes with it: for tests, and for
@@ -188,7 +196,8 @@ class LocalStore {
   /// the order they were first written down in.
   List<KnownDevice> devices(String circle) => [
     for (final row in _db.select(
-      'SELECT id, name, last_seen, added, type, folders FROM known_devices '
+      'SELECT id, name, last_seen, added, type, folders, checks '
+      'FROM known_devices '
       'WHERE circle = ? ORDER BY added, rowid',
       [circle],
     ))
@@ -205,6 +214,7 @@ class LocalStore {
         ),
         type: DeviceType.read(row['type']),
         folders: row['folders'] == 1 ? true : null,
+        checks: row['checks'] == 1 ? true : null,
       ),
   ];
 
@@ -220,17 +230,28 @@ class LocalStore {
     required DateTime at,
     DeviceType type = DeviceType.unknown,
     bool? folders,
+    bool? checks,
   }) {
     final ms = at.toUtc().millisecondsSinceEpoch;
     _db.execute(
       'INSERT INTO known_devices '
-      '(circle, id, name, last_seen, added, type, folders) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?) '
+      '(circle, id, name, last_seen, added, type, folders, checks) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (circle, id) DO UPDATE SET '
       'name = excluded.name, last_seen = excluded.last_seen, '
       'type = COALESCE(excluded.type, type), '
-      'folders = COALESCE(excluded.folders, folders)',
-      [circle, id, name, ms, ms, type.wire, folders == true ? 1 : null],
+      'folders = COALESCE(excluded.folders, folders), '
+      'checks = COALESCE(excluded.checks, checks)',
+      [
+        circle,
+        id,
+        name,
+        ms,
+        ms,
+        type.wire,
+        folders == true ? 1 : null,
+        checks == true ? 1 : null,
+      ],
     );
   }
 

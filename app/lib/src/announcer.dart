@@ -50,6 +50,8 @@ Map<String, String> announcement(
   // It saves a file in the folder it comes with. A device that cannot
   // take files says nothing of it.
   if (tag != null) kFoldersKey: kKeepsFolders,
+  // It answers the check for duplicates.
+  if (tag != null) kChecksKey: kCanCheck,
   // The picture the other devices show it with.
   if (tag != null) kTypeKey: ?type.wire,
 };
