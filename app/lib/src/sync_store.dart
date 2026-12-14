@@ -478,9 +478,14 @@ class SyncStore {
 
   final Database _db;
 
-  /// Does [work] as one change: all of it, or nothing.
+  int _depth = 0;
+
+  /// Does [work] as one change: all of it, or nothing. One inside
+  /// another is part of the outer one.
   T transaction<T>(T Function() work) {
+    if (_depth > 0) return work();
     _db.execute('BEGIN');
+    _depth++;
     try {
       final result = work();
       _db.execute('COMMIT');
@@ -488,6 +493,8 @@ class SyncStore {
     } on Object {
       _db.execute('ROLLBACK');
       rethrow;
+    } finally {
+      _depth--;
     }
   }
 
@@ -732,6 +739,12 @@ class SyncStore {
         row['modified'] as int,
       ),
   };
+
+  void putBaseline(String circle, String rule, String device, SyncFile file) =>
+      _db.execute(
+        'INSERT OR REPLACE INTO sync_baseline VALUES (?, ?, ?, ?, ?, ?)',
+        [circle, rule, device, file.relPath, file.bytes, file.modified],
+      );
 
   void dropBaseline(
     String circle,

@@ -41,16 +41,17 @@ void main() {
 
   Future<void> open() async {
     store = LocalStore.open(dbFile, log: (_) {})!;
-    incoming = SyncIncoming(
-      store: store.sync,
-      circle: () => 'tag',
-      receivingFolder: () => dest.path,
-      now: () => DateTime.utc(2026, 12, 15, 10),
-    )
-      ..sink = sink
-      ..onQuestion = asked.add
-      ..sources = (() => sources)
-      ..addListener(() => changes++);
+    incoming =
+        SyncIncoming(
+            store: store.sync,
+            circle: () => 'tag',
+            receivingFolder: () => dest.path,
+            now: () => DateTime.utc(2026, 12, 15, 10),
+          )
+          ..sink = sink
+          ..onQuestion = asked.add
+          ..sources = (() => sources)
+          ..addListener(() => changes++);
     receiver = await Receiver.start(
       security: testIdentity.serverContext(),
       folder: () => dest,
@@ -136,7 +137,12 @@ void main() {
     for (final name in names) {
       final file = File('${src.path}/$name')..writeAsStringSync('x');
       outcomes.add(
-        await client.upload(base, file, reply!.id!, delivery: 'd-${name.replaceAll('.', '_')}'),
+        await client.upload(
+          base,
+          file,
+          reply!.id!,
+          delivery: 'd-${name.replaceAll('.', '_')}',
+        ),
       );
     }
     await client.done(base, reply!.id!);
@@ -281,11 +287,10 @@ void main() {
     expect(reply.reply!.scope, SyncScope.fresh);
     expect(reply.reply!.wider, SyncWider.asking);
     final question = incoming.questions.single;
-    expect((question.wider, question.scope, question.count), (
-      true,
-      SyncScope.all,
-      42,
-    ));
+    expect(
+      (question.wider, question.scope, question.count),
+      (true, SyncScope.all, 42),
+    );
     expect(asked, hasLength(2));
     incoming.decline(pixel.id, rule);
     expect(incoming.folders.single.state, SyncState.allowed);
@@ -336,23 +341,25 @@ void main() {
     expect(asked.last.rule, id(11));
   });
 
-  test('a folder that this device copies from cannot be a destination',
-      () async {
-    final source = Directory('${tmp.path}/Pictures')..createSync();
-    sources = [source.path];
-    await ask();
-    expect(
-      incoming.allow(pixel.id, rule, destination: '${source.path}/In'),
-      IncomingRefusal.overlap,
-    );
-    expect(incoming.questions, hasLength(1));
-    expect(incoming.allow(pixel.id, rule), isNull);
-    expect(
-      incoming.changeDestination(pixel.id, rule, tmp.path),
-      IncomingRefusal.overlap,
-    );
-    expect(incoming.destinations, ['${dest.path}/Screenshots']);
-  });
+  test(
+    'a folder that this device copies from cannot be a destination',
+    () async {
+      final source = Directory('${tmp.path}/Pictures')..createSync();
+      sources = [source.path];
+      await ask();
+      expect(
+        incoming.allow(pixel.id, rule, destination: '${source.path}/In'),
+        IncomingRefusal.overlap,
+      );
+      expect(incoming.questions, hasLength(1));
+      expect(incoming.allow(pixel.id, rule), isNull);
+      expect(
+        incoming.changeDestination(pixel.id, rule, tmp.path),
+        IncomingRefusal.overlap,
+      );
+      expect(incoming.destinations, ['${dest.path}/Screenshots']);
+    },
+  );
 
   test('a phone has no "open folder": it counts as "notify"', () async {
     final phone = SyncIncoming(
@@ -394,14 +401,20 @@ void main() {
     addTearDown(old.close);
     final at = Uri.parse('https://127.0.0.1:${old.port}');
     expect((await client.whoSyncs(at))!.sync, isFalse);
-    expect((await client.syncAsk(at, SyncAsk(
-      from: pixel,
-      to: 'bbbbbbbbbbbbbb09',
-      rule: rule,
-      folder: 'Screenshots',
-      scope: SyncScope.fresh,
-      count: 0,
-      bytes: 0,
-    ))).cannot, isTrue);
+    expect(
+      (await client.syncAsk(
+        at,
+        SyncAsk(
+          from: pixel,
+          to: 'bbbbbbbbbbbbbb09',
+          rule: rule,
+          folder: 'Screenshots',
+          scope: SyncScope.fresh,
+          count: 0,
+          bytes: 0,
+        ),
+      )).cannot,
+      isTrue,
+    );
   });
 }

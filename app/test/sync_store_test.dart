@@ -206,7 +206,14 @@ void main() {
       sync.putDestination('c', aDest('mac1'));
       sync.putPending('c', rule, 'mac1', aPending('a.png'));
       sync.putPending('c', rule, 'mac1', aPending('b.png'));
-      sync.deliver('c', rule, 'mac1', aPending('a.png'), matched: false, at: at);
+      sync.deliver(
+        'c',
+        rule,
+        'mac1',
+        aPending('a.png'),
+        matched: false,
+        at: at,
+      );
       sync.deliver('c', rule, 'mac1', aPending('b.png'), matched: true, at: at);
       final dest = sync.destination('c', rule, 'mac1')!;
       expect((dest.saved, dest.matched), (1, 1));

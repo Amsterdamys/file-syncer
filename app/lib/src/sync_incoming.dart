@@ -165,8 +165,7 @@ class _Book implements SyncBook {
   final SyncIncoming _owner;
   final String _circle;
 
-  SyncStore get _store =>
-      _owner._store ?? (throw StateError('no database'));
+  SyncStore get _store => _owner._store ?? (throw StateError('no database'));
 
   @override
   SyncRecord? rule(String sender, String rule) =>
@@ -218,20 +217,16 @@ class _Book implements SyncBook {
 /// It tells its listeners when anything of that changes.
 class SyncIncoming extends ChangeNotifier {
   SyncIncoming({
-    required SyncStore? store,
-    required String? Function() circle,
-    required String Function() receivingFolder,
+    required this._store,
+    required this._circle,
+    required this._receivingFolder,
     this.sources,
     this.canOpenFolder = true,
     this.windowsNames = false,
     this.maxOpen = 10,
-    DateTime Function() now = DateTime.now,
-    void Function(String line)? log,
-  }) : _store = store,
-       _circle = circle,
-       _receivingFolder = receivingFolder,
-       _now = now,
-       _log = log;
+    this._now = DateTime.now,
+    this._log,
+  });
 
   SyncStore? _store;
   final String? Function() _circle;
@@ -367,10 +362,8 @@ class SyncIncoming extends ChangeNotifier {
       ) ??
       const [];
 
-  bool _overlapsSource(String folder) =>
-      (sources?.call() ?? const <String>[]).any(
-        (source) => syncFoldersOverlap(source, folder),
-      );
+  bool _overlapsSource(String folder) => (sources?.call() ?? const <String>[])
+      .any((source) => syncFoldersOverlap(source, folder));
 
   IncomingRefusal? _change(
     String sender,
@@ -501,7 +494,8 @@ class SyncIncoming extends ChangeNotifier {
     switch (event) {
       case SyncAsked(:final record, :final fresh):
         final row = _stored(
-          (store, circle) => store.incoming(circle, record.sender.id, record.rule),
+          (store, circle) =>
+              store.incoming(circle, record.sender.id, record.rule),
         );
         // A question past the cap was not kept: nothing to show.
         if (row == null || !row.record.isAsking) return;
@@ -509,7 +503,12 @@ class SyncIncoming extends ChangeNotifier {
         if (fresh) onQuestion?.call(_question(row));
       case SyncEnded():
         notifyListeners();
-      case SyncBatchStarted(:final rule, :final from, :final count, :final bytes):
+      case SyncBatchStarted(
+        :final rule,
+        :final from,
+        :final count,
+        :final bytes,
+      ):
         _unusable.remove((from.id, rule));
         _receiving = IncomingProgress(
           sender: from,
@@ -544,7 +543,13 @@ class SyncIncoming extends ChangeNotifier {
   void _finished(SyncBatchFinished event) {
     if (event.nothingSaved) return;
     final row = _stored((store, circle) {
-      store.addSaved(circle, event.from.id, event.rule, event.names.length, _now());
+      store.addSaved(
+        circle,
+        event.from.id,
+        event.rule,
+        event.names.length,
+        _now(),
+      );
       return store.incoming(circle, event.from.id, event.rule);
     });
     final after = row?.after ?? AfterArrival.notify;
