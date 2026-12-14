@@ -167,6 +167,21 @@ device any more: …".
   "its own path": the error number says what to look for.
 - Seen only in tests; nothing of this was run on a phone.
 
+## A chosen device's tile stands out more; three tests fail on a busy Mac (2026-12-14)
+
+- The owner found a chosen tile too hard to tell from the others, and
+  its name moved to a second line when ticked. Now the name always
+  leaves the tick's room, the tick is larger (21), the rim is 3 wide
+  and the fill is stronger in both looks (as strong as the words on it
+  stay readable: 4.5 to 1). This is stronger than the V03 drawing; the
+  designer has not redrawn it. Seen only in tests.
+- **Tests that depend on the clock fail when the Mac is very busy**
+  (load over 20): "the screen is not told more than five times a
+  second" in `send_controller_test.dart` and two of "a device that was
+  not there at the review" in `send_check_test.dart`. Alone, and in a
+  whole run on a quiet Mac, they pass. To do: give them a clock of
+  their own.
+
 ## The test build with all of Tide and V03 is on four devices (2026-12-14)
 
 Test version 2.2.0 (inner build 11) on the Windows laptop, the Mac and

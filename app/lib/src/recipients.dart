@@ -48,7 +48,7 @@ class TileStyle {
     required this.cell,
     required this.radius,
     this.corner = 9,
-    this.mark = 17,
+    this.mark = 21,
     this.dot = 10,
     this.picture = 44,
     this.pictureGap = 8,
@@ -112,7 +112,7 @@ class TileStyle {
         gap: 5,
         cell: panels > 0 ? 94 : 102,
         radius: Tide.deviceRadius,
-        mark: 16,
+        mark: 21,
         dot: 6.5,
         picture: 60,
         pictureGap: 11,
@@ -130,7 +130,7 @@ class TileStyle {
       gap: wide ? 3 : 1,
       cell: wide ? (panels > 0 ? 82 : 88) : 66,
       radius: Tide.deviceRadius,
-      mark: 16,
+      mark: 21,
       dot: 6.5,
       picture: wide ? 44 : 38,
     );
@@ -174,7 +174,7 @@ class TileStyle {
   /// How far in from a computer's tile's corner the tick stands, and the
   /// room a chosen tile's name leaves for it.
   static const double markInset = 6;
-  static const double markRoom = 13;
+  static const double markRoom = 18;
 
   /// The least a phone's picture is high.
   static const double pictureLeast = 22;
@@ -1503,7 +1503,7 @@ class _RecipientTileState extends State<RecipientTile> {
         Padding(
           // The tick's room.
           padding: EdgeInsetsDirectional.only(
-            end: choice.chosen ? TileStyle.markRoom : 0,
+            end: TileStyle.markRoom,
           ),
           child: Text(
             words.name,
@@ -1612,7 +1612,7 @@ class _RecipientTileState extends State<RecipientTile> {
           degrees: 40,
           radius: style.radius,
           border: edge,
-          borderWidth: ring ? 2.5 : (chosen ? 2 : 1),
+          borderWidth: chosen || ring ? 3 : 1,
         ),
         child: Material(
           type: MaterialType.transparency,

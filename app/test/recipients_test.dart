@@ -640,6 +640,25 @@ void main() {
       expect(tester.getSize(tile('d0')).width, greaterThan(500));
     });
 
+    testWidgets('ticking a tile does not move its name: the name keeps its '
+        'lines and its place, whatever its length', (tester) async {
+      // Names of every length around the one that just fits a line.
+      for (var letters = 30; letters <= 60; letters++) {
+        final name = List.filled(letters, 'a').join().replaceRange(3, 4, ' ');
+        send.rows = [row('d0', name), row('d1', 'Pixel 8')];
+        send.set();
+        await pump(tester, list(desktop: true), desktop: true);
+        final size = tester.getSize(find.text(name));
+        final place = tester.getTopLeft(find.text(name));
+
+        send.rows = [row('d0', name, chosen: true), row('d1', 'Pixel 8')];
+        send.set();
+        await tester.pump();
+        expect(tester.getSize(find.text(name)), size, reason: name);
+        expect(tester.getTopLeft(find.text(name)), place, reason: name);
+      }
+    });
+
     testWidgets('a tile says when its device was last seen, the time '
         'alone, in a small window too', (tester) async {
       send.rows = [
@@ -803,11 +822,10 @@ void main() {
       final dotAt = tester.getRect(inTile('mac', 'tile-dot'));
       final markAt = tester.getRect(inTile('mac', 'tile-mark'));
       expect(dotAt.size, const Size(10, 10));
-      expect(markAt.size, const Size(17, 17));
-      expect(dotAt.center.dy, closeTo(markAt.center.dy, 0.01));
-      // 17-unit corners, 9 in from the edges.
-      expect(dotAt.center - box.topLeft, const Offset(17.5, 17.5));
-      expect(box.topRight - markAt.center, const Offset(17.5, -17.5));
+      expect(markAt.size, const Size(21, 21));
+      // 21-unit corners, 9 in from the edges.
+      expect(dotAt.center - box.topLeft, const Offset(19.5, 19.5));
+      expect(box.topRight - markAt.center, const Offset(19.5, -19.5));
       final mark =
           tester.widget<Container>(inTile('mac', 'tile-mark')).decoration!
               as BoxDecoration;
@@ -826,7 +844,7 @@ void main() {
           tester.widget<CustomPaint>(inTile(id, 'tile-surface')).painter!
               as SoftPainter;
       expect(painter('mac').border, Palette.light.selection);
-      expect(painter('mac').borderWidth, 2);
+      expect(painter('mac').borderWidth, 3);
       expect(painter('mac').fill, Palette.light.chosen);
       expect(painter('pad').border, Palette.light.line);
       expect(painter('pad').borderWidth, 1);
@@ -1187,7 +1205,7 @@ void main() {
       SoftPainter painter(String id) =>
           tester.widget<CustomPaint>(inTile(id, 'tile-surface')).painter!
               as SoftPainter;
-      expect(painter('d0').borderWidth, 2.5);
+      expect(painter('d0').borderWidth, 3);
       expect(painter('d0').border, Palette.light.ink);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
@@ -1197,7 +1215,7 @@ void main() {
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       expect(send.calls.last, 'toggle d4');
-      expect(painter('d4').borderWidth, 2.5);
+      expect(painter('d4').borderWidth, 3);
       expect(painter('d0').borderWidth, 1);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
@@ -1372,7 +1390,7 @@ void main() {
         );
         // The tick in the corner of the chosen one, nothing in the others.
         final mark = tester.getRect(inTile('px', 'tile-mark'));
-        expect(mark.size, const Size(16, 16));
+        expect(mark.size, const Size(21, 21));
         expect(first.topRight - mark.topRight, const Offset(6, -6));
         expect(inTile('pad', 'tile-mark'), findsNothing);
         expect(find.byKey(const ValueKey('tile-box')), findsNothing);

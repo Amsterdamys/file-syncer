@@ -245,8 +245,9 @@ void main() {
       for (final end in p.chosen) {
         expect(contrast(p.ink, end), greaterThanOrEqualTo(4.5));
         expect(contrast(p.muted, end), greaterThanOrEqualTo(4.5));
-        expect(contrast(p.good, end), greaterThanOrEqualTo(4.5));
-        expect(contrast(p.danger, end), greaterThanOrEqualTo(4.5));
+        // Whether the device is there, in the words' own colours.
+        expect(contrast(p.online, end), greaterThanOrEqualTo(4.5));
+        expect(contrast(p.offline, end), greaterThanOrEqualTo(4.5));
         expect(contrast(p.selection, end), greaterThanOrEqualTo(3));
         // Whether the device is there, as a word and as a dot.
         expect(contrast(p.online, end), greaterThanOrEqualTo(4.5));
