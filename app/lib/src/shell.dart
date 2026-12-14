@@ -88,7 +88,33 @@ class Incoming {
     required this.bytes,
     required this.folder,
     this.files = const [],
+    this.checked = false,
+    this.skipped = 0,
+    this.skippedBytes = 0,
+    this.copies = 0,
+    this.copyBytes = 0,
   });
+
+  /// The sender checked for duplicates first. Its folders then go into
+  /// the folders of those names that are here, and the numbers below
+  /// say what it found; without a check they are all nothing.
+  final bool checked;
+
+  /// How many files the sender leaves out because they are here
+  /// already, and their size.
+  final int skipped;
+  final int skippedBytes;
+
+  /// How many of the [count] files are copies its user asked for of
+  /// files that are here (each marked in [files], `OfferFile.copy`), and
+  /// their size: they are saved under numbered names.
+  final int copies;
+  final int copyBytes;
+
+  /// The files that are not here yet, or are here in another version,
+  /// and their size: "Save 3 new files and 5 copies?".
+  int get newCount => count - copies;
+  int get newBytes => bytes - copyBytes;
 
   /// The files, when the sender listed them: for a question that has
   /// room to show them.

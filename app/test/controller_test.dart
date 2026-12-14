@@ -756,6 +756,91 @@ void main() {
       ]);
     });
 
+    test('a request that was checked for duplicates: the arrival says '
+        'what is new, what is a copy and what was skipped, and the copy '
+        'has the name it was saved under', () async {
+      final (c, phone) = await started();
+      File('${folder.path}/Coast.mov')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([1, 2, 3]);
+      final id =
+          (await phone.offer(
+                2,
+                5,
+                files: {'Trail.jpg': 2, 'Coast.mov': 3},
+                copies: {'Coast.mov'},
+                plan: {
+                  'place': await phone.place(),
+                  'skipped': 4,
+                  'skippedBytes': 400,
+                  'copies': 1,
+                  'copyBytes': 3,
+                },
+              ))['id']
+              as String;
+      expect(await phone.put('Trail.jpg', [7, 7], id, file: 0), 200);
+      await eventually(() => c.arrival != null);
+      var arrival = c.arrival!;
+      expect(arrival.checked, isTrue);
+      expect((arrival.skipped, arrival.skippedBytes), (4, 400));
+      expect((arrival.copies, arrival.copyBytes), (1, 3));
+      expect((arrival.newCount, arrival.newBytes), (1, 2));
+      expect(arrival.files.map((f) => f.copy), [false, true]);
+      expect((arrival.savedNew, arrival.copied), (1, 0));
+      expect(await phone.put('Coast.mov', [1, 2, 3], id, file: 1), 200);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      arrival = c.arrival!;
+      expect((arrival.savedNew, arrival.copied), (1, 1));
+      expect(arrival.files[1].name, 'Coast (2).mov');
+      expect(arrival.ok, isTrue);
+      expect(File('${folder.path}/Coast.mov').readAsBytesSync(), [1, 2, 3]);
+    });
+
+    test('a request that was not checked says nothing of the kind', () async {
+      final (c, phone) = await started();
+      final id = (await phone.offer(1, 2, files: {'a.bin': 2}))['id'] as String;
+      expect(await phone.put('a.bin', [7, 7], id, file: 0), 200);
+      await eventually(() => c.arrival != null);
+      final arrival = c.arrival!;
+      expect(arrival.checked, isFalse);
+      expect((arrival.skipped, arrival.copies, arrival.copied), (0, 0, 0));
+      expect((arrival.newCount, arrival.newBytes), (1, 2));
+    });
+
+    test('with "Ask me first" the question is handed the new files, the '
+        'copies and what is skipped, with their sizes', () async {
+      final (c, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      final asking = phone.offer(
+        3,
+        15,
+        files: {'Trail.jpg': 2, 'Coast.mov': 3, 'Lake.jpg': 10},
+        copies: {'Coast.mov', 'Lake.jpg'},
+        plan: {
+          'place': await phone.place(),
+          'skipped': 3,
+          'skippedBytes': 300,
+          'copies': 2,
+          'copyBytes': 13,
+        },
+      );
+      final shell = c.shell as FakeShell;
+      await eventually(() => shell.askedAbout.isNotEmpty);
+      final question = shell.askedAbout.single;
+      expect(question.checked, isTrue);
+      expect((question.count, question.bytes), (3, 15));
+      expect((question.newCount, question.newBytes), (1, 2));
+      expect((question.copies, question.copyBytes), (2, 13));
+      expect((question.skipped, question.skippedBytes), (3, 300));
+      expect(question.files.map((f) => f.copy), [false, true, true]);
+      shell.answer(false);
+      expect((await asking)['state'], isNotNull);
+      // Declined: nothing is in the folder.
+      expect(folder.existsSync() ? folder.listSync() : const [], isEmpty);
+    });
+
     test('a sender that tells no names: each file gets its row when it '
         'starts', () async {
       final (c, phone) = await started();

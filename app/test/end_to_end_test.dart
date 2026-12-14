@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
+import 'package:screensync/src/duplicate_check.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -212,6 +213,122 @@ void main() {
     expect(File('${dest.path}/Trip/day 1/b.txt').readAsBytesSync(), [2, 2]);
   });
 
+  test(
+    'a folder that is partly there: the check finds what matches, the '
+    'new files and another version go into the folder that is there, '
+    'a copy gets a numbered name, and nothing that was there changes',
+    () async {
+      // On the receiving device: Trip with three files.
+      Directory('${dest.path}/Trip/Day 1').createSync(recursive: true);
+      File('${dest.path}/Trip/Coast.mov').writeAsBytesSync([1, 2, 3]);
+      File('${dest.path}/Trip/Day 1/Beach.jpg').writeAsBytesSync([4, 4]);
+      File('${dest.path}/Trip/Route.pdf').writeAsBytesSync([5, 5, 5]);
+      // On this one: the same Coast and Beach, a Route with other contents
+      // of the same size, and a new Guide.
+      final trip = Directory('${src.path}/Trip')..createSync();
+      Directory('${trip.path}/Day 1').createSync();
+      File('${trip.path}/Coast.mov').writeAsBytesSync([1, 2, 3]);
+      File('${trip.path}/Day 1/Beach.jpg').writeAsBytesSync([4, 4]);
+      File('${trip.path}/Route.pdf').writeAsBytesSync([6, 6, 6]);
+      File('${trip.path}/Guide.pdf').writeAsBytesSync([7]);
+      final picked = filesUnder(trip);
+      final names = [for (final one in picked) fileName(one.file)];
+      final client = clientOf('t0k');
+      addTearDown(client.close);
+      final found = (await checkDevice(
+        net: CheckNet(
+          presence: client.presence,
+          same: client.same,
+          end: client.endCheck,
+          pollEvery: const Duration(milliseconds: 5),
+        ),
+        base: base(),
+        deviceId: 'mac1',
+        sources: [
+          for (final (i, one) in picked.indexed)
+            CheckSource(
+              i,
+              one.file,
+              names[i],
+              one.file.lengthSync(),
+              folder: one.folder,
+            ),
+        ],
+        digests: SourceDigests(),
+        cancelled: () => false,
+      ))!;
+      Finding of(String name) => found.findings[names.indexOf(name)]!.finding;
+      expect(of('Coast.mov'), Finding.match);
+      expect(of('Beach.jpg'), Finding.match);
+      expect(of('Route.pdf'), Finding.different);
+      expect(of('Guide.pdf'), Finding.fresh);
+      expect(
+        found.findings[names.indexOf('Coast.mov')]!.copyName,
+        'Coast (2).mov',
+      );
+
+      // Confirmed: Beach is skipped, Coast goes once more as a copy.
+      final going = [
+        for (final one in picked)
+          if (fileName(one.file) != 'Beach.jpg') one,
+      ];
+      final folders = {for (final one in going) one.file.path: one.folder};
+      final saved = <String>[];
+      final runner = SendRunner(
+        me: () => me,
+        find: (_) async => null,
+        offer: client.offer,
+        check: client.check,
+        done: client.done,
+        upload: client.upload,
+      );
+      final result = await runner.run(
+        [for (final one in going) one.file],
+        kind: OfferKind.files,
+        target: SavedDevice(id: 'mac1', name: 'Mac', address: base()),
+        folderOf: (file) => folders[file.path],
+        plan: SendPlan(
+          place: found.place!,
+          skipped: 1,
+          skippedBytes: 2,
+          copies: {
+            for (final (i, one) in going.indexed)
+              if (fileName(one.file) == 'Coast.mov') i,
+          },
+        ),
+        onSaved: (_, name) => saved.add(name),
+      );
+      expect((result.end, result.sent, result.failed), (SendEnd.done, 3, 0));
+      final there =
+          dest
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((f) => f.path.substring(dest.path.length + 1))
+              .toList()
+            ..sort();
+      expect(there, [
+        'Trip/Coast (2).mov',
+        'Trip/Coast.mov',
+        'Trip/Day 1/Beach.jpg',
+        'Trip/Guide.pdf',
+        'Trip/Route (2).pdf',
+        'Trip/Route.pdf',
+      ]);
+      expect(saved..sort(), [
+        'Trip/Coast (2).mov',
+        'Trip/Guide.pdf',
+        'Trip/Route (2).pdf',
+      ]);
+      expect(File('${dest.path}/Trip/Route.pdf').readAsBytesSync(), [5, 5, 5]);
+      expect(File('${dest.path}/Trip/Route (2).pdf').readAsBytesSync(), [
+        6,
+        6,
+        6,
+      ]);
+      expect(File('${dest.path}/Trip/Coast.mov').readAsBytesSync(), [1, 2, 3]);
+    },
+  );
+
   test('a file that grew after it was offered is refused as one failed '
       'file, though its body takes longer to come than an answer may '
       'take, and the next file of the send arrives', () async {
@@ -249,6 +366,7 @@ void main() {
             required from,
             to,
             files = const [],
+            plan,
             timeout = const Duration(seconds: 5),
           }) async {
             final reply = await client.offer(

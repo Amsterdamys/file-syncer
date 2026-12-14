@@ -33,7 +33,38 @@ class Arrival {
     this.folder,
     this.canShowSaved = false,
     this.id,
+    this.checked = false,
+    this.skipped = 0,
+    this.skippedBytes = 0,
+    this.copies = 0,
+    this.copyBytes = 0,
   });
+
+  /// The sender checked for duplicates first; the numbers below say
+  /// what it found. Without a check they are all nothing.
+  final bool checked;
+
+  /// How many files the sender left out because they are here already,
+  /// and their size: "Already here · skipped 5".
+  final int skipped;
+  final int skippedBytes;
+
+  /// How many of the [count] files are copies the sender's user asked
+  /// for of files that are here (each marked, [FileView.copy]), and
+  /// their size.
+  final int copies;
+  final int copyBytes;
+
+  /// The files that were not here, or were here in another version.
+  int get newCount => count - copies;
+  int get newBytes => bytes - copyBytes;
+
+  /// How many copies are saved so far, and how many of the other files:
+  /// "3 saved · 5 copies".
+  int get copied =>
+      files.where((file) => file.copy && file.stage == FileStage.done).length;
+  int get savedNew =>
+      files.where((file) => !file.copy && file.stage == FileStage.done).length;
 
   /// What arrives, as one thing: another request has another.
   final Object? id;
@@ -90,7 +121,10 @@ class TextReceipt {
 
 /// One file of an arrival, while the arrival is shown.
 class _Row {
-  _Row(this.index, this.name, this.bytes);
+  _Row(this.index, this.name, this.bytes, {this.copy = false});
+
+  /// The sender marked it as a copy of a file that is here.
+  final bool copy;
 
   /// The row the receiver names it by: its place in the request.
   final int index;
@@ -108,6 +142,7 @@ class _Row {
     through: received,
     progress: progress,
     index: index,
+    copy: copy,
   );
 }
 
@@ -115,7 +150,7 @@ class _Row {
 class _Coming {
   _Coming(this.offer) {
     for (final (i, file) in offer.files.indexed) {
-      rows[i] = _Row(i, file.name, file.bytes);
+      rows[i] = _Row(i, file.name, file.bytes, copy: file.copy);
     }
   }
 
@@ -571,6 +606,11 @@ class AppController extends ChangeNotifier {
     folder: coming.folder,
     canShowSaved: coming.over && coming.names.isNotEmpty,
     id: coming,
+    checked: coming.offer.plan != null,
+    skipped: coming.offer.plan?.skipped ?? 0,
+    skippedBytes: coming.offer.plan?.skippedBytes ?? 0,
+    copies: coming.offer.plan?.copies ?? 0,
+    copyBytes: coming.offer.plan?.copyBytes ?? 0,
   );
 
   /// What the last arrival that ended left in the folder, to show there.
@@ -1028,6 +1068,11 @@ class AppController extends ChangeNotifier {
       bytes: offer.bytes,
       folder: _settings.folder,
       files: offer.files,
+      checked: offer.plan != null,
+      skipped: offer.plan?.skipped ?? 0,
+      skippedBytes: offer.plan?.skippedBytes ?? 0,
+      copies: offer.plan?.copies ?? 0,
+      copyBytes: offer.plan?.copyBytes ?? 0,
     );
     return shell
         .ask(request, strings)

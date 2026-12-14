@@ -7,6 +7,7 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'connection_check.dart';
 import 'controller.dart';
+import 'duplicate_check.dart';
 import 'finder.dart';
 import 'l10n.dart';
 import 'peer_client.dart';
@@ -102,7 +103,23 @@ class DeviceView {
     this.id = '',
     this.files = const [],
     this.resending = false,
+    this.nothingToSend = false,
   });
+
+  /// The check found every file on it already, and no copy was asked
+  /// for: nothing was sent to it and it was asked nothing.
+  final bool nothingToSend;
+
+  /// How many of its files were left out because they are on it
+  /// already; how many were sent as copies of files that are on it; and
+  /// how many were sent that it did not have. [sentCount] is the last
+  /// two together: everything that travelled and arrived.
+  int get skippedCount =>
+      files.where((file) => file.stage == FileStage.skipped).length;
+  int get copiedCount =>
+      files.where((file) => file.stage == FileStage.done && file.copy).length;
+  int get newSentCount =>
+      files.where((file) => file.stage == FileStage.done && !file.copy).length;
 
   /// What it misses is being sent to it again, by the user's **Resend**:
   /// it waits or is under way with those files alone.
@@ -140,7 +157,7 @@ class DeviceView {
   List<FileView> get missing => over
       ? [
           for (final file in files)
-            if (file.stage != FileStage.done) file,
+            if (!file.stage.there) file,
         ]
       : const [];
 
@@ -252,7 +269,13 @@ class SendView {
     this.canResend = false,
     this.mayLoseFolders = const [],
     this.draft,
+    this.check,
   });
+
+  /// Of a list that is reviewed: what the check for duplicates found on
+  /// each of its devices, and the user's choices. `null` when nothing
+  /// checks (and from Send on).
+  final CheckView? check;
 
   /// Of a list that is reviewed: what it is, as one thing. Choosing
   /// files anew gives another, leaving a file out does not. `null` from
@@ -363,6 +386,40 @@ class ResendPlan {
   int get count => parts.fold(0, (all, part) => all + part.files.length);
 }
 
+/// What [SendController.confirmChecked] did.
+enum Confirmed {
+  /// The list became a send, as the check and the choices say.
+  sent,
+
+  /// Everything is on every device already, and no copy was asked for:
+  /// nothing was sent, nobody was asked, and the list is closed.
+  nothing,
+
+  /// A file changed on this device since it was checked: nothing was
+  /// sent, the list is being checked again (every choice of copies is
+  /// off), and **Send** has to be pressed again.
+  changed,
+
+  /// A device is still being asked, or has files that could not be
+  /// checked: nothing was done.
+  notReady,
+
+  /// There is no list, or it is empty: nothing was done.
+  none,
+}
+
+/// What is done with one file for one device.
+enum _Act {
+  /// It is sent: it is not there, or another version is.
+  send,
+
+  /// It is there, and is sent once more because the user asked.
+  copy,
+
+  /// It is there, and is left out.
+  skip,
+}
+
 /// One file of a send, while the send exists.
 class _Row {
   _Row(this.index, this.name, this.bytes, this.folder);
@@ -378,6 +435,15 @@ class _Row {
   int sent = 0;
   Pace pace = Pace();
   Transfer? progress;
+
+  /// What the check and the user's choice made of it.
+  _Act act = _Act.send;
+
+  /// The name the other device saved it under, when it said.
+  String? savedAs;
+
+  /// It is on the other device.
+  bool get there => stage.there;
 
   /// It was to be sent again and could not be read.
   bool lost = false;
@@ -402,6 +468,8 @@ class _Row {
     folder: folder,
     index: index,
     lost: lost,
+    copy: act == _Act.copy,
+    savedAs: savedAs,
   );
 }
 
@@ -419,6 +487,12 @@ class _Draft {
   final List<SavedDevice> targets;
   final List<PickedFile> files;
   final List<int> sizes;
+
+  /// The check of this list, while it is the list.
+  DuplicateCheck? check;
+
+  /// A file of it changed between its check and Send.
+  bool changed = false;
 }
 
 /// One thing the user sent, for one device: these files (or the one file
@@ -447,6 +521,18 @@ class _Send {
   /// While what it missed is sent again: the places of the files that
   /// go, in [files]. `null` for the first sending, which is of all.
   List<int>? only;
+
+  /// The receiving folder its files were checked against, as the other
+  /// device named it: the send then carries a plan. `null` for a send
+  /// that was not checked.
+  String? place;
+
+  /// Its device was not there at the review: it is checked when the
+  /// send starts.
+  bool checkAtStart = false;
+
+  /// Nothing was to be sent to its device.
+  bool idle = false;
 
   /// Once it is over: how it went ([result]; none when something went
   /// wrong that nobody planned for), the same in words, and whether all
@@ -583,6 +669,7 @@ class _Group {
       SendEnd.connectionLost => (s) => text ? s.briefNotSent : s.briefLost,
       SendEnd.cancelled || SendEnd.keyChanged => (s) => s.briefStopped,
       SendEnd.outdated => (s) => s.outdatedHint,
+      SendEnd.stale => (s) => s.briefStale,
       SendEnd.cancelledThere => (
         s,
       ) => text ? s.briefNotSent : s.briefStoppedThere,
@@ -625,7 +712,9 @@ class SendController extends ChangeNotifier {
     this.retryEvery = const Duration(seconds: 3),
     this.searchEvery = const Duration(seconds: 60),
     this.connection,
-  }) : _seenKey = app.settings.key {
+    this.checker,
+  }) : _seenKey = app.settings.key,
+       _digests = SourceDigests(checker?.hasher ?? sha256OfFile) {
     app.addListener(_appChanged);
   }
 
@@ -636,6 +725,13 @@ class SendController extends ChangeNotifier {
   /// such page. Each search also writes down, through it, this device's
   /// addresses and whether a VPN is on, when they changed.
   final CheckTools? connection;
+
+  /// How the check for duplicates asks the other devices. Without it
+  /// nothing is checked, and everything is sent as it always was.
+  final CheckNet? checker;
+
+  /// The digests of this device's files, each read once.
+  final SourceDigests _digests;
 
   /// Starts a search for devices on the Wi-Fi.
   final Stream<FoundDevice> Function() browse;
@@ -1156,6 +1252,7 @@ class SendController extends ChangeNotifier {
             ),
         ],
         phase: SendPhase.choosing,
+        check: draft.check?.view(sourcesChanged: draft.changed),
         draft: draft,
         source: draft.source,
         mayLoseFolders: draft.files.any((picked) => picked.folder != null)
@@ -1296,6 +1393,7 @@ class SendController extends ChangeNotifier {
         line: _Group.brief(send),
         result: send.result,
         outdated: outdated,
+        nothingToSend: send.idle,
       );
     }
     final resending = send.only != null;
@@ -1462,9 +1560,135 @@ class SendController extends ChangeNotifier {
     }
     if (_disposed) return _deleteCopies(picked);
     final old = _draft;
-    if (old != null) _deleteCopies(old.files);
-    _draft = _Draft([...chosen], [...picked], sizes, dates, from);
+    if (old != null) {
+      old.check?.cancel();
+      _deleteCopies(old.files);
+    }
+    final draft = _draft = _Draft([...chosen], [...picked], sizes, dates, from);
+    _startCheck(draft);
     _changed();
+  }
+
+  /// The devices of [draft] as the check needs to know them now: where
+  /// the last search found each, and whether it said it can check.
+  List<CheckTarget> _checkTargets(_Draft draft) => [
+    for (final device in draft.targets)
+      () {
+        final found = _devices
+            .where((d) => d.peer.id == device.id && !d.outdated)
+            .firstOrNull;
+        return CheckTarget(
+          id: device.id,
+          name: found?.peer.name ?? device.name,
+          base: found?.address,
+          canCheck: found?.checks ?? false,
+        );
+      }(),
+  ];
+
+  /// Starts the check of [draft] anew: for the files it has now, with
+  /// every choice of copies off. What an earlier check of it still hears
+  /// is thrown away. Nothing without a [checker].
+  void _startCheck(_Draft draft) {
+    draft.check?.cancel();
+    draft.check = null;
+    final net = checker;
+    if (net == null || _disposed) return;
+    draft.check = DuplicateCheck(
+      net: net,
+      digests: _digests,
+      sources: [
+        for (final (i, picked) in draft.files.indexed)
+          CheckSource(
+            i,
+            picked.file,
+            fileName(picked.file),
+            draft.sizes[i],
+            folder: picked.folder,
+          ),
+      ],
+      targets: _checkTargets(draft),
+      onChanged: () {
+        if (identical(_draft, draft)) _changed();
+      },
+    )..start();
+  }
+
+  /// The user's choice for the device [id] of the list that is
+  /// reviewed: send the files it already has once more, as copies
+  /// ([on]), or skip them. Off after every check. Nothing is sent by it.
+  void setCopies(String id, bool on) => _draft?.check?.setCopies(id, on);
+
+  /// Asks again about the files of the list that could not be checked,
+  /// on the device [id] or on every device that has some. Nothing is
+  /// sent by it, and every choice of copies of a device that is asked
+  /// again is off afterwards.
+  void retryCheck([String? id]) => _draft?.check?.retry(id);
+
+  /// **Send** of a list that was checked: what the check found and the
+  /// user chose becomes a send for each device that something goes to.
+  /// For each device, the files it does not have are sent; the files it
+  /// has are skipped, or, with copies on, sent once more and marked as
+  /// copies; a device with nothing to do is asked nothing. A device
+  /// that cannot check gets everything, as ever; one that was not there
+  /// is checked when the send to it starts.
+  ///
+  /// Nothing happens while a device is being asked or has files that
+  /// could not be checked ([Confirmed.notReady]). A file that changed on
+  /// this device since it was read is checked again first, and nothing
+  /// is sent ([Confirmed.changed]). A second call finds no list.
+  /// Without a check it is [sendPrepared].
+  Confirmed confirmChecked() {
+    final draft = _draft;
+    if (draft == null || draft.files.isEmpty || _disposed) {
+      return Confirmed.none;
+    }
+    final check = draft.check;
+    if (check == null) {
+      unawaited(sendPrepared());
+      return Confirmed.sent;
+    }
+    final view = check.view();
+    if (!view.canConfirm) return Confirmed.notReady;
+    if (check.sourcesChanged) {
+      for (final (i, picked) in draft.files.indexed) {
+        draft.sizes[i] = _sizeNow(picked.file);
+        // What was read of a file that is another now is let go.
+        if (_digests.changed(picked.file)) _digests.forget(picked.file);
+      }
+      draft.changed = true;
+      _startCheck(draft);
+      _changed();
+      return Confirmed.changed;
+    }
+    check.cancel();
+    _draft = null;
+    final files = draft.files;
+    if (view.nothingToDo) {
+      // Everything is everywhere already: no send, no request.
+      _deleteCopies(files);
+      final under = _shown;
+      if (under != null && under.ended && under.ok) _shown = null;
+      _showNext();
+      _changed();
+      return Confirmed.nothing;
+    }
+    final known = {for (final device in targets) device.id: device};
+    final group = _enqueue(
+      [for (final picked in files) picked.file],
+      OfferKind.files,
+      sizes: draft.sizes,
+      to: [for (final device in draft.targets) known[device.id] ?? device],
+      show: true,
+      copies: files,
+      checked: view,
+    );
+    if (group == null) {
+      _deleteCopies(files);
+      _changed();
+      return Confirmed.none;
+    }
+    return Confirmed.sent;
   }
 
   /// Takes the file at [index] out of the list: it is not sent. With the
@@ -1476,6 +1700,8 @@ class SendController extends ChangeNotifier {
     _deleteCopies([draft.files.removeAt(index)]);
     draft.sizes.removeAt(index);
     draft.dates.removeAt(index);
+    // Another list: it is checked afresh.
+    _startCheck(draft);
     _changed();
   }
 
@@ -1488,6 +1714,8 @@ class SendController extends ChangeNotifier {
     // The list is gone and the send is shown before anyone is told: the
     // popup turns from the one into the other and never leaves.
     _draft = null;
+    // Sent as it is: what a check found is not used.
+    draft.check?.cancel();
     final files = draft.files;
     // To the devices the list names, each as it is known now: a search
     // may have renamed it or found it at another address.
@@ -1514,6 +1742,7 @@ class SendController extends ChangeNotifier {
     final draft = _draft;
     if (draft != null) {
       _draft = null;
+      draft.check?.cancel();
       _deleteCopies(draft.files);
       // What stood under the list and went well meanwhile has nothing
       // left to say.
@@ -1628,8 +1857,7 @@ class SendController extends ChangeNotifier {
       group.kind == OfferKind.files &&
       group.ended &&
       group.sends.any(
-        (send) =>
-            send.rows.any((row) => row.stage != FileStage.done && !row.lost),
+        (send) => send.rows.any((row) => !row.there && !row.lost),
       );
 
   /// Whether the file of [row] in [send] can be read now. Why one cannot
@@ -1681,9 +1909,7 @@ class SendController extends ChangeNotifier {
         if (device == null || send.target.id == device)
           send: [
             for (final row in send.rows)
-              if (row.stage != FileStage.done &&
-                  (index == null || row.index == index))
-                row,
+              if (!row.there && (index == null || row.index == index)) row,
           ],
     };
   }
@@ -1714,6 +1940,7 @@ class SendController extends ChangeNotifier {
             folder: row.folder,
             index: row.index,
             lost: true,
+            copy: row.act == _Act.copy,
           );
           if (_isCopy(send.group, send.files[row.index])) {
             copies.add(row.index);
@@ -1782,7 +2009,7 @@ class SendController extends ChangeNotifier {
       for (final row in send.rows) {
         if (places.contains(row.index)) {
           row.reset();
-        } else if (row.stage != FileStage.done) {
+        } else if (!row.there) {
           // Not there, and not part of this try.
           row
             ..stage = FileStage.failed
@@ -1831,6 +2058,7 @@ class SendController extends ChangeNotifier {
     _queue.clear();
     final draft = _draft;
     _draft = null;
+    draft?.check?.cancel();
     if (draft != null) _deleteCopies(draft.files);
     for (final group in _holding) {
       _deleteFiles(group.copies);
@@ -1946,6 +2174,8 @@ class SendController extends ChangeNotifier {
     ]);
     _searched = true;
     _searchedWith = key;
+    // A device of the list that is reviewed may be there now.
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
     _endOutdated();
     // An outdated device is never chosen here: nothing is sent to it.
     final reachable = [
@@ -2140,6 +2370,7 @@ class SendController extends ChangeNotifier {
     bool show = false,
     String? text,
     List<PickedFile> copies = const [],
+    CheckView? checked,
   }) {
     final chosen = to ?? targets;
     if (chosen.isEmpty) {
@@ -2157,18 +2388,40 @@ class SendController extends ChangeNotifier {
     ]);
     if (group.copies.isNotEmpty) _holding.add(group);
     for (final device in chosen) {
-      group.sends.add(
-        _Send(group, files, kind, device, made, until, [
-          if (kind == OfferKind.files)
-            for (final (i, file) in files.indexed)
-              _Row(
-                i,
-                fileName(file),
-                sizes?[i] ?? _sizeNow(file),
-                _folders[file.path],
-              ),
-        ]),
-      );
+      final send = _Send(group, files, kind, device, made, until, [
+        if (kind == OfferKind.files)
+          for (final (i, file) in files.indexed)
+            _Row(
+              i,
+              fileName(file),
+              sizes?[i] ?? _sizeNow(file),
+              _folders[file.path],
+            ),
+      ]);
+      group.sends.add(send);
+      // What the check found on this device, and what the user chose
+      // for it, is frozen here.
+      final found = checked?.of(device.id);
+      if (found == null) continue;
+      switch (found.state) {
+        case DeviceCheckState.done:
+          send.place = found.place;
+          for (final i in found.matches) {
+            final row = send.rows[i];
+            if (found.copies) {
+              row.act = _Act.copy;
+            } else {
+              row
+                ..act = _Act.skip
+                ..stage = FileStage.skipped;
+            }
+          }
+          send.idle = send.rows.every((row) => row.act == _Act.skip);
+        case DeviceCheckState.offline:
+          send.checkAtStart = checker != null;
+        default:
+          break;
+      }
     }
     if (show) {
       // What had the popup under the list and is still under way gets it
@@ -2179,7 +2432,20 @@ class SendController extends ChangeNotifier {
       }
       _shown = group;
     }
-    _admit(group.sends, until);
+    // A device that has everything is asked nothing: it is over.
+    for (final send in group.sends) {
+      if (!send.idle) continue;
+      final result = _merged(send, _resultOf(send, SendEnd.done));
+      send
+        ..ended = true
+        ..result = result
+        ..message = result.message
+        ..ok = true;
+    }
+    _admit([
+      for (final send in group.sends)
+        if (!send.idle) send,
+    ], until);
     _changed();
     return group;
   }
@@ -2324,12 +2590,53 @@ class SendController extends ChangeNotifier {
     var stage = SendStage.looking;
     // Of a send whose missing files go again, only those.
     final only = send.only;
+    // Its device is checked now, because it was not there before: what
+    // an earlier try found is found again.
+    final checksNow =
+        send.checkAtStart && only == null && send.kind == OfferKind.files;
+    if (checksNow) {
+      send.place = null;
+      for (final row in send.rows) {
+        row.act = _Act.send;
+      }
+    }
     for (final row in send.rows) {
+      if (row.act == _Act.skip) continue;
       if (only == null || only.contains(row.index)) row.reset();
     }
-    final files = only == null
+    // The places of the files that go: all of them, or without what the
+    // check found there, or what is sent again.
+    final places =
+        only ??
+        (send.place == null
+            ? null
+            : [
+                for (final row in send.rows)
+                  if (row.act != _Act.skip) row.index,
+              ]);
+    final files = places == null
         ? send.files
-        : [for (final place in only) send.files[place]];
+        : [for (final place in places) send.files[place]];
+    final place = send.place;
+    final skipped = [
+      for (final row in send.rows)
+        if (row.act == _Act.skip) row,
+    ];
+    final plan = place == null || places == null
+        ? null
+        : SendPlan(
+            place: place,
+            // Said once: a resend is about what goes now.
+            skipped: only == null ? skipped.length : 0,
+            skippedBytes: only == null
+                ? skipped.fold(0, (all, row) => all + row.bytes)
+                : 0,
+            copies: {
+              for (final (k, index) in places.indexed)
+                if (send.rows[index].act == _Act.copy) k,
+            },
+          );
+    final net = checker;
     void show() {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
@@ -2345,6 +2652,66 @@ class SendController extends ChangeNotifier {
         kind: send.kind,
         target: _whereNow(send.target),
         cancel: cancel,
+        plan: plan,
+        checkFirst: checksNow && net != null
+            ? (base) async {
+                final found = await checkDevice(
+                  net: net,
+                  base: base,
+                  deviceId: id,
+                  sources: [
+                    for (final row in send.rows)
+                      CheckSource(
+                        row.index,
+                        send.files[row.index],
+                        row.name,
+                        row.bytes,
+                        folder: row.folder,
+                      ),
+                  ],
+                  digests: _digests,
+                  cancelled: () => cancel.cancelled || _disposed,
+                );
+                if (found == null || !found.reached) {
+                  return const StartCheck(reached: false);
+                }
+                // A version from before: everything goes, as ever.
+                if (found.cannot) return const StartCheck(reached: true);
+                // Only what was verified to be there is left out: what
+                // could not be checked is sent.
+                final keep = <int>[];
+                var count = 0;
+                var bytes = 0;
+                for (final row in send.rows) {
+                  if (found.findings[row.index]?.finding == Finding.match) {
+                    row
+                      ..act = _Act.skip
+                      ..stage = FileStage.skipped;
+                    count++;
+                    bytes += row.bytes;
+                  } else {
+                    keep.add(row.index);
+                  }
+                }
+                send.place = found.place;
+                _changed();
+                return StartCheck(
+                  reached: true,
+                  keep: keep,
+                  plan: SendPlan(
+                    place: found.place!,
+                    skipped: count,
+                    skippedBytes: bytes,
+                  ),
+                );
+              }
+            : null,
+        onSaved: (at, name) {
+          final index = places == null ? at : places[at];
+          if (index >= 0 && index < send.rows.length) {
+            send.rows[index].savedAs = name;
+          }
+        },
         folderOf: (file) => _folders[file.path],
         onStage: (now) => stage = now,
         onStatus: () {
@@ -2363,7 +2730,7 @@ class SendController extends ChangeNotifier {
         },
         onFile: (place, stage, sent) {
           if (place < 0 || place >= files.length) return;
-          final index = only == null ? place : only[place];
+          final index = places == null ? place : places[place];
           if (index < 0 || index >= send.rows.length) return;
           final row = send.rows[index];
           final moved = row.stage != stage;
@@ -2520,14 +2887,20 @@ class SendController extends ChangeNotifier {
   static SendResult _merged(_Send send, SendResult result) {
     final total = send.rows.length;
     final sent = send.rows.where((row) => row.stage == FileStage.done).length;
+    final skipped = send.rows
+        .where((row) => row.stage == FileStage.skipped)
+        .length;
     return SendResult(
       end: result.end,
       kind: result.kind,
       target: result.target,
       total: total,
       sent: sent,
-      failed: result.end == SendEnd.done ? total - sent : result.failed,
+      failed: result.end == SendEnd.done
+          ? total - sent - skipped
+          : result.failed,
       vpn: result.vpn,
+      skipped: skipped,
     );
   }
 
@@ -2565,7 +2938,11 @@ class SendController extends ChangeNotifier {
     );
     // Of files that were sent again, the whole send says how it stands
     // now: what the device has of all its files.
-    if (result != null && send.only != null) result = _merged(send, result);
+    if (result != null &&
+        send.kind == OfferKind.files &&
+        (send.only != null || send.place != null || send.checkAtStart)) {
+      result = _merged(send, result);
+    }
     send
       ..ended = true
       ..result = result

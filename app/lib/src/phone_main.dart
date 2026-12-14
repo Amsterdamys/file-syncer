@@ -15,6 +15,7 @@ import 'home_screen.dart';
 import 'ios_shell.dart';
 import 'joiner.dart';
 import 'known_devices.dart';
+import 'duplicate_check.dart';
 import 'peer_client.dart';
 import 'phone_shell.dart';
 import 'send_controller.dart';
@@ -185,6 +186,12 @@ Future<void> _run({
     tempDir: temp,
     keepAwake: awake.sending,
     connection: CheckTools(),
+    // Asks the other devices which of the files they already have.
+    checker: CheckNet(
+      presence: client.presence,
+      same: client.same,
+      end: client.endCheck,
+    ),
   );
   final joiner = Joiner(
     app: app,

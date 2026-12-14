@@ -13,6 +13,14 @@ enum FileStage {
 
   /// It did not go through, and the transfer went on without it.
   failed,
+
+  /// It was not sent because the check for duplicates found it on the
+  /// other device already, with the same path, name, size and contents.
+  /// It counts as there, and is never sent again.
+  skipped;
+
+  /// The file is on the other device: sent there now, or found there.
+  bool get there => this == done || this == skipped;
 }
 
 /// One file of a send or of an arrival, as a popup shows it.
@@ -28,7 +36,19 @@ class FileView {
     this.lost = false,
     this.modified,
     this.source,
+    this.copy = false,
+    this.savedAs,
   });
+
+  /// The check found this file on the other device already, and it is
+  /// sent once more because the user asked for copies: it is saved
+  /// there under a numbered name beside the one that is there. With
+  /// [FileStage.done] it was "copied", not "sent".
+  final bool copy;
+
+  /// Once it is on the other device: the name it was saved under there,
+  /// with its folder (`Trip/Coast (2).mov`), when that device said it.
+  final String? savedAs;
 
   /// Of a file that is chosen and not sent yet: when the file it was
   /// chosen from was last changed, where that is known for certain;

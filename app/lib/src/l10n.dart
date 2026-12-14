@@ -213,6 +213,21 @@ abstract class Strings {
   String textSent(String target);
   String get textNotSent;
   String sent(int count, String target);
+
+  /// A send ended because the other device's receiving folder is another
+  /// than the one the files were checked against.
+  String staleThere(String target);
+
+  /// The same in a few words, for the device's row.
+  String get briefStale;
+
+  /// A checked send went well: [sent] files were sent and [skipped] were
+  /// left out because they are on the device already.
+  String sentSkipped(int sent, int skipped, String target);
+
+  /// A checked send had nothing to send: all [count] files are on the
+  /// device already.
+  String alreadyThere(int count, String target);
   String sentFailed(int sent, int failed);
   String stopped(int sent, int total);
 
@@ -1104,6 +1119,22 @@ class _En extends Strings {
       'Text wasn’t sent. Open Text to try your draft again.';
   @override
   String sent(int count, String target) => 'Sent $count to $target.';
+
+  @override
+  String staleThere(String target) =>
+      'The receiving folder on $target changed. Check the files again.';
+
+  @override
+  String get briefStale => 'Folder changed';
+
+  @override
+  String sentSkipped(int sent, int skipped, String target) =>
+      'Sent $sent to $target. $skipped already there.';
+
+  @override
+  String alreadyThere(int count, String target) => count == 1
+      ? 'The file is already on $target.'
+      : 'All $count files are already on $target.';
   @override
   String sentFailed(int sent, int failed) =>
       'Sent ${files(sent)}. ${files(failed)} could not be sent.';
@@ -2220,6 +2251,22 @@ class _Ru extends Strings {
       'попытку.';
   @override
   String sent(int count, String target) => 'Отправлено на $target: $count.';
+
+  @override
+  String staleThere(String target) =>
+      'Папка для приёма на $target изменилась. Проверьте файлы ещё раз.';
+
+  @override
+  String get briefStale => 'Папка изменилась';
+
+  @override
+  String sentSkipped(int sent, int skipped, String target) =>
+      'Отправлено на $target: $sent. Уже там: $skipped.';
+
+  @override
+  String alreadyThere(int count, String target) => count == 1
+      ? 'Файл уже есть на $target.'
+      : 'Все файлы ($count) уже есть на $target.';
   @override
   String sentFailed(int sent, int failed) =>
       'Отправлено ${files(sent)}. Не удалось отправить '
@@ -3370,6 +3417,22 @@ class _Sr extends Strings {
       'Tekst nije poslat. Otvorite „Tekst“ da pokušate ponovo.';
   @override
   String sent(int count, String target) => 'Poslato na $target: $count.';
+
+  @override
+  String staleThere(String target) =>
+      'Folder za prijem na $target je promenjen. Proverite fajlove ponovo.';
+
+  @override
+  String get briefStale => 'Folder promenjen';
+
+  @override
+  String sentSkipped(int sent, int skipped, String target) =>
+      'Poslato na $target: $sent. Već tamo: $skipped.';
+
+  @override
+  String alreadyThere(int count, String target) => count == 1
+      ? 'Fajl je već na $target.'
+      : 'Svi fajlovi ($count) su već na $target.';
   @override
   String sentFailed(int sent, int failed) =>
       'Poslato: ${files(sent)}. Slanje nije uspelo: ${files(failed)}.';

@@ -35,6 +35,43 @@ enum SendEnd {
   /// The last search found the device with version 1 of the app, which
   /// this one does not talk to: nothing was sent, and nothing waits.
   outdated,
+
+  /// The files were checked against a receiving folder that the other
+  /// device no longer has: nothing was sent. They are checked again by
+  /// choosing them again.
+  stale,
+}
+
+/// What was confirmed for one device after the check for duplicates, as
+/// a send carries it to that device: where the check looked ([place]),
+/// how many files are left out because they are there ([skipped]), and
+/// which of the files that go are copies the user asked for ([copies]:
+/// their places in the files handed to [SendRunner.run]).
+class SendPlan {
+  const SendPlan({
+    required this.place,
+    this.skipped = 0,
+    this.skippedBytes = 0,
+    this.copies = const {},
+  });
+
+  final String place;
+  final int skipped;
+  final int skippedBytes;
+  final Set<int> copies;
+}
+
+/// What a check made at the start of a send found ([SendRunner.run]'s
+/// `checkFirst`): whether the device answered as itself at the address
+/// ([reached]); which of the files still go ([keep]: their places, all
+/// when `null`); and the plan for them, none when the device cannot
+/// check.
+class StartCheck {
+  const StartCheck({required this.reached, this.keep, this.plan});
+
+  final bool reached;
+  final List<int>? keep;
+  final SendPlan? plan;
 }
 
 /// How far a send of files is: [sent] of all the files' [bytes] are
@@ -64,7 +101,13 @@ class SendResult {
     required this.sent,
     required this.failed,
     this.vpn = false,
+    this.skipped = 0,
   });
+
+  /// How many of the [total] files were left out because the check found
+  /// them on the device already: they count as there, and are not among
+  /// [sent].
+  final int skipped;
 
   final SendEnd end;
   final OfferKind kind;
@@ -96,12 +139,19 @@ class SendResult {
       SendEnd.cancelled => text ? s.textNotSent : s.cancelled(sent, total),
       SendEnd.keyChanged => s.stoppedNewKey(sent, total),
       SendEnd.outdated => s.deviceLine(target, s.outdatedHint),
+      SendEnd.stale => s.staleThere(target),
       SendEnd.cancelledThere =>
         text ? s.textNotSent : s.stoppedThere(target, sent, total),
       SendEnd.done =>
         text
             ? (sent == total ? s.textSent(target) : s.textNotSent)
-            : (failed == 0 ? s.sent(sent, target) : s.sentFailed(sent, failed)),
+            : failed > 0
+            ? s.sentFailed(sent, failed)
+            : skipped == 0
+            ? s.sent(sent, target)
+            : sent == 0
+            ? s.alreadyThere(skipped, target)
+            : s.sentSkipped(sent, skipped, target),
     };
   }
 }
@@ -167,6 +217,7 @@ class SendRunner {
     required Peer from,
     String? to,
     List<OfferFile> files,
+    OfferPlan? plan,
     Duration timeout,
   })
   offer;
@@ -180,6 +231,7 @@ class SendRunner {
     int sharing,
     String? folder,
     void Function(int sent)? onProgress,
+    void Function(String savedAs)? onSaved,
     CancelSignal? cancel,
   })
   upload;
@@ -216,8 +268,16 @@ class SendRunner {
   /// device, while the other device asks its user (the request is then
   /// taken back, which closes the question there), or in the middle of a
   /// file, which the receiver then drops.
+  ///
+  /// [plan] is what the user confirmed after a check for duplicates; it
+  /// goes with the request. [checkFirst] makes that check now, for a send
+  /// to a device that could not be asked before: it is called with each
+  /// address the device may be at until one answers as the device, and
+  /// what it finds replaces [plan] and may leave files out. [onSaved]
+  /// hears the name a file was saved under on the other device, when
+  /// that device says it. Neither is for a text.
   Future<SendResult> run(
-    List<File> files, {
+    List<File> allFiles, {
     required OfferKind kind,
     required SavedDevice target,
     void Function()? onStatus,
@@ -226,9 +286,16 @@ class SendRunner {
     void Function(SendProgress progress)? onProgress,
     void Function(int index, FileStage stage, int sent)? onFile,
     String? Function(File file)? folderOf,
+    SendPlan? plan,
+    Future<StartCheck> Function(Uri address)? checkFirst,
+    void Function(int index, String savedAs)? onSaved,
     CancelSignal? cancel,
   }) async {
-    final total = files.length;
+    // The files that go, and the place of each among all of them: a
+    // check at the start may leave some out.
+    var files = allFiles;
+    var placeOf = [for (var i = 0; i < allFiles.length; i++) i];
+    var total = files.length;
     bool stopped() => cancel?.cancelled ?? false;
 
     /// [wait], or sooner when the send is stopped.
@@ -286,8 +353,38 @@ class SendRunner {
     // Where the device may be: where it announces itself now, then where it
     // answered last time.
     final last = target.address;
-    final candidates = [?found, if (last != null && last != found) last];
+    var candidates = [?found, if (last != null && last != found) last];
     if (candidates.isEmpty) return notFound();
+
+    if (checkFirst != null && kind != OfferKind.text) {
+      for (final candidate in candidates) {
+        final checked = await unlessStopped(checkFirst(candidate));
+        if (stopped()) return result(SendEnd.cancelled);
+        if (checked == null || !checked.reached) continue;
+        // It is there: it is asked first, and only for what it misses.
+        candidates = [
+          candidate,
+          for (final other in candidates)
+            if (other != candidate) other,
+        ];
+        plan = checked.plan;
+        final keep = checked.keep;
+        if (keep != null) {
+          placeOf = [
+            for (final place in keep)
+              if (place >= 0 && place < allFiles.length) place,
+          ];
+          files = [for (final place in placeOf) allFiles[place]];
+          total = files.length;
+        }
+        if (total == 0) {
+          // Everything is there already: nothing to ask for.
+          await onReached?.call(candidate);
+          return result(SendEnd.done);
+        }
+        break;
+      }
+    }
 
     var bytes = 0;
     final sizes = <int>[];
@@ -310,8 +407,21 @@ class SendRunner {
                 fileName(files[i]),
                 sizes[i],
                 folder: folderOf?.call(files[i]),
+                copy: plan?.copies.contains(placeOf[i]) ?? false,
               ),
           ];
+    final checked = plan;
+    final offerPlan = checked == null || kind == OfferKind.text
+        ? null
+        : OfferPlan(
+            place: checked.place,
+            skipped: checked.skipped,
+            skippedBytes: checked.skippedBytes,
+            copies: listed.where((file) => file.copy).length,
+            copyBytes: listed
+                .where((file) => file.copy)
+                .fold(0, (all, file) => all + file.bytes),
+          );
 
     // The first answer from the chosen device decides. An answer from any
     // other device (the address may be someone else's by now) is no answer.
@@ -330,6 +440,7 @@ class SendRunner {
         from: me(),
         to: target.id,
         files: listed,
+        plan: offerPlan,
         timeout: patience,
       );
       final answer = await unlessStopped(asked);
@@ -390,6 +501,8 @@ class SendRunner {
         return result(SendEnd.cantSave);
       case OfferState.busy:
         return result(SendEnd.busy);
+      case OfferState.stale:
+        return result(SendEnd.stale);
       case OfferState.accepted ||
           OfferState.asking ||
           OfferState.gone ||
@@ -460,7 +573,7 @@ class SendRunner {
         if (big) bigGoing = true;
         say();
         going[i] = 0;
-        if (shows) onFile?.call(i, FileStage.going, 0);
+        if (shows) onFile?.call(placeOf[i], FileStage.going, 0);
         tell();
         var outcome = UploadOutcome.failed;
         // How the request stands there, when a broken connection made
@@ -479,9 +592,12 @@ class SendRunner {
                 ? (ofThisFile) {
                     if (!going.containsKey(i)) return;
                     going[i] = ofThisFile;
-                    onFile?.call(i, FileStage.going, ofThisFile);
+                    onFile?.call(placeOf[i], FileStage.going, ofThisFile);
                     tell();
                   }
+                : null,
+            onSaved: shows && onSaved != null
+                ? (name) => onSaved(placeOf[i], name)
                 : null,
             cancel: halt,
           );
@@ -494,7 +610,7 @@ class SendRunner {
           // for a moment, or the other device's disk did. While the
           // request stands there, the file goes again from its start.
           going[i] = 0;
-          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.waiting, 0);
           tell();
           final waited = Stopwatch()..start();
           while (ended == null && waited.elapsed < retryWait) {
@@ -509,7 +625,7 @@ class SendRunner {
           }
           if (ended != null || halt.cancelled) break;
           if (asked != OfferState.accepted) break;
-          if (shows) onFile?.call(i, FileStage.going, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.going, 0);
         }
         going.remove(i);
         if (big) bigGoing = false;
@@ -519,7 +635,7 @@ class SendRunner {
         if (outcome == UploadOutcome.saved) {
           sent++;
           through += sizes[i];
-          if (shows) onFile?.call(i, FileStage.done, sizes[i]);
+          if (shows) onFile?.call(placeOf[i], FileStage.done, sizes[i]);
           // With others still going, the number moves on now; alone, it
           // moves when the next file starts.
           if (going.isNotEmpty) say();
@@ -528,7 +644,7 @@ class SendRunner {
         if (ended != null || outcome == UploadOutcome.cancelled) {
           // Stopped with the send: by the user, or by what another file
           // found out.
-          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.waiting, 0);
           return end(SendEnd.cancelled);
         }
         // The file did not go through. How the request stands there says
@@ -537,20 +653,20 @@ class SendRunner {
         // is over there, and no file after this one would be taken.
         final there = asked ?? await check(at, id);
         if (ended != null) {
-          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.waiting, 0);
           return;
         }
         if (there == OfferState.declined) {
-          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.waiting, 0);
           return end(SendEnd.cancelledThere);
         }
         if (there == OfferState.gone || outcome == UploadOutcome.networkError) {
-          if (shows) onFile?.call(i, FileStage.waiting, 0);
+          if (shows) onFile?.call(placeOf[i], FileStage.waiting, 0);
           return end(SendEnd.connectionLost);
         }
         failed++;
         toSend -= sizes[i];
-        if (shows) onFile?.call(i, FileStage.failed, 0);
+        if (shows) onFile?.call(placeOf[i], FileStage.failed, 0);
         if (going.isNotEmpty) say();
       }
     }

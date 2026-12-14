@@ -51,6 +51,13 @@ class FakeNet {
   /// The list of files each request carried.
   final listed = <List<OfferFile>>[];
 
+  /// The plan each request carried, or none.
+  final plans = <OfferPlan?>[];
+
+  /// The name the other device says it saved a file under, by the name
+  /// it was sent with.
+  final savedAs = <String, String>{};
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -59,8 +66,10 @@ class FakeNet {
     required Peer from,
     String? to,
     List<OfferFile> files = const [],
+    OfferPlan? plan,
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    plans.add(plan);
     asked.add((kind, from, to));
     offerCalls.add((base, count, bytes, timeout));
     listed.add(files);
@@ -111,6 +120,7 @@ class FakeNet {
     int sharing = 1,
     String? folder,
     void Function(int sent)? onProgress,
+    void Function(String savedAs)? onSaved,
     CancelSignal? cancel,
   }) async {
     final n = _answered++;
@@ -128,8 +138,13 @@ class FakeNet {
         await Future.any([held.future, ?cancel?.whenCancelled]);
         if (cancel?.cancelled ?? false) return UploadOutcome.cancelled;
       }
-      return outcomeOf[name] ??
+      final outcome =
+          outcomeOf[name] ??
           (n < outcomes.length ? outcomes[n] : UploadOutcome.saved);
+      if (outcome == UploadOutcome.saved && savedAs[name] != null) {
+        onSaved?.call(savedAs[name]!);
+      }
+      return outcome;
     } finally {
       going--;
       ended.add(name);
@@ -1020,6 +1035,7 @@ void main() {
           sharing = 1,
           folder,
           onProgress,
+          onSaved,
           cancel,
         }) async => saved,
         askWait: const Duration(seconds: 30),
@@ -1052,6 +1068,7 @@ void main() {
             required from,
             to,
             files = const [],
+            plan,
             timeout = Duration.zero,
           }) => answer.future,
           check: (_, _) async => OfferState.asking,
@@ -1064,6 +1081,7 @@ void main() {
             sharing = 1,
             folder,
             onProgress,
+            onSaved,
             cancel,
           }) async => saved,
         );
@@ -1192,6 +1210,212 @@ void main() {
       );
       final result = await run(net, ['a', 'b']);
       expect(result.end, SendEnd.connectionLost);
+    });
+  });
+
+  group('a send that was checked for duplicates', () {
+    test('the request carries the plan and marks the copies; the other '
+        'device is told each file\'s place in that request', () async {
+      final net = FakeNet(offers: {before: yes});
+      final result = await runnerFor(net).run(
+        files(['Trail.jpg', 'Coast.mov']),
+        kind: OfferKind.files,
+        target: target,
+        plan: const SendPlan(
+          place: 'p1',
+          skipped: 5,
+          skippedBytes: 500,
+          copies: {1},
+        ),
+      );
+      expect(result.end, SendEnd.done);
+      expect(result.sent, 2);
+      final plan = net.plans.single!;
+      expect(plan.place, 'p1');
+      expect(plan.skipped, 5);
+      expect(plan.skippedBytes, 500);
+      expect(plan.copies, 1);
+      expect(plan.copyBytes, 3);
+      expect(net.listed.single.map((f) => (f.name, f.copy)), [
+        ('Trail.jpg', false),
+        ('Coast.mov', true),
+      ]);
+      expect(net.places, [0, 1]);
+    });
+
+    test('a send without a plan carries none', () async {
+      final net = FakeNet(offers: {before: yes});
+      await run(net, ['a.pdf']);
+      expect(net.plans, [null]);
+    });
+
+    test('the other device has another receiving folder by now ("stale"): '
+        'nothing is sent, and the send says so', () async {
+      final net = FakeNet(
+        offers: {before: const OfferReply(OfferState.stale, null, macPeer)},
+      );
+      final result = await runnerFor(net).run(
+        files(['a.pdf']),
+        kind: OfferKind.files,
+        target: target,
+        plan: const SendPlan(place: 'p1'),
+      );
+      expect(result.end, SendEnd.stale);
+      expect(result.ok, isFalse);
+      expect(
+        result.message(en),
+        'The receiving folder on Mac changed. Check the files again.',
+      );
+      expect(net.uploads, isEmpty);
+    });
+
+    test(
+      'the name a file was saved under is told with the file\'s place',
+      () async {
+        final net = FakeNet(offers: {before: yes})
+          ..savedAs['Coast.mov'] = 'Trip/Coast (2).mov';
+        final saved = <(int, String)>[];
+        await runnerFor(net).run(
+          files(['Trail.jpg', 'Coast.mov']),
+          kind: OfferKind.files,
+          target: target,
+          onSaved: (index, name) => saved.add((index, name)),
+        );
+        expect(saved, [(1, 'Trip/Coast (2).mov')]);
+      },
+    );
+
+    group('checked only when the send starts', () {
+      test('the files the check keeps are sent, each told by its own '
+          'place; the request carries the plan the check made', () async {
+        final net = FakeNet(found: here, offers: {here: yes})
+          ..savedAs['c'] = 'c (2)';
+        final asked = <Uri>[];
+        final stages = <(int, FileStage)>[];
+        final saved = <(int, String)>[];
+        final result = await runnerFor(net).run(
+          files(['a', 'b', 'c', 'd']),
+          kind: OfferKind.files,
+          target: target,
+          checkFirst: (base) async {
+            asked.add(base);
+            return const StartCheck(
+              reached: true,
+              keep: [1, 2],
+              plan: SendPlan(
+                place: 'p9',
+                skipped: 2,
+                skippedBytes: 6,
+                copies: {2},
+              ),
+            );
+          },
+          onFile: (index, stage, _) {
+            if (stage == FileStage.done) stages.add((index, stage));
+          },
+          onSaved: (index, name) => saved.add((index, name)),
+        );
+        expect(asked, [here]);
+        expect(net.uploads.map((u) => u.$2), ['b', 'c']);
+        expect(net.places, [0, 1]);
+        expect(stages, [(1, FileStage.done), (2, FileStage.done)]);
+        expect(saved, [(2, 'c (2)')]);
+        expect((net.offerCalls.single.$2, net.offerCalls.single.$3), (2, 6));
+        expect(net.plans.single!.place, 'p9');
+        expect(net.plans.single!.skipped, 2);
+        expect(net.plans.single!.copies, 1);
+        expect(net.listed.single.map((f) => (f.name, f.copy)), [
+          ('b', false),
+          ('c', true),
+        ]);
+        expect(result.end, SendEnd.done);
+        expect((result.sent, result.failed), (2, 0));
+      });
+
+      test('everything is there already: nothing is asked for and nothing '
+          'sent', () async {
+        final net = FakeNet(found: here, offers: {here: yes});
+        final result = await runnerFor(net).run(
+          files(['a', 'b']),
+          kind: OfferKind.files,
+          target: target,
+          onReached: (a) async => reached.add(a),
+          checkFirst: (base) async => const StartCheck(
+            reached: true,
+            keep: [],
+            plan: SendPlan(place: 'p9', skipped: 2),
+          ),
+        );
+        expect(result.end, SendEnd.done);
+        expect(result.sent, 0);
+        expect(net.offerCalls, isEmpty);
+        expect(net.uploads, isEmpty);
+        expect(reached, [here]);
+      });
+
+      test('the address that answers the check is asked first; one that '
+          'does not is passed by', () async {
+        final net = FakeNet(found: here, offers: {before: yes});
+        final asked = <Uri>[];
+        final result = await runnerFor(net).run(
+          files(['a']),
+          kind: OfferKind.files,
+          target: target,
+          checkFirst: (base) async {
+            asked.add(base);
+            return StartCheck(reached: base == before);
+          },
+        );
+        expect(asked, [here, before]);
+        expect(net.offerCalls.first.$1, before);
+        expect(result.end, SendEnd.done);
+        expect(net.plans, [null]);
+      });
+
+      test('a device that answers nowhere is asked to take the files as '
+          'ever, and is "not found" as ever', () async {
+        final net = FakeNet(found: here);
+        final result = await runnerFor(net).run(
+          files(['a']),
+          kind: OfferKind.files,
+          target: target,
+          checkFirst: (base) async => const StartCheck(reached: false),
+        );
+        expect(result.end, SendEnd.notFound);
+        expect(net.offerCalls, hasLength(2));
+      });
+
+      test('stopped while it checks: nothing is asked for', () async {
+        final net = FakeNet(found: here, offers: {here: yes});
+        final cancel = CancelSignal();
+        final result = await runnerFor(net).run(
+          files(['a']),
+          kind: OfferKind.files,
+          target: target,
+          cancel: cancel,
+          checkFirst: (base) {
+            cancel.cancel();
+            return Completer<StartCheck>().future;
+          },
+        );
+        expect(result.end, SendEnd.cancelled);
+        expect(net.offerCalls, isEmpty);
+      });
+
+      test('a text is never checked', () async {
+        final net = FakeNet(offers: {before: yes});
+        var asked = false;
+        await runnerFor(net).run(
+          files(['t.txt']),
+          kind: OfferKind.text,
+          target: target,
+          checkFirst: (base) async {
+            asked = true;
+            return const StartCheck(reached: true);
+          },
+        );
+        expect(asked, isFalse);
+      });
     });
   });
 }

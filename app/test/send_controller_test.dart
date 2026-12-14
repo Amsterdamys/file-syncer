@@ -89,6 +89,14 @@ class FakePeer {
   /// and nothing is where it was.
   Uri? only;
 
+  /// The plan each request carried, or none, and the list of its files.
+  final plans = <OfferPlan?>[];
+  final lists = <List<OfferFile>>[];
+
+  /// The name the device says it saved a file under, by the name it was
+  /// sent with.
+  final savedAs = <String, String>{};
+
   Future<OfferReply?> offer(
     Uri base, {
     required int count,
@@ -97,8 +105,11 @@ class FakePeer {
     required Peer from,
     String? to,
     List<OfferFile> files = const [],
+    OfferPlan? plan,
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    plans.add(plan);
+    lists.add(files);
     if (broken) throw StateError('boom');
     if (brokenOnce) {
       brokenOnce = false;
@@ -147,6 +158,7 @@ class FakePeer {
     int sharing = 1,
     String? folder,
     void Function(int sent)? onProgress,
+    void Function(String savedAs)? onSaved,
     CancelSignal? cancel,
   }) async {
     signal = cancel;
@@ -161,6 +173,8 @@ class FakePeer {
       uploads.add((fileName(file), utf8.decode(file.readAsBytesSync())));
       sentTo.add((_askedOf[id] ?? who.id, fileName(file)));
       sentFolders.add(folder);
+      final name = savedAs[fileName(file)];
+      if (name != null) onSaved?.call(name);
     }
     return outcome;
   }

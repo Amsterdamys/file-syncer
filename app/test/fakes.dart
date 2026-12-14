@@ -462,6 +462,8 @@ class Phone {
     String kind = 'files',
     Map<String, String> from = const {'id': 'p1', 'name': 'Phone'},
     Map<String, int>? files,
+    Set<String> copies = const {},
+    Map<String, Object>? plan,
   }) async => jsonDecode(
     (await _send(
       'POST',
@@ -477,12 +479,31 @@ class Phone {
           if (files != null)
             'files': [
               for (final MapEntry(:key, :value) in files.entries)
-                {'name': key, 'bytes': value},
+                {
+                  'name': key,
+                  'bytes': value,
+                  if (copies.contains(key)) 'copy': true,
+                },
             ],
+          // What a sender that checked for duplicates confirmed.
+          'plan': ?plan,
         }),
       ),
     )).$2,
   ) as Map<String, dynamic>;
+
+  /// The token of the device's receiving folder, as its check says it.
+  Future<String> place() async =>
+      (jsonDecode(
+            (await _send(
+              'POST',
+              '/check',
+              utf8.encode(
+                jsonEncode({'check': '00000000000000aa', 'items': <Object>[]}),
+              ),
+            )).$2,
+          ) as Map<String, dynamic>)['place']
+          as String;
 
   Future<String> state(String id) async =>
       (jsonDecode((await _send('GET', '/offer/$id', const [])).$2)
@@ -818,6 +839,7 @@ Future<OfferReply?> _noOffer(
   required Peer from,
   String? to,
   List<OfferFile> files = const [],
+  OfferPlan? plan,
   Duration timeout = Duration.zero,
 }) async => null;
 
@@ -842,6 +864,7 @@ class FakeSend extends SendController {
             sharing = 1,
             folder,
             onProgress,
+            onSaved,
             cancel,
           }) async => UploadOutcome.failed,
         ),

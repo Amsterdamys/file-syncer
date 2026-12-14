@@ -211,6 +211,8 @@ class ArrivalDetailState extends State<ArrivalDetail> {
       arrival.files,
       modeOf: (file) => switch (file.stage) {
         FileStage.done => FileMode.done,
+        // Never said of a file that arrives.
+        FileStage.skipped => FileMode.done,
         FileStage.failed => FileMode.failed,
         FileStage.going => over ? FileMode.failed : FileMode.active,
         FileStage.waiting => over ? FileMode.failed : FileMode.pending,

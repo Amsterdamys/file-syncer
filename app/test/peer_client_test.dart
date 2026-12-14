@@ -664,6 +664,215 @@ void main() {
     });
   });
 
+  group('the check for duplicates', () {
+    const check = '00000000000000aa';
+
+    Future<(Receiver, Uri, Directory)> device() async {
+      final folder = Directory('${tmp.path}/in')..createSync();
+      final receiver = await Receiver.start(
+        security: testIdentity.serverContext(),
+        folder: () => folder,
+        token: () => 't0k',
+        me: () => const Peer(id: 'mac1', name: 'Mac'),
+        decide: (_) => true,
+        port: 0,
+        address: InternetAddress.loopbackIPv4,
+        log: (_) {},
+      );
+      addTearDown(receiver.close);
+      return (
+        receiver,
+        Uri.parse('https://127.0.0.1:${receiver.port}'),
+        folder,
+      );
+    }
+
+    test(
+      'asks which files are there, and hears it with who answered',
+      () async {
+        final (_, base, folder) = await device();
+        File('${folder.path}/Coast.mov').writeAsBytesSync([1, 2, 3]);
+        final asked = await client.presence(base, check, const [
+          CheckItem(0, 'Coast.mov', 3),
+          CheckItem(1, 'Trail.jpg', 2, folder: 'Trip'),
+        ]);
+        expect(asked.how, AskedHow.answered);
+        expect(asked.who, const Peer(id: 'mac1', name: 'Mac'));
+        expect(asked.reply!.place, isNotEmpty);
+        expect(asked.reply!.items.map((a) => a.presence), [
+          Presence.same,
+          Presence.absent,
+        ]);
+        expect(asked.reply!.items.first.copyName, 'Coast (2).mov');
+      },
+    );
+
+    test('an answer for 500 files is read whole', () async {
+      final (_, base, _) = await device();
+      final asked = await client.presence(base, check, [
+        for (var i = 0; i < 500; i++) CheckItem(i, 'file-number-$i.jpg', i),
+      ]);
+      expect(asked.reply!.items, hasLength(500));
+    });
+
+    test('compares contents, and hears match or not', () async {
+      final (_, base, folder) = await device();
+      File('${folder.path}/Coast.mov').writeAsBytesSync([1, 2, 3]);
+      final asked = await client.same(base, check, [
+        SameItem(0, 'Coast.mov', 3, sha256OfBytes([1, 2, 3])),
+        SameItem(1, 'Coast.mov', 3, sha256OfBytes([3, 2, 1])),
+      ]);
+      expect(asked.how, AskedHow.answered);
+      expect(asked.reply!.items.map((a) => a.sameness), [
+        Sameness.match,
+        Sameness.differs,
+      ]);
+      await client.endCheck(base, check);
+    });
+
+    test(
+      'the requests carry the bearer and go to the paths of the check',
+      () async {
+        reply({'place': 'p', 'items': <Object>[]});
+        await client.presence(stubBase(), check, const [CheckItem(0, 'a', 1)]);
+        expect(seen.method, 'POST');
+        expect(seen.segments, ['check']);
+        expect(seen.headers['authorization'], 'Bearer t0k');
+        expect(jsonDecode(utf8.decode(seen.body)), {
+          'check': check,
+          'items': [
+            {'i': 0, 'name': 'a', 'bytes': 1},
+          ],
+        });
+        await client.same(stubBase(), check, [SameItem(0, 'a', 1, 'a' * 64)]);
+        expect(seen.segments, ['check', 'same']);
+        await client.endCheck(stubBase(), check);
+        expect(seen.segments, ['check', check, 'done']);
+      },
+    );
+
+    test('a device from before knows no such path ("404"): it cannot '
+        'check, which is not the same as no answer', () async {
+      reply('not found', status: 404);
+      expect(
+        (await client.presence(stubBase(), check, const [])).how,
+        AskedHow.cannot,
+      );
+      expect(
+        (await client.same(stubBase(), check, const [])).how,
+        AskedHow.cannot,
+      );
+      expect(
+        (await client.presence(await closedBase(), check, const [])).how,
+        AskedHow.unreachable,
+      );
+      reply({'place': 'p'});
+      expect(
+        (await client.presence(stubBase(), check, const [])).how,
+        AskedHow.unreachable,
+      );
+      reply({'place': 'p', 'items': <Object>[]}, who: false);
+      expect(
+        (await client.presence(stubBase(), check, const [])).how,
+        AskedHow.unreachable,
+      );
+      reply('no', status: 401);
+      expect(
+        (await client.same(stubBase(), check, const [])).how,
+        AskedHow.unreachable,
+      );
+    });
+
+    test('a request to send carries the plan; "stale" is understood', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 3,
+        kind: OfferKind.files,
+        from: me,
+        files: const [OfferFile('Coast.mov', 3, copy: true)],
+        plan: const OfferPlan(place: 'p1', skipped: 2, copies: 1, copyBytes: 3),
+      );
+      final sent = jsonDecode(utf8.decode(seen.body)) as Map;
+      expect(sent['plan'], {
+        'place': 'p1',
+        'skipped': 2,
+        'copies': 1,
+        'copyBytes': 3,
+      });
+      expect(sent['files'], [
+        {'name': 'Coast.mov', 'bytes': 3, 'copy': true},
+      ]);
+      reply({'state': 'stale'});
+      final r = await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 3,
+        kind: OfferKind.files,
+        from: me,
+        plan: const OfferPlan(place: 'p1'),
+      );
+      expect(r!.state, OfferState.stale);
+      expect(r.who, const Peer(id: 'mac1', name: 'Mac'));
+    });
+
+    test('a request without a plan says nothing of one', () async {
+      reply({'id': 'abc123', 'state': 'accepted'});
+      await client.offer(
+        stubBase(),
+        count: 1,
+        bytes: 3,
+        kind: OfferKind.files,
+        from: me,
+      );
+      expect(
+        (jsonDecode(utf8.decode(seen.body)) as Map).containsKey('plan'),
+        isFalse,
+      );
+    });
+
+    test('an upload hears the name its file was saved under', () async {
+      final (_, base, folder) = await device();
+      Directory('${folder.path}/Trip').createSync();
+      File('${folder.path}/Trip/Coast.mov').writeAsBytesSync([1, 2, 3]);
+      final place = (await client.presence(base, check, const [])).reply!.place;
+      final offer = await client.offer(
+        base,
+        count: 1,
+        bytes: 3,
+        kind: OfferKind.files,
+        from: me,
+        files: const [OfferFile('Coast.mov', 3, folder: 'Trip', copy: true)],
+        plan: OfferPlan(place: place, copies: 1, copyBytes: 3),
+      );
+      String? savedAs;
+      final outcome = await client.upload(
+        base,
+        makeFile('Coast.mov', [1, 2, 3]),
+        offer!.id!,
+        index: 0,
+        folder: 'Trip',
+        onSaved: (name) => savedAs = name,
+      );
+      expect(outcome, UploadOutcome.saved);
+      expect(savedAs, 'Trip/Coast (2).mov');
+    });
+
+    test('a device from before says no name: none is heard', () async {
+      reply('saved');
+      var heard = false;
+      final outcome = await client.upload(
+        stubBase(),
+        makeFile('a.txt', [1]),
+        'abc',
+        onSaved: (_) => heard = true,
+      );
+      expect(outcome, UploadOutcome.saved);
+      expect(heard, isFalse);
+    });
+  });
+
   group('check', () {
     test('returns the state', () async {
       for (final (text, state) in [

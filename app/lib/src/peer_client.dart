@@ -160,6 +160,32 @@ enum OfferState {
 
   /// The request is over, or the receiver doesn't know it.
   gone,
+
+  /// The request's plan was made for another receiving folder than the
+  /// device has now: nothing was done there.
+  stale,
+}
+
+/// How a question of the check for duplicates was answered.
+enum AskedHow {
+  /// The device answered it.
+  answered,
+
+  /// The device knows no such question ("404"): a version from before.
+  cannot,
+
+  /// No usable answer: nothing there, no connection, not this circle.
+  unreachable,
+}
+
+/// The answer to a question of the check for duplicates: [reply] and
+/// [who] gave it, when it was [AskedHow.answered].
+class Asked<T> {
+  const Asked(this.how, [this.reply, this.who]);
+
+  final AskedHow how;
+  final T? reply;
+  final Peer? who;
 }
 
 /// A device's answer to a new request; [id] names the request from then
@@ -299,7 +325,67 @@ class PeerClient {
     kStateBusy: OfferState.busy,
     kStateOther: OfferState.other,
     kStateGone: OfferState.gone,
+    kStateStale: OfferState.stale,
   };
+
+  /// Asks the device at [base] which of [items] are there, as part of
+  /// the check [check] (`POST /check`). At most `kMaxCheckItems` at a
+  /// time.
+  Future<Asked<PresenceReply>> presence(
+    Uri base,
+    String check,
+    List<CheckItem> items, {
+    Duration timeout = const Duration(seconds: 10),
+  }) => _ask(
+    _at(base, [kCheckSegment]),
+    PresenceRequest(check, items).toJson(),
+    timeout,
+    PresenceReply.fromJson,
+  );
+
+  /// Asks the device at [base] whether its files are the same as
+  /// [items], by their digests (`POST /check/same`). An item answered
+  /// "wait" is still being read there: ask again with it. At most
+  /// `kMaxSameItems` at a time.
+  Future<Asked<SameReply>> same(
+    Uri base,
+    String check,
+    List<SameItem> items, {
+    Duration timeout = const Duration(seconds: 10),
+  }) => _ask(
+    _at(base, [kCheckSegment, kSameSegment]),
+    SameRequest(check, items).toJson(),
+    timeout,
+    SameReply.fromJson,
+  );
+
+  /// Tells the device at [base] that the check [check] is over: what it
+  /// still reads for it is given up. Best effort, as [done].
+  Future<void> endCheck(Uri base, String check) => _call(
+    'POST',
+    _at(base, [kCheckSegment, check, kDoneSegment]),
+    const Duration(seconds: 3),
+  );
+
+  Future<Asked<T>> _ask<T>(
+    Uri url,
+    Map<String, Object> body,
+    Duration timeout,
+    T? Function(Object? json) read,
+  ) async {
+    final (status, json) = await _exchange(
+      'POST',
+      url,
+      timeout,
+      body: utf8.encode(jsonEncode(body)),
+      limit: kMaxCheckBytes,
+    );
+    if (status == HttpStatus.notFound) return const Asked(AskedHow.cannot);
+    final reply = read(json);
+    final who = Peer.fromJson(json?[kWhoKey]);
+    if (reply == null || who == null) return const Asked(AskedHow.unreachable);
+    return Asked(AskedHow.answered, reply, who);
+  }
 
   /// Asks the device at [base] whether it takes [count] files of [bytes] in
   /// all, of [kind], [from] this device; [to] names the device the request
@@ -320,6 +406,7 @@ class PeerClient {
     required Peer from,
     String? to,
     List<OfferFile> files = const [],
+    OfferPlan? plan,
     Duration timeout = const Duration(seconds: 5),
   }) async {
     final url = _at(base, [kOfferSegment]);
@@ -330,12 +417,15 @@ class PeerClient {
         kKindKey: kind.name,
         kFromKey: from.toJson(),
         kToKey: ?to,
+        // What the user confirmed after a check: a device from before
+        // is never sent one.
+        kPlanKey: ?plan?.toJson(),
         if (listed)
           kFilesKey: [
             for (final file in files)
               folders
                   ? file.toJson()
-                  : OfferFile(file.name, file.bytes).toJson(),
+                  : OfferFile(file.name, file.bytes, copy: file.copy).toJson(),
           ],
       }),
     );
@@ -379,6 +469,7 @@ class PeerClient {
       OfferState.declined ||
       OfferState.unavailable ||
       OfferState.busy ||
+      OfferState.stale ||
       OfferState.other => OfferReply(state!, id is String ? id : null, who),
       OfferState.gone || null => null,
     };
@@ -419,6 +510,7 @@ class PeerClient {
     Uri url,
     Duration timeout, {
     List<int> body = const [],
+    int limit = 4096,
   }) async {
     int? status;
     final circle = access();
@@ -438,7 +530,7 @@ class PeerClient {
         request.add(body);
         final response = await request.close();
         status = response.statusCode;
-        final text = await _text(response);
+        final text = await _text(response, limit);
         if (status != 200 || text == null) return (status, null);
         final json = jsonDecode(text);
         return (status, json is Map<String, dynamic> ? json : null);
@@ -459,11 +551,14 @@ class PeerClient {
 
   /// The reply body as text, or `null` when it is longer than any reply of
   /// the receiver or isn't UTF-8.
-  static Future<String?> _text(HttpClientResponse response) async {
+  static Future<String?> _text(
+    HttpClientResponse response, [
+    int limit = 4096,
+  ]) async {
     final bytes = <int>[];
     await for (final chunk in response) {
       bytes.addAll(chunk);
-      if (bytes.length > 4096) return null;
+      if (bytes.length > limit) return null;
     }
     try {
       return utf8.decode(bytes);
@@ -488,7 +583,9 @@ class PeerClient {
   /// receiver is told. [sharing] is how many files of the request go at
   /// the same time, this one among them: the answer may then take longer.
   /// [folder] is the folder the file lies in when it was picked with a
-  /// folder, from that folder's own name down (`Trip/day 1`).
+  /// folder, from that folder's own name down (`Trip/day 1`). [onSaved]
+  /// hears the name the file was saved under on the other device, with
+  /// its folder (`Trip/Coast (2).mov`), when that device says it.
   Future<UploadOutcome> upload(
     Uri base,
     File file,
@@ -497,6 +594,7 @@ class PeerClient {
     int sharing = 1,
     String? folder,
     void Function(int sent)? onProgress,
+    void Function(String savedAs)? onSaved,
     CancelSignal? cancel,
   }) async {
     bool stopped() => cancel?.cancelled ?? false;
@@ -513,6 +611,7 @@ class PeerClient {
         folder,
         onProgress,
         cancel,
+        onSaved,
       );
     } on FileSystemException {
       return stopped() ? UploadOutcome.cancelled : UploadOutcome.failed;
@@ -537,6 +636,7 @@ class PeerClient {
     String? folder,
     void Function(int sent)? onProgress,
     CancelSignal? cancel,
+    void Function(String savedAs)? onSaved,
   ) async {
     final modified = await file.lastModified();
     // Taken here, right before the connection, and kept to the end.
@@ -600,9 +700,19 @@ class PeerClient {
         answerDeadline(length, stallTimeout, sharing),
       );
       final body = await _text(response).timeout(stallTimeout);
-      return response.statusCode == 200 && body == kSavedBody
-          ? UploadOutcome.saved
-          : UploadOutcome.failed;
+      if (response.statusCode != 200 || body != kSavedBody) {
+        return UploadOutcome.failed;
+      }
+      // The name it has there, when the device says it.
+      final said = response.headers.value(kSavedAsHeader);
+      if (said != null && said.isNotEmpty) {
+        try {
+          onSaved?.call(Uri.decodeComponent(said));
+        } on ArgumentError {
+          // Not a name: none was said.
+        }
+      }
+      return UploadOutcome.saved;
     } on TimeoutException {
       request.abort();
       rethrow;

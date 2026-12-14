@@ -14,6 +14,7 @@ import 'direct_search.dart';
 import 'joiner.dart';
 import 'known_devices.dart';
 import 'login_item.dart';
+import 'duplicate_check.dart';
 import 'peer_client.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
@@ -246,6 +247,12 @@ Future<void> _windowsMain() async {
     tempDir: Directory.systemTemp,
     keepAwake: keepAwake,
     connection: CheckTools(),
+    // Asks the other devices which of the files they already have.
+    checker: CheckNet(
+      presence: client.presence,
+      same: client.same,
+      end: client.endCheck,
+    ),
   );
   final joiner = Joiner(
     app: controller,
