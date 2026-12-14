@@ -10,6 +10,7 @@ import 'package:screensync_protocol/tls_socket.dart';
 import 'filename.dart';
 import 'free_name.dart';
 import 'presence.dart';
+import 'sync_book.dart';
 
 /// What a device asks before it sends: [count] files, [bytes] in all, of
 /// one [kind], from the device [from].
@@ -152,12 +153,131 @@ class FolderUnusable extends ReceiverEvent {
   final Directory folder;
 }
 
+/// Something of auto-sync folders that the app around the receiver may
+/// want to show. They have a stream of their own ([Receiver.syncEvents]):
+/// nothing of a rule is told as something that was sent by hand.
+sealed class SyncEvent {}
+
+/// A device asked whether a folder of it may be copied here by itself:
+/// [record] says which device, which rule and folder, for which files
+/// ([SyncRecord.askedScope]) and how much. It is in the book already.
+/// With [fresh] it is a question to put to the user; without, the
+/// question that is open says something else now and is to be shown as
+/// it is, without asking anew. The app answers by writing
+/// [SyncRecord.answered] into the book.
+class SyncAsked extends SyncEvent {
+  SyncAsked(this.record, {required this.fresh});
+
+  final SyncRecord record;
+  final bool fresh;
+}
+
+/// The sender ended a rule, or took this device out of it: [record] is
+/// how it stands in the book now. What was saved stays; a question that
+/// was open is over.
+class SyncEnded extends SyncEvent {
+  SyncEnded(this.record);
+
+  final SyncRecord record;
+}
+
+/// A request of the allowed rule [rule] of [from] was taken, without
+/// asking: [count] files, [bytes] in all, will be saved into [folder].
+class SyncBatchStarted extends SyncEvent {
+  SyncBatchStarted({
+    required this.id,
+    required this.rule,
+    required this.from,
+    required this.count,
+    required this.bytes,
+    required this.folder,
+  });
+
+  final String id;
+  final String rule;
+  final Peer from;
+  final int count;
+  final int bytes;
+  final Directory folder;
+}
+
+/// How far the batch [id] is: [done] of its [count] files are saved or
+/// were found in the book, [received] of its [bytes] have arrived. Said
+/// when a file starts or ends and then no more often than the receiver
+/// was asked to say it.
+class SyncProgress extends SyncEvent {
+  SyncProgress({
+    required this.id,
+    required this.rule,
+    required this.from,
+    required this.done,
+    required this.count,
+    required this.received,
+    required this.bytes,
+  });
+
+  final String id;
+  final String rule;
+  final Peer from;
+  final int done;
+  final int count;
+  final int received;
+  final int bytes;
+}
+
+/// The batch [id] of the rule [rule] of [from] is over. [names] were
+/// saved now in [folder], as paths inside it; [already] more were in
+/// the book (saved by an earlier batch whose answer was lost) and were
+/// not written again. Said once for a batch. With [nothingSaved] there
+/// is nothing new to tell the user of.
+class SyncBatchFinished extends SyncEvent {
+  SyncBatchFinished({
+    required this.id,
+    required this.rule,
+    required this.from,
+    required this.folder,
+    required this.names,
+    required this.already,
+  });
+
+  final String id;
+  final String rule;
+  final Peer from;
+  final Directory folder;
+  final List<String> names;
+  final int already;
+
+  bool get nothingSaved => names.isEmpty;
+}
+
+/// A request of an allowed rule was refused because [folder], where the
+/// rule's files go, can't be written to.
+class SyncFolderUnusable extends SyncEvent {
+  SyncFolderUnusable(this.rule, this.from, this.folder);
+
+  final String rule;
+  final Peer from;
+  final Directory folder;
+}
+
 const String _partSuffix = kPartSuffix;
 
 class _Open {
-  _Open(this.offer, this.folder);
+  _Open(this.offer, this.folder, {this.rule, this.scope = SyncScope.fresh});
 
   final Offer offer;
+
+  /// The rule of auto-sync the request belongs to, and which of the
+  /// rule's files it brings; `null` for a request sent by hand.
+  final String? rule;
+  final SyncScope scope;
+
+  /// How many uploads of a rule's request were in the book already, and
+  /// were answered without being written again.
+  int already = 0;
+
+  /// The deliveries that are arriving right now.
+  final Set<String> deliveries = {};
 
   /// Where this request's files go, fixed when the request arrived.
   final Directory folder;
@@ -382,7 +502,25 @@ class Receiver {
     this._hashes,
     this.checkHold,
     this._onHeard,
+    this._sync,
   );
+
+  /// What this device remembers about auto-sync; without it, it keeps no
+  /// rules: it says nothing of auto-sync and takes nothing for a rule.
+  final SyncBook? _sync;
+  final _syncEvents = StreamController<SyncEvent>.broadcast();
+
+  /// The folders of rules whose old half files were removed in this run.
+  final Set<String> _swept = {};
+  final DateTime _started = DateTime.now();
+
+  /// What happens with auto-sync folders, for the app to show. A
+  /// broadcast stream.
+  Stream<SyncEvent> get syncEvents => _syncEvents.stream;
+
+  void _tell(SyncEvent event) {
+    if (!_syncEvents.isClosed) _syncEvents.add(event);
+  }
 
   /// Told each time a device of the circle speaks to this one as itself
   /// ([Receiver.start], `onHeard`).
@@ -509,6 +647,7 @@ class Receiver {
     Duration checkHold = const Duration(seconds: 3),
     Duration checkIdle = const Duration(seconds: 15),
     void Function(Peer from, InternetAddress? address)? onHeard,
+    SyncBook? syncBook,
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -558,6 +697,7 @@ class Receiver {
       ),
       checkHold,
       onHeard,
+      setUp ? syncBook : null,
     );
     server.listen(
       (request) {
@@ -617,15 +757,51 @@ class Receiver {
   }
 
   /// Tells the app that [open] is over and what it left in the folder.
-  void _finished(_Open open) => _emit(
-    BatchFinished(
-      open.offer.id,
-      open.folder,
-      List.unmodifiable(open.names),
-      open.offer.from,
-      open.offer.kind,
-    ),
-  );
+  void _finished(_Open open) {
+    final rule = open.rule;
+    if (rule != null) {
+      return _tell(
+        SyncBatchFinished(
+          id: open.offer.id,
+          rule: rule,
+          from: open.offer.from,
+          folder: open.folder,
+          names: List.unmodifiable(open.names),
+          already: open.already,
+        ),
+      );
+    }
+    _emit(
+      BatchFinished(
+        open.offer.id,
+        open.folder,
+        List.unmodifiable(open.names),
+        open.offer.from,
+        open.offer.kind,
+      ),
+    );
+  }
+
+  /// Ends the open batch of a rule at once, for something that comes
+  /// first: a request by hand, the end of its rule, a permission that
+  /// was taken back. The file that is arriving is dropped; what arrived
+  /// whole stays and is told. Its sender hears "gone" and comes again.
+  void _giveWay(_Open open) {
+    if (!identical(open, _open) || open.rule == null) return;
+    _log('request ${open.offer.id} of a rule: gave way');
+    if (open.state == kStateAccepted) {
+      open.state = kStateDeclined;
+      for (final stop in open.stops.toList()) {
+        stop();
+      }
+      if (open.inFlight == 0) {
+        _finished(open);
+      } else {
+        open.tellWhenStill = true;
+      }
+    }
+    _end(open);
+  }
 
   /// Says how far [open] is; [always] when a file starts, else only when
   /// the last time is long enough ago. With several files arriving at
@@ -638,6 +814,20 @@ class Receiver {
     if (!identical(_open, open) || open.state != kStateAccepted) return;
     final count = open.offer.count;
     final saved = open.names.length;
+    final rule = open.rule;
+    if (rule != null) {
+      return _tell(
+        SyncProgress(
+          id: open.offer.id,
+          rule: rule,
+          from: open.offer.from,
+          done: saved + open.already,
+          count: count,
+          received: open.received,
+          bytes: open.offer.bytes,
+        ),
+      );
+    }
     _emit(
       Arriving(
         id: open.offer.id,
@@ -659,6 +849,7 @@ class Receiver {
     await _server.close(force: true);
     _tally.close();
     await _events.close();
+    await _syncEvents.close();
   }
 
   /// Deletes what an earlier run left half-written. Files newer than
@@ -779,6 +970,8 @@ class Receiver {
         kFoldersKey: true,
         // It answers the check for duplicates.
         kChecksKey: true,
+        // It can be asked to receive a folder by itself.
+        if (_sync != null) kSyncKey: true,
         // The picture the other devices show it with.
         kTypeKey: ?_type?.call().wire,
       });
@@ -843,6 +1036,26 @@ class Receiver {
         _hashes.end(segments[1]);
         return _replyState(request, kStateGone);
       };
+    } else if (_sync != null &&
+        method == 'POST' &&
+        segments.length == 2 &&
+        segments[0] == kSyncSegment &&
+        segments[1] == kSyncAskSegment) {
+      route = () => _syncAsk(request, reject);
+    } else if (_sync != null &&
+        method == 'POST' &&
+        segments.length == 3 &&
+        segments[0] == kSyncSegment &&
+        isRuleId(segments[1]) &&
+        segments[2] == kSyncEndSegment) {
+      route = () => _syncEnd(request, segments[1], reject);
+    } else if (_sync != null &&
+        method == 'POST' &&
+        segments.length == 3 &&
+        segments[0] == kSyncSegment &&
+        isRuleId(segments[1]) &&
+        segments[2] == kSyncKnownSegment) {
+      route = () => _syncKnown(request, segments[1], reject);
     } else {
       return reject(404, 'not found');
     }
@@ -978,6 +1191,15 @@ class Receiver {
     if (kind == null || from == null || (to != null && to is! String)) {
       return reject(400, 'bad request');
     }
+    // A request of a rule of auto-sync: only files, of a rule that can
+    // be one, for a scope that is one.
+    final rule = body is Map ? body[kSyncKey] : null;
+    final said = body is Map ? body[kScopeKey] : null;
+    final scope = said == null ? SyncScope.fresh : SyncScope.read(said);
+    if (rule != null &&
+        (!isRuleId(rule) || kind != OfferKind.files || scope == null)) {
+      return reject(400, 'bad request');
+    }
 
     // Meant for another device (this address was that device's once).
     if (to != null && to != _me().id) {
@@ -986,10 +1208,23 @@ class Receiver {
       return;
     }
     _heardFrom(from, request);
-    // One sender at a time: another sender's request that is being asked
-    // about, or whose files are arriving, is not disturbed.
     final current = _open;
+    if (rule != null) {
+      return _syncOffer(
+        request,
+        from: from,
+        rule: rule as String,
+        scope: scope!,
+        count: count,
+        bytes: bytes,
+        files: body is Map ? body[kFilesKey] : null,
+      );
+    }
+    // One sender at a time: another sender's request that is being asked
+    // about, or whose files are arriving, is not disturbed. A batch of a
+    // rule is: what the user sends by hand comes first.
     if (current != null &&
+        current.rule == null &&
         current.offer.from.id != from.id &&
         (current.state == kStateAsking || current.state == kStateAccepted)) {
       _log('request from ${from.id}: busy with ${current.offer.from.id}');
@@ -1010,6 +1245,7 @@ class Receiver {
       await _replyState(request, kStateStale);
       return;
     }
+    if (current != null) _giveWay(current);
     _end(_open);
     // A text is shown, not saved, so it needs no folder.
     if (kind != OfferKind.text) {
@@ -1026,10 +1262,7 @@ class Receiver {
       }
     }
 
-    final id = [
-      for (var i = 0; i < 8; i++)
-        _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join();
+    final id = _newOfferId();
     final open = _Open(
       Offer(
         id: id,
@@ -1081,6 +1314,202 @@ class Receiver {
     });
   }
 
+  String _newOfferId() => [
+    for (var i = 0; i < 8; i++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+
+  /// The folder the files of the rule [record] are saved in: the one
+  /// its user chose, else the folder of the source folder's name inside
+  /// the receiving folder.
+  Directory _destinationOf(SyncRecord record) {
+    final chosen = record.destination;
+    if (chosen != null) return Directory(chosen);
+    final name = _windowsNames ? windowsFileName(record.folder) : record.folder;
+    return Directory('${_folder().path}/$name');
+  }
+
+  /// Why the device [sender] may not bring files of the scope [scope]
+  /// for its rule [rule] now, with how the rule stands; a `null` reason
+  /// when it may.
+  (SyncWhy?, SyncRecord?) _allowed(
+    String sender,
+    String rule, [
+    SyncScope scope = SyncScope.fresh,
+  ]) {
+    final record = _sync?.rule(sender, rule);
+    if (record == null) return (SyncWhy.never, null);
+    return (record.refusal(scope), record);
+  }
+
+  /// A request to send that names a rule. It is taken at once, whatever
+  /// the user set for requests by hand, when that rule of that sender
+  /// is allowed for these files; else it is refused with the reason, and
+  /// nobody is asked. It never takes the place of a request by hand.
+  Future<void> _syncOffer(
+    HttpRequest request, {
+    required Peer from,
+    required String rule,
+    required SyncScope scope,
+    required int count,
+    required int bytes,
+    required Object? files,
+  }) async {
+    final (why, record) = _allowed(from.id, rule, scope);
+    if (why != null || record == null) {
+      _log('request of a rule from ${from.id}: not allowed (${why?.name})');
+      await _replyJson(request, SyncRefusal(why ?? SyncWhy.never).toJson());
+      return;
+    }
+    final current = _open;
+    if (current != null &&
+        (current.state == kStateAsking || current.state == kStateAccepted) &&
+        !(current.rule == rule && current.offer.from.id == from.id)) {
+      _log('request of a rule from ${from.id}: busy');
+      await _replyState(request, kStateBusy);
+      return;
+    }
+    final folder = _destinationOf(record);
+    try {
+      folder.createSync(recursive: true);
+      File('${folder.path}/screensync-probe$_partSuffix')
+        ..writeAsBytesSync(const [])
+        ..deleteSync();
+    } on FileSystemException catch (e) {
+      _log('unusable folder of a rule: ${e.message}');
+      _tell(SyncFolderUnusable(rule, from, folder));
+      await _replyJson(request, {kStateKey: kStateUnavailable});
+      return;
+    }
+    // What an earlier run left half-written there, once a run.
+    if (_swept.add(folder.path)) {
+      unawaited(_removeStaleParts(folder, _started));
+    }
+    if (current != null) _giveWay(current);
+    _end(_open);
+    final id = _newOfferId();
+    final open = _Open(
+      Offer(
+        id: id,
+        count: count,
+        bytes: bytes,
+        kind: OfferKind.files,
+        from: from,
+        files: _listed(OfferFile.listFrom(files, count: count, bytes: bytes)),
+      ),
+      folder,
+      rule: rule,
+      scope: scope,
+    )..state = kStateAccepted;
+    _open = open;
+    _log('request $id of a rule for $count files: accepted');
+    _tell(
+      SyncBatchStarted(
+        id: id,
+        rule: rule,
+        from: from,
+        count: count,
+        bytes: bytes,
+        folder: folder,
+      ),
+    );
+    _heard(open);
+    await _replyJson(request, {
+      kIdKey: id,
+      kStateKey: kStateAccepted,
+      kAtOnceKey: kUploadsAtOnce,
+    });
+  }
+
+  /// `POST /sync/ask`: may a folder of the sender be copied here by
+  /// itself? The book is told, the app is told when the user is to be
+  /// asked, and the answer is how the rule stands now; the user's own
+  /// answer comes later, through the book.
+  Future<void> _syncAsk(
+    HttpRequest request,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxSyncBytes, reject);
+    if (read == null) return;
+    final ask = SyncAsk.fromJson(read.json);
+    if (ask == null || safeFileName(ask.folder) == null) {
+      return reject(400, 'bad request');
+    }
+    if (ask.to != _me().id) return _replyState(request, kStateOther);
+    _heardFrom(ask.from, request);
+    final book = _sync!;
+    final now = book.rule(ask.from.id, ask.rule);
+    final (next, prompt) = SyncRecord.asked(now, ask);
+    if (!identical(next, now)) book.save(next);
+    if (prompt != SyncPrompt.none) {
+      _log('rule of ${ask.from.id}: ${prompt.name} question');
+      _tell(SyncAsked(next, fresh: prompt == SyncPrompt.fresh));
+    }
+    await _replyJson(request, next.answer.toJson());
+  }
+
+  /// `POST /sync/<rule>/end`: the sender ended the rule for this device.
+  /// The files stay; the book and the app are told, and an open batch of
+  /// the rule is over.
+  Future<void> _syncEnd(
+    HttpRequest request,
+    String rule,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxSyncBytes, reject);
+    if (read == null) return;
+    final end = SyncEnd.fromJson(read.json);
+    if (end == null) return reject(400, 'bad request');
+    if (end.to != null && end.to != _me().id) {
+      return _replyState(request, kStateOther);
+    }
+    _heardFrom(end.from, request);
+    final book = _sync!;
+    final now = book.rule(end.from.id, rule);
+    final next = now?.endedBySender();
+    if (next != null && !identical(next, now)) {
+      book.save(next);
+      _log('rule of ${end.from.id}: ended by its sender');
+      final open = _open;
+      if (open != null &&
+          open.rule == rule &&
+          open.offer.from.id == end.from.id) {
+        _giveWay(open);
+      }
+      _tell(SyncEnded(next));
+    }
+    await _replyState(request, kStateEnded);
+  }
+
+  /// `POST /sync/<rule>/known`: which of these deliveries are in the
+  /// book? Only for a rule that is allowed.
+  Future<void> _syncKnown(
+    HttpRequest request,
+    String rule,
+    Future<void> Function(int status, String reason) reject,
+  ) async {
+    final read = await _readJson(request, kMaxSyncBytes, reject);
+    if (read == null) return;
+    final asked = SyncKnownRequest.fromJson(read.json);
+    if (asked == null) return reject(400, 'bad request');
+    if (asked.to != null && asked.to != _me().id) {
+      return _replyState(request, kStateOther);
+    }
+    _heardFrom(asked.from, request);
+    final (why, _) = _allowed(asked.from.id, rule);
+    if (why != null) {
+      return _replyJson(request, SyncRefusal(why).toJson());
+    }
+    final book = _sync!;
+    await _replyJson(
+      request,
+      SyncKnownReply({
+        for (final id in asked.ids)
+          id: ?book.delivered(asked.from.id, rule, id),
+      }).toJson(),
+    );
+  }
+
   Future<void> _upload(
     HttpRequest request,
     String rawName,
@@ -1100,12 +1529,42 @@ class Receiver {
       return _refuse(request, where);
     }
     _heardFrom(open.offer.from, request);
-    if (open.names.length + open.texts + open.inFlight >= open.offer.count ||
+    if (open.names.length + open.texts + open.inFlight + open.already >=
+            open.offer.count ||
         open.bytes + expected > open.offer.bytes) {
       return _refuseUpload(request, 409, kNoOfferBody, reject);
     }
     if (open.offer.kind == OfferKind.text) {
       return _text(request, open, asked, expected, reject);
+    }
+    final rule = open.rule;
+    final sender = open.offer.from.id;
+    String? delivery;
+    if (rule != null) {
+      // The permission is looked at again for every file: the user may
+      // have stopped receiving a moment ago.
+      if (_allowed(sender, rule, open.scope).$1 != null) {
+        _giveWay(open);
+        return _refuse(request, where);
+      }
+      delivery = request.headers.value(kSyncFileHeader);
+      if (!isDeliveryId(delivery) ||
+          request.headers[kSyncFileHeader]!.length != 1) {
+        return _refuseUpload(request, 400, 'bad delivery', reject);
+      }
+      if (request.headers[kFolderHeader] != null &&
+          _folderOf(request) == null) {
+        // By hand such a file is saved beside the others; by itself
+        // nothing is saved where nobody said.
+        return _refuseUpload(request, 400, 'bad folder', reject);
+      }
+      if (open.deliveries.contains(delivery)) {
+        return _refuseUpload(request, 409, 'arriving', reject);
+      }
+      final savedAs = _sync!.delivered(sender, rule, delivery!);
+      if (savedAs != null) {
+        return _alreadySaved(request, open, savedAs);
+      }
     }
     final folder = open.folder;
     // The place in the list, when the upload names one, once.
@@ -1133,7 +1592,7 @@ class Receiver {
       // that is there: the sender looked in it, and sends only what it
       // found missing or different. Nothing in it is replaced: a name
       // that is taken there gets a number, as everywhere.
-      final checked = open.offer.plan != null;
+      final checked = open.offer.plan != null || rule != null;
       bool isFolderOrFree(String name) {
         final type = FileSystemEntity.typeSync(
           '${folder.path}/$name',
@@ -1143,6 +1602,11 @@ class Receiver {
             (type == FileSystemEntityType.notFound && !open.isWriting(name));
       }
 
+      if (rule != null && !isFolderOrFree(under.first)) {
+        // A rule's files go into the folders that are there, batch after
+        // batch: where something else has the folder's name, they wait.
+        return _refuseUpload(request, 409, 'bad place', reject);
+      }
       final top = open.tops.putIfAbsent(
         under.first,
         () => checked && isFolderOrFree(under.first)
@@ -1206,6 +1670,7 @@ class Receiver {
       ..inFlight += 1
       ..bytes += expected
       ..writing.add(known);
+    if (delivery != null) open.deliveries.add(delivery);
     _heard(open);
 
     final row = open.rowOf(place, asked);
@@ -1219,6 +1684,7 @@ class Receiver {
         ..reset()
         ..start();
       if (!identical(_open, open) || open.state != kStateAccepted) return;
+      if (rule != null) return;
       _emit(
         FileArriving(
           id: open.offer.id,
@@ -1286,12 +1752,35 @@ class Receiver {
       if (takenAt != null) {
         file.setLastModifiedSync(DateTime.fromMillisecondsSinceEpoch(takenAt));
       }
+      if (rule != null) {
+        // Written down before the sender is answered: an answer that is
+        // lost must find the file in the book. A book that cannot write
+        // keeps the file from being kept: it would be saved again.
+        try {
+          _sync!.deliver(
+            sender,
+            rule,
+            delivery!,
+            known,
+            destination: folder.path,
+          );
+        } on Object {
+          file.deleteSync();
+          rethrow;
+        }
+      }
       saved = true;
       open
         ..inFlight -= 1
         ..names.add(known);
-      _log('saved $known ($received bytes)');
-      if (identical(_open, open)) {
+      _log(
+        rule != null
+            ? 'saved a file of a rule ($received bytes)'
+            : 'saved $known ($received bytes)',
+      );
+      if (rule != null) {
+        _arriving(open, always: true);
+      } else if (identical(_open, open)) {
         _emit(
           FileSaved(
             open.names.length,
@@ -1343,13 +1832,14 @@ class Receiver {
     } finally {
       _halves--;
       open.writing.remove(known);
+      open.deliveries.remove(delivery);
       if (!saved) {
         open
           ..inFlight -= 1
           ..bytes -= expected
           ..received -= arrived;
         open.rows.remove(row);
-        _emit(FileDropped(open.offer.id, row));
+        if (rule == null) _emit(FileDropped(open.offer.id, row));
       }
       if (open.tellWhenStill && open.inFlight == 0) {
         open.tellWhenStill = false;
@@ -1357,6 +1847,35 @@ class Receiver {
       }
       _heard(open);
     }
+  }
+
+  /// Answers an upload of a rule whose delivery is in the book: it was
+  /// saved before, under [savedAs], and the answer did not arrive. It is
+  /// answered as saved, with that name, and nothing is written: not a
+  /// second file beside the first, and not anew when the user has
+  /// deleted the first since. The body is read to its end and dropped.
+  Future<void> _alreadySaved(
+    HttpRequest request,
+    _Open open,
+    String savedAs,
+  ) async {
+    open
+      ..already += 1
+      ..draining += 1;
+    _heard(open);
+    try {
+      await request.timeout(idleTimeout).drain<void>();
+    } on Object {
+      open.already -= 1;
+      return;
+    } finally {
+      open.draining -= 1;
+      _heard(open);
+    }
+    _log('a file of a rule was saved before: not written again');
+    _arriving(open, always: true);
+    request.response.headers.set(kSavedAsHeader, Uri.encodeComponent(savedAs));
+    await _reply(request, 200, kSavedBody);
   }
 
   /// Whether each of [parts], from [root] down, is a folder or is not
@@ -1390,7 +1909,8 @@ class Receiver {
     if (read == null) return;
     final asked = PresenceRequest.fromJson(read.json);
     if (asked == null) return reject(400, 'bad request');
-    final folder = _folder();
+    final folder = await _checkedFolder(request, asked.sync, asked.from);
+    if (folder == null) return;
     final listings = <String, Set<String>?>{};
     var candidates = 0;
     final answers = <PresenceAnswer>[];
@@ -1429,6 +1949,25 @@ class Receiver {
     );
   }
 
+  /// The folder a check looks in: the receiving folder, or, for a check
+  /// of the rule [rule] of [from], the folder of that rule. `null` when
+  /// the rule is not allowed: that was answered, and nothing is said of
+  /// what is where.
+  Future<Directory?> _checkedFolder(
+    HttpRequest request,
+    String? rule,
+    Peer? from,
+  ) async {
+    if (rule == null || from == null) return _folder();
+    _heardFrom(from, request);
+    final (why, record) = _allowed(from.id, rule);
+    if (why != null || record == null) {
+      await _replyJson(request, SyncRefusal(why ?? SyncWhy.never).toJson());
+      return null;
+    }
+    return _destinationOf(record);
+  }
+
   /// `POST /check/same`: are these files the same as the sender's? Each
   /// is read here, whole, and its SHA-256 compared with the one the
   /// sender says; the answer is yes or no, never a digest. A file that is
@@ -1442,7 +1981,8 @@ class Receiver {
     if (read == null) return;
     final asked = SameRequest.fromJson(read.json);
     if (asked == null) return reject(400, 'bad request');
-    final folder = _folder();
+    final folder = await _checkedFolder(request, asked.sync, asked.from);
+    if (folder == null) return;
     final listings = <String, Set<String>?>{};
     final answers = <int, SameAnswer>{};
     final reading = <SameItem, (Located, HashJob)>{};

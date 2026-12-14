@@ -6,3 +6,4 @@ export 'src/filename.dart';
 export 'src/free_name.dart';
 export 'src/presence.dart' show FileHasher;
 export 'src/receiver.dart';
+export 'src/sync_book.dart';
