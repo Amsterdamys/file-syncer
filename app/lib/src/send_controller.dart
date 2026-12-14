@@ -943,6 +943,77 @@ class SendController extends ChangeNotifier {
     });
   }
 
+  /// The ids of the devices that [checkChosen] is asking right now.
+  final _asking = <String>{};
+
+  /// The user is about to send something: a card of Home was pressed,
+  /// another app handed something over, or **Review** of what is held
+  /// was pressed. Each ticked device that is listed as online is asked,
+  /// directly and once, whether it is there ([isThere]), all of them at
+  /// the same time. Nothing waits for the answers: the picker or the
+  /// page opens at once, and by the time the user is back the list and
+  /// the review know. One that does not answer is offline from then on,
+  /// as when a send finds no connection to it; one that answers is seen
+  /// now, as it is now (its name, its picture, what it can do).
+  ///
+  /// Not asked: a device that is not ticked, one that is listed as
+  /// offline or has version 1, one that is being asked, and one that
+  /// something is being sent to or that is waited for (its send says how
+  /// it is).
+  void checkChosen() {
+    final ask = isThere;
+    if (ask == null || _disposed || !app.hasKey) return;
+    for (final target in targets) {
+      final id = target.id;
+      final found = _devices
+          .where((device) => device.peer.id == id && !device.outdated)
+          .firstOrNull;
+      if (found == null || _asking.contains(id) || _sendingTo(id)) continue;
+      _asking.add(id);
+      unawaited(_askChosen(ask, found));
+    }
+  }
+
+  /// Whether something is being sent to the device with [id], or waits
+  /// for it.
+  bool _sendingTo(String id) => _queue.any((send) => send.target.id == id);
+
+  Future<void> _askChosen(
+    Future<FoundDevice?> Function(String id, Uri address) ask,
+    FoundDevice found,
+  ) async {
+    final id = found.peer.id;
+    final key = app.settings.key;
+    FoundDevice? answer;
+    try {
+      answer = await ask(id, found.address);
+    } on Object {
+      answer = null;
+    } finally {
+      _asking.remove(id);
+    }
+    // Another circle by now, or a send to it began: that says how it is.
+    if (_disposed || app.settings.key != key || _sendingTo(id)) return;
+    if (answer == null) return _unreachable(id);
+    final now = answer;
+    _lost.remove(id);
+    _lostInSearch.remove(id);
+    final listed = _devices.any((device) => device.peer.id == id);
+    _devices = [
+      for (final device in _devices) device.peer.id == id ? now : device,
+      if (!listed) now,
+    ];
+    if (now.folders) _keepsFolders.add(id);
+    app.sawDevice(
+      now.peer,
+      type: now.type,
+      folders: now.folders ? true : null,
+      checks: now.checks ? true : null,
+    );
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
+    _changed();
+  }
+
   /// The devices files are sent to, in the order they were chosen in;
   /// none before the first choice, and when every one was unticked.
   List<SavedDevice> get targets => app.settings.targets;
@@ -1684,6 +1755,8 @@ class SendController extends ChangeNotifier {
     final text = shared.text;
     if (_disposed) return _deleteCopies(shared.files);
     if (shared.files.isEmpty && (text == null || text.trim().isEmpty)) return;
+    // The ticked devices are asked whether they are there, meanwhile.
+    checkChosen();
     _letGoOfHeld();
     _sharedText = null;
     if (shared.files.isEmpty) {
@@ -1709,6 +1782,7 @@ class SendController extends ChangeNotifier {
   Future<void> reviewHeld() async {
     final held = _held;
     if (held == null || !canReviewHeld) return;
+    checkChosen();
     _held = null;
     if (held.text case final text?) {
       _sharedText = text;
@@ -3191,9 +3265,7 @@ class SendController extends ChangeNotifier {
     }
     if (_disposed) return;
     // Something is being sent to it again: that says how it is.
-    if (answer == null && !_queue.any((send) => send.target.id == id)) {
-      _unreachable(id);
-    }
+    if (answer == null && !_sendingTo(id)) _unreachable(id);
   }
 
   /// [result] as it is, but ended as [end].

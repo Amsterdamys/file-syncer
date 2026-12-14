@@ -109,6 +109,9 @@ class _DesktopWindowState extends State<DesktopWindow> {
   Future<void> _sendText(BuildContext context) async {
     final targets = send.targets;
     if (targets.isEmpty) return;
+    // While the box is open the ticked devices are asked whether they
+    // are there.
+    send.checkChosen();
     // What the box shows now: a text that comes back while it is open
     // was not seen in it, and must not be lost with the one sent from it.
     final draft = send.unsentText ?? '';

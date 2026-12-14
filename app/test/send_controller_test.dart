@@ -5906,4 +5906,200 @@ void main() {
       });
     });
   });
+
+  group('the ticked devices are asked as the user chooses what to send', () {
+    const wait = Duration(minutes: 10);
+
+    PickedFile named(String name) =>
+        PickedFile(File('${tmp.path}/$name')..writeAsStringSync(name));
+
+    DeviceChoice row(SendController send, String id) =>
+        send.recipients.singleWhere((row) => row.device.id == id);
+
+    /// Who was asked, at which address, and the answer each waits for.
+    late List<(String, Uri)> asked;
+    late Map<String, Completer<FoundDevice?>> answers;
+
+    setUp(() {
+      asked = [];
+      answers = {};
+    });
+
+    Future<FoundDevice?> ask(String id, Uri address) {
+      asked.add((id, address));
+      return (answers[id] = Completer<FoundDevice?>()).future;
+    }
+
+    List<String> ids() => [for (final (id, _) in asked) id];
+
+    /// A device with its key that has found Mac, PC and iPad (and, with
+    /// [old], a phone with version 1), with those of [ticked] ticked.
+    Future<SendController> ready({
+      List<String> ticked = const ['mac1', 'pc2'],
+      bool old = false,
+      bool asks = true,
+    }) async {
+      onWifi = [
+        device('mac1', 'Mac'),
+        device('pc2', 'PC', '192.168.1.60'),
+        device('pad3', 'iPad', '192.168.1.70'),
+        if (old)
+          FoundDevice(
+            peer: const Peer(id: 'old4', name: 'Pixel 4'),
+            address: Uri.parse('http://192.168.1.80:8765'),
+            outdated: true,
+          ),
+      ];
+      final send = await build(
+        ticks: false,
+        waitFor: wait,
+        isThere: asks ? ask : null,
+      );
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      await send.search();
+      for (final id in ticked) {
+        await send.toggle(id);
+      }
+      return send;
+    }
+
+    test('each ticked device that is online is asked once, all at the same '
+        'time, and nothing waits for the answers; one that is not ticked is '
+        'not asked', () async {
+      final send = await ready();
+      final before = browses;
+      // Nothing to wait for: it hands back nothing.
+      send.checkChosen();
+      expect(ids(), unorderedEquals(['mac1', 'pc2']));
+      expect(
+        asked.firstWhere((a) => a.$1 == 'pc2').$2,
+        Uri.parse('http://192.168.1.60:8765'),
+      );
+      // The picker is open, or the page: the list can be made meanwhile.
+      await send.prepare([named('a.pdf')]);
+      expect(send.shown!.phase, SendPhase.choosing);
+      expect(row(send, 'mac1').online, isTrue);
+      // Pressed again while they are asked: not asked twice.
+      send.checkChosen();
+      expect(asked, hasLength(2));
+      expect(browses, before);
+    });
+
+    test('one that does not answer is offline at once, stays ticked, and '
+        'the devices are looked for again without a word', () async {
+      final send = await ready();
+      final before = browses;
+      var shownSearching = false;
+      send.addListener(() => shownSearching |= send.searching);
+      send.checkChosen();
+      // It sleeps: the search that follows does not find it either.
+      onWifi = [onWifi[1], onWifi[2]];
+      answers['mac1']!.complete(null);
+      await eventually(() => !row(send, 'mac1').online);
+      expect(row(send, 'mac1').chosen, isTrue);
+      expect(row(send, 'pc2').online, isTrue);
+      expect(browses, before + 1);
+      expect(shownSearching, isFalse);
+      // Asked again the next time, once the first asking is over: but it
+      // is offline now, and only the other one is asked.
+      answers['pc2']!.complete(onWifi[0]);
+      await pumpEventQueue();
+      asked.clear();
+      send.checkChosen();
+      expect(ids(), ['pc2']);
+    });
+
+    test('one that answers is seen now, under the name and with the '
+        'picture it has now', () async {
+      final send = await ready();
+      expect(row(send, 'pc2').type, DeviceType.unknown);
+      final seen = row(send, 'pc2').lastSeen;
+      clock = clock.add(const Duration(minutes: 3));
+      send.checkChosen();
+      answers['mac1']!.complete(device('mac1', 'Mac'));
+      answers['pc2']!.complete(
+        FoundDevice(
+          peer: const Peer(id: 'pc2', name: 'Office PC'),
+          address: Uri.parse('http://192.168.1.60:8765'),
+          type: DeviceType.pc,
+        ),
+      );
+      await eventually(() => row(send, 'pc2').device.name == 'Office PC');
+      expect(row(send, 'pc2').online, isTrue);
+      expect(row(send, 'pc2').type, DeviceType.pc);
+      expect(row(send, 'pc2').lastSeen, isNot(seen));
+      expect(row(send, 'pc2').lastSeen, clock.toUtc());
+      expect(row(send, 'mac1').lastSeen, clock.toUtc());
+    });
+
+    test('a ticked device that is listed as offline is not asked, nor one '
+        'with version 1', () async {
+      final send = await ready(ticked: ['mac1', 'pc2'], old: true);
+      onWifi = [onWifi[0], onWifi[3]];
+      await send.search();
+      expect(row(send, 'pc2').online, isFalse);
+      send.checkChosen();
+      expect(ids(), ['mac1']);
+    });
+
+    test('a device something is being sent to, or that is waited for, is '
+        'not asked: the send says how it is', () async {
+      final send = await ready();
+      peer
+        ..hold = Completer<void>()
+        ..busy.add('pc2');
+      unawaited(send.sendFiles([named('a.pdf')]));
+      await eventually(() => send.running && send.waiting != null);
+      send.checkChosen();
+      expect(asked, isEmpty);
+      peer.hold!.complete();
+      send.cancelWaiting();
+    });
+
+    test('an answer that comes after a send to the device began does not '
+        'make it offline', () async {
+      final send = await ready(ticked: ['mac1']);
+      send.checkChosen();
+      peer.hold = Completer<void>();
+      unawaited(send.sendFiles([named('a.pdf')]));
+      await eventually(() => send.running);
+      answers['mac1']!.complete(null);
+      await pumpEventQueue();
+      expect(row(send, 'mac1').online, isTrue);
+      peer.hold!.complete();
+    });
+
+    test('files that another app hands over ask them too, and so does a '
+        'text', () async {
+      final send = await ready(ticked: ['mac1']);
+      await send.share(Shared.files([named('a.jpg')]));
+      expect(ids(), ['mac1']);
+      expect(send.shown!.phase, SendPhase.choosing);
+      answers['mac1']!.complete(device('mac1', 'Mac'));
+      await pumpEventQueue();
+      send.closeShown();
+      asked.clear();
+      await send.share(const Shared.text('hello'));
+      expect(ids(), ['mac1']);
+    });
+
+    test('Review of what is held asks them', () async {
+      final send = await ready(ticked: []);
+      await send.share(Shared.files([named('a.jpg')]));
+      expect(send.held, isNotNull);
+      expect(asked, isEmpty);
+      await send.toggle('mac1');
+      await send.reviewHeld();
+      expect(ids(), ['mac1']);
+      expect(send.shown!.phase, SendPhase.choosing);
+    });
+
+    test('where nothing can ask, nothing happens', () async {
+      final send = await ready(asks: false);
+      send.checkChosen();
+      await pumpEventQueue();
+      expect(row(send, 'mac1').online, isTrue);
+    });
+  });
 }

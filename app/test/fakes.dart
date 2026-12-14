@@ -894,6 +894,19 @@ class FakeSend extends SendController {
 
   final calls = <String>[];
 
+  /// How many times the ticked devices were to be asked whether they are
+  /// there ([checkChosen]), and what the shell had been asked by then,
+  /// each time: the chooser opens after, and does not wait.
+  int chosenChecks = 0;
+  final shellAtCheck = <List<String>>[];
+
+  @override
+  void checkChosen() {
+    chosenChecks++;
+    final shell = app.shell;
+    shellAtCheck.add(shell is FakeShell ? [...shell.calls] : const []);
+  }
+
   /// What the screen last said of itself ([onScreen]); `null` before it
   /// said anything. No search is started by it here.
   bool? visible;

@@ -1171,6 +1171,29 @@ void main() {
       ]);
     });
 
+    testWidgets('each of the three cards asks the ticked devices whether '
+        'they are there, and opens its chooser or its page without waiting', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(target: phone);
+      await pump(tester);
+      for (final (n, (label, opens)) in [
+        ('Files', 'chooseFiles'),
+        ('Folders', 'chooseFolderToSend'),
+      ].indexed) {
+        app.fakeShell.calls.clear();
+        await tester.tap(find.text(label));
+        await tester.pump();
+        expect(send.chosenChecks, n + 1, reason: label);
+        expect(send.shellAtCheck.last, isEmpty, reason: label);
+        expect(app.fakeShell.calls, [opens], reason: label);
+      }
+      await tester.tap(find.byKey(const ValueKey('action-text')));
+      await tester.pumpAndSettle();
+      expect(send.chosenChecks, 3);
+      expect(find.byType(ComposePage), findsOneWidget);
+    });
+
     testWidgets('a computer has three cards in one row: Files, Text and '
         'Folders, and no Media; Folders lists the folder with where its '
         'files lie, and nothing asks which', (tester) async {

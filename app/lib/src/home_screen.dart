@@ -129,7 +129,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Whether the box for texts is open.
   bool _composing = false;
 
-  Future<void> _sendText() => _compose();
+  Future<void> _sendText() {
+    // While the box is open the ticked devices are asked whether they
+    // are there.
+    widget.send.checkChosen();
+    return _compose();
+  }
 
   /// Opens the box for texts: with [shared], a text another app handed
   /// over, in it, or else with the text that was not sent. Nothing is

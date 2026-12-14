@@ -927,6 +927,30 @@ void main() {
     expect(send.calls.where((call) => call.startsWith('sendFiles')), isEmpty);
   });
 
+  testWidgets('each of the four cards asks the ticked devices whether they '
+      'are there, and opens its chooser or its page without waiting', (
+    tester,
+  ) async {
+    await pump(tester);
+    for (final (n, (label, opens)) in [
+      ('Files', 'chooseFiles'),
+      ('Media', 'chooseMediaToSend'),
+      ('Folders', 'chooseFolderToSend'),
+    ].indexed) {
+      app.fakeShell.calls.clear();
+      await tester.tap(find.text(label));
+      await tester.pump();
+      expect(send.chosenChecks, n + 1, reason: label);
+      // Asked first, and the chooser was opened in the same moment.
+      expect(send.shellAtCheck.last, isEmpty, reason: label);
+      expect(app.fakeShell.calls, [opens], reason: label);
+    }
+    await tester.tap(find.byKey(const ValueKey('action-text')));
+    await tester.pumpAndSettle();
+    expect(send.chosenChecks, 4);
+    expect(find.byType(ComposePage), findsOneWidget);
+  });
+
   testWidgets('an Android phone has four cards, two by two: Files, Text, '
       'Media and Folders; nothing asks which', (tester) async {
     await pump(tester, wordFont: true);

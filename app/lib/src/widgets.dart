@@ -361,14 +361,18 @@ class _LocalizedAppState extends State<LocalizedApp>
 }
 
 /// Lets the user choose files to send and lists them ([SendController
-/// .prepare]): nothing is sent before they say so there.
+/// .prepare]): nothing is sent before they say so there. While the
+/// chooser is open the ticked devices are asked whether they are there
+/// ([SendController.checkChosen]); the chooser does not wait for that.
 Future<void> chooseFilesToSend(AppController app, SendController send) async {
+  send.checkChosen();
   final picked = await app.shell.chooseFiles(app.strings);
   if (picked.isNotEmpty) await send.prepare(picked);
 }
 
 /// The same for photos and videos, from the system's own picker.
 Future<void> chooseMediaToSend(AppController app, SendController send) async {
+  send.checkChosen();
   final picked = await app.shell.chooseMediaToSend(app.strings);
   if (picked.isNotEmpty) await send.prepare(picked, from: PickSource.media);
 }
@@ -376,6 +380,7 @@ Future<void> chooseMediaToSend(AppController app, SendController send) async {
 /// The same for a folder: its files are listed with where they lie. A
 /// folder with nothing to send is said, and nothing is listed.
 Future<void> chooseFolderToSend(AppController app, SendController send) async {
+  send.checkChosen();
   final picked = await app.shell.chooseFolderToSend(app.strings);
   if (picked == null) return;
   if (picked.isEmpty) return send.nothingInFolder();
