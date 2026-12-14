@@ -6288,4 +6288,457 @@ void main() {
       expect(row(send, 'mac1').online, isTrue);
     });
   });
+
+  group('the order the user gives the devices', () {
+    const wait = Duration(minutes: 10);
+
+    List<String> ids(SendController send) => [
+      for (final row in send.recipients) row.device.id,
+    ];
+    List<String> names(SendController send) => [
+      for (final row in send.recipients) row.device.name,
+    ];
+    List<String> ticked(SendController send) => [
+      for (final row in send.recipients)
+        if (row.chosen) row.device.id,
+    ];
+    List<String> targetIds() => [for (final t in app.settings.targets) t.id];
+
+    /// The six devices of the design's example; a search lists them by
+    /// name: Desk, iPad, MacBook Pro, Studio, Tablet, Windows laptop.
+    List<FoundDevice> six() => [
+      device('mac1', 'MacBook Pro'),
+      device('pad2', 'iPad', '192.168.1.30'),
+      device('stu3', 'Studio', '192.168.1.31'),
+      device('tab4', 'Tablet', '192.168.1.32'),
+      device('win5', 'Windows laptop', '192.168.1.33'),
+      device('dsk6', 'Desk', '192.168.1.34'),
+    ];
+
+    /// A device with its key, whose first search is over.
+    Future<SendController> withKey({
+      KnownDevices? known,
+      Duration waitFor = Duration.zero,
+    }) async {
+      final send = await build(ticks: false, known: known, waitFor: waitFor);
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      await send.search();
+      return send;
+    }
+
+    test('before the first move the list is as it was: online first, and '
+        'no order is saved', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.hasDeviceOrder, isFalse);
+      expect(send.orderNotice, isNull);
+      expect(ids(send), ['dsk6', 'pad2', 'mac1', 'stu3', 'tab4', 'win5']);
+      onWifi = six().where((d) => d.peer.id != 'dsk6').toList();
+      await send.search();
+      expect(ids(send), ['pad2', 'mac1', 'stu3', 'tab4', 'win5', 'dsk6']);
+      expect(app.deviceOrder, isNull);
+    });
+
+    test('a move exchanges exactly two devices and is saved; the ticks '
+        'and the devices to send to stay as they were', () async {
+      onWifi = six();
+      final send = await withKey();
+      await send.toggle('mac1');
+      await send.toggle('pad2');
+      final before = targetIds();
+      var told = 0;
+      send.addListener(() => told++);
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      expect(told, greaterThan(0));
+      expect(ids(send), ['dsk6', 'stu3', 'mac1', 'pad2', 'tab4', 'win5']);
+      expect(app.deviceOrder, ids(send));
+      expect(send.hasDeviceOrder, isTrue);
+      expect(ticked(send), ['mac1', 'pad2']);
+      expect(targetIds(), before);
+      expect((await store.load()).targets.map((t) => t.id), before);
+      final notice = send.orderNotice!;
+      expect(notice.saved, isTrue);
+      expect({notice.a, notice.b}, {'pad2', 'stu3'});
+    });
+
+    test('after a move nobody is put first: a device that goes offline '
+        'stays where it is, and one that is ticked too', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.swapDevices('dsk6', 'win5'), isTrue);
+      const order = ['win5', 'pad2', 'mac1', 'stu3', 'tab4', 'dsk6'];
+      expect(ids(send), order);
+      onWifi = six().where((d) => d.peer.id != 'win5').toList();
+      await send.search();
+      expect(ids(send), order);
+      expect(send.recipients.first.online, isFalse);
+      await send.toggle('tab4');
+      expect(ids(send), order);
+      // Back again: its row is online in its place.
+      onWifi = six();
+      await send.search();
+      expect(ids(send), order);
+      expect(send.recipients.first.online, isTrue);
+      expect(app.deviceOrder, order);
+    });
+
+    test('two devices of one name are told apart by their ids', () async {
+      onWifi = [
+        device('aaaa1111', 'Pixel 8'),
+        device('bbbb2222', 'Pixel 8', '192.168.1.30'),
+        device('mac1', 'MacBook Pro', '192.168.1.31'),
+      ];
+      final send = await withKey();
+      final was = ids(send);
+      final first = was.indexOf('aaaa1111');
+      final second = was.indexOf('bbbb2222');
+      expect(send.swapDevices('aaaa1111', 'bbbb2222'), isTrue);
+      expect(ids(send).indexOf('aaaa1111'), second);
+      expect(ids(send).indexOf('bbbb2222'), first);
+      expect(ids(send).indexOf('mac1'), was.indexOf('mac1'));
+      expect(names(send).where((n) => n == 'Pixel 8'), hasLength(2));
+    });
+
+    test('the order is there after the app is started again, before any '
+        'search has found a device', () async {
+      final db = memoryStore();
+      onWifi = six();
+      var send = await withKey(known: KnownDevices(store: db));
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      final order = ids(send);
+      onWifi = [];
+      send = await build(ticks: false, known: KnownDevices(store: db));
+      expect(send.hasDeviceOrder, isTrue);
+      expect(ids(send), order);
+      await send.search();
+      expect(ids(send), order);
+      // Found again, in whatever order: the same.
+      onWifi = six().reversed.toList();
+      await send.search();
+      expect(ids(send), order);
+    });
+
+    test('a new device joins at the end and is written down after the '
+        'others; one found again keeps its place', () async {
+      onWifi = six().take(3).toList();
+      final send = await withKey();
+      expect(ids(send), ['pad2', 'mac1', 'stu3']);
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      onWifi = [...six().take(3), device('aaa0', 'Aardvark', '192.168.1.40')];
+      await send.search();
+      expect(ids(send), ['stu3', 'mac1', 'pad2', 'aaa0']);
+      expect(app.deviceOrder, ['stu3', 'mac1', 'pad2', 'aaa0']);
+      // Gone and back: the same place.
+      onWifi = six().skip(1).take(2).toList();
+      await send.search();
+      onWifi = six().take(3).toList();
+      await send.search();
+      expect(ids(send), ['stu3', 'mac1', 'pad2', 'aaa0']);
+    });
+
+    test('a device of version 1, which is never written down, stands '
+        'after the others while it is found', () async {
+      onWifi = six().take(2).toList();
+      final send = await withKey();
+      expect(send.swapDevices('pad2', 'mac1'), isTrue);
+      onWifi = [
+        FoundDevice(
+          peer: const Peer(id: 'old4', name: 'Aged phone'),
+          address: Uri.parse('http://192.168.1.80:8765'),
+          outdated: true,
+        ),
+        ...six().take(2),
+      ];
+      await send.search();
+      expect(ids(send), ['mac1', 'pad2', 'old4']);
+      expect(app.deviceOrder, ['mac1', 'pad2']);
+    });
+
+    test('a forgotten device leaves the order; back under a new id it '
+        'joins at the end', () async {
+      onWifi = [
+        device('mac1', 'MacBook Pro'),
+        device('p1', 'Pixel 8', '192.168.1.30'),
+        device('stu3', 'Studio', '192.168.1.31'),
+      ];
+      final send = await withKey();
+      await send.toggle('p1');
+      expect(ids(send), ['mac1', 'p1', 'stu3']);
+      expect(send.swapDevices('mac1', 'p1'), isTrue);
+      expect(ids(send), ['p1', 'mac1', 'stu3']);
+      // The phone's app was installed afresh: the same name, a new id.
+      onWifi = [
+        device('mac1', 'MacBook Pro'),
+        device('p9', 'Pixel 8', '192.168.1.30'),
+        device('stu3', 'Studio', '192.168.1.31'),
+      ];
+      await send.search();
+      expect(ids(send), ['mac1', 'stu3', 'p9']);
+      expect(app.deviceOrder, ['mac1', 'stu3', 'p9']);
+      expect(targetIds(), ['p9']);
+    });
+
+    for (final (how, change) in [
+      ('Reset encryption', (AppController app) => app.startOver()),
+      ('joining', (AppController app) => app.takeKey(CircleKey.random())),
+    ]) {
+      test('$how: the order of the old group goes with it, and a move '
+          'that began there is refused', () async {
+        onWifi = six();
+        final send = await withKey();
+        expect(send.swapDevices('pad2', 'stu3'), isTrue);
+        send.beginReorder();
+        final old = send.orderGroup;
+        await change(app);
+        await eventually(() => !send.searching);
+        expect(send.orderGroup, isNot(old));
+        expect(app.deviceOrder, isNull);
+        expect(send.hasDeviceOrder, isFalse);
+        expect(send.orderNotice, isNull);
+        expect(send.reordering, isFalse);
+        expect(send.swapDevices('pad2', 'stu3', group: old), isFalse);
+        expect(app.deviceOrder, isNull);
+        expect(send.orderNotice, isNull);
+      });
+    }
+
+    test('a move that names a device that is not listed, or the same '
+        'device twice, does nothing and writes nothing', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.swapDevices('pad2', 'gone9'), isFalse);
+      expect(send.swapDevices('gone9', 'pad2'), isFalse);
+      expect(send.swapDevices('pad2', 'pad2'), isFalse);
+      expect(app.deviceOrder, isNull);
+      expect(send.orderNotice, isNull);
+      expect(ids(send), ['dsk6', 'pad2', 'mac1', 'stu3', 'tab4', 'win5']);
+    });
+
+    test('a device without its key has nothing to order', () async {
+      final send = await build(ticks: false);
+      await send.search();
+      expect(send.swapDevices('mac1', 'mac1'), isFalse);
+      send.beginReorder();
+      expect(send.reordering, isFalse);
+    });
+
+    test('the move is made in the order the user saw, when the list has '
+        'changed under the finger', () async {
+      onWifi = six();
+      final send = await withKey();
+      final shown = ids(send);
+      // While the tile is held, one device goes offline: before the
+      // first move that would put it last.
+      onWifi = six().where((d) => d.peer.id != 'dsk6').toList();
+      await send.search();
+      expect(ids(send).last, 'dsk6');
+      expect(send.swapDevices('pad2', 'stu3', shown: shown), isTrue);
+      expect(ids(send), ['dsk6', 'stu3', 'mac1', 'pad2', 'tab4', 'win5']);
+    });
+
+    test('Undo puts the two back; a device found meanwhile stays last '
+        '(the worked example)', () async {
+      onWifi = six();
+      final send = await withKey();
+      // As the example has them.
+      expect(send.swapDevices('dsk6', 'mac1'), isTrue);
+      expect(send.swapDevices('dsk6', 'win5'), isTrue);
+      expect(send.swapDevices('win5', 'stu3'), isTrue);
+      expect(send.swapDevices('win5', 'tab4'), isTrue);
+      expect(names(send), [
+        'MacBook Pro',
+        'iPad',
+        'Studio',
+        'Tablet',
+        'Windows laptop',
+        'Desk',
+      ]);
+      await send.toggle('mac1');
+      await send.toggle('pad2');
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      expect(names(send).sublist(0, 3), ['MacBook Pro', 'Studio', 'iPad']);
+      expect(ticked(send), ['mac1', 'pad2']);
+      onWifi = [...six(), device('new7', 'Aardvark', '192.168.1.40')];
+      await send.search();
+      expect(names(send).last, 'Aardvark');
+      expect(send.undoOrder(), isTrue);
+      expect(names(send), [
+        'MacBook Pro',
+        'iPad',
+        'Studio',
+        'Tablet',
+        'Windows laptop',
+        'Desk',
+        'Aardvark',
+      ]);
+      expect(app.deviceOrder, ids(send));
+      expect(send.orderNotice, isNull);
+      expect(ticked(send), ['mac1', 'pad2']);
+      // Nothing more to undo.
+      expect(send.undoOrder(), isFalse);
+    });
+
+    test('a later move takes the place of the one that could be undone, '
+        'and a notice that was let go of undoes nothing', () async {
+      onWifi = six();
+      final send = await withKey();
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      final first = send.orderNotice;
+      expect(send.swapDevices('tab4', 'win5'), isTrue);
+      // The first line's time ran out late: the second one stays.
+      send.orderNoticeExpired(first!);
+      expect(send.orderNotice, isNotNull);
+      expect(send.undoOrder(), isTrue);
+      expect(ids(send), ['dsk6', 'stu3', 'mac1', 'pad2', 'tab4', 'win5']);
+      expect(send.swapDevices('tab4', 'win5'), isTrue);
+      send.dismissOrderNotice();
+      expect(send.orderNotice, isNull);
+      expect(send.undoOrder(), isFalse);
+      expect(ids(send), ['dsk6', 'stu3', 'mac1', 'pad2', 'win5', 'tab4']);
+    });
+
+    test('Undo of a device that was forgotten meanwhile does nothing and '
+        'does not bring it back', () async {
+      onWifi = six().take(3).toList();
+      final send = await withKey();
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      app.forgetDevice('pad2');
+      onWifi = [six()[0], six()[2]];
+      await send.search();
+      expect(ids(send), ['stu3', 'mac1']);
+      expect(send.undoOrder(), isFalse);
+      expect(send.orderNotice, isNull);
+      expect(ids(send), ['stu3', 'mac1']);
+      expect(app.deviceOrder, ['stu3', 'mac1']);
+    });
+
+    test('an order that cannot be written: the devices stay where they '
+        'were and the ticks too; Retry makes the move', () async {
+      final db = memoryStore();
+      onWifi = six();
+      final send = await withKey(known: KnownDevices(store: db));
+      await send.toggle('pad2');
+      final before = ids(send);
+      db.failNextWrite();
+      expect(send.swapDevices('pad2', 'stu3'), isFalse);
+      expect(ids(send), before);
+      expect(send.hasDeviceOrder, isFalse);
+      expect(ticked(send), ['pad2']);
+      final notice = send.orderNotice!;
+      expect(notice.saved, isFalse);
+      // The line stays until it is answered.
+      send.orderNoticeExpired(notice);
+      expect(send.orderNotice, same(notice));
+      expect(send.retryOrder(), isTrue);
+      expect(ids(send), ['dsk6', 'stu3', 'mac1', 'pad2', 'tab4', 'win5']);
+      expect(send.orderNotice!.saved, isTrue);
+      expect(db.order(app.tag!), ids(send));
+    });
+
+    test('Dismiss after a failure keeps the order that was saved '
+        'before', () async {
+      final db = memoryStore();
+      onWifi = six();
+      final send = await withKey(known: KnownDevices(store: db));
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      final saved = ids(send);
+      db.failNextWrite();
+      expect(send.swapDevices('tab4', 'win5'), isFalse);
+      send.dismissOrderNotice();
+      expect(send.orderNotice, isNull);
+      expect(ids(send), saved);
+      expect(db.order(app.tag!), saved);
+      expect(send.retryOrder(), isFalse);
+    });
+
+    test('Retry after one of the two was forgotten does nothing', () async {
+      final db = memoryStore();
+      onWifi = six().take(3).toList();
+      final send = await withKey(known: KnownDevices(store: db));
+      db.failNextWrite();
+      expect(send.swapDevices('pad2', 'stu3'), isFalse);
+      app.forgetDevice('stu3');
+      onWifi = six().take(2).toList();
+      await send.search();
+      expect(send.retryOrder(), isFalse);
+      expect(send.orderNotice, isNull);
+      expect(app.deviceOrder, isNull);
+    });
+
+    test('an Undo that cannot be written keeps the saved order, and '
+        'Retry makes the way back', () async {
+      final db = memoryStore();
+      onWifi = six();
+      final send = await withKey(known: KnownDevices(store: db));
+      final first = ids(send);
+      expect(send.swapDevices('pad2', 'stu3'), isTrue);
+      final moved = ids(send);
+      db.failNextWrite();
+      expect(send.undoOrder(), isFalse);
+      expect(ids(send), moved);
+      expect(send.orderNotice!.saved, isFalse);
+      expect(send.retryOrder(), isTrue);
+      expect(ids(send), first);
+      expect(send.orderNotice, isNull);
+    });
+
+    test('a transfer that is under way goes on to the devices it was '
+        'made for, whatever is moved meanwhile', () async {
+      onWifi = six().take(3).toList();
+      final send = await withKey(waitFor: wait);
+      await send.toggle('mac1');
+      await send.toggle('pad2');
+      peer.hold = Completer<void>();
+      final file = File('${tmp.path}/a.pdf')..writeAsStringSync('A');
+      final sending = send.sendFiles([PickedFile(file)]);
+      await eventually(() => peer.signal != null);
+      expect(send.running, isTrue);
+      final rows = [for (final row in send.active!.devices) row.name];
+      final progress = send.progress;
+      expect(send.swapDevices('mac1', 'stu3'), isTrue);
+      expect(send.running, isTrue);
+      expect([for (final row in send.active!.devices) row.name], rows);
+      expect(send.progress, same(progress));
+      expect(targetIds(), ['pad2', 'mac1']);
+      peer.hold!.complete();
+      await sending;
+      expect({for (final (to, _) in peer.sentTo) to}, {'mac1', 'pad2'});
+      expect(ids(send), ['pad2', 'stu3', 'mac1']);
+    });
+
+    test('a draft that is being reviewed keeps its devices', () async {
+      onWifi = six().take(3).toList();
+      final send = await withKey();
+      await send.toggle('mac1');
+      await send.toggle('pad2');
+      final file = File('${tmp.path}/a.pdf')..writeAsStringSync('A');
+      await send.share(Shared.files([PickedFile(file)]));
+      final shown = send.shown!;
+      expect(shown.phase, SendPhase.choosing);
+      expect(send.swapDevices('mac1', 'stu3'), isTrue);
+      expect(send.shown!.phase, SendPhase.choosing);
+      expect(send.shown!.targets, shown.targets);
+      expect(send.shown!.targets, hasLength(2));
+      expect(targetIds(), ['pad2', 'mac1']);
+    });
+
+    test('choosing two devices by tapping is a state of its own: it '
+        'starts with two devices or more, and ends when asked', () async {
+      onWifi = six().take(1).toList();
+      final send = await withKey();
+      send.beginReorder();
+      expect(send.reordering, isFalse);
+      onWifi = six().take(2).toList();
+      await send.search();
+      var told = 0;
+      send.addListener(() => told++);
+      send.beginReorder();
+      expect(send.reordering, isTrue);
+      expect(told, 1);
+      send.endReorder();
+      expect(send.reordering, isFalse);
+      expect(told, 2);
+    });
+  });
 }

@@ -212,6 +212,24 @@ class DeviceView {
   final Transfer? progress;
 }
 
+/// What the line under the devices says of the last move of two of them
+/// (`SendController.swapDevices`): the two ids, and whether the order was
+/// saved. Only the pair is kept, never the whole list.
+class OrderNotice {
+  const OrderNotice._(this.a, this.b, {required this.saved, this.back = false});
+
+  /// The two devices that exchanged their places, or were to.
+  final String a;
+  final String b;
+
+  /// The order was saved, and the move can be undone; `false` when it
+  /// could not be written.
+  final bool saved;
+
+  /// What could not be written was the way back (Undo).
+  final bool back;
+}
+
 /// A device in the list the devices to send to are chosen from.
 class DeviceChoice {
   const DeviceChoice(
@@ -1253,6 +1271,10 @@ class SendController extends ChangeNotifier {
   /// they were first listed in.
   /// A device that is listed is found, or is the saved one, or the last
   /// one known by its id.
+  ///
+  /// That is so until the user moves a device ([swapDevices]). From then
+  /// on the rows are in the order they gave, whoever is there, and a
+  /// device that is new to it comes after the others.
   List<DeviceChoice> get recipients {
     final chosen = targets;
     final found = devices;
@@ -1297,11 +1319,192 @@ class SendController extends ChangeNotifier {
       if (!_order.contains(id)) _order.add(id);
     }
     final inOrder = [for (final id in _order) rows[id]!];
+    // The user's own order, once they gave one: nobody is put first for
+    // being there or being ticked, and who is not in it yet comes last.
+    final own = app.deviceOrder;
+    if (own != null) {
+      final placed = <String>{};
+      return [
+        for (final id in own)
+          if (rows.containsKey(id) && placed.add(id)) rows[id]!,
+        for (final row in inOrder)
+          if (placed.add(row.device.id)) row,
+      ];
+    }
     return [
       ...inOrder.where((row) => row.online),
       ...inOrder.where((row) => !row.online),
     ];
   }
+
+  /// Whether the user has given the devices an order of their own
+  /// ([swapDevices]): from then on [recipients] is in it.
+  bool get hasDeviceOrder => app.deviceOrder != null;
+
+  /// What names the circle whose devices are listed: a move that began
+  /// under one and ends under another is refused ([swapDevices]).
+  String? get orderGroup => app.tag;
+
+  /// What the line under the devices says of the last move: that it was
+  /// saved (and can be undone), or that it could not be. `null` when
+  /// there is nothing to say.
+  OrderNotice? get orderNotice => _orderNotice;
+  OrderNotice? _orderNotice;
+
+  /// Whether Home is choosing two devices to exchange by tapping them
+  /// ([beginReorder]). In memory only.
+  bool get reordering => _reordering;
+  bool _reordering = false;
+
+  /// Home starts choosing two devices by tapping. Nothing with fewer
+  /// than two devices listed.
+  void beginReorder() {
+    if (_disposed || _reordering || !app.hasKey) return;
+    if (recipients.length < 2) return;
+    _reordering = true;
+    _changed();
+  }
+
+  /// Home is done choosing.
+  void endReorder() {
+    if (!_reordering) return;
+    _reordering = false;
+    _changed();
+  }
+
+  /// The devices [a] and [b] of the list exchange their places, and the
+  /// order is saved at once, on this device, for this circle. Nothing
+  /// else changes: not the ticks, not [targets], not what is being
+  /// reviewed or sent, and nothing is said to any device.
+  ///
+  /// The first move writes down the list as it stands, with the two
+  /// exchanged; [shown] is the order of the ids as the user saw them
+  /// when it differs from [recipients] (a list that was held still while
+  /// a tile was dragged). [group] is the [orderGroup] the move began
+  /// under.
+  ///
+  /// `true` when it is saved: [orderNotice] then offers to undo it.
+  /// `false`, and nothing written, for a device that is not listed (any
+  /// more), for a move that began in another circle, and when the order
+  /// could not be written: only then [orderNotice] says so, and the list
+  /// stays as it was.
+  bool swapDevices(String a, String b, {List<String>? shown, String? group}) {
+    final done = _swap(a, b, shown: shown, group: group);
+    if (done == null) return false;
+    _orderNotice = OrderNotice._(a, b, saved: done);
+    _changed();
+    return done;
+  }
+
+  /// Makes the move and saves it: `true` when saved, `false` when it
+  /// could not be written, `null` when there was nothing to do.
+  bool? _swap(String a, String b, {List<String>? shown, String? group}) {
+    if (_disposed || a == b) return null;
+    final circle = app.tag;
+    if (circle == null || (group != null && group != circle)) return null;
+    final listed = [for (final row in recipients) row.device.id];
+    if (!listed.contains(a) || !listed.contains(b)) return null;
+    final seen = <String>{};
+    final visible = [
+      for (final id in shown ?? const <String>[])
+        if (listed.contains(id) && seen.add(id)) id,
+      for (final id in listed)
+        if (seen.add(id)) id,
+    ];
+    final i = visible.indexOf(a);
+    final j = visible.indexOf(b);
+    visible[i] = b;
+    visible[j] = a;
+    // An id of the saved order that is not listed right now keeps its
+    // place among the others.
+    final next = <String>[];
+    var at = 0;
+    for (final id in app.deviceOrder ?? const <String>[]) {
+      if (!listed.contains(id)) {
+        next.add(id);
+      } else if (at < visible.length) {
+        next.add(visible[at++]);
+      }
+    }
+    next.addAll(visible.skip(at));
+    return app.saveDeviceOrder(next);
+  }
+
+  bool _listed(String id) => recipients.any((row) => row.device.id == id);
+
+  /// Takes back the move [orderNotice] tells of: the two exchange their
+  /// places again, where they stand now. Devices that were listed since
+  /// stay where they are. `false` when nothing was taken back: there is
+  /// no such move, one of the two is not listed any more, or it could
+  /// not be written ([orderNotice] then says so, and [retryOrder] tries
+  /// the way back again).
+  bool undoOrder() {
+    final notice = _orderNotice;
+    if (notice == null || !notice.saved) return false;
+    final done = _swap(notice.a, notice.b);
+    _orderNotice = done == false
+        ? OrderNotice._(notice.a, notice.b, saved: false, back: true)
+        : null;
+    _changed();
+    return done ?? false;
+  }
+
+  /// Tries the move that could not be written once more, if both devices
+  /// are still listed; else the notice goes. After a move it can be
+  /// undone; after an Undo there is nothing more to say.
+  bool retryOrder() {
+    final notice = _orderNotice;
+    if (notice == null || notice.saved) return false;
+    if (!_listed(notice.a) || !_listed(notice.b)) {
+      _orderNotice = null;
+      _changed();
+      return false;
+    }
+    final done = _swap(notice.a, notice.b);
+    if (done != false) {
+      _orderNotice = done == true && !notice.back
+          ? OrderNotice._(notice.a, notice.b, saved: true)
+          : null;
+    }
+    _changed();
+    return done ?? false;
+  }
+
+  /// The user let go of what [orderNotice] says. The order stays as it
+  /// was last saved.
+  void dismissOrderNotice() {
+    if (_orderNotice == null) return;
+    _orderNotice = null;
+    _changed();
+  }
+
+  /// The time of the line that offered to undo [notice] ran out. A line
+  /// that came after it stays, and so does one that says the order could
+  /// not be saved: that one waits for an answer.
+  void orderNoticeExpired(OrderNotice notice) {
+    if (!identical(_orderNotice, notice) || !notice.saved) return;
+    _orderNotice = null;
+    _changed();
+  }
+
+  /// The devices that are written down since the user gave their order
+  /// are written into it, after the others: they stay last after a
+  /// start too. An order that cannot be written now is tried again when
+  /// there is another device to add.
+  void _orderGrows() {
+    final own = app.deviceOrder;
+    if (own == null) return;
+    final fresh = [
+      for (final id in app.knownDevices.keys)
+        if (!own.contains(id)) id,
+    ];
+    if (fresh.isEmpty) return;
+    final mark = fresh.join(' ');
+    if (mark == _orderRefused) return;
+    _orderRefused = app.saveDeviceOrder([...own, ...fresh]) ? null : mark;
+  }
+
+  String? _orderRefused;
 
   /// How many of the listed devices are ticked.
   int get selectedCount => recipients.where((row) => row.chosen).length;
@@ -1377,8 +1580,13 @@ class SendController extends ChangeNotifier {
     final key = app.settings.key;
     if (key != _seenKey) {
       _seenKey = key;
+      // What was said of the old circle's order, or begun in it, is over.
+      _orderNotice = null;
+      _reordering = false;
+      _orderRefused = null;
       _newKey(key);
     }
+    _orderGrows();
     _keyChanged();
     // Something of a device that was taken for unreachable got here
     // since (its files arrived): it is there.

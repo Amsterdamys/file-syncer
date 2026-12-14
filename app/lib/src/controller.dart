@@ -390,8 +390,25 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// The ids of the devices of this device's circle in the order the
+  /// user gave them on Home; `null` when they never gave one, and without
+  /// a key. It is kept on this device only, by the circle's tag, and goes
+  /// with the circle when this device leaves it.
+  List<String>? get deviceOrder {
+    final circle = tag;
+    return circle == null ? null : _known.order(circle);
+  }
+
+  /// Keeps [ids] as that order. `true` when it is kept; `false` when it
+  /// could not be written, and then the order before stays.
+  bool saveDeviceOrder(List<String> ids) {
+    final circle = tag;
+    if (circle == null || _closed) return false;
+    return _known.saveOrder(circle, ids);
+  }
+
   /// Drops the device with [id] from what is known of the circle: it has
-  /// another id now.
+  /// another id now. Its place in the order the user gave goes with it.
   void forgetDevice(String id) {
     final circle = tag;
     if (circle == null) return;
