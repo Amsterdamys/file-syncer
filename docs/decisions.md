@@ -2977,11 +2977,10 @@ device that came or went.
 
 ## Checking for duplicates before sending (2026-12-14)
 
-The design is `designs/latest/duplicate-check/` (GUIDE.md). Built so far:
-everything under the pages (what travels, the receiving side, the
-sending controller's model). The review page still sends everything;
-the pages come next. The owner was told that what travels changes (rule
-5): every device must have the new version for the check to work.
+The design is `designs/latest/duplicate-check/` (GUIDE.md). Built: what
+travels, the receiving side, the sending controller's model, and the
+pages ("The pages", below). The owner was told that what travels changes
+(rule 5): every device must have the new version for the check to work.
 
 ### What the owner decided
 
@@ -3099,6 +3098,90 @@ the pages come next. The owner was told that what travels changes (rule
   counts as not sent, and a resend sends it again (the device then has
   it twice, the second under a numbered name). The check is not run
   again to find out.
-- **The review as it is today sends without the check.** `sendPrepared`
-  is unchanged: everything goes, with no plan, so a folder still gets
-  `Trip (2)`. The new page calls `confirmChecked`.
+- **`sendPrepared` still sends without the check**: everything goes,
+  with no plan, so a folder gets `Trip (2)`. No page calls it any more;
+  the review calls `confirmChecked`, which falls back to it only where
+  nothing checks.
+
+### The pages
+
+"Review before sending" (`review_page.dart`) replaces "Review files"
+for Files, Media and Folders. The words are the design's, with the
+owner's change applied: copies are sent, so nothing says "in copies on
+MacBook Pro" or "Save 8 copies".
+
+- **Copies count as sent.** The sum under the cards is "12.0 MB to send
+  · 1.2 GB to skip", and with the checkbox on "1.2 GB to send · 5 as
+  copies"; where one device skips and another gets copies, all three
+  parts stand. The button is "Send 3 new files", "Send 3 files + 5
+  copies", "Send 8 copies" or "Done"; for several devices "Send to 2
+  devices", or the name of the one that gets something (also when what
+  it gets is only copies: the design's "Save copies on …" is gone with
+  the local copy).
+- **Sizes are written as everywhere in the app** ("12.0 MB", "1.2 GB"),
+  not as the design's pictures round them ("12 MB", "1.21 GB").
+- **Who it is for** is a small chip under the title, with the picture
+  of a computer or a phone; the design has it in the top bar, where the
+  app has its way back.
+- **Sorting and taking files out moved.** The review has cards, not
+  rows. **Sort by** is in the list of the new files and in **Edit
+  selection**. The round cross is gone: a file is taken out in **Edit
+  selection**, with its checkbox. That page lists the files that are in
+  the list now (a file that was taken out is not offered again; choose
+  again for that), **Cancel** changes nothing, and **Review N files**
+  keeps what is selected (`SendController.keepOnly`) and starts one
+  fresh check with every choice of copies off.
+- **Where a file already is**, in Edit selection with several devices,
+  is said with the names: "Already on MacBook Pro, iPad". Only for
+  devices whose check is over.
+- **A file with the same name and other contents** is one of the "new
+  files" (it is sent). Under that card a quiet line says so: "2 of them
+  have the same name as files on MacBook Pro but different contents.
+  They’ll be saved with a number, like Beach (2).jpg." The words are
+  the builder's; the design asks for the explanation and has no picture
+  of it.
+- **A device that is offline at the review** has a quiet note in its
+  panel: "MacBook Pro is offline. We’ll check it when it connects and
+  skip files it already has." No checkbox, and Send stays possible. Its
+  card says "8 files", not "8 new files": nothing is known to be new.
+- **A device that cannot check** has an amber note: "iPad can’t check
+  for duplicates yet. Update File Syncer there. Files it already has
+  will be saved as numbered copies." Where it has not said that it
+  keeps folders either, the same sentence says both ("… yet and may
+  save these files without their folders. …"): a device never has two
+  warnings that overlap. The older line about folders stands alone only
+  for a device that was asked or is offline.
+- **While a device is asked** the button is off and reads "Checking…";
+  **Edit files** and **Cancel** stay. (The design's picture has Edit
+  files in the foot there.) A screen reader hears the sum and the
+  button's words when they change, never each file of the check.
+- **A file that changed between the check and Send**: "A file changed.
+  We checked again — review and send."
+- **Several devices** stand side by side from 760 points of width in a
+  computer's window, two in a row; one under the other on phones and in
+  a small window.
+- **After Send.** What was skipped has its own group under the others,
+  "Skipped · 5 — already on MacBook Pro"; a copy says "Copy" beside its
+  size and, once it is there, "Saved as Coast (2).mov" (so does a new
+  file that was saved under another name). The panel counts what
+  travels ("0 of 3 sent"), and ends with "3 sent · 5 skipped", "3 sent
+  · 5 copies saved" or "8 copies saved". A device that had everything
+  has a green tile, "Nothing to send". The last line of a send to
+  several devices says for each what was sent and what was already
+  there. When every device said no the heading is "Transfer declined",
+  with "Nothing was sent or copied."; the design's button "Edit
+  selection" there is not built (the list is gone by then; **Resend**
+  is there as ever).
+- **A device that was away and came back before Send** says "Checking
+  for duplicates…" while it is asked at the start of its send. One that
+  is still waited for keeps its waiting words until it answers.
+- **The question under Ask me first**, for a checked send: "Save 3 new
+  files and 5 copies?" (or one of the two alone), the lines "New files
+  12.0 MB", "Numbered copies 1.2 GB", "Already here · skipped 2", the
+  files with "Copy" beside each copy, "Your original files will stay
+  unchanged." (when something is copied or skipped), **Decline** and
+  **Accept**. A sender that did not check is asked exactly as before
+  ("Save incoming files?", **Save**).
+- **The arrival's result**, for a checked send: "3 saved · 5 copies
+  saved" and "5 already here — skipped"; each copy stands under the
+  name it was saved with.

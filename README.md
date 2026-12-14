@@ -464,29 +464,44 @@ is not what the app is made for.
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
   found."
 - **Files, Media, Folders.** Nothing is sent when you pick files, a
-  folder, or photos and videos. A page, "Review
-  files", lists them with their sizes, the day each was last changed
-  ("18 MB · Dec 12, 2026", where the device knows it: on an iPhone or
-  iPad it does not, and for a file that had to be copied only
-  sometimes), the folder each lies in when you picked a folder, and the
-  devices they go to: the round cross beside a file takes it out,
-  **Cancel** drops the list, **Send** (or "Send to 2 devices") sends it.
-  **Sort by** shows the list as you picked it (**Original**), by
-  **Size** or by **Date**; a second tap turns the order round. Sorting
-  only changes what you see: the files are sent in the order you picked
-  them. A picked picture is shown small beside its name. In a long list
-  only the files scroll; who they are for, the count, the sorting and
-  the buttons stay where they are. With every file taken out the page says "Nothing
-  selected" and offers **Choose more files**. For a folder, a line names
-  the devices that have not said they keep folders ("iPad may save
-  these files without their folders. Update File Syncer there to keep
-  them."): versions before 2.1.2 save such files beside each other;
-  2.1.2 keeps the folders but cannot say so, and is named too. The same
+  folder, or photos and videos. A page, "Review before sending", first
+  asks each device which of the files it already has. A file counts as
+  already there only when a file with the same name lies in the same
+  folder there and its contents are exactly the same; nobody on the
+  other device is asked for this, and nothing is written. Then the page
+  says, for each device, how many files are new and how many are
+  already there ("3 new files", "5 files are already on MacBook Pro"),
+  and a tap on either shows which. Files that are already there are
+  skipped. If you want them once more, check **Save all 5 as copies
+  anyway** for that device: they are sent again and saved beside the
+  originals under numbered names ("Coast (2).mov"); the originals stay
+  as they are. Under the cards stands what will travel ("12.0 MB to
+  send · 1.2 GB to skip"), and the button says it too: "Send 3 new
+  files", "Send 3 files + 5 copies", "Send to 2 devices", or **Done**
+  when every device has everything. A file with the same name and other
+  contents is sent, and saved with a number beside the one that is
+  there. If a file could not be checked, the page names it and Send
+  stays off until you **Check again** or take the file out. **Edit
+  files** opens the list with a checkbox for each file: uncheck what
+  should not go, and **Review N files** checks the rest again. The
+  lists show each file's size, the day it was last changed ("18 MB ·
+  Dec 12, 2026", where the device knows it: on an iPhone or iPad it
+  does not, and for a file that had to be copied only sometimes) and
+  the folder it lies in; **Sort by** shows them as you picked them
+  (**Original**), by **Size** or by **Date**, and only changes what you
+  see. **Cancel** drops the list. A device that is offline is checked
+  when it connects, before anything is sent to it. A device with an
+  older version of File Syncer cannot be asked: it gets every file, as
+  before, and the page says so (and, for a folder, that it may save the
+  files without their folders). The
   page then shows
   the send: each device with a bar
   for its files, the percentage, how much is through and the time left
   ("55% · 2.1 MB of 3.8 MB · about 1 min left"), a check when a file has
-  arrived. Up to three files travel at the same time. **Hide** only puts
+  arrived. Files that were skipped stand in a group of their own
+  ("Skipped · 5 — already on MacBook Pro"), a copy says "Copy" and then
+  the name it was saved under, and the end says "3 sent · 5 skipped" or
+  "3 sent · 5 copies saved". Up to three files travel at the same time. **Hide** only puts
   the page away, the send goes on; its panel on home brings it back.
   **Stop sending** stops the send. On a computer the page fills the
   window. Escape closes the review.
@@ -553,7 +568,13 @@ is not what the app is made for.
   (a sender that names only some of its files has "and 12 more" at the
   end). When a folder is sent, the question shows the folders
   with their files under them (when the sending device has the version
-  after 2.1.2; an older one lists plain names). Only **Save** or
+  after 2.1.2; an older one lists plain names). When the sender
+  checked for duplicates first, the question says what comes: "Save 3
+  new files and 5 copies?", with the size of the new files, the size of
+  the numbered copies and how many files were already here and are
+  skipped; your original files stay unchanged, and the buttons are
+  **Decline** and **Accept**. (The check itself asks nobody and writes
+  nothing.) Only **Save** (or **Accept**) or
   **Decline** answers it. After **Save**
   the page
   with the bars opens. A text is never asked about, because it is only

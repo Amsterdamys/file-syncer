@@ -4,38 +4,46 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## The check for duplicates: the part under the pages is built, seen only in tests (2026-12-14)
+## The check for duplicates: built with its pages, seen only in tests (2026-12-14)
 
-What travels, the receiving side and the sending model
-(`docs/decisions.md`, "Checking for duplicates before sending"). The
-pages are not built: the review still sends everything, and nothing a
-user sees has changed.
+What travels, the receiving side, the sending model and the pages
+(`docs/decisions.md`, "Checking for duplicates before sending").
 
 - **Nothing was run on any device, emulator or simulator.** Everything
   was seen in the three test suites on the Mac only, with temporary
   folders: the receiver's rules against real files, the app's client
   against the real receiver in one process, the controller against a
-  made-up device.
+  made-up device, and the pages as widgets with made-up lists (phone
+  396 x 840 and 320 x 640, windows 420 x 540, 810 x 620 and 1190 x 735,
+  three languages, text at twice its size). Nobody has seen "Review
+  before sending", Edit selection, the question or the results on a
+  screen; the colours of both themes were looked at in pictures drawn
+  by the tests only.
 - **Not seen at all:** Android's shared storage (whether a file another
   app wrote there can be read for its digest, and what the disk says
   about capitals), iOS, Windows (the names Windows changes, links), a
   folder on an external or network disk, a file of several gigabytes
-  on a phone.
+  on a phone, a screen reader, the keyboard alone.
 - **How fast a phone reads a film for its digest is not measured.** The
   reading runs in pieces on the app's own thread (Dart's SHA-256, not
   the system's). If it is too slow, or the screen stutters, it belongs
   in an isolate or in native code. The two sides also read one after
   the other, not at the same time.
-- **A device that was away is checked while its row says "looking".**
-  No step of its own says "checking", and how far that check is, is not
-  shown.
-- **The last line of a send to several devices** still counts all the
-  files ("Sent 8 to MacBook Pro and iPad.") when some were skipped; a
-  send to one device says "Sent 3 to MacBook Pro. 5 already there."
+- **A device that is still waited for is checked without saying so.**
+  One that came back before Send says "Checking for duplicates…"; one
+  that the send waits for keeps its waiting words until the check is
+  over, and how far that check is, is not shown.
+- **The tutorial film shows the old review.** Its step "review and
+  Send" (around 1:01.5) shows "Review files" with rows and a cross; the
+  app now shows "Review before sending" with cards. The film and its
+  captions are unchanged, and so are the pictures in
+  `designs/screenshots/`.
+- **The hint of the tutorial's step** still says "Check the names, then
+  tap Send": the button now reads "Send 3 new files" or the like.
 - **Left out of the design:**
-  - the pages, their words and their plural forms (three new texts
-    exist: a result with skipped files, "all already there", "the
-    receiving folder changed");
+  - "Edit selection" on the sender's page after a decline;
+  - offering again a file that was taken out in Edit selection (the
+    design's list keeps every file that was picked);
   - keeping the findings of unchanged files when the list is edited
     (a fresh check instead);
   - telling "the file changed" from "the destination changed" in the
@@ -45,12 +53,20 @@ user sees has changed.
     a resend, as before the check;
   - a file that could not be verified when a device that was away is
     checked at the start of its send is sent, not asked about;
-  - the tutorial film is unchanged.
+  - why a file could not be checked (`FileFinding.why`) is not said on
+    the page: only which file;
+  - the system's notification of an incoming request still says "… wants
+    to send 8 files", without new files and copies apart.
 - **Known to be imperfect:** the token of the receiving folder is new
   after the receiving app starts again, so a list confirmed across such
   a restart ends with "the receiving folder changed" though it did not.
   A link inside the receiving folder that leads to another place inside
-  it is refused like one that leads outside.
+  it is refused like one that leads outside. In the smallest window
+  with text at twice its size a row of Edit selection can be higher
+  than the part of the list in sight; it still takes the tap.
+- **No longer used:** the words "Don’t send NAME" (`leaveOut` in
+  `l10n.dart`) and `FileRow`'s round cross have no page any more;
+  `SendController.leaveOut` and `sendPrepared` are called by tests only.
 
 ## Resend said "can't be read" for a film that was still on the phone: not explained (2026-12-14)
 
