@@ -33,6 +33,9 @@ was tried only in Apple's simulator so far;
   type**. A device that runs an older version has a neutral picture.
 - **To one device or to several**: tick the devices under **Send to**,
   and each of them gets what you send, one after another.
+- **Your devices in your order**: hold a device and drag it onto
+  another, and the two swap places (with a mouse, just drag). The order
+  is remembered on that device; **Undo** takes the last move back.
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
@@ -450,6 +453,13 @@ is not what the app is made for.
   The cards under **What to send** are off until a device is ticked, and
   while a send is on its way; ticks can be changed meanwhile, and count
   for the next send (the heading then reads **Next send**). What is already on its way keeps its devices.
+  You can put the devices in an order of your own: hold one until it
+  lifts and drag it onto another (with a mouse, drag it), and the two
+  swap places; or choose the hint under the devices, or **Help →
+  Reorder devices**, and then two devices one after the other; or press
+  Alt (Option) with an arrow. From your first move on the list stays in
+  your order, new devices join at the end, and what is ticked stays
+  ticked. The order is kept on this device only.
 - **Several devices.** (New in 2.0.) With several devices ticked,
   each card sends to each of them, one device after
   another; the devices that are around go first. A device that is asleep

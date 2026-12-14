@@ -1514,7 +1514,7 @@ app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
 Beside the settings file lies `local.db`, one SQLite file
 (`LocalStore` in `local_store.dart`, through the packages `sqlite3` and
 `sqlite3_flutter_libs`, with no generated code). Its schema has a number
-(`PRAGMA user_version`, today 3); `LocalStore._steps` holds one function
+(`PRAGMA user_version`, today 4); `LocalStore._steps` holds one function
 for each step from one number to the next, and a later table is one more
 step. A file that cannot be used (no database, damaged by
 `PRAGMA quick_check`, or of a later number) is renamed to
@@ -1522,7 +1522,7 @@ step. A file that cannot be used (no database, damaged by
 started; if that fails too the app runs without a database. One line in
 the log says which, without a path.
 
-It has one table:
+It has two tables:
 
 | `known_devices` | |
 |---|---|
@@ -1539,6 +1539,68 @@ Step 1 → 2 adds the two columns to the table (`ALTER TABLE … ADD
 COLUMN`); the rows stay. They give a device that is away its picture,
 and keep the note about folders from showing for a device that was up to
 date when it was last reached. Step 2 → 3 adds `checks` the same way.
+
+| `device_order` | Since schema 4: the order the user gave the devices on Home. |
+|---|---|
+| `circle` | The circle's tag, as above. |
+| `id` | The device's id. With `circle` the primary key. |
+| `place` | Where it stands, counted from 0. |
+
+Step 3 → 4 makes this table and leaves `known_devices` as it is. A
+circle without rows here has no order of the user's. Only ids and
+places are kept: no name, no address, no tick. A new order is written in
+one transaction in place of the one before (`LocalStore.setOrder`); a
+write that fails leaves the old one.
+
+### The order of the devices on Home
+
+Until the user moves a device, `SendController.recipients` is as it
+always was: online first, then offline, each part in the order the rows
+were first listed in. A move is `SendController.swapDevices(a, b)`: it
+takes the ids of the list as it stands, exchanges the two, and hands
+them to `AppController.saveDeviceOrder`, which writes them through
+`KnownDevices.saveOrder` into `device_order` under the circle's tag.
+From then on (`AppController.deviceOrder` is not `null`) `recipients`
+is the saved ids that are listed now, in their order, and after them
+whoever is not in it yet; nobody is put first for being there or being
+ticked. A device that is written down later is added to the end of the
+saved order when the app next changes (`SendController._orderGrows`).
+An id of the saved order that is not listed right now keeps its place.
+
+Nothing else is touched by a move: not `targets` (the ticks), not a
+draft, not a send, and nothing is said to any device. The order goes
+with what is known of a circle: `KnownDevices.forget` takes a
+forgotten device out of it, and `keepOnly` drops the orders of the
+circles this device left (joining, Reset encryption).
+
+`SendController.orderNotice` is what the line under the devices says of
+the last move: the two ids and whether it was saved. `undoOrder`
+exchanges the two again where they stand now; `retryOrder` tries a move
+that could not be written once more, if both are still listed. When the
+database refuses the write, `saveOrder` answers `false`, changes
+nothing in memory, and uses the database again the next time (unlike
+the known devices, which go on in memory alone after a failure).
+Without a database the order lives in memory for this run.
+
+The gestures are in `RecipientList` (`recipients.dart`). Each tile
+(`RecipientTile` with a `TileReorder`) has two recognizers of Flutter's:
+a long press of 650 ms for a finger (`RecipientList.liftAfter`; a finger
+that moves before that loses to the scrolling) and a pan for a mouse or
+a pen. While a tile is lifted the list keeps the order of the ids it
+had (`_Drag.order`): who is there changes in place and a new device
+waits. The lifted tile is a copy in the `Overlay`, which takes no
+pointer and is nothing to a screen reader. Which tile is under the
+pointer is worked out from the grid's own measures (`_tileAt`), inside
+what shows of the grid only; near the top or the foot of a grid that
+scrolls (`RecipientList.edgeBand`, 36) a timer moves the grid. Escape,
+a pointer the system takes away, a change of the window's size, the app
+leaving the front and another page over Home give the move up.
+Choosing two devices by tapping is `SendController.reordering`
+(`beginReorder`, `endReorder`): the hint under the devices starts it,
+and so does **Reorder devices** in Help (`HelpPage`, which is handed
+Home's `SendController`). Alt with an arrow is a key handler around
+each tile; a screen reader gets three custom actions per tile and one
+announcement per move.
 
 Home's list of devices is `RecipientList` in `recipients.dart`: tiles
 (`RecipientTile`, measured by `TileStyle`) in a grid that shows two rows

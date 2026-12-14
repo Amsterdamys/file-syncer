@@ -3448,3 +3448,84 @@ moment.
   for a review.
 - **The words** of the panel and of the note are the builder's, in
   three languages; a designer has not drawn the panel.
+
+## The order of the devices on Home (2026-12-15)
+
+The design "Device order" (the handoff `designs/latest/device-order/`
+with its `GUIDE.md`, which is on the main branch and not on `tutorial`
+yet) was built whole. **The owner was away and said to decide without asking:
+everything under "What was decided for the owner" and "Builder's calls"
+waits for their check.**
+
+### What was decided for the owner
+
+- **Everything in the guide is built**: hold and drag on touch (650 ms,
+  then the tile lifts; a move before that scrolls), drag with a mouse (a
+  plain click still ticks), the rim on the tile under the pointer and
+  "Swap with …", the line "Order saved on … ." with **Undo** for six
+  seconds, scrolling while a lifted tile is held near an edge, the hint
+  before the first move, choosing two devices by tapping with **Done**,
+  Help → **Reorder devices**, Alt with an arrow, Escape, a screen
+  reader's actions and announcements, the line for an order that could
+  not be saved with **Retry** and **Dismiss**, and less motion.
+- **The order is kept in `local.db`**, in a table of its own (schema 4),
+  by the circle's tag and the device's id: ids and places only. It goes
+  with what is known of a circle (Reset encryption, joining) and a
+  forgotten device leaves it. Whether the hint was already answered is
+  not kept apart: an order that is saved for the circle means it was.
+- **Until the first move the list is exactly as before** (online first).
+  After it: the saved order, new devices at the end, nobody put first
+  for being online or ticked.
+- **Nothing travels over the Wi-Fi.** `protocol/` and `receiver/` are
+  untouched, and every device has its own order.
+- **A move never touches the ticks**, the devices a draft or a send was
+  made for, or a transfer under way.
+
+### Builder's calls
+
+- **A finger that rests on a tile no longer brings up the tile's whole
+  name and when it was last seen.** The same rest now lifts the tile.
+  The words still come up under a mouse, and a screen reader says them.
+- **A device whose app was installed again joins at the end**, as the
+  guide says, though its tick still passes to the new id as before. Its
+  old place in the order is not handed on.
+- **A device that is written down after the order was given is added
+  to the saved order at once**, at the end. A device of version 1,
+  which is never written down, stands last while it is found.
+- **Undo is offered for 6 seconds, and for 30 where the system says the
+  user needs more time** (a screen reader or switch control is on:
+  Flutter's `accessibleNavigation`). The line about an order that could
+  not be saved stays until it is answered.
+- **After Undo nothing more is said on the line**; the order of before
+  is saved, and the hint does not come back, because an order exists.
+  If every device is forgotten the order is empty, and the list is as
+  at the start, with its hint.
+- **A failed write does not switch the database off for the order**,
+  so that **Retry** really tries again. (The known devices go on in
+  memory alone after a failure; that was not changed.) Without a
+  database at all, the order is kept for this run and the line says
+  "saved".
+- **While two devices are chosen by tapping, no tile lifts**: a finger
+  that rests and lets go has tapped. A device of version 1, which
+  cannot be ticked, can be chosen there like any other.
+- **Alt with an arrow works at any time**, not only while two devices
+  are chosen. At the end of a row and where the row below has no tile,
+  nothing happens.
+- **A lifted tile is given up** by Escape, by the system taking the
+  pointer, by a change of the window's or the screen's size, by the app
+  leaving the front, and by another page coming over Home.
+- **The hint says "Hold and drag" on a phone or tablet and "Drag" on a
+  computer**, by the kind of app, not by the pointer in use. Both
+  gestures work everywhere all the same.
+- **The line's height is not kept free when it is empty.** On a low
+  screen the grid may show a row less while the line is there (the
+  hint before the first move, the line after a move).
+- **Help has the part at its end**, under what was there: "Arrange
+  devices", two sentences, and **Reorder devices**. The design shows it
+  as a sheet of its own; the guide asks to keep the steps, the film and
+  the setup button, so it joined the page. It is there only when Help
+  is opened from Home with two devices or more.
+- **A screen reader's words** (the place "2 of 6", "… and … swapped
+  places. …", "Move cancelled.", the two actions "Swap with the device
+  before/after") and the two sentences in Help are the builder's, in
+  three languages; the rest is the guide's.

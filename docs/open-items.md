@@ -4,6 +4,57 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The order of the devices: built, seen only in tests (2026-12-15)
+
+Built on 2026-12-15 (`docs/decisions.md`, "The order of the devices on
+Home") while the owner was away: **the decisions there wait for their
+check.** Everything was seen only in widget tests with fakes and in
+pictures painted from those tests. Nothing was run on a phone, a
+tablet, a Mac, a laptop, an emulator or a simulator, and no app was
+built.
+
+Nobody has seen yet:
+
+- **Touch on a real Android phone and a real iPhone or iPad**: that 650
+  ms feels right, that a swipe on a tile still scrolls the grid and
+  still pulls the page down to search, that the lifted tile stands
+  clear of the finger, that holding it at the edge of a grid with more
+  than two rows scrolls at a pleasant speed, and that Android's own
+  gestures at the screen's edges do not take the finger away.
+- **The short buzz when a tile lifts** (`HapticFeedback.lightImpact`):
+  a test cannot feel it.
+- **A mouse on the Mac and on Windows**: that a drag starts where it
+  should and a click still ticks; a trackpad; a pen; a touch screen on
+  a Windows laptop (the finger's way is built for it, never tried).
+- **Alt (Option) with the arrows on a real keyboard**: on a Mac Option
+  with an arrow may type or move something of the system's first.
+- **VoiceOver, TalkBack and Narrator**: that the three actions are
+  offered and named, that the place ("2 of 6") is read as the tile's
+  value, and that a move is said once. The tests see only what Flutter
+  hands to the system.
+- **The look**: the rim, the paler place, the lifted tile's shadow and
+  tilt, the dashed rim, and the line under the devices, light and
+  dark, beside the design's pictures. Tests paint shadows without
+  blur.
+- **Low screens**: with the hint or the line there, the grid can show
+  one row where it showed two (an iPhone SE, a split screen, a
+  computer's small window under panels). It was measured in tests, not
+  looked at.
+- **Russian and Serbian** were checked for width (text ×2, a 320 wide
+  phone, a small window), not read by a speaker.
+- **The migration of a real `local.db`** from schema 3: tested on files
+  made by the tests, not on the owner's.
+- **Help on a computer**: that **Reorder devices** there goes back to
+  the window's Home is one line in `window.dart` with no test of its
+  own; the page itself is tested.
+
+Known and left:
+
+- The film in the app and `designs/screenshots/` do not show any of
+  this.
+- Text that runs right to left would have the arrows of Alt the wrong
+  way round; no such language is offered.
+
 ## The pictures of 2026-12-14 are nearly all painted
 
 `designs/screenshots/` holds 110 pictures of the phone and 117 of the
