@@ -324,6 +324,8 @@ this page disagree, this page is newer.
     of two sends to a sleeping device going without a popup.)
   - **All gone well: it closes by itself after two seconds.** Anything
     else stays until **Close**: what did not go must be read.
+    (Changed 2026-12-14: nothing closes by itself any more, see "Tide:
+    following a transfer".)
   - **Send in the list is never locked.** A list sent while another
     send travels says "Starts when the transfer under way is over."
   - **The cross beside a file only works before Send.** A file cannot
@@ -2333,3 +2335,73 @@ and was not shown to the owner.
   longest word has no room at the system's text size, that one text is
   drawn as large as lets the word stay whole (`wholeWordScaler`).
 
+## Tide: following a transfer (2026-12-14)
+
+The sixth step of the design "Tide" (`designs/latest/`, sections
+progress, waiting, results, receive-files, text, window): the pages
+that follow what travels, in both directions, and how it ended.
+
+### What the owner decided
+
+- **Stop asks first.** **Stop sending** and **Stop receiving** open a
+  question ("Stop sending?", **Keep sending** / **Stop sending**).
+  Back, Escape and a tap beside it keep the transfer. Before, one tap
+  stopped at once.
+- **A finished transfer stays until Done.** The page of a send that
+  went well no longer closes after two seconds: the user closes it.
+  This replaces "All gone well: it closes by itself after two seconds"
+  further up.
+- **Both directions on one page.** A send and an arrival that run
+  together are two tabs on a phone and in a small window, and stand
+  side by side in a larger one, each with its own buttons; each is
+  hidden on its own.
+- **Looking at another device changes nothing.** A tap on a device's
+  tile shows its files; the queue is not touched. **Follow current
+  transfer** goes back.
+
+### Builder's calls
+
+- **An arrival's page stays until Done as well**, for the same reason
+  as a send's, and so that **Show in Finder** has a place.
+- **A text has the same page**, opened at **Send**, without percent
+  and without files, with the text itself. One that did not reach every
+  device says who has it; the unsent panel on Home opens this page (it
+  opened the composer before), and a line says the text is kept.
+- **The page shows the directions the controllers say are shown**, not
+  everything that runs: hiding one direction leaves the other alone on
+  the page, and Home's panel brings the hidden one back.
+- **Side by side from 780 points of width** (`kTransfersSplit`), on a
+  computer only. A phone always has tabs. The direction that came last,
+  or was touched last, is the one Back and Escape hide.
+- **Wording.** The tile says "Needs approval" (the prototype's word),
+  the headings of the ends are "Sending stopped", "Receiving stopped",
+  "Receiving interrupted" and "Files saved", the words Home's panels
+  already use, where the design's pictures say "Stopped" and "Saved".
+  "Timed out" is the heading only when a device was not found; a
+  device that did not answer its question is "Delivery incomplete".
+- **Under the heading**: the folder, or the one file's name, then the
+  count of files and of devices. Several loose files have no name.
+- **Groups.** On a phone and in a wide window a long group shows its
+  first files with **Show all**; in a small window, and side by side
+  in a standard one, the groups that do not move are headings with a
+  chevron. The note about large files stands when one file larger than
+  200 MB (`SendRunner.kAloneOver`, the size itself is not "larger") is
+  on its way and others wait.
+- **The page has no Help and no Settings button in its bar**: both are
+  one tap away after **Hide**, and Settings under a running transfer
+  was closed to the menu before as well.
+- **What a screen reader is told**: a device that has everything, a
+  file that did not go ("X: Not sent: name"), and the end. Not every
+  step of a bar. Where the system asks for less motion, bars and fills
+  jump (`barMotion`).
+
+### Left for a later step
+
+- **Resend** (per file, and "Resend all unsent"): not built. The
+  per-device, per-file state it needs is there (`DeviceView.files`,
+  `FileView.index` and `.path`, `DeviceView.missing`).
+- **"No space" and "lost access to the folder" as reasons on the
+  receiving page**: the receiver does not report them while a transfer
+  runs, so the page knows only stopped and interrupted.
+- **Strings the old pages used** are still in `l10n.dart`
+  (`open-items.md`).

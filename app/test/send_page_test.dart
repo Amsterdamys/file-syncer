@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/design.dart';
 import 'package:screensync/src/file_names.dart';
 import 'package:screensync/src/l10n.dart';
-import 'package:screensync/src/popups.dart';
-import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/send_controller.dart';
-import 'package:screensync/src/sheets.dart';
-import 'package:screensync/src/symbols.dart';
-import 'package:screensync/src/transfer.dart';
-import 'package:screensync/src/transfer_parts.dart';
 import 'package:screensync/src/send_page.dart';
+import 'package:screensync/src/send_runner.dart';
+import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/transfer_detail.dart';
+import 'package:screensync/src/transfers_page.dart';
 import 'package:screensync_protocol/protocol.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
+import 'transfer_samples.dart';
 
 // The review of the chosen files has its own tests: review_page_test.dart.
+// What both directions do together is in transfers_page_test.dart.
 void main() {
   setUpAll(fit.loadWordFont);
 
@@ -31,45 +29,59 @@ void main() {
   });
   tearDown(() => send.dispose());
 
-  /// The app's home with the host of the pages around it.
   Future<void> pump(
     WidgetTester tester, {
-    bool phone = true,
-    Size? screen,
-    bool wordFont = false,
-  }) async {
-    tester.view.physicalSize =
-        screen ?? (phone ? const Size(390, 844) : const Size(900, 700));
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      Device(
-        phone: phone,
-        child: MaterialApp(
-          theme: wordFont
-              ? fit.inWordFont(appTheme(Brightness.light))
-              : appTheme(Brightness.light),
-          home: PopupHost(
-            app: app,
-            send: send,
-            child: const Scaffold(body: Center(child: Text('home'))),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    bool desktop = false,
+    Size? size,
+    bool lessMotion = false,
+  }) => pumpHost(
+    tester,
+    app,
+    send,
+    desktop: desktop,
+    size: size,
+    lessMotion: lessMotion,
+  );
+
+  /// Shows [view] and lets it come to rest.
+  Future<void> show(WidgetTester tester, SendView? view) async {
+    send.show(view);
+    await rest(tester);
   }
+
+  String stateOf(WidgetTester tester, int index) =>
+      tester.widget<Text>(find.byKey(ValueKey('file-state-$index'))).data!;
+
+  double fillOf(WidgetTester tester, int index) => tester
+      .widget<FractionallySizedBox>(find.byKey(ValueKey('file-fill-$index')))
+      .widthFactor!;
+
+  /// The titles of the groups of files, from the top.
+  List<String> groups(WidgetTester tester) => [
+    for (final id in ['active', 'pending', 'failed', 'done'])
+      if (find.byKey(ValueKey('group-$id')).evaluate().isNotEmpty)
+        tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byKey(ValueKey('group-$id')),
+                matching: find.byType(Text),
+              ),
+            )
+            .firstWhere((text) => text.key != const ValueKey('solo-note'))
+            .data!,
+  ];
 
   const sampleFiles = [
     FileView(name: 'Itinerary.pdf', bytes: 2400000),
-    FileView(name: 'Coast.jpg', bytes: 5800000),
-    FileView(name: 'Harbour walk.mp4', bytes: 42000000),
+    FileView(name: 'Coast.jpg', bytes: 5800000, index: 1),
+    FileView(name: 'Harbour walk.mp4', bytes: 42000000, index: 2),
   ];
 
-  SendView review({
-    List<String> targets = const ['MacBook Pro', 'iPad', 'Windows laptop'],
-    List<FileView> files = sampleFiles,
-  }) => SendView(targets: targets, phase: SendPhase.choosing, files: files);
+  SendView review() => const SendView(
+    targets: ['MacBook Pro', 'iPad', 'Windows laptop'],
+    phase: SendPhase.choosing,
+    files: sampleFiles,
+  );
 
   test('files get their kind', () {
     expect(fileKind('Coast.JPG'), FileKind.image);
@@ -80,39 +92,21 @@ void main() {
     expect(fileKind('Itinerary.pdf'), FileKind.other);
   });
 
-  for (final phone in [true, false]) {
-    final where = phone ? 'a phone' : 'a computer';
-    testWidgets('on $where: the minus takes that file out', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pump(tester, phone: phone);
-      send.show(review());
-      await tester.pumpAndSettle();
-      expect(
-        tester.getSemantics(find.byTooltip('Don’t send Coast.jpg')),
-        matchesSemantics(
-          tooltip: 'Don’t send Coast.jpg',
-          isButton: true,
-          isEnabled: true,
-          isFocusable: true,
-          hasEnabledState: true,
-          hasTapAction: true,
-          hasFocusAction: true,
-        ),
-      );
-      await tester.tap(find.byTooltip('Don’t send Coast.jpg'));
-      await tester.pump();
-      expect(send.calls, ['leaveOut 1']);
-      handle.dispose();
-    });
-  }
-  for (final phone in [true, false]) {
-    final where = phone ? 'a phone' : 'a computer';
-    testWidgets(
-      'on $where: Back is Cancel, and a tap beside the page does nothing',
-      (tester) async {
-        await pump(tester, phone: phone);
-        send.show(review());
-        await tester.pumpAndSettle();
+  group('the review', () {
+    for (final desktop in [false, true]) {
+      final where = desktop ? 'a computer' : 'a phone';
+      testWidgets('on $where: the minus takes that file out', (tester) async {
+        await pump(tester, desktop: desktop);
+        await show(tester, review());
+        await tester.tap(find.byTooltip('Don’t send Coast.jpg'));
+        await tester.pump();
+        expect(send.calls, ['leaveOut 1']);
+      });
+
+      testWidgets('on $where: Back is Cancel, and a tap beside the page does '
+          'nothing', (tester) async {
+        await pump(tester, desktop: desktop);
+        await show(tester, review());
         await tester.tapAt(const Offset(5, 5));
         await tester.pumpAndSettle();
         expect(send.calls, isEmpty);
@@ -121,1192 +115,993 @@ void main() {
         await tester.pump();
         expect(send.calls, ['closeShown']);
         expect(find.byType(SendPage), findsOneWidget);
-      },
-    );
-  }
-  testWidgets('Escape is Cancel on a computer', (tester) async {
-    await pump(tester, phone: false);
-    send.show(review());
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(send.calls, ['closeShown']);
-  });
-
-  testWidgets('while another send runs the review says it starts after it', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(review());
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Starts when the transfer under way is over.'),
-      findsNothing,
-    );
-    send.busySending = true;
-    send.show(review());
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Starts when the transfer under way is over.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('after Send the same page shows the send, with its two buttons', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(review());
-    await tester.pumpAndSettle();
-    final page = tester.element(find.byType(SendPage));
-    send.show(
-      SendView(
-        targets: const ['iPad'],
-        phase: SendPhase.underWay,
-        files: sampleFiles,
-        devices: [
-          DeviceView(
-            name: 'iPad',
-            stage: DeviceStage.underWay,
-            step: SendStage.sending,
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.element(find.byType(SendPage)), same(page));
-    expect(find.text('Sending files'), findsOneWidget);
-    expect(find.text('Hide'), findsOneWidget);
-    expect(find.text('Stop sending'), findsOneWidget);
-    expect(find.text('Cancel'), findsNothing);
-  });
-
-  testWidgets('the page-level focus is no Tab stop', (tester) async {
-    await pump(tester);
-    send.show(review());
-    await tester.pumpAndSettle();
-    final focus = tester.widget<Focus>(
-      find.descendant(
-        of: find.byType(SendPage),
-        matching: find.byWidgetPredicate((w) => w is Focus && w.autofocus),
-      ),
-    );
-    expect(focus.skipTraversal, isTrue);
-  });
-
-  // ---- the page of a send that has been sent ----
-
-  DeviceView device(
-    String name,
-    DeviceStage stage, {
-    SendStage? step,
-    bool away = false,
-    bool busy = false,
-    Duration? left,
-    SendResult? result,
-    Transfer? progress,
-    String Function(Strings s)? line,
-  }) => DeviceView(
-    name: name,
-    stage: stage,
-    line: line ?? (s) => s.deviceWaits,
-    progress: progress,
-    step: step,
-    away: away,
-    busy: busy,
-    left: left,
-    result: result,
-  );
-
-  SendResult result(
-    SendEnd end, {
-    String target = 'iPad',
-    int total = 3,
-    int sent = 0,
-    bool vpn = false,
-    OfferKind kind = OfferKind.files,
-  }) => SendResult(
-    end: end,
-    kind: kind,
-    target: target,
-    total: total,
-    sent: sent,
-    failed: 0,
-    vpn: vpn,
-  );
-
-  SendView going(
-    List<DeviceView> devices, {
-    SendPhase phase = SendPhase.underWay,
-    List<FileView>? files,
-    OfferKind kind = OfferKind.files,
-  }) => SendView(
-    targets: [for (final d in devices) d.name],
-    phase: phase,
-    files: files ?? sampleFiles,
-    devices: devices,
-    kind: kind,
-  );
-
-  const live = Transfer(
-    done: 21200000,
-    total: 50200000,
-    speed: 4200000,
-    left: Duration(minutes: 1),
-  );
-
-  DeviceView sending(String name) => device(
-    name,
-    DeviceStage.underWay,
-    step: SendStage.sending,
-    progress: live,
-  );
-  DeviceView sent(String name) => device(name, DeviceStage.sent);
-  DeviceView waiting(String name) => device(name, DeviceStage.waiting);
-  DeviceView lost(String name) => device(
-    name,
-    DeviceStage.failed,
-    result: result(SendEnd.connectionLost, target: name, sent: 1),
-    line: (s) => s.partThen(1, 3, s.briefLost),
-  );
-
-  test('the heading says what the send does', () {
-    String heading(SendView view) => sendHeading(view, en);
-    // 1
-    expect(heading(review()), 'Review files');
-    // 2
-    expect(heading(going([sending('iPad')])), 'Sending files');
-    expect(
-      heading(going([sending('iPad')], kind: OfferKind.text)),
-      'Sending text',
-    );
-    expect(
-      heading(
-        going([device('iPad', DeviceStage.underWay, step: SendStage.looking)]),
-      ),
-      'Sending files',
-    );
-    // 3
-    expect(
-      heading(
-        going([
-          sent('Pixel 8'),
-          device('iPad', DeviceStage.underWay, step: SendStage.asking),
-        ]),
-      ),
-      'Waiting for approval',
-    );
-    // 4: a device that does not answer comes before one that is busy.
-    expect(
-      heading(
-        going([
-          sent('Pixel 8'),
-          device('iPad', DeviceStage.waiting, away: true, busy: true),
-          device('Windows laptop', DeviceStage.waiting, away: true),
-        ], phase: SendPhase.waiting),
-      ),
-      'Waiting for a device',
-    );
-    expect(
-      heading(
-        going([
-          device('iPad', DeviceStage.waiting, away: true, busy: true),
-          waiting('Windows laptop'),
-        ], phase: SendPhase.waiting),
-      ),
-      'Waiting for a busy device',
-    );
-    expect(
-      heading(
-        going([sent('Pixel 8'), waiting('iPad')], phase: SendPhase.waiting),
-      ),
-      'Waiting its turn',
-    );
-    // 5
-    expect(
-      heading(going([sent('Pixel 8'), sent('iPad')], phase: SendPhase.over)),
-      'Files sent',
-    );
-    expect(
-      heading(
-        going([sent('iPad')], phase: SendPhase.over, kind: OfferKind.text),
-      ),
-      'Text sent',
-    );
-    // 6
-    SendView ended(List<SendEnd> ends, {List<int> sentOf = const []}) => going([
-      for (final (i, end) in ends.indexed)
-        end == SendEnd.done
-            ? sent('Device $i')
-            : device(
-                'Device $i',
-                DeviceStage.failed,
-                result: result(
-                  end,
-                  target: 'Device $i',
-                  sent: i < sentOf.length ? sentOf[i] : 0,
-                ),
-              ),
-    ], phase: SendPhase.over);
-    expect(
-      heading(ended([SendEnd.done, SendEnd.cancelled])),
-      'Sending stopped',
-    );
-    // 7
-    expect(heading(ended([SendEnd.notFound])), 'Wait expired');
-    expect(
-      heading(ended([SendEnd.connectionLost, SendEnd.busy])),
-      'Wait expired',
-    );
-    expect(heading(ended([SendEnd.declined])), 'Transfer incomplete');
-    expect(
-      heading(ended([SendEnd.connectionLost, SendEnd.declined])),
-      'Transfer incomplete',
-    );
-    // 8
-    expect(
-      heading(ended([SendEnd.done, SendEnd.notFound])),
-      'Partially delivered',
-    );
-    expect(
-      heading(ended([SendEnd.connectionLost], sentOf: [1])),
-      'Partially delivered',
-    );
-  });
-
-  Finder meterOf(String label) => find.byWidgetPredicate(
-    (w) => w is Meter && w.label == label,
-    description: 'meter of $label',
-  );
-
-  testWidgets(
-    'a live row shows its percent, Sending, and a meter named after the '
-    'device',
-    (tester) async {
-      await pump(tester);
-      send.show(going([sending('iPad')]));
-      await tester.pumpAndSettle();
-      expect(find.text('Sending files'), findsOneWidget);
-      expect(find.text('3 files · 50.2 MB'), findsOneWidget);
-      expect(find.text('Recipient'), findsOneWidget);
-      expect(find.text('42%'), findsOneWidget);
-      expect(find.text('Sending'), findsOneWidget);
-      expect(
-        find.text('21.2 MB of 50.2 MB · 4.2 MB/s · about 1 min left'),
-        findsOneWidget,
-      );
-      final meter = tester.widget<Meter>(meterOf('iPad'));
-      expect(meter.fraction, closeTo(21.2 / 50.2, 0.001));
-      expect(find.text('Stop sending'), findsOneWidget);
-      expect(find.text('Hide'), findsOneWidget);
-      expect(find.text('Close'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('a live row without a count says 0%', (tester) async {
-    await pump(tester);
-    send.show(
-      going([device('iPad', DeviceStage.underWay, step: SendStage.sending)]),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('0%'), findsOneWidget);
-  });
-
-  testWidgets('a row that is looked for or asked says so', (tester) async {
-    await pump(tester);
-    send.show(
-      going([
-        device('iPad', DeviceStage.underWay, step: SendStage.looking),
-        waiting('Pixel 8'),
-      ]),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Looking for it…'), findsOneWidget);
-    expect(find.text('Up next'), findsOneWidget);
-    send.show(
-      going([
-        device('iPad', DeviceStage.underWay, step: SendStage.asking),
-        waiting('Pixel 8'),
-      ]),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Waiting for approval'), findsNWidgets(2));
-    expect(
-      find.text('The recipient can save or decline this batch.'),
-      findsOneWidget,
-    );
-  });
-
-  const going3 = [
-    FileView(
-      name: 'Itinerary.pdf',
-      bytes: 2400000,
-      stage: FileStage.done,
-      through: 2400000,
-    ),
-    FileView(
-      name: 'Coast.jpg',
-      bytes: 5800000,
-      stage: FileStage.going,
-      through: 2900000,
-      progress: Transfer(done: 2900000, total: 5800000),
-    ),
-    FileView(name: 'Harbour walk.mp4', bytes: 42000000),
-  ];
-
-  testWidgets(
-    'on a phone the live device opens with its files inside its row',
-    (tester) async {
-      await pump(tester, screen: const Size(400, 900));
-      send.show(
-        going([sending('iPad'), waiting('MacBook Pro')], files: going3),
-      );
-      await tester.pumpAndSettle();
-      final first = tester.getTopLeft(find.text('iPad')).dy;
-      final second = tester.getTopLeft(find.text('MacBook Pro')).dy;
-      for (final name in ['Itinerary.pdf', 'Coast.jpg', 'Harbour walk.mp4']) {
-        final y = tester.getTopLeft(find.text(name)).dy;
-        expect(y, greaterThan(first), reason: name);
-        expect(y, lessThan(second), reason: name);
-      }
-      // done, going (50% with a meter of its own), queued
-      expect(find.text('Sent'), findsOneWidget);
-      expect(find.text('50%'), findsOneWidget);
-      expect(find.text('Queued'), findsOneWidget);
-      expect(meterOf('Coast.jpg'), findsOneWidget);
-      expect(tester.widget<Meter>(meterOf('Coast.jpg')).thickness, 4);
-      expect(tester.widget<Meter>(meterOf('iPad')).thickness, 5);
-    },
-  );
-
-  testWidgets('a tap on a row opens and closes its files; on another row it '
-      'selects and opens that one', (tester) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sending('iPad'), waiting('MacBook Pro')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    await tester.tap(find.text('iPad'));
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsNothing);
-    await tester.tap(find.text('iPad'));
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    await tester.tap(find.text('MacBook Pro'));
-    await tester.pumpAndSettle();
-    // Its files, all of them queued.
-    expect(find.text('Queued'), findsNWidgets(3));
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    // The send turns to asking: the details close.
-    send.show(
-      going([
-        sent('iPad'),
-        device('MacBook Pro', DeviceStage.underWay, step: SendStage.asking),
-      ]),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsNothing);
-  });
-
-  testWidgets('from 600 wide the files stand beside the devices, for the '
-      'selected one', (tester) async {
-    await pump(tester, screen: const Size(700, 900));
-    send.show(going([sending('iPad'), waiting('MacBook Pro')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for iPad'), findsOneWidget);
-    expect(find.text('3 files'), findsOneWidget);
-    // Side by side: the files lie right of the devices.
-    expect(
-      tester.getTopLeft(find.text('Coast.jpg')).dx,
-      greaterThan(tester.getTopRight(find.text('iPad')).dx),
-    );
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    await tester.tap(find.text('MacBook Pro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for MacBook Pro'), findsOneWidget);
-    expect(find.text('Files for iPad'), findsNothing);
-    // Always shown, even when the row is closed again.
-    await tester.tap(find.text('MacBook Pro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for MacBook Pro'), findsOneWidget);
-    expect(find.text('Coast.jpg'), findsOneWidget);
-  });
-
-  testWidgets('one device: its files are under Files', (tester) async {
-    await pump(tester, screen: const Size(700, 900));
-    send.show(going([sending('iPad')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Files'), findsOneWidget);
-    expect(find.textContaining('Files for'), findsNothing);
-  });
-
-  testWidgets('a waiting row says what to do and for how long', (tester) async {
-    await pump(tester);
-    send.show(
-      going([
-        sent('Pixel 8'),
-        device(
-          'Windows laptop',
-          DeviceStage.waiting,
-          away: true,
-          left: const Duration(minutes: 10),
-        ),
-      ], phase: SendPhase.waiting),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Waiting for a device'), findsOneWidget);
-    expect(find.text('Device unavailable'), findsOneWidget);
-    expect(
-      find.text(
-        'Open File Syncer on Windows laptop. Sending resumes when it answers. '
-        'About 10 min left.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('1/2 delivered'), findsOneWidget);
-    send.show(
-      going([
-        sent('Pixel 8'),
-        device(
-          'Windows laptop',
-          DeviceStage.waiting,
-          away: true,
-          busy: true,
-          left: const Duration(minutes: 10),
-        ),
-      ], phase: SendPhase.waiting),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Device busy'), findsOneWidget);
-    expect(
-      find.text(
-        'Sending resumes when Windows laptop finishes its current transfer. '
-        'About 10 min left.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Open File Syncer on'), findsNothing);
-  });
-
-  testWidgets('a device that was not found says what to check', (tester) async {
-    await pump(tester);
-    SendView missed({bool vpn = false}) => going([
-      device(
-        'iPad',
-        DeviceStage.failed,
-        result: result(SendEnd.notFound, vpn: vpn, total: 3),
-        line: (s) => s.briefNotFound,
-      ),
-    ], phase: SendPhase.over);
-    send.show(missed());
-    await tester.pumpAndSettle();
-    expect(find.text(en.notFound('iPad')), findsOneWidget);
-    send.show(missed(vpn: true));
-    await tester.pumpAndSettle();
-    expect(find.text(en.notFoundVpn('iPad')), findsOneWidget);
-    expect(find.text('Wait expired'), findsOneWidget);
-    expect(
-      notFoundAdvice(
-        going([
-          sent('Pixel 8'),
-          device('iPad', DeviceStage.failed, result: result(SendEnd.notFound)),
-          device(
-            'PC',
-            DeviceStage.failed,
-            result: result(SendEnd.notFound, target: 'PC', vpn: true),
-          ),
-        ], phase: SendPhase.over),
-        en,
-      ),
-      '${en.werentFound(['iPad', 'PC'])} ${en.vpnMayHide}',
-    );
-    expect(
-      notFoundAdvice(going([sent('iPad')], phase: SendPhase.over), en),
-      isNull,
-    );
-  });
-
-  testWidgets('a failed device of several shows its confirmed files', (
-    tester,
-  ) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sent('Pixel 8'), lost('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    // The first failed row is the selected one, and open once tapped.
-    await tester.tap(find.text('iPad'));
-    await tester.pumpAndSettle();
-    expect(find.text('Confirmed files'), findsOneWidget);
-    expect(find.text('1 of 3'), findsOneWidget);
-    expect(find.text('Connection lost · 1 of 3 sent'), findsOneWidget);
-    expect(find.text('Partially delivered'), findsOneWidget);
-  });
-
-  testWidgets('a failed device of one shows its files with their stages', (
-    tester,
-  ) async {
-    await pump(tester, screen: const Size(700, 900));
-    send.show(
-      going(
-        [lost('iPad')],
-        phase: SendPhase.over,
-        files: const [
-          FileView(name: 'a.pdf', bytes: 5, stage: FileStage.done),
-          FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
-          FileView(name: 'c.pdf', bytes: 5),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Sent'), findsOneWidget);
-    expect(find.text('Not sent'), findsNWidgets(2));
-  });
-
-  testWidgets('Stop sending stops this send, Hide only hides it', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    await tester.pump(kPopupSettle);
-    await tester.tap(find.text('Stop sending'));
-    await tester.pump();
-    expect(send.calls, ['stopShown']);
-    send.calls.clear();
-    await tester.tap(find.text('Hide'));
-    await tester.pump();
-    expect(send.calls, ['closeShown']);
-  });
-
-  testWidgets('a tap in the first 600 ms after Send does nothing', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(review());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send to 3 devices'));
-    await tester.pump();
-    expect(send.calls, ['sendPrepared']);
-    send.show(going([sending('iPad')]));
-    // The page is built at the next frame: from then on it settles.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    // Where Stop sending stands now, at 300 ms.
-    await tester.tap(find.text('Stop sending'));
-    await tester.tap(find.text('Hide'));
-    await tester.pump(const Duration(milliseconds: 10));
-    expect(send.calls, ['sendPrepared']);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Stop sending'));
-    expect(send.calls, ['sendPrepared', 'stopShown']);
-  });
-
-  testWidgets('Back hides a send under way and closes one that is over', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    // While the page settles Back does nothing.
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(send.calls, isEmpty);
-    await tester.pump(kPopupSettle);
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(send.calls, ['closeShown']);
-    expect(find.byType(SendPage), findsOneWidget);
-
-    send.calls.clear();
-    send.show(going([sent('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(send.calls, ['closeShown']);
-  });
-
-  testWidgets('Escape hides a send under way, on a computer', (tester) async {
-    await pump(tester, phone: false);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    await tester.pump(kPopupSettle);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(send.calls, ['closeShown']);
-    // Hiding the page is not stopping the send.
-    expect(send.calls, isNot(contains('stopShown')));
-  });
-
-  testWidgets('several devices: the note says Stop sending stops all of '
-      'them', (tester) async {
-    await pump(tester);
-    send.show(going([sending('iPad'), waiting('Pixel 8')]));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Stops this send for all remaining recipients.'),
-      findsOneWidget,
-    );
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Stops this send for all remaining recipients.'),
-      findsNothing,
-    );
-  });
-
-  testWidgets('over: one Close; stopped: completed files stay', (tester) async {
-    await pump(tester);
-    send.show(going([sent('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    expect(find.text('Close'), findsOneWidget);
-    expect(find.text('Stop sending'), findsNothing);
-    expect(find.text('Hide'), findsNothing);
-    expect(find.text('Completed files stay on each device.'), findsNothing);
-    await tester.pump(kPopupSettle);
-    await tester.tap(find.text('Close'));
-    expect(send.calls, ['closeShown']);
-
-    send.show(
-      going([
-        sent('Pixel 8'),
-        device(
-          'iPad',
-          DeviceStage.failed,
-          result: result(SendEnd.cancelled),
-          line: (s) => s.briefStopped,
-        ),
-      ], phase: SendPhase.over),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Sending stopped'), findsOneWidget);
-    expect(find.text('Completed files stay on each device.'), findsOneWidget);
-  });
-
-  testWidgets('a send stopped by this device\'s new key is said as stopped: '
-      'Sending stopped, and completed files stay', (tester) async {
-    DeviceView newKey(String name) => device(
-      name,
-      DeviceStage.failed,
-      result: result(SendEnd.keyChanged, target: name),
-      line: (s) => s.briefStopped,
-    );
-    // Nothing went anywhere: stopped, not "Transfer incomplete".
-    expect(
-      sendHeading(going([newKey('iPad')], phase: SendPhase.over), en),
-      'Sending stopped',
-    );
-
-    await pump(tester);
-    send.show(going([sent('Pixel 8'), newKey('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    expect(find.text('Sending stopped'), findsOneWidget);
-    expect(find.text('Completed files stay on each device.'), findsOneWidget);
-  });
-
-  testWidgets('a text has no chevron and its rows never open', (tester) async {
-    await pump(tester);
-    send.show(going([sending('iPad')], kind: OfferKind.text));
-    await tester.pumpAndSettle();
-    expect(find.text('Sending text'), findsOneWidget);
-    expect(find.text('Text'), findsOneWidget);
-    expect(find.text('Files'), findsNothing);
-    expect(find.text('Itinerary.pdf'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is SymbolIcon && w.symbol == Symbol.chevronDown,
-      ),
-      findsNothing,
-    );
-    await tester.tap(find.text('iPad'));
-    await tester.pumpAndSettle();
-    expect(find.text('Itinerary.pdf'), findsNothing);
-  });
-
-  for (final code in ['en', 'ru', 'sr']) {
-    for (final scale in [1.0, 2.0]) {
-      for (final (label, phone, size) in [
-        ('a 320 × 568 phone', true, const Size(320, 568)),
-        // The phone of the pass on the emulator.
-        ('a 411 × 914 phone', true, const Size(411, 914)),
-        ('a 420 × 540 window', false, const Size(420, 540)),
-      ]) {
-        for (final roboto in scale == 2 ? const [false, true] : const [false]) {
-          testWidgets('${roboto ? 'in Roboto: ' : ''}'
-              'the sending page in "$code" at text ×$scale on $label: '
-              'nothing overflows, the buttons are reachable, and no word is cut '
-              'over two lines', (tester) async {
-            tester.platformDispatcher.textScaleFactorTestValue = scale;
-            addTearDown(
-              tester.platformDispatcher.clearTextScaleFactorTestValue,
-            );
-            app.current = app.current.copyWith(language: code);
-            final s = app.strings;
-            await pump(tester, wordFont: roboto, phone: phone, screen: size);
-            const names = [
-              'Office laptop with a very long device name',
-              'Jordan’s MacBook Pro with a long name too',
-              'Windows laptop of the second floor office',
-            ];
-            const longFile =
-                'Quarterly-report-final-version-with-a-very-long-name.docx';
-            final files = [
-              const FileView(name: longFile, bytes: 123456789),
-              const FileView(
-                name: 'Another-quite-long-file-name-for-the-second.pdf',
-                bytes: 5,
-              ),
-              const FileView(
-                name: 'A-third-file-with-a-name-that-is-long.mp4',
-                bytes: 7,
-              ),
-            ];
-            final views = [
-              going([
-                sending(names[0]),
-                device(
-                  names[1],
-                  DeviceStage.waiting,
-                  away: true,
-                  left: const Duration(minutes: 9),
-                ),
-                waiting(names[2]),
-              ], files: files),
-              going(
-                [
-                  sent(names[0]),
-                  lost(names[1]),
-                  device(
-                    names[2],
-                    DeviceStage.failed,
-                    result: result(
-                      SendEnd.notFound,
-                      target: names[2],
-                      vpn: true,
-                    ),
-                    line: (s) => s.briefNotFound,
-                  ),
-                ],
-                phase: SendPhase.over,
-                files: files,
-              ),
-              // Everything sent to one device: each file says so.
-              going(
-                [sent(names[0])],
-                phase: SendPhase.over,
-                files: [
-                  for (final file in files)
-                    FileView(
-                      name: file.name,
-                      bytes: file.bytes,
-                      stage: FileStage.done,
-                      through: file.bytes,
-                    ),
-                ],
-              ),
-            ];
-            for (final view in views) {
-              send.show(view);
-              await tester.pumpAndSettle();
-              await tester.pump(kPopupSettle);
-              expect(
-                tester.takeException(),
-                isNull,
-                reason: '$code ${view.phase}',
-              );
-              final foot = view.phase == SendPhase.over
-                  ? [s.close]
-                  : [s.stopSending, s.hide];
-              for (final label in foot) {
-                final button = find.widgetWithText(TextButton, label);
-                expect(
-                  button.hitTestable(),
-                  findsOneWidget,
-                  reason: '$code ${view.phase} $label',
-                );
-                expect(
-                  tester.getRect(button).bottom,
-                  lessThanOrEqualTo(size.height),
-                  reason: '$code ${view.phase} $label',
-                );
-              }
-              fit.wordsWhole(
-                tester,
-                '$code ×$scale $label ${view.phase}',
-                names: [...names, for (final file in files) file.name],
-              );
-              // Each device's name may end in "…", but shows enough of
-              // itself to be read.
-              for (final name in view.targets) {
-                await tester.ensureVisible(find.text(name).first);
-                await tester.pumpAndSettle();
-                expect(
-                  tester.getSize(find.text(name).first).width,
-                  greaterThan(40),
-                  reason: '$code ${view.phase} $name',
-                );
-              }
-            }
-          });
-        }
-      }
-    }
-  }
-
-  // ---- fix round 1 ----
-
-  testWidgets('the open list stays open when a one-device send ends in a '
-      'lost connection', (tester) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sending('iPad')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    send.show(
-      going(
-        [lost('iPad')],
-        phase: SendPhase.over,
-        files: const [
-          FileView(name: 'Itinerary.pdf', bytes: 5, stage: FileStage.done),
-          FileView(name: 'Coast.jpg', bytes: 5, stage: FileStage.failed),
-          FileView(name: 'Harbour walk.mp4', bytes: 5),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    expect(find.text('Not sent'), findsNWidgets(2));
-  });
-
-  testWidgets('the looking step between two devices does not collapse the '
-      'list; a device that turns to waiting does close it', (tester) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sending('iPad'), waiting('Pixel 8')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    send.show(
-      going([
-        sent('iPad'),
-        device('Pixel 8', DeviceStage.underWay, step: SendStage.looking),
-      ], files: going3),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsOneWidget);
-    send.show(
-      going(
-        [
-          sent('iPad'),
-          device(
-            'Pixel 8',
-            DeviceStage.waiting,
-            away: true,
-            left: const Duration(minutes: 9),
-          ),
-        ],
-        phase: SendPhase.waiting,
-        files: going3,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Coast.jpg'), findsNothing);
-  });
-
-  Future<void> pumpSection(
-    WidgetTester tester,
-    String title,
-    String? trailing,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appTheme(Brightness.light),
-        home: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 320,
-            child: SectionHead(title, trailing: trailing),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // The tests draw with a font whose letters are all as wide as their size,
-  // so these titles are as long in pixels as a 25-character one is in
-  // the app's own font.
-  testWidgets('a long "Files for …" title stays on one line beside "3 files" '
-      'in a 320-wide pane', (tester) async {
-    await pumpSection(tester, 'Files for Pad', '3 files');
-    expect(tester.getSize(find.text('Files for Pad')).height, lessThan(26));
-    expect(find.text('3 files'), findsOneWidget);
-  });
-
-  testWidgets('a section without a trailing gives its title the full '
-      'width', (tester) async {
-    await pumpSection(tester, 'Files for Windows a', null);
-    expect(
-      tester.getSize(find.text('Files for Windows a')).height,
-      lessThan(26),
-    );
-  });
-
-  test('a device that runs version 1 says to update File Syncer there, in '
-      'place of its state', () {
-    for (final view in [
-      const DeviceView(
-        name: 'iPad',
-        stage: DeviceStage.waiting,
-        away: true,
-        outdated: true,
-      ),
-      const DeviceView(
-        name: 'iPad',
-        stage: DeviceStage.underWay,
-        step: SendStage.looking,
-        outdated: true,
-      ),
-    ]) {
-      expect(rowState(view, en), (
-        label: 'update File Syncer there',
-        tone: RowTone.wait,
-      ));
-    }
-  });
-
-  test('every row state has its tone', () {
-    final cases = <(DeviceView, RowTone)>[
-      (sending('a'), RowTone.live),
-      (
-        device('a', DeviceStage.underWay, step: SendStage.looking),
-        RowTone.quiet,
-      ),
-      (device('a', DeviceStage.underWay, step: SendStage.asking), RowTone.wait),
-      (device('a', DeviceStage.waiting, away: true, busy: true), RowTone.wait),
-      (device('a', DeviceStage.waiting, away: true), RowTone.wait),
-      (waiting('a'), RowTone.quiet),
-      (sent('a'), RowTone.good),
-      (lost('a'), RowTone.bad),
-    ];
-    for (final (row, tone) in cases) {
-      expect(rowState(row, en).tone, tone, reason: '${row.stage} ${row.step}');
-    }
-  });
-
-  testWidgets('a failed row is in the danger colour and a delivered one in '
-      'green', (tester) async {
-    await pump(tester);
-    send.show(going([sent('Pixel 8'), lost('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    final p = Palette.of(tester.element(find.byType(SendPage)));
-    expect(tester.widget<Text>(find.text('Delivered')).style!.color, p.good);
-    expect(
-      tester
-          .widget<Text>(find.text('Connection lost · 1 of 3 sent'))
-          .style!
-          .color,
-      p.danger,
-    );
-  });
-
-  for (final code in ['en', 'ru', 'sr']) {
-    for (final roboto in const [false, true]) {
-      testWidgets('${roboto ? 'in Roboto: ' : ''}'
-          'at text ×2 on a small phone, in "$code", how a device '
-          'stands is shown whole', (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        app.current = app.current.copyWith(language: code);
-        final s = app.strings;
-        final state = s.partThen(2, 3, s.briefCantSave);
-        await pump(tester, wordFont: roboto, screen: const Size(320, 640));
-        send.show(
-          going([
-            device(
-              'Jordan’s MacBook Pro',
-              DeviceStage.failed,
-              result: result(SendEnd.cantSave, sent: 2),
-              line: (_) => state,
-            ),
-          ], phase: SendPhase.over),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        fit.wordsWhole(tester, 'here');
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(state),
-        );
-        expect(paragraph.didExceedMaxLines, isFalse);
-        expect(paragraph.size.height, greaterThan(0));
       });
     }
-  }
 
-  testWidgets('Stop sending and Hide are offered while a send waits', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(
-      going([
-        device(
-          'iPad',
-          DeviceStage.waiting,
-          away: true,
-          left: const Duration(minutes: 5),
-        ),
-      ], phase: SendPhase.waiting),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Stop sending'), findsOneWidget);
-    expect(find.text('Hide'), findsOneWidget);
-    expect(find.text('Close'), findsNothing);
-  });
+    testWidgets('Escape is Cancel on a computer', (tester) async {
+      await pump(tester, desktop: true);
+      await show(tester, review());
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(send.calls, ['closeShown']);
+    });
 
-  testWidgets('nothing on the sending page can be removed', (tester) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sending('iPad')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.byType(IconButton), findsNothing);
-    expect(find.byTooltip('Don’t send Coast.jpg'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is SymbolIcon && w.symbol == Symbol.minus,
-      ),
-      findsNothing,
-    );
-  });
+    testWidgets('while another send runs the review says it starts after it', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, review());
+      const line = 'Starts when the transfer under way is over.';
+      expect(find.text(line), findsNothing);
+      send.busySending = true;
+      await show(tester, review());
+      expect(find.text(line), findsOneWidget);
+    });
 
-  testWidgets('the meter is named after its device for a screen reader', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pump(tester);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    final node = tester.getSemantics(
-      find
-          .descendant(of: meterOf('iPad'), matching: find.byType(Semantics))
-          .first,
-    );
-    expect(node, matchesSemantics(label: 'iPad', value: '42%'));
-    handle.dispose();
-  });
-
-  testWidgets('Escape during the 600 ms settle is ignored', (tester) async {
-    await pump(tester, phone: false);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(send.calls, isEmpty);
-  });
-
-  testWidgets('on a computer the files stand beside the devices from 600 '
-      'wide', (tester) async {
-    await pump(tester, phone: false, screen: const Size(700, 900));
-    send.show(going([sending('iPad'), waiting('MacBook Pro')], files: going3));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for iPad'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Coast.jpg')).dx,
-      greaterThan(tester.getTopRight(find.text('iPad')).dx),
-    );
-    await tester.tap(find.text('MacBook Pro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for MacBook Pro'), findsOneWidget);
-  });
-
-  testWidgets('the fill of a meter has rounded ends like its track', (
-    tester,
-  ) async {
-    await pump(tester);
-    send.show(going([sending('iPad')]));
-    await tester.pumpAndSettle();
-    final p = Palette.of(tester.element(find.byType(SendPage)));
-    final fills = tester
-        .widgetList<DecoratedBox>(
-          find.descendant(
-            of: meterOf('iPad'),
-            matching: find.byType(DecoratedBox),
-          ),
-        )
-        .where((box) {
-          final d = box.decoration;
-          return d is BoxDecoration &&
-              d.color == p.accent &&
-              d.borderRadius != null;
-        });
-    expect(fills, hasLength(1));
-  });
-
-  testWidgets('confirmed files: a bold label and a muted count at the end', (
-    tester,
-  ) async {
-    await pump(tester, screen: const Size(400, 900));
-    send.show(going([sent('Pixel 8'), lost('iPad')], phase: SendPhase.over));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('iPad'));
-    await tester.pumpAndSettle();
-    final p = Palette.of(tester.element(find.byType(SendPage)));
-    final label = tester.widget<Text>(find.text('Confirmed files'));
-    expect(label.style!.fontWeight, FontWeight.w700);
-    final count = tester.widget<Text>(find.text('1 of 3'));
-    expect(count.style!.color, p.muted);
-    expect(count.style!.fontFeatures, isNotEmpty);
-    expect(
-      tester.getTopRight(find.text('1 of 3')).dx,
-      greaterThan(tester.getTopRight(find.text('Confirmed files')).dx + 40),
-    );
-  });
-
-  testWidgets('a device whose wait ran out says what to do', (tester) async {
-    await pump(tester);
-    for (final end in [SendEnd.notFound, SendEnd.busy]) {
-      send.show(
-        going([
-          device(
-            'iPad',
-            DeviceStage.failed,
-            result: result(end),
-            line: (s) => s.briefNotFound,
-          ),
-        ], phase: SendPhase.over),
-      );
+    testWidgets('at Send the page that follows the send takes the review\'s '
+        'place: home is never seen in between', (tester) async {
+      await pump(tester);
+      await show(tester, review());
+      expect(find.byType(SendPage), findsOneWidget);
+      send.show(parallel());
+      // At once, before anything settles.
+      await tester.pump();
+      expect(find.byType(TransfersPage), findsOneWidget);
+      expect(find.text('home'), findsNothing);
       await tester.pumpAndSettle();
-      expect(find.text('Wait expired'), findsOneWidget, reason: '$end');
-      expect(
-        find.text('Open File Syncer on the device and start a new send.'),
-        findsOneWidget,
-        reason: '$end',
+      expect(find.byType(SendPage), findsNothing);
+      expect(find.text('Sending'), findsOneWidget);
+      expect(find.text('Hide'), findsOneWidget);
+      expect(find.text('Stop sending'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      // And back to a list, when another one is chosen over it.
+      await show(tester, review());
+      expect(find.byType(SendPage), findsOneWidget);
+    });
+
+    testWidgets('the page-level focus is no Tab stop', (tester) async {
+      await pump(tester);
+      await show(tester, review());
+      final focus = tester.widget<Focus>(
+        find.descendant(
+          of: find.byType(SendPage),
+          matching: find.byWidgetPredicate((w) => w is Focus && w.autofocus),
+        ),
       );
-    }
-    // A device that declined has no such advice.
-    send.show(
-      going([
-        device('iPad', DeviceStage.failed, result: result(SendEnd.declined)),
-      ], phase: SendPhase.over),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('start a new send'), findsNothing);
+      expect(focus.skipTraversal, isTrue);
+    });
   });
 
-  testWidgets('two sends in a row to the same device each start with the '
-      'first selection', (tester) async {
-    await pump(tester, screen: const Size(700, 900));
-    SendView view(Object id, List<DeviceView> rows) => SendView(
-      targets: [for (final r in rows) r.name],
-      phase: SendPhase.underWay,
-      files: going3,
-      devices: rows,
-      id: id,
-    );
-    send.show(view(Object(), [sent('iPad'), sending('Pixel 8')]));
-    await tester.pumpAndSettle();
-    expect(find.text('Files for Pixel 8'), findsOneWidget);
-    // The next send, to the same devices, is shown on the same page: at
-    // first the device that is under way is selected.
-    send.show(
-      view(Object(), [
-        device('iPad', DeviceStage.underWay, step: SendStage.looking),
-        waiting('Pixel 8'),
+  group('the heading', () {
+    String of(SendView view) => sendHeading(view, en);
+
+    test('by what the send does', () {
+      expect(of(parallel()), 'Sending');
+      expect(of(textScene()), 'Sending');
+      expect(of(approvalScene()), 'Waiting for approval');
+      expect(of(waitingScene()), 'Waiting for device');
+      expect(of(waitingScene(busy: true)), 'Waiting for a busy device');
+      expect(of(sendOf([next('iPad')])), 'Waiting its turn');
+      // A device that receives wins over one that waits.
+      expect(of(deliveredScene()), 'Sending');
+    });
+
+    test('by how it ended', () {
+      expect(of(doneScene()), 'Delivered');
+      expect(of(severalScene()), 'Delivery incomplete');
+      expect(of(timeoutScene()), 'Timed out');
+      expect(of(stoppedScene()), 'Sending stopped');
+      expect(of(textFailedScene()), 'Timed out');
+      expect(
+        of(
+          sendOf([
+            delivered('MacBook Pro'),
+            ended('iPad', SendEnd.declined, trip()),
+          ]),
+        ),
+        'Delivery incomplete',
+      );
+      // No answer in the hidden minute is no time-out of a device.
+      expect(
+        of(sendOf([ended('iPad', SendEnd.noAnswer, trip())])),
+        'Delivery incomplete',
+      );
+    });
+  });
+
+  group('while files go out', () {
+    testWidgets('the heading says what and to how many; each device has its '
+        'tile, and the big panel is the device that moves', (tester) async {
+      await pump(tester);
+      await show(tester, parallel());
+      expect(find.text('Sending'), findsOneWidget);
+      expect(find.text('Trip · 5 files · 2 devices'), findsOneWidget);
+      expect(find.text('Sending · 28%'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.text('56.3 MB of 200.0 MB · 14.0 MB/s'), findsOneWidget);
+      expect(find.text('28%'), findsOneWidget);
+      expect(find.text('0 of 5 sent'), findsOneWidget);
+      expect(find.text('Less than a minute left'), findsOneWidget);
+      final bar = tester.widget<TransferBar>(
+        find.byKey(const ValueKey('hero-bar')),
+      );
+      expect(bar.fraction, closeTo(0.2814, 0.001));
+    });
+
+    testWidgets('three files on their way at once each have their own fill '
+        'and percentage; the rest is queued', (tester) async {
+      await pump(tester);
+      await show(tester, parallel());
+      expect(groups(tester), ['Sending now · 3', 'Up next · 2']);
+      expect(
+        [for (var i = 0; i < 5; i++) stateOf(tester, i)],
+        ['80%', '52%', '38%', 'Queued', 'Queued'],
+      );
+      expect(fillOf(tester, 0), closeTo(0.80, 0.001));
+      expect(fillOf(tester, 1), closeTo(0.52, 0.001));
+      expect(fillOf(tester, 2), closeTo(0.38, 0.001));
+      expect(find.byKey(const ValueKey('file-fill-3')), findsNothing);
+      expect(find.byKey(const ValueKey('solo-note')), findsNothing);
+    });
+
+    testWidgets('no speed and no time before they were measured', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        sendOf([
+          sendingTo(
+            'MacBook Pro',
+            trip(const [14.4, 32.76, 9.12, 0, 0]),
+            measured: false,
+          ),
+        ]),
+      );
+      expect(find.text('56.3 MB of 200.0 MB'), findsOneWidget);
+      expect(find.textContaining('MB/s'), findsNothing);
+      expect(find.textContaining('left'), findsNothing);
+      // One device: no tiles, and the heading counts it.
+      expect(find.byType(RecipientTile), findsNothing);
+      expect(find.text('Trip · 5 files · 1 device'), findsOneWidget);
+    });
+
+    testWidgets('a large file goes alone, and the page says so', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, largeScene());
+      expect(groups(tester), ['Sending now · 1', 'Up next · 3', 'Sent · 1']);
+      expect(find.text('Large files transfer one at a time.'), findsOneWidget);
+      expect(stateOf(tester, 1), '50%');
+    });
+
+    for (final (bytes, says) in [
+      (SendRunner.kAloneOver, false),
+      (SendRunner.kAloneOver + 1, true),
+    ]) {
+      testWidgets('a file of ${says ? 'one byte over' : 'exactly'} the size '
+          'from which a file goes alone: the note '
+          '${says ? 'stands' : 'does not stand'}', (tester) async {
+        await pump(tester);
+        final files = [
+          FileView(
+            name: 'Coast.mov',
+            bytes: bytes,
+            through: bytes ~/ 2,
+            stage: FileStage.going,
+          ),
+          const FileView(name: 'Beach.jpg', bytes: 18 * mb, index: 1),
+        ];
+        await show(
+          tester,
+          sendOf([sendingTo('MacBook Pro', files)], files: files),
+        );
+        expect(
+          find.byKey(const ValueKey('solo-note')),
+          says ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testWidgets('a long group shows its first files, then all of them, then '
+        'fewer again', (tester) async {
+      await pump(tester);
+      await show(tester, approvalScene());
+      expect(groups(tester), ['Up next · 5']);
+      expect(find.byType(FileLine), findsNWidgets(2));
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileLine), findsNWidgets(5));
+      await tester.ensureVisible(find.text('Show fewer'));
+      await tester.tap(find.text('Show fewer'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileLine), findsNWidgets(2));
+      // A group of two has no link.
+      await show(tester, parallel());
+      expect(find.text('Show all'), findsNothing);
+    });
+
+    testWidgets('in a small window of a computer the groups that do not '
+        'move are their headings, with a chevron that opens them', (
+      tester,
+    ) async {
+      await pump(tester, desktop: true, size: compactSize);
+      await show(tester, parallel());
+      expect(find.byType(FileLine), findsNWidgets(3));
+      expect(find.text('Up next · 2'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('group-toggle-pending')),
+      );
+      await tester.tap(find.byKey(const ValueKey('group-toggle-pending')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileLine), findsNWidgets(5));
+      await tester.tap(find.byKey(const ValueKey('group-toggle-pending')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileLine), findsNWidgets(3));
+    });
+
+    testWidgets('a wide window has the files beside the tiles and the '
+        'panel', (tester) async {
+      await pump(tester, desktop: true, size: wideSize);
+      await show(tester, parallel());
+      final hero = tester.getRect(find.byKey(const ValueKey('hero')));
+      final first = tester.getRect(find.byKey(const ValueKey('file-0')));
+      expect(first.left, greaterThan(hero.right));
+      expect(find.byType(FileLine), findsNWidgets(5));
+    });
+  });
+
+  group('looking at another device', () {
+    testWidgets('choosing a tile shows that device\'s files and changes '
+        'nothing of the send; Follow current transfer goes back', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, parallel());
+      expect(find.byKey(const ValueKey('follow-current')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      expect(find.text('To iPad'), findsOneWidget);
+      expect(find.text('Starts after the current device.'), findsOneWidget);
+      expect(groups(tester), ['Up next · 5']);
+      expect(find.text('28%'), findsNothing);
+      // The heading and the tiles still say what the send does.
+      expect(find.text('Sending'), findsOneWidget);
+      expect(find.text('Sending · 28%'), findsOneWidget);
+      expect(send.calls, isEmpty);
+
+      await tester.tap(find.text('Follow current transfer'));
+      await tester.pumpAndSettle();
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.byKey(const ValueKey('follow-current')), findsNothing);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('the page does not jump while the user looks: it stays with '
+        'the chosen device when the send moves on', (tester) async {
+      await pump(tester);
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('tile-MacBook Pro')));
+      await tester.pumpAndSettle();
+      // The send moves on to the iPad.
+      await show(tester, deliveredScene());
+      expect(find.text('Delivered to MacBook Pro'), findsOneWidget);
+      expect(find.text('Follow current transfer'), findsOneWidget);
+      await tester.tap(find.text('Follow current transfer'));
+      await tester.pumpAndSettle();
+      expect(find.text('To iPad'), findsOneWidget);
+    });
+
+    testWidgets('without a choice the page follows the send by itself', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, parallel());
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      await show(tester, deliveredScene());
+      expect(find.text('To iPad'), findsOneWidget);
+      expect(find.byKey(const ValueKey('follow-current')), findsNothing);
+    });
+
+    testWidgets('the tile that is looked at is marked as chosen, whatever '
+        'its colour says', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      await show(tester, deliveredScene());
+      RecipientTile tile(String name) =>
+          tester.widget(find.byKey(ValueKey('tile-$name')));
+      expect(tile('iPad').chosen, isTrue);
+      expect(tile('MacBook Pro').chosen, isFalse);
+      expect(tile('MacBook Pro').view.tone, TileTone.good);
+      await tester.tap(find.byKey(const ValueKey('tile-MacBook Pro')));
+      await tester.pumpAndSettle();
+      expect(tile('MacBook Pro').chosen, isTrue);
+      expect(tile('MacBook Pro').view.tone, TileTone.good);
+      expect(tile('iPad').chosen, isFalse);
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('tile-MacBook Pro'))),
+        matchesSemantics(
+          label: 'MacBook Pro',
+          value: 'Delivered',
+          isButton: true,
+          isSelected: true,
+          hasSelectedState: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('many devices: the tiles scroll in a box of their own, and '
+        'a long name is whole for the pointer', (tester) async {
+      await pump(tester);
+      const long = 'Office laptop with a very long device name';
+      await show(
+        tester,
+        sendOf([
+          sendingTo('MacBook Pro', trip(const [14.4, 32.76, 9.12, 0, 0])),
+          for (final name in ['iPad', 'Windows laptop', 'Studio', 'Tablet'])
+            next(name),
+          next(long),
+        ]),
+      );
+      expect(find.byKey(const ValueKey('tiles-scroll')), findsOneWidget);
+      expect(find.byType(RecipientTile), findsNWidgets(6));
+      expect(find.byTooltip(long), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('tile-$long')));
+      await tester.tap(find.byKey(const ValueKey('tile-$long')));
+      await tester.pumpAndSettle();
+      expect(find.text('To $long'), findsOneWidget);
+    });
+  });
+
+  group('Stop sending and Hide', () {
+    testWidgets('Stop asks first; Keep sending leaves it running', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop sending?'), findsOneWidget);
+      expect(
+        find.text(
+          'This stops the send for every remaining device. Files already '
+          'delivered stay on those devices. Partial files are discarded.',
+        ),
+        findsOneWidget,
+      );
+      expect(send.calls, isEmpty);
+      await tester.tap(find.text('Keep sending'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop sending?'), findsNothing);
+      expect(send.calls, isEmpty);
+      expect(find.text('Sending'), findsOneWidget);
+    });
+
+    testWidgets('Stop, confirmed, stops what the page shows', (tester) async {
+      await pump(tester);
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('stop-confirm')));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['stopShown']);
+    });
+
+    testWidgets('Back, Escape and a tap beside the question keep it '
+        'running', (tester) async {
+      await pump(tester, desktop: true);
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Stop sending?'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop sending?'), findsNothing);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('Hide puts the page away and stops nothing; so do Back and '
+        'Escape', (tester) async {
+      await pump(tester, desktop: true);
+      await show(tester, parallel());
+      await tester.tap(find.byKey(const ValueKey('send-hide')));
+      await tester.pump();
+      expect(send.calls, ['closeShown']);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(send.calls, ['closeShown', 'closeShown', 'closeShown']);
+    });
+
+    testWidgets('buttons that have just appeared do not act yet: a second '
+        'tap on Send must not stop the send', (tester) async {
+      await pump(tester);
+      send.show(parallel());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pump();
+      expect(find.text('Stop sending?'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('send-hide')));
+      await tester.pump();
+      expect(send.calls, isEmpty);
+    });
+  });
+
+  group('a device that is waited for', () {
+    testWidgets('one that does not answer: what to do, how long still as a '
+        'clock, and the advice about Wi-Fi and VPN', (tester) async {
+      await pump(tester);
+      await show(tester, waitingScene());
+      expect(find.text('Waiting for device'), findsOneWidget);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('To Windows laptop'), findsOneWidget);
+      expect(find.text('Open File Syncer on Windows laptop.'), findsOneWidget);
+      expect(find.text('7:48 left to reconnect'), findsOneWidget);
+      expect(
+        find.text('Use the same Wi-Fi. A VPN can hide this device.'),
+        findsOneWidget,
+      );
+      expect(groups(tester), ['Up next · 5']);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.byKey(const ValueKey('hero-bar')), findsNothing);
+      // The device that has everything is green meanwhile.
+      expect(
+        tester
+            .widget<RecipientTile>(
+              find.byKey(const ValueKey('tile-MacBook Pro')),
+            )
+            .view
+            .state,
+        'Delivered',
+      );
+    });
+
+    testWidgets('one that is busy: that it is, and how long still', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, waitingScene(busy: true));
+      expect(find.text('Waiting for a busy device'), findsOneWidget);
+      expect(
+        find.text('Windows laptop is busy with another transfer.'),
+        findsOneWidget,
+      );
+      expect(find.text('Busy · 7:48 left'), findsOneWidget);
+      expect(find.textContaining('VPN'), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('the clock is asked again every second', (tester) async {
+      await pump(tester);
+      var left = const Duration(minutes: 7, seconds: 48);
+      send.show(sendOf([delivered('MacBook Pro'), awaited('Windows laptop')]));
+      await tester.pumpAndSettle();
+      expect(find.text('7:48 left to reconnect'), findsOneWidget);
+      // The controller is asked anew, and says less.
+      left -= const Duration(seconds: 1);
+      send.view = sendOf([
+        delivered('MacBook Pro'),
+        awaited('Windows laptop', left: left),
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('7:47 left to reconnect'), findsOneWidget);
+    });
+
+    testWidgets('one whose user must accept: who, with no countdown and no '
+        'percentage', (tester) async {
+      await pump(tester);
+      await show(tester, approvalScene());
+      expect(find.text('Waiting for approval'), findsOneWidget);
+      expect(find.text('Needs approval'), findsOneWidget);
+      expect(
+        find.text('MacBook Pro needs to accept the files.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('hero-clock')), findsNothing);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining('left'), findsNothing);
+      expect(find.byKey(const ValueKey('hero-bar')), findsNothing);
+    });
+
+    testWidgets('one that is looked for has no percentage either', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        sendOf([asked('MacBook Pro', step: SendStage.looking)]),
+      );
+      expect(find.text('Looking for it…'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('one that did not come back in time is named, with its '
+        'files under Not sent', (tester) async {
+      await pump(tester);
+      await show(tester, timeoutScene(vpn: true));
+      expect(find.text('Timed out'), findsOneWidget);
+      expect(find.text('5 not sent'), findsOneWidget);
+      expect(find.text('To Windows laptop'), findsOneWidget);
+      expect(find.text('Device did not return in time.'), findsOneWidget);
+      expect(find.textContaining('VPN'), findsOneWidget);
+      expect(groups(tester), ['Not sent · 5']);
+      expect(find.byType(FileLine), findsNWidgets(5));
+      expect(stateOf(tester, 0), 'Not sent');
+      expect(find.text('Done'), findsOneWidget);
+    });
+
+    testWidgets('no answer within the minute: the device is named with '
+        'that', (tester) async {
+      await pump(tester);
+      await show(tester, sendOf([ended('iPad', SendEnd.noAnswer, trip())]));
+      expect(find.text('Delivery incomplete'), findsOneWidget);
+      expect(find.text(en.noAnswer('iPad')), findsOneWidget);
+      expect(find.text('0 of 5 sent · 5 not sent'), findsOneWidget);
+    });
+  });
+
+  group('how it went', () {
+    testWidgets('a device that has everything is green and says Delivered '
+        'while the next goes on; the page is told', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      await show(tester, parallel());
+      await show(tester, deliveredScene());
+      final mac = tester.widget<RecipientTile>(
+        find.byKey(const ValueKey('tile-MacBook Pro')),
+      );
+      expect(mac.view.state, 'Delivered');
+      expect(mac.view.tone, TileTone.good);
+      expect(find.text('Sending · 28%'), findsOneWidget);
+      expect(find.text('Sending'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('transfer-announce'))),
+        matchesSemantics(label: 'Delivered to MacBook Pro', isLiveRegion: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('all delivered: the page says so and stays, with Done', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, deliveredScene());
+      await show(tester, doneScene());
+      expect(find.text('Delivered'), findsNWidgets(3));
+      expect(find.text('Delivered to iPad'), findsOneWidget);
+      expect(find.text('5 of 5 sent'), findsOneWidget);
+      expect(groups(tester), ['Sent · 5']);
+      expect(find.byType(FileLine), findsNWidgets(5));
+      expect(find.text('Stop sending'), findsNothing);
+      // Long after the two seconds it once took to close by itself.
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.byType(TransfersPage), findsOneWidget);
+      expect(send.calls, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('send-done')));
+      await tester.pump();
+      expect(send.calls, ['closeShown']);
+    });
+
+    testWidgets('something missing: amber tiles with how many, the panel '
+        'with both counts, and the files in two groups', (tester) async {
+      await pump(tester);
+      await show(tester, severalScene());
+      expect(find.text('Delivery incomplete'), findsOneWidget);
+      expect(find.text('1 not sent'), findsOneWidget);
+      expect(find.text('2 not sent'), findsOneWidget);
+      for (final name in ['MacBook Pro', 'iPad']) {
+        expect(
+          tester
+              .widget<RecipientTile>(find.byKey(ValueKey('tile-$name')))
+              .view
+              .tone,
+          TileTone.missed,
+        );
+      }
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.text('4 of 5 sent · 1 not sent'), findsOneWidget);
+      expect(find.text('Connection lost'), findsOneWidget);
+      expect(groups(tester), ['Not sent · 1', 'Sent · 4']);
+      expect(stateOf(tester, 4), 'Not sent');
+      expect(stateOf(tester, 0), 'Sent');
+      // The other device's own files.
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      expect(find.text('3 of 5 sent · 2 not sent'), findsOneWidget);
+      expect(groups(tester), ['Not sent · 2', 'Sent · 3']);
+      expect(stateOf(tester, 1), 'Not sent');
+      expect(stateOf(tester, 3), 'Not sent');
+      // Nothing to follow once it is over, and one button.
+      expect(find.byKey(const ValueKey('follow-current')), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.textContaining('Resend'), findsNothing);
+    });
+
+    testWidgets('one failed file is no delivery of that device', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(
+        tester,
+        sendOf([
+          DeviceView(
+            id: 'iPad',
+            name: 'iPad',
+            stage: DeviceStage.failed,
+            files: trip(const [18, 63, 0, 4, 91], {2}),
+            result: const SendResult(
+              end: SendEnd.done,
+              kind: OfferKind.files,
+              target: 'iPad',
+              total: 5,
+              sent: 4,
+              failed: 1,
+            ),
+          ),
+        ]),
+      );
+      expect(find.text('Delivery incomplete'), findsOneWidget);
+      expect(find.text('Delivered to iPad'), findsNothing);
+      expect(find.text('4 of 5 sent · 1 not sent'), findsOneWidget);
+      expect(groups(tester), ['Not sent · 1', 'Sent · 4']);
+    });
+
+    testWidgets('a file that fails while the send goes on is told, once', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      await show(tester, parallel());
+      String said() => tester
+          .getSemantics(find.byKey(const ValueKey('transfer-announce')))
+          .label;
+      expect(said(), '');
+      await show(
+        tester,
+        sendOf([
+          sendingTo('MacBook Pro', trip(const [18, 40, 12, 0, 0], {3})),
+          next('iPad'),
+        ]),
+      );
+      expect(said(), 'MacBook Pro: Not sent: Route.pdf');
+      expect(groups(tester), [
+        'Sending now · 2',
+        'Up next · 1',
+        'Not sent · 1',
+        'Sent · 1',
+      ]);
+      // A step of the bar says nothing new.
+      await show(
+        tester,
+        sendOf([
+          sendingTo('MacBook Pro', trip(const [18, 50, 20, 0, 0], {3})),
+          next('iPad'),
+        ]),
+      );
+      expect(said(), 'MacBook Pro: Not sent: Route.pdf');
+      handle.dispose();
+    });
+
+    testWidgets('its end is told', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      await show(tester, parallel());
+      await show(tester, stoppedScene());
+      expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('transfer-announce')))
+            .label,
+        'Sending stopped',
+      );
+      handle.dispose();
+    });
+
+    testWidgets('stopped: the page says so, each device with what it did '
+        'not get', (tester) async {
+      await pump(tester);
+      await show(tester, stoppedScene());
+      expect(find.text('Sending stopped'), findsOneWidget);
+      expect(find.text('5 not sent'), findsNWidgets(2));
+      expect(find.text('0 of 5 sent · 5 not sent'), findsOneWidget);
+      expect(groups(tester), ['Not sent · 5']);
+      expect(find.text('Done'), findsOneWidget);
+    });
+
+    testWidgets('another send on the page starts afresh: the device that '
+        'was looked at and the open groups are not kept', (tester) async {
+      await pump(tester);
+      await show(tester, approvalScene());
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileLine), findsNWidgets(5));
+      send.show(sendOf([asked('MacBook Pro'), next('iPad')], id: 'send-2'));
+      await rest(tester);
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.byType(FileLine), findsNWidgets(2));
+    });
+  });
+
+  group('a text', () {
+    testWidgets('has the same page in its simple form: who, what was '
+        'written, and no percentage', (tester) async {
+      await pump(tester);
+      await show(tester, textScene());
+      expect(find.text('Sending'), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('detail-sub')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('detail-sub'))).data,
+        'Text',
+      );
+      expect(find.text('To MacBook Pro'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text(sampleText), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.byType(FileLine), findsNothing);
+      expect(find.text('Stop sending'), findsOneWidget);
+      expect(find.text('Hide'), findsOneWidget);
+    });
+
+    testWidgets('its Stop asks too, without a word about files', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, textScene());
+      await tester.tap(find.byKey(const ValueKey('send-stop')));
+      await tester.pumpAndSettle();
+      expect(find.text('Stop sending?'), findsOneWidget);
+      expect(find.textContaining('Partial files'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('stop-confirm')));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['stopShown']);
+    });
+
+    testWidgets('one that did not get everywhere says who has it and who '
+        'does not, and that the text is kept', (tester) async {
+      await pump(tester);
+      await show(tester, textFailedScene());
+      expect(find.text('Timed out'), findsOneWidget);
+      expect(find.text('Not found'), findsOneWidget);
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('To iPad'), findsOneWidget);
+      expect(find.text('Device did not return in time.'), findsOneWidget);
+      expect(find.text(sampleText), findsOneWidget);
+      expect(
+        find.text('The text is kept. Open Text to send it again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Done'), findsOneWidget);
+    });
+
+    testWidgets('one that waits for its device has its page', (tester) async {
+      await pump(tester);
+      await show(
+        tester,
+        sendOf(
+          [
+            const DeviceView(
+              id: 'iPad',
+              name: 'iPad',
+              stage: DeviceStage.waiting,
+              away: true,
+              left: Duration(minutes: 9, seconds: 5),
+            ),
+          ],
+          kind: OfferKind.text,
+          text: sampleText,
+        ),
+      );
+      expect(find.text('Waiting for device'), findsOneWidget);
+      expect(find.text('Open File Syncer on iPad.'), findsOneWidget);
+      expect(find.text('9:05 left to reconnect'), findsOneWidget);
+      expect(find.text(sampleText), findsOneWidget);
+    });
+  });
+
+  group('motion', () {
+    testWidgets('a bar and a fill glide to their new place', (tester) async {
+      await pump(tester);
+      await show(tester, parallel());
+      send.show(
+        sendOf([
+          sendingTo('MacBook Pro', trip(const [18, 63, 24, 0, 0])),
+          next('iPad'),
+        ]),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final part = tester
+          .widget<FractionallySizedBox>(
+            find.descendant(
+              of: find.byKey(const ValueKey('hero-bar')),
+              matching: find.byKey(const ValueKey('bar-fill')),
+            ),
+          )
+          .widthFactor!;
+      expect(part, greaterThan(0.2814));
+      expect(part, lessThan(0.525));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('where the system asks for less motion they jump there', (
+      tester,
+    ) async {
+      await pump(tester, lessMotion: true);
+      await show(tester, parallel());
+      send.show(
+        sendOf([
+          sendingTo('MacBook Pro', trip(const [9, 63, 24, 0, 0])),
+          next('iPad'),
+        ]),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .widget<FractionallySizedBox>(
+              find.descendant(
+                of: find.byKey(const ValueKey('hero-bar')),
+                matching: find.byKey(const ValueKey('bar-fill')),
+              ),
+            )
+            .widthFactor,
+        closeTo(0.48, 0.001),
+      );
+      expect(fillOf(tester, 0), closeTo(0.5, 0.001));
+    });
+  });
+
+  group('the keyboard', () {
+    testWidgets('Tab reaches the tiles, the links and the buttons, each '
+        'with a visible frame; Enter chooses', (tester) async {
+      await pump(tester, desktop: true);
+      await show(tester, approvalScene());
+      final reached = <String>{};
+      for (var i = 0; i < 12; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (focus == null) continue;
+        for (final key in [
+          'tile-MacBook Pro',
+          'tile-iPad',
+          'group-toggle-pending',
+          'send-stop',
+          'send-hide',
+        ]) {
+          final at = find.byKey(ValueKey(key));
+          if (find
+              .descendant(of: at, matching: find.byWidget(focus.widget))
+              .evaluate()
+              .isNotEmpty) {
+            reached.add(key);
+            if (key == 'tile-iPad') {
+              await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+              await tester.pumpAndSettle();
+            }
+          }
+        }
+      }
+      expect(reached, {
+        'tile-MacBook Pro',
+        'tile-iPad',
+        'group-toggle-pending',
+        'send-stop',
+        'send-hide',
+      });
+      expect(find.text('To iPad'), findsOneWidget);
+    });
+  });
+
+  group('everything holds', () {
+    final scenes = <String, SendView Function()>{
+      'parallel': parallel,
+      'large': largeScene,
+      'waiting': waitingScene,
+      'busy': () => waitingScene(busy: true),
+      'approval': approvalScene,
+      'delivered': deliveredScene,
+      'done': doneScene,
+      'several': severalScene,
+      'timeout': () => timeoutScene(vpn: true),
+      'stopped': stoppedScene,
+      'text': textScene,
+      'text failed': textFailedScene,
+      'long names': () => sendOf([
+        sendingTo(
+          'Office laptop with a very long device name',
+          trip(const [14.4, 32.76, 9.12, 0, 0]),
+        ),
+        next('Jordan’s MacBook Pro with a long name too'),
+        awaited('Windows laptop of the second floor office'),
       ]),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Files for iPad'), findsOneWidget);
+    };
+    for (final (where, desktop, size) in [
+      ('a phone', false, phoneSize),
+      ('a small window', true, compactSize),
+      ('a standard window', true, standardSize),
+      ('a wide window', true, wideSize),
+    ]) {
+      for (final code in ['en', 'ru', 'sr']) {
+        testWidgets('on $where in "$code", with the text twice as large: '
+            'no word is cut, nothing runs over, and the buttons take a '
+            'click', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          app.current = app.current.copyWith(language: code);
+          await pumpHost(
+            tester,
+            app,
+            send,
+            desktop: desktop,
+            size: size,
+            wordFont: true,
+          );
+          for (final MapEntry(key: name, value: scene) in scenes.entries) {
+            final view = scene();
+            await show(tester, view);
+            final what = '$where $code $name';
+            expect(tester.takeException(), isNull, reason: what);
+            // A file's and a device's name may break anywhere.
+            fit.wordsWhole(
+              tester,
+              what,
+              names: [
+                ...view.targets,
+                for (final device in view.devices)
+                  for (final file in device.files) file.name,
+              ],
+            );
+            fit.whole(
+              tester,
+              find.byKey(const ValueKey('detail-title')),
+              '$what: the heading',
+            );
+            for (final key
+                in view.phase == SendPhase.over
+                    ? ['send-done']
+                    : ['send-stop', 'send-hide']) {
+              await fit.reachable(
+                tester,
+                find.byKey(ValueKey(key)),
+                size,
+                '$what: $key',
+              );
+            }
+            for (final device in view.devices) {
+              if (view.devices.length < 2) break;
+              await fit.reachable(
+                tester,
+                find.byKey(ValueKey('tile-${device.id}')),
+                size,
+                '$what: the tile of ${device.name}',
+              );
+            }
+            await show(tester, null);
+          }
+        });
+      }
+    }
+
+    testWidgets('on a dark screen too', (tester) async {
+      await pumpHost(tester, app, send, brightness: Brightness.dark);
+      for (final scene in scenes.values) {
+        await show(tester, scene());
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
 }

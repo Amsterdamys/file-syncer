@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import 'arrival_page.dart';
 import 'controller.dart';
 import 'send_controller.dart';
 import 'send_page.dart';
 import 'sheets.dart';
-import 'transfer_parts.dart';
+import 'transfers_page.dart';
 import 'update_parts.dart';
 import 'updater.dart';
 
@@ -71,12 +70,13 @@ class _SteadyState extends State<Steady> {
   Widget build(BuildContext context) => widget.builder(context, _late);
 }
 
-/// Puts the popups on the screen, over whatever [child] (the app's home)
-/// and the pages above it show, and takes them away again: the popup of a
-/// send for as long as [SendController.shown] has something to show, the
-/// page of an arrival for as long as [AppController.arrival] has, and
-/// the popup of an update for as long as [Updater.shown] has. The one
-/// that came last lies on top.
+/// Puts the pages on the screen, over whatever [child] (the app's home)
+/// and the pages above it show, and takes them away again: the review of
+/// the chosen files while [SendController.shown] is a list; the page that
+/// follows what travels (`TransfersPage`) for as long as there is a send
+/// that was made to show, or [AppController.arrival] has an arrival, or
+/// both; and the popup of an update for as long as [Updater.shown] has
+/// one. The one that came last lies on top.
 ///
 /// A popup does not go by a tap beside it: only its own buttons, through
 /// the controllers, close it.
@@ -106,8 +106,8 @@ class PopupHost extends StatefulWidget {
 }
 
 class _PopupHostState extends State<PopupHost> {
-  Route<void>? _sending;
-  Route<void>? _arriving;
+  Route<void>? _reviewing;
+  Route<void>? _following;
   Route<void>? _updating;
 
   @override
@@ -154,28 +154,46 @@ class _PopupHostState extends State<PopupHost> {
       return;
     }
     final navigator = Navigator.of(context);
-    _sending = _put(
+    final shown = widget.send.shown;
+    final reviewing = shown != null && shown.phase == SendPhase.choosing;
+    final following =
+        (shown != null && !reviewing) || widget.app.arrival != null;
+    // At Send the review turns into the page that follows the send: that
+    // page is there before the review is taken away, so home is not seen
+    // in between.
+    if (following) {
+      _following = _put(
+        navigator,
+        _following,
+        wanted: true,
+        open: () => pageRoute<void>(
+          context,
+          builder: (_) => TransfersPage(
+            app: widget.app,
+            send: widget.send,
+            home: widget.home,
+          ),
+        ),
+        under: reviewing ? null : _reviewing,
+      );
+    }
+    _reviewing = _put(
       navigator,
-      _sending,
-      wanted: widget.send.shown != null,
+      _reviewing,
+      wanted: reviewing,
       open: () => pageRoute<void>(
         context,
         builder: (_) => SendPage(app: widget.app, send: widget.send),
       ),
     );
-    _arriving = _put(
-      navigator,
-      _arriving,
-      wanted: widget.app.arrival != null,
-      open: () => pageRoute<void>(
-        context,
-        builder: (context) => ArrivalPage(
-          app: widget.app,
-          folderName: (path) =>
-              folderShown(context, widget.app, path, home: widget.home),
-        ),
-      ),
-    );
+    if (!following) {
+      _following = _put(
+        navigator,
+        _following,
+        wanted: false,
+        open: () => throw StateError('not wanted'),
+      );
+    }
     final updater = widget.updater;
     _updating = _put(
       navigator,
@@ -202,10 +220,17 @@ class _PopupHostState extends State<PopupHost> {
     Route<void>? route, {
     required bool wanted,
     required Route<void> Function() open,
+    Route<void>? under,
   }) {
     if (wanted && route == null) {
       final opened = open();
-      navigator.push(opened);
+      // In the place of [under], which is about to go: nothing shows
+      // through while the one takes the other's place.
+      if (under != null && under.isActive) {
+        navigator.replace(oldRoute: under, newRoute: opened);
+      } else {
+        navigator.push(opened);
+      }
       return opened;
     }
     if (!wanted && route != null) {

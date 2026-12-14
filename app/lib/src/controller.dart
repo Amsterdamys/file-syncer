@@ -32,7 +32,11 @@ class Arrival {
     this.ended,
     this.folder,
     this.canShowSaved = false,
+    this.id,
   });
+
+  /// What arrives, as one thing: another request has another.
+  final Object? id;
 
   /// The name of the device that sends.
   final String from;
@@ -549,6 +553,7 @@ class AppController extends ChangeNotifier {
     ended: coming.ended,
     folder: coming.folder,
     canShowSaved: coming.over && coming.names.isNotEmpty,
+    id: coming,
   );
 
   /// What the last arrival that ended left in the folder, to show there.

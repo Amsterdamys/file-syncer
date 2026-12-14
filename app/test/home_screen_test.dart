@@ -945,10 +945,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPage), findsOneWidget);
+    expect(find.byType(ArrivalDetail), findsOneWidget);
     app.show(null);
     await tester.pumpAndSettle();
-    expect(find.byType(ArrivalPage), findsNothing);
+    expect(find.byType(ArrivalDetail), findsNothing);
   });
 
   testWidgets('files that were saved are said in a panel, and once that '
@@ -1386,8 +1386,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(ArrivalPage), findsOneWidget);
-      expect(find.text('Receiving files').hitTestable(), findsOneWidget);
+      expect(find.byType(ArrivalDetail), findsOneWidget);
+      expect(find.text('Receiving').hitTestable(), findsOneWidget);
       expect(player.playing, isFalse);
       expect(player.calls.last, 'pause');
       // The page goes: the film is there again, and still waits.

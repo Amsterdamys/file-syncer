@@ -617,6 +617,9 @@ class FakeApp extends AppController {
   @override
   void showLastArrival() => calls.add('showLastArrival');
 
+  @override
+  Future<void> showSaved() async => calls.add('showSaved');
+
   /// Up to when results have been shown long enough, when a test says so.
   DateTime? gone;
 

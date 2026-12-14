@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/design.dart';
-import 'package:screensync/src/popups.dart';
-import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/send_controller.dart';
-import 'package:screensync/src/send_runner.dart';
-import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/send_page.dart';
 import 'package:screensync/src/transfer.dart';
+import 'package:screensync/src/transfers_page.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
+import 'transfer_samples.dart';
 
+// What the host puts on the screen, and when: the review of a list, and
+// the page that follows what travels.
 void main() {
   setUpAll(fit.loadWordFont);
 
-  const mb = 1000 * 1000;
   late FakeApp app;
   late FakeSend send;
 
@@ -24,137 +23,80 @@ void main() {
   });
   tearDown(() => send.dispose());
 
-  void size(WidgetTester tester, Size size) {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-  }
-
-  /// The app's home with the host of the popups around it.
-  Future<void> pump(
-    WidgetTester tester, {
-    bool phone = true,
-    Size? screen,
-    bool wordFont = false,
-  }) async {
-    size(
-      tester,
-      screen ?? (phone ? const Size(390, 844) : const Size(460, 760)),
-    );
-    await tester.pumpWidget(
-      Device(
-        phone: phone,
-        child: MaterialApp(
-          theme: wordFont
-              ? fit.inWordFont(appTheme(Brightness.light))
-              : appTheme(Brightness.light),
-          home: PopupHost(
-            app: app,
-            send: send,
-            child: const Scaffold(body: Center(child: Text('home'))),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
   SendView list([List<FileView>? files]) => SendView(
-    targets: ['iPad'],
+    targets: const ['iPad'],
     phase: SendPhase.choosing,
     files:
         files ??
         const [
-          FileView(name: 'photo-1.jpg', bytes: 4100000),
-          FileView(name: 'photo-2.jpg', bytes: 3800000),
-          FileView(name: 'holiday.mp4', bytes: 40 * mb),
+          FileView(name: 'Beach.jpg', bytes: 18 * mb),
+          FileView(name: 'Sunset.mov', bytes: 63 * mb, index: 1),
         ],
   );
 
-  SendView going({
-    SendPhase phase = SendPhase.underWay,
-    bool ok = false,
-    List<FileView>? files,
-  }) => SendView(
-    targets: ['iPad'],
-    phase: phase,
-    ok: ok,
-    devices: [
-      DeviceView(
-        name: 'iPad',
-        stage: switch (phase) {
-          SendPhase.underWay => DeviceStage.underWay,
-          SendPhase.over => ok ? DeviceStage.sent : DeviceStage.failed,
-          _ => DeviceStage.waiting,
-        },
-        step: phase == SendPhase.underWay ? SendStage.sending : null,
-        away: phase == SendPhase.waiting,
-        left: const Duration(minutes: 10),
-      ),
-    ],
-    files:
-        files ??
-        const [
-          FileView(
-            name: 'photo-1.jpg',
-            bytes: 4100000,
-            stage: FileStage.done,
-            through: 4100000,
-          ),
-          FileView(
-            name: 'photo-2.jpg',
-            bytes: 3800000,
-            stage: FileStage.going,
-            through: 2100000,
-            progress: Transfer(
-              done: 2100000,
-              total: 3800000,
-              speed: 850000,
-              left: Duration(seconds: 2),
-            ),
-          ),
-          FileView(name: 'holiday.mp4', bytes: 40 * mb),
-        ],
-  );
+  for (final desktop in [false, true]) {
+    final where = desktop ? 'a computer' : 'a phone';
 
-  for (final phone in [true, false]) {
-    final where = phone ? 'a phone' : 'a computer';
-
-    group('on $where, the popup', () {
-      testWidgets('goes when the controller has nothing to show, and '
-          'comes back when it has', (tester) async {
-        await pump(tester, phone: phone);
-        send.show(going());
+    group('on $where', () {
+      testWidgets('the page of a send goes when the controller has nothing '
+          'to show, and comes back when it has', (tester) async {
+        await pumpHost(tester, app, send, desktop: desktop);
+        send.show(parallel());
         await tester.pumpAndSettle();
-        expect(find.byType(SendPage), findsOneWidget);
+        expect(find.byType(TransfersPage), findsOneWidget);
 
         send.show(null);
         await tester.pumpAndSettle();
-        expect(find.byType(SendPage), findsNothing);
+        expect(find.byType(TransfersPage), findsNothing);
         expect(find.text('home'), findsOneWidget);
 
         send.show(list());
         await tester.pumpAndSettle();
         expect(find.text('Review files'), findsOneWidget);
+        expect(find.byType(TransfersPage), findsNothing);
       });
 
-      testWidgets('is one and the same while what it shows changes', (
-        tester,
-      ) async {
-        await pump(tester, phone: phone);
+      testWidgets('the page that follows a send is one and the same while '
+          'what it shows changes', (tester) async {
+        await pumpHost(tester, app, send, desktop: desktop);
         send.show(list());
         await tester.pumpAndSettle();
-        final first = tester.element(find.byType(SendPage));
-        send.show(going());
-        // At once: it is not taken away and put up again from below.
+        send.show(parallel());
+        // At once: the review is not taken away to show home first.
         await tester.pump();
-        expect(tester.element(find.byType(SendPage)), same(first));
+        expect(find.text('home'), findsNothing);
+        final first = tester.element(find.byType(TransfersPage));
         await tester.pumpAndSettle();
-        send.show(going(phase: SendPhase.over, ok: true));
+        expect(find.byType(SendPage), findsNothing);
+        send.show(deliveredScene());
         await tester.pumpAndSettle();
-        expect(tester.element(find.byType(SendPage)), same(first));
-        expect(find.text('Files sent'), findsOneWidget);
+        send.show(doneScene());
+        await tester.pumpAndSettle();
+        expect(tester.element(find.byType(TransfersPage)), same(first));
+        expect(find.text('Delivered to iPad'), findsOneWidget);
         expect(find.text('Review files'), findsNothing);
+      });
+
+      testWidgets('the page of an arrival comes and goes with it, and is '
+          'the same page a send then joins', (tester) async {
+        await pumpHost(tester, app, send, desktop: desktop);
+        app.arriving = receivingProgress;
+        app.show(receivingScene());
+        await tester.pumpAndSettle();
+        final page = tester.element(find.byType(TransfersPage));
+        expect(find.text('From iPad'), findsOneWidget);
+        send.show(parallel(first: 'Pixel 8'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TransfersPage), findsOneWidget);
+        expect(tester.element(find.byType(TransfersPage)), same(page));
+        app.show(null);
+        await tester.pumpAndSettle();
+        expect(tester.element(find.byType(TransfersPage)), same(page));
+        expect(find.text('To Pixel 8'), findsOneWidget);
+        send.show(null);
+        await tester.pumpAndSettle();
+        expect(find.byType(TransfersPage), findsNothing);
+        expect(find.text('home'), findsOneWidget);
       });
     });
   }
@@ -163,36 +105,25 @@ void main() {
     for (final roboto in const [false, true]) {
       testWidgets('${roboto ? 'in Roboto: ' : ''}'
           'with the system\'s text twice as large, in "$code", on a '
-          'small phone: the rows of the pages hold', (tester) async {
+          'small phone: the pages hold', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         app.current = app.current.copyWith(language: code);
-        await pump(tester, wordFont: roboto, screen: const Size(320, 640));
-        const files = [
-          FileView(name: 'holiday-in-the-mountains.mp4', bytes: 40 * mb),
-          FileView(
-            name: 'photo-2.jpg',
-            bytes: 3800000,
-            stage: FileStage.going,
-            through: 2100000,
-            progress: Transfer(
-              done: 2100000,
-              total: 3800000,
-              speed: 850000,
-              left: Duration(minutes: 3),
-            ),
-          ),
-          FileView(name: 'photo-3.jpg', bytes: 5, stage: FileStage.failed),
-          FileView(name: 'photo-4.jpg', bytes: 5, stage: FileStage.done),
-        ];
+        await pumpHost(
+          tester,
+          app,
+          send,
+          wordFont: roboto,
+          size: const Size(320, 640),
+        );
         for (final view in [
-          list(files),
-          going(),
-          const SendView(
-            targets: ['iPad'],
-            phase: SendPhase.over,
-            files: files,
-          ),
+          list(),
+          parallel(),
+          waitingScene(),
+          approvalScene(),
+          severalScene(),
+          timeoutScene(),
+          textFailedScene(),
         ]) {
           send.show(view);
           await tester.pumpAndSettle();
@@ -200,9 +131,27 @@ void main() {
           fit.wordsWhole(
             tester,
             '$code ${view.phase}',
-            names: [...view.targets, for (final file in view.files) file.name],
+            names: [
+              ...view.targets,
+              for (final file in view.files) file.name,
+              for (final device in view.devices)
+                for (final file in device.files) file.name,
+            ],
           );
           send.show(null);
+          await tester.pumpAndSettle();
+        }
+        app.arriving = receivingProgress;
+        for (final arrival in [receivingScene(), savedScene(), cutScene()]) {
+          app.show(arrival);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: code);
+          fit.wordsWhole(
+            tester,
+            '$code arrival',
+            names: [for (final file in arrival.files) file.name],
+          );
+          app.show(null);
           await tester.pumpAndSettle();
         }
       });
@@ -213,42 +162,27 @@ void main() {
       'Serbian: nothing runs over', (tester) async {
     for (final code in ['ru', 'sr']) {
       app.current = app.current.copyWith(language: code);
-      await pump(tester, screen: const Size(320, 640));
+      await pumpHost(tester, app, send, size: const Size(320, 640));
       const long =
           'Отчёт о проделанной работе за четвёртый квартал '
           '2026 года (окончательная версия).docx';
+      const files = [
+        FileView(
+          name: long,
+          bytes: 123456789,
+          stage: FileStage.going,
+          through: 23456789,
+        ),
+        FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed, index: 1),
+      ];
       for (final view in [
-        list([
-          const FileView(name: long, bytes: 123456789),
-          const FileView(name: 'b.pdf', bytes: 5),
-        ]),
-        going(
-          phase: SendPhase.waiting,
-          files: const [
-            FileView(
-              name: long,
-              bytes: 123456789,
-              stage: FileStage.going,
-              through: 23456789,
-              progress: Transfer(
-                done: 23456789,
-                total: 123456789,
-                speed: 1234567,
-                left: Duration(minutes: 9),
-              ),
-            ),
-            FileView(name: 'b.pdf', bytes: 5, stage: FileStage.failed),
-          ],
-        ),
-        going(
-          phase: SendPhase.over,
-          files: const [FileView(name: long, bytes: 123456789)],
-        ),
+        list(files),
+        sendOf([sendingTo('iPad', files)], files: files),
+        sendOf([awaited('iPad', files: files)], files: files),
       ]) {
         send.show(view);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: code);
-        expect(find.byType(SendPage), findsOneWidget);
       }
       send.show(null);
       await tester.pumpAndSettle();

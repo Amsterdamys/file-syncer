@@ -827,6 +827,72 @@ abstract class Strings {
   /// The question before a text that waits is given up.
   String get stopWaitingTitle;
   String stopWaitingText(String names);
+  // Following a transfer, in the design "Tide".
+
+  /// The headings of the two pages while something moves: "Sending",
+  /// "Receiving"; and of a send whose device did not come back in time.
+  String get sendingTitle;
+  String get receivingTitle;
+  String get timedOut;
+
+  /// Under a send's heading, after the files: "2 devices".
+  String deviceCount(int count);
+
+  /// How a device stands on its tile: "Sending · 28%", "Needs approval",
+  /// "3 not sent".
+  String sendingPercent(String percent);
+  String get needsApproval;
+  String notSentCount(int count);
+
+  /// The panel of the device that is looked at: "To iPad", "Delivered to
+  /// iPad", and under it what is the matter.
+  String toDevice(String name);
+  String deliveredTo(String name);
+  String openAppOn(String name);
+  String busyNow(String name);
+  String get sameWifiVpn;
+  String needsToAcceptFiles(String name);
+  String get startsAfterCurrent;
+  String get didNotReturn;
+  String get followCurrent;
+
+  /// "Less than a minute left": [timeLeft] as a line of its own.
+  String timeLeftLine(Duration left);
+
+  /// Under a text that was not sent to every device.
+  String get textKept;
+
+  /// The groups of files, each with how many: "Sending now · 3".
+  String sendingNowCount(int count);
+  String receivingNowCount(int count);
+  String upNextCount(int count);
+  String sentGroup(int count);
+  String notSentGroup(int count);
+  String savedGroup(int count);
+  String notReceivedGroup(int count);
+  String get showAll;
+  String get showFewer;
+  String get largeAlone;
+  String get fileNotSaved;
+
+  /// The question before a send or an arrival is stopped.
+  String get stopSendingTitle;
+  String get stopSendingText;
+  String get stopSendingTextOfText;
+  String get keepSending;
+  String get stopReceivingTitle;
+  String stopReceivingText(String name);
+  String get keepReceiving;
+
+  /// Where an arrival was saved: "Saved in Documents/File Syncer".
+  String savedIn(String folder);
+
+  /// What a screen reader is told when a file did not get through.
+  String notSentNamed(String name);
+  String notSavedNamed(String name);
+
+  /// What the two tabs are, for a screen reader.
+  String get transfersTabs;
 }
 
 class _En extends Strings {
@@ -1321,7 +1387,7 @@ class _En extends Strings {
   @override
   String get deviceLooking => 'Looking for it…';
   @override
-  String get deviceWaits => 'Up next';
+  String get deviceWaits => 'Next';
   @override
   String get briefNotFound => 'Not found';
   @override
@@ -1361,7 +1427,7 @@ class _En extends Strings {
   @override
   String get sendingStopped => 'Sending stopped';
   @override
-  String get waitingForDevice => 'Waiting for a device';
+  String get waitingForDevice => 'Waiting for device';
   @override
   String get waitingForBusy => 'Waiting for a busy device';
   @override
@@ -1735,6 +1801,93 @@ class _En extends Strings {
   @override
   String stopWaitingText(String names) =>
       'What waits for $names will not be sent.';
+  @override
+  String get sendingTitle => 'Sending';
+  @override
+  String get receivingTitle => 'Receiving';
+  @override
+  String get timedOut => 'Timed out';
+  @override
+  String deviceCount(int count) => count == 1 ? '1 device' : '$count devices';
+  @override
+  String sendingPercent(String percent) => 'Sending · $percent';
+  @override
+  String get needsApproval => 'Needs approval';
+  @override
+  String notSentCount(int count) => '$count not sent';
+  @override
+  String toDevice(String name) => 'To $name';
+  @override
+  String deliveredTo(String name) => 'Delivered to $name';
+  @override
+  String openAppOn(String name) => 'Open File Syncer on $name.';
+  @override
+  String busyNow(String name) => '$name is busy with another transfer.';
+  @override
+  String get sameWifiVpn => 'Use the same Wi-Fi. A VPN can hide this device.';
+  @override
+  String needsToAcceptFiles(String name) => '$name needs to accept the files.';
+  @override
+  String get startsAfterCurrent => 'Starts after the current device.';
+  @override
+  String get didNotReturn => 'Device did not return in time.';
+  @override
+  String get followCurrent => 'Follow current transfer';
+  @override
+  String timeLeftLine(Duration left) => _sentence(timeLeft(left));
+  @override
+  String get textKept =>
+      'The text is kept. Open $sendTextButton to send it again.';
+  @override
+  String sendingNowCount(int count) => 'Sending now · $count';
+  @override
+  String receivingNowCount(int count) => 'Receiving now · $count';
+  @override
+  String upNextCount(int count) => 'Up next · $count';
+  @override
+  String sentGroup(int count) => 'Sent · $count';
+  @override
+  String notSentGroup(int count) => 'Not sent · $count';
+  @override
+  String savedGroup(int count) => 'Saved · $count';
+  @override
+  String notReceivedGroup(int count) => 'Not received · $count';
+  @override
+  String get showAll => 'Show all';
+  @override
+  String get showFewer => 'Show fewer';
+  @override
+  String get largeAlone => 'Large files transfer one at a time.';
+  @override
+  String get fileNotSaved => 'Not saved';
+  @override
+  String get stopSendingTitle => 'Stop sending?';
+  @override
+  String get stopSendingText =>
+      'This stops the send for every remaining device. Files already '
+      'delivered stay on those devices. Partial files are discarded.';
+  @override
+  String get stopSendingTextOfText =>
+      'This stops the send for every remaining device. What is already '
+      'delivered stays there.';
+  @override
+  String get keepSending => 'Keep sending';
+  @override
+  String get stopReceivingTitle => 'Stop receiving?';
+  @override
+  String stopReceivingText(String name) =>
+      'This stops all remaining files from $name. Files already saved stay '
+      'here. Partial files are discarded.';
+  @override
+  String get keepReceiving => 'Keep receiving';
+  @override
+  String savedIn(String folder) => 'Saved in $folder';
+  @override
+  String notSentNamed(String name) => 'Not sent: $name';
+  @override
+  String notSavedNamed(String name) => 'Not saved: $name';
+  @override
+  String get transfersTabs => 'Transfers';
 }
 
 class _Ru extends Strings {
@@ -2675,6 +2828,98 @@ class _Ru extends Strings {
   @override
   String stopWaitingText(String names) =>
       'То, что ждёт устройства ($names), не будет отправлено.';
+  @override
+  String get sendingTitle => 'Отправка';
+  @override
+  String get receivingTitle => 'Получение';
+  @override
+  String get timedOut => 'Время вышло';
+  @override
+  String deviceCount(int count) =>
+      '$count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
+  @override
+  String sendingPercent(String percent) => 'Отправка · $percent';
+  @override
+  String get needsApproval => 'Ждёт подтверждения';
+  @override
+  String notSentCount(int count) => 'Не отправлено: $count';
+  @override
+  String toDevice(String name) => 'На $name';
+  @override
+  String deliveredTo(String name) => 'Доставлено на $name';
+  @override
+  String openAppOn(String name) => 'Откройте File Syncer на $name.';
+  @override
+  String busyNow(String name) => '$name: идёт другая передача.';
+  @override
+  String get sameWifiVpn =>
+      'Подключите оба устройства к одной сети Wi-Fi. VPN может скрывать '
+      'это устройство.';
+  @override
+  String needsToAcceptFiles(String name) => 'На $name нужно принять файлы.';
+  @override
+  String get startsAfterCurrent => 'Начнётся после текущего устройства.';
+  @override
+  String get didNotReturn => 'Устройство не появилось вовремя.';
+  @override
+  String get followCurrent => 'К текущей передаче';
+  @override
+  String timeLeftLine(Duration left) => _sentence(timeLeft(left));
+  @override
+  String get textKept =>
+      'Текст сохранён. Откройте «$sendTextButton», чтобы отправить его '
+      'снова.';
+  @override
+  String sendingNowCount(int count) => 'Отправляется · $count';
+  @override
+  String receivingNowCount(int count) => 'Принимается · $count';
+  @override
+  String upNextCount(int count) => 'Далее · $count';
+  @override
+  String sentGroup(int count) => 'Отправлено · $count';
+  @override
+  String notSentGroup(int count) => 'Не отправлено · $count';
+  @override
+  String savedGroup(int count) => 'Сохранено · $count';
+  @override
+  String notReceivedGroup(int count) => 'Не получено · $count';
+  @override
+  String get showAll => 'Показать все';
+  @override
+  String get showFewer => 'Показать меньше';
+  @override
+  String get largeAlone => 'Большие файлы передаются по одному.';
+  @override
+  String get fileNotSaved => 'Не сохранён';
+  @override
+  String get stopSendingTitle => 'Остановить отправку?';
+  @override
+  String get stopSendingText =>
+      'Отправка остановится для всех оставшихся устройств. Уже '
+      'доставленные файлы останутся на устройствах. Неполные файлы будут '
+      'удалены.';
+  @override
+  String get stopSendingTextOfText =>
+      'Отправка остановится для всех оставшихся устройств. Уже '
+      'доставленное останется на устройствах.';
+  @override
+  String get keepSending => 'Продолжить отправку';
+  @override
+  String get stopReceivingTitle => 'Остановить получение?';
+  @override
+  String stopReceivingText(String name) =>
+      'Оставшиеся файлы с $name не будут получены. Уже сохранённые файлы '
+      'останутся здесь. Неполные файлы будут удалены.';
+  @override
+  String get keepReceiving => 'Продолжить получение';
+  @override
+  String savedIn(String folder) => 'Сохранено в $folder';
+  @override
+  String notSentNamed(String name) => 'Не отправлен: $name';
+  @override
+  String notSavedNamed(String name) => 'Не сохранён: $name';
+  @override
+  String get transfersTabs => 'Передачи';
 }
 
 class _Sr extends Strings {
@@ -3610,6 +3855,96 @@ class _Sr extends Strings {
   @override
   String stopWaitingText(String names) =>
       'Ono što čeka uređaje ($names) neće biti poslato.';
+  @override
+  String get sendingTitle => 'Slanje';
+  @override
+  String get receivingTitle => 'Prijem';
+  @override
+  String get timedOut => 'Vreme je isteklo';
+  @override
+  String deviceCount(int count) =>
+      '$count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String sendingPercent(String percent) => 'Slanje · $percent';
+  @override
+  String get needsApproval => 'Čeka odobrenje';
+  @override
+  String notSentCount(int count) => 'Neposlato: $count';
+  @override
+  String toDevice(String name) => 'Na $name';
+  @override
+  String deliveredTo(String name) => 'Isporučeno na $name';
+  @override
+  String openAppOn(String name) => 'Otvorite File Syncer na uređaju $name.';
+  @override
+  String busyNow(String name) => '$name: u toku je drugi prenos.';
+  @override
+  String get sameWifiVpn =>
+      'Povežite oba uređaja na isti Wi-Fi. VPN može da sakrije ovaj uređaj.';
+  @override
+  String needsToAcceptFiles(String name) =>
+      'Na uređaju $name treba prihvatiti fajlove.';
+  @override
+  String get startsAfterCurrent => 'Počinje posle trenutnog uređaja.';
+  @override
+  String get didNotReturn => 'Uređaj se nije vratio na vreme.';
+  @override
+  String get followCurrent => 'Prati trenutni prenos';
+  @override
+  String timeLeftLine(Duration left) => _sentence(timeLeft(left));
+  @override
+  String get textKept =>
+      'Tekst je sačuvan. Otvorite „$sendTextButton“ da ga pošaljete ponovo.';
+  @override
+  String sendingNowCount(int count) => 'Šalje se · $count';
+  @override
+  String receivingNowCount(int count) => 'Prima se · $count';
+  @override
+  String upNextCount(int count) => 'Sledeće · $count';
+  @override
+  String sentGroup(int count) => 'Poslato · $count';
+  @override
+  String notSentGroup(int count) => 'Neposlato · $count';
+  @override
+  String savedGroup(int count) => 'Sačuvano · $count';
+  @override
+  String notReceivedGroup(int count) => 'Nije primljeno · $count';
+  @override
+  String get showAll => 'Prikaži sve';
+  @override
+  String get showFewer => 'Prikaži manje';
+  @override
+  String get largeAlone => 'Veliki fajlovi se prenose jedan po jedan.';
+  @override
+  String get fileNotSaved => 'Nije sačuvan';
+  @override
+  String get stopSendingTitle => 'Zaustaviti slanje?';
+  @override
+  String get stopSendingText =>
+      'Slanje se zaustavlja za sve preostale uređaje. Već isporučeni '
+      'fajlovi ostaju na tim uređajima. Nepotpuni fajlovi se odbacuju.';
+  @override
+  String get stopSendingTextOfText =>
+      'Slanje se zaustavlja za sve preostale uređaje. Ono što je već '
+      'isporučeno ostaje tamo.';
+  @override
+  String get keepSending => 'Nastavi slanje';
+  @override
+  String get stopReceivingTitle => 'Zaustaviti prijem?';
+  @override
+  String stopReceivingText(String name) =>
+      'Preostali fajlovi sa uređaja $name neće biti primljeni. Već sačuvani '
+      'fajlovi ostaju ovde. Nepotpuni fajlovi se odbacuju.';
+  @override
+  String get keepReceiving => 'Nastavi prijem';
+  @override
+  String savedIn(String folder) => 'Sačuvano u $folder';
+  @override
+  String notSentNamed(String name) => 'Nije poslato: $name';
+  @override
+  String notSavedNamed(String name) => 'Nije sačuvano: $name';
+  @override
+  String get transfersTabs => 'Prenosi';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

@@ -34,11 +34,15 @@ class TideAction {
     required this.label,
     required this.onPressed,
     this.primary = false,
+    this.stops = false,
     this.symbol,
     this.back,
     this.front,
     this.key,
   });
+
+  /// It stops something that is under way: red on soft pink.
+  final bool stops;
 
   final String label;
 
@@ -58,7 +62,11 @@ class TideAction {
     key: key,
     label: label,
     onPressed: onPressed,
-    kind: primary ? AppButtonKind.primary : AppButtonKind.base,
+    kind: primary
+        ? AppButtonKind.primary
+        : stops
+        ? AppButtonKind.stop
+        : AppButtonKind.base,
     symbol: symbol,
     back: back,
     front: front,
@@ -146,6 +154,102 @@ class ButtonRow extends StatelessWidget {
   }
 }
 
+/// The top bar of a page of "Tide": the white button that goes back and
+/// "File Syncer" (or [title]), or, with nothing to go back to, the app's
+/// icon and name. In a computer's window it is a bar with a line under
+/// it.
+class TideBar extends StatelessWidget {
+  const TideBar({super.key, this.title, this.onBack});
+
+  final String? title;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final head = Masthead(
+      title: title,
+      onBack: onBack,
+      backLabel: onBack == null
+          ? null
+          : MaterialLocalizations.of(context).backButtonTooltip,
+    );
+    if (Device.phoneOf(context)) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kPageWidth),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
+            child: head,
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: _deskBar,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.bar,
+          border: Border(bottom: BorderSide(color: p.line)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
+          child: head,
+        ),
+      ),
+    );
+  }
+}
+
+/// The foot of a page of "Tide", which stays in place: on a phone the
+/// [actions] side by side (the first [lead] of each of the others wide),
+/// in a computer's window at the right.
+class TideFoot extends StatelessWidget {
+  const TideFoot({super.key, required this.actions, this.lead = 1});
+
+  final List<TideAction> actions;
+  final double lead;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return DecoratedBox(
+      key: const ValueKey('tide-foot'),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(top: BorderSide(color: p.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: kTidePagePad,
+          vertical: 12,
+        ),
+        child: Device.phoneOf(context)
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: kTidePageWidth - 2 * kTidePagePad,
+                  ),
+                  child: ButtonRow(actions: actions, lead: lead),
+                ),
+              )
+            : Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 11,
+                runSpacing: 9,
+                children: [
+                  for (final action in actions)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 135),
+                      child: IntrinsicWidth(child: action._button()),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
 /// A page in the frame of "Tide": the top bar with the white button that
 /// goes back and "File Syncer" (the app's icon and name where there is
 /// nothing to go back to), a large [title], the [body], which scrolls,
@@ -199,36 +303,7 @@ class TidePage extends StatelessWidget {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final width = MediaQuery.sizeOf(context).width;
-    final head = Masthead(
-      title: barTitle,
-      onBack: onBack,
-      backLabel: onBack == null
-          ? null
-          : MaterialLocalizations.of(context).backButtonTooltip,
-    );
-    final bar = phone
-        ? Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kPageWidth),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
-                child: head,
-              ),
-            ),
-          )
-        : SizedBox(
-            height: _deskBar,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: p.bar,
-                border: Border(bottom: BorderSide(color: p.line)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: kTidePagePad),
-                child: head,
-              ),
-            ),
-          );
+    final bar = TideBar(title: barTitle, onBack: onBack);
     final column = Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: this.width),
@@ -278,43 +353,7 @@ class TidePage extends StatelessWidget {
     );
     final foot = actions.isEmpty
         ? null
-        : DecoratedBox(
-            key: const ValueKey('tide-foot'),
-            decoration: BoxDecoration(
-              color: p.surface,
-              border: Border(top: BorderSide(color: p.line)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: kTidePagePad,
-                vertical: 12,
-              ),
-              child: phone
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: kTidePageWidth - 2 * kTidePagePad,
-                        ),
-                        child: ButtonRow(
-                          actions: actions,
-                          lead: actions.length == 2 ? 0.65 : 1,
-                        ),
-                      ),
-                    )
-                  : Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 11,
-                      runSpacing: 9,
-                      children: [
-                        for (final action in actions)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 135),
-                            child: IntrinsicWidth(child: action._button()),
-                          ),
-                      ],
-                    ),
-            ),
-          );
+        : TideFoot(actions: actions, lead: actions.length == 2 ? 0.65 : 1);
     final page = Scaffold(
       backgroundColor: p.paper,
       body: SafeArea(

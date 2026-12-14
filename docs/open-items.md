@@ -4,6 +4,32 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Tide: following a transfer: built, seen only in tests (2026-12-14)
+
+The page of a send and of an arrival, their waiting states and their
+ends are rebuilt (`docs/decisions.md`, "Tide: following a transfer").
+
+- **Nothing of it was seen on a device, an emulator or a simulator.**
+  Only widget tests, and pictures rendered from them, at 396x840,
+  420x540, 810x620 and 1190x735, in three languages, with the text
+  twice as large. Not seen: a real transfer moving the bars and the
+  three files at once; the clock of a waiting device counting down;
+  the two tabs and the two columns with real transfers in both
+  directions; resizing a real window; **Show in Finder**, **Show in
+  Explorer** and **Open in Files** after a real arrival, and the folder
+  line for a folder that was renamed ("Trip (2)"); VoiceOver and
+  TalkBack reading the changes; the keyboard in a real window; the
+  dark look.
+- **Not built:** Resend (per file and all unsent); the reasons "no
+  space" and "folder not reachable" on the receiving page; Help and
+  Settings buttons in this page's bar.
+- **Left behind:** about thirty texts of the old pages are still in
+  `l10n.dart` and its test and are used by no screen (`sendingFilesTitle`,
+  `filesSent`, `partiallyDelivered`, `waitHelp`, `recipientHeading`,
+  `fileFailed` and others). Take them out with their test lines.
+- **Small:** the widgets of `transfer_detail.dart` have no test file of
+  their own; they are tested through the three pages' tests.
+
 ## Tide: first start, pairing and settings: built, seen only in tests (2026-12-14)
 
 The first screen, **Add another device**, **Join my devices**, the

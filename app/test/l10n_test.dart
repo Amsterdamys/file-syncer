@@ -239,7 +239,7 @@ void main() {
       expect(ru.deviceWaits, 'В очереди');
       expect(sr.deviceWaits, 'Na redu');
       expect(en.deviceSent, 'Delivered');
-      expect(en.deviceWaits, 'Up next');
+      expect(en.deviceWaits, 'Next');
     });
 
     test('a sentence that does not name its device gets the name in '
@@ -254,6 +254,38 @@ void main() {
         'File Syncer in its settings.',
       );
     });
+  });
+
+  test('the pages that follow a transfer count devices as each language '
+      'does, and say the time that is left as a line', () {
+    expect(
+      [
+        for (final n in [1, 2, 5]) en.deviceCount(n),
+      ],
+      ['1 device', '2 devices', '5 devices'],
+    );
+    expect(
+      [
+        for (final n in [1, 2, 5, 21]) ru.deviceCount(n),
+      ],
+      ['1 устройство', '2 устройства', '5 устройств', '21 устройство'],
+    );
+    expect(
+      [
+        for (final n in [1, 2, 5, 21]) sr.deviceCount(n),
+      ],
+      ['1 uređaj', '2 uređaja', '5 uređaja', '21 uređaj'],
+    );
+    expect(en.sendingNowCount(3), 'Sending now · 3');
+    expect(en.notSentCount(2), '2 not sent');
+    expect(
+      en.timeLeftLine(const Duration(seconds: 11)),
+      'Less than a minute left',
+    );
+    for (final s in [en, ru, sr]) {
+      final line = s.timeLeftLine(const Duration(minutes: 4));
+      expect(line[0], line[0].toUpperCase(), reason: '${s.lang}');
+    }
   });
 
   test('no phrase is left in English: every text of the other languages '
@@ -1102,6 +1134,46 @@ Map<String, String> phrases(Strings s) => {
   'sentFailed': s.sentFailed(3, 1),
   'stopped': s.stopped(3, 5),
   'stopSending': s.stopSending,
+  'sendingTitle': s.sendingTitle,
+  'receivingTitle': s.receivingTitle,
+  'timedOut': s.timedOut,
+  'deviceCount': s.deviceCount(2),
+  'sendingPercent': s.sendingPercent('28%'),
+  'needsApproval': s.needsApproval,
+  'notSentCount': s.notSentCount(2),
+  'toDevice': s.toDevice('X'),
+  'deliveredTo': s.deliveredTo('X'),
+  'openAppOn': s.openAppOn('X'),
+  'busyNow': s.busyNow('X'),
+  'sameWifiVpn': s.sameWifiVpn,
+  'needsToAcceptFiles': s.needsToAcceptFiles('X'),
+  'startsAfterCurrent': s.startsAfterCurrent,
+  'didNotReturn': s.didNotReturn,
+  'followCurrent': s.followCurrent,
+  'timeLeftLine': s.timeLeftLine(const Duration(minutes: 4)),
+  'textKept': s.textKept,
+  'sendingNowCount': s.sendingNowCount(3),
+  'receivingNowCount': s.receivingNowCount(3),
+  'upNextCount': s.upNextCount(2),
+  'sentGroup': s.sentGroup(1),
+  'notSentGroup': s.notSentGroup(1),
+  'savedGroup': s.savedGroup(1),
+  'notReceivedGroup': s.notReceivedGroup(1),
+  'showAll': s.showAll,
+  'showFewer': s.showFewer,
+  'largeAlone': s.largeAlone,
+  'fileNotSaved': s.fileNotSaved,
+  'stopSendingTitle': s.stopSendingTitle,
+  'stopSendingText': s.stopSendingText,
+  'stopSendingTextOfText': s.stopSendingTextOfText,
+  'keepSending': s.keepSending,
+  'stopReceivingTitle': s.stopReceivingTitle,
+  'stopReceivingText': s.stopReceivingText('X'),
+  'keepReceiving': s.keepReceiving,
+  'savedIn': s.savedIn('X'),
+  'notSentNamed': s.notSentNamed('X'),
+  'notSavedNamed': s.notSavedNamed('X'),
+  'transfersTabs': s.transfersTabs,
   'stopReceiving': s.stopReceiving,
   'leaveOut': s.leaveOut('X'),
   'fileSent': s.fileSent,

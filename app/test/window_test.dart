@@ -22,6 +22,7 @@ import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/send_page.dart';
+import 'package:screensync/src/transfers_page.dart';
 import 'package:screensync/src/send_runner.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/prefs_parts.dart';
@@ -772,7 +773,7 @@ void main() {
       await tester.pumpAndSettle();
       final focused = FocusManager.instance.primaryFocus!;
       expect(
-        focused.context!.findAncestorWidgetOfExactType<SendPage>(),
+        focused.context!.findAncestorWidgetOfExactType<TransfersPage>(),
         isNotNull,
         reason: 'the page has the keyboard',
       );
@@ -1022,10 +1023,10 @@ void main() {
       await tester.pumpAndSettle();
       // One page of the send, whether on the screen or under another, and
       // always the same: what it shows, and which device, stay.
-      final page = find.byType(SendPage, skipOffstage: false);
+      final page = find.byType(SendDetail, skipOffstage: false);
       final state = tester.state(page);
       // Across the window's compact layout (under 680) and the page's own
-      // two panes (from 600).
+      // two columns (from 760).
       for (final width in [810.0, 599.0, 420.0, 810.0]) {
         tester.view.physicalSize = Size(width, usual.height);
         await tester.pumpAndSettle();
