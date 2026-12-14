@@ -54,18 +54,22 @@ void main() {
       .isSelected
       .toBoolOrNull()!;
 
-  double scrolled(WidgetTester tester, Type detail) => tester
-      .state<ScrollableState>(
-        find
-            .descendant(
-              of: find.byType(detail, skipOffstage: false),
-              matching: find.byType(Scrollable, skipOffstage: false),
+  /// The list of the files of one direction that do not move.
+  ScrollableState listOf(WidgetTester tester, Type detail) =>
+      tester.state<ScrollableState>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(detail, skipOffstage: false),
+            matching: find.byKey(
+              const ValueKey('queue-list'),
               skipOffstage: false,
-            )
-            .first,
-      )
-      .position
-      .pixels;
+            ),
+            skipOffstage: false,
+          ),
+          matching: find.byType(Scrollable, skipOffstage: false),
+          skipOffstage: false,
+        ),
+      );
 
   group('on a phone', () {
     testWidgets('two tabs at the top say what each direction does; the one '
@@ -159,8 +163,6 @@ void main() {
       await rest(tester);
       await tester.tap(find.byKey(const ValueKey('tile-iPad')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show all'));
-      await tester.pumpAndSettle();
       expect(find.byType(FileLine), findsNWidgets(5));
       // An arrival comes and takes the front.
       app.arriving = receivingProgress;
@@ -171,12 +173,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('To iPad'), findsOneWidget);
       expect(find.text('Follow current transfer'), findsOneWidget);
-      expect(find.text('Show fewer'), findsOneWidget);
       // And it goes: still so.
       app.show(null);
       await rest(tester);
       expect(find.text('To iPad'), findsOneWidget);
-      expect(find.text('Show fewer'), findsOneWidget);
+      expect(find.text('Follow current transfer'), findsOneWidget);
     });
   });
 
@@ -256,35 +257,29 @@ void main() {
       expect(app.calls, ['closeArrival']);
     });
 
-    testWidgets('the device that is looked at, the open groups and how far '
-        'each column is scrolled are kept when the window is made smaller '
-        'and larger again', (tester) async {
+    testWidgets('the device that is looked at and how far each list is '
+        'read are kept when the window is made smaller and larger again', (
+      tester,
+    ) async {
       await pump(tester, desktop: true, size: standardSize);
-      await both(tester, sending: approvalScene());
-      // Look at the iPad, open its files, and scroll both columns.
+      final files = batch(done: {0, 1}, going: {2, 3});
+      await both(
+        tester,
+        sending: sendOf([asked('MacBook Pro'), next('iPad', batch())]),
+        arriving: Arrival(
+          id: 'arrival-1',
+          from: 'iPad',
+          count: files.length,
+          bytes: 600 * mb,
+          files: files,
+        ),
+      );
+      // Look at the iPad, and read both lists further down.
       await tester.tap(find.byKey(const ValueKey('tile-iPad')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show all'));
+      listOf(tester, SendDetail).position.jumpTo(70);
+      listOf(tester, ArrivalDetail).position.jumpTo(40);
       await tester.pumpAndSettle();
-      await tester.drag(
-        find.descendant(
-          of: find.byType(SendDetail),
-          matching: find.byKey(const ValueKey('detail-scroll')),
-        ),
-        const Offset(0, -70),
-      );
-      await tester.drag(
-        find.descendant(
-          of: find.byType(ArrivalDetail),
-          matching: find.byKey(const ValueKey('detail-scroll')),
-        ),
-        const Offset(0, -40),
-      );
-      await tester.pumpAndSettle();
-      final sendAt = scrolled(tester, SendDetail);
-      final arrivalAt = scrolled(tester, ArrivalDetail);
-      expect(sendAt, greaterThan(20));
-      expect(arrivalAt, greaterThan(10));
       final sendState = tester.state(find.byType(SendDetail));
       final arrivalState = tester.state(find.byType(ArrivalDetail));
 
@@ -299,12 +294,11 @@ void main() {
         tester.state(find.byType(ArrivalDetail, skipOffstage: false)),
         same(arrivalState),
       );
-      expect(scrolled(tester, SendDetail), sendAt);
-      expect(scrolled(tester, ArrivalDetail), arrivalAt);
+      expect(listOf(tester, SendDetail).position.pixels, 70);
+      expect(listOf(tester, ArrivalDetail).position.pixels, 40);
       await tester.tap(find.byKey(const ValueKey('tab-out')));
       await tester.pumpAndSettle();
       expect(find.text('To iPad', skipOffstage: false), findsOneWidget);
-      expect(find.text('Show fewer', skipOffstage: false), findsOneWidget);
 
       // Larger again: side by side, as it was.
       await resize(tester, wideSize);
@@ -313,8 +307,8 @@ void main() {
       expect(tester.state(find.byType(ArrivalDetail)), same(arrivalState));
       expect(find.text('To iPad'), findsOneWidget);
       expect(find.text('Follow current transfer'), findsOneWidget);
-      expect(find.text('Show fewer'), findsOneWidget);
-      expect(scrolled(tester, ArrivalDetail), arrivalAt);
+      expect(listOf(tester, SendDetail).position.pixels, 70);
+      expect(listOf(tester, ArrivalDetail).position.pixels, 40);
     });
 
     testWidgets('they are kept too when the other direction comes and '
@@ -338,17 +332,23 @@ void main() {
       expect(find.text('To iPad'), findsOneWidget);
     });
 
-    testWidgets('side by side in a standard window, the groups that do not '
-        'move are their headings', (tester) async {
+    testWidgets('side by side in a standard window each direction has the '
+        'files that move and, under them, the list of the others', (
+      tester,
+    ) async {
       await pump(tester, desktop: true, size: standardSize);
       await both(tester);
-      expect(
-        find.descendant(
-          of: find.byType(SendDetail),
-          matching: find.byType(FileLine),
-        ),
-        findsNWidgets(3),
-      );
+      for (final detail in [SendDetail, ArrivalDetail]) {
+        expect(
+          find.descendant(
+            of: find.byType(detail),
+            matching: find.byKey(const ValueKey('active-files')),
+          ),
+          findsOneWidget,
+        );
+        expect(listOf(tester, detail), isNotNull);
+      }
+      expect(tester.takeException(), isNull);
       expect(find.text('Up next · 2'), findsOneWidget);
       expect(find.text('Up next · 1'), findsOneWidget);
       expect(find.text('Saved · 1'), findsOneWidget);

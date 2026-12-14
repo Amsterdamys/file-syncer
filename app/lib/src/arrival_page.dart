@@ -111,9 +111,10 @@ class ArrivalDetail extends StatefulWidget {
 class ArrivalDetailState extends State<ArrivalDetail> {
   AppController get app => widget.app;
 
-  /// The groups of files the user opened.
-  final _opened = <String>{};
   final _scroll = ScrollController();
+
+  /// What scrolls the list of the files that do not come in right now.
+  final _queue = ScrollController();
 
   /// What a screen reader was told last, and what the page last looked
   /// at, to tell what changed.
@@ -142,6 +143,7 @@ class ArrivalDetailState extends State<ArrivalDetail> {
   void dispose() {
     app.removeListener(_changed);
     _scroll.dispose();
+    _queue.dispose();
     super.dispose();
   }
 
@@ -164,8 +166,9 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     final other = of != _of || (_over && !arrival.over);
     if (first || other) {
       _of = of;
-      _opened.clear();
       _said = '';
+      // Another arrival's files are read from their start.
+      if (_queue.hasClients) _queue.jumpTo(0);
     } else {
       String? say;
       if (arrival.over && !_over) {
@@ -203,7 +206,8 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     final s = app.strings;
     final over = arrival.over;
     final folder = arrival.folder ?? app.settings.folder;
-    final groups = fileGroupsOf(
+    final dense = denseDetail(context);
+    final queue = fileGroupsOf(
       arrival.files,
       modeOf: (file) => switch (file.stage) {
         FileStage.done => FileMode.done,
@@ -211,8 +215,6 @@ class ArrivalDetailState extends State<ArrivalDetail> {
         FileStage.going => over ? FileMode.failed : FileMode.active,
         FileStage.waiting => over ? FileMode.failed : FileMode.pending,
       },
-      ended: over,
-      brief: briefGroups(context, dual: widget.dual),
       s: s,
       activeTitle: s.receivingNowCount,
       doneTitle: s.savedGroup,
@@ -235,6 +237,10 @@ class ArrivalDetailState extends State<ArrivalDetail> {
         sub: s.files(arrival.count),
         tight: widget.tight,
         controller: _scroll,
+        queueController: _queue,
+        dual: widget.dual,
+        queue: queue,
+        way: Way.incoming,
         announce: _said,
         summary: [
           TransferHero(
@@ -245,23 +251,8 @@ class ArrivalDetailState extends State<ArrivalDetail> {
               where: widget.folderName(folder),
             ),
             way: Way.incoming,
+            dense: dense,
           ),
-        ],
-        items: [
-          for (final (i, group) in groups.indexed)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
-              child: FileGroup(
-                view: group,
-                way: Way.incoming,
-                open: _opened.contains(group.id),
-                onToggle: () => setState(() {
-                  if (!_opened.remove(group.id)) _opened.add(group.id);
-                }),
-                showAll: s.showAll,
-                showFewer: s.showFewer,
-              ),
-            ),
         ],
         lead: over ? 0.65 : 1,
         actions: over

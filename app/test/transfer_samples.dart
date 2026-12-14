@@ -416,6 +416,67 @@ Arrival cutScene({bool stopped = true}) {
   );
 }
 
+/// The design's eighteen files, in megabytes.
+const batchFiles = [
+  ('Itinerary.pdf', 5),
+  ('Lake.jpg', 22),
+  ('Harbour.mov', 68),
+  ('Coast.jpg', 15),
+  ('Notes.pdf', 2),
+  ('Marina.jpg', 8),
+  ('Ferry.mov', 42),
+  ('Beach.jpg', 18),
+  ('Sunset.mov', 63),
+  ('City.jpg', 24),
+  ('Route.pdf', 4),
+  ('Day two.mov', 91),
+  ('Harbour map.pdf', 3),
+  ('Sailing.mov', 72),
+  ('Dunes.jpg', 8),
+  ('Lookout.jpg', 14),
+  ('Hike.mov', 54),
+  ('Trail.jpg', 19),
+];
+
+/// The files of a batch of [count] (the design's eighteen, then more of
+/// the same): those of [done] are there, those of [going] move, those of
+/// [failed] did not get there, the rest wait.
+List<FileView> batch({
+  Set<int> done = const {},
+  Set<int> going = const {},
+  Set<int> failed = const {},
+  int count = 18,
+}) => [
+  for (var i = 0; i < count; i++)
+    FileView(
+      index: i,
+      name: i < 18 ? batchFiles[i].$1 : 'photo $i.jpg',
+      folder: 'Trip',
+      bytes: (i < 18 ? batchFiles[i].$2 : 3) * mb,
+      through: done.contains(i)
+          ? (i < 18 ? batchFiles[i].$2 : 3) * mb
+          : going.contains(i)
+          ? mb
+          : 0,
+      stage: failed.contains(i)
+          ? FileStage.failed
+          : done.contains(i)
+          ? FileStage.done
+          : going.contains(i)
+          ? FileStage.going
+          : FileStage.waiting,
+    ),
+];
+
+Set<int> upTo(int end) => {for (var i = 0; i < end; i++) i};
+
+/// Seven there, three on their way, eight to come.
+List<FileView> midway({int count = 18}) =>
+    batch(done: upTo(7), going: {7, 8, 9}, count: count);
+
+/// One more of them is there, and the next has started.
+List<FileView> oneMore() => batch(done: upTo(8), going: {8, 9, 10});
+
 /// Puts home, with the host of the pages around it, on a screen of
 /// [size]; a computer's window with [desktop].
 Future<void> pumpHost(

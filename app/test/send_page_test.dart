@@ -41,6 +41,9 @@ void main() {
     desktop: desktop,
     size: size,
     lessMotion: lessMotion,
+    // In the font of a phone: how many of the files that move are shown
+    // is a matter of what fits.
+    wordFont: true,
   );
 
   /// Shows [view] and lets it come to rest.
@@ -305,41 +308,45 @@ void main() {
       });
     }
 
-    testWidgets('a long group shows its first files, then all of them, then '
-        'fewer again', (tester) async {
+    testWidgets('the files that wait are all in the list under the panel: '
+        'nothing is folded away', (tester) async {
       await pump(tester);
       await show(tester, approvalScene());
       expect(groups(tester), ['Up next · 5']);
-      expect(find.byType(FileLine), findsNWidgets(2));
-      await tester.tap(find.text('Show all'));
-      await tester.pumpAndSettle();
       expect(find.byType(FileLine), findsNWidgets(5));
-      await tester.ensureVisible(find.text('Show fewer'));
-      await tester.tap(find.text('Show fewer'));
-      await tester.pumpAndSettle();
-      expect(find.byType(FileLine), findsNWidgets(2));
-      // A group of two has no link.
-      await show(tester, parallel());
-      expect(find.text('Show all'), findsNothing);
+      expect(find.byKey(const ValueKey('active-files')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('queue-list')),
+          matching: find.byType(FileLine),
+        ),
+        findsNWidgets(5),
+      );
     });
 
-    testWidgets('in a small window of a computer the groups that do not '
-        'move are their headings, with a chevron that opens them', (
-      tester,
-    ) async {
+    testWidgets('in a small window of a computer the first of the files '
+        'that move is shown, with how many more move, and the list under '
+        'it has the others', (tester) async {
       await pump(tester, desktop: true, size: compactSize);
       await show(tester, parallel());
-      expect(find.byType(FileLine), findsNWidgets(3));
-      expect(find.text('Up next · 2'), findsOneWidget);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('group-toggle-pending')),
+      expect(find.text('Sending now · 3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('active-files')),
+          matching: find.byType(FileLine),
+        ),
+        findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey('group-toggle-pending')));
-      await tester.pumpAndSettle();
-      expect(find.byType(FileLine), findsNWidgets(5));
-      await tester.tap(find.byKey(const ValueKey('group-toggle-pending')));
-      await tester.pumpAndSettle();
-      expect(find.byType(FileLine), findsNWidgets(3));
+      expect(find.text('and 2 more'), findsOneWidget);
+      expect(find.text('Up next · 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('queue-list')),
+          matching: find.byType(FileLine),
+        ),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a wide window has the files beside the tiles and the '
@@ -819,18 +826,29 @@ void main() {
     });
 
     testWidgets('another send on the page starts afresh: the device that '
-        'was looked at and the open groups are not kept', (tester) async {
+        'was looked at and how far its list was read are not kept', (
+      tester,
+    ) async {
       await pump(tester);
-      await show(tester, approvalScene());
+      await show(tester, sendOf([asked('MacBook Pro'), next('iPad', batch())]));
       await tester.tap(find.byKey(const ValueKey('tile-iPad')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show all'));
+      ScrollableState list() => tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byKey(const ValueKey('queue-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      list().position.jumpTo(120);
       await tester.pumpAndSettle();
-      expect(find.byType(FileLine), findsNWidgets(5));
-      send.show(sendOf([asked('MacBook Pro'), next('iPad')], id: 'send-2'));
+      send.show(
+        sendOf([asked('MacBook Pro'), next('iPad', batch())], id: 'send-2'),
+      );
       await rest(tester);
       expect(find.text('To MacBook Pro'), findsOneWidget);
-      expect(find.byType(FileLine), findsNWidgets(2));
+      await tester.tap(find.byKey(const ValueKey('tile-iPad')));
+      await tester.pumpAndSettle();
+      expect(list().position.pixels, 0);
     });
   });
 
@@ -1072,6 +1090,31 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: what);
           fit.wordsWhole(tester, what, names: names);
+          // The row of the file is in the list, which may have to be
+          // read further to reach it.
+          final list = tester.state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('queue-list'), skipOffstage: false),
+              matching: find.byType(Scrollable, skipOffstage: false),
+              skipOffstage: false,
+            ),
+          );
+          for (
+            var i = 0;
+            i < 40 &&
+                find
+                    .byKey(const ValueKey('file-action-3'), skipOffstage: false)
+                    .evaluate()
+                    .isEmpty;
+            i++
+          ) {
+            list.position.jumpTo(list.position.pixels + 60);
+            await tester.pump();
+          }
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('file-action-3'), skipOffstage: false),
+          );
+          await tester.pumpAndSettle();
           for (final key in ['send-done', 'send-resend-all', 'file-action-3']) {
             await fit.reachable(
               tester,
@@ -1240,7 +1283,6 @@ void main() {
         for (final key in [
           'tile-MacBook Pro',
           'tile-iPad',
-          'group-toggle-pending',
           'send-stop',
           'send-hide',
         ]) {
@@ -1260,7 +1302,6 @@ void main() {
       expect(reached, {
         'tile-MacBook Pro',
         'tile-iPad',
-        'group-toggle-pending',
         'send-stop',
         'send-hide',
       });

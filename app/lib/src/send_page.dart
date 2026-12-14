@@ -11,7 +11,6 @@ import 'popups.dart';
 import 'review_sort.dart';
 import 'send_controller.dart';
 import 'send_runner.dart';
-import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
 import 'transfer.dart';
@@ -246,16 +245,17 @@ HeroView deviceHero(DeviceView row, Strings s, {required bool text}) {
   }
 }
 
-/// The groups of files of a device or of an arrival, in the design's
-/// order (`fileGroups` in `views.js`): what moves now, what is next, what
-/// did not get there, what is there. [modeOf] says where a file stands;
-/// [ended] that nothing more is tried. A long group is shortened: to its
-/// first lines with **Show all**, or, with [brief], to its heading.
-List<FileGroupView> fileGroupsOf(
+/// The files of a device or of an arrival as their page shows them
+/// (`fileGroups` in the design's `views.js`): what moves now, which stays
+/// in sight, and the rest for the list under it, in this order: what is
+/// next, what did not get there, what is there, each as it was picked.
+/// [modeOf] says where a file stands. A file that got there is at once
+/// among those that are there, and the next one among those that move:
+/// only where they are shown changes, never what is sent, nor in which
+/// order.
+QueueView fileGroupsOf(
   List<FileView> files, {
   required FileMode Function(FileView file) modeOf,
-  required bool ended,
-  required bool brief,
   required Strings s,
   required String Function(int count) activeTitle,
   required String Function(int count) doneTitle,
@@ -307,39 +307,34 @@ List<FileGroupView> fileGroupsOf(
       active.length == 1 &&
       goingBytes != null &&
       goingBytes > SendRunner.kAloneOver;
-  final short = brief && !ended && active.isNotEmpty;
-  final fold = short ? Fold.brief : Fold.more;
-  return [
-    if (active.isNotEmpty)
-      FileGroupView(
-        id: 'active',
-        title: activeTitle(active.length),
-        lines: active,
-      ),
-    if (pending.isNotEmpty)
-      FileGroupView(
-        id: 'pending',
-        title: s.upNextCount(pending.length),
-        lines: pending,
-        fold: fold,
-        limit: large ? 1 : 2,
-        noteBefore: large ? s.largeAlone : null,
-      ),
-    if (failed.isNotEmpty)
-      FileGroupView(
-        id: 'failed',
-        title: failedTitle(failed.length),
-        lines: failed,
-      ),
-    if (done.isNotEmpty)
-      FileGroupView(
-        id: 'done',
-        title: doneTitle(done.length),
-        lines: done,
-        fold: ended ? Fold.none : fold,
-        limit: 1,
-      ),
-  ];
+  return QueueView(
+    active: active.isEmpty
+        ? null
+        : FileGroupView(
+            id: 'active',
+            title: activeTitle(active.length),
+            lines: active,
+            note: large && pending.isNotEmpty ? s.largeAlone : null,
+          ),
+    groups: [
+      if (pending.isNotEmpty)
+        FileGroupView(
+          id: 'pending',
+          title: s.upNextCount(pending.length),
+          lines: pending,
+        ),
+      if (failed.isNotEmpty)
+        FileGroupView(
+          id: 'failed',
+          title: failedTitle(failed.length),
+          lines: failed,
+        ),
+      if (done.isNotEmpty)
+        FileGroupView(id: 'done', title: doneTitle(done.length), lines: done),
+    ],
+    goTo: s.goTo,
+    more: s.moreFiles,
+  );
 }
 
 /// The files of [plan] as the question about sending again lists them,
@@ -363,15 +358,6 @@ List<ResendLines> resendLines(ResendPlan plan) {
         ],
       ),
   ];
-}
-
-/// Whether a computer's window is so small that the groups of files that
-/// do not move show their headings alone (`brief` in `views.js`): under
-/// 760 wide, or under 1050 with both directions side by side.
-bool briefGroups(BuildContext context, {required bool dual}) {
-  if (Device.phoneOf(context)) return false;
-  final width = MediaQuery.sizeOf(context).width;
-  return width < 760 || (dual && width < 1050);
 }
 
 /// The review of the chosen files, drawn from [SendController.shown]
@@ -628,9 +614,14 @@ class SendDetailState extends State<SendDetail> {
   /// page follows the one that moves.
   String? _inspect;
 
-  /// The groups of files the user opened, by device and group.
-  final _opened = <String>{};
   final _scroll = ScrollController();
+
+  /// What scrolls the list of the files that do not move.
+  final _queue = ScrollController();
+
+  /// The id of the device whose files are shown, to tell when it
+  /// changes.
+  String? _looked;
 
   /// What a screen reader was told last.
   String _said = '';
@@ -669,6 +660,7 @@ class SendDetailState extends State<SendDetail> {
     send.removeListener(_changed);
     _tick?.cancel();
     _scroll.dispose();
+    _queue.dispose();
     super.dispose();
   }
 
@@ -700,11 +692,21 @@ class SendDetailState extends State<SendDetail> {
             '${row.id}/${file.index}',
     };
     final over = view.phase == SendPhase.over;
+    // The send went on to another device by itself: its files are read
+    // from their start.
+    final looked =
+        (view.devices.where((row) => row.id == _inspect).firstOrNull ??
+                currentDevice(view))
+            ?.id;
+    if (looked != _looked) {
+      _looked = looked;
+      _toFront();
+    }
     if (first || view.id != _of) {
       _of = view.id;
       _inspect = null;
-      _opened.clear();
       _said = '';
+      _toFront();
     } else {
       String? say;
       if (over && !_over) {
@@ -727,6 +729,29 @@ class SendDetailState extends State<SendDetail> {
     _delivered = delivered;
     _failedFiles = failed;
     _over = over;
+  }
+
+  /// Another device's files are read from their start.
+  void _toFront() {
+    if (_queue.hasClients) _queue.jumpTo(0);
+  }
+
+  /// Looks at the device [id], or with `null` at the one that moves.
+  void _look(String? id) {
+    final view = _view;
+    final was = view == null
+        ? null
+        : (view.devices.where((row) => row.id == _inspect).firstOrNull ??
+                  currentDevice(view))
+              ?.id;
+    setState(() => _inspect = id);
+    final now = view == null
+        ? null
+        : (view.devices.where((row) => row.id == id).firstOrNull ??
+                  currentDevice(view))
+              ?.id;
+    _looked = now;
+    if (now != was) _toFront();
   }
 
   /// While a device is waited for, its clock is asked again every second.
@@ -792,8 +817,9 @@ class SendDetailState extends State<SendDetail> {
     _count(!over && looked.stage == DeviceStage.waiting && looked.left != null);
     final head = folderHead(view.files);
     final files = looked.files;
-    final groups = text
-        ? const <FileGroupView>[]
+    final dense = denseDetail(context);
+    final queue = text
+        ? null
         : fileGroupsOf(
             files,
             modeOf: (file) => file.stage == FileStage.done
@@ -804,8 +830,6 @@ class SendDetailState extends State<SendDetail> {
                       looked.stage == DeviceStage.underWay
                 ? FileMode.active
                 : FileMode.pending,
-            ended: looked.over,
-            brief: briefGroups(context, dual: widget.dual),
             s: s,
             activeTitle: s.sendingNowCount,
             doneTitle: s.sentGroup,
@@ -835,27 +859,32 @@ class SendDetailState extends State<SendDetail> {
               ].join(' · '),
         tight: widget.tight,
         controller: _scroll,
+        queueController: _queue,
+        dual: widget.dual,
+        queue: queue,
         announce: _said,
         summary: [
           if (rows.length > 1)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: EdgeInsets.only(bottom: dense ? 7 : 12),
               child: RecipientTiles(
                 tiles: [for (final row in rows) deviceTile(row, s, text: text)],
                 chosen: looked.id,
-                onChoose: (id) => setState(() => _inspect = id),
+                onChoose: _look,
+                dense: dense,
               ),
             ),
           TransferHero(
             view: deviceHero(looked, s, text: text),
             way: Way.out,
+            dense: dense,
           ),
           if (!over && looked.id != current.id)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: FollowLink(
                 label: s.followCurrent,
-                onPressed: () => setState(() => _inspect = null),
+                onPressed: () => _look(null),
               ),
             ),
         ],
@@ -872,21 +901,6 @@ class SendDetailState extends State<SendDetail> {
                 ),
               ),
           ],
-          for (final (i, group) in groups.indexed)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 16),
-              child: FileGroup(
-                view: group,
-                way: Way.out,
-                open: _opened.contains('${looked.id}/${group.id}'),
-                onToggle: () => setState(() {
-                  final key = '${looked.id}/${group.id}';
-                  if (!_opened.remove(key)) _opened.add(key);
-                }),
-                showAll: s.showAll,
-                showFewer: s.showFewer,
-              ),
-            ),
         ],
         lead: over && view.canResend ? 0.65 : 1,
         actions: over

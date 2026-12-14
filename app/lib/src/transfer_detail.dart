@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'design.dart';
 import 'sheets.dart';
@@ -127,7 +128,11 @@ class RecipientTiles extends StatelessWidget {
     required this.chosen,
     required this.onChoose,
     this.way = Way.out,
+    this.dense = false,
   });
+
+  /// Lower tiles, for a window with little room.
+  final bool dense;
 
   final List<TileView> tiles;
 
@@ -177,6 +182,7 @@ class RecipientTiles extends StatelessWidget {
                               chosen: tiles[j].id == chosen,
                               onTap: () => onChoose(tiles[j].id),
                               way: way,
+                              dense: dense,
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -215,8 +221,10 @@ class RecipientTile extends StatefulWidget {
     required this.chosen,
     required this.onTap,
     this.way = Way.out,
+    this.dense = false,
   });
 
+  final bool dense;
   final TileView view;
   final bool chosen;
   final VoidCallback onTap;
@@ -301,9 +309,9 @@ class _RecipientTileState extends State<RecipientTile> {
             onFocusChange: (focused) => setState(() => _focused = focused),
             child: ExcludeSemantics(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: 13,
-                  vertical: 11,
+                  vertical: widget.dense ? 6 : 11,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,8 +407,15 @@ class HeroView {
 /// under the bar. Its bar is one thing for a screen reader, named by the
 /// title, with the percentage as its value.
 class TransferHero extends StatelessWidget {
-  const TransferHero({super.key, required this.view, required this.way});
+  const TransferHero({
+    super.key,
+    required this.view,
+    required this.way,
+    this.dense = false,
+  });
 
+  /// A lower panel, for a window with little room.
+  final bool dense;
   final HeroView view;
   final Way way;
 
@@ -463,7 +478,7 @@ class TransferHero extends StatelessWidget {
       key: const ValueKey('hero'),
       padding: EdgeInsets.symmetric(
         horizontal: 17,
-        vertical: Device.phoneOf(context) ? 14 : 17,
+        vertical: dense ? 10 : (Device.phoneOf(context) ? 14 : 17),
       ),
       decoration: BoxDecoration(
         color: back,
@@ -530,7 +545,7 @@ class TransferHero extends StatelessWidget {
                   ),
                 if (view.fraction case final fraction?)
                   Padding(
-                    padding: const EdgeInsets.only(top: 14),
+                    padding: EdgeInsets.only(top: dense ? 8 : 14),
                     child: TransferBar(
                       key: const ValueKey('hero-bar'),
                       fraction: fraction,
@@ -542,7 +557,7 @@ class TransferHero extends StatelessWidget {
                   ),
                 if (view.count != null || view.left != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 9),
+                    padding: EdgeInsets.only(top: dense ? 5 : 9),
                     child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       spacing: 12,
@@ -659,11 +674,30 @@ class FileLineView {
 /// how it stands at the right. One that is on its way is filled from the
 /// left as far as it is, with its percentage; one that waits is flat.
 /// The fill glides, and jumps where the system asks for less motion.
+///
+/// A [dense] one is lower: its name and its size share a line where they
+/// fit one, and its picture is smaller. The list under the files that
+/// move is made of these where room is short.
 class FileLine extends StatelessWidget {
-  const FileLine({super.key, required this.view, required this.way});
+  const FileLine({
+    super.key,
+    required this.view,
+    required this.way,
+    this.dense = false,
+  });
 
   final FileLineView view;
   final Way way;
+  final bool dense;
+
+  /// The small picture, smaller in a [dense] line.
+  Widget _thumb() => dense
+      ? SizedBox(
+          width: 35,
+          height: 32,
+          child: FittedBox(child: FileThumb(view.name)),
+        )
+      : FileThumb(view.name);
 
   @override
   Widget build(BuildContext context) {
@@ -769,10 +803,10 @@ class FileLine extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: active ? (phone ? 7 : 9) : 4,
+                    vertical: dense ? 3 : (active ? (phone ? 7 : 9) : 4),
                   ),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 40),
+                    constraints: BoxConstraints(minHeight: dense ? 34 : 40),
                     child: LayoutBuilder(
                       builder: (context, box) {
                         // Beside the name in at most 0.42 of the line;
@@ -784,33 +818,45 @@ class FileLine extends StatelessWidget {
                           stateStyle,
                           box.maxWidth * 0.42 - (done ? 18 : 0),
                         );
+                        final name = Text(
+                          view.name,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.3,
+                            color: p.ink,
+                          ),
+                        );
+                        final size = Text(
+                          view.size,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: p.muted,
+                          ),
+                        );
                         return Row(
                           children: [
-                            FileThumb(view.name),
+                            _thumb(),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    view.name,
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      height: 1.25,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: -0.3,
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    view.size,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      height: 1.35,
-                                      color: p.muted,
-                                    ),
-                                  ),
+                                  if (dense)
+                                    // On one line where both fit it.
+                                    Wrap(
+                                      spacing: 8,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [name, size],
+                                    )
+                                  else ...[
+                                    name,
+                                    size,
+                                  ],
                                   if (!beside)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 2),
@@ -970,173 +1016,642 @@ class FileLine extends StatelessWidget {
   }
 }
 
-/// How a group of files that can be long is shortened.
-enum Fold {
-  /// All of it is shown.
-  none,
-
-  /// The first few, with **Show all** and **Show fewer**.
-  more,
-
-  /// The heading alone, a row with a chevron that opens it: a computer's
-  /// window with little room, while files move.
-  brief,
-}
-
 /// One group of files, with its heading.
 class FileGroupView {
   const FileGroupView({
     required this.id,
     required this.title,
     required this.lines,
-    this.fold = Fold.none,
-    this.limit = 2,
-    this.noteBefore,
+    this.note,
   });
 
-  /// `active`, `pending`, `failed` or `done`: its key on the screen is
-  /// `group-<id>`, and the page remembers by it whether it is open.
+  /// `active`, `pending`, `failed` or `done`: the key of its heading on
+  /// the screen is `group-<id>`.
   final String id;
 
   /// "Sending now · 3".
   final String title;
   final List<FileLineView> lines;
-  final Fold fold;
 
-  /// How many lines [Fold.more] shows while it is closed.
-  final int limit;
-
-  /// A line over the group: "Large files transfer one at a time."
-  final String? noteBefore;
+  /// A line under the group: "Large files transfer one at a time."
+  final String? note;
 }
 
-/// A group of files (`.filesBlock`): its heading, with the link or the
-/// chevron that opens and closes a long one, and its lines.
-class FileGroup extends StatelessWidget {
-  const FileGroup({
+/// The files of the device that is looked at, or of an arrival, as the
+/// page shows them (`fileGroups` in the design's `views.js`): what moves
+/// now ([active]), which stays in sight, and the rest in the groups of
+/// one list that scrolls ([groups]): what is next, what did not get
+/// there, what is there, in that order, each as it was picked. Groups
+/// with nothing in them are not there.
+class QueueView {
+  const QueueView({
+    required this.active,
+    required this.groups,
+    required this.goTo,
+    required this.more,
+  });
+
+  final FileGroupView? active;
+  final List<FileGroupView> groups;
+
+  /// What a screen reader says of the button that goes to a group:
+  /// "Go to Sent · 7".
+  final String Function(String title) goTo;
+
+  /// Under the one file that is shown of those that move, where there is
+  /// no room for all: "and 2 more".
+  final String Function(int count) more;
+
+  bool get isEmpty => active == null && groups.isEmpty;
+}
+
+/// The files that move now, in their own place over the list
+/// (`.filesBlock.active`): the heading with how many, and each of them
+/// with its fill and percentage. With [single] only the first is shown,
+/// and a line says how many more move: where the page is short.
+class ActiveFiles extends StatelessWidget {
+  const ActiveFiles({
     super.key,
     required this.view,
     required this.way,
-    required this.open,
-    required this.onToggle,
-    required this.showAll,
-    required this.showFewer,
+    required this.more,
+    this.single = false,
+    this.dense = false,
+    this.low = false,
   });
+
+  /// Lower rows, as the list under them has.
+  final bool low;
 
   final FileGroupView view;
   final Way way;
-
-  /// Whether the user opened it.
-  final bool open;
-  final VoidCallback onToggle;
-
-  /// The words of the link.
-  final String showAll;
-  final String showFewer;
+  final String Function(int count) more;
+  final bool single;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final titleStyle = TextStyle(
-      fontSize: 16,
-      height: 1.3,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.4,
-      color: p.ink,
-    );
-    final brief = view.fold == Fold.brief;
-    final more = view.fold == Fold.more && view.lines.length > view.limit;
-    final lines = brief
-        ? (open ? view.lines : const <FileLineView>[])
-        : more && !open
-        ? view.lines.take(view.limit).toList()
-        : view.lines;
-    final Widget head;
-    if (brief) {
-      head = Semantics(
-        button: true,
-        expanded: open,
-        child: InkWell(
-          key: ValueKey('group-toggle-${view.id}'),
-          onTap: onToggle,
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Row(
-                children: [
-                  Expanded(child: Text(view.title, style: titleStyle)),
-                  const SizedBox(width: 8),
-                  ExcludeSemantics(
-                    child: SymbolIcon(
-                      open ? Symbol.chevronUp : Symbol.chevronDown,
-                      size: 18,
-                      color: p.accent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      final heading = Semantics(
-        header: true,
-        child: Text(view.title, style: titleStyle),
-      );
-      final link = more
-          ? TextButton(
-              key: ValueKey('group-toggle-${view.id}'),
-              onPressed: onToggle,
-              style: TextButton.styleFrom(
-                foregroundColor: p.accent,
-                minimumSize: const Size(0, 30),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle:
-                    (Theme.of(context).textTheme.labelLarge ??
-                            const TextStyle())
-                        .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              child: Text(open ? showFewer : showAll),
-            )
-          : null;
-      head = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: link == null
-            ? Align(alignment: AlignmentDirectional.centerStart, child: heading)
-            : Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [heading, link],
-              ),
-      );
-    }
+    final short = single && view.lines.length > 1;
+    final lines = short ? view.lines.take(1).toList() : view.lines;
+    final low = dense || short || (this.low && !Device.phoneOf(context));
     return Column(
-      key: ValueKey('group-${view.id}'),
+      key: const ValueKey('active-files'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (view.noteBefore case final note?)
+        Padding(
+          key: const ValueKey('group-active'),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  view.title,
+                  style: TextStyle(
+                    fontSize: dense ? 14.5 : 16,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.4,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              // Beside the heading: the others move too.
+              if (short)
+                Text(
+                  more(view.lines.length - 1),
+                  key: const ValueKey('active-more'),
+                  style: TextStyle(fontSize: 13, height: 1.5, color: p.muted),
+                ),
+            ],
+          ),
+        ),
+        for (final (i, line) in lines.indexed)
           Padding(
-            padding: const EdgeInsets.fromLTRB(3, 0, 3, 12),
+            padding: EdgeInsets.only(top: i == 0 ? (low ? 5 : 8) : 6),
+            child: FileLine(view: line, way: way, dense: low),
+          ),
+        if (view.note case final note?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(3, 8, 3, 0),
             child: Text(
               note,
               key: const ValueKey('solo-note'),
               style: TextStyle(fontSize: 14, height: 1.35, color: p.muted),
             ),
           ),
-        head,
-        for (final (i, line) in lines.indexed)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 8 : 6),
-            child: FileLine(view: line, way: way),
-          ),
       ],
     );
+  }
+}
+
+/// The files that do not move, as one list that scrolls by itself
+/// (`.queuePanel`): over it the groups it has, each with how many ("Up
+/// next · 8", "Sent · 7"), and under that every file of them, group after
+/// group. A row is made when it comes into view.
+///
+/// With several groups and more rows than fit, the headings are buttons:
+/// one goes to its group, and the first goes back to the front. An arrow
+/// says that there is somewhere to go.
+///
+/// The list keeps what is read where it is: while it is scrolled away
+/// from its front and files change their group (one that got there moves
+/// down, the next moves up among those that move), the first row in
+/// sight stays in its place. At its front it follows what comes next.
+class FileQueue extends StatefulWidget {
+  const FileQueue({
+    super.key,
+    required this.view,
+    required this.way,
+    required this.builder,
+    this.controller,
+    this.dense = false,
+  });
+
+  final QueueView view;
+  final Way way;
+  final ScrollController? controller;
+  final bool dense;
+
+  /// Puts the two parts where they belong: [head], the headings of the
+  /// groups, which stays where it is, and [list], which wants a height
+  /// and scrolls in it.
+  final Widget Function(BuildContext context, Widget head, Widget list) builder;
+
+  @override
+  State<FileQueue> createState() => _FileQueueState();
+}
+
+class _FileQueueState extends State<FileQueue> {
+  ScrollController? _own;
+  ScrollController get _scroll =>
+      widget.controller ?? (_own ??= ScrollController());
+
+  /// The rows that are made, by the file's place in the transfer.
+  final _keys = <int, GlobalKey>{};
+  final _listKey = GlobalKey();
+
+  /// The files of the list, group after group, and where each group
+  /// starts.
+  var _rows = <FileLineView>[];
+  var _starts = <String, int>{};
+
+  /// Which groups lie further down than the list shows, and whether the
+  /// list is away from its front: what the arrows say.
+  var _below = <String>{};
+  bool _away = false;
+  bool _overflows = false;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _flatten();
+    _scroll.addListener(_check);
+  }
+
+  @override
+  void didUpdateWidget(FileQueue old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      (old.controller ?? _own)?.removeListener(_check);
+      _scroll.addListener(_check);
+    }
+    final before = _rows;
+    _flatten();
+    if (!_sameOrder(before, _rows)) _hold(before);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_check);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  void _flatten() {
+    final rows = <FileLineView>[];
+    final starts = <String, int>{};
+    for (final group in widget.view.groups) {
+      starts[group.id] = rows.length;
+      rows.addAll(group.lines);
+    }
+    _rows = rows;
+    _starts = starts;
+  }
+
+  static bool _sameOrder(List<FileLineView> a, List<FileLineView> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].index != b[i].index) return false;
+    }
+    return true;
+  }
+
+  /// Where the row of the file at [index] stands under the top of the
+  /// list, and how high it is; `null` while it is not made.
+  ({double top, double height})? _place(int index) {
+    final row = _keys[index]?.currentContext?.findRenderObject();
+    final list = _listKey.currentContext?.findRenderObject();
+    if (row is! RenderBox || list is! RenderBox) return null;
+    if (!row.attached || !row.hasSize || !list.attached) return null;
+    return (
+      top: row.localToGlobal(Offset.zero, ancestor: list).dy,
+      height: row.size.height,
+    );
+  }
+
+  /// The rows change their order while the list is read: the first row
+  /// in sight stays where it is. Nothing at the front of the list, which
+  /// follows what comes next.
+  void _hold(List<FileLineView> before) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels < 2) return;
+    final high = position.viewportDimension;
+    // The rows in sight, from the top: the first that is still in the
+    // list afterwards is held.
+    final seen = <(int, double, double)>[];
+    for (final row in before) {
+      final at = _place(row.index);
+      if (at == null || at.top + at.height <= 0 || at.top >= high) continue;
+      seen.add((row.index, at.top, at.height));
+    }
+    seen.sort((a, b) => a.$2.compareTo(b.$2));
+    final now = {for (final (i, row) in _rows.indexed) row.index: i};
+    final held = seen.where((row) => now.containsKey(row.$1)).firstOrNull;
+    if (held == null) return;
+    final (index, top, height) = held;
+    final was = before.indexWhere((row) => row.index == index);
+    // As many rows further as it moved, each about as high as it is: the
+    // list is laid out there at once, and set right after that where the
+    // rows between were of another height.
+    final moved = (now[index]! - was) * (height + _gap);
+    final from = position.pixels;
+    if (moved != 0) {
+      // Never before the list's start; its end is known once it is laid
+      // out.
+      position.correctBy(math.max(position.minScrollExtent - from, moved));
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      // Somebody else moved the list meanwhile: it is left there.
+      if ((position.pixels - (from + moved)).abs() > 0.5 &&
+          (position.pixels - math.max(position.minScrollExtent, from + moved))
+                  .abs() >
+              0.5) {
+        return;
+      }
+      final at = _place(index);
+      final off = at == null ? 0.0 : at.top - top;
+      final to = (position.pixels + off).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if ((to - position.pixels).abs() >= 0.5) position.jumpTo(to);
+    });
+  }
+
+  static const double _gap = 6;
+
+  /// Works out what the arrows say, after the list is laid out.
+  void _check() {
+    if (_checking) return;
+    _checking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checking = false;
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (!position.hasContentDimensions) return;
+      final overflows = position.maxScrollExtent > 1;
+      final away = position.pixels > 2;
+      final high = position.viewportDimension;
+      // The furthest row that is in sight.
+      var last = -1;
+      for (final (i, row) in _rows.indexed) {
+        final at = _place(row.index);
+        if (at != null && at.top < high - 1 && i > last) last = i;
+      }
+      final below = <String>{
+        for (final MapEntry(key: id, value: start) in _starts.entries)
+          if (start > last) id,
+      };
+      if (overflows == _overflows &&
+          away == _away &&
+          below.length == _below.length &&
+          below.containsAll(_below)) {
+        return;
+      }
+      setState(() {
+        _overflows = overflows;
+        _away = away;
+        _below = below;
+      });
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Brings the first row of the group [id] to the top of the list; the
+  /// first group is the front of the list.
+  Future<void> _goTo(String id) async {
+    final start = _starts[id];
+    if (start == null || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final still = MediaQuery.disableAnimationsOf(context);
+    Future<void> to(double offset) async {
+      final target = offset.clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if (still) {
+        position.jumpTo(target);
+      } else {
+        await position.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    }
+
+    if (start == 0) return to(0);
+    final first = _rows[start].index;
+    if (_place(first) case final at?) {
+      if (at.top.abs() >= 0.5) await to(position.pixels + at.top);
+      return;
+    }
+    // Its row is not made yet: about where it is, by the rows that are,
+    // and then exactly, once it is there.
+    final known = [
+      for (final row in _rows)
+        if (_place(row.index) case final at?) at.height + _gap,
+    ];
+    final each = known.isEmpty
+        ? 50.0
+        : known.reduce((a, b) => a + b) / known.length;
+    await to(start * each);
+    for (var i = 0; i < 4; i++) {
+      if (!mounted || !_scroll.hasClients) return;
+      final at = _place(first);
+      if (at != null && at.top.abs() < 0.5) return;
+      position.jumpTo(
+        (position.pixels + (at?.top ?? each * 3)).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _check();
+    final p = Palette.of(context);
+    final groups = widget.view.groups;
+    final dense = widget.dense;
+    final titleStyle = TextStyle(
+      fontSize: dense ? 14.5 : 16,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.4,
+    );
+    Color colorOf(FileGroupView group, {required bool first}) =>
+        switch (group.id) {
+          'done' => p.good,
+          'failed' => p.danger,
+          _ => first && _away && _overflows ? p.accent : p.ink,
+        };
+    Widget heading(FileGroupView group, {required bool first}) {
+      final color = colorOf(group, first: first);
+      final words = Text(group.title, style: titleStyle.copyWith(color: color));
+      // One group, or nothing to go to: a heading and no more.
+      if (groups.length < 2 || !_overflows) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: dense ? 30 : 36),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            child: Semantics(header: true, child: words),
+          ),
+        );
+      }
+      final arrow = first
+          ? (_away ? Symbol.arrowUp : null)
+          : (_below.contains(group.id) ? Symbol.arrowDown : null);
+      return Semantics(
+        button: true,
+        label: widget.view.goTo(group.title),
+        child: InkWell(
+          key: ValueKey('queue-jump-${group.id}'),
+          onTap: () => _goTo(group.id),
+          borderRadius: BorderRadius.circular(8),
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: dense ? 30 : 36),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (first && arrow != null) ...[
+                    SymbolIcon(arrow, size: 15, color: color),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(child: words),
+                  if (!first && arrow != null) ...[
+                    const SizedBox(width: 4),
+                    SymbolIcon(arrow, size: 15, color: color),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return widget.builder(
+      context,
+      Padding(
+        key: const ValueKey('queue-head'),
+        padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 14,
+            children: [
+              for (final (i, group) in groups.indexed)
+                KeyedSubtree(
+                  key: ValueKey('group-${group.id}'),
+                  child: heading(group, first: i == 0),
+                ),
+            ],
+          ),
+        ),
+      ),
+      ScrollConfiguration(
+        // The one bar is this list's own.
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: Scrollbar(
+          key: _listKey,
+          controller: _scroll,
+          thumbVisibility: true,
+          child: ListView.builder(
+            key: const ValueKey('queue-list'),
+            controller: _scroll,
+            primary: false,
+            padding: const EdgeInsetsDirectional.only(end: 9, bottom: 2),
+            itemCount: _rows.length,
+            itemBuilder: (context, i) {
+              final row = _rows[i];
+              return Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : _gap),
+                child: KeyedSubtree(
+                  key: _keys.putIfAbsent(row.index, GlobalKey.new),
+                  child: FileLine(view: row, way: widget.way, dense: dense),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [top], and under it [roomy] where both fit [room], else [tight]: the
+/// files that move, all of them or the first alone. Both are laid out,
+/// and the one that is not shown is neither drawn, nor touched, nor read.
+class RoomyOrTight extends MultiChildRenderObjectWidget {
+  RoomyOrTight({
+    super.key,
+    required this.room,
+    required Widget top,
+    required Widget roomy,
+    required Widget tight,
+  }) : super(children: [top, roomy, tight]);
+
+  /// How high the two may be together.
+  final double room;
+
+  @override
+  MultiChildRenderObjectElement createElement() => _RoomyElement(this);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderRoomy(room);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderRoomy).room = room;
+  }
+}
+
+class _RoomyElement extends MultiChildRenderObjectElement {
+  _RoomyElement(RoomyOrTight super.widget);
+
+  @override
+  void debugVisitOnstageChildren(ElementVisitor visitor) {
+    final hidden = (renderObject as _RenderRoomy).hidden;
+    for (final child in children) {
+      if (hidden == null || child.renderObject != hidden) visitor(child);
+    }
+  }
+}
+
+class _RoomyData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderRoomy extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _RoomyData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _RoomyData> {
+  _RenderRoomy(this._room);
+
+  double _room;
+  set room(double value) {
+    if (value == _room) return;
+    _room = value;
+    markNeedsLayout();
+  }
+
+  /// The one of the two that is not shown.
+  RenderBox? hidden;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _RoomyData) child.parentData = _RoomyData();
+  }
+
+  (RenderBox, RenderBox, RenderBox) get _parts {
+    final top = firstChild!;
+    final roomy = childAfter(top)!;
+    return (top, roomy, childAfter(roomy)!);
+  }
+
+  @override
+  void performLayout() {
+    final (top, roomy, tight) = _parts;
+    final inner = BoxConstraints(
+      minWidth: constraints.minWidth,
+      maxWidth: constraints.maxWidth,
+    );
+    for (final child in [top, roomy, tight]) {
+      child.layout(inner, parentUsesSize: true);
+    }
+    final fits = top.size.height + roomy.size.height <= _room;
+    final shown = fits ? roomy : tight;
+    hidden = fits ? tight : roomy;
+    (top.parentData! as _RoomyData).offset = Offset.zero;
+    final under = Offset(0, top.size.height);
+    (roomy.parentData! as _RoomyData).offset = under;
+    (tight.parentData! as _RoomyData).offset = under;
+    size = constraints.constrain(
+      Size(
+        [top, shown].map((box) => box.size.width).reduce(math.max),
+        top.size.height + shown.size.height,
+      ),
+    );
+  }
+
+  Iterable<RenderBox> get _shown sync* {
+    final (top, roomy, tight) = _parts;
+    yield top;
+    yield hidden == roomy ? tight : roomy;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    for (final child in _shown) {
+      context.paintChild(
+        child,
+        offset + (child.parentData! as _RoomyData).offset,
+      );
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    for (final child in _shown.toList().reversed) {
+      final at = (child.parentData! as _RoomyData).offset;
+      final hit = result.addWithPaintOffset(
+        offset: at,
+        position: position,
+        hitTest: (result, moved) => child.hitTest(result, position: moved),
+      );
+      if (hit) return true;
+    }
+    return false;
+  }
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    _shown.forEach(visitor);
   }
 }
 
@@ -1191,10 +1706,28 @@ class FollowLink extends StatelessWidget {
   }
 }
 
+/// Whether the page that follows a transfer is drawn closer together: a
+/// computer's window that is low. Its tiles, its panel and its rows are
+/// then lower.
+bool denseDetail(BuildContext context) =>
+    !Device.phoneOf(context) && MediaQuery.sizeOf(context).height < 600;
+
 /// One direction of the page that follows a transfer (`.slot`): its
 /// heading with what it comes to, what stands over the files ([summary]:
-/// the tiles, the panel, the link), the files ([items]), and its own foot
-/// with the [actions]. What is over the foot scrolls.
+/// the tiles, the panel, the link), the files ([queue]), and its own foot
+/// with the [actions].
+///
+/// Of the files, those that move stay in sight under the summary, and
+/// the others are one list that scrolls by itself ([FileQueue]) in the
+/// room that is left: the heading, the summary, the files that move and
+/// the foot stay where they are. Where all the files that move would
+/// leave the list less than a row, only the first of them is shown,
+/// with how many more move; and where that is still too much (a
+/// short phone, large text), the list keeps that little room and the
+/// whole page scrolls over the foot.
+///
+/// A page without files (a text) has [items] in their place, and scrolls
+/// as a whole.
 ///
 /// In a computer's window from 760 wide the files stand beside the
 /// summary; anywhere else under it. [tight] is the smaller heading a
@@ -1209,39 +1742,63 @@ class DetailSlot extends StatelessWidget {
     required this.title,
     required this.sub,
     required this.summary,
-    required this.items,
     required this.actions,
+    this.items = const [],
+    this.queue,
+    this.way = Way.out,
     this.lead = 1,
     this.announce = '',
     this.tight = false,
     this.controller,
+    this.queueController,
+    this.dual = false,
   });
+
+  /// Beside the other direction, in a computer's window: the rows of its
+  /// files are lower, as where room is short.
+  final bool dual;
 
   final String title;
   final String sub;
   final List<Widget> summary;
+
+  /// What stands in the place of the files on a page that has none.
   final List<Widget> items;
+
+  /// The files, in the colour of [way].
+  final QueueView? queue;
+  final Way way;
   final List<TideAction> actions;
 
   /// How wide the first button of a phone's foot is beside the others.
   final double lead;
   final String announce;
   final bool tight;
+
+  /// What scrolls the page, where it scrolls as a whole.
   final ScrollController? controller;
+
+  /// What scrolls the list of the files that do not move.
+  final ScrollController? queueController;
 
   /// From how wide a computer's column has the files beside the summary.
   static const double kTwoColumns = 760;
+
+  /// How high the list is at the least, at the usual size of text: one
+  /// row.
+  static const double kLeastQueue = 48;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
+    final dense = denseDetail(context);
     return LayoutBuilder(
       builder: (context, box) {
         final two = !phone && box.maxWidth >= kTwoColumns;
         final small = tight || !phone;
         final titleStyle = TextStyle(
-          fontSize: tight ? 24 : (phone ? 29 : 26),
+          fontSize: tight ? 24 : (phone ? 29 : (dense ? 22 : 26)),
           height: 1.15,
           fontWeight: FontWeight.w700,
           letterSpacing: tight ? -0.8 : -1.1,
@@ -1249,8 +1806,13 @@ class DetailSlot extends StatelessWidget {
         final pad = phone
             ? const EdgeInsets.fromLTRB(kTidePagePad, 7, kTidePagePad, 16)
             : two
-            ? const EdgeInsets.fromLTRB(31, 28, 31, 24)
-            : const EdgeInsets.fromLTRB(kTidePagePad, 20, kTidePagePad, 16);
+            ? EdgeInsets.fromLTRB(31, dense ? 18 : 28, 31, dense ? 14 : 24)
+            : EdgeInsets.fromLTRB(
+                kTidePagePad,
+                dense ? 9 : 20,
+                kTidePagePad,
+                dense ? 9 : 16,
+              );
         final inner = box.maxWidth - pad.horizontal;
         final heading = Semantics(
           header: true,
@@ -1293,62 +1855,222 @@ class DetailSlot extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [heading, const SizedBox(height: 3), under],
               );
-        Widget column(List<Widget> parts) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: parts,
+        // What changed, for a screen reader: one line that is not seen.
+        final said = Semantics(
+          key: const ValueKey('transfer-announce'),
+          liveRegion: true,
+          label: announce,
+          child: const SizedBox(height: 1, width: double.infinity),
         );
-        final body = column([
-          // What changed, for a screen reader: one line that is not seen.
-          Semantics(
-            key: const ValueKey('transfer-announce'),
-            liveRegion: true,
-            label: announce,
-            child: const SizedBox(height: 1, width: double.infinity),
-          ),
-          Padding(
-            padding: EdgeInsets.only(bottom: two ? 22 : 12),
-            child: headline,
-          ),
-          if (two)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 100, child: column(summary)),
-                const SizedBox(width: 28),
-                Expanded(flex: 119, child: column(items)),
-              ],
-            )
-          else ...[
-            ...summary,
-            if (summary.isNotEmpty && items.isNotEmpty)
-              const SizedBox(height: 14),
-            ...items,
-          ],
-        ]);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                key: const ValueKey('detail-scroll'),
-                controller: controller,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: two ? 1100 : kTidePageWidth,
-                    ),
-                    child: Padding(padding: pad, child: body),
-                  ),
+        final top = Padding(
+          padding: EdgeInsets.only(bottom: two ? (dense ? 14 : 22) : 12),
+          child: headline,
+        );
+        final foot = actions.isEmpty
+            ? null
+            : TideFoot(actions: actions, lead: lead);
+        final queue = this.queue;
+        final Widget over;
+        if (queue == null || queue.isEmpty) {
+          // No files: the page scrolls as a whole.
+          over = SingleChildScrollView(
+            key: const ValueKey('detail-scroll'),
+            controller: controller,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: two ? 1100 : kTidePageWidth,
+                ),
+                child: Padding(
+                  padding: pad,
+                  child: column([
+                    said,
+                    top,
+                    if (two)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 100, child: column(summary)),
+                          const SizedBox(width: 28),
+                          Expanded(flex: 119, child: column(items)),
+                        ],
+                      )
+                    else ...[
+                      ...summary,
+                      if (summary.isNotEmpty && items.isNotEmpty)
+                        const SizedBox(height: 14),
+                      ...items,
+                    ],
+                  ]),
                 ),
               ),
             ),
-            if (actions.isNotEmpty) TideFoot(actions: actions, lead: lead),
+          );
+        } else if (two) {
+          over = Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Padding(
+                padding: pad.copyWith(bottom: 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    said,
+                    top,
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 100,
+                            child: SingleChildScrollView(
+                              primary: false,
+                              padding: EdgeInsets.only(bottom: pad.bottom),
+                              child: column(summary),
+                            ),
+                          ),
+                          const SizedBox(width: 28),
+                          Expanded(
+                            flex: 119,
+                            child: _files(
+                              context,
+                              queue,
+                              before: const SizedBox(width: double.infinity),
+                              sides: 0,
+                              bottom: pad.bottom,
+                              dense: dense,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        } else {
+          final side = math.max(
+            pad.left,
+            (box.maxWidth - kTidePageWidth) / 2 + pad.left,
+          );
+          over = _files(
+            context,
+            queue,
+            before: Padding(
+              padding: EdgeInsets.only(top: pad.top),
+              child: column([
+                said,
+                top,
+                ...summary,
+                if (summary.isNotEmpty) SizedBox(height: dense ? 9 : 14),
+              ]),
+            ),
+            sides: side,
+            bottom: pad.bottom,
+            dense: dense || phone || dual,
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: over),
+            ?foot,
           ],
         );
       },
     );
   }
+
+  /// [before], the files of [queue] that move, and the list of the
+  /// others, which takes the room that is left and never less than
+  /// [kLeastQueue]: with less than that left, what is here is higher than
+  /// its room and scrolls as a whole.
+  Widget _files(
+    BuildContext context,
+    QueueView queue, {
+    required Widget before,
+    required double sides,
+    required double bottom,
+    required bool dense,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = math.max(
+        1.0,
+        MediaQuery.textScalerOf(context).scale(100) / 100,
+      );
+      // The list: a row, and never more than is in sight at once; no
+      // room at all with nothing in it.
+      final least = queue.groups.isEmpty
+          ? bottom
+          : math.min(
+                  kLeastQueue * scale,
+                  math.max(40.0, box.maxHeight - bottom),
+                ) +
+                bottom;
+      final active = queue.active;
+      Widget moving({required bool single}) => active == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: EdgeInsets.only(bottom: dense ? 8 : 12),
+              child: ActiveFiles(
+                view: active,
+                way: way,
+                more: queue.more,
+                single: single,
+                dense: dense && !Device.phoneOf(context),
+                low: dense,
+              ),
+            );
+      // One shape whatever the files do, so that what is drawn keeps
+      // its place, and a bar glides on, when a group comes or goes.
+      Widget fixed(Widget head) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: sides),
+        child: column([
+          RoomyOrTight(
+            // What the headings of the list take is not known before
+            // they are laid out: about a line.
+            room:
+                box.maxHeight - least - (queue.groups.isEmpty ? 0 : 38 * scale),
+            top: before,
+            roomy: moving(single: false),
+            tight: moving(single: true),
+          ),
+          head,
+        ]),
+      );
+      return FileQueue(
+        view: queue,
+        way: way,
+        controller: queueController,
+        dense: dense,
+        builder: (context, head, list) => CustomScrollView(
+          key: const ValueKey('detail-scroll'),
+          controller: controller,
+          primary: false,
+          slivers: [
+            SliverToBoxAdapter(child: fixed(head)),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: LeastHeight(
+                height: least,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(sides, 0, sides, bottom),
+                  child: list,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  static Widget column(List<Widget> parts) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: parts,
+  );
 }
 
 /// Asks before something that runs is stopped (`confirmStop` in the

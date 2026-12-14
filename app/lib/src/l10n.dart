@@ -893,8 +893,10 @@ abstract class Strings {
   String notSentGroup(int count);
   String savedGroup(int count);
   String notReceivedGroup(int count);
-  String get showAll;
-  String get showFewer;
+
+  /// What a screen reader says of the button over the list of files that
+  /// goes to one of its groups: "Go to Sent · 7".
+  String goTo(String group);
   String get largeAlone;
   String get fileNotSaved;
 
@@ -1983,9 +1985,7 @@ class _En extends Strings {
   @override
   String notReceivedGroup(int count) => 'Not received · $count';
   @override
-  String get showAll => 'Show all';
-  @override
-  String get showFewer => 'Show fewer';
+  String goTo(String group) => 'Go to $group';
   @override
   String get largeAlone => 'Large files transfer one at a time.';
   @override
@@ -3132,9 +3132,7 @@ class _Ru extends Strings {
   @override
   String notReceivedGroup(int count) => 'Не получено · $count';
   @override
-  String get showAll => 'Показать все';
-  @override
-  String get showFewer => 'Показать меньше';
+  String goTo(String group) => 'Перейти: $group';
   @override
   String get largeAlone => 'Большие файлы передаются по одному.';
   @override
@@ -4275,9 +4273,7 @@ class _Sr extends Strings {
   @override
   String notReceivedGroup(int count) => 'Nije primljeno · $count';
   @override
-  String get showAll => 'Prikaži sve';
-  @override
-  String get showFewer => 'Prikaži manje';
+  String goTo(String group) => 'Idi na: $group';
   @override
   String get largeAlone => 'Veliki fajlovi se prenose jedan po jedan.';
   @override
