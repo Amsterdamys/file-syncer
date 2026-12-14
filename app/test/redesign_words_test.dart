@@ -4,7 +4,6 @@ import 'package:screensync/src/l10n.dart';
 /// The sentences the approved design shows, with its sample names.
 void main() {
   test('English', () {
-    expect(en.ready, 'Ready to send and receive.');
     expect(en.sent(3, 'MacBook Pro'), 'Sent 3 to MacBook Pro.');
     expect(en.textSent('MacBook Pro'), 'Text sent to MacBook Pro.');
     expect(en.sentFailed(2, 1), 'Sent 2 files. 1 file could not be sent.');
@@ -21,22 +20,23 @@ void main() {
     );
     expect(
       en.textNotSent,
-      'Text wasn’t sent. Open Send text to try your draft again.',
+      'Text wasn’t sent. Open Text to try your draft again.',
     );
     expect(
       en.textTooLong,
-      'Text is too long. Shorten your draft in Send text and try again.',
+      'Text is too long. Shorten your draft in Text and try again.',
     );
     expect(en.chooseDeviceFirst, 'Choose a recipient to start sending.');
-    expect(en.sendFiles, 'Send file');
-    expect(en.sendTextButton, 'Send text');
+    expect(en.sendFiles, 'Files & folders');
+    expect(stringsOf(Lang.en, apple: 'iPhone').sendFiles, 'Files');
+    expect(en.whatToSend, 'What to send');
+    expect(en.nextSend, 'Next send');
+    expect(en.sendTextButton, 'Text');
     expect(en.send, 'Send');
-    expect(en.toTarget('MacBook Pro'), 'To MacBook Pro');
     expect(en.fromDevice('MacBook Pro'), 'From MacBook Pro');
     expect(en.askTitle, 'Save incoming files?');
     expect(en.receivedTextTitle, 'Received text');
-    expect(en.searching, 'Searching your Wi-Fi…');
-    expect(en.noDevices, 'No devices found');
+    expect(en.noDevices, 'No devices nearby');
     expect(en.searchAgain, 'Search again');
     expect(en.deviceName, 'Device name');
     expect(en.receiveInBackground, 'Receive when closed');
@@ -47,7 +47,6 @@ void main() {
   });
 
   test('Russian', () {
-    expect(ru.ready, 'Можно отправлять и принимать.');
     expect(ru.sent(3, 'MacBook Pro'), 'Отправлено на MacBook Pro: 3.');
     expect(ru.textSent('MacBook Pro'), 'Текст отправлен на MacBook Pro.');
     expect(
@@ -61,16 +60,15 @@ void main() {
     expect(ru.declined('MacBook Pro'), 'Отклонено на MacBook Pro.');
     expect(ru.chooseDeviceFirst, 'Выберите получателя для отправки.');
     expect(ru.sendTo, 'Куда отправить');
-    expect(ru.sendFiles, 'Отправить файл');
-    expect(ru.sendTextButton, 'Отправить текст');
-    expect(ru.toTarget('MacBook Pro'), 'На MacBook Pro');
+    expect(ru.sendFiles, 'Файлы и папки');
+    expect(stringsOf(Lang.ru, apple: 'iPad').sendFiles, 'Файлы');
+    expect(ru.sendTextButton, 'Текст');
     expect(ru.askTitle, 'Сохранить файлы?');
     expect(ru.receiveInBackground, 'Принимать, когда приложение закрыто');
     expect(ru.codeSetupTitle, 'Соедините устройства');
   });
 
   test('Serbian', () {
-    expect(sr.ready, 'Spremno za slanje i prijem.');
     expect(sr.sent(3, 'MacBook Pro'), 'Poslato na MacBook Pro: 3.');
     expect(sr.textSent('MacBook Pro'), 'Tekst je poslat na MacBook Pro.');
     expect(
@@ -80,20 +78,16 @@ void main() {
     expect(sr.declined('MacBook Pro'), 'Odbijeno na uređaju „MacBook Pro“.');
     expect(sr.chooseDeviceFirst, 'Izaberite primaoca da počnete slanje.');
     expect(sr.sendTo, 'Pošalji na');
-    expect(sr.sendFiles, 'Pošalji fajl');
+    expect(sr.sendFiles, 'Fajlovi i fascikle');
+    expect(stringsOf(Lang.sr, apple: 'iPhone').sendFiles, 'Fajlovi');
+    expect(sr.sendTextButton, 'Tekst');
     expect(sr.askTitle, 'Sačuvati primljene fajlove?');
     expect(sr.codeSetupTitle, 'Povežite svoje uređaje');
   });
 
-  test('the computer\'s home and its settings page have their words', () {
-    expect(en.activity, 'Activity');
+  test('the computer\'s settings page has its way back', () {
     expect(en.backToHome, 'Back to home');
-    expect(en.noTransfersYet, 'No transfers yet');
-    expect(ru.activity, 'Передачи');
     expect(ru.backToHome, 'На главный экран');
-    expect(ru.noTransfersYet, 'Передач пока нет');
-    expect(sr.activity, 'Prenosi');
     expect(sr.backToHome, 'Na početni ekran');
-    expect(sr.noTransfersYet, 'Još nema prenosa');
   });
 }

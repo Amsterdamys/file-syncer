@@ -153,7 +153,7 @@ class _ComposePageState extends State<ComposePage> {
           ),
       ],
       foot: AppButton(
-        label: s.sendTextButton,
+        label: s.sendTextTitle,
         kind: AppButtonKind.primary,
         symbol: Symbol.send,
         onPressed: blank || tooLong

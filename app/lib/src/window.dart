@@ -15,7 +15,7 @@ import 'widgets.dart';
 import 'tutorial_page.dart';
 
 /// The app's one window on a computer: a home for sending (the devices
-/// with their ticks, the two actions and Activity) and, apart, the
+/// with their ticks, the two cards and what runs) and, apart, the
 /// Settings page, opened from the bar, with ⌘, on a Mac or Ctrl+, on
 /// Windows, and from a Mac's app menu.
 class DesktopWindow extends StatefulWidget {
@@ -229,6 +229,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
                             onSendText: canSend
                                 ? () => _sendText(context)
                                 : null,
+                            onAddDevice: () => showAddingBox(context, app),
                           ),
                   ),
                 ],

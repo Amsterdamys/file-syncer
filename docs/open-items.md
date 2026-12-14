@@ -58,11 +58,59 @@ ticked by itself any more.
   that are online at the end of a search. Whether that is pleasant in
   the old list was not seen.
 
+## Tide: Home is built, seen only in tests (2026-12-14)
+
+Home on a phone and on a computer is rebuilt to the design "Tide"
+(`docs/decisions.md`, "Tide: Home"): device tiles with their presence,
+the cards **Files & folders** and **Text**, panels above the devices in
+place of Activity.
+
+- **Nothing was seen on any device, emulator or simulator.** Not the
+  phone, not the iPad, not the Mac, not Windows. The builder looked at
+  pictures that the tests painted (a phone and a computer's window, in
+  English and in Russian at text ×2, light and dark), which have no
+  system fonts, no shadows of the system and no real pointer. Everything
+  else was judged by the tests.
+- **A tablet and a phone held sideways have no design.** An iPad shows
+  the phone's column 720 wide; a phone sideways puts the cards beside
+  the devices. Both are the builder's guess and only tested for
+  overflow and reach.
+- **The dark theme of home was not reviewed** by the owner.
+- **"Online" in green on a ticked tile has a contrast of 4.0** on a
+  phone (`#008060` on `#DAEAFF`, the design's own pair), under the 4.5
+  that small text wants. Kept as drawn; the owner has not been asked.
+- **The panel of sends that wait counts down by the second** with a
+  timer of home's own, from the time the controller gave it last. Not
+  watched against a real wait.
+- **Reduced motion** stops the dots of "Searching" in the tests; not
+  tried with the system's switch on a device.
+- **A screen reader was not tried.** The tests check that a tile is one
+  checkbox with its name, presence, exact last-seen time and tick, and a
+  panel one button; nobody listened to TalkBack, VoiceOver or Narrator.
+- **Keyboard on a computer**: Tab reaches each tile and Space or Enter
+  ticks it in the tests, with a ring; not tried by hand.
+- **Left out**: the grid does not snap to whole rows while it is
+  dragged; no Stop on home (it is on the page a panel opens); the VPN
+  note, "Delivered — X", the last send's files on a wide window and the
+  line about a received text are no longer on home. `AppController`
+  still keeps `textReceipt`, which nothing shows: to remove, or to show
+  again, when the owner has seen home.
+- **More than three things at once**: home draws two panels and **View
+  all N transfers** opens the third; a fourth is reached only when one
+  of the first ends.
+- **The tutorial film and the pictures in `designs/screenshots/` and in
+  `README.md` show the old home** (Send file, Send text, Activity).
+- **Sentences elsewhere that named the old buttons** were changed in
+  `README.md` and `docs/how-it-works.md`; older sections of this file
+  and of `docs/decisions.md` still say "Send file", "Send text" and
+  "Activity" for what they describe as it was then.
+
 ## Tide, the first step: the look is built, seen only in tests (2026-12-14)
 
 The colours, shapes, buttons, top bars, symbols and pictures of the
 approved design "Tide" are in the shared parts (`docs/decisions.md`,
-"Tide: the look"). The screens still have their old structure.
+"Tide: the look"). Home has its new structure since the next step
+(above); the other screens still have their old one.
 
 - **Nothing was seen on any device, emulator or simulator, and no
   picture of a screen was taken.** Everything was judged by the tests:
@@ -559,22 +607,12 @@ The tests on that branch were 22, 129 and 1752
   to 48.
 
 **Known, to fix**
-- **A hidden arrival cannot be reopened from home while a send is on the
-  wire.** The card is the send's until it ends (the design's own order).
-  Until then the user cannot stop that arrival.
 - **Words cut in two on the computer** with the system's text large in a
   narrow window. The phone no longer cuts a word (`docs/decisions.md`,
   "a word is never cut in two"); the check that found these,
   `fit.wordsWhole` in the tests, knows them (`knownCuts` in
   `app/test/window_test.dart`), and each goes from there when it is
   fixed:
-  - **Send file** and **Send text** ("Отправить", Russian, at 420 × 540
-    at text ×1.5 and ×2, and at 810 × 620 at ×2; "Pošalji", Serbian, at
-    810 × 620 at ×2). The design wraps the same way. The compact home
-    reserves the cards' height from their words, so they cannot simply
-    stand one under the other there as a phone's do.
-  - The count under the devices ("Выбрано: 1", "Выбрано: 2", whatever
-    the number), at 420 × 540 in Russian at ×2, beside Select all.
   - Settings rows at 436 to 470 wide in Russian at ×2, where the rows put
     their control beside their name (from 436): "После сохранения",
     "Сохранять автоматически", and the buttons "Добавить устройство" and
@@ -583,8 +621,9 @@ The tests on that branch were 22, 129 and 1752
     beside Close and Save as file.
 
   The tests allow exactly these: `knownCuts` holds the Russian texts
-  above, in the Mac's words and in Windows', and the Serbian Send file
-  and Send text; `in_app_test.dart` allows Copy in Russian only. A cut of
+  above, in the Mac's words and in Windows'; `in_app_test.dart` allows
+  Copy in Russian only. (The two send cards and the count under the
+  devices were on this list until home was rebuilt for "Tide".) A cut of
   any other text, or of these in another language, fails.
 - **Not built:** the Android notification's **Open** button (the design
   draws it; it repeats the tap, builder's call 14) and a countdown on an

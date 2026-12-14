@@ -279,12 +279,12 @@ void main() {
           expect(tester.getSize(find.text(longName)).width, greaterThan(40));
           expect(find.text(s.cancel).hitTestable(), findsOneWidget);
           expect(
-            find.widgetWithText(AppButton, s.sendTextButton).hitTestable(),
+            find.widgetWithText(AppButton, s.sendTextTitle).hitTestable(),
             findsOneWidget,
           );
           for (final button in [
             find.text(s.cancel),
-            find.widgetWithText(AppButton, s.sendTextButton),
+            find.widgetWithText(AppButton, s.sendTextTitle),
           ]) {
             expect(
               tester.getRect(button).bottom,

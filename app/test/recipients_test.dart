@@ -1,18 +1,24 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/art.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/recipients.dart';
 import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/sheets.dart';
-import 'package:screensync/src/symbols.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
+
+/// The moment the tests look at the list.
+final now = DateTime(2026, 11, 29, 15);
 
 DeviceChoice row(
   String id,
@@ -20,14 +26,37 @@ DeviceChoice row(
   bool found = true,
   bool chosen = false,
   bool outdated = false,
-  bool searched = true,
+  Duration? seen,
 }) => DeviceChoice(
   SavedDevice(id: id, name: name),
   found: found,
   chosen: chosen,
   outdated: outdated,
-  searched: searched,
+  lastSeen: seen == null ? null : now.toUtc().subtract(seen),
 );
+
+SeenAgo seenAgoOf(DateTime now, Duration ago) =>
+    seenAgo(now, now.subtract(ago))!;
+
+const names = [
+  'MacBook Pro', 'iPad', 'Studio', 'Tablet', 'Windows laptop', 'Desk', //
+  'Work laptop', 'Living room', 'Travel', 'Pixel 8', 'Kitchen', 'Old phone',
+];
+
+/// [count] devices as the design's samples have them: two thirds there,
+/// the rest seen a while ago; the first [chosen] ticked.
+List<DeviceChoice> devices(int count, {int chosen = 0}) => [
+  for (var i = 0; i < count; i++)
+    row(
+      'd$i',
+      names[i],
+      found: i < (count * 2 / 3).ceil(),
+      chosen: i < chosen,
+      seen: i < (count * 2 / 3).ceil()
+          ? null
+          : Duration(minutes: 12 + 60 * (i % 3)),
+    ),
+];
 
 void main() {
   setUpAll(fit.loadWordFont);
@@ -37,7 +66,7 @@ void main() {
 
   setUp(() {
     app = FakeApp();
-    send = FakeSend(app);
+    send = FakeSend(app, now: () => now);
   });
 
   /// [child] on a screen of [size], as a phone's or a computer's.
@@ -47,41 +76,60 @@ void main() {
     bool desktop = false,
     Size? size,
     double textScale = 1,
-    bool scrolls = true,
     Brightness brightness = Brightness.light,
+    bool still = false,
+    bool wordFont = true,
   }) {
     tester.view.physicalSize =
-        size ?? (desktop ? const Size(900, 700) : const Size(390, 844));
+        size ?? (desktop ? const Size(810, 620) : const Size(396, 840));
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final theme = appTheme(brightness, desktop: desktop);
     return tester.pumpWidget(
       Device(
         phone: !desktop,
         child: MaterialApp(
-          theme: appTheme(brightness, desktop: desktop),
+          theme: wordFont ? fit.inWordFont(theme) : theme,
           builder: (context, page) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: still,
+            ),
             child: page!,
           ),
           home: Scaffold(
-            body: scrolls ? SingleChildScrollView(child: child) : child,
+            body: SingleChildScrollView(
+              child: Padding(padding: const EdgeInsets.all(22), child: child),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget list({bool desktop = false, Strings strings = en}) =>
-      RecipientList(send: send, s: strings, desktop: desktop);
+  var added = 0;
+  Widget list({bool desktop = false, Strings strings = en, int panels = 0}) =>
+      RecipientList(
+        send: send,
+        s: strings,
+        desktop: desktop,
+        panels: panels,
+        onAddDevice: () => added++,
+      );
 
-  AppButton button(WidgetTester tester, String label) =>
-      tester.widget<AppButton>(find.widgetWithText(AppButton, label));
+  Finder tile(String id) => find.byKey(ValueKey(id));
+
+  /// The one node a screen reader has for the tile of device [id].
+  Finder checkbox(String id) =>
+      find.descendant(of: tile(id), matching: find.byType(MergeSemantics));
 
   for (final desktop in [false, true]) {
+    final where = desktop ? 'computer' : 'phone';
+
     testWidgets('the Send to heading is marked as a heading for screen '
-        'readers (${desktop ? 'computer' : 'phone'})', (tester) async {
+        'readers ($where)', (tester) async {
       final handle = tester.ensureSemantics();
+      send.rows = devices(3);
       await pump(tester, list(desktop: desktop), desktop: desktop);
       expect(
         tester.getSemantics(find.text('Send to')),
@@ -89,336 +137,478 @@ void main() {
       );
       handle.dispose();
     });
-  }
 
-  group('a row', () {
-    testWidgets('is one checkbox control with its name and note', (
+    testWidgets('a tap anywhere on a tile ticks its device ($where)', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
-      final inner = find
-          .descendant(
-            of: find.byType(RecipientRow),
-            matching: find.byType(Semantics),
-          )
-          .first;
-      await pump(
-        tester,
-        RecipientRow(
-          choice: row('p1', 'Pixel 8', found: false, chosen: true),
-          s: en,
-          onTap: () {},
-        ),
-      );
+      send.rows = devices(6);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      await tester.tapAt(tester.getTopLeft(tile('d2')) + const Offset(6, 14));
+      await tester.tap(find.text('Tablet'));
+      expect(send.calls, ['toggle d2', 'toggle d3']);
+    });
+
+    testWidgets('while a send is under way the heading reads Next send '
+        '($where)', (tester) async {
+      send
+        ..rows = devices(3, chosen: 1)
+        ..busySending = true;
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('Next send'), findsOneWidget);
+      expect(find.text('Send to'), findsNothing);
+    });
+
+    testWidgets('the count of ticked devices stands beside the heading, and '
+        'not at all with none ($where)', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.byKey(const ValueKey('selected-count')), findsNothing);
+      expect(find.text('Tap to select'), findsOneWidget);
+      expect(find.text('4 online · 2 offline'), findsNothing);
+
+      send.rows = devices(6, chosen: 2);
+      send.set();
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.text('4 online · 2 offline'), findsOneWidget);
+      expect(find.text('Tap to select'), findsNothing);
+    });
+
+    testWidgets('Select all becomes Clear all once every device that can be '
+        'ticked is ($where)', (tester) async {
+      send.rows = [...devices(3, chosen: 1), row('old', 'Old', outdated: true)];
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('Clear all'), findsNothing);
+      await tester.tap(find.text('Select all'));
+      expect(send.calls, ['selectAll']);
+
+      // The outdated one cannot be ticked, and does not count.
+      send.rows = [...devices(3, chosen: 3), row('old', 'Old', outdated: true)];
+      send.set();
+      await tester.pump();
+      expect(find.text('Select all'), findsNothing);
+      await tester.tap(find.text('Clear all'));
+      expect(send.calls, ['selectAll', 'clearAll']);
+    });
+
+    testWidgets('one device alone has no Select all ($where)', (tester) async {
+      send.rows = devices(1);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('Select all'), findsNothing);
+      expect(find.text('1 online'), findsNothing);
+      expect(find.text('Tap to select'), findsOneWidget);
+    });
+
+    testWidgets('Search again reads Searching with its dots while the search '
+        'the user asked for runs, the tiles still take a tap, and it ends '
+        'on what was found ($where)', (tester) async {
+      send
+        ..rows = devices(3)
+        ..searchHold = Completer<void>();
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.byType(SearchDots), findsNothing);
+      await tester.tap(find.text('Search again'));
+      await tester.pump();
+      expect(send.calls, ['search']);
+      expect(find.text('Searching'), findsOneWidget);
+      expect(find.text('Search again'), findsNothing);
+      expect(find.byType(SearchDots), findsOneWidget);
+      // A second tap starts no second search.
+      await tester.tap(find.text('Searching'), warnIfMissed: false);
+      await tester.tap(find.text('iPad'));
+      expect(send.calls, ['search', 'toggle d1']);
+      // The dots move.
+      expect(tester.hasRunningAnimations, isTrue);
+
+      send.rows = devices(6);
+      send.searchHold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Search again'), findsOneWidget);
+      expect(find.byType(SearchDots), findsNothing);
+      expect(find.byType(RecipientTile), findsNWidgets(6));
+    });
+
+    testWidgets('a search the app starts by itself is quiet ($where)', (
+      tester,
+    ) async {
+      send
+        ..rows = devices(3)
+        ..busySearching = true;
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('Search again'), findsOneWidget);
+      expect(find.text('Searching'), findsNothing);
+    });
+
+    testWidgets('the dots stand still where the system asks for less motion '
+        '($where)', (tester) async {
+      send
+        ..rows = devices(3)
+        ..searchHold = Completer<void>();
+      await pump(tester, list(desktop: desktop), desktop: desktop, still: true);
+      await tester.tap(find.text('Search again'));
+      await tester.pump();
+      // The ink of the tap has gone.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SearchDots), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      send.searchHold!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('no devices ($where): the card says what to do, Add a device '
+        'opens the way to add one, and Search again searches', (tester) async {
+      added = 0;
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.byKey(const ValueKey('no-devices')), findsOneWidget);
+      expect(find.text('No devices nearby'), findsOneWidget);
+      expect(find.text('Open File Syncer on the same Wi-Fi.'), findsOneWidget);
+      expect(find.text('Select all'), findsNothing);
+      await tester.tap(find.text('Add a device'));
+      expect(added, 1);
+      await tester.tap(find.text('Search again'));
+      await tester.pumpAndSettle();
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('no devices yet and the first search still runs ($where): '
+        'the card waits, and the line says Searching', (tester) async {
+      send.busySearching = true;
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.byKey(const ValueKey('no-devices')), findsNothing);
+      expect(find.text('Searching'), findsOneWidget);
+    });
+
+    testWidgets('no devices ($where): Check connection is at hand, and opens '
+        'its page; with devices listed there is no such link', (tester) async {
+      send = FakeSend(app, connection: quietTools());
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      final link = find.text(en.checkConnection);
+      expect(link, findsOneWidget);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionPage), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionPage), findsNothing);
+
+      send.rows = devices(2);
+      send.set();
+      await tester.pump();
+      expect(find.text(en.checkConnection), findsNothing);
+    });
+
+    testWidgets('two devices of one name are told apart by the end of their '
+        'ids ($where)', (tester) async {
+      send.rows = [
+        row('aaaa1f3c', 'Pixel 8'),
+        row('bbbb9d2e', 'Pixel 8'),
+        row('mac1', 'MacBook Pro'),
+      ];
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('ID ending 1F3C'), findsOneWidget);
+      expect(find.text('ID ending 9D2E'), findsOneWidget);
+      expect(find.textContaining('MAC1'), findsNothing);
+    });
+
+    testWidgets('a device with version 1 stays listed, says what to do, and '
+        'cannot be ticked ($where)', (tester) async {
+      send.rows = [
+        row('mac1', 'MacBook Pro'),
+        row('old', 'Old', outdated: true),
+      ];
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('update File Syncer there'), findsOneWidget);
+      await tester.tap(find.text('Old'), warnIfMissed: false);
+      expect(send.calls, isEmpty);
+      expect(tester.widget<RecipientTile>(tile('old')).onTap, isNull);
+    });
+
+    testWidgets('a ticked device that is not there shows that it is waited '
+        'for ($where)', (tester) async {
+      send.rows = devices(3, chosen: 2);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.byKey(const ValueKey('wait-note')), findsNothing);
+
+      send.rows = devices(3, chosen: 3);
+      send.set();
+      await tester.pump();
       expect(
-        tester.getSemantics(inner),
+        find.text('Wait up to 10 min for offline devices.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a tile is one checkbox for a screen reader, with its name, '
+        'whether it is there, when it was last seen, and the exact time '
+        '($where)', (tester) async {
+      final handle = tester.ensureSemantics();
+      send.rows = [
+        row('mac1', 'MacBook Pro', chosen: true),
+        row(
+          'win',
+          'Windows laptop',
+          found: false,
+          seen: const Duration(minutes: 12),
+        ),
+      ];
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(
+        tester.getSemantics(checkbox('mac1')),
         matchesSemantics(
-          label: 'Pixel 8, Not found in last search',
-          isButton: true,
+          label: 'MacBook Pro, Online',
           hasCheckedState: true,
           isChecked: true,
           hasTapAction: true,
-          isFocusable: true,
           hasFocusAction: true,
+          isFocusable: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(checkbox('win')),
+        matchesSemantics(
+          label:
+              'Windows laptop, Offline, Last seen 12 min ago, '
+              'Nov 29, 2026, 14:48',
+          hasCheckedState: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
         ),
       );
       handle.dispose();
     });
 
-    testWidgets('says which of two of one name it is, in its label', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      final inner = find
-          .descendant(
-            of: find.byType(RecipientRow),
-            matching: find.byType(Semantics),
-          )
-          .first;
-      await pump(
-        tester,
-        RecipientRow(
-          choice: row('xxA1b2', 'Pixel 8'),
-          s: en,
-          onTap: () {},
-          sameName: true,
-        ),
-      );
-      expect(tester.getSemantics(inner).label, 'Pixel 8, ID ending A1B2');
-      handle.dispose();
-    });
-
-    for (final desktop in [false, true]) {
-      testWidgets('Space and Enter on a focused row toggle it '
-          '(${desktop ? 'computer' : 'phone'})', (tester) async {
-        var taps = 0;
-        await pump(
-          tester,
-          RecipientRow(
-            choice: row('p1', 'Pixel 8'),
-            s: en,
-            onTap: () => taps++,
-            desktop: desktop,
-          ),
-          desktop: desktop,
-        );
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.space);
-        await tester.pump();
-        expect(taps, 1);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pump();
-        expect(taps, 2);
-      });
-    }
-
-    BoxDecoration? ringOf(WidgetTester tester) {
-      final boxes = tester.widgetList<DecoratedBox>(
-        find.descendant(
-          of: find.byType(RecipientRow),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      for (final box in boxes) {
-        final decoration = box.decoration;
-        if (box.position == DecorationPosition.foreground &&
-            decoration is BoxDecoration &&
-            decoration.border != null) {
-          return decoration;
-        }
-      }
-      return null;
-    }
-
-    testWidgets('shows a 2 px accent ring for the keyboard only', (
-      tester,
-    ) async {
-      addTearDown(
-        () => FocusManager.instance.highlightStrategy =
-            FocusHighlightStrategy.automatic,
-      );
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-      await pump(
-        tester,
-        RecipientRow(choice: row('p1', 'Pixel 8'), s: en, onTap: () {}),
-      );
-      expect(ringOf(tester), isNull);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      final border = ringOf(tester)!.border! as Border;
-      expect(border.top.width, 2);
-      expect(border.top.color, Palette.mobileLight.accent);
-
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTouch;
-      await tester.pump();
-      expect(ringOf(tester), isNull);
-    });
-
-    testWidgets('has the phone\'s heights: 64, 58 on a narrow screen, 71 on a '
-        'tablet', (tester) async {
-      Future<double> height(Size size) async {
-        await pump(
-          tester,
-          RecipientRow(choice: row('p1', 'Pixel 8'), s: en, onTap: () {}),
-          size: size,
-        );
-        return tester.getSize(find.byType(RecipientRow)).height;
-      }
-
-      expect(await height(const Size(390, 844)), 64);
-      expect(await height(const Size(320, 568)), 58);
-      expect(await height(const Size(820, 1180)), 71);
-    });
-
-    testWidgets('has the computer\'s heights: 57, 62 from 955 of the window, '
-        '49 under 680', (tester) async {
-      Future<double> height(Size size, {double? column}) async {
-        await pump(
-          tester,
-          column == null
-              ? list(desktop: true)
-              : SizedBox(width: column, child: list(desktop: true)),
-          desktop: true,
-          size: size,
-        );
-        return tester.getSize(find.byType(RecipientRow)).height;
-      }
-
-      send.rows = [row('p1', 'Pixel 8')];
-      // The design measures the window's whole width.
-      expect(await height(const Size(900, 700)), 57);
-      expect(await height(const Size(955, 700)), 62);
-      expect(await height(const Size(954, 700)), 57);
-      expect(await height(const Size(420, 700)), 49);
-      expect(await height(const Size(810, 560)), 57);
-      expect(await height(const Size(680, 700)), 57);
-      expect(await height(const Size(679, 700)), 49);
-      // The list stands in a column, not as wide as the content.
-      expect(await height(const Size(1100, 700), column: 500), 62);
-    });
-  });
-
-  group('an outdated device', () {
-    for (final desktop in [false, true]) {
-      testWidgets('an outdated device\'s row cannot be ticked '
-          '(${desktop ? 'computer' : 'phone'}): it says to update File '
-          'Syncer there, in place of its state', (tester) async {
-        final handle = tester.ensureSemantics();
-        send.rows = [row('tab3', 'iPad', outdated: true)];
-        await pump(tester, list(desktop: desktop));
-        expect(find.text('update File Syncer there'), findsOneWidget);
-        final inner = find
-            .descendant(
-              of: find.byType(RecipientRow),
-              matching: find.byType(Semantics),
-            )
-            .first;
-        expect(
-          tester.getSemantics(inner),
-          matchesSemantics(
-            label: 'iPad, update File Syncer there',
-            isButton: true,
-            hasCheckedState: true,
-            hasEnabledState: true,
-          ),
-        );
-        await tester.tap(find.text('iPad'));
-        await tester.pump();
-        expect(send.calls, isEmpty);
-        handle.dispose();
-      });
-    }
-
-    testWidgets('one ticked from before can be unticked', (tester) async {
-      send.rows = [row('tab3', 'iPad', outdated: true, chosen: true)];
-      await pump(tester, list());
-      expect(find.text('update File Syncer there'), findsOneWidget);
-      await tester.tap(find.text('iPad'));
-      await tester.pump();
-      expect(send.calls, ['toggle tab3']);
-    });
-  });
-
-  group('the phone list', () {
-    testWidgets('tapping a row toggles it once', (tester) async {
-      send.rows = [row('p1', 'Pixel 8'), row('mac1', 'MacBook Pro')];
-      await pump(tester, list());
-      await tester.tap(find.text('Pixel 8'));
-      await tester.pump();
-      expect(send.calls, ['toggle p1']);
-    });
-
-    testWidgets('the count says how many are ticked', (tester) async {
+    testWidgets('the exact time a device was last seen comes up when the '
+        'pointer rests on its tile ($where)', (tester) async {
       send.rows = [
-        row('p1', 'Pixel 8', chosen: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-        row('tab3', 'iPad'),
+        row(
+          'win',
+          'Windows laptop',
+          found: false,
+          seen: const Duration(hours: 2),
+        ),
       ];
-      await pump(tester, list());
-      expect(find.text('Send to'), findsOneWidget);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(tile('win')));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.text('Windows laptop\nLast seen Nov 29, 2026, 13:00'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a device that was never reached says only that it is not '
+        'there ($where)', (tester) async {
+      send.rows = [row('win', 'Windows laptop', found: false)];
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(find.textContaining('Last seen'), findsNothing);
+    });
+
+    testWidgets('the tiles keep their ticks, and the grid its place, through '
+        'a search ($where)', (tester) async {
+      send.rows = devices(12, chosen: 2);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pumpAndSettle();
+      final scrolled = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('recipients-grid')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position
+          .pixels;
+      expect(scrolled, greaterThan(0));
+      await tester.tap(find.text('Search again'));
+      await tester.pumpAndSettle();
+      send.set();
+      await tester.pump();
+      expect(
+        tester
+            .state<ScrollableState>(
+              find.descendant(
+                of: find.byKey(const ValueKey('recipients-grid')),
+                matching: find.byType(Scrollable),
+              ),
+            )
+            .position
+            .pixels,
+        scrolled,
+      );
       expect(find.text('2 selected'), findsOneWidget);
     });
 
-    testWidgets('a row keeps its focus when a search adds another', (
-      tester,
-    ) async {
-      send.rows = [row('p1', 'Pixel 8')];
-      await pump(tester, list());
+    testWidgets('the keyboard ticks a tile with Space and with Enter, and '
+        'the focus stays on its device when the list is put in another '
+        'order ($where)', (tester) async {
+      send.rows = devices(3);
+      await pump(tester, list(desktop: desktop), desktop: desktop);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      String? focused() => FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<RecipientRow>()
-          ?.choice
-          .device
-          .id;
-      expect(focused(), 'p1');
-      send.rows = [row('p1', 'Pixel 8'), row('mac1', 'MacBook Pro')];
-      send.set(devices: const []);
+      // Select all first, then the first tile.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
-      expect(find.text('MacBook Pro'), findsOneWidget);
-      expect(focused(), 'p1');
+      expect(send.calls, ['toggle d0', 'toggle d0']);
+
+      send.rows = send.rows.reversed.toList();
+      send.set();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d0');
     });
 
-    testWidgets('Select all: from two rows, off when all are ticked', (
-      tester,
-    ) async {
-      send.rows = [row('p1', 'Pixel 8')];
-      await pump(tester, list());
-      expect(find.text('Select all'), findsNothing);
-
-      send.rows = [row('p1', 'Pixel 8'), row('mac1', 'MacBook Pro')];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(button(tester, 'Select all').onPressed, isNotNull);
-      await tester.tap(find.text('Select all'));
-      await tester.pump();
-      expect(send.calls, ['selectAll']);
-
-      send.rows = [
-        row('p1', 'Pixel 8', chosen: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-      ];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(button(tester, 'Select all').onPressed, isNull);
-    });
-
-    testWidgets('Select all counts only the rows it can tick: not offered '
-        'beside a ticked MacBook Pro and an iPad that still has version 1, '
-        'on beside an unticked Pixel 8 as well', (tester) async {
-      send.rows = [
-        row('tab3', 'iPad', outdated: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-      ];
-      await pump(tester, list());
-      expect(find.text('Select all'), findsNothing);
-
-      send.rows = [...send.rows, row('p1', 'Pixel 8')];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(button(tester, 'Select all').onPressed, isNotNull);
-    });
-
-    for (final desktop in [false, true]) {
-      final where = desktop ? 'computer' : 'phone';
-      testWidgets('no rows ($where): Check connection is at hand, and opens '
-          'its page', (tester) async {
-        send = FakeSend(app, connection: quietTools());
-        await pump(tester, list(desktop: desktop), desktop: desktop);
-        final link = find.widgetWithText(AppButton, en.checkConnection);
-        expect(link, findsOneWidget);
-        expect(tester.widget<AppButton>(link).kind, AppButtonKind.link);
-        await tester.ensureVisible(link);
-        await tester.tap(link);
-        await tester.pumpAndSettle();
-        expect(find.byType(ConnectionPage), findsOneWidget);
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
-        expect(find.byType(ConnectionPage), findsNothing);
-      });
-
-      testWidgets('with devices listed ($where) there is no such link', (
+    testWidgets('dark: the list paints, with nothing and with everything '
+        '($where)', (tester) async {
+      await pump(
         tester,
-      ) async {
-        send = FakeSend(app, connection: quietTools())
-          ..rows = [row('mac1', 'MacBook Pro')];
-        await pump(tester, list(desktop: desktop), desktop: desktop);
-        expect(find.text(en.checkConnection), findsNothing);
-      });
-    }
+        list(desktop: desktop),
+        desktop: desktop,
+        brightness: Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+      send.rows = [
+        ...devices(12, chosen: 12),
+        row('old', 'Old', outdated: true),
+      ];
+      send.set();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  group('a phone', () {
+    testWidgets('one or two devices share the row; from three there are '
+        'three to a row', (tester) async {
+      for (final (count, across) in [(1, 1), (2, 2), (3, 3), (9, 3)]) {
+        send.rows = devices(count);
+        send.set();
+        await pump(tester, list());
+        final tops = {
+          for (var i = 0; i < count; i++) tester.getTopLeft(tile('d$i')).dy,
+        };
+        expect(tops, hasLength((count / across).ceil()), reason: '$count');
+        final widths = {
+          for (var i = 0; i < count; i++) tester.getSize(tile('d$i')).width,
+        };
+        expect(widths, hasLength(1), reason: '$count');
+      }
+    });
+
+    testWidgets('a ticked tile has the tick in its corner, and no other tile '
+        'has anything there', (tester) async {
+      send.rows = devices(3, chosen: 1);
+      await pump(tester, list());
+      final mark = find.byKey(const ValueKey('tile-mark'));
+      expect(mark, findsOneWidget);
+      expect(find.descendant(of: tile('d0'), matching: mark), findsOneWidget);
+      // At the top right corner.
+      final corner = tester.getTopRight(tile('d0'));
+      expect(tester.getTopRight(mark).dx, closeTo(corner.dx, 2));
+      expect(tester.getTopRight(mark).dy, closeTo(corner.dy, 2));
+      expect(find.byKey(const ValueKey('tile-box')), findsNothing);
+    });
+
+    testWidgets('a tile says when its device was last seen, in the short '
+        'form', (tester) async {
+      send.rows = [
+        row('a', 'Desk', found: false, seen: const Duration(seconds: 20)),
+        row('b', 'Travel', found: false, seen: const Duration(minutes: 12)),
+        row('c', 'Studio', found: false, seen: const Duration(hours: 2)),
+        row('d', 'Tablet', found: false, seen: const Duration(days: 3)),
+        row('e', 'Kitchen', found: false, seen: const Duration(days: 20)),
+      ];
+      await pump(tester, list());
+      for (final words in [
+        'Last seen just now',
+        'Last seen 12m ago',
+        'Last seen 2h ago',
+        'Last seen 3d ago',
+        'Last seen Nov 9',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+    });
+
+    testWidgets('three rows show, and the rest is reached inside the grid; '
+        'the line says which are in view, and a tap on it goes to the next '
+        'ones and from the end back to the first', (tester) async {
+      send.rows = devices(12, chosen: 1);
+      await pump(tester, list());
+      expect(find.text('1–9 of 12'), findsOneWidget);
+      expect(find.text('8 online · 4 offline'), findsOneWidget);
+      final grid = find.byKey(const ValueKey('recipients-grid'));
+      final rowHigh = tester.getSize(tile('d0')).height;
+      expect(tester.getSize(grid).height, closeTo(3 * rowHigh + 2 * 9, 0.5));
+      // The fourth row is not in view.
+      expect(
+        tester.getTopLeft(tile('d9')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(grid).dy),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pumpAndSettle();
+      expect(find.text('4–12 of 12'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(tile('d9')).dy,
+        lessThanOrEqualTo(tester.getBottomLeft(grid).dy + 0.5),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pumpAndSettle();
+      expect(find.text('1–9 of 12'), findsOneWidget);
+    });
+
+    testWidgets('nine devices fit in the three rows: no range', (tester) async {
+      send.rows = devices(9, chosen: 1);
+      await pump(tester, list());
+      expect(find.byKey(const ValueKey('range')), findsNothing);
+      expect(find.text('6 online · 3 offline'), findsOneWidget);
+    });
+
+    testWidgets('under panels two rows show', (tester) async {
+      send.rows = devices(9, chosen: 1);
+      await pump(tester, list(panels: 1));
+      expect(find.text('1–6 of 9'), findsOneWidget);
+    });
 
     for (final lang in Lang.values) {
-      testWidgets('the empty card with its link at 320 wide in ${lang.code} '
-          'at text ×2: no word is cut, both take their tap', (tester) async {
+      testWidgets('at text ×2 in ${lang.code}: fewer tiles to a row, no word '
+          'cut in two, and every device still takes its tap', (tester) async {
+        final s = stringsOf(lang);
+        send.rows = devices(6, chosen: 5);
+        const size = Size(396, 840);
+        await pump(tester, list(strings: s), size: size, textScale: 2);
+        expect(tester.takeException(), isNull);
+        fit.wordsWhole(tester, '${lang.code} ×2');
+        final across = {
+          for (var i = 0; i < 6; i++) tester.getTopLeft(tile('d$i')).dx,
+        };
+        expect(across.length, lessThan(3));
+        for (var i = 0; i < 6; i++) {
+          fit.whole(tester, find.text(names[i]), names[i]);
+        }
+        await fit.reachable(tester, find.text(s.searchAgain), size, 'search');
+        await fit.reachable(tester, find.text(s.selectAll), size, 'all');
+      });
+
+      testWidgets('the empty card at 320 wide in ${lang.code} at text ×2: no '
+          'word is cut, and its links take their tap', (tester) async {
         send = FakeSend(app, connection: quietTools());
         final s = stringsOf(lang);
         const size = Size(320, 568);
         await pump(tester, list(strings: s), size: size, textScale: 2);
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, '${lang.code} ×2');
+        await fit.reachable(tester, find.text(s.addDevice), size, 'add');
         await fit.reachable(tester, find.text(s.searchAgain), size, 'search');
         await fit.reachable(
           tester,
@@ -428,669 +618,404 @@ void main() {
         );
       });
     }
+  });
 
-    testWidgets('no rows: the empty card offers another search', (
-      tester,
-    ) async {
-      await pump(tester, list());
-      expect(find.text('No devices found'), findsOneWidget);
-      expect(find.text(en.noDevicesHelp), findsOneWidget);
-      expect(find.byType(RecipientRow), findsNothing);
-      await tester.tap(find.text('Search again'));
+  group('a computer', () {
+    testWidgets('two tiles to a row, each with a box at its end, ticked or '
+        'empty; one device has the row to itself', (tester) async {
+      send.rows = devices(6, chosen: 1);
+      await pump(tester, list(desktop: true), desktop: true);
+      expect(find.byKey(const ValueKey('tile-box')), findsNWidgets(6));
+      expect(find.byKey(const ValueKey('tile-mark')), findsNothing);
+      final tops = {
+        for (var i = 0; i < 6; i++) tester.getTopLeft(tile('d$i')).dy,
+      };
+      expect(tops, hasLength(3));
+      final box = find.descendant(
+        of: tile('d0'),
+        matching: find.byKey(const ValueKey('tile-box')),
+      );
+      expect(
+        tester.getCenter(box).dx,
+        greaterThan(tester.getCenter(tile('d0')).dx),
+      );
+      // The name stands at the start, over whether the device is there.
+      expect(
+        tester.getTopLeft(find.text('MacBook Pro')).dx,
+        closeTo(tester.getTopLeft(find.text('Online').first).dx, 14),
+      );
+
+      send.rows = devices(1);
+      send.set();
       await tester.pump();
-      expect(send.calls, ['search']);
+      expect(tester.getSize(tile('d0')).width, greaterThan(500));
     });
 
-    testWidgets('while searching the list says so', (tester) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true)];
-      send.set(searching: true);
-      await pump(tester, list());
-      expect(find.text(en.searching), findsOneWidget);
-      expect(find.text('No devices found'), findsNothing);
-    });
-
-    testWidgets('a ticked row that was not found says how long it is waited '
-        'for, beside another search', (tester) async {
+    testWidgets('a tile says when its device was last seen, in the longer '
+        'form; in a small window in the short one', (tester) async {
       send.rows = [
-        row('p1', 'Pixel 8', found: false, chosen: true),
-        row('mac1', 'MacBook Pro'),
+        row('b', 'Travel', found: false, seen: const Duration(minutes: 12)),
+        row('c', 'Studio', found: false, seen: const Duration(hours: 2)),
+        row('d', 'Tablet', found: false, seen: const Duration(days: 1)),
+        row('e', 'Desk', found: false, seen: const Duration(days: 3)),
       ];
-      await pump(tester, list());
-      expect(find.text(en.waitsForSelected), findsOneWidget);
-      expect(find.text(en.notFoundInLastSearch), findsOneWidget);
-      await tester.tap(find.text('Search again'));
-      await tester.pump();
-      expect(send.calls, ['search']);
-    });
-
-    testWidgets('with every device found, Search again still stands under '
-        'the list, alone on its line, and searches', (tester) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true), row('m', 'MacBook')];
-      await pump(tester, list());
-      expect(find.text(en.waitsForSelected), findsNothing);
-      expect(button(tester, 'Search again').kind, AppButtonKind.link);
-      final card = tester.getRect(
-        find.byKey(const ValueKey('recipients-card')),
+      await pump(tester, list(desktop: true), desktop: true);
+      for (final words in [
+        'Last seen 12 min ago',
+        'Last seen 2 hr ago',
+        'Last seen 1 day ago',
+        'Last seen 3 days ago',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+      await pump(
+        tester,
+        list(desktop: true),
+        desktop: true,
+        size: const Size(420, 540),
       );
-      final link = tester.getRect(
-        find.widgetWithText(AppButton, 'Search again'),
+      expect(find.text('Last seen 12m ago'), findsOneWidget);
+    });
+
+    testWidgets('three rows show; in a small window two under one panel and '
+        'one under two', (tester) async {
+      send.rows = devices(9, chosen: 1);
+      await pump(tester, list(desktop: true), desktop: true);
+      expect(find.text('1–6 of 9'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range')));
+      await tester.pumpAndSettle();
+      // Five rows: the last three.
+      expect(find.text('5–9 of 9'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, list(desktop: true, panels: 1), desktop: true);
+      expect(find.text('1–6 of 9'), findsOneWidget);
+      const small = Size(420, 540);
+      await pump(
+        tester,
+        list(desktop: true, panels: 1),
+        desktop: true,
+        size: small,
       );
-      expect(link.top, greaterThanOrEqualTo(card.bottom));
-      expect(link.right, card.right);
-      await tester.tap(find.text('Search again'));
-      await tester.pump();
-      expect(send.calls, ['search']);
-    });
-
-    testWidgets('while a search runs, Search again is there and off', (
-      tester,
-    ) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true)];
-      send.set(searching: true);
-      await pump(tester, list());
-      expect(button(tester, 'Search again').onPressed, isNull);
-      send.set(searching: false);
-      await tester.pump();
-      expect(button(tester, 'Search again').onPressed, isNotNull);
-    });
-
-    testWidgets('with no device there is one Search again, the empty '
-        'card\'s own; and none while the first search runs', (tester) async {
-      await pump(tester, list());
-      expect(find.text('Search again'), findsOneWidget);
-      expect(button(tester, 'Search again').kind, AppButtonKind.primary);
-      send.set(searching: true);
-      await tester.pump();
-      expect(find.text('Search again'), findsNothing);
+      expect(find.text('1–4 of 9'), findsOneWidget);
+      await pump(
+        tester,
+        list(desktop: true, panels: 2),
+        desktop: true,
+        size: small,
+      );
+      expect(find.text('1–2 of 9'), findsOneWidget);
     });
 
     for (final lang in Lang.values) {
-      testWidgets('in ${lang.code} at text ×2 on a 320 wide phone, Search '
-          'again and the waiting beside it keep their words whole and the '
-          'link takes its tap', (tester) async {
-        final s = stringsOf(lang);
-        const size = Size(320, 568);
-        for (final waits in [false, true]) {
-          send.rows = [
-            row('p1', 'Pixel 8', found: !waits, chosen: true),
-            row('m', 'MacBook Pro'),
-          ];
-          send.set();
-          await pump(tester, list(strings: s), size: size, textScale: 2);
-          await tester.pump();
-          expect(tester.takeException(), isNull);
-          expect(
-            find.text(s.waitsForSelected),
-            waits ? findsOneWidget : findsNothing,
-          );
-          fit.wordsWhole(tester, '${lang.code} ×2, waits: $waits');
-          await fit.reachable(
-            tester,
-            find.widgetWithText(AppButton, s.searchAgain),
-            size,
-            'Search again',
-          );
-        }
-      });
-    }
-
-    testWidgets('before a search with this key has ended, a ticked row '
-        'that is not found yet says nothing of it, and "Search again" is '
-        'off', (tester) async {
-      send.rows = [
-        row('p1', 'Pixel 8', found: false, chosen: true, searched: false),
-      ];
-      send.busySearching = true;
-      await pump(tester, list());
-      expect(find.text(en.notFoundInLastSearch), findsNothing);
-      expect(find.text(en.waitsForSelected), findsNothing);
-      expect(button(tester, 'Search again').onPressed, isNull);
-    });
-
-    testWidgets('an unticked row that was not found has the search but not '
-        'the waiting', (tester) async {
-      send.rows = [row('p1', 'Pixel 8', found: false), row('m', 'MacBook')];
-      await pump(tester, list());
-      expect(find.text(en.waitsForSelected), findsNothing);
-      expect(find.text('Search again'), findsOneWidget);
-    });
-
-    for (final desktop in [false, true]) {
-      testWidgets('a device that was reached before and is not around '
-          '(${desktop ? 'computer' : 'phone'}) stands after the ones that '
-          'are, says "Not found in last search", and can be ticked', (
-        tester,
-      ) async {
-        send.rows = [
-          row('m', 'MacBook Pro'),
-          DeviceChoice(
-            const SavedDevice(id: 'p1', name: 'Pixel 8'),
-            found: false,
-            chosen: false,
-            lastSeen: DateTime.utc(2026, 12, 14, 10),
-          ),
-        ];
-        expect(send.rows.last.online, isFalse);
-        await pump(tester, list(desktop: desktop), desktop: desktop);
-        expect(find.text('Not found in last search'), findsOneWidget);
-        expect(
-          tester.getTopLeft(find.text('Pixel 8')).dy,
-          greaterThan(tester.getTopLeft(find.text('MacBook Pro')).dy),
-        );
-        await tester.tap(find.text('Pixel 8'));
-        await tester.pump();
-        expect(send.calls, ['toggle p1']);
-      });
-    }
-
-    testWidgets('two rows of one name say which is which', (tester) async {
-      send.rows = [row('p-A1B2', 'Pixel 8'), row('p-C3D4', 'Pixel 8')];
-      await pump(tester, list());
-      expect(find.text('ID ending A1B2'), findsOneWidget);
-      expect(find.text('ID ending C3D4'), findsOneWidget);
-    });
-
-    testWidgets('a row of its own name says nothing of its id', (tester) async {
-      send.rows = [row('p-A1B2', 'Pixel 8'), row('m-C3D4', 'MacBook Pro')];
-      await pump(tester, list());
-      expect(find.textContaining('ID ending'), findsNothing);
-    });
-
-    testWidgets('in a bounded height the rows scroll inside the card', (
-      tester,
-    ) async {
-      send.rows = [for (var i = 0; i < 12; i++) row('p$i', 'Device $i')];
-      await pump(tester, SizedBox(height: 420, child: list()), scrolls: false);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(ListView), findsOneWidget);
-      expect(find.text('Device 11'), findsNothing);
-      await tester.drag(find.byType(ListView), const Offset(0, -2000));
-      await tester.pump();
-      expect(find.text('Device 11'), findsOneWidget);
-    });
-
-    testWidgets('in a bounded height one device is one row, two are at '
-        'least two rows', (tester) async {
-      send.rows = [row('p1', 'Pixel 8')];
-      await pump(tester, SizedBox(height: 600, child: list()), scrolls: false);
-      final card = find.byKey(const ValueKey('recipients-card'));
-      expect(tester.getSize(card).height, 64);
-      send.rows = [row('p1', 'Pixel 8'), row('p2', 'MacBook Pro')];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(tester.getSize(card).height, greaterThanOrEqualTo(128));
-    });
-
-    testWidgets('on a computer a ticked row\'s icon box is tinted, with the '
-        'mark in the accent; an unticked one stays soft and muted', (
-      tester,
-    ) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true), row('p2', 'iPad')];
-      await pump(tester, list(desktop: true), desktop: true);
-      final p = Palette.desktopLight;
-      for (final (id, box, mark) in [
-        ('p1', p.tint, p.accent),
-        ('p2', p.soft, p.muted),
-      ]) {
-        final icon = find.descendant(
-          of: find.byKey(ValueKey(id)),
-          matching: find.byType(BrandMark),
-        );
-        expect(tester.widget<BrandMark>(icon).color, mark, reason: id);
-        final back = tester.widget<Container>(
-          find.ancestor(of: icon, matching: find.byType(Container)).first,
-        );
-        expect((back.decoration! as BoxDecoration).color, box, reason: id);
-      }
-    });
-
-    testWidgets('a ticked row keeps the soft, muted device icon: only the '
-        'box shows the tick', (tester) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true), row('p2', 'iPad')];
-      await pump(tester, list());
-      final p = Palette.mobileLight;
-      for (final id in ['p1', 'p2']) {
-        final mark = tester.widget<BrandMark>(
-          find.descendant(
-            of: find.byKey(ValueKey(id)),
-            matching: find.byType(BrandMark),
-          ),
-        );
-        expect(mark.color, p.muted);
-        final back = tester.widget<Container>(
-          find
-              .ancestor(
-                of: find.descendant(
-                  of: find.byKey(ValueKey(id)),
-                  matching: find.byType(BrandMark),
-                ),
-                matching: find.byType(Container),
-              )
-              .first,
-        );
-        expect((back.decoration! as BoxDecoration).color, p.soft);
-      }
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('p1')),
-          matching: find.byType(SymbolIcon),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    for (final (name, strings) in [('Russian', ru), ('Serbian', sr)]) {
-      testWidgets('a long $name name in a 320-wide list wraps instead of '
-          'overflowing', (tester) async {
-        send.rows = [
-          row(
-            'p1',
-            'Очень длинное имя устройства 12345',
-            found: false,
-            chosen: true,
-          ),
-          row('p2', 'Veoma dugačko ime uređaja 123456'),
-          row('p3', 'Veoma dugačko ime uređaja 123456'),
-        ];
-        await pump(
-          tester,
-          list(strings: strings),
-          size: const Size(320, 568),
-          textScale: 1.3,
-        );
-        expect(tester.takeException(), isNull);
-        await pump(
-          tester,
-          list(strings: strings, desktop: true),
-          desktop: true,
-          size: const Size(420, 540),
-          textScale: 1.3,
-        );
-        expect(tester.takeException(), isNull);
-      });
-    }
-  });
-
-  group('the computer list', () {
-    testWidgets('has the heading, a refresh button and the footer', (
-      tester,
-    ) async {
-      send.rows = [
-        row('p1', 'Pixel 8', chosen: true),
-        row('mac1', 'MacBook Pro'),
-      ];
-      await pump(tester, list(desktop: true), desktop: true);
-      expect(find.text('Send to'), findsOneWidget);
-      expect(find.byTooltip('Search for devices'), findsOneWidget);
-      expect(find.text('1 selected'), findsOneWidget);
-      await tester.tap(find.text('Select all'));
-      await tester.pump();
-      await tester.tap(find.byTooltip('Search for devices'));
-      await tester.pump();
-      expect(send.calls, ['selectAll', 'search']);
-    });
-
-    testWidgets('Select all is not offered when all are ticked or with one '
-        'row', (tester) async {
-      send.rows = [row('p1', 'Pixel 8')];
-      await pump(tester, list(desktop: true), desktop: true);
-      expect(find.text('Select all'), findsNothing);
-      send.rows = [
-        row('p1', 'Pixel 8', chosen: true),
-        row('m', 'MacBook Pro', chosen: true),
-      ];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(find.text('Select all'), findsNothing);
-    });
-
-    testWidgets('Select all counts only the rows it can tick: not offered '
-        'beside a ticked MacBook Pro and an iPad that still has version 1, '
-        'nor counted in the room kept for the list in a small window', (
-      tester,
-    ) async {
-      /// How much more room a small window keeps for the list of [rows]
-      /// than the list is drawn at. At text ×2, where Select all, if it
-      /// were counted, would leave the footer's words two lines.
-      Future<double> keptOver(List<DeviceChoice> rows) async {
-        send.rows = rows;
-        await pump(
-          tester,
-          list(desktop: true),
-          desktop: true,
-          size: const Size(420, 540),
-          textScale: 2,
-        );
-        final drawn = tester.getSize(find.byType(RecipientList));
-        return desktopListMinimum(
-              tester.element(find.byType(RecipientList)),
-              en,
-              send.recipients,
-              drawn.width,
-            ) -
-            drawn.height;
-      }
-
-      final outdated = await keptOver([
-        row('tab3', 'iPad', outdated: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-      ]);
-      expect(find.text('Select all'), findsNothing);
-      // Two ticked rows have no Select all either.
-      final ticked = await keptOver([
-        row('p1', 'Pixel 8', chosen: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-      ]);
-      expect(outdated, closeTo(ticked, 0.5));
-
-      send.rows = [
-        row('tab3', 'iPad', outdated: true),
-        row('mac1', 'MacBook Pro', chosen: true),
-        row('p1', 'Pixel 8'),
-      ];
-      send.set(devices: const []);
-      await tester.pump();
-      expect(find.text('Select all'), findsOneWidget);
-    });
-
-    // The room a small window keeps for the list is what the list is drawn
-    // at, and the line under its last row, which a list of two does not
-    // draw. Select all stands in the footer as a low link: as high as its
-    // words, and 3 over them.
-    for (final scale in [1.0, 2.0]) {
-      testWidgets('the room a small window keeps for a list of two is what it '
-          'is drawn at, and the line under the last row, with Select all and '
-          'without it, at text ×$scale', (tester) async {
-        for (final offered in [true, false]) {
-          send.rows = [
-            row('p1', 'Pixel 8', chosen: !offered),
-            row('mac1', 'MacBook Pro', chosen: true),
-          ];
+      for (final size in const [Size(420, 540), Size(810, 620)]) {
+        testWidgets('at text ×2 in ${lang.code} at ${size.width.toInt()}: no '
+            'word cut in two, every name whole', (tester) async {
+          final s = stringsOf(lang);
+          send.rows = devices(6, chosen: 5);
           await pump(
             tester,
-            list(desktop: true),
+            list(desktop: true, strings: s),
             desktop: true,
-            size: const Size(420, 540),
-            textScale: scale,
+            size: size,
+            textScale: 2,
           );
-          expect(
-            find.text('Select all'),
-            offered ? findsOneWidget : findsNothing,
-          );
-          final drawn = tester.getSize(find.byType(RecipientList));
-          final kept = desktopListMinimum(
-            tester.element(find.byType(RecipientList)),
-            en,
-            send.recipients,
-            drawn.width,
-          );
-          expect(
-            kept,
-            closeTo(drawn.height + 1, 0.5),
-            reason: offered ? 'with Select all' : 'without Select all',
-          );
-        }
-      });
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, '${lang.code} ×2');
+          for (var i = 0; i < 6; i++) {
+            fit.whole(tester, find.text(names[i]), names[i]);
+          }
+          await fit.reachable(tester, find.text(s.searchAgain), size, 'search');
+        });
+      }
     }
+  });
 
-    testWidgets('while searching the footer says so and the refresh button '
-        'is off and turns', (tester) async {
-      send.rows = [row('p1', 'Pixel 8', chosen: true)];
-      send.set(searching: true);
-      await pump(tester, list(desktop: true), desktop: true);
-      expect(find.text(en.searching), findsOneWidget);
-      expect(find.text('1 selected'), findsNothing);
-      final action = tester.widget<IconAction>(find.byType(IconAction));
-      expect(action.onPressed, isNull);
-      expect(action.symbol, Symbol.refresh);
-      expect(action.turning, isTrue);
+  group('last seen, in words', () {
+    final at = DateTime.utc(2026, 11, 29, 12);
+    String short(Strings s, Duration ago) =>
+        s.seenShort(seenAgoOf(at, ago), now: at);
+    String long(Strings s, Duration ago) =>
+        s.seenLong(seenAgoOf(at, ago), now: at);
+
+    test('English', () {
+      expect(short(en, const Duration(seconds: 5)), 'just now');
+      expect(short(en, const Duration(minutes: 1)), '1m ago');
+      expect(short(en, const Duration(hours: 23)), '23h ago');
+      expect(short(en, const Duration(days: 6)), '6d ago');
+      expect(long(en, const Duration(seconds: 5)), 'just now');
+      expect(long(en, const Duration(minutes: 1)), '1 min ago');
+      expect(long(en, const Duration(hours: 1)), '1 hr ago');
+      expect(long(en, const Duration(days: 1)), '1 day ago');
+      expect(long(en, const Duration(days: 2)), '2 days ago');
+      expect(en.lastSeen('12m ago'), 'Last seen 12m ago');
     });
 
-    testWidgets('no rows: the box says so', (tester) async {
-      await pump(tester, list(desktop: true), desktop: true);
-      expect(find.text('No devices found'), findsOneWidget);
-      expect(find.text(en.noDevicesHelp), findsOneWidget);
+    test('Russian, with its three forms', () {
+      expect(short(ru, const Duration(seconds: 5)), 'только что');
+      expect(short(ru, const Duration(minutes: 12)), '12 мин назад');
+      expect(short(ru, const Duration(hours: 2)), '2 ч назад');
+      expect(short(ru, const Duration(days: 3)), '3 дн. назад');
+      expect(long(ru, const Duration(minutes: 1)), '1 минуту назад');
+      expect(long(ru, const Duration(minutes: 3)), '3 минуты назад');
+      expect(long(ru, const Duration(minutes: 12)), '12 минут назад');
+      expect(long(ru, const Duration(minutes: 21)), '21 минуту назад');
+      expect(long(ru, const Duration(hours: 1)), '1 час назад');
+      expect(long(ru, const Duration(hours: 2)), '2 часа назад');
+      expect(long(ru, const Duration(hours: 5)), '5 часов назад');
+      expect(long(ru, const Duration(days: 1)), '1 день назад');
+      expect(long(ru, const Duration(days: 4)), '4 дня назад');
+      expect(long(ru, const Duration(days: 6)), '6 дней назад');
+      expect(ru.lastSeen('2 ч назад'), 'Было в сети 2 ч назад');
     });
 
-    testWidgets('many rows scroll inside a box at most 320 high', (
-      tester,
-    ) async {
-      send.rows = [for (var i = 0; i < 12; i++) row('p$i', 'Device $i')];
-      await pump(tester, list(desktop: true), desktop: true);
-      expect(
-        tester.getSize(find.byKey(const ValueKey('recipients-rows'))).height,
-        320,
-      );
-      expect(tester.takeException(), isNull);
+    test('Serbian, with its three forms', () {
+      expect(short(sr, const Duration(seconds: 5)), 'upravo');
+      expect(short(sr, const Duration(minutes: 12)), 'pre 12 min');
+      expect(short(sr, const Duration(hours: 2)), 'pre 2 h');
+      expect(short(sr, const Duration(days: 3)), 'pre 3 d');
+      expect(long(sr, const Duration(minutes: 1)), 'pre 1 minut');
+      expect(long(sr, const Duration(minutes: 3)), 'pre 3 minuta');
+      expect(long(sr, const Duration(minutes: 12)), 'pre 12 minuta');
+      expect(long(sr, const Duration(hours: 1)), 'pre 1 sat');
+      expect(long(sr, const Duration(hours: 2)), 'pre 2 sata');
+      expect(long(sr, const Duration(hours: 5)), 'pre 5 sati');
+      expect(long(sr, const Duration(days: 1)), 'pre 1 dan');
+      expect(long(sr, const Duration(days: 4)), 'pre 4 dana');
+      expect(sr.lastSeen('pre 2 h'), 'Viđen pre 2 h');
+    });
+
+    test('a week ago or more it is the day, with its year when that is '
+        'another one', () {
+      final here = DateTime(2026, 11, 29, 12);
+      final sameYear = seenAgoOf(here, const Duration(days: 20));
+      final lastYear = seenAgoOf(here, const Duration(days: 400));
+      expect(en.seenShort(sameYear, now: here), 'Nov 9');
+      expect(en.seenShort(lastYear, now: here), 'Oct 25, 2025');
+      expect(ru.seenShort(sameYear, now: here), '9 нояб.');
+      expect(ru.seenLong(lastYear, now: here), '25 окт. 2025 г.');
+      expect(sr.seenShort(sameYear, now: here), '9. nov');
+      expect(sr.seenShort(lastYear, now: here), '25. okt 2025.');
+      final moment = DateTime(2026, 12, 3, 9, 5);
+      expect(en.seenExact(moment), 'Dec 3, 2026, 09:05');
+      expect(ru.seenExact(moment), '3 дек. 2026 г., 09:05');
+      expect(sr.seenExact(moment), '3. dec 2026. 09:05');
+    });
+
+    test('how many are there and how many are not', () {
+      expect(en.devicesCount(4, 2), '4 online · 2 offline');
+      expect(en.devicesCount(3, 0), '3 online');
+      expect(ru.devicesCount(4, 2), '4 в сети · 2 не в сети');
+      expect(sr.devicesCount(4, 2), '4 na mreži · 2 van mreže');
+      expect(en.rangeOf(1, 9, 12), '1–9 of 12');
+      expect(ru.rangeOf(1, 9, 12), '1–9 из 12');
+      expect(sr.rangeOf(1, 9, 12), '1–9 od 12');
     });
   });
 
-  group('the send actions', () {
-    testWidgets('are two cards that call back, on a phone', (tester) async {
-      var file = 0, text = 0;
-      await pump(
-        tester,
-        SendActions(s: en, onFile: () => file++, onText: () => text++),
-      );
-      expect(
-        tester.getSize(find.byKey(const ValueKey('action-file'))).height,
-        108,
-      );
-      await tester.tap(find.text('Send file'));
-      await tester.tap(find.text('Send text'));
-      expect((file, text), (1, 1));
-    });
+  group('What to send', () {
+    Widget cards({
+      VoidCallback? onFile,
+      VoidCallback? onText,
+      Strings strings = en,
+      bool desktop = false,
+      bool heading = true,
+    }) => SendActions(
+      s: strings,
+      onFile: onFile,
+      onText: onText,
+      desktop: desktop,
+      heading: heading,
+    );
 
-    testWidgets('are 84 high on a narrow phone', (tester) async {
-      await pump(
-        tester,
-        SendActions(s: en, onFile: () {}, onText: () {}),
-        size: const Size(320, 568),
-      );
-      // The test font is wider than the real one and wraps the label, so
-      // the rule is read off the card's own constraint.
-      final inside = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byKey(const ValueKey('action-file')),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(inside.constraints!.minHeight, 84);
-    });
-
-    testWidgets('are off without a callback', (tester) async {
+    testWidgets('the heading, and the two cards with their pictures, each '
+        'about as high as it is wide', (tester) async {
       final handle = tester.ensureSemantics();
-      var text = 0;
-      await pump(tester, SendActions(s: en, onText: () => text++));
-      final off = find
-          .descendant(
-            of: find.byKey(const ValueKey('action-file')),
-            matching: find.byType(Semantics),
-          )
-          .first;
+      var files = 0;
+      var texts = 0;
+      await pump(tester, cards(onFile: () => files++, onText: () => texts++));
       expect(
-        tester.getSemantics(off),
+        tester.getSemantics(find.text('What to send')),
+        matchesSemantics(label: 'What to send', isHeader: true),
+      );
+      final file = find.byKey(const ValueKey('action-file'));
+      final text = find.byKey(const ValueKey('action-text'));
+      expect(
+        find.descendant(of: file, matching: find.text('Files & folders')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: text, matching: find.text('Text')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<SendArt>(
+              find.descendant(of: file, matching: find.byType(SendArt)),
+            )
+            .kind,
+        SendArtKind.filesAndFolders,
+      );
+      expect(
+        tester
+            .widget<SendArt>(
+              find.descendant(of: text, matching: find.byType(SendArt)),
+            )
+            .kind,
+        SendArtKind.text,
+      );
+      final size = tester.getSize(file);
+      expect(size.height, closeTo(size.width, 1));
+      expect(tester.getSize(text), size);
+      expect(
+        tester.getTopLeft(text).dx,
+        greaterThan(tester.getTopRight(file).dx),
+      );
+      expect(
+        tester.getSemantics(file),
         matchesSemantics(
-          label: 'Send file',
+          label: 'Files & folders',
           isButton: true,
           hasEnabledState: true,
-          isEnabled: false,
+          isEnabled: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isFocusable: true,
         ),
       );
-      await tester.tap(find.text('Send file'));
-      await tester.pump();
-      await tester.tap(find.text('Send text'));
-      expect(text, 1);
+      await tester.tap(file);
+      await tester.tap(text);
+      expect((files, texts), (1, 1));
       handle.dispose();
     });
 
-    testWidgets('on a computer are 82 high, 92 from 955 of the window, 66 '
-        'under 680', (tester) async {
-      Future<double> height(Size size, {double? column}) async {
-        final actions = SendActions(
-          s: en,
-          onFile: () {},
-          onText: () {},
-          desktop: true,
-        );
-        await pump(
-          tester,
-          column == null ? actions : SizedBox(width: column, child: actions),
-          desktop: true,
-          size: size,
-        );
-        return tester.getSize(find.byKey(const ValueKey('action-file'))).height;
-      }
-
-      expect(await height(const Size(900, 700)), 82);
-      expect(await height(const Size(955, 700)), 92);
-      expect(await height(const Size(954, 700)), 82);
-      expect(await height(const Size(680, 700)), 82);
-      expect(await height(const Size(679, 700)), 66);
-      expect(await height(const Size(420, 700)), 66);
-      expect(await height(const Size(810, 560)), 82);
-      expect(await height(const Size(1100, 700), column: 500), 92);
+    testWidgets('with no callback a card is off: faded, and a tap does '
+        'nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, cards());
+      final file = find.byKey(const ValueKey('action-file'));
+      expect(
+        find.descendant(of: file, matching: find.byType(ColorFiltered)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(
+          find.descendant(of: file, matching: find.byType(Semantics)).first,
+        ),
+        matchesSemantics(
+          label: 'Files & folders',
+          isButton: true,
+          hasEnabledState: true,
+        ),
+      );
+      await tester.tap(file, warnIfMissed: false);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
     });
 
-    for (final desktop in [false, true]) {
-      for (final brightness in Brightness.values) {
-        testWidgets(
-          'are the design\'s cards ${desktop ? 'on a computer' : 'on a '
-                    'phone'}, ${brightness.name}: each in its own colour, its '
-          'picture above its centred words, rounded 24, no arrow',
-          (tester) async {
-            await pump(
-              tester,
-              SendActions(
-                s: en,
-                onFile: () {},
-                onText: () {},
-                desktop: desktop,
-              ),
-              desktop: desktop,
-              size: desktop ? const Size(810, 700) : const Size(390, 844),
-              brightness: brightness,
-            );
-            final p = brightness == Brightness.dark
-                ? Palette.dark
-                : Palette.light;
-            for (final (key, fill, ink, kind, label) in [
-              (
-                'action-file',
-                p.fileCard,
-                p.fileInk,
-                SendArtKind.filesAndFolders,
-                'Send file',
-              ),
-              (
-                'action-text',
-                p.textCard,
-                p.textInk,
-                SendArtKind.text,
-                'Send text',
-              ),
-            ]) {
-              final card = find.byKey(ValueKey(key));
-              final material = tester.widget<Material>(
-                find
-                    .descendant(of: card, matching: find.byType(Material))
-                    .first,
-              );
-              expect(material.color, fill, reason: key);
-              final shape = material.shape! as RoundedRectangleBorder;
-              expect(
-                shape.borderRadius,
-                BorderRadius.circular(24),
-                reason: key,
-              );
-              expect(
-                shape.side.color,
-                ink.withValues(alpha: 0.09),
-                reason: key,
-              );
-              final art = tester.widget<SendArt>(
-                find.descendant(of: card, matching: find.byType(SendArt)),
-              );
-              expect(art.kind, kind);
-              expect(art.color, ink);
-              final words = find.descendant(
-                of: card,
-                matching: find.text(label),
-              );
-              expect(tester.widget<Text>(words).style!.color, ink);
-              expect(tester.widget<Text>(words).textAlign, TextAlign.center);
-              // The picture is above the words, and both in the middle.
-              final picture = tester.getRect(
-                find.descendant(of: card, matching: find.byType(SendArt)),
-              );
-              final box = tester.getRect(card);
-              expect(picture.bottom, lessThan(tester.getRect(words).top));
-              expect(picture.center.dx, closeTo(box.center.dx, 0.5));
-              expect(
-                tester.getRect(words).center.dx,
-                closeTo(box.center.dx, 0.5),
-              );
-              expect(
-                find.descendant(of: card, matching: find.byType(SymbolIcon)),
-                findsNothing,
-                reason: 'no arrow, no sign: $key',
-              );
-            }
-          },
-        );
+    testWidgets('on an iPhone or iPad the first card is Files, with the '
+        'picture of files alone', (tester) async {
+      await pump(tester, cards(strings: stringsOf(Lang.en, apple: 'iPad')));
+      final file = find.byKey(const ValueKey('action-file'));
+      expect(
+        find.descendant(of: file, matching: find.text('Files')),
+        findsOneWidget,
+      );
+      expect(find.text('Files & folders'), findsNothing);
+      expect(
+        tester
+            .widget<SendArt>(
+              find.descendant(of: file, matching: find.byType(SendArt)),
+            )
+            .kind,
+        SendArtKind.files,
+      );
+    });
+
+    testWidgets('the keyboard reaches a card, and Enter presses it', (
+      tester,
+    ) async {
+      var files = 0;
+      await pump(tester, cards(onFile: () => files++, onText: () {}));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(files, 1);
+    });
+
+    testWidgets('a computer\'s small window has the cards alone, in the '
+        'middle and no wider than the design has them', (tester) async {
+      await pump(
+        tester,
+        cards(desktop: true, heading: false, onFile: () {}, onText: () {}),
+        desktop: true,
+        size: const Size(420, 540),
+      );
+      expect(find.text('What to send'), findsNothing);
+      final file = find.byKey(const ValueKey('action-file'));
+      final text = find.byKey(const ValueKey('action-text'));
+      expect(
+        tester.getTopRight(text).dx - tester.getTopLeft(file).dx,
+        closeTo(278, 1),
+      );
+      expect(
+        tester.getTopLeft(file).dx,
+        closeTo(420 - tester.getTopRight(text).dx, 1),
+      );
+      final size = tester.getSize(file);
+      expect(size.height, closeTo(size.width, 1));
+    });
+
+    for (final lang in Lang.values) {
+      for (final desktop in [false, true]) {
+        testWidgets('at text ×2 in ${lang.code} '
+            '(${desktop ? 'computer' : 'phone'}): the words are whole, the '
+            'cards grow to hold them', (tester) async {
+          final s = stringsOf(lang);
+          final size = desktop ? const Size(420, 540) : const Size(320, 568);
+          await pump(
+            tester,
+            cards(strings: s, desktop: desktop, onFile: () {}, onText: () {}),
+            desktop: desktop,
+            size: size,
+            textScale: 2,
+          );
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, '${lang.code} ×2');
+          fit.whole(tester, find.text(s.sendFiles), 'files');
+          fit.whole(tester, find.text(s.sendTextButton), 'text');
+          await fit.reachable(tester, find.text(s.sendFiles), size, 'files');
+          await fit.reachable(
+            tester,
+            find.text(s.sendTextButton),
+            size,
+            'text',
+          );
+        });
       }
     }
 
-    testWidgets('in a computer\'s narrow window they are rounded 19', (
-      tester,
-    ) async {
+    testWidgets('where a word would not fit in half the row, the cards '
+        'stand one under the other', (tester) async {
+      // The test font is near twice as wide as a real one.
       await pump(
         tester,
-        SendActions(s: en, onFile: () {}, onText: () {}, desktop: true),
-        desktop: true,
-        size: const Size(420, 700),
-      );
-      final material = tester.widget<Material>(
-        find
-            .descendant(
-              of: find.byKey(const ValueKey('action-file')),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
-      expect(
-        (material.shape! as RoundedRectangleBorder).borderRadius,
-        BorderRadius.circular(19),
-      );
-    });
-
-    testWidgets('a card that is off is paler and has less colour; one that '
-        'is on is drawn as it is', (tester) async {
-      await pump(tester, SendActions(s: en, onText: () {}));
-      Finder within(String key, Type type) => find.descendant(
-        of: find.byKey(ValueKey(key)),
-        matching: find.byType(type),
-      );
-      expect(
-        tester.widget<Opacity>(within('action-file', Opacity)).opacity,
-        0.58,
-      );
-      expect(within('action-file', ColorFiltered), findsOneWidget);
-      expect(within('action-text', Opacity), findsNothing);
-      expect(within('action-text', ColorFiltered), findsNothing);
-    });
-
-    testWidgets('long Russian words in two cards on 320 do not overflow', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        SendActions(s: ru, onFile: () {}, onText: () {}),
+        cards(strings: ru, onFile: () {}, onText: () {}),
         size: const Size(320, 568),
-        textScale: 1.3,
+        textScale: 2,
+        wordFont: false,
       );
+      final file = find.byKey(const ValueKey('action-file'));
+      final text = find.byKey(const ValueKey('action-text'));
+      expect(
+        tester.getTopLeft(text).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(file).dy),
+      );
+      expect(tester.getSize(file).width, tester.getSize(text).width);
+    });
+
+    testWidgets('dark: the cards paint, on and off', (tester) async {
+      await pump(tester, cards(onFile: () {}), brightness: Brightness.dark);
       expect(tester.takeException(), isNull);
     });
   });

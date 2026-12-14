@@ -1153,7 +1153,10 @@ void main() {
       Future<void> wait(Duration time) => Future<void>.delayed(time);
 
       /// Two files arrive whole; [whole] false: the second is cut off.
-      Future<AppController> arrived({bool whole = true}) async {
+      Future<AppController> arrived({
+        bool whole = true,
+        bool hidden = false,
+      }) async {
         final (c, phone) = await started();
         final id =
             (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
@@ -1164,6 +1167,7 @@ void main() {
           await phone.done(id);
         } else {
           await eventually(() => c.arrival != null);
+          if (hidden) c.closeArrival();
           c.cancelReceiving();
         }
         await eventually(() => c.lastArrival != null);
@@ -1209,13 +1213,30 @@ void main() {
         expect(c.resultsGoneAt, c.lastArrival!.ended);
       });
 
-      test('an arrival that did not all come stays', () async {
+      test('an arrival that did not all come stays while its page is '
+          'open, and is gone once that page is closed: it was looked '
+          'at', () async {
         resultStays = const Duration(milliseconds: 40);
         final c = await arrived(whole: false);
         expect(c.lastArrival!.ok, isFalse);
-        c.closeArrival();
         await wait(const Duration(milliseconds: 200));
         expect(c.resultsGoneAt, isNull);
+        c.closeArrival();
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
+      });
+
+      test('an arrival that did not all come and was reopened is gone '
+          'once that page is closed', () async {
+        resultStays = const Duration(milliseconds: 40);
+        final c = await arrived(whole: false, hidden: true);
+        expect(c.lastArrival!.ok, isFalse);
+        expect(c.arrival, isNull);
+        await wait(const Duration(milliseconds: 200));
+        expect(c.resultsGoneAt, isNull);
+        c.showLastArrival();
+        expect(c.resultsGoneAt, isNull);
+        c.closeArrival();
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
       });
 
       test('nothing is told after the app closed', () async {

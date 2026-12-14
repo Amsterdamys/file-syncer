@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/art.dart';
 import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/connection_page.dart';
@@ -61,23 +61,15 @@ const smallest = Size(420, 540);
 
 /// What a computer's window still cuts inside a word with the system's text
 /// large in a narrow window, exactly as `docs/open-items.md` lists it
-/// ("Words cut in two on the computer"): in Russian the send cards, the
-/// count under the devices and words of the settings' rows; in Serbian the
-/// send cards. Each goes from here when it is fixed. A cut of any other
+/// ("Words cut in two on the computer"): in Russian, words of the
+/// settings' rows. Each goes from here when it is fixed. A cut of any other
 /// text, or in another language, fails.
 final knownCuts = {
   for (final s in [stringsOf(Lang.ru), stringsOf(Lang.ru, windows: true)]) ...[
-    s.sendFiles,
-    s.sendTextButton,
-    for (var count = 0; count <= 8; count++) s.selectedCount(count),
     s.afterSaved,
     s.saveAutomatically,
     s.joinButton,
     s.addDevice,
-  ],
-  for (final s in [stringsOf(Lang.sr), stringsOf(Lang.sr, windows: true)]) ...[
-    s.sendFiles,
-    s.sendTextButton,
   ],
 };
 
@@ -211,8 +203,13 @@ void main() {
   SendActions actions(WidgetTester tester) =>
       tester.widget<SendActions>(find.byType(SendActions));
 
-  ActivityView card(WidgetTester tester) =>
-      tester.widget<ActivityCard>(find.byType(ActivityCard)).view;
+  HomePanelView card(WidgetTester tester) =>
+      tester.widget<HomePanel>(find.byType(HomePanel)).view;
+
+  List<HomePanelView> panels(WidgetTester tester) => [
+    for (final panel in tester.widgetList<HomePanel>(find.byType(HomePanel)))
+      panel.view,
+  ];
 
   SendView going(String name, {Transfer? progress, SendStage? step}) =>
       SendView(
@@ -250,22 +247,23 @@ void main() {
   });
 
   group('what the window holds', () {
-    testWidgets('home shows Send to, the two actions and Activity', (
-      tester,
-    ) async {
+    testWidgets('home shows Send to with the devices, and What to send '
+        'with its two cards; nothing else', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
       for (final label in [
         'Send to',
-        'Send file',
-        'Send text',
-        'Activity',
+        'What to send',
+        'Files & folders',
+        'Text',
         'Settings',
         'File Syncer',
-        'No transfers yet',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
+      expect(find.text('Activity'), findsNothing);
+      expect(find.text('No transfers yet'), findsNothing);
+      expect(find.byType(HomePanel), findsNothing);
       expect(find.byType(RecipientList), findsOneWidget);
       expect(find.byType(SendActions), findsOneWidget);
       expect(
@@ -316,76 +314,76 @@ void main() {
       );
     });
 
-    testWidgets('at 810 wide Activity stands beside the sending controls', (
-      tester,
-    ) async {
+    testWidgets('at 810 wide the two cards stand beside the devices, a '
+        'hairline between them', (tester) async {
       await pump(tester);
+      final list = tester.getRect(find.byType(RecipientList));
+      final cards = tester.getRect(find.byType(SendActions));
+      expect(cards.left, greaterThan(list.right));
       expect(
-        tester.getTopLeft(find.text('Activity')).dx,
-        greaterThan(tester.getTopRight(find.text('Send to')).dx),
-      );
-      expect(
-        tester.getTopLeft(find.text('Activity')).dy,
+        tester.getTopLeft(find.text('What to send')).dy,
         closeTo(tester.getTopLeft(find.text('Send to')).dy, 8),
       );
+      final line = tester.getRect(find.byKey(const ValueKey('home-hairline')));
+      expect(line.left, greaterThan(list.right));
+      expect(line.right, lessThan(cards.left));
+      // The devices have a little more of the width than the cards.
+      expect(list.width, greaterThan(cards.width));
     });
 
-    testWidgets('at 600 wide Activity is under them', (tester) async {
+    testWidgets('at 600 wide the cards are under the devices, without '
+        'their heading and without the hairline', (tester) async {
       await pump(tester, size: const Size(600, 620));
       expect(
-        tester.getTopLeft(find.text('Activity')).dy,
-        greaterThan(tester.getRect(find.byType(SendActions)).bottom),
+        tester.getRect(find.byType(SendActions)).top,
+        greaterThan(tester.getRect(find.byType(RecipientList)).bottom),
       );
+      expect(find.text('What to send'), findsNothing);
+      expect(find.byKey(const ValueKey('home-hairline')), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the content stands as drawn: 24 under the bar and 4% of the '
-        'window from the sides (16 to 42), and in a compact window 16 under '
-        'the bar and 4% (14 to 22)', (tester) async {
+    testWidgets('the content stands as drawn: 34 from the sides in a wide '
+        'window, 42 from 1100, 22 in a compact one', (tester) async {
       await pump(tester);
-      expect(tester.getTopLeft(find.text('Send to')).dx, closeTo(32.4, 0.01));
+      expect(tester.getTopLeft(find.text('Send to')).dx, 34);
+      expect(tester.getRect(find.byType(RecipientList)).left, 34);
+      expect(tester.getRect(find.byType(SendActions)).right, usual.width - 34);
+      expect(
+        tester.getRect(find.byType(RecipientList)).top,
+        kDeskBarHeight + 30,
+      );
+      await pump(tester, size: const Size(1100, 735));
+      expect(tester.getRect(find.byType(RecipientList)).left, 42);
+      expect(
+        tester.getRect(find.byType(RecipientList)).top,
+        kDeskBarHeight + 40,
+      );
+      await pump(tester, size: const Size(420, 540));
+      expect(tester.getRect(find.byType(RecipientList)).left, 22);
+      expect(tester.getRect(find.byType(SendActions)).right, 420 - 22);
+      expect(
+        tester.getRect(find.byType(RecipientList)).top,
+        kDeskBarHeight + 12,
+      );
+    });
+
+    testWidgets('two panes from 760 of the window\'s width, one column '
+        'under', (tester) async {
+      await pump(tester, size: const Size(760, 620));
       expect(
         tester.getRect(find.byType(SendActions)).left,
-        closeTo(32.4, 0.01),
+        greaterThan(tester.getRect(find.byType(RecipientList)).right),
       );
+      await pump(tester, size: const Size(759, 620));
       expect(
-        tester.getRect(find.byType(RecipientList)).top,
-        closeTo(kDeskBarHeight + 24, 0.01),
-      );
-      await pump(tester, size: const Size(1300, 800));
-      expect(tester.getRect(find.byType(RecipientList)).left, 42);
-      await pump(tester, size: const Size(420, 540));
-      expect(
-        tester.getRect(find.byType(RecipientList)).left,
-        closeTo(16.8, 0.01),
-      );
-      expect(
-        tester.getRect(find.byType(RecipientList)).top,
-        kDeskBarHeight + 16,
-      );
-      await pump(tester, size: const Size(300, 540));
-      expect(tester.getRect(find.byType(RecipientList)).left, 14);
-    });
-
-    testWidgets('two columns from 680 of the window\'s width, one under', (
-      tester,
-    ) async {
-      await pump(tester, size: const Size(680, 620));
-      expect(
-        tester.getTopLeft(find.text('Activity')).dx,
-        greaterThan(tester.getTopRight(find.text('Send to')).dx),
-      );
-      await pump(tester, size: const Size(679, 620));
-      expect(
-        tester.getTopLeft(find.text('Activity')).dy,
-        greaterThan(tester.getRect(find.byType(SendActions)).bottom),
+        tester.getRect(find.byType(SendActions)).top,
+        greaterThan(tester.getRect(find.byType(RecipientList)).bottom),
       );
     });
 
-    testWidgets('a compact window fills its height: Activity is at the foot, '
-        'its heading 17, and the devices scroll inside their card', (
-      tester,
-    ) async {
+    testWidgets('a compact window fills its height: the cards are at the '
+        'foot, and the devices scroll inside their grid', (tester) async {
       send.rows = [
         for (var i = 0; i < 12; i++)
           DeviceChoice(
@@ -394,64 +392,46 @@ void main() {
             chosen: false,
           ),
       ];
-      await pump(tester, size: smallest);
+      await pump(tester, size: smallest, wordFont: true);
       expect(tester.takeException(), isNull);
-      final heading = find.text('Activity');
-      expect(tester.widget<Text>(heading).style!.fontSize, 17);
-      // The status stands at the window's foot, 12 above it.
+      // The cards stand at the window's foot, 12 above it.
       expect(
-        tester.getRect(find.byType(ActivityPane)).bottom,
+        tester.getRect(find.byType(SendActions)).bottom,
         closeTo(smallest.height - 12, 0.5),
       );
-      // The actions and the heading can be hit where they are.
       for (final target in [
         find.byKey(const ValueKey('action-file')),
         find.byKey(const ValueKey('action-text')),
-        heading,
       ]) {
-        final box = tester.getRect(target);
-        expect(
-          box.bottom,
-          lessThanOrEqualTo(smallest.height),
-          reason: '$target',
-        );
         expect(target.hitTestable(), findsOneWidget, reason: '$target');
       }
-      // Not all rows fit: the rows scroll in their card.
-      final rows = tester.getRect(
-        find.byKey(const ValueKey('recipients-rows')),
-      );
+      // Not all devices fit: they scroll in their grid.
+      final grid = find.byKey(const ValueKey('recipients-grid'));
       expect(
-        rows.bottom,
+        tester.getRect(grid).bottom,
         lessThan(tester.getRect(find.byType(SendActions)).top),
       );
       final scrollable = tester.state<ScrollableState>(
-        find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
-          matching: find.byType(Scrollable),
-        ),
+        find.descendant(of: grid, matching: find.byType(Scrollable)),
       );
       expect(scrollable.position.pixels, 0);
-      await tester.drag(
-        find.byKey(const ValueKey('recipients-rows')),
-        const Offset(0, -200),
-      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+      await tester.drag(grid, const Offset(0, -200));
       await tester.pump();
       expect(scrollable.position.pixels, greaterThan(0));
-      expect(tester.getTopLeft(heading).dy, greaterThan(rows.bottom));
       expect(tester.takeException(), isNull);
     });
-    testWidgets('maximized, home is centred and at most 1300 wide; the bar '
+
+    testWidgets('maximized, home is centred and at most 1100 wide; the bar '
         'spans the window', (tester) async {
       // A much larger window, and one that fills a screen.
       for (final size in const [Size(1800, 900), Size(1920, 1080)]) {
         await pump(tester, size: size);
         expect(tester.takeException(), isNull, reason: '$size');
-        // The columns stand 42 inside the content's edges (4% of the
-        // window, at most 42).
+        // The panes stand 42 inside the content's edges.
         final left = tester.getRect(find.byType(RecipientList)).left - 42;
-        final right = tester.getRect(find.byType(ActivityPane)).right + 42;
-        expect(right - left, closeTo(1300, 0.01), reason: '$size: 1300 wide');
+        final right = tester.getRect(find.byType(SendActions)).right + 42;
+        expect(right - left, closeTo(1100, 0.01), reason: '$size: 1100 wide');
         expect(
           left,
           closeTo(size.width - right, 0.01),
@@ -473,7 +453,12 @@ void main() {
         app.set(problem: notFindable, hint: notificationsOff);
         await tester.pump();
         expect(tester.takeException(), isNull);
+        // One strip at a time: the problem first, the hint after it.
         expect(find.text(notFindable), findsOneWidget);
+        expect(find.text(notificationsOff), findsNothing);
+        app.set(hint: notificationsOff);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
         expect(find.text(notificationsOff), findsOneWidget);
         final page = tester.widget<Material>(
           find
@@ -1041,7 +1026,7 @@ void main() {
         'closes the composer', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
@@ -1143,14 +1128,14 @@ void main() {
   });
 
   group('sending', () {
-    testWidgets('Send file and Send text are off without a target', (
+    testWidgets('Files & folders and Text are off without a target', (
       tester,
     ) async {
       await pump(tester);
       expect(actions(tester).onFile, isNull);
       expect(actions(tester).onText, isNull);
-      await tester.tap(find.text('Send file'));
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Files & folders'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       expect(app.fakeShell.calls, isEmpty);
       expect(send.calls, isEmpty);
@@ -1183,7 +1168,8 @@ void main() {
       await tester.pump();
       expect(actions(tester).onFile, isNull);
       expect(actions(tester).onText, isNull);
-      expect(find.text('Sending files'), findsOneWidget);
+      expect(find.text('Sending to Pixel 8'), findsOneWidget);
+      expect(find.text('Next send'), findsOneWidget);
     });
 
     testWidgets('a tick on a device is applied at once, without Done', (
@@ -1226,7 +1212,7 @@ void main() {
         PickedFile(File('/Users/me/b.pdf')),
       ];
       await pump(tester);
-      await tester.tap(find.text('Send file'));
+      await tester.tap(find.text('Files & folders'));
       await tester.pump();
       expect(app.fakeShell.calls, ['chooseFiles']);
       // They are listed for the user to look at, not sent.
@@ -1246,14 +1232,14 @@ void main() {
         ..folderApart = true
         ..folderPicked = [PickedFile(File(r'C:\Trip\a.jpg'), folder: 'Trip')];
       await pump(tester);
-      await tester.tap(find.text('Send file'));
+      await tester.tap(find.text('Files & folders'));
       await tester.pumpAndSettle();
       expect(find.text('What do you want to send?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(app.fakeShell.calls, isEmpty);
       expect(send.calls, isEmpty);
-      await tester.tap(find.text('Send file'));
+      await tester.tap(find.text('Files & folders'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('A folder'));
       await tester.pumpAndSettle();
@@ -1347,29 +1333,29 @@ void main() {
       send.show(null);
       await tester.pumpAndSettle();
       final ticked = [
-        for (final row in tester.widgetList<RecipientRow>(
-          find.byType(RecipientRow),
+        for (final row in tester.widgetList<RecipientTile>(
+          find.byType(RecipientTile),
         ))
           if (row.choice.chosen) row.choice.device.id,
       ];
       expect(ticked, [phone.id, pc.id]);
     });
 
-    testWidgets('a tap on the status opens the popup of the send it is '
+    testWidgets('a tap on a panel opens the page of the send it is '
         'about', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
       send.set(running: true);
       send.activeView = going('Pixel 8');
       await tester.pump();
-      await tester.tap(find.text('Sending files'));
+      await tester.tap(find.text('Sending to Pixel 8'));
       expect(send.calls, ['showCurrent']);
     });
 
     testWidgets('Send file cancelled sends nothing', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(find.text('Send file'));
+      await tester.tap(find.text('Files & folders'));
       await tester.pump();
       expect(app.fakeShell.calls, ['chooseFiles']);
       expect(send.calls, isEmpty);
@@ -1380,7 +1366,7 @@ void main() {
       app.current = app.current.copyWith(target: phone);
       send.unsent = 'Buy milk';
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       expect(find.byType(ComposePage), findsOneWidget);
       expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
@@ -1395,7 +1381,7 @@ void main() {
         ],
       );
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(NameChip, 'Pixel 8'), findsOneWidget);
       expect(find.widgetWithText(NameChip, 'PC'), findsOneWidget);
@@ -1406,7 +1392,7 @@ void main() {
       app.current = app.current.copyWith(target: phone);
       send.unsent = 'draft';
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
@@ -1419,7 +1405,7 @@ void main() {
     testWidgets('Send text sends the typed text', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Buy milk');
       await tester.pump();
@@ -1436,7 +1422,7 @@ void main() {
       app.current = app.current.copyWith(target: phone);
       send.unsent = 'Buy milk';
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       send.unsent = 'came back meanwhile';
       await tester.enterText(find.byType(TextField).last, 'Buy milk and bread');
@@ -1450,7 +1436,7 @@ void main() {
     testWidgets('Send text cancelled sends nothing', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
-      await tester.tap(find.text('Send text'));
+      await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -1924,11 +1910,11 @@ void main() {
     );
   });
 
-  testWidgets('files that were saved are said in Activity, and once that was '
-      'shown long enough it has no transfers to say again', (tester) async {
+  testWidgets('files that were saved are said in a panel, and once that was '
+      'shown long enough it is gone', (tester) async {
     final at = DateTime(2026, 11, 29, 14);
     app.lastEnded = Arrival(
-      from: 'MacBook Pro',
+      from: 'Pixel 8',
       count: 1,
       bytes: 1200000,
       over: true,
@@ -1939,12 +1925,11 @@ void main() {
     );
     await pump(tester);
     expect(find.text('Files saved'), findsOneWidget);
-    expect(find.text('No transfers yet'), findsNothing);
+    expect(card(tester).tone, PanelTone.good);
     app.gone = at;
     app.set();
     await tester.pump();
-    expect(find.byType(ActivityCard), findsNothing);
-    expect(find.text('No transfers yet'), findsOneWidget);
+    expect(find.byType(HomePanel), findsNothing);
   });
 
   group('the tutorial', () {
@@ -1982,7 +1967,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
-      expect(find.text('Send file'), findsOneWidget);
+      expect(find.text('Files & folders'), findsOneWidget);
     });
 
     testWidgets('a Mac keeps the ? in its bar in Settings too', (tester) async {
@@ -2182,7 +2167,7 @@ void main() {
     });
   });
 
-  group('Activity', () {
+  group('the panels', () {
     const far = Transfer(
       done: 4200000000,
       total: 10000000000,
@@ -2190,78 +2175,73 @@ void main() {
       left: Duration(minutes: 3, seconds: 10),
     );
 
-    testWidgets('while a send runs it shows how far it is, and Stop sending '
-        'stops the send', (tester) async {
+    testWidgets('while a send runs its panel shows how far it is; stopping '
+        'it is on its page, not on home', (tester) async {
       await pump(tester);
-      expect(find.text('Stop sending'), findsNothing);
       send.set(running: true);
       send.activeView = going('Pixel 8', progress: far);
       await tester.pump();
       expect(card(tester).fraction, 0.42);
-      await tester.tap(find.text('Stop sending'));
-      expect(send.calls, contains('cancel'));
-      expect(app.calls, isNot(contains('cancelReceiving')));
+      expect(card(tester).tone, PanelTone.outgoing);
+      expect(find.text('42%'), findsOneWidget);
+      expect(find.text('Stop sending'), findsNothing);
     });
 
-    testWidgets('a send can be stopped before there is anything to '
-        'measure', (tester) async {
+    testWidgets('before there is anything to measure the panel has no bar', (
+      tester,
+    ) async {
       await pump(tester);
       send.set(running: true);
       send.activeView = going('Pixel 8', step: SendStage.looking);
       await tester.pump();
       expect(card(tester).fraction, isNull);
-      await tester.tap(find.text('Stop sending'));
-      expect(send.calls, contains('cancel'));
+      expect(find.byKey(const ValueKey('panel-bar')), findsNothing);
     });
 
-    testWidgets('while files arrive it shows how far they are, and Stop '
-        'stops them', (tester) async {
+    testWidgets('while files arrive their panel shows how far they are, and '
+        'opens their page', (tester) async {
       await pump(tester);
       app.arriving = const Transfer(done: 1000000000, total: 4000000000);
       app.set(receiving: 'Receiving file 1 of 2…');
       await tester.pump();
       expect(card(tester).fraction, 0.25);
-      await tester.tap(find.text('Stop receiving'));
-      expect(app.calls, contains('cancelReceiving'));
-      expect(send.calls, isNot(contains('cancel')));
+      expect(card(tester).tone, PanelTone.incoming);
+      expect(find.text('Stop receiving'), findsNothing);
+      await tester.tap(find.byType(HomePanel));
+      expect(app.calls, contains('showArrival'));
     });
 
-    testWidgets('when it is over the bar and Stop are gone', (tester) async {
+    testWidgets('when a send is over its panel is gone', (tester) async {
       await pump(tester);
       send.set(running: true);
       send.activeView = going('Pixel 8', progress: far);
       await tester.pump();
+      expect(find.byType(HomePanel), findsOneWidget);
       send.activeView = null;
       send.set(
         running: false,
-        lastSent: ('Cancelled. Nothing was sent.', DateTime(2026, 12, 2, 10)),
-        lastSentOk: false,
+        lastSent: ('Sent 1 to Pixel 8.', DateTime(2026, 12, 2, 10)),
       );
       await tester.pump();
-      expect(find.text('Cancelled. Nothing was sent.'), findsOneWidget);
-      expect(find.text('Stop sending'), findsNothing);
-      expect(find.byType(Meter), findsNothing);
+      expect(find.byType(HomePanel), findsNothing);
+      expect(find.text('Sent 1 to Pixel 8.'), findsNothing);
     });
 
-    testWidgets('a computer with nothing yet says No transfers yet', (
-      tester,
-    ) async {
+    testWidgets('a computer with nothing going on has no panel and no '
+        'Activity', (tester) async {
       await pump(tester);
-      expect(find.byType(ActivityCard), findsNothing);
-      expect(find.text('No transfers yet'), findsOneWidget);
-      expect(symbolsOf(tester, find.text('No transfers yet')), [
-        Symbol.activity,
-      ]);
+      expect(find.byType(HomePanel), findsNothing);
+      expect(find.byType(ProblemStrip), findsNothing);
+      expect(find.text('No transfers yet'), findsNothing);
     });
 
-    testWidgets('says news of both directions, and its sign follows the '
-        'kind of news', (tester) async {
+    testWidgets('each direction has its panel and its colour: sending, '
+        'receiving, what was saved, what did not go', (tester) async {
       app.current = app.current.copyWith(target: phone);
       await pump(tester);
       app.set(receiving: 'Receiving file 2 of 5…');
       await tester.pump();
-      expect(find.text('Receiving files'), findsOneWidget);
-      expect(card(tester).tone, ActivityTone.live);
+      expect(card(tester).tone, PanelTone.incoming);
 
       app
         ..lastEnded = Arrival(
@@ -2277,129 +2257,144 @@ void main() {
         ..set();
       await tester.pump();
       expect(find.text('Files saved'), findsOneWidget);
-      expect(card(tester).tone, ActivityTone.good);
+      expect(card(tester).tone, PanelTone.good);
 
       send.set(running: true);
       send.activeView = going('Pixel 8');
       await tester.pump();
-      expect(find.text('Sending files'), findsOneWidget);
-      expect(card(tester).tone, ActivityTone.live);
+      expect(find.text('Sending to Pixel 8'), findsOneWidget);
+      expect(panels(tester).first.tone, PanelTone.outgoing);
 
+      app
+        ..lastEnded = null
+        ..set();
       send.activeView = null;
-      send.set(
-        running: false,
-        lastSent: ('No answer from Pixel 8.', DateTime(2026, 11, 29, 14, 40)),
-        lastSentOk: false,
+      send.unsentView = const SendView(
+        targets: ['Pixel 8'],
+        files: [FileView(name: 'a.pdf', bytes: 1200000)],
+        phase: SendPhase.over,
+        devices: [DeviceView(name: 'Pixel 8', stage: DeviceStage.failed)],
       );
+      send.set(running: false);
       await tester.pump();
-      expect(find.text('No answer from Pixel 8.'), findsOneWidget);
-      expect(card(tester).tone, ActivityTone.bad);
+      expect(find.text('Delivery incomplete'), findsOneWidget);
+      expect(card(tester).tone, PanelTone.held);
+      await tester.tap(find.byType(HomePanel));
+      expect(send.calls, contains('showUndelivered'));
     });
 
-    testWidgets('the computer shows a problem and the notifications hint '
-        'above the card', (tester) async {
+    testWidgets('the computer shows a problem in a strip above the panels, '
+        'and the notifications hint when there is no problem', (tester) async {
       app.current = app.current.copyWith(target: phone);
-      send.set(
-        lastSent: ('Sent 4 to Pixel 8.', DateTime(2026, 11, 29, 14, 30)),
+      send.waits = const Waiting(
+        targets: ['Pixel 8'],
+        count: 1,
+        left: Duration(minutes: 9),
       );
       await pump(tester);
       app.set(problem: 'Port 8765 is in use.', hint: notificationsOff);
       await tester.pump();
-      final top = tester.getRect(find.text('Sent 4 to Pixel 8.')).top;
+      final top = tester.getRect(find.byType(HomePanel)).top;
       expect(find.text('Port 8765 is in use.'), findsOneWidget);
+      expect(find.text(notificationsOff), findsNothing);
       expect(
         tester.getRect(find.text('Port 8765 is in use.')).bottom,
-        lessThan(tester.getRect(find.text(notificationsOff)).top),
+        lessThan(top),
       );
-      expect(tester.getRect(find.text(notificationsOff)).bottom, lessThan(top));
       expect(tester.takeException(), isNull, reason: 'still fits the window');
+      app.set(hint: notificationsOff);
+      await tester.pump();
+      expect(find.text(notificationsOff), findsOneWidget);
+      expect(
+        tester.getRect(find.text(notificationsOff)).bottom,
+        lessThan(tester.getRect(find.byType(HomePanel)).top),
+      );
       app.set();
       await tester.pump();
-      expect(find.text(notificationsOff), findsNothing);
-      expect(find.text('Sent 4 to Pixel 8.'), findsOneWidget);
+      expect(find.byType(ProblemStrip), findsNothing);
+      expect(find.byType(HomePanel), findsOneWidget);
     });
 
-    testWidgets('the last files are listed at 810 wide and not at 600', (
-      tester,
-    ) async {
-      send.latestView = finished('Pixel 8');
-      send.latestShowable = true;
+    testWidgets('two panels stand beside each other at 810 wide and under '
+        'each other at 420', (tester) async {
+      app.current = app.current.copyWith(target: phone);
+      send.set(running: true);
+      send.activeView = going('Pixel 8', progress: far);
+      app.arriving = const Transfer(done: 1000000000, total: 4000000000);
+      app.set(receiving: 'Receiving file 1 of 2…');
       await pump(tester);
-      expect(find.text('Files sent'), findsOneWidget);
-      expect(find.text('Itinerary.pdf'), findsOneWidget);
-      expect(find.text('2 files · 8.2 MB'), findsOneWidget);
-      await pump(tester, size: const Size(600, 620));
-      expect(find.text('Itinerary.pdf'), findsNothing);
-      // Compact: the count stands beside the heading.
-      expect(find.text('2 files'), findsOneWidget);
+      Rect box(String id) => tester.getRect(find.byKey(ValueKey('panel-$id')));
+      expect(box('receiving').left, greaterThan(box('sending').right));
+      expect(box('receiving').top, box('sending').top);
+      expect(
+        box('sending').bottom,
+        lessThan(tester.getRect(find.byType(RecipientList)).top),
+      );
+      await pump(tester, size: smallest);
+      expect(box('receiving').top, greaterThan(box('sending').bottom));
       expect(tester.takeException(), isNull);
     });
 
     for (final code in ['ru', 'sr']) {
-      testWidgets('the whole column at text x2 in "$code" in a 420 x 540 '
-          'window: a problem, the hint and a waiting card with long names; '
-          'Stop and Send file can be reached', (tester) async {
+      testWidgets('everything above the devices at text x2 in "$code" in a '
+          '420 x 540 window: a problem, something unsent and a wait with '
+          'long names; the panels and Files & folders can be reached', (
+        tester,
+      ) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         app.current = app.current.copyWith(language: code, target: phone);
         final s = app.strings;
         send.waits = Waiting(
-          targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+          targets: const [
+            'Windows laptop of the second floor office',
+            'Office laptop with a very long device name',
+            "Jordan's MacBook Pro",
+          ],
           count: 12,
           left: const Duration(minutes: 10),
           since: DateTime(2026, 12, 3, 10),
           vpn: true,
-          have: ['D' * 30],
+          have: const ['Pixel 8'],
         );
-        send.set(
-          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
-          lastSentOk: false,
+        send.unsentView = const SendView(
+          targets: ['Office laptop with a very long device name'],
+          files: [FileView(name: 'a.pdf', bytes: 1200000)],
+          phase: SendPhase.over,
+          devices: [
+            DeviceView(
+              name: 'Office laptop with a very long device name',
+              stage: DeviceStage.failed,
+            ),
+          ],
         );
         app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
         await pumpLocalized(tester, size: smallest);
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, 'here', known: knownCuts);
         for (final target in [
-          find.text(s.stopAllWaiting),
+          find.byKey(const ValueKey('panel-unsent')),
+          find.byKey(const ValueKey('panel-waiting')),
           find.text(s.sendFiles),
         ]) {
-          await tester.ensureVisible(target);
-          await tester.pumpAndSettle();
-          expect(target.hitTestable(), findsOneWidget);
+          await fit.reachable(tester, target, smallest, '$target');
         }
-        await tester.tap(find.text(s.stopAllWaiting));
-        expect(send.calls, contains('cancelWaiting'));
+        await tester.ensureVisible(find.byKey(const ValueKey('panel-waiting')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('panel-waiting')));
+        expect(send.calls, contains('showWaiting'));
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, 'here', known: knownCuts);
       });
     }
 
-    testWidgets('a result with a 75-character file name fits at 810 x 620 '
-        'in Russian', (tester) async {
-      app.current = app.current.copyWith(language: 'ru', target: phone);
-      send.latestView = SendView(
-        targets: const ['MacBook Pro'],
-        files: [FileView(name: '${'long-file-name-' * 5}.pdf', bytes: 2400000)],
-        phase: SendPhase.over,
-        ok: true,
-        ended: DateTime(2026, 11, 29, 14),
-        devices: const [
-          DeviceView(name: 'MacBook Pro', stage: DeviceStage.sent),
-        ],
-      );
-      await pumpLocalized(tester);
-      expect(find.text('long-file-name-' * 5 + '.pdf'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('the card opens the details of the last result', (
-      tester,
-    ) async {
+    testWidgets('a send that went well leaves nothing on home', (tester) async {
       send.latestView = finished('Pixel 8');
       send.latestShowable = true;
       await pump(tester);
-      await tester.tap(find.text('Files sent'));
-      expect(send.calls, contains('showLatest'));
+      expect(find.byType(HomePanel), findsNothing);
+      expect(find.text('Files sent'), findsNothing);
+      expect(find.text('Itinerary.pdf'), findsNothing);
     });
   });
 
@@ -2420,22 +2415,19 @@ void main() {
         s.sendTo,
         s.sendFiles,
         s.sendTextButton,
-        s.activity,
         s.settings,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text(s.noTransfersYet), findsOneWidget);
 
       app.set(problem: s.computerNotFindable, hint: s.notificationsOff);
-      send.set(
-        lastSent: (s.notFoundVpn('W' * 30), DateTime(2026, 11, 29, 14, 30)),
-        lastSentOk: false,
-      );
+      send.noticeLine = s.notFoundVpn('W' * 30);
+      send.set();
       await tester.pump();
       expect(tester.takeException(), isNull);
+      expect(find.text(s.notFoundVpn('W' * 30)), findsOneWidget);
       // Everything on home is reachable by scrolling.
-      await tester.ensureVisible(find.text(s.notificationsOff));
+      await tester.ensureVisible(find.text(s.computerNotFindable));
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text(s.sendFiles));
@@ -2591,12 +2583,12 @@ void main() {
       app.current = app.current.copyWith(
         language: code,
         name: 'W' * 30,
-        target: SavedDevice(id: 'p1', name: 'W' * 30),
+        target: SavedDevice(id: 'w1', name: 'W' * 30),
         folder: '/Users/me/${'long-folder-name/' * 8}',
       );
       send.rows = [
         DeviceChoice(
-          SavedDevice(id: 'p1', name: 'W' * 30),
+          SavedDevice(id: 'w1', name: 'W' * 30),
           found: true,
           chosen: true,
         ),
@@ -2870,7 +2862,7 @@ void main() {
 
         // Home with no device.
         holds('home with no device');
-        await reachable(find.byType(IconAction), 'search again');
+        await reachable(find.text(s.searchAgain), 'search again');
         for (final label in [s.settings, s.sendFiles, s.sendTextButton]) {
           await reachable(find.text(label), label);
         }
@@ -2889,7 +2881,7 @@ void main() {
         await tester.pump();
         holds('home with eight devices');
         final rows = find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
+          of: find.byKey(const ValueKey('recipients-grid')),
           matching: find.byType(Scrollable),
         );
         // The page scrolls when the cards are tall, and bringing a row
@@ -2976,15 +2968,16 @@ void main() {
     }
   }
 
-  // The room the compact home reserves for Send file and Send text is the
-  // height they are drawn at, at every width from 420 to 679.
-  final widths = [for (var w = 420; w < 680; w += 3) w, 455, 471, 679]..sort();
+  // The two cards hold their words at every width of the window, compact
+  // and wide.
+  final widths = [for (var w = 420; w < 830; w += 3) w, 455, 471, 759, 760]
+    ..sort();
   for (final windows in [false, true]) {
     for (final code in ['en', 'ru', 'sr']) {
       for (final scale in [1.0, 1.5, 2.0]) {
-        testWidgets('the send buttons\' room is as high as they are drawn in '
-            '"$code" at text ×$scale on ${windows ? 'Windows' : 'a Mac'}, at '
-            'every width from 420 to 679', (tester) async {
+        testWidgets('the two cards hold their words in "$code" at text '
+            '×$scale on ${windows ? 'Windows' : 'a Mac'}, at every width '
+            'from 420 to 829', (tester) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final pcApp = FakeApp(windows: windows);
@@ -3011,15 +3004,16 @@ void main() {
           for (final w in widths) {
             tester.view.physicalSize = Size(w.toDouble(), 540);
             await tester.pump();
-            final side = (w * 0.04).clamp(14.0, 22.0);
-            final reserved = desktopActionsHeight(
-              tester.element(find.byType(DeskHome)),
-              s,
-              w - 2 * side,
-            );
-            final drawn = tester.getSize(find.byType(SendActions)).height;
-            if ((drawn - reserved).abs() > 0.01) {
-              off.add('$w: reserved $reserved, drawn $drawn');
+            final e = tester.takeException();
+            if (e != null) off.add('$w: ${e.toString().split('\n').first}');
+            for (final label in [s.sendFiles, s.sendTextButton]) {
+              final words = tester.renderObject<RenderParagraph>(
+                find.descendant(
+                  of: find.byType(SendActions),
+                  matching: find.text(label),
+                ),
+              );
+              if (words.didExceedMaxLines) off.add('$w: $label is cut');
             }
           }
           expect(off, isEmpty);
@@ -3029,8 +3023,8 @@ void main() {
   }
 
   // Eight devices, two ticked, the last not found, and a window that holds
-  // the page; with [full] also a full Activity column (a problem, the hint
-  // and a waiting card). The devices are [named], by default with names of
+  // the page; with [full] also everything above the devices (a problem, a
+  // send with something unsent and a wait). The devices are [named], by default with names of
   // 30 characters; those numbered in [outdated] still run version 1, and
   // those numbered in [missing] were not found either.
   Future<({FakeSend send, List<String> names, Strings s})> pumpEight(
@@ -3060,16 +3054,23 @@ void main() {
     ];
     if (full) {
       pcSend.waits = Waiting(
-        targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+        targets: const [
+          'Windows laptop of the second floor office',
+          'Office laptop with a very long device name',
+        ],
         count: 12,
         left: const Duration(minutes: 10),
         since: DateTime(2026, 12, 3, 10),
         vpn: true,
-        have: ['D' * 30],
+        have: const ['Pixel 8'],
       );
-      pcSend.set(
-        lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
-        lastSentOk: false,
+      pcSend.unsentView = const SendView(
+        targets: ["Jordan's MacBook Pro"],
+        files: [FileView(name: 'a.pdf', bytes: 1200000)],
+        phase: SendPhase.over,
+        devices: [
+          DeviceView(name: "Jordan's MacBook Pro", stage: DeviceStage.failed),
+        ],
       );
       pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
     }
@@ -3098,22 +3099,22 @@ void main() {
     for (final code in ['en', 'ru', 'sr']) {
       for (final scale in [1.0, 2.0]) {
         testWidgets('Tab through eight devices in "$code" at text ×$scale '
-            '${full ? 'with a full Activity column ' : ''}at 420 × 540 keeps '
-            'the focused row whole in the list and in the window', (
+            '${full ? 'with panels above them ' : ''}at 420 × 540 keeps '
+            'the focused tile whole in the grid and in the window', (
           tester,
         ) async {
           final eight = await pumpEight(tester, code, scale, full: full);
           final rows = find.descendant(
-            of: find.byKey(const ValueKey('recipients-rows')),
+            of: find.byKey(const ValueKey('recipients-grid')),
             matching: find.byType(Scrollable),
           );
           Finder rowOf(String name) => find.ancestor(
             of: find.text(name),
-            matching: find.byType(RecipientRow),
+            matching: find.byType(RecipientTile),
           );
           // The focused row, by its name, or null.
           String? focused() => FocusManager.instance.primaryFocus?.context
-              ?.findAncestorWidgetOfExactType<RecipientRow>()
+              ?.findAncestorWidgetOfExactType<RecipientTile>()
               ?.choice
               .device
               .name;
@@ -3174,13 +3175,10 @@ void main() {
       ) async {
         final eight = await pumpEight(tester, code, scale, full: true);
         final rows = find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
+          of: find.byKey(const ValueKey('recipients-grid')),
           matching: find.byType(Scrollable),
         );
-        // The list shows the first two rows whole and nothing of the
-        // third, which it has built out of sight, under them.
         final third = find.text(eight.names[2], skipOffstage: false);
-        expect(find.text(eight.names[2]), findsNothing);
         await tester.ensureVisible(third);
         await tester.pumpAndSettle();
         final shown = tester.getRect(third);
@@ -3196,16 +3194,12 @@ void main() {
   }
 
   // A device that still runs version 1 says "update File Syncer there"
-  // under its name, in place of its state: the room the compact home keeps
-  // for the devices counts that line. With sample names two such rows stand
-  // whole in the list. With 30-character names each is taller than half of
-  // the 320 the rows take at most by the design, and the rows take as much
-  // as the first two need: both stand whole all the same.
+  // under its name, in place of its presence, and cannot be ticked.
   for (final long in [false, true]) {
     testWidgets('two devices that still run version 1, first of eight, with '
-        '${long ? '30-character' : 'sample'} names, in "ru" at text ×2 with a '
-        'full Activity column at 420 × 540: the room kept for each is what '
-        'it is drawn at, and both stand whole in the list', (tester) async {
+        '${long ? '30-character' : 'sample'} names, in "ru" at text ×2 with '
+        'panels above them at 420 × 540: each says so whole, and can be '
+        'reached', (tester) async {
       final eight = await pumpEight(
         tester,
         'ru',
@@ -3217,69 +3211,30 @@ void main() {
             : ['iPad', 'Pixel 8', for (var i = 2; i < 8; i++) 'Device $i'],
       );
       expect(tester.takeException(), isNull);
-      final page = find
-          .descendant(
-            of: find.byType(DeskHome),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      tester.state<ScrollableState>(page).position.jumpTo(0);
-      await tester.pump();
-      final list = tester.getRect(
-        find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      final side = (smallest.width * 0.04).clamp(14.0, 22.0);
-      for (final (i, name) in eight.names.take(2).indexed) {
-        final row = find.ancestor(
+      for (final name in eight.names.take(2)) {
+        final tile = find.ancestor(
           of: find.text(name),
-          matching: find.byType(RecipientRow),
+          matching: find.byType(RecipientTile),
         );
-        expect(
-          find.descendant(of: row, matching: find.text(eight.s.outdatedHint)),
-          findsOneWidget,
-          reason: name,
+        final hint = find.descendant(
+          of: tile,
+          matching: find.text(eight.s.outdatedHint),
         );
-        final box = tester.getRect(row);
-        // What is kept for the row is what it is drawn at, with the line
-        // under it.
-        final kept = desktopRowHeight(
-          tester.element(find.byType(DeskHome)),
-          eight.s,
-          eight.send.recipients[i],
-          false,
-          smallest.width - 2 * side,
-        );
-        expect(kept, closeTo(box.height + 1, 0.5), reason: name);
-        expect(
-          box.top,
-          greaterThanOrEqualTo(list.top - 0.5),
-          reason: '$name starts inside the list',
-        );
-        expect(
-          box.bottom,
-          lessThanOrEqualTo(list.bottom + 0.5),
-          reason: '$name ends inside the list',
-        );
+        expect(hint, findsOneWidget, reason: name);
+        await fit.reachable(tester, hint, smallest, name);
       }
       expect(tester.takeException(), isNull);
+      fit.wordsWhole(tester, 'here', known: knownCuts);
     });
   }
 
-  // A device that was not found says so under its name, and a 30-character
-  // name at text ×2 takes two lines: two such rows are taller than the 320
-  // the rows take at most by the design. The rows then take as much as the
-  // first two need, so that both stand whole, and the room the compact home
-  // keeps for the list is what the list is drawn at: nothing is left blank
-  // under the send buttons.
+  // A device that is away says Offline under its name, and a 30-character
+  // name at text ×2 takes more than one line.
   for (final code in ['en', 'ru', 'sr']) {
-    testWidgets('two devices that were not found, first of eight, with '
-        '30-character names, in "$code" at text ×2 with a full Activity '
-        'column at 420 × 540: both stand whole in the list, the room kept '
-        'for the list is what it is drawn at, and nothing is left blank '
-        'under the send buttons', (tester) async {
+    testWidgets('two devices that are away, first of eight, with '
+        '30-character names, in "$code" at text ×2 with panels above them '
+        'at 420 × 540: each says so, can be reached and ticked, and nothing '
+        'is left blank under the two cards', (tester) async {
       final eight = await pumpEight(
         tester,
         code,
@@ -3288,74 +3243,52 @@ void main() {
         missing: {0, 1},
       );
       expect(tester.takeException(), isNull);
+      for (final (i, name) in eight.names.take(2).indexed) {
+        final tile = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(RecipientTile),
+        );
+        expect(
+          find.descendant(
+            of: tile,
+            matching: find.textContaining(eight.s.offline),
+          ),
+          findsOneWidget,
+          reason: name,
+        );
+        await fit.reachable(tester, find.text(name), smallest, name);
+        eight.send.calls.clear();
+        await tester.tap(find.text(name));
+        expect(eight.send.calls, ['toggle d$i']);
+      }
+      // The page ends 12 under the cards.
       final page = find
           .descendant(
             of: find.byType(DeskHome),
             matching: find.byType(Scrollable),
           )
           .first;
-      tester.state<ScrollableState>(page).position.jumpTo(0);
+      final position = tester.state<ScrollableState>(page).position;
+      position.jumpTo(position.maxScrollExtent);
       await tester.pump();
-      final list = tester.getRect(
-        find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      for (final name in eight.names.take(2)) {
-        final row = find.ancestor(
-          of: find.text(name),
-          matching: find.byType(RecipientRow),
-        );
-        expect(
-          find.descendant(
-            of: row,
-            matching: find.text(eight.s.notFoundInLastSearch),
-          ),
-          findsOneWidget,
-          reason: name,
-        );
-        final box = tester.getRect(row);
-        expect(
-          box.top,
-          greaterThanOrEqualTo(list.top - 0.5),
-          reason: '$name starts inside the list',
-        );
-        expect(
-          box.bottom,
-          lessThanOrEqualTo(list.bottom + 0.5),
-          reason: '$name ends inside the list',
-        );
-      }
-      final side = (smallest.width * 0.04).clamp(14.0, 22.0);
-      final kept = desktopListMinimum(
-        tester.element(find.byType(DeskHome)),
-        eight.s,
-        eight.send.recipients,
-        smallest.width - 2 * side,
-      );
       expect(
-        kept,
-        closeTo(tester.getSize(find.byType(RecipientList)).height, 0.5),
-      );
-      // Under the send buttons only the gap before the Activity column.
-      expect(
-        tester.getRect(find.byType(ActivityPane)).top -
-            tester.getRect(find.byType(SendActions)).bottom,
-        closeTo(15, 0.5),
+        tester.getRect(find.byType(SendActions)).bottom,
+        closeTo(smallest.height - (eight.send.waits == null ? 12 : 8), 0.5),
       );
       expect(tester.takeException(), isNull);
     });
   }
 
-  // The same page with eight devices and a full Activity column: nothing
-  // overflows at any of those widths, and two device rows stand whole in
-  // the list, which can be ticked after the page is scrolled to it.
+  // The same page with eight devices and panels above them: nothing
+  // overflows at any of those widths, and a device can be ticked after
+  // the grid is scrolled to it.
   for (final code in ['en', 'ru', 'sr']) {
     for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('eight devices and a full Activity column in "$code" at '
-          'text ×$scale: no overflow from 420 to 679 wide, and at 420 × 540 '
-          'two rows stand whole in the list and can be ticked', (tester) async {
+      testWidgets('eight devices with panels above them in "$code" at '
+          'text ×$scale: no overflow from 420 to 829 wide, and at 420 × 540 '
+          'a device further down can be scrolled to and ticked', (
+        tester,
+      ) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final pcApp = FakeApp();
@@ -3372,16 +3305,23 @@ void main() {
             ),
         ];
         pcSend.waits = Waiting(
-          targets: ['A', 'B', 'C'].map((c) => c * 30).toList(),
+          targets: const [
+            'Windows laptop of the second floor office',
+            'Office laptop with a very long device name',
+          ],
           count: 12,
           left: const Duration(minutes: 10),
           since: DateTime(2026, 12, 3, 10),
           vpn: true,
-          have: ['D' * 30],
+          have: const ['Pixel 8'],
         );
-        pcSend.set(
-          lastSent: (s.notFound('E' * 30), DateTime(2026, 12, 3, 10, 5)),
-          lastSentOk: false,
+        pcSend.unsentView = const SendView(
+          targets: ["Jordan's MacBook Pro"],
+          files: [FileView(name: 'a.pdf', bytes: 1200000)],
+          phase: SendPhase.over,
+          devices: [
+            DeviceView(name: "Jordan's MacBook Pro", stage: DeviceStage.failed),
+          ],
         );
         pcApp.set(problem: s.computerNotFindable, hint: s.notificationsOff);
         sized(tester, smallest);
@@ -3413,37 +3353,13 @@ void main() {
         // At 420 × 540.
         tester.view.physicalSize = smallest;
         await tester.pumpAndSettle();
-        final page = find
-            .descendant(
-              of: find.byType(DeskHome),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        tester.state<ScrollableState>(page).position.jumpTo(0);
-        await tester.pump();
         final rows = find.descendant(
-          of: find.byKey(const ValueKey('recipients-rows')),
+          of: find.byKey(const ValueKey('recipients-grid')),
           matching: find.byType(Scrollable),
         );
-        final viewport = tester.getRect(rows);
-        for (final name in names.take(2)) {
-          final row = find.ancestor(
-            of: find.text(name),
-            matching: find.byType(RecipientRow),
-          );
-          expect(row, findsOneWidget, reason: name);
-          final box = tester.getRect(row);
-          expect(
-            box.top,
-            greaterThanOrEqualTo(viewport.top - 0.5),
-            reason: '$name starts inside the list',
-          );
-          expect(
-            box.bottom,
-            lessThanOrEqualTo(viewport.bottom + 0.5),
-            reason: '$name ends inside the list',
-          );
-        }
+        // The page is scrolled to the grid first: the panels stand above.
+        await tester.ensureVisible(rows);
+        await tester.pumpAndSettle();
         // Ticked after the list is scrolled to the row.
         final third = find.text(names[2]);
         bool inList() =>
@@ -3541,8 +3457,8 @@ void main() {
       // yet; nothing to send with.
       expect(find.byType(DeskBar), findsOneWidget);
       expect(find.text('Settings'), findsNothing);
-      expect(find.text('Send file'), findsNothing);
-      expect(find.byType(ActivityPane), findsNothing);
+      expect(find.text('Files & folders'), findsNothing);
+      expect(find.byType(HomePanels), findsNothing);
       expect(find.byType(TextField), findsNothing);
       final bar = tester.getRect(find.byType(DeskBar));
       final setup = tester.getRect(find.byType(CircleSetup));
@@ -3842,29 +3758,102 @@ void main() {
     expect(find.textContaining('Closing the window'), findsNothing);
   });
 
+  // Home at the three sizes the design is drawn at, with no device, a few
+  // and many, in each language, at the usual text and at twice its size.
+  for (final size in const [smallest, usual, Size(1190, 735)]) {
+    for (final lang in Lang.values) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('home at ${size.width.round()} × ${size.height.round()} '
+            'in ${lang.code} at text ×$scale with 0, 1, 2, 3, 9 and 12 '
+            'devices: no word is cut, and the devices, Search again and the '
+            'two cards can be reached', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          app.current = app.current.copyWith(language: lang.code);
+          final s = app.strings;
+          for (final count in [0, 1, 2, 3, 9, 12]) {
+            final where = '$count devices';
+            send.rows = [
+              for (var i = 0; i < count; i++)
+                DeviceChoice(
+                  SavedDevice(id: 'd$i', name: fit.sampleNames[i % 4]),
+                  found: i.isEven,
+                  chosen: i == 0,
+                  lastSeen: i.isEven
+                      ? null
+                      : DateTime.now().toUtc().subtract(
+                          Duration(minutes: 12 + i),
+                        ),
+                ),
+            ];
+            await pump(tester, size: size, wordFont: true);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: where);
+            fit.wordsWhole(tester, where);
+            for (final label in [
+              s.searchAgain,
+              s.sendFiles,
+              s.sendTextButton,
+            ]) {
+              fit.whole(tester, find.text(label), '$where: $label');
+              await fit.reachable(
+                tester,
+                find.text(label),
+                size,
+                '$where: $label',
+              );
+            }
+            if (count == 0) {
+              await fit.reachable(tester, find.text(s.addDevice), size, where);
+            } else {
+              if (count > 1) {
+                await fit.reachable(
+                  tester,
+                  find.byKey(const ValueKey('select-all')),
+                  size,
+                  where,
+                );
+              }
+              await fit.reachable(
+                tester,
+                find.byKey(const ValueKey('d0')),
+                size,
+                where,
+              );
+            }
+            expect(tester.takeException(), isNull, reason: where);
+            await tester.pumpWidget(const SizedBox());
+          }
+        });
+      }
+    }
+  }
+
   group('sends that wait for their device', () {
     const waiting = Waiting(
       targets: ['Pixel 8'],
       count: 2,
       left: Duration(minutes: 9),
     );
-    const line = 'Waiting for a device';
+    const line = 'Waiting for Pixel 8';
 
     setUp(() => app.current = app.current.copyWith(target: phone));
 
-    testWidgets('the status says whom they wait for and for how long, and '
-        'Stop all waiting sends gives them up', (tester) async {
+    testWidgets('the panel says whom they wait for and for how long, and a '
+        'click opens them', (tester) async {
       await pump(tester);
       send.waits = waiting;
       send.set();
       await tester.pump();
       expect(find.text(line), findsOneWidget);
-      expect(find.text('Pixel 8 · about 9 min left'), findsOneWidget);
-      expect(find.text('2 sends waiting'), findsOneWidget);
-      expect(card(tester).tone, ActivityTone.wait);
-      await tester.tap(find.text('Stop all waiting sends'));
-      expect(send.calls, contains('cancelWaiting'));
-      expect(send.calls, isNot(contains('cancel')));
+      expect(
+        find.text('9:00 left to reconnect · 2 sends waiting'),
+        findsOneWidget,
+      );
+      expect(card(tester).tone, PanelTone.held);
+      await tester.tap(find.text(line));
+      expect(send.calls, contains('showWaiting'));
+      expect(send.calls, isNot(contains('cancelWaiting')));
     });
 
     testWidgets('more can be sent meanwhile, also to another device', (
@@ -3876,11 +3865,11 @@ void main() {
       await tester.pump();
       expect(actions(tester).onFile, isNotNull);
       expect(actions(tester).onText, isNotNull);
+      expect(find.text('Send to'), findsOneWidget);
     });
 
-    testWidgets('what did not go meanwhile stands under the waiting', (
-      tester,
-    ) async {
+    testWidgets('what did not go meanwhile has its own panel, before the '
+        'waiting', (tester) async {
       await pump(tester);
       send.waits = Waiting(
         targets: const ['Pixel 8'],
@@ -3888,36 +3877,37 @@ void main() {
         left: const Duration(minutes: 6),
         since: DateTime(2026, 12, 3, 10),
       );
-      send.set(
-        lastSent: (
-          'Sent 0 of 2. The connection was lost.',
-          DateTime(2026, 12, 3, 10, 4),
-        ),
-        lastSentOk: false,
+      send.unsentView = const SendView(
+        targets: ['Pixel 8'],
+        files: [
+          FileView(name: 'a.pdf', bytes: 1200000),
+          FileView(name: 'b.pdf', bytes: 1200000),
+        ],
+        phase: SendPhase.over,
+        devices: [DeviceView(name: 'Pixel 8', stage: DeviceStage.failed)],
       );
+      send.set();
       await tester.pump();
+      expect([for (final p in panels(tester)) p.id], ['unsent', 'waiting']);
       expect(find.text(line), findsOneWidget);
-      expect(
-        find.text('Sent 0 of 2. The connection was lost.'),
-        findsOneWidget,
-      );
-      expect(card(tester).alert, 'Sent 0 of 2. The connection was lost.');
+      expect(find.text('Delivery incomplete'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a send in front is said first, with its own Stop', (
+    testWidgets('a send in front has its own panel, before the waiting', (
       tester,
     ) async {
       await pump(tester);
-      send.waits = waiting;
+      send
+        ..waits = waiting
+        ..apart = waiting;
       send.set(running: true);
       send.activeView = going('Pixel 8');
       await tester.pump();
-      expect(find.text('Sending files'), findsOneWidget);
-      expect(find.text(line), findsNothing);
-      await tester.tap(find.text('Stop sending'));
-      expect(send.calls, contains('cancel'));
-      expect(send.calls, isNot(contains('cancelWaiting')));
+      expect([for (final p in panels(tester)) p.id], ['sending', 'waiting']);
+      await tester.tap(find.text('Sending to Pixel 8'));
+      expect(send.calls, contains('showCurrent'));
+      expect(send.calls, isNot(contains('showWaiting')));
     });
   });
 }

@@ -590,6 +590,13 @@ class SendController extends ChangeNotifier {
 
   /// The last group that ended.
   _Group? _latest;
+
+  /// The last group that ended with something unsent, until its page was
+  /// opened and closed ([undelivered]).
+  _Group? _unreviewed;
+
+  /// What was said with no send behind it ([notice]).
+  String Function(Strings s)? _notice;
   final _wanting = <_Group>[];
 
   /// Closes the popup of a send that went well.
@@ -842,11 +849,47 @@ class SendController extends ChangeNotifier {
   }
 
   /// The sends that wait for their devices; `null` when none does.
-  Waiting? get waiting {
-    final waits = [
-      for (final send in _queue)
-        if (send != _front) send,
-    ];
+  Waiting? get waiting => _waitingOf([
+    for (final send in _queue)
+      if (send != _front) send,
+  ]);
+
+  /// Those of the sends that wait which are no part of the send in front:
+  /// what home shows as waiting beside it. The devices of the send in
+  /// front that still wait are said with that send. `null` when there is
+  /// none.
+  Waiting? get waitingApart => _waitingOf(_apart);
+
+  List<_Send> get _apart => [
+    for (final send in _queue)
+      if (send != _front && send.group != _front?.group) send,
+  ];
+
+  /// The oldest files that wait apart from the send in front: what
+  /// [showWaiting] opens.
+  _Group? get _waitingFiles =>
+      _apart.where((send) => send.kind == OfferKind.files).firstOrNull?.group;
+
+  /// Whether [showWaiting] would open anything.
+  bool get canShowWaiting {
+    if (_draft != null) return false;
+    final group = _waitingFiles;
+    return group != null && group != _shown;
+  }
+
+  /// Opens the page of the oldest files that wait apart from the send in
+  /// front. Nothing for a text, which has no page, and nothing while a
+  /// list of chosen files is shown.
+  void showWaiting() {
+    final group = _waitingFiles;
+    if (!canShowWaiting || group == null) return;
+    _closing?.cancel();
+    _shown = group;
+    _wanting.remove(group);
+    _changed();
+  }
+
+  Waiting? _waitingOf(List<_Send> waits) {
     if (waits.isEmpty) return null;
     final ids = {for (final send in waits) send.target.id};
     final groups = {for (final send in waits) send.group};
@@ -956,6 +999,54 @@ class SendController extends ChangeNotifier {
     _closing?.cancel();
     _shown = group;
     _wanting.remove(group);
+    _changed();
+  }
+
+  /// The last send that ended with something unsent, files or a text,
+  /// until it was looked at: its page was opened (or stood open when it
+  /// ended) and was closed, or [dismissUndelivered]. A later send that went
+  /// well does not take it away; a later one that did not takes its
+  /// place.
+  SendView? get undelivered {
+    final group = _unreviewed;
+    return group == null ? null : _viewOf(group);
+  }
+
+  /// Whether [showUndelivered] would open anything: files, whose page is not
+  /// shown, and no list of chosen files is.
+  bool get canShowUndelivered {
+    final group = _unreviewed;
+    return group != null &&
+        group.kind == OfferKind.files &&
+        _draft == null &&
+        group != _shown;
+  }
+
+  /// Opens the page of [undelivered]. It stays until it is closed, and with
+  /// that it was looked at.
+  void showUndelivered() {
+    final group = _unreviewed;
+    if (!canShowUndelivered || group == null) return;
+    _closing?.cancel();
+    _shown = group;
+    _wanting.remove(group);
+    _changed();
+  }
+
+  /// [undelivered] was looked at some other way: a text has no page.
+  void dismissUndelivered() {
+    if (_unreviewed == null) return;
+    _unreviewed = null;
+    _changed();
+  }
+
+  /// What was said with no send behind it (a text too long, a folder
+  /// with nothing to send), until [dismissNotice] or the next send.
+  String? get notice => _notice?.call(app.strings);
+
+  void dismissNotice() {
+    if (_notice == null) return;
+    _notice = null;
     _changed();
   }
 
@@ -1188,6 +1279,8 @@ class SendController extends ChangeNotifier {
       }
     } else if (_shown != null) {
       _closing?.cancel();
+      // What ended with something unsent was looked at.
+      if (_shown == _unreviewed && _shown!.ended) _unreviewed = null;
       _shown = null;
     } else {
       return;
@@ -1307,6 +1400,8 @@ class SendController extends ChangeNotifier {
     if (draft != null) _deleteCopies(draft.files);
     _shown = null;
     _latest = null;
+    _unreviewed = null;
+    _notice = null;
     _wanting.clear();
     _letSleep();
     _wakeUp();
@@ -1560,6 +1655,7 @@ class SendController extends ChangeNotifier {
   void nothingInFolder() => _ended((s) => s.folderNothing);
 
   void _ended(String Function(Strings s) line) {
+    _notice = line;
     _lastSent = (line, now());
     _lastSentOk = false;
     _changed();
@@ -1592,6 +1688,7 @@ class SendController extends ChangeNotifier {
       return null;
     }
     if (_disposed) return null;
+    _notice = null;
     final made = now();
     final until = made.add(waitFor);
     final group = _Group(kind);
@@ -1982,6 +2079,7 @@ class SendController extends ChangeNotifier {
       final at = now();
       group.endedAt = at;
       _latest = group;
+      if (!group.ok) _unreviewed = group;
       _wanting.remove(group);
       if (_shown == group && group.ok) {
         // Everything went: nothing to deal with, so it goes by itself.

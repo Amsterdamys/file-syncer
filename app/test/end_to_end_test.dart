@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screensync/src/activity.dart';
+import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/direct_search.dart';
 import 'package:screensync/src/finder.dart';
@@ -837,7 +837,7 @@ void main() {
       ]);
       await eventually(() => send.waiting != null);
       expect(send.waiting!.busy, ['Mac']);
-      expect(activityOf(app, send)!.title, 'Waiting for a busy device');
+      expect(homePanelsOf(app, send).single.meta, startsWith('Busy · '));
       expect(send.running, isFalse);
       expect(names(dest), isEmpty);
 

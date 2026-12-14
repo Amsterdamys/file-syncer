@@ -1,6 +1,8 @@
 /// Every text the app shows, in each language it speaks.
 library;
 
+import 'known_devices.dart' show SeenAgo, SeenUnit;
+
 /// The languages of the interface.
 enum Lang {
   en('en'),
@@ -86,6 +88,15 @@ String _two(int n) => n.toString().padLeft(2, '0');
   if (left < const Duration(minutes: 1)) return null;
   final minutes = (left.inSeconds / 60).ceil();
   return (minutes ~/ 60, minutes % 60);
+}
+
+/// How long the rest takes, for a short "~11 sec": (hours, minutes,
+/// seconds), the seconds only under a minute, and never less than one.
+(int, int, int) _eta(Duration left) {
+  final seconds = (left.inMilliseconds / 1000).ceil();
+  if (seconds < 60) return (0, 0, seconds < 1 ? 1 : seconds);
+  final minutes = (seconds / 60).ceil();
+  return (minutes ~/ 60, minutes % 60, 0);
 }
 
 String _stamp(DateTime now) =>
@@ -176,7 +187,6 @@ abstract class Strings {
 
   /// The notification's body for several files: "in phone-screenshots".
   String inFolder(String folder);
-  String get ready;
   String portBusy(int port);
   String get cantSave;
 
@@ -229,13 +239,6 @@ abstract class Strings {
   /// Under the buttons of an arrival that ended before all was saved.
   String get receivedKept;
 
-  /// What Activity says of the last text: copied, or saved into [folder].
-  String get textCopied;
-
-  /// What a computer says of a text saved as a file.
-  String get textSavedToFolder;
-  String textSavedTo(String folder);
-
   /// How many of an arrival's files are in the folder.
   String savedCount(int saved, int count);
 
@@ -244,11 +247,7 @@ abstract class Strings {
   /// is told a card opens.
   String get stopAllWaiting;
   String sendsWaiting(int count);
-  String deliveredTo(String names);
   String get showDetails;
-
-  /// A device that did not get what was sent, and why, in one line.
-  String failedDevice(String name, String why);
 
   /// What the cross beside a file in the list says: it is not sent.
   String leaveOut(String name);
@@ -311,7 +310,6 @@ abstract class Strings {
 
   // Both screens.
   String get sendTo;
-  String get searching;
   String get noDevices;
   String get cancel;
   String get sendFiles;
@@ -373,11 +371,7 @@ abstract class Strings {
   /// that can be sent.
   String get folderNothing;
 
-  /// A computer's home: what it says about transfers, the way back from
-  /// Settings, and what stands there before the first transfer.
-  String get activity;
   String get backToHome;
-  String get noTransfersYet;
 
   // The phone's screens.
   String get settings;
@@ -502,14 +496,8 @@ abstract class Strings {
   /// it, the computer's search button, and what tells two devices of one
   /// name apart (the last characters of the id).
   String selectedCount(int count);
-  String get notFoundInLastSearch;
   String get waitsForSelected;
-  String get searchForDevices;
   String sameNameId(String tail);
-
-  /// Above a text about to be sent, and above what came from a device.
-  /// "To iPad". No page reads it now; the activity card of Task 7 does.
-  String toTarget(String target);
 
   // Sending to several devices.
 
@@ -747,6 +735,69 @@ abstract class Strings {
 
   /// The device has no way to play the film.
   String get tutorialFailed;
+
+  // Home, as the design "Tide" has it.
+
+  /// The heading over the devices while a send is under way: what is
+  /// ticked now is for the next one.
+  String get nextSend;
+  String get clearAll;
+
+  /// A device's tile: whether it is there, and when it last was.
+  String get online;
+  String get offline;
+
+  /// "Last seen 12m ago", around [seenShort] or [seenLong].
+  String lastSeen(String ago);
+
+  /// "12m ago", "2h ago", "3d ago", "just now", or a day: for a phone's
+  /// small tile. [now] decides whether the day needs its year.
+  String seenShort(SeenAgo ago, {required DateTime now});
+
+  /// "12 min ago", "2 hr ago", "3 days ago": for a computer's tile and a
+  /// screen reader.
+  String seenLong(SeenAgo ago, {required DateTime now});
+
+  /// The exact moment, in the device's own time: "Dec 14, 2026, 09:29".
+  String seenExact(DateTime at);
+
+  /// Under the devices: what to do while none is ticked, how many are
+  /// there and how many are not ("4 online · 2 offline"), and which of
+  /// them are in view ("1–9 of 12").
+  String get tapToSelect;
+  String devicesCount(int online, int offline);
+  String rangeOf(int from, int to, int total);
+  String get showMoreDevices;
+
+  /// Beside **Search again**, while a search the user asked for runs.
+  String get searchingShort;
+  String get whatToSend;
+
+  /// The panels of what runs: "Sending to iPad", "Receiving from iPad",
+  /// and under the bar "143.7 MB left", "~11 sec", "1 more device".
+  String sendingTo(String name);
+  String sendingTextTo(String name);
+  String receivingFrom(String name);
+  String bytesLeft(int bytes);
+  String etaShort(Duration left);
+  String moreDevices(int count);
+  String get textMessage;
+
+  /// A send that waits: for the other device's user, or for the device.
+  String needsToAccept(String name);
+  String waitingFor(String names);
+  String leftToReconnect(String clock);
+  String busyLeft(String clock);
+
+  /// A send that ended with something unsent, until it was looked at.
+  String get deliveryIncomplete;
+  String unsentReview(int count);
+  String get textUnsentReview;
+  String viewAllTransfers(int count);
+
+  /// The question before a text that waits is given up.
+  String get stopWaitingTitle;
+  String stopWaitingText(String names);
 }
 
 class _En extends Strings {
@@ -790,8 +841,6 @@ class _En extends Strings {
   String textSavedTitle(String from) => 'Text from $from saved';
   @override
   String inFolder(String folder) => 'in $folder';
-  @override
-  String get ready => 'Ready to send and receive.';
   @override
   String portBusy(int port) =>
       'Port $port is in use. Quit the other copy of File Syncer.';
@@ -837,7 +886,7 @@ class _En extends Strings {
   String textSent(String target) => 'Text sent to $target.';
   @override
   String get textNotSent =>
-      'Text wasn’t sent. Open Send text to try your draft again.';
+      'Text wasn’t sent. Open Text to try your draft again.';
   @override
   String sent(int count, String target) => 'Sent $count to $target.';
   @override
@@ -874,23 +923,13 @@ class _En extends Strings {
   @override
   String get receivedKept => 'Completed files stay in your receiving folder.';
   @override
-  String get textCopied => 'Text copied';
-  @override
-  String get textSavedToFolder => 'Text saved to receiving folder';
-  @override
-  String textSavedTo(String folder) => 'Text saved to $folder';
-  @override
   String savedCount(int saved, int count) => '$saved of $count saved';
   @override
   String get stopAllWaiting => 'Stop all waiting sends';
   @override
   String sendsWaiting(int count) => '$count sends waiting';
   @override
-  String deliveredTo(String names) => 'Delivered — $names';
-  @override
   String get showDetails => 'Show details';
-  @override
-  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Don’t send $name';
   @override
@@ -928,8 +967,7 @@ class _En extends Strings {
   String get preparingTitle => 'Preparing files';
   @override
   String get textTooLong =>
-      'Text is too long. Shorten your draft in Send text and try '
-      'again.';
+      'Text is too long. Shorten your draft in Text and try again.';
   @override
   String get wentWrong => 'Something went wrong. Try again.';
   @override
@@ -938,15 +976,13 @@ class _En extends Strings {
   @override
   String get sendTo => 'Send to';
   @override
-  String get searching => 'Searching your Wi-Fi…';
-  @override
-  String get noDevices => 'No devices found';
+  String get noDevices => 'No devices nearby';
   @override
   String get cancel => 'Cancel';
   @override
-  String get sendFiles => 'Send file';
+  String get sendFiles => apple != null ? 'Files' : 'Files & folders';
   @override
-  String get sendTextButton => 'Send text';
+  String get sendTextButton => 'Text';
   @override
   String get sendTextTitle => 'Send text';
   @override
@@ -1026,11 +1062,7 @@ class _En extends Strings {
   @override
   String get settings => 'Settings';
   @override
-  String get activity => 'Activity';
-  @override
   String get backToHome => 'Back to home';
-  @override
-  String get noTransfersYet => 'No transfers yet';
   @override
   String needsAccess(String folder) =>
       'Allow file access so File Syncer can save incoming files to '
@@ -1166,24 +1198,15 @@ class _En extends Strings {
       : 'Stopped: this device has a new key. Sent $sent of $total.';
 
   @override
-  String get noDevicesHelp =>
-      'Open File Syncer on your devices, on the same Wi-Fi. Add new ones '
-      'in Settings › Add a device. A VPN can hide devices.';
+  String get noDevicesHelp => 'Open File Syncer on the same Wi-Fi.';
   @override
   String get searchAgain => 'Search again';
   @override
   String selectedCount(int count) => '$count selected';
   @override
-  String get notFoundInLastSearch => 'Not found in last search';
-  @override
-  String get waitsForSelected =>
-      'File Syncer waits up to 10 minutes for a selected device to return.';
-  @override
-  String get searchForDevices => 'Search for devices';
+  String get waitsForSelected => 'Wait up to 10 min for offline devices.';
   @override
   String sameNameId(String tail) => 'ID ending $tail';
-  @override
-  String toTarget(String target) => 'To $target';
   @override
   String get selectAll => 'Select all';
   @override
@@ -1519,6 +1542,101 @@ class _En extends Strings {
   String get pause => 'Pause';
   @override
   String get tutorialFailed => 'This video can’t be played on this device.';
+
+  @override
+  String get nextSend => 'Next send';
+  @override
+  String get clearAll => 'Clear all';
+  @override
+  String get online => 'Online';
+  @override
+  String get offline => 'Offline';
+  @override
+  String lastSeen(String ago) => 'Last seen $ago';
+
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  String _day(DateTime at, {required bool year}) =>
+      '${_months[at.month - 1]} ${at.day}${year ? ', ${at.year}' : ''}';
+
+  @override
+  String seenShort(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.justNow => 'just now',
+    SeenUnit.minutes => '${ago.count}m ago',
+    SeenUnit.hours => '${ago.count}h ago',
+    SeenUnit.days => '${ago.count}d ago',
+    SeenUnit.date => _day(
+      ago.date!.toLocal(),
+      year: ago.date!.toLocal().year != now.toLocal().year,
+    ),
+  };
+  @override
+  String seenLong(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.minutes => '${ago.count} min ago',
+    SeenUnit.hours => '${ago.count} hr ago',
+    SeenUnit.days => ago.count == 1 ? '1 day ago' : '${ago.count} days ago',
+    _ => seenShort(ago, now: now),
+  };
+  @override
+  String seenExact(DateTime at) =>
+      '${_day(at, year: true)}, ${_two(at.hour)}:${_two(at.minute)}';
+  @override
+  String get tapToSelect => 'Tap to select';
+  @override
+  String devicesCount(int online, int offline) =>
+      '$online online${offline > 0 ? ' · $offline offline' : ''}';
+  @override
+  String rangeOf(int from, int to, int total) => '$from–$to of $total';
+  @override
+  String get showMoreDevices => 'Show more devices';
+  @override
+  String get searchingShort => 'Searching';
+  @override
+  String get whatToSend => 'What to send';
+  @override
+  String sendingTo(String name) => 'Sending to $name';
+  @override
+  String sendingTextTo(String name) => 'Sending text to $name';
+  @override
+  String receivingFrom(String name) => 'Receiving from $name';
+  @override
+  String bytesLeft(int bytes) => '${size(bytes)} left';
+  @override
+  String etaShort(Duration left) => switch (_eta(left)) {
+    (0, 0, final s) => '~$s sec',
+    (0, final m, _) => '~$m min',
+    (final h, 0, _) => '~$h h',
+    (final h, final m, _) => '~$h h $m min',
+  };
+  @override
+  String moreDevices(int count) =>
+      count == 1 ? '1 more device' : '$count more devices';
+  @override
+  String get textMessage => 'Text message';
+  @override
+  String needsToAccept(String name) => '$name needs to accept';
+  @override
+  String waitingFor(String names) => 'Waiting for $names';
+  @override
+  String leftToReconnect(String clock) => '$clock left to reconnect';
+  @override
+  String busyLeft(String clock) => 'Busy · $clock left';
+  @override
+  String get deliveryIncomplete => 'Delivery incomplete';
+  @override
+  String unsentReview(int count) => '$count unsent · Review';
+  @override
+  String get textUnsentReview => 'Text not sent · Open draft';
+  @override
+  String viewAllTransfers(int count) => 'View all $count transfers';
+  @override
+  String get stopWaitingTitle => 'Stop waiting?';
+  @override
+  String stopWaitingText(String names) =>
+      'What waits for $names will not be sent.';
 }
 
 class _Ru extends Strings {
@@ -1564,8 +1682,6 @@ class _Ru extends Strings {
   String textSavedTitle(String from) => 'Текст от $from сохранён';
   @override
   String inFolder(String folder) => 'в папке $folder';
-  @override
-  String get ready => 'Можно отправлять и принимать.';
   @override
   String portBusy(int port) =>
       'Порт $port занят. Закройте другую копию File Syncer.';
@@ -1615,8 +1731,8 @@ class _Ru extends Strings {
   String textSent(String target) => 'Текст отправлен на $target.';
   @override
   String get textNotSent =>
-      'Не удалось отправить текст. Откройте «Отправить текст», чтобы '
-      'повторить попытку.';
+      'Не удалось отправить текст. Откройте «Текст», чтобы повторить '
+      'попытку.';
   @override
   String sent(int count, String target) => 'Отправлено на $target: $count.';
   @override
@@ -1654,23 +1770,13 @@ class _Ru extends Strings {
   @override
   String get receivedKept => 'Полученные файлы остаются в папке сохранения.';
   @override
-  String get textCopied => 'Текст скопирован';
-  @override
-  String get textSavedToFolder => 'Текст сохранён в папке получения';
-  @override
-  String textSavedTo(String folder) => 'Текст сохранён в $folder';
-  @override
   String savedCount(int saved, int count) => 'Сохранено $saved из $count';
   @override
   String get stopAllWaiting => 'Отменить все ожидающие отправки';
   @override
   String sendsWaiting(int count) => 'Отправок в ожидании: $count';
   @override
-  String deliveredTo(String names) => 'Доставлено — $names';
-  @override
   String get showDetails => 'Показать подробности';
-  @override
-  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Не отправлять $name';
   @override
@@ -1708,8 +1814,8 @@ class _Ru extends Strings {
   String get preparingTitle => 'Подготовка файлов';
   @override
   String get textTooLong =>
-      'Текст слишком длинный. Откройте «Отправить текст», сократите '
-      'его и попробуйте ещё раз.';
+      'Текст слишком длинный. Откройте «Текст», сократите его и '
+      'попробуйте ещё раз.';
   @override
   String get wentWrong => 'Что-то пошло не так. Попробуйте ещё раз.';
   @override
@@ -1718,15 +1824,13 @@ class _Ru extends Strings {
   @override
   String get sendTo => 'Куда отправить';
   @override
-  String get searching => 'Поиск устройств в сети Wi-Fi…';
-  @override
-  String get noDevices => 'Устройства не найдены';
+  String get noDevices => 'Рядом нет устройств';
   @override
   String get cancel => 'Отмена';
   @override
-  String get sendFiles => 'Отправить файл';
+  String get sendFiles => apple != null ? 'Файлы' : 'Файлы и папки';
   @override
-  String get sendTextButton => 'Отправить текст';
+  String get sendTextButton => 'Текст';
   @override
   String get sendTextTitle => 'Отправить текст';
   @override
@@ -1808,11 +1912,7 @@ class _Ru extends Strings {
   @override
   String get settings => 'Настройки';
   @override
-  String get activity => 'Передачи';
-  @override
   String get backToHome => 'На главный экран';
-  @override
-  String get noTransfersYet => 'Передач пока нет';
   @override
   String needsAccess(String folder) =>
       'Разрешите доступ к файлам, чтобы File Syncer мог сохранять '
@@ -1958,24 +2058,15 @@ class _Ru extends Strings {
             '$total.';
 
   @override
-  String get noDevicesHelp =>
-      'Откройте на них File Syncer в той же сети Wi-Fi. Новое добавьте: '
-      'Настройки › Добавить устройство. VPN может их скрыть.';
+  String get noDevicesHelp => 'Откройте File Syncer в той же сети Wi-Fi.';
   @override
   String get searchAgain => 'Искать снова';
   @override
   String selectedCount(int count) => 'Выбрано: $count';
   @override
-  String get notFoundInLastSearch => 'Не найдено при последнем поиске';
-  @override
-  String get waitsForSelected =>
-      'File Syncer ждёт выбранное устройство до 10 минут.';
-  @override
-  String get searchForDevices => 'Поиск устройств';
+  String get waitsForSelected => 'Устройства не в сети ждём до 10 минут.';
   @override
   String sameNameId(String tail) => 'ID оканчивается на $tail';
-  @override
-  String toTarget(String target) => 'На $target';
   @override
   String get selectAll => 'Выбрать все';
   @override
@@ -2311,6 +2402,105 @@ class _Ru extends Strings {
   @override
   String get tutorialFailed =>
       'Это видео не воспроизводится на этом устройстве.';
+
+  @override
+  String get nextSend => 'Следующая отправка';
+  @override
+  String get clearAll => 'Снять все';
+  @override
+  String get online => 'В сети';
+  @override
+  String get offline => 'Не в сети';
+  @override
+  String lastSeen(String ago) => 'Было в сети $ago';
+
+  static const _months = [
+    'янв.', 'февр.', 'марта', 'апр.', 'мая', 'июня', //
+    'июля', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
+  ];
+
+  String _day(DateTime at, {required bool year}) =>
+      '${at.day} ${_months[at.month - 1]}${year ? ' ${at.year} г.' : ''}';
+
+  @override
+  String seenShort(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.justNow => 'только что',
+    SeenUnit.minutes => '${ago.count} мин назад',
+    SeenUnit.hours => '${ago.count} ч назад',
+    SeenUnit.days => '${ago.count} дн. назад',
+    SeenUnit.date => _day(
+      ago.date!.toLocal(),
+      year: ago.date!.toLocal().year != now.toLocal().year,
+    ),
+  };
+  @override
+  String seenLong(SeenAgo ago, {required DateTime now}) {
+    final n = ago.count;
+    return switch (ago.unit) {
+      SeenUnit.minutes => '$n ${_slavic(n, 'минуту', 'минуты', 'минут')} назад',
+      SeenUnit.hours => '$n ${_slavic(n, 'час', 'часа', 'часов')} назад',
+      SeenUnit.days => '$n ${_slavic(n, 'день', 'дня', 'дней')} назад',
+      _ => seenShort(ago, now: now),
+    };
+  }
+
+  @override
+  String seenExact(DateTime at) =>
+      '${_day(at, year: true)}, ${_two(at.hour)}:${_two(at.minute)}';
+  @override
+  String get tapToSelect => 'Выберите устройства';
+  @override
+  String devicesCount(int online, int offline) =>
+      '$online в сети${offline > 0 ? ' · $offline не в сети' : ''}';
+  @override
+  String rangeOf(int from, int to, int total) => '$from–$to из $total';
+  @override
+  String get showMoreDevices => 'Показать другие устройства';
+  @override
+  String get searchingShort => 'Поиск';
+  @override
+  String get whatToSend => 'Что отправить';
+  @override
+  String sendingTo(String name) => 'Отправка на $name';
+  @override
+  String sendingTextTo(String name) => 'Отправка текста на $name';
+  @override
+  String receivingFrom(String name) => 'Получение от $name';
+  @override
+  String bytesLeft(int bytes) => 'осталось ${size(bytes)}';
+  @override
+  String etaShort(Duration left) => switch (_eta(left)) {
+    (0, 0, final s) => '~$s с',
+    (0, final m, _) => '~$m мин',
+    (final h, 0, _) => '~$h ч',
+    (final h, final m, _) => '~$h ч $m мин',
+  };
+  @override
+  String moreDevices(int count) =>
+      'ещё $count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
+  @override
+  String get textMessage => 'Текстовое сообщение';
+  @override
+  String needsToAccept(String name) => 'Подтвердите на $name';
+  @override
+  String waitingFor(String names) => 'Ожидание: $names';
+  @override
+  String leftToReconnect(String clock) => 'Ждём ещё $clock';
+  @override
+  String busyLeft(String clock) => 'Занято · ждём ещё $clock';
+  @override
+  String get deliveryIncomplete => 'Доставлено не всё';
+  @override
+  String unsentReview(int count) => 'Не отправлено: $count · Проверить';
+  @override
+  String get textUnsentReview => 'Текст не отправлен · Открыть черновик';
+  @override
+  String viewAllTransfers(int count) => 'Все передачи: $count';
+  @override
+  String get stopWaitingTitle => 'Больше не ждать?';
+  @override
+  String stopWaitingText(String names) =>
+      'То, что ждёт устройства ($names), не будет отправлено.';
 }
 
 class _Sr extends Strings {
@@ -2356,8 +2546,6 @@ class _Sr extends Strings {
   String textSavedTitle(String from) => 'Tekst od $from je sačuvan';
   @override
   String inFolder(String folder) => 'u fascikli $folder';
-  @override
-  String get ready => 'Spremno za slanje i prijem.';
   @override
   String portBusy(int port) =>
       'Port $port je zauzet. Zatvorite drugu kopiju aplikacije File Syncer.';
@@ -2410,8 +2598,7 @@ class _Sr extends Strings {
   String textSent(String target) => 'Tekst je poslat na $target.';
   @override
   String get textNotSent =>
-      'Tekst nije poslat. Otvorite „Pošalji tekst“ da pokušate '
-      'ponovo.';
+      'Tekst nije poslat. Otvorite „Tekst“ da pokušate ponovo.';
   @override
   String sent(int count, String target) => 'Poslato na $target: $count.';
   @override
@@ -2448,23 +2635,13 @@ class _Sr extends Strings {
   @override
   String get receivedKept => 'Završeni fajlovi ostaju u prijemnoj fascikli.';
   @override
-  String get textCopied => 'Tekst je kopiran';
-  @override
-  String get textSavedToFolder => 'Tekst je sačuvan u prijemnoj fascikli';
-  @override
-  String textSavedTo(String folder) => 'Tekst je sačuvan u $folder';
-  @override
   String savedCount(int saved, int count) => 'Sačuvano $saved od $count';
   @override
   String get stopAllWaiting => 'Zaustavi sva slanja na čekanju';
   @override
   String sendsWaiting(int count) => 'Slanja na čekanju: $count';
   @override
-  String deliveredTo(String names) => 'Isporučeno — $names';
-  @override
   String get showDetails => 'Prikaži detalje';
-  @override
-  String failedDevice(String name, String why) => '$name — $why';
   @override
   String leaveOut(String name) => 'Ne šalji $name';
   @override
@@ -2502,8 +2679,8 @@ class _Sr extends Strings {
   String get preparingTitle => 'Priprema fajlova';
   @override
   String get textTooLong =>
-      'Tekst je predugačak. Otvorite „Pošalji tekst“, skratite ga i '
-      'pokušajte ponovo.';
+      'Tekst je predugačak. Otvorite „Tekst“, skratite ga i pokušajte '
+      'ponovo.';
   @override
   String get wentWrong => 'Nešto nije u redu. Pokušajte ponovo.';
   @override
@@ -2512,15 +2689,13 @@ class _Sr extends Strings {
   @override
   String get sendTo => 'Pošalji na';
   @override
-  String get searching => 'Pretraga uređaja na Wi-Fi mreži…';
-  @override
-  String get noDevices => 'Nema pronađenih uređaja';
+  String get noDevices => 'Nema uređaja u blizini';
   @override
   String get cancel => 'Otkaži';
   @override
-  String get sendFiles => 'Pošalji fajl';
+  String get sendFiles => apple != null ? 'Fajlovi' : 'Fajlovi i fascikle';
   @override
-  String get sendTextButton => 'Pošalji tekst';
+  String get sendTextButton => 'Tekst';
   @override
   String get sendTextTitle => 'Pošalji tekst';
   @override
@@ -2601,11 +2776,7 @@ class _Sr extends Strings {
   @override
   String get settings => 'Podešavanja';
   @override
-  String get activity => 'Prenosi';
-  @override
   String get backToHome => 'Na početni ekran';
-  @override
-  String get noTransfersYet => 'Još nema prenosa';
   @override
   String needsAccess(String folder) =>
       'Dozvolite pristup fajlovima da bi File Syncer mogao da sačuva '
@@ -2752,24 +2923,15 @@ class _Sr extends Strings {
       : 'Zaustavljeno: ovaj uređaj ima novi ključ. Poslato $sent od $total.';
 
   @override
-  String get noDevicesHelp =>
-      'Otvorite File Syncer na svojim uređajima u istoj Wi-Fi mreži. Nove '
-      'dodajte: Podešavanja › Dodaj uređaj. VPN može da ih sakrije.';
+  String get noDevicesHelp => 'Otvorite File Syncer na istoj Wi-Fi mreži.';
   @override
   String get searchAgain => 'Pretraži ponovo';
   @override
   String selectedCount(int count) => 'Izabrano: $count';
   @override
-  String get notFoundInLastSearch => 'Poslednja pretraga ga nije pronašla';
-  @override
-  String get waitsForSelected =>
-      'File Syncer čeka izabrani uređaj do 10 minuta.';
-  @override
-  String get searchForDevices => 'Potraži uređaje';
+  String get waitsForSelected => 'Uređaje van mreže čekamo do 10 minuta.';
   @override
   String sameNameId(String tail) => 'ID se završava na $tail';
-  @override
-  String toTarget(String target) => 'Na $target';
   @override
   String get selectAll => 'Izaberi sve';
   @override
@@ -3108,6 +3270,105 @@ class _Sr extends Strings {
   @override
   String get tutorialFailed =>
       'Ovaj video ne može da se pusti na ovom uređaju.';
+
+  @override
+  String get nextSend => 'Sledeće slanje';
+  @override
+  String get clearAll => 'Poništi sve';
+  @override
+  String get online => 'Na mreži';
+  @override
+  String get offline => 'Van mreže';
+  @override
+  String lastSeen(String ago) => 'Viđen $ago';
+
+  static const _months = [
+    'jan', 'feb', 'mar', 'apr', 'maj', 'jun', //
+    'jul', 'avg', 'sep', 'okt', 'nov', 'dec',
+  ];
+
+  String _day(DateTime at, {required bool year}) =>
+      '${at.day}. ${_months[at.month - 1]}${year ? ' ${at.year}.' : ''}';
+
+  @override
+  String seenShort(SeenAgo ago, {required DateTime now}) => switch (ago.unit) {
+    SeenUnit.justNow => 'upravo',
+    SeenUnit.minutes => 'pre ${ago.count} min',
+    SeenUnit.hours => 'pre ${ago.count} h',
+    SeenUnit.days => 'pre ${ago.count} d',
+    SeenUnit.date => _day(
+      ago.date!.toLocal(),
+      year: ago.date!.toLocal().year != now.toLocal().year,
+    ),
+  };
+  @override
+  String seenLong(SeenAgo ago, {required DateTime now}) {
+    final n = ago.count;
+    return switch (ago.unit) {
+      SeenUnit.minutes => 'pre $n ${_slavic(n, 'minut', 'minuta', 'minuta')}',
+      SeenUnit.hours => 'pre $n ${_slavic(n, 'sat', 'sata', 'sati')}',
+      SeenUnit.days => 'pre $n ${_slavic(n, 'dan', 'dana', 'dana')}',
+      _ => seenShort(ago, now: now),
+    };
+  }
+
+  @override
+  String seenExact(DateTime at) =>
+      '${_day(at, year: true)} ${_two(at.hour)}:${_two(at.minute)}';
+  @override
+  String get tapToSelect => 'Izaberite uređaje';
+  @override
+  String devicesCount(int online, int offline) =>
+      '$online na mreži${offline > 0 ? ' · $offline van mreže' : ''}';
+  @override
+  String rangeOf(int from, int to, int total) => '$from–$to od $total';
+  @override
+  String get showMoreDevices => 'Prikaži još uređaja';
+  @override
+  String get searchingShort => 'Pretraga';
+  @override
+  String get whatToSend => 'Šta poslati';
+  @override
+  String sendingTo(String name) => 'Slanje na $name';
+  @override
+  String sendingTextTo(String name) => 'Slanje teksta na $name';
+  @override
+  String receivingFrom(String name) => 'Prijem od $name';
+  @override
+  String bytesLeft(int bytes) => 'još ${size(bytes)}';
+  @override
+  String etaShort(Duration left) => switch (_eta(left)) {
+    (0, 0, final s) => '~$s s',
+    (0, final m, _) => '~$m min',
+    (final h, 0, _) => '~$h h',
+    (final h, final m, _) => '~$h h $m min',
+  };
+  @override
+  String moreDevices(int count) =>
+      'još $count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String get textMessage => 'Tekstualna poruka';
+  @override
+  String needsToAccept(String name) => 'Potvrdite na uređaju $name';
+  @override
+  String waitingFor(String names) => 'Čeka se: $names';
+  @override
+  String leftToReconnect(String clock) => 'Čekamo još $clock';
+  @override
+  String busyLeft(String clock) => 'Zauzet · čekamo još $clock';
+  @override
+  String get deliveryIncomplete => 'Nije sve isporučeno';
+  @override
+  String unsentReview(int count) => 'Neposlato: $count · Pregledaj';
+  @override
+  String get textUnsentReview => 'Tekst nije poslat · Otvori nacrt';
+  @override
+  String viewAllTransfers(int count) => 'Svi prenosi: $count';
+  @override
+  String get stopWaitingTitle => 'Prestati sa čekanjem?';
+  @override
+  String stopWaitingText(String names) =>
+      'Ono što čeka uređaje ($names) neće biti poslato.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

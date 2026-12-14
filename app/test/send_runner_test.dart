@@ -459,7 +459,7 @@ void main() {
       final result = await run(net, ['t.txt'], kind: OfferKind.text);
       expect(
         result.message(en),
-        'Text wasn’t sent. Open Send text to try your draft again.',
+        'Text wasn’t sent. Open Text to try your draft again.',
       );
       expect(result.ok, isFalse);
     }
@@ -1096,7 +1096,7 @@ void main() {
         ], kind: OfferKind.text);
         expect(
           result.message(en),
-          'Text wasn’t sent. Open Send text to try your draft again.',
+          'Text wasn’t sent. Open Text to try your draft again.',
         );
       },
     );

@@ -2042,3 +2042,90 @@ need.
 - **Builder's call: "last seen" in buckets**: under a minute is just
   now; then whole minutes up to an hour, whole hours up to a day, whole
   days up to a week, then the date. The words are the next step's.
+
+## Tide: Home (2026-12-14)
+
+Home is rebuilt to the design "Tide" on a phone and on a computer
+(`designs/latest/`). What the design fixes is built as drawn; these are
+the owner's decisions and the builder's calls where it says nothing.
+
+### What the owner decided
+
+- **Activity is gone from home.** No card at the foot of a phone, no
+  column on a computer, no line about a received text. What runs or
+  needs a look is a panel above the devices; what went well leaves
+  nothing.
+- **A problem of the device is an amber strip above everything** (owner
+  agreed 2026-12-14), one at a time: `AppController.problem`, or on a
+  computer the notifications hint when there is no problem.
+- **The two actions are "Files & folders" and "Text"** under the heading
+  "What to send" (on an iPhone and iPad "Files": it cannot send a
+  folder). The sentences that quoted "Send text" say "Text" now. The
+  button inside the text box still reads "Send text".
+- **An offline device can be ticked**, and the note "Wait up to 10 min
+  for offline devices." says what that means.
+
+### Builder's calls
+
+- **Which panels, and in what order**: a line with no send behind it;
+  the send on the wire; files arriving; a send with something unsent;
+  an arrival that broke off; the sends that wait; files that were saved
+  (for the three seconds a result stays). Two are drawn, **View all N
+  transfers** opens the third: with a send, an arrival and a wait at
+  once nothing else would say that the third exists.
+- **"Unsent" stays until it was looked at**: until the page of that send
+  was opened and closed. A newer send with something unsent takes the
+  place of an older one that was never opened. For a text, which has no
+  page, the panel reads "Text not sent · Open draft", opens the box with
+  the text, and is gone with that.
+- **An arrival that broke off stays the same way**, until its page was
+  opened and closed. The design draws nothing for it; before, the card
+  stayed until something newer happened.
+- **A line with no send behind it** ("Choose a recipient to start
+  sending.", "Text is too long…", "Something went wrong…") is an amber
+  panel that a tap puts away, and the next send too. The design has no
+  place for such a line.
+- **A text that waits has no page.** A tap on its waiting panel asks
+  "Stop waiting?" and gives the wait up on a yes. Files that wait open
+  their page, where Stop is.
+- **Stop is no longer on home.** The design's panels have no button;
+  Stop sending, Stop receiving and stopping what waits are on the page a
+  panel opens.
+- **No longer said on home**: the VPN note under a waiting card (the
+  page of the send and **Check connection** say it), "Delivered — X"
+  while a send to several goes on (the meta says "1 more device"), the
+  files of the last send on a wide computer window, "Text copied" and
+  "Text saved to …". Their strings are removed. `AppController` still
+  keeps what was done with the last text (`textReceipt`); nothing reads
+  it.
+- **The phone does not show the notifications hint** (as before: it is
+  in its settings); a computer does, in the strip, when there is no
+  problem. Before, a computer showed both at once.
+- **The strip has no button.** The old red note had none either; what to
+  do is in its words.
+- **With no devices, Check connection stands beside Search again.** The
+  design's empty card has only **Add a device**; the task asked to keep
+  Check connection reachable where there is room.
+- **Select all is hidden with one device**, and the pill "N selected"
+  with none ticked.
+- **Columns give way to words.** Three columns on a phone (two on a
+  computer) become fewer when a name or a label would be cut at the
+  text size in use; the tiles grow as high as their words need. Names
+  wrap to two lines before they end in "…".
+- **The grid does not snap.** It scrolls freely inside its own area;
+  "1–9 of 12" names the rows that are whole in view and jumps a set at a
+  time, then back to the top.
+- **The dots of "Searching" stand still with reduced motion**, and only
+  a search the user asked for shows them.
+- **A computer's widths**: under 760 one column with the cards at the
+  foot and no "What to send" heading; from 760 two panes with the
+  hairline; from 1100 the roomier sizes; the page is at most 1100 wide
+  (before: 1300). The design draws 420, 810 and 1190; the thresholds
+  between them are the builder's.
+- **A phone held sideways** (at least 620 wide and under 520 high) puts
+  the cards beside the devices. An iPad keeps the phone's column, 720
+  wide in the middle. The design draws neither.
+- **Colours the design does not give**: an offline device's dot and an
+  empty tick are the muted colour mixed with the card's; the dark
+  theme's tiles and panels follow `Palette.dark`, which the builder
+  derived.

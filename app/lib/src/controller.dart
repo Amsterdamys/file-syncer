@@ -54,12 +54,12 @@ class Arrival {
   final String? folder;
 }
 
-/// How long Activity shows a result of receiving that went well (files
+/// How long home shows a result of receiving that went well (files
 /// that were all saved, what was done with a text) before it lets go of
 /// it by itself.
 const kResultStays = Duration(seconds: 3);
 
-/// What was done with the last text that arrived, for Activity.
+/// What was done with the last text that arrived, for home.
 class TextReceipt {
   const TextReceipt({
     required this.from,
@@ -284,7 +284,7 @@ class AppController extends ChangeNotifier {
   /// closes by itself.
   final Duration closeAfter;
 
-  /// How long a result of receiving that went well stays in Activity
+  /// How long a result of receiving that went well stays on home
   /// ([kResultStays]).
   final Duration resultStays;
 
@@ -402,7 +402,7 @@ class AppController extends ChangeNotifier {
   bool _lastOpen = false;
   TextReceipt? _textReceipt;
 
-  /// What takes a result that went well out of Activity: the last
+  /// What takes a result that went well off home: the last
   /// arrival's, and the receipt of a text.
   Timer? _arrivalGoing;
   Timer? _receiptGoing;
@@ -535,6 +535,7 @@ class AppController extends ChangeNotifier {
     if (coming == null || !coming.shown) {
       if (_lastOpen) {
         _lastOpen = false;
+        _lookedAt();
         _changed();
       }
       return;
@@ -542,7 +543,8 @@ class AppController extends ChangeNotifier {
     coming.shown = false;
     if (coming.over) {
       _dropArrival();
-      _arrivalInActivity();
+      _arrivalOnHome();
+      _lookedAt();
     }
     _changed();
   }
@@ -560,7 +562,7 @@ class AppController extends ChangeNotifier {
     _changed();
   }
 
-  // What the receiving pages and Activity know besides the arrival that
+  // What the receiving pages and home know besides the arrival that
   // is shown: the files that come in now, the last arrival that ended and
   // what was done with the last text.
 
@@ -594,15 +596,24 @@ class AppController extends ChangeNotifier {
   TextReceipt? get textReceipt => _textReceipt;
 
   /// Results that ended at this moment or before have been shown long
-  /// enough: Activity says nothing of them any more. It is when the last
+  /// enough: home says nothing of them any more. It is when the last
   /// arrival that went well ended, from [resultStays] after its page was
   /// gone; `null` before any. An arrival that did not all come never
   /// sets it: it stays until something newer ends.
   DateTime? get resultsGoneAt => _resultsGone;
 
-  /// The last arrival is Activity's from now on: one that went well goes
+  /// The page of the last arrival was closed with its end on it. One
+  /// that did not all come was looked at with that, and home lets go of
+  /// it; one that went well goes by itself ([_arrivalOnHome]).
+  void _lookedAt() {
+    final last = _lastArrival;
+    if (last == null || last.ok) return;
+    _resultsGone = last.ended ?? now();
+  }
+
+  /// The last arrival is home's from now on: one that went well goes
   /// from there after [resultStays].
-  void _arrivalInActivity() {
+  void _arrivalOnHome() {
     _arrivalGoing?.cancel();
     _arrivalGoing = null;
     final last = _lastArrival;
@@ -645,15 +656,15 @@ class AppController extends ChangeNotifier {
       how: coming.ok ? 'saved' : (coming.stopped ? 'stopped' : 'interrupted'),
     );
     if (!coming.shown) {
-      // Closed while it arrived: its end is Activity's.
+      // Closed while it arrived: its end is for home.
       _dropArrival();
-      _arrivalInActivity();
+      _arrivalOnHome();
     } else if (coming.ok) {
       _closingArrival?.cancel();
       _closingArrival = Timer(closeAfter, () {
         if (_coming != coming) return;
         _dropArrival();
-        _arrivalInActivity();
+        _arrivalOnHome();
         _changed();
       });
     }

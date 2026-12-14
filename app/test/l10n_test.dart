@@ -59,8 +59,7 @@ void main() {
       expect(s.receivedTitle('S', 3), '3 files received from S');
       expect(s.textTitle('S'), 'Text from S');
       expect(s.textSavedTitle('S'), 'Text from S saved');
-      expect(s.ready, 'Ready to send and receive.');
-      expect(s.noDevicesHelp, contains('Settings › Add a device'));
+      expect(s.noDevicesHelp, 'Open File Syncer on the same Wi-Fi.');
       expect(s.sent(3, 'Mac'), 'Sent 3 to Mac.');
       expect(s.sentFailed(3, 1), 'Sent 3 files. 1 file could not be sent.');
       expect(s.stopped(3, 5), 'Sent 3 of 5. The connection was lost.');
@@ -96,7 +95,6 @@ void main() {
       expect(s.receivedTitle('Mac', 5), 'Получено 5 файлов от Mac');
       expect(s.receivedTitle('Mac', 21), 'Получен 21 файл от Mac');
       expect(s.textTitle('Mac'), 'Текст от Mac');
-      expect(s.ready, 'Можно отправлять и принимать.');
       expect(
         s.textFileName(DateTime(2026, 11, 29, 12, 30, 5)),
         'Текст 2026-11-29 12.30.05.txt',
@@ -126,7 +124,6 @@ void main() {
       expect(s.receivedTitle('Mac', 3), 'Primljena 3 fajla od Mac');
       expect(s.receivedTitle('Mac', 5), 'Primljeno 5 fajlova od Mac');
       expect(s.textTitle('Mac'), 'Tekst od Mac');
-      expect(s.ready, 'Spremno za slanje i prijem.');
       expect(
         s.textFileName(DateTime(2026, 11, 29, 12, 30, 5)),
         'Tekst 2026-11-29 12.30.05.txt',
@@ -632,13 +629,6 @@ void main() {
       expect(en.sendsWaiting(2), '2 sends waiting');
       expect(ru.sendsWaiting(12), 'Отправок в ожидании: 12');
       expect(sr.sendsWaiting(12), 'Slanja na čekanju: 12');
-      expect(
-        en.deliveredTo('Pixel 8 and iPad'),
-        'Delivered — Pixel 8 and iPad',
-      );
-      expect(ru.deliveredTo('iPad'), 'Доставлено — iPad');
-      expect(sr.deliveredTo('iPad'), 'Isporučeno — iPad');
-      expect(en.failedDevice('iPad', en.briefLost), 'iPad — Connection lost');
     });
   });
 
@@ -781,29 +771,26 @@ void main() {
       expect(en.saveToHeading, 'Save to');
       expect(en.savingNow, 'Saving');
       expect(en.receivedKept, 'Completed files stay in your receiving folder.');
-      expect(en.textCopied, 'Text copied');
-      expect(en.textSavedToFolder, 'Text saved to receiving folder');
-      expect(ru.textSavedToFolder, 'Текст сохранён в папке получения');
-      expect(sr.textSavedToFolder, 'Tekst je sačuvan u prijemnoj fascikli');
-      expect(en.textSavedTo('Downloads'), 'Text saved to Downloads');
       expect(en.savedCount(3, 3), '3 of 3 saved');
       expect(en.savedCount(1, 3), '1 of 3 saved');
       expect(ru.receivingFiles, 'Получение файлов');
       expect(ru.filesSaved, 'Файлы сохранены');
-      expect(ru.textSavedTo('Загрузки'), 'Текст сохранён в Загрузки');
       expect(ru.savedCount(1, 3), 'Сохранено 1 из 3');
       expect(sr.receivingFiles, 'Prijem fajlova');
       expect(sr.filesSaved, 'Fajlovi su sačuvani');
-      expect(sr.textSavedTo('Preuzimanja'), 'Tekst je sačuvan u Preuzimanja');
       expect(sr.savedCount(1, 3), 'Sačuvano 1 od 3');
     });
   });
 
-  test('every language says where a device is added when a search finds '
-      'none, and no word of a code is left', () {
-    expect(en.noDevicesHelp, contains('Add a device'));
-    expect(ru.noDevicesHelp, contains('Добавить устройство'));
-    expect(sr.noDevicesHelp, contains('Dodaj uređaj'));
+  test('when a search finds no device every language says what to do in '
+      'one short line (Add a device is a link under it), and no word of a '
+      'code is left', () {
+    expect(en.noDevicesHelp, 'Open File Syncer on the same Wi-Fi.');
+    expect(ru.noDevicesHelp, 'Откройте File Syncer в той же сети Wi-Fi.');
+    expect(sr.noDevicesHelp, 'Otvorite File Syncer na istoj Wi-Fi mreži.');
+    expect(en.addDevice, 'Add a device');
+    expect(ru.addDevice, 'Добавить устройство');
+    expect(sr.addDevice, 'Dodaj uređaj');
     for (final s in [en, ru, sr]) {
       for (final words in [s.noDevicesHelp, s.notFound('X'), s.notFoundCheck]) {
         for (final code in ['code', 'код', 'kod']) {
@@ -985,7 +972,6 @@ Map<String, String> phrases(Strings s) => {
   'tutorialFailed': s.tutorialFailed,
   'play': s.play,
   'pause': s.pause,
-  'ready': s.ready,
   'cantSave': s.cantSave,
   'computerNotFindable': s.computerNotFindable,
   'phoneNotFindable': s.phoneNotFindable,
@@ -997,7 +983,6 @@ Map<String, String> phrases(Strings s) => {
   'wentWrong': s.wentWrong,
   'chooseDeviceFirst': s.chooseDeviceFirst,
   'sendTo': s.sendTo,
-  'searching': s.searching,
   'noDevices': s.noDevices,
   'cancel': s.cancel,
   'sendFiles': s.sendFiles,
@@ -1030,9 +1015,7 @@ Map<String, String> phrases(Strings s) => {
   'chooseFilesPrompt': s.chooseFilesPrompt,
   'chooseFilesMessage': s.chooseFilesMessage,
   'settings': s.settings,
-  'activity': s.activity,
   'backToHome': s.backToHome,
-  'noTransfersYet': s.noTransfersYet,
   'needsAccess': s.needsAccess('Download/File Syncer'),
   'folderUnusableTitle': s.folderUnusableTitle,
   'folderUnusableText': s.folderUnusableText,
@@ -1080,9 +1063,6 @@ Map<String, String> phrases(Strings s) => {
   'saveToHeading': s.saveToHeading,
   'savingNow': s.savingNow,
   'receivedKept': s.receivedKept,
-  'textCopied': s.textCopied,
-  'textSavedToFolder': s.textSavedToFolder,
-  'textSavedTo': s.textSavedTo('X'),
   'savedCount': s.savedCount(1, 3),
   'firstDevice': s.firstDevice,
   'addToMine': s.addToMine,
@@ -1118,11 +1098,8 @@ Map<String, String> phrases(Strings s) => {
   'noDevicesHelp': s.noDevicesHelp,
   'searchAgain': s.searchAgain,
   'selectedCount': s.selectedCount(2),
-  'notFoundInLastSearch': s.notFoundInLastSearch,
   'waitsForSelected': s.waitsForSelected,
-  'searchForDevices': s.searchForDevices,
   'sameNameId': s.sameNameId('A1B2'),
-  'toTarget': s.toTarget('X'),
   'selectAll': s.selectAll,
   'names': s.names(['X', 'Y', 'Z']),
   'sendingFilesTitle': s.sendingFilesTitle,
@@ -1211,9 +1188,7 @@ Map<String, String> phrases(Strings s) => {
   'done': s.done,
   'stopAllWaiting': s.stopAllWaiting,
   'sendsWaiting': s.sendsWaiting(12),
-  'deliveredTo': s.deliveredTo('X and Y'),
   'showDetails': s.showDetails,
-  'failedDevice': s.failedDevice('X', s.briefLost),
   'versionLabel': s.versionLabel,
   'receivingFolder': s.receivingFolder,
   'quitNote': s.quitNote,

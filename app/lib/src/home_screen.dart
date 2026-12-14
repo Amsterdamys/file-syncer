@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import 'compose_page.dart';
-import 'activity.dart';
+import 'home_panels.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
@@ -209,139 +209,98 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// A body shorter than this scrolls as a whole, and the rows do not
-  /// scroll inside their card.
-  static const double _scrollsBelow = 430;
-
-  /// The devices with their ticks, the two actions under them (beside
-  /// them on a phone held sideways), and how things stand at the foot.
+  /// What runs or needs a look, the devices with their ticks, and the two
+  /// cards at the foot (beside the devices on a phone held sideways).
+  /// The page is as high as the screen at least, and scrolls where that
+  /// is not enough; pulled down, it searches again.
   Widget _body(
     BuildContext context,
     Strings s, {
     required double pad,
     required double height,
   }) {
+    final p = Palette.of(context);
     final send = widget.send;
     final canSend = send.sendable.isNotEmpty && !send.running;
     final size = MediaQuery.sizeOf(context);
-    final sideways = size.width >= 620 && size.shortestSide < 600;
-    // About what the heading, two rows and the actions need, at this
-    // text size; what is left is for the status. When even a little
-    // status does not fit, the page scrolls as a whole.
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
-    final narrow = size.width < 345;
-    final rows = send.recipients;
-    // With no rows the card is the empty one, as tall as a few rows; a
-    // search adds a line under the card, and so does the link to search
-    // again, which stands under any rows.
-    final extra = (rows.isEmpty ? 260 * scale : 34) + (send.searching ? 34 : 0);
-    // Where a word of the two actions would not fit beside the other, they
-    // stand one under the other.
-    final stacked = SendActions.phoneStacks(context, s, size.width - 2 * pad);
-    final needed =
-        extra +
-        22 +
-        (80 + 2 * (narrow ? 58 : 64)) * scale +
-        14 +
-        (narrow ? 84 : 108) * scale * (stacked ? 2 : 1) +
-        (stacked ? 10 : 0);
-    final whole = sideways
-        ? height < _scrollsBelow
-        : height < math.max(_scrollsBelow, needed + 72);
-    final list = RecipientList(send: send, s: s);
+    // No design for a phone held sideways: the cards stand beside the
+    // devices, so that both are in view.
+    final sideways = size.width >= 620 && size.height < 520;
+    final panelCount = homePanelCount(widget.app, send);
+    final devices = send.recipients.length;
+    final panels = HomePanels(
+      app: widget.app,
+      send: send,
+      composeText: canSend ? _sendText : null,
+      // A phone says in its settings that notifications are off.
+      hints: false,
+    );
+    final list = RecipientList(
+      send: send,
+      s: s,
+      panels: panelCount,
+      onAddDevice: () => showAddingBox(context, widget.app),
+    );
     final actions = SendActions(
       s: s,
       onFile: canSend ? _sendFiles : null,
       onText: canSend ? _sendText : null,
     );
-    final Widget top = sideways
-        ? Row(
+    // The design's `.home`: more air with few devices, less under panels.
+    final few = devices > 0 && devices <= 3 && panelCount == 0;
+    final top = panelCount > 1 ? 13.0 : (panelCount == 1 ? 21.0 : 30.0);
+    final strip = widget.app.problem != null;
+    final head = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (panelCount > 0 || strip) ...[const SizedBox(height: 10), panels],
+        SizedBox(height: top),
+        if (sideways)
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(flex: 125, child: list),
               const SizedBox(width: 22),
-              Expanded(
-                flex: 100,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 56),
-                  child: actions,
-                ),
-              ),
+              Expanded(flex: 100, child: actions),
             ],
           )
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              whole ? list : Flexible(child: list),
-              const SizedBox(height: 14),
-              actions,
-            ],
-          );
-    final status = StatusArea(app: widget.app, send: send);
-    // Pulled down, the page searches again, and says so until the search
-    // has ended. The pull may start anywhere: on the page itself, or on
-    // what scrolls inside it (the devices, the status) once that is at
-    // its top.
-    Widget pulls(Widget page) =>
-        PullToSearch(onSearch: send.search, child: page);
-    if (whole) {
-      return pulls(
-        SingleChildScrollView(
-          // A page shorter than the screen can be pulled too.
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(pad, 22, pad, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              top,
-              const SizedBox(height: 18),
-              Padding(padding: const EdgeInsets.only(top: 12), child: status),
-            ],
-          ),
-        ),
-      );
-    }
-    // The page fills the screen and does not scroll: it stands in a
-    // scroll view of exactly its height, for the pull alone.
-    return pulls(
-      SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: height,
-          child: _fitted(pad, height, needed, top, status),
-        ),
-      ),
+        else
+          list,
+      ],
     );
-  }
-
-  /// The body of a screen that has room for it: the devices and the
-  /// actions at the top, the status at the foot.
-  Widget _fitted(
-    double pad,
-    double height,
-    double needed,
-    Widget top,
-    Widget status,
-  ) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(pad, 22, pad, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Align(alignment: Alignment.topCenter, child: top),
-          ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.min(height / 3, height - needed),
+    final foot = Padding(
+      padding: EdgeInsets.only(top: panelCount > 0 ? 14 : 28),
+      // With few devices a line parts the cards from them.
+      child: few
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.line)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 26),
+                child: actions,
+              ),
+            )
+          : actions,
+    );
+    return PullToSearch(
+      onSearch: send.search,
+      child: SingleChildScrollView(
+        // A page shorter than the screen can be pulled too.
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 22),
+            child: Column(
+              // The cards stand at the foot of the screen.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [head, if (!sideways) foot],
             ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 12, bottom: 16),
-              child: status,
-            ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -696,7 +696,7 @@ Future<OfferReply?> _noOffer(
 /// A [SendController] that only shows what a test sets and remembers what
 /// the screen asked of it.
 class FakeSend extends SendController {
-  FakeSend(FakeApp app, {super.connection})
+  FakeSend(FakeApp app, {super.connection, super.now})
     : super(
         app: app,
         browse: () => const Stream.empty(),
@@ -771,6 +771,58 @@ class FakeSend extends SendController {
 
   @override
   void cancelWaiting() => calls.add('cancelWaiting');
+
+  /// The sends that wait apart from the send in front; [waits] when a
+  /// test names none and no send is in front.
+  Waiting? apart;
+
+  /// Whether what waits apart has a page (files) or not (a text).
+  bool waitingShowable = true;
+
+  @override
+  Waiting? get waitingApart => apart ?? (activeView == null ? waits : null);
+
+  @override
+  bool get canShowWaiting =>
+      view == null && waitingApart != null && waitingShowable;
+
+  @override
+  void showWaiting() => calls.add('showWaiting');
+
+  /// A send that ended with something unsent and was not looked at yet,
+  /// when a test says so, and whether it has a page.
+  SendView? unsentView;
+  bool unsentShowable = true;
+
+  @override
+  SendView? get undelivered => unsentView;
+
+  @override
+  bool get canShowUndelivered =>
+      view == null && unsentView != null && unsentShowable;
+
+  @override
+  void showUndelivered() => calls.add('showUndelivered');
+
+  @override
+  void dismissUndelivered() {
+    calls.add('dismissUndelivered');
+    unsentView = null;
+    notifyListeners();
+  }
+
+  /// What was said with no send behind it, when a test says so.
+  String? noticeLine;
+
+  @override
+  String? get notice => noticeLine;
+
+  @override
+  void dismissNotice() {
+    calls.add('dismissNotice');
+    noticeLine = null;
+    notifyListeners();
+  }
 
   /// What the popup of a send shows, when a test says there is one.
   SendView? view;

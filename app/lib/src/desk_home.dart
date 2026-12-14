@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
+import 'home_panels.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
@@ -84,10 +84,12 @@ class DeskBar extends StatelessWidget {
   }
 }
 
-/// A computer's home: the devices to send to with their ticks, **Send
-/// file** and **Send text**, and room for Activity. From 680 of content
-/// width the two stand side by side and scroll each on its own; below
-/// that Activity is under the sending controls.
+/// A computer's home, as the design "Tide" has it: what runs or needs a
+/// look across the top, then the devices to send to with their ticks and
+/// the two cards, **Files & folders** and **Text**. From [kDeskWide] of
+/// window width the cards stand beside the devices, a hairline between
+/// them; below that under them, without their heading. The page scrolls
+/// as a whole where the window is too low for it.
 class DeskHome extends StatelessWidget {
   const DeskHome({
     super.key,
@@ -95,6 +97,7 @@ class DeskHome extends StatelessWidget {
     required this.send,
     required this.onSendFiles,
     required this.onSendText,
+    this.onAddDevice,
   });
 
   final AppController app;
@@ -104,8 +107,10 @@ class DeskHome extends StatelessWidget {
   final VoidCallback? onSendFiles;
   final VoidCallback? onSendText;
 
-  static const double _widest = 1300;
-  static const double _twoColumns = 680;
+  /// Opens **Add a device**, from the card that stands for no devices.
+  final VoidCallback? onAddDevice;
+
+  static const double _widest = 1100;
 
   @override
   Widget build(BuildContext context) {
@@ -113,145 +118,149 @@ class DeskHome extends StatelessWidget {
     final s = app.strings;
     // The design measures the window's whole width.
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < _twoColumns;
-    final sending = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Flexible(
-          child: RecipientList(send: send, s: s, desktop: true),
-        ),
-        SizedBox(height: deskActionsGap(compact)),
-        SendActions(
-          s: s,
-          desktop: true,
-          onFile: onSendFiles,
-          onText: onSendText,
-        ),
-      ],
-    );
-    Widget activity() => ActivityPane(app: app, send: send, wide: !compact);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _widest),
-        // The devices' room is measured from the list, so a change of it
-        // lays the page out again.
-        child: ListenableBuilder(
-          listenable: send,
-          builder: (context, _) => LayoutBuilder(
-            builder: (context, box) {
-              if (compact) {
-                // Fills the window's height, 385 at least. The devices
-                // take what the status leaves and scroll inside their card;
-                // the status stands at the foot.
-                final side = (width * 0.04).clamp(14.0, 22.0);
-                // What the devices and the actions need, and what a short
-                // status needs: when the window has less, the page scrolls,
-                // as it does under 385.
-                final scale = MediaQuery.textScalerOf(context)
-                    .scale(1)
-                    .clamp(1.0, 3.0);
-                // The heading, two whole rows and the footer of the devices'
-                // card, as measured at this text size, then the actions.
-                final rowWidth = width - 2 * side;
-                final sendNeeds =
-                    desktopListMinimum(context, s, send.recipients, rowWidth) +
-                    deskActionsGap(true) +
-                    desktopActionsHeight(context, s, rowWidth);
-                final height = math.max(
-                  math.max(box.maxHeight, 385.0),
-                  28 + 15 + sendNeeds + 90 * scale,
-                );
-                return _CompactPage(
-                  child: SizedBox(
-                    height: height,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(side, 16, side, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 128,
-                                ),
-                                child: sending,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-                          ConstrainedBox(
-                            // A long status scrolls in its own room, so that the
-                            // heading, two rows and the actions keep theirs.
-                            constraints: BoxConstraints(
-                              maxHeight: math.max(
-                                0,
-                                height - 28 - 15 - sendNeeds,
-                              ),
-                            ),
-                            child: SingleChildScrollView(child: activity()),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }
-              final side = (width * 0.04).clamp(16.0, 42.0);
-              return Padding(
-                padding: EdgeInsets.fromLTRB(side, 24, side, 0),
-                child: Row(
+    final wide = width >= kDeskWide;
+    final broad = width >= kDeskBroad;
+    return ListenableBuilder(
+      listenable: Listenable.merge([app, send]),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, box) {
+          final panelCount = homePanelCount(app, send);
+          final strip = app.problem != null || app.hint != null;
+          final panels = HomePanels(
+            app: app,
+            send: send,
+            composeText: onSendText,
+            compact: !wide,
+            sideBySide: wide,
+          );
+          final list = RecipientList(
+            send: send,
+            s: s,
+            desktop: true,
+            panels: panelCount,
+            onAddDevice: onAddDevice,
+          );
+          final actions = SendActions(
+            s: s,
+            desktop: true,
+            heading: wide,
+            onFile: onSendFiles,
+            onText: onSendText,
+          );
+          final side = wide ? (broad ? 42.0 : 34.0) : 22.0;
+          final Widget page;
+          if (!wide) {
+            page = Column(
+              // The cards stand at the foot of the window.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 116,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(bottom: 30),
-                        child: sending,
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      margin: const EdgeInsets.symmetric(horizontal: 28),
-                      color: p.line,
-                    ),
-                    Expanded(
-                      flex: 100,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.only(bottom: 30),
-                        child: activity(),
-                      ),
-                    ),
+                    if (panelCount > 0 || strip) ...[
+                      const SizedBox(height: 6),
+                      panels,
+                    ],
+                    SizedBox(height: panelCount > 0 ? 8 : 12),
+                    list,
                   ],
                 ),
-              );
-            },
-          ),
-        ),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: panelCount > 0 ? 7 : 19,
+                    bottom: panelCount > 0 ? 8 : 12,
+                  ),
+                  child: actions,
+                ),
+              ],
+            );
+          } else {
+            final gap = broad ? 76.0 : 46.0;
+            final inner = math.min(box.maxWidth, _widest) - 2 * side;
+            final left = ((inner - gap) * 1.12 / 2.12).floorToDouble();
+            page = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (panelCount > 0 || strip) ...[
+                  const SizedBox(height: 22),
+                  panels,
+                ],
+                SizedBox(height: panelCount > 0 ? 19 : (broad ? 40 : 30)),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: panelCount > 0 ? 0 : (broad ? 470 : 410),
+                  ),
+                  child: Stack(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(width: left, child: list),
+                          SizedBox(width: gap),
+                          Expanded(child: actions),
+                        ],
+                      ),
+                      // The hairline between the devices and the cards.
+                      Positioned(
+                        left: left + gap / 2,
+                        top: 4,
+                        bottom: 7,
+                        child: Container(
+                          key: const ValueKey('home-hairline'),
+                          width: 1,
+                          color: p.line,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 30),
+              ],
+            );
+          }
+          return _HomePage(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: _widest,
+                    minHeight: wide ? 0 : box.maxHeight,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    child: page,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-/// The compact home's page: it scrolls when the window is short. When
-/// something inside a list on it is brought into view (a device taking the
-/// keyboard's focus), Flutter asks the page to show that thing too, from
-/// where it stood before the list scrolled, and the page overshoots: the
-/// list ends up above the window. This page shows the list itself, as far
-/// as it has to, and no further.
-class _CompactPage extends StatefulWidget {
-  const _CompactPage({required this.child});
+/// Home's page: it scrolls when the window is low. When something inside
+/// a list on it is brought into view (a device taking the keyboard's
+/// focus), Flutter asks the page to show that thing too, from where it
+/// stood before the list scrolled, and the page overshoots: the list ends
+/// up above the window. This page shows the list itself, as far as it has
+/// to, and no further.
+class _HomePage extends StatefulWidget {
+  const _HomePage({required this.child});
 
   final Widget child;
 
   @override
-  State<_CompactPage> createState() => _CompactPageState();
+  State<_HomePage> createState() => _HomePageState();
 }
 
-class _CompactPageState extends State<_CompactPage> {
+class _HomePageState extends State<_HomePage> {
   final _controller = _PageController();
 
   @override

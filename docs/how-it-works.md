@@ -40,7 +40,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `peer_client.dart` (`PeerClient`) | The HTTP requests of a send, with their time limits; the name a file is sent under (`fileName`). An upload counts what the network has taken and ends at once when its `CancelSignal` is set. A new key closes every connection of the key before at once (`keyChanges`, the app's settings). |
 | `transfer.dart` | `Transfer`: how far a transfer is, how fast it goes and how long it still takes, as the screen shows it. `Pace` works the speed out of the last five seconds. `FileView`: one file of a send or an arrival as a popup shows it. Used for both directions. |
 | `popups.dart` | `Steady` (buttons that have just appeared wait a moment before they act), and `PopupHost` (it knows the user's `home` folder), which puts the send's page (`SendPage`), the arrival's page (`ArrivalPage`) and the update's popup on the screen and takes them away as the controllers say. |
-| `arrival_page.dart` | `ArrivalPage`: files coming in, as a page: the sender with how far it is, the files, **Stop receiving** and **Hide**; once over, **Close**, with where the files are. The controller keeps `incoming` (what comes in now, page shown or not), `lastArrival` (kept until the next one ends; `showLastArrival` opens it again) and `textReceipt` (what was done with the last text: set by Copy and Save as file, cleared by Close). Activity's card says the arrivals; the text receipt is one quiet line (`receiptOf`, `ReceiptLine` in `activity.dart`) above the card on a phone and in its place on a computer. |
+| `arrival_page.dart` | `ArrivalPage`: files coming in, as a page: the sender with how far it is, the files, **Stop receiving** and **Hide**; once over, **Close**, with where the files are. The controller keeps `incoming` (what comes in now, page shown or not), `lastArrival` (kept until the next one ends; `showLastArrival` opens it again) and `textReceipt` (what was done with the last text: set by Copy and Save as file, cleared by Close). Home's panels say the arrivals (`home_panels.dart`); the text receipt is kept by the controller and shown nowhere since the home of "Tide".dart`) above the card on a phone and in its place on a computer. |
 | `send_page.dart`, `compose_page.dart`, `transfer_parts.dart` | The page of a send, a full page: the review ("Review files": recipients, files with a minus each, Cancel and Send), then, on the same route, the send itself. The page where a text is written (`showComposer`). Their shared parts: `TransferScaffold` (the frame, sized by the design's `transfers.css`), `StepScaffold` (a link, a title, a body and a foot: the composer and the iPhone's source and preparing pages), `SectionHead`, `FileTile`, `NameChip`, `TxButton`. `pageRoute` and `showPage` are in `sheets.dart`. |
 | `version.dart` | The app's version and its number as the app knows them (a test holds them equal to `pubspec.yaml`), and `isPublishedBuild`: whether the app carries the key of the published apps. Only such an app looks for updates. |
 | `update_info.dart` | The small signed file that names the newest version (`UpdateInfo`, `UpdateFile`, the strict `parse`), its signature (`signedBy`, `sign`), the public half of the signing key (`kUpdateKey`) and the addresses on GitHub. Plain Dart: `app/tool/update_file.dart`, which writes and signs the file for a release, uses the same code. |
@@ -58,19 +58,19 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings.dart` | The settings file and its defaults, with what a kind of device sets: files shown on arrival at first (Windows), one fixed folder and no background (iPhone, iPad). |
 | `shell.dart`, `phone_shell.dart`, `ios_shell.dart`, `window_shell.dart` | The doors to the system: file choosers, pop-ups, notifications. One per system: the Mac's (through Swift), the Android phone's (through Kotlin), the iPhone's and iPad's (`IosShell`, through Swift), Windows' (`WindowShell`: Dart, with Windows' own dialogs through the package `file_selector_windows`, and `WindowControl` for what only the runner can do). |
 | `in_app.dart` (`InApp`) | The question about incoming files (a full page with the sender, each file when the sender listed them, and the folder) and a received text shown inside the app: a page on a phone, iPhone or iPad, a box in the window on Windows. The Mac has floating panels of its own instead. |
-| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the devices with ticks, the two actions, Activity). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
+| `window.dart` | The computer's one window: the bar, the switch between home and Settings, Escape, and the way to Settings from the keyboard (⌘, on a Mac, Ctrl+, on Windows) and from the Mac's app menu (`Shell.onOpenSettings`). `desk_home.dart` is the bar (`DeskBar`) and home (`DeskHome`: the panels of what runs across the top, then the devices with their ticks and the two cards, beside each other from 760 of width). `desk_settings.dart` is the Settings page with its three sections. On Windows the page names the PC and Explorer and has a card with **Quit** in General (a Mac has none). |
 | `home_screen.dart`, `phone_settings.dart` | The phone's two screens, also an iPhone's and an iPad's; the settings leave out there what iOS does not have. |
 | `widgets.dart` | Pieces both use: the name box and field (`fieldDecoration`), `OnFront`, the choice of language, and `LocalizedApp`, which wraps the app in its language, its colours and the kind of device. |
 | `circle_screens.dart` | The screens for adding and joining devices, on both: the first screens (`IntroPage`, and `CircleSetup` with **This is my first device** and **Join other devices**), joining (`showJoinBox`, after the warning of `confirmBox`; the six digits typed with `CodeFormatter`), **Add a device** (`showAddingBox`), **Start over with a new key** (`startOverWithNewKey`), and the parts they share. |
-| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the list with its heading, count and refresh), `RecipientRow` (a row with its own box; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**Send file** and **Send text**). |
+| `recipients.dart` | The devices to send to, as home shows them, for a phone and a computer: `RecipientList` (the heading with the count and **Select all**, the grid of tiles, the line under it with **Search again**; the card that stands for no devices), `RecipientTile` (a device with its presence and its tick; a device of one's own that still runs version 1 says "update File Syncer there" and cannot be ticked), `SendActions` (**What to send**: the cards **Files & folders** and **Text**). |
 | `design.dart` | The colours of the design "Tide" for light and dark (`Palette`: one pair for a phone and a computer), its shapes (`Tide`: the radii, the heights of buttons, the card's shadow) and the theme made of them. `wordsFit` and `textWidths`: whether the longest word of a text fits a width as it is drawn, and how wide it is, for the layouts that give a word room rather than cut it (`docs/decisions.md`, "a word is never cut in two"). |
 | `symbols.dart` | The design's own icons, the app's mark in one colour (`BrandMark`) and the app's icon on its violet-to-pink square (`AppIcon`), drawn from path data. |
 | `art.dart` | The pictures of what can be sent (`SendArt`: a folder with a file, two speech bubbles, a stack of pages), drawn from path data in the colour given. |
 | `sheets.dart` | `Device` (phone or computer), the pop-up (`Panel`: a sheet from the bottom on a phone, a box in the middle on a computer) and the buttons. |
-| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`) and the white square button (`BarButton`). (The Activity card, with its sign, bar and Stop link, is in `activity.dart`.) |
+| `parts.dart` | The parts of the phone's main screen: the top of the page and the page's frame. Also what every top bar is made of, a computer's too: the icon with the name (`BarBrand`) and the white square button (`BarButton`). |
 | `settings_parts.dart` | Rows and groups of settings, for a phone and for a computer (with the frame and ring a computer's control gets from the pointer and the keyboard, `HotFrame`), and the six digits of **Add a device** (`CodeTicket`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
-| `activity.dart` | What the home shows about transfers: `activityOf` picks the card, `StatusArea` (the phone's foot) and `ActivityPane` (the computer's column) draw it. |
+| `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `vpn.dart` | Notices a VPN by its network interface name; for **Check connection**, whether that is certain (`VpnState`), and this device's addresses with the kind of network each is on (`localAddresses`, `NetKind`). |
 | `census.dart` | **Check connection**'s own hearing: every File Syncer on the network whatever its key (`Census.hear`: announcements, and `askAnyone` at each address), what each is to this device (`kindOf`), and the three fruits (`fruitsOf`). Read-only: nothing here feeds the list of devices to send to. |
 | `events.dart` | The last hour of what happened with the network, in memory only (`EventLog`, held by `AppController.events`): searches, checks, sends and arrivals by count and size, the VPN, addresses, listening, **Add a device**, the key. One method for each kind, and `scrub` over every line: no key, digits, file name or text gets in. |
@@ -92,54 +92,63 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
   phone those are pages. `PopupHost` (`popups.dart`) opens and
   removes the routes of a send, an arrival and an update as the
   controllers say.
-- **Home's rows** (`recipients.dart`, `SendController.recipients`).
-  - A row is a device found now or a ticked device that is not around
-    ("Not found in last search", still tickable so it can be unticked).
-    That note needs a search with this device's key that has ended
-    (`DeviceChoice.missing`): a new key (the first one, joining, Start
-    over) drops every found state and starts a search at once
-    (`SendController._newKey`), and a search under way with the old key
-    starts again with the new one.
+- **Home's devices** (`recipients.dart`, `SendController.recipients`).
+  - A tile is a device found now, or one this device has reached before
+    and that is away (`DeviceChoice.online`, `lastSeen`): it says
+    **Online**, or **Offline** with "Last seen 12m ago" (`SeenAgo`: short
+    on a phone, in words on a computer; the exact time is in the tooltip
+    and for a screen reader). An offline device can be ticked: a send to
+    it waits, and the note under the grid says for how long.
   - The order is kept in memory: a device found later goes to the end,
     and a ticked device reinstalled under the same name and a new id
-    takes its old place and its tick (one row, not two).
-  - Two rows of one name each add "ID ending XXXX".
+    takes its old place and its tick (one tile, not two).
+  - Two devices of one name each add "ID ending XXXX".
   - A device of one's own that still runs version 1 says "update File
-    Syncer there" in place of its state: it cannot be ticked, and a tick
-    from before can be taken off.
+    Syncer there" in place of its presence: it cannot be ticked, and a
+    tick from before can be taken off.
   - A tick calls `toggle`, which saves at once. A running send keeps the
-    devices it was made with.
-  - **Send file** and **Send text** are off with no device ticked that
+    devices it was made with. The tiles are keyed by the device's id, so
+    a tile keeps its focus when the order changes.
+  - On a phone one or two devices share a row and three or more stand in
+    three columns; on a computer in two. Where a name or a label would
+    be cut (large text, a narrow window), there are fewer columns
+    (`wordsFit`). Three rows show; with panels above, two (on a computer
+    in a small window one under two panels). More devices scroll inside
+    the grid, the link "1–9 of 12" jumps to the next set and back to the
+    top, and nothing else on the page moves.
+  - **Search again** searches; while a search that was asked for runs it
+    reads "Searching" with three dots (still with reduced motion). The
+    searches the app starts by itself show nothing. A phone also
+    searches on a pull down. With no device there is a card with **Add a
+    device** (the same flow as in the settings), and **Check
+    connection** stands beside **Search again**.
+  - **Files & folders** and **Text** are off with no device ticked that
     can be sent to (`SendController.sendable`: not one the last search
-    found with version 1) and while `send.running`; home then says
-    "Choose a recipient to start sending.".
+    found with version 1) and while `send.running`; the heading over the
+    devices then reads **Next send**.
   - A device the last search found with version 1 is never sent to nor
     waited for: its send ends at once (`SendEnd.outdated`, in `_enqueue`),
-    with "update File Syncer there" on its row and on the Activity card,
     and a send that waits for a device that a search then finds so ends
     then (`_endOutdated`, and in `_try`). A device not found at all is
     waited for as before: it may be a device of version 2 that is off.
-  - On a computer the width of the window, not of the list, decides:
-    two columns from 680, roomier rows and cards from 955, compact
-    (rows 49 and actions 48 high) under 680, and the arrows of the action
-    cards go at 410 or less (never at the 420 minimum).
-  - The actions' room is measured from the words as drawn
-    (`desktopActionsHeight`), and the device list keeps its heading, two
-    whole rows and its footer in the smallest window; the page scrolls
-    instead. A row is measured with the lines under its name
-    (`desktopRowHeight`): not found, update File Syncer there, ID ending.
-    The rows themselves take at most 320, or what the first two need when
-    that is more, and scroll in their card. What is kept is what is
-    drawn: a card's border is drawn inside it, the line over the list's
-    footer takes a pixel, and Select all is a low link. With only two
-    devices the line under the last one is kept and not drawn.
-- **`activityOf`** (`activity.dart`) picks one card, in this order: the
-  send on the wire; files arriving; the sends that wait; then the newest
-  of the last send, the last line that has no send behind it and the last
-  arrival; nothing. A problem and the computer's notifications hint are
-  not part of it: they stand above. What was done with a text is a
-  receipt line (`receiptOf`), not a card. A hidden arrival page can be
-  reopened from the card only while no send is on the wire.
+  - On a computer the width of the window decides (`kDeskWide` 760,
+    `kDeskBroad` 1100): under 760 one column with the two cards at the
+    foot, without their heading; from 760 the cards beside the devices
+    with a hairline between; from 1100 roomier. The page is at most 1100
+    wide and scrolls as a whole when the window is too low.
+- **`homePanelsOf`** (`home_panels.dart`) picks the panels, in this
+  order: a line that has no send behind it (`SendController.notice`,
+  gone on a tap or with the next send); the send on the wire (or the
+  one that waits to be accepted there); files arriving; a send that
+  ended with something unsent (`SendController.undelivered`, until its
+  page was opened and closed; for a text, until its draft was opened);
+  an arrival that broke off, until its page was opened and closed; the
+  sends that wait and are not part of the send on the wire
+  (`waitingApart`); files that were saved, for `resultStays`. A send
+  that went well leaves nothing. Home draws two; **View all N
+  transfers** opens the third. A problem (`AppController.problem`), or
+  on a computer the notifications hint when there is no problem, is not
+  a panel: it is the strip above them (`ProblemStrip`).
 - **The window** (`window.dart`). Content size 810 x 620 at start, 420 x
   540 at the least; the native side adds the Mac's title bar or Windows'
   frame. The Flutter bar (`DeskBar`, 44 high) is on home and Settings
@@ -227,7 +236,7 @@ On the Dart side an iPhone or iPad is the phone's app (`iosMain` in
 `phone_main.dart`: the same controllers and screens) with three things of
 its own:
 
-- `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Send file**
+- `IosShell` (`ios_shell.dart`) instead of `PhoneShell`. **Files** (the card that reads **Files & folders** elsewhere)
   first shows a sheet, **Photos and videos** or **Files**; while `preparing`
   was said and `pickFiles` has not answered, a sheet says "Getting your
   selection ready…", the device is kept awake (`busy`), and the sheet's one
@@ -786,15 +795,14 @@ new travels, and `SendRunner` does not know about it.
   with what the try said ("wasn't found", with or without the VPN, or
   "busy"). A try that the user stopped ends its send as cancelled, also
   when it came back "not found".
-- `activityOf` (`activity.dart`) says the waiting after a send in front
-  and after files that arrive, and before the last result. A send that
-  failed since the oldest waiting send was made (`Waiting.since`) is
-  said with it, as the card's `alert`, which `ActivityCard` draws in red
-  under its notes. A problem of the device stands above the card and
+- `homePanelsOf` (`home_panels.dart`) gives the waiting its own amber
+  panel, with the time left as a clock; a click opens the sends that
+  wait (`showWaiting`). What failed meanwhile has the panel of the
+  unsent beside it. A problem of the device stands above the panels and
   hides nothing. `SendController.latest` keeps the last send that ended
   (files or a text); `showLatest` opens a files send's page again.
-- The send *in front* is the one the Activity card shows as being sent,
-  whose **Stop sending** stops it (`activityOf`): a send on
+- The send *in front* is the one home's blue panel shows as being sent
+  (`homePanelsOf`): a send on
   its first try, or any send from the moment its device answered, which
   the runner's `onStatus` tells (the step is what `onStage` said last).
   `running`, `active` (its page as `shown` would draw it), `progress`,
@@ -841,16 +849,15 @@ for each device, so every published version receives it.
   turn, waited for, or over. No line counts the devices: the one that
   did ("Sending 1 of 2… To iPad, device 2 of 3.") was shown by no screen
   after the design, and was removed on 2026-12-12.
-- `cancel()` (**Stop sending** on the Activity card while a send is in
-  front) and
-  `stopShown()` (Stop sending in the popup) end every send of the group
+- `cancel()` and
+  `stopShown()` (Stop sending on the send's page) end every send of the group
   that is not over (`_stop`). `cancelWaiting()` ends what waits, of
   every group, and leaves the send in front alone, as before.
 - The copies made only for sending, and the file a text travels as, are
   deleted when the group is over. A text is back in the box unless
   every device got it.
 - A send keeps the devices that were chosen when it was made (for
-  **Send file**, when the list of files was made), whatever is chosen
+  **Files & folders**, when the list of files was made), whatever is chosen
   afterwards.
 
 ### The popups
@@ -860,7 +867,7 @@ for each device, so every published version receives it.
 The popup of a send and the popup of an arrival are drawn from the two
 controllers and keep nothing themselves (`popups.dart`).
 
-- **Send file** hands the chosen files to `SendController.prepare`. That
+- **Files & folders** hands the chosen files to `SendController.prepare`. That
   is the list (a draft): nothing is in the queue yet. `leaveOut` takes a
   file out, `sendPrepared` turns the list into a send like any other,
   `closeShown` on a list drops it and deletes the copies made for it.
@@ -868,8 +875,8 @@ controllers and keep nothing themselves (`popups.dart`).
   or one send, with its phase (under way, waiting for its device, over)
   and a `FileView` for each file. A send has the popup from **Send** on.
   `closeShown` puts it away, `stopShown` stops that send, `showCurrent`
-  (a tap on the Activity card) shows the send in front or the oldest that
-  waits.
+  (a tap on the sending panel) shows the send in front or the oldest that
+  waits; `showWaiting` (the waiting panel) the oldest that waits.
 - For a send to several devices `shown` is the group as one
   (`_viewOfSeveral`): a `DeviceView` for each device (waiting its turn,
   waited for with the time left, looked for, asked about there, being
@@ -896,7 +903,7 @@ controllers and keep nothing themselves (`popups.dart`).
   arrive, or at **Save** when the user was asked first, with the rows
   from the request's list, or a row for each file as it starts.
   `closeArrival` puts it away while the files go on, `showArrival` (a
-  tap on the Activity card) brings it back, **Stop** is
+  tap on the receiving panel) brings it back, **Stop** is
   `cancelReceiving`. All saved: it goes after `closeAfter`. A new
   arrival takes the place of one that stayed.
 - `PopupHost` (around the home of the phone app and around the window)
@@ -908,11 +915,13 @@ controllers and keep nothing themselves (`popups.dart`).
   arrival has come in over it, and is then taken away unseen
   (`InApp.answer`): home never shows between the two. When no page comes
   over it by the next frame, it goes at once.
-- A tap on an Activity card opens that card's own page (`onOpen` in
-  `activityOf`): the files being sent, or the sends that wait
-  (`showCurrent`); the files arriving (`showArrival`); the last send
-  (`showLatest`) or the last arrival (`showLastArrival`). A text has no
-  page.
+- A tap on a panel of home opens that panel's own page (`onOpen` in
+  `homePanelsOf`): the files being sent (`showCurrent`); the sends that
+  wait (`showWaiting`); the files arriving (`showArrival`); the send
+  with something unsent (`showUndelivered`) or the last arrival
+  (`showLastArrival`). A text has no page: its unsent panel opens the
+  box with the draft, and a text that waits is asked about ("stop
+  waiting?").
 - An arrival that is cut off by `suspend` (the app left the screen on a
   phone that does not receive in the background) is ended there, with
   the files that were saved; its popup stays.
