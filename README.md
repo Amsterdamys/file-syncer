@@ -465,10 +465,18 @@ is not what the app is made for.
   found."
 - **Files, Media, Folders.** Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review
-  files", lists them with their sizes, the folder each lies in when you
-  picked a folder, and the devices they go to: the round cross beside a
-  file takes it out, **Cancel** drops the list, **Send** (or "Send to 2
-  devices") sends it. With every file taken out the page says "Nothing
+  files", lists them with their sizes, the day each was last changed
+  ("18 MB · Dec 12, 2026", where the device knows it: on an iPhone or
+  iPad it does not, and for a file that had to be copied only
+  sometimes), the folder each lies in when you picked a folder, and the
+  devices they go to: the round cross beside a file takes it out,
+  **Cancel** drops the list, **Send** (or "Send to 2 devices") sends it.
+  **Sort by** shows the list as you picked it (**Original**), by
+  **Size** or by **Date**; a second tap turns the order round. Sorting
+  only changes what you see: the files are sent in the order you picked
+  them. A picked picture is shown small beside its name. In a long list
+  only the files scroll; who they are for, the count, the sorting and
+  the buttons stay where they are. With every file taken out the page says "Nothing
   selected" and offers **Choose more files**. For a folder, a line names
   the devices that have not said they keep folders ("iPad may save
   these files without their folders. Update File Syncer there to keep
@@ -540,8 +548,10 @@ is not what the app is made for.
 - **Ask me first.** With this on, a device asks before it saves files,
   and names the files with their sizes and the folder they go to. The
   question is a page inside the app on every system (a computer brings
-  its window forward for it); a long list shows its first files and
-  "and 12 more". When a folder is sent, the question shows the folders
+  its window forward for it); a long list scrolls in its card while
+  the sender, the count, the folder and the two buttons stay in place
+  (a sender that names only some of its files has "and 12 more" at the
+  end). When a folder is sent, the question shows the folders
   with their files under them (when the sending device has the version
   after 2.1.2; an older one lists plain names). Only **Save** or
   **Decline** answers it. After **Save**
@@ -741,9 +751,16 @@ one device each has a tile with how it stands (`Sending · 28%`, `Next`,
 `Needs approval`, `Offline`, `Delivered`, `2 not sent`); a tap on a tile
 shows that device's files and changes nothing of the send, and
 **Follow current transfer** goes back to the device that receives. The
-files stand in groups: `Sending now`, `Up next`, `Sent`, `Not sent`, each
-file with its own percentage; files up to 200 MB go three at a time, a
-larger one alone (`Large files transfer one at a time.`). **Stop
+files that move stay in sight under the panel (`Sending now`, up to
+three, each with its own percentage); under them one list scrolls with
+all the others: `Up next`, then `Not sent`, then `Sent` (`Not received`
+and `Saved` when files come in). A file that has arrived moves down in
+that list and the next one moves up. The words over the list (`Up next ·
+8`, `Sent · 7`) lead to their files, and what you are reading stays in
+its place while files finish. Where the page is short, the first of the
+files that move is shown with "and 2 more". Files up to 200 MB go three
+at a time, a larger one alone (`Large files transfer one at a
+time.`). **Stop
 sending** and **Stop receiving** ask first; **Hide** puts the page away
 and the transfer goes on. When a transfer is over the page stays until
 you press **Done**: it does not close by itself. When files did not

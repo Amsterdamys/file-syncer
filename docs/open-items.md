@@ -4,6 +4,73 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## V03 Soft Colors, the last step: sorting and dates in the review, lists that scroll alone, the files that move kept in sight: built, seen only in tests (2026-12-14)
+
+`docs/decisions.md`, "V03: sorting the review, and lists that scroll
+alone".
+
+- **Nothing of it was seen on a device, an emulator or a simulator.**
+  Everything is from the tests: the orders, the rows, what stays and
+  what scrolls, the list of a transfer holding its place. The three
+  builds compile (`flutter build apk --debug`, `flutter build macos
+  --debug`, `flutter build ios --simulator --debug`); none was run.
+- **The Android part that says a document's date** (`changedAt` in
+  `MainActivity.kt`) was compiled and never run: not seen which of
+  `last_modified`, `datetaken` and `date_modified` the photo picker and
+  the providers of real phones give, nor whether a date in seconds and
+  one in milliseconds are told apart rightly by every provider (the app
+  trusts the column's name). A wrong date would be shown and sorted by;
+  nothing else depends on it.
+- **No date on iPhone and iPad**: every pick there is a copy, and the
+  original's date is not asked for. **Date** is not offered there. To
+  have it: the photo's creation date needs the picker opened on the
+  photo library and the library's permission (`PHAsset`), a file's date
+  needs the picker to open the file in place and not hand over a copy.
+- **A date that the file system reports wrongly** (a card or a network
+  disk that sets every date to the copying, a file whose date lies in
+  the future) is shown as it is.
+- **A picked picture's small picture** was never seen: the test sees
+  that it is asked for no wider than its place and from the right file,
+  not that it appears. Not tried: a HEIC photo on Windows or an older
+  Android (it keeps the drawn picture where it cannot be decoded), a
+  hundred large photos scrolled fast, how long the first ones take. A
+  film has the drawn picture; a small picture of a film is not built.
+- **The review's rows are not grouped by folder** in any order: each
+  row names its folder, as before. The design does not group them
+  either.
+- **The scroll bar inside the cards** is Flutter's own thin one, shown
+  whenever the list is longer than its card; its look on each system
+  was not seen.
+- **Short pages.** Where the fixed parts leave the rows too little, the
+  page scrolls as a whole and the list keeps its small height inside
+  it: a list inside a page that scrolls. A row that is higher than that
+  small list (a very long name at twice the text size on a narrow
+  phone) can only be read by scrolling the list too. Not seen on a
+  device; the tests see that nothing overflows and every button can be
+  reached.
+- **A computer's small window (420 x 540)** shows one file that moves
+  and "and 2 more", where the design draws three in lower rows; with
+  both directions under two tabs at that size the page scrolls as a
+  whole. The design's lower panel and hidden heading for that size are
+  not built.
+- **Holding the row that is read** uses the height of that row for the
+  rows that moved past it and sets the list right after one frame where
+  they were of another height (a file with **Resend**, a name on two
+  lines): for that one frame the list may stand a few points off. Seen
+  only in tests, where the rows are alike.
+- **No row moves with an animation** between the groups of a transfer;
+  the design's prototype does not animate that either.
+- **The design's own media gallery is deliberately not built** (the
+  grid of recent photos with All, Photos and Videos, the selection kept
+  between filters): the app opens each system's own picker, which needs
+  no access to the whole library. The design's "add more folders" to a
+  list that is reviewed is not built either.
+- **The film and `designs/screenshots/`** show the review without
+  sorting and the pages of a transfer with "Show all". The tutorial's
+  step "review and Send" (1:01.5) shows the old review.
+- **Words cut in two**: the new rows hold in the three languages at
+  text x2 at every tested size, in both looks.
+
 ## V03 Soft Colors, the second step: device pictures, the device type, the grid, Media on computers, Folders on iPhone: built; one thing seen in the simulator (2026-12-14)
 
 `docs/decisions.md`, "V03: device pictures and the device type", "Media
@@ -38,8 +105,8 @@ on computers is the file dialog", "Folders on iPhone and iPad".
   design says to assign the type by the kind of app, not by the model.
 - **The Android build** compiles (`flutter build apk --debug`); nothing
   was run on the emulator or a phone.
-- **The design's "add more folders", the media gallery and sorting in
-  the review** are not built.
+- **The design's "add more folders" and its media gallery** are not
+  built; sorting in the review came with the last step, above.
 - **The film and `designs/screenshots/`** show Home before the tiles.
 - **Words cut in two on the computer**: the list in `window_test.dart`
   (`knownCuts`) is as it was; the new row and page of the device type
@@ -72,8 +139,8 @@ cards".
 - **The first frame at the start** has the system's look until the
   settings are read; with Light chosen on a dark system that may be a
   dark blink. Not seen, not measured.
-- **Left for the next steps of the design**: the media gallery,
-  sorting in the review, the top bar with Help on the page of a
+- **Left out of the design**: the media gallery (deliberately: see
+  the last step, above), the top bar with Help on the page of a
   transfer (the design draws the three buttons there too; the app's
   transfer page has its own bar). The device pictures, the grid and the
   device type came with the second step, above.

@@ -1916,3 +1916,41 @@ no room for a throwaway Mac build and no devices were played:
 after another test loaded the manifest never finishes loading: call
 `rootBundle.clear()` first (`fakeFilm()` in `app/test/fakes.dart` does).
 
+
+### A list that scrolls alone inside a page (2026-12-14)
+
+What was learned when the review, the question and the pages of a
+transfer got lists that scroll by themselves:
+
+- **"Fill what is left, but never less than this, else scroll the
+  page" needs no second pass.** Put the fixed part in a
+  `SliverToBoxAdapter` and the list in a `SliverFillRemaining(
+  hasScrollBody: false)`. That sliver asks its child how high it would
+  be, and a list (a viewport) throws at that question, as does a
+  `LayoutBuilder`: wrap the list in `LeastHeight` (`tide_page.dart`),
+  which answers with a fixed number. `IntrinsicHeight` round a page
+  with a `LayoutBuilder` in it cannot be used for the same reason.
+- **Choosing between two forms by what fits** (three files that move,
+  or one with "and 2 more") cannot be done in `build`: the heights are
+  not known there. `RoomyOrTight` (`transfer_detail.dart`) lays both
+  out and draws one; its element leaves the other out of
+  `debugVisitOnstageChildren`, or a test's finders would see both.
+- **A finder does not see the rows a lazy list keeps ready outside
+  what is shown**, nor what lies under the fold of a page: only what is
+  drawn. Count rows in sight, or pass `skipOffstage: false`; and a row
+  far down is not made at all until the list is scrolled there. The end
+  of a long list is a guess until it is reached: jump to
+  `maxScrollExtent` a few times.
+- **What fits is decided by the font.** The test font is near twice as
+  wide as a phone's, so a panel's words take two lines and three rows
+  no longer fit: tests that ask *which* form is shown use
+  `wordFont: true` (`pumpHost`) or `fit.inWordFont`; tests that ask
+  that nothing overflows keep the test font, which is the harder case.
+- **Keep one tree whatever the data says.** The first try built another
+  tree when no file moved; the panel lost its state and its bar jumped
+  instead of gliding (the test "a bar and a fill glide" caught it).
+- **To keep a row in place while rows above it come and go**, move the
+  list before it is drawn (`ScrollPosition.correctBy` in
+  `didUpdateWidget`, which tells nobody) and set it right after the
+  frame. `jumpTo` was not used there: it tells listeners, in the
+  middle of a build.

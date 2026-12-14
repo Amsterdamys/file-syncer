@@ -2788,3 +2788,134 @@ is up, with **Cancel**.
 - One folder at a time. The design's "add more folders" is not built;
   the review already names each folder a file lies in.
 
+## V03: sorting the review, and lists that scroll alone (2026-12-14)
+
+The last step of "V03 Soft Colors" (`designs/latest/`, `CHANGES.md`:
+"Sort without reordering the send", "Scroll the list and keep the
+controls in place", "Keep active files in view").
+
+**Sorting is a view.** In **Review files** the row **Sort by** shows the
+rows as they were picked (**Original**), by **Size** (largest first; a
+second tap, smallest first) or by **Date** (newest first; a second tap,
+oldest first). Another choice starts in its own first direction. Files
+that are equal keep the order they were picked in, both ways; a file
+without a date is last, both ways; **Date** is not offered when no file
+has one, and the row is not there for fewer than two files.
+
+- Nothing of it reaches what sends. The order is kept by the page
+  (`ReviewOrder` in `review_sort.dart`, held by `SendPage`); the
+  controller's list, the queue, `FileView.index` and the pages of the
+  transfer keep the order of the picking. A row's cross calls
+  `SendController.leaveOut` with the file's place in *that* list, so the
+  right one of two files with one name goes.
+- The order stays while files are left out, and files that are chosen
+  anew start as picked (`SendView.draft` tells one list from the next).
+  Sorted by date, when the last file with a date is left out, the rest
+  is shown as picked.
+- A new order shows the list from its top.
+
+**Where a file's date comes from, and why never from a copy.** The row
+says "18 MB · Dec 12, 2026": the day the *file that was picked* was last
+changed. A file that is sent as a copy made for sending
+(`PickedFile.temporary`) was "changed" when the copy was made, minutes
+ago: that says nothing about the photo, and sorted by it every copy
+would look new. So a copy has a date only when the chooser said the date
+of what it was copied from (`PickedFile.modified`); else it has none,
+the row shows the size alone, and the file sorts last. The date is for
+the review only: it does not travel.
+
+| System | A file's date |
+|---|---|
+| Mac, Windows | The file system's, for every picked file and every file of a folder: they are sent from where they lie. |
+| Android | The file system's for a file that is sent from its own path (most documents, photos and every file of a folder). For one that is sent as a copy (a cloud document, a photo the picker gives no path for): what its provider says, `last_modified`, else `datetaken`, else the media store's `date_modified` (`changedAt` in `MainActivity.kt`); none when the provider says nothing. |
+| iPhone, iPad | None. Every pick there is a copy (the Files picker hands over a copy, a photo is exported, a folder is copied whole), and the original's date would need more than is cheap: the photo library's permission for a photo, another way of picking for a file. **Date** is not offered there, and **Size** is. |
+
+**A picked picture is drawn small from its own file** in the review
+(`FileThumb` with `FileView.source`): decoded 44 points wide
+(`ResizeImage`), never whole, with the drawn picture in its place until
+it is ready and where it cannot be decoded. A film keeps the drawn
+picture with the play sign: nothing in the app makes a picture of a
+film. The question about incoming files and the pages of a transfer keep
+the drawn pictures (there is no file to read yet, or no need).
+
+**Folders in the review.** One folder has its head (name, "Folder") as
+before. Several folders have "2 folders" with "Includes subfolders", or
+"Folders and separate files" when files from outside them go too. Each
+row says its folder on a line of its own, over the size and the date, in
+every order: the rows were never grouped in the review, and are not now.
+
+**Only the rows scroll.** In the review and in the question about
+incoming files the rows of the files scroll inside their card, with a
+thin bar; the title, **To** or **From**, the folder, the count, the
+sorting, where files are saved and the buttons stay (`TidePage` with a
+`list`, `FileList`). Rows are made as they come into view
+(`ListView.builder`): two thousand files cost no more than twenty.
+
+- The review has no "and N more" any more, and the question lists
+  **every file the sender names**; "and N more" there is only what the
+  sender sends without a name. (`offerCap` is gone.)
+- A list of up to forty rows is as high as its rows; a longer one takes
+  the room it gets.
+- **Where what stays would leave the rows less than about three** (a
+  short phone, large text), the list keeps that much, never more than
+  the page shows at once, and the whole page scrolls over the buttons.
+  This is decided while laying out, with no second pass: the list is the
+  last part of a scrolling page and is asked to be at least that high
+  (`SliverFillRemaining` over `LeastHeight`).
+
+**The pages of a transfer keep the files that move in sight.** The
+heading, the tiles of the devices, the big panel, the files that move
+now ("Sending now · 3", at most three) and the buttons stay where they
+are. Under them **one list** scrolls: what is next ("Up next"), then
+what did not get there ("Not sent" / "Not received"), then what is there
+("Sent" / "Saved"), each as it was picked (`fileGroupsOf` gives a
+`QueueView`; `ActiveFiles`, `FileQueue` in `transfer_detail.dart`).
+
+- A file that gets there is at once among those that are there, and the
+  next one among those that move. Only where a file is *shown* changes:
+  nothing is sent in another order, and the places of the files
+  (`FileView.index`), by which a file is sent again, are as they were.
+- **"Show all" and "Show fewer" are gone**, and so are the headings
+  with a chevron of the small window: the list has every file.
+- Over the list stand its groups with how many ("Up next · 8", "Sent ·
+  7"). With several groups and more rows than fit, they are buttons: one
+  leads to its group, the first one back to the front, and an arrow
+  says that there is somewhere to go.
+- **What is read stays in its place.** While the list is scrolled away
+  from its front and files change their group, the first row in sight
+  is held where it is (`FileQueue._hold`): the list is moved by as many
+  rows as that row moved, before it is drawn, and set right after the
+  frame where rows were of another height. At its front the list
+  follows what comes next.
+- Another device's tile shows that device's files **from their start**,
+  and so does the send when it goes on to the next device by itself.
+- Each direction has its own list: side by side in a wide window, and
+  under the two tabs, where each keeps how far it was read.
+- When it is over the frame is the same, with nothing that moves: what
+  did not get there, with its **Resend** buttons, over what did.
+- A text's page has no files and scrolls as a whole, as before.
+
+Decided here, where the design left room:
+
+- **Where all the files that move would leave the list less than a
+  row**, only the first of them is shown, with "and 2 more" beside the
+  heading. Which of the two it is, is found while laying out, exactly:
+  both forms are laid out and the one that fits is drawn
+  (`RoomyOrTight`). Where even that is too much, the list keeps a row
+  and the page scrolls as a whole. **A computer's small window (420 x
+  540) shows one file that moves and "and 2 more"**, where the design
+  draws three in much lower rows: the app's rows keep a height that can
+  be clicked, and its panel keeps its words.
+- **Lower rows where room is short**: the rows of the list on a phone,
+  in a low window (under 600 high) and side by side have the name and
+  the size on one line where they fit it.
+- **No row moves with an animation** when it changes its group; the
+  list is simply drawn anew. The jump to a group glides for a moment,
+  and not at all where the system asks for less motion.
+- The headings of the groups are plain headings, not buttons, while all
+  rows are in sight or the list has one group: there is nowhere to go.
+- The design's own gallery of photos (with All, Photos, Videos) is
+  **not built**: the app uses each system's own picker, which needs no
+  permission for the whole library ("Media on computers is the file
+  dialog", above).
+
