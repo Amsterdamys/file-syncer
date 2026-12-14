@@ -2879,6 +2879,75 @@ void main() {
       expect(c.knownDevices.keys, [pixel.id]);
     });
 
+    test('a device that asks to send is heard at once: who it is, and '
+        'where it can be asked back, at the port every device listens '
+        'on', () async {
+      final (c, phone) = await started();
+      final heard = <(Peer, Uri?)>[];
+      c.onHeard = (from, address) => heard.add((from, address));
+      await phone.offer(1, 3, from: {'id': pixel.id, 'name': 'Pixel 8'});
+      expect(heard, hasLength(1));
+      expect(heard.single.$1.id, pixel.id);
+      expect(heard.single.$1.name, 'Pixel 8');
+      expect(heard.single.$2, Uri.parse('https://127.0.0.1:8765'));
+      // Seen now, before anything of it has arrived.
+      expect(c.knownDevices[pixel.id]!.lastSeen, clock.toUtc());
+    });
+
+    test('a device that speaks again and again is not written down each '
+        'time', () async {
+      final (c, phone) = await started();
+      var heard = 0;
+      c.onHeard = (_, _) => heard++;
+      final first = clock.toUtc();
+      await phone.offer(1, 3, from: {'id': pixel.id, 'name': 'Pixel 8'});
+      clock = clock.add(const Duration(seconds: 1));
+      await phone.offer(1, 3, from: {'id': pixel.id, 'name': 'Pixel 8'});
+      expect(heard, 2);
+      expect(c.knownDevices[pixel.id]!.lastSeen, first);
+      clock = clock.add(const Duration(seconds: 10));
+      await phone.offer(1, 3, from: {'id': pixel.id, 'name': 'Pixel 8'});
+      expect(c.knownDevices[pixel.id]!.lastSeen, clock.toUtc());
+    });
+
+    test('a sender that names itself with no device id is not heard', () async {
+      final (c, phone) = await started();
+      var heard = 0;
+      c.onHeard = (_, _) => heard++;
+      await phone.offer(1, 3);
+      expect(heard, 0);
+    });
+
+    test('while a device is asked about, and while its files arrive, it '
+        'is the one that is talking to this device', () async {
+      final (c, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      expect(c.receivingFrom, isNull);
+      final from = {'id': pixel.id, 'name': 'Pixel 8'};
+      final id = (await phone.offer(2, 6, from: from))['id'] as String;
+      expect(c.receivingFrom, pixel.id);
+      shell.answer(true);
+      await pumpEventQueue();
+      await phone.put('a.txt', [1, 2, 3], id);
+      await eventually(() => c.arrival != null);
+      expect(c.receivingFrom, pixel.id);
+      await phone.done(id);
+      await eventually(() => c.lastArrival != null);
+      expect(c.receivingFrom, isNull);
+    });
+
+    test('a request that is declined leaves nobody talking', () async {
+      final (c, phone) = await started(
+        saved: Settings(folder: folder.path, askFirst: true),
+      );
+      await phone.offer(1, 3, from: {'id': pixel.id, 'name': 'Pixel 8'});
+      expect(c.receivingFrom, pixel.id);
+      shell.answer(false);
+      await pumpEventQueue();
+      expect(c.receivingFrom, isNull);
+    });
+
     test('a sender that names itself with no device id is not written '
         'down', () async {
       final (c, phone) = await started();
@@ -2905,7 +2974,8 @@ void main() {
       expect(c.knownDevices.keys, [tablet.id]);
     });
 
-    test('a device whose request saved nothing is not written down', () async {
+    test('a device whose request saved nothing was there all the same: it '
+        'is written down as seen when it asked', () async {
       final (c, phone) = await started(
         saved: Settings(folder: folder.path, askFirst: true),
       );
@@ -2921,7 +2991,8 @@ void main() {
       await eventually(() => !shell.askOpen);
       await phone.state(id);
       await pumpEventQueue();
-      expect(c.knownDevices, isEmpty);
+      // It asked, so it was there: since 2.2.1 that is a contact.
+      expect(c.knownDevices.keys, [pixel.id]);
     });
 
     test('Reset encryption: the known devices of the old circle '

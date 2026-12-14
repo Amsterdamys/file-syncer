@@ -98,8 +98,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-14: protocol 136 tests, receiver 213,
-app 3264. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-14: protocol 136 tests, receiver 223,
+app 3277. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

@@ -752,9 +752,12 @@ class SendController extends ChangeNotifier {
     this.connection,
     this.checker,
     this.isThere,
+    String? Function()? receivingFrom,
   }) : _seenKey = app.settings.key,
+       _receivingFrom = receivingFrom ?? (() => app.receivingFrom),
        _digests = SourceDigests(checker?.hasher ?? sha256OfFile) {
     app.addListener(_appChanged);
+    app.onHeard = heardFrom;
   }
 
   /// Holds the settings, the chosen device among them.
@@ -775,6 +778,10 @@ class SendController extends ChangeNotifier {
   /// nothing is asked: a send that breaks off says nothing about its
   /// device, and [checkChosen] does nothing.
   final Future<FoundDevice?> Function(String id, Uri address)? isThere;
+
+  /// The id of the device that is talking to this one right now
+  /// (`AppController.receivingFrom`), or `null`.
+  final String? Function() _receivingFrom;
 
   /// The digests of this device's files, each read once.
   final SourceDigests _digests;
@@ -1060,6 +1067,124 @@ class SendController extends ChangeNotifier {
   /// The search that follows the one under way is one nobody asked for.
   bool _onceMoreQuietly = false;
 
+  /// The ids of the devices that spoke to this one while the search
+  /// under way was looking: that search may have looked before they
+  /// spoke, and cannot say that they are not there.
+  final _heardInSearch = <String>{};
+
+  /// The ids of the devices that are being asked who they are after
+  /// they spoke ([heardFrom]).
+  final _askingHeard = <String>{};
+
+  /// The device [from] of this device's circle spoke to it just now, as
+  /// itself: it asked to send, a file or a text of it arrived, or it was
+  /// just added (`AppController.onHeard`). So it is there, whatever the
+  /// last search found: its row is online from this moment, at [address]
+  /// (where it spoke from, at the port every device listens on) when
+  /// that is known, else where it was last found. That address is where
+  /// a send looks for it from now on, and is saved with its tick. It is
+  /// then asked once, without a word, who it is ([isThere]): its name,
+  /// its picture and what it can do. When it does not answer that, it
+  /// stays as it is: that it speaks is proof enough, and the next search
+  /// that began after it fell silent decides.
+  ///
+  /// Each file of a transfer says this again; when nothing changed,
+  /// nothing is done.
+  void heardFrom(Peer from, Uri? address) {
+    final id = from.id;
+    if (_disposed || !app.hasKey || id == app.settings.id) return;
+    // The search under way may have looked before this.
+    if (_search != null) _heardInSearch.add(id);
+    final listed = _devices
+        .where((device) => device.peer.id == id && !device.outdated)
+        .firstOrNull;
+    final was = listed ?? _lost[id]?.$1;
+    final at =
+        address ??
+        was?.address ??
+        targets.where((target) => target.id == id).firstOrNull?.address;
+    // Nowhere to list it at: when it was last seen says that it spoke.
+    if (at == null) return;
+    _lost.remove(id);
+    _lostInSearch.remove(id);
+    if (listed != null &&
+        listed.address == at &&
+        listed.peer.name == from.name) {
+      return;
+    }
+    final known = app.knownDevices[id];
+    final now = FoundDevice(
+      peer: from,
+      address: at,
+      folders: was?.folders ?? known?.folders ?? false,
+      type: was?.type ?? known?.type ?? DeviceType.unknown,
+      checks: was?.checks ?? known?.checks ?? false,
+    );
+    _devices = [
+      for (final device in _devices)
+        if (device.peer.id != id) device,
+      now,
+    ];
+    if (now.folders) _keepsFolders.add(id);
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
+    // A send that looks for it goes where it spoke from.
+    final chosen = targets;
+    final place = chosen.indexWhere((device) => device.id == id);
+    if (place >= 0 &&
+        (chosen[place].address != at || chosen[place].name != from.name)) {
+      unawaited(
+        app
+            .setTargets([
+              for (final (i, device) in chosen.indexed)
+                i == place ? _saved(now) : device,
+            ])
+            .catchError((Object _) {}),
+      );
+    }
+    _changed();
+    final ask = isThere;
+    if (ask != null && address != null && _askingHeard.add(id)) {
+      unawaited(_askHeard(ask, id, at));
+    }
+  }
+
+  /// Asks the device with [id], which spoke from [at], who it is. An
+  /// answer is the device as it is now; no answer changes nothing.
+  Future<void> _askHeard(
+    Future<FoundDevice?> Function(String id, Uri address) ask,
+    String id,
+    Uri at,
+  ) async {
+    final key = app.settings.key;
+    FoundDevice? answer;
+    try {
+      answer = await ask(id, at);
+    } on Object {
+      answer = null;
+    } finally {
+      _askingHeard.remove(id);
+    }
+    if (answer == null || _disposed || app.settings.key != key) return;
+    // Found somewhere else since, or gone: what a search said stands.
+    final listed = _devices.any(
+      (device) => device.peer.id == id && device.address == at,
+    );
+    if (!listed) return;
+    final now = answer;
+    _devices = [
+      for (final device in _devices) device.peer.id == id ? now : device,
+    ];
+    if (now.folders) _keepsFolders.add(id);
+    app.sawDevice(
+      now.peer,
+      type: now.type,
+      folders: now.folders ? true : null,
+      checks: now.checks ? true : null,
+    );
+    if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));
+    _changed();
+  }
+
   /// The device with [id] cannot be reached: a connection to it was
   /// refused or got no answer. Its row is offline from this moment (when
   /// it was last seen stays as it is, and so does its tick), and the
@@ -1293,6 +1418,7 @@ class SendController extends ChangeNotifier {
     _devices = const [];
     _lost.clear();
     _lostInSearch.clear();
+    _heardInSearch.clear();
     _touched.clear();
     _known.clear();
     _keepsFolders.clear();
@@ -2416,6 +2542,7 @@ class SendController extends ChangeNotifier {
     _letGoOfHeld();
     _sharedText = null;
     if (app.shell.onShared == _onShared) app.shell.onShared = null;
+    if (app.onHeard == heardFrom) app.onHeard = null;
     for (final group in _holding) {
       _deleteFiles(group.copies);
     }
@@ -2537,6 +2664,17 @@ class SendController extends ChangeNotifier {
     }
     _lost.removeWhere((id, _) => found.any((device) => device.peer.id == id));
     _lostInSearch.clear();
+    // A device that spoke to this one while the search looked, or that
+    // is talking to it now (its files arrive), is there, found or not.
+    final talking = {..._heardInSearch, ?_receivingFrom()};
+    _heardInSearch.clear();
+    for (final id in talking) {
+      if (found.any((device) => device.peer.id == id)) continue;
+      final listed = _devices
+          .where((device) => device.peer.id == id && !device.outdated)
+          .firstOrNull;
+      if (listed != null) found = [...found, listed];
+    }
     _devices = found;
     _keepsFolders.addAll([
       for (final device in found)

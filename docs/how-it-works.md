@@ -659,6 +659,29 @@ What this protects against, and what not, is in `docs/decisions.md` under
   for it (its files arrived here). The answer to `checkChosen` also
   replaces the device among the found, so its name and type are those
   it has now.
+- **A device that speaks to this one is online** (`docs/decisions.md`,
+  "A device that talks to us is online"). The receiver calls
+  `onHeard(from, address)` (a parameter of `Receiver.start`; without it
+  nothing is told) for a request to send that is meant for this device,
+  for each upload of the open request, and for a `POST /join/finish`
+  that handed the key over (the device that began that session). The
+  address is the connection's (`HttpRequest.connectionInfo`), as plain
+  IPv4 when the listener for both kinds hands it over inside an IPv6 one
+  (`plainAddress`); it is never logged. `AppController._heard` passes on
+  only a sender with a device id, as `https://address:8765`
+  (`askBackAt`: the fixed port; `null` for an IPv6 link-local address),
+  to `onHeard`, which `SendController` sets to `heardFrom`, and writes
+  "last seen" at most every 5 seconds. `heardFrom` takes the device out
+  of `_lost`, lists it among the found at that address (what was known
+  of its type and folders stays), saves the address with its tick when
+  it is ticked, and asks it once who it is (`isThere`); the answer
+  replaces it among the found, no answer changes nothing. When nothing
+  about it changed (the next file), it does nothing. `_doSearch` keeps a
+  device it did not find when it spoke while that search looked
+  (`_heardInSearch`) or is talking now (`AppController.receivingFrom`:
+  the device whose request the user is asked about, or whose files
+  arrive). All of it runs inside the request's handling without waiting
+  for anything; what throws there is caught by the receiver.
 - A send that waits takes the address its device is saved at, at every
   try (`_whereNow`), as long as that device is still one of the chosen:
   a search or a new choice made meanwhile lets it go.

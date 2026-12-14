@@ -226,6 +226,21 @@ class _Open {
   Timer? silence;
 }
 
+/// [address] as other devices can be asked at: an IPv4 address that a
+/// listener for both kinds hands over inside an IPv6 one
+/// (`::ffff:a.b.c.d`) is that IPv4 address.
+InternetAddress? plainAddress(InternetAddress? address) {
+  if (address == null || address.type != InternetAddressType.IPv6) {
+    return address;
+  }
+  final raw = address.rawAddress;
+  if (raw.length != 16 || raw[10] != 0xff || raw[11] != 0xff) return address;
+  for (var i = 0; i < 10; i++) {
+    if (raw[i] != 0) return address;
+  }
+  return InternetAddress.fromRawAddress(raw.sublist(12));
+}
+
 /// Why an upload ended when the user of this device stopped the transfer.
 class _Stopped implements Exception {
   const _Stopped();
@@ -366,7 +381,33 @@ class Receiver {
     this._setUp,
     this._hashes,
     this.checkHold,
+    this._onHeard,
   );
+
+  /// Told each time a device of the circle speaks to this one as itself
+  /// ([Receiver.start], `onHeard`).
+  final void Function(Peer from, InternetAddress? address)? _onHeard;
+
+  /// The session of the adding that is under way, and the device that
+  /// began it: when it ends with the key handed over, that device is one
+  /// of the circle, and it is there.
+  (String, Peer)? _joiner;
+
+  /// The device [from] spoke to this one just now, with the circle's key,
+  /// in [request]: the app is told, with the address it spoke from. What
+  /// the app does with it cannot hold up or break the request.
+  void _heardFrom(Peer from, HttpRequest request) {
+    final tell = _onHeard;
+    if (tell == null) return;
+    InternetAddress? address;
+    try {
+      address = plainAddress(request.connectionInfo?.remoteAddress);
+      tell(from, address);
+    } on Object catch (e) {
+      // The type only: no line holds an address.
+      _log('heard: ${e.runtimeType}');
+    }
+  }
 
   /// The files that are read to compare them with a sender's.
   final HashJobs _hashes;
@@ -467,6 +508,7 @@ class Receiver {
     int maxCheckJobs = 16,
     Duration checkHold = const Duration(seconds: 3),
     Duration checkIdle = const Duration(seconds: 15),
+    void Function(Peer from, InternetAddress? address)? onHeard,
   }) async {
     // Not waited for: a folder the system is still asking the user about
     // takes as long to open as the user takes to answer.
@@ -515,6 +557,7 @@ class Receiver {
         idle: checkIdle,
       ),
       checkHold,
+      onHeard,
     );
     server.listen(
       (request) {
@@ -832,14 +875,21 @@ class Receiver {
       if (step == kJoinStartSegment) {
         final asked = JoinStartRequest.fromJson(json);
         if (asked == null) return await reject(400, 'bad request');
-        await _replyJson(request, host.start(asked.from, asked.share).toJson());
+        final started = host.start(asked.from, asked.share);
+        _joiner = (started.session, asked.from);
+        await _replyJson(request, started.toJson());
       } else {
         final asked = JoinFinishRequest.fromJson(json);
         if (asked == null) return await reject(400, 'bad request');
-        await _replyJson(
-          request,
-          host.finish(asked.session, asked.confirm).toJson(),
-        );
+        final finished = host.finish(asked.session, asked.confirm);
+        // It proved that it knows the digits and is handed the key: it
+        // is a device of the circle from now on, and it is there.
+        final joiner = _joiner;
+        if (joiner != null && joiner.$1 == asked.session) {
+          _joiner = null;
+          _heardFrom(joiner.$2, request);
+        }
+        await _replyJson(request, finished.toJson());
       }
     } on JoinClosed {
       return reject(410, 'closed');
@@ -935,6 +985,7 @@ class Receiver {
       await _replyState(request, kStateOther);
       return;
     }
+    _heardFrom(from, request);
     // One sender at a time: another sender's request that is being asked
     // about, or whose files are arriving, is not disturbed.
     final current = _open;
@@ -1048,6 +1099,7 @@ class Receiver {
         request.headers.value(kOfferHeader) != open.offer.id) {
       return _refuse(request, where);
     }
+    _heardFrom(open.offer.from, request);
     if (open.names.length + open.texts + open.inFlight >= open.offer.count ||
         open.bytes + expected > open.offer.bytes) {
       return _refuseUpload(request, 409, kNoOfferBody, reject);

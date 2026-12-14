@@ -216,6 +216,7 @@ void main() {
     Duration retryWait = const Duration(milliseconds: 20),
     Duration searchEvery = const Duration(seconds: 60),
     Future<FoundDevice?> Function(String id, Uri address)? isThere,
+    String? Function()? receivingFrom,
   }) async {
     app = AppController(
       known: known,
@@ -271,6 +272,7 @@ void main() {
       retryEvery: retryEvery,
       searchEvery: searchEvery,
       isThere: isThere,
+      receivingFrom: receivingFrom,
     );
     // The user of most of these tests: who ticks the one device that can
     // be sent to as soon as a search has found it alone, once, and only
@@ -5904,6 +5906,190 @@ void main() {
         expect(asked, hasLength(1));
         expect(browses, before + 1);
       });
+    });
+  });
+
+  group('a device that talks to this one is online', () {
+    const wait = Duration(minutes: 10);
+    const pc = Peer(id: 'pc2', name: 'PC');
+    final pcAt = Uri.parse('https://192.168.1.60:8765');
+
+    PickedFile named(String name) =>
+        PickedFile(File('${tmp.path}/$name')..writeAsStringSync(name));
+
+    DeviceChoice row(SendController send, [String id = 'pc2']) =>
+        send.recipients.singleWhere((row) => row.device.id == id);
+
+    late List<(String, Uri)> asked;
+    late Completer<FoundDevice?> answer;
+    String? talking;
+
+    setUp(() {
+      asked = [];
+      answer = Completer<FoundDevice?>();
+      talking = null;
+    });
+
+    /// A device with its key that has searched and found Mac (ticked);
+    /// nothing has found PC.
+    Future<SendController> ready({
+      Duration searchFor = const Duration(milliseconds: 50),
+      Stream<FoundDevice> Function()? browsing,
+    }) async {
+      final send = await build(
+        waitFor: wait,
+        searchFor: searchFor,
+        browsing: browsing,
+        isThere: (id, address) {
+          asked.add((id, address));
+          return answer.future;
+        },
+        receivingFrom: () => talking,
+      );
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      await send.search();
+      await eventually(() => send.targets.isNotEmpty);
+      return send;
+    }
+
+    test('something arrives from a device no search has found: its tile '
+        'is online at once, where it spoke from is kept, and it is asked '
+        'once who it is', () async {
+      final send = await ready();
+      expect(send.recipients.where((row) => row.device.id == 'pc2'), isEmpty);
+      final before = browses;
+      send.heardFrom(pc, pcAt);
+      expect(row(send).online, isTrue);
+      expect(row(send).device.name, 'PC');
+      expect(send.devices.singleWhere((d) => d.peer.id == 'pc2').address, pcAt);
+      expect(asked, [('pc2', pcAt)]);
+      // Each file of it says so again: nothing more is asked or told.
+      var told = 0;
+      send.addListener(() => told++);
+      send.heardFrom(pc, pcAt);
+      send.heardFrom(pc, pcAt);
+      expect(asked, hasLength(1));
+      expect(told, 0);
+      expect(browses, before);
+      // What it answers is what it is: its name, its picture.
+      answer.complete(
+        FoundDevice(
+          peer: const Peer(id: 'pc2', name: 'Office PC'),
+          address: pcAt,
+          type: DeviceType.pc,
+          folders: true,
+        ),
+      );
+      await eventually(() => row(send).device.name == 'Office PC');
+      expect(row(send).type, DeviceType.pc);
+      expect(row(send).online, isTrue);
+    });
+
+    test('it does not answer the question: it stays online all the same, '
+        'and nothing is looked for', () async {
+      final send = await ready();
+      final before = browses;
+      send.heardFrom(pc, pcAt);
+      answer.complete(null);
+      await pumpEventQueue();
+      expect(row(send).online, isTrue);
+      expect(browses, before);
+    });
+
+    test('a device that was taken for unreachable speaks: online, at the '
+        'address it spoke from, which is saved with its tick', () async {
+      final send = await ready();
+      peer.away.add('mac1');
+      onWifi = [];
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      send.cancelWaiting();
+      await sending;
+      expect(row(send, 'mac1').online, isFalse);
+      final at = Uri.parse('https://192.168.1.99:8765');
+      send.heardFrom(mac, at);
+      expect(row(send, 'mac1').online, isTrue);
+      expect(send.devices.single.address, at);
+      await eventually(() => send.targets.single.address == at);
+      expect(asked, [('mac1', at)]);
+    });
+
+    test('a send to a device that spoke from a new address goes there, '
+        'though no search finds it', () async {
+      final send = await ready();
+      final at = Uri.parse('https://192.168.1.99:8765');
+      // It has moved, and nothing announces it.
+      onWifi = [];
+      peer.only = at;
+      await send.search();
+      expect(row(send, 'mac1').online, isFalse);
+      send.heardFrom(mac, at);
+      await eventually(() => send.targets.single.address == at);
+      await send.sendFiles([named('a.pdf')]);
+      expect(peer.uploads, [('a.pdf', 'a.pdf')]);
+      expect(send.waiting, isNull);
+    });
+
+    test('a search that began before it spoke and ends without it does '
+        'not turn it offline; nor does a later one while its files '
+        'arrive; after that, a search that misses it does', () async {
+      StreamController<FoundDevice>? air;
+      final send = await ready(
+        searchFor: const Duration(minutes: 1),
+        browsing: () => air?.stream ?? Stream.fromIterable(onWifi),
+      );
+      final first = air = StreamController<FoundDevice>();
+      send.cameToFront();
+      await eventually(() => first.hasListener);
+      first.add(device('mac1', 'Mac'));
+      talking = 'pc2';
+      send.heardFrom(pc, pcAt);
+      expect(row(send).online, isTrue);
+      await first.close();
+      await eventually(() => !send.searching);
+      await pumpEventQueue();
+      expect(row(send).online, isTrue);
+      expect(row(send, 'mac1').online, isTrue);
+      // Its files still arrive: the next search does not find it either.
+      air = null;
+      await send.search();
+      expect(row(send).online, isTrue);
+      // They have arrived. From now on a search decides.
+      talking = null;
+      await send.search();
+      expect(row(send).online, isFalse);
+    });
+
+    test('where it spoke from is not known: one that was taken for '
+        'unreachable is online again where it was', () async {
+      final send = await ready();
+      peer.away.add('mac1');
+      onWifi = [];
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      send.cancelWaiting();
+      await sending;
+      expect(row(send, 'mac1').online, isFalse);
+      send.heardFrom(mac, null);
+      expect(row(send, 'mac1').online, isTrue);
+      expect(asked, isEmpty);
+    });
+
+    test('not this device itself, and nothing without a key', () async {
+      final send = await build(ticks: false, receivingFrom: () => null);
+      send.heardFrom(pc, pcAt);
+      expect(send.devices, isEmpty);
+      await app.startFirstDevice();
+      await eventually(() => !send.searching);
+      send.heardFrom(Peer(id: app.settings.id, name: 'Me'), pcAt);
+      expect(send.devices.where((d) => d.peer.id == app.settings.id), isEmpty);
+    });
+
+    test('the app tells it of each device that speaks', () async {
+      final send = await ready();
+      app.onHeard!(pc, pcAt);
+      expect(row(send).online, isTrue);
     });
   });
 

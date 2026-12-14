@@ -355,6 +355,41 @@ class AppController extends ChangeNotifier {
     _changed();
   }
 
+  /// Told each time a device of this device's circle speaks to it as
+  /// itself (it asks to send, a file or a text of it arrives, it was
+  /// just added): who, and where it can be asked back, when that is
+  /// known. The list of devices listens (`SendController.heardFrom`).
+  void Function(Peer from, Uri? address)? onHeard;
+
+  /// How long a device that keeps speaking is not written down again
+  /// ([sawDevice]): every file of a transfer speaks.
+  static const heardEvery = Duration(seconds: 5);
+
+  /// The id of the device that is talking to this one right now: the one
+  /// whose request the user is being asked about, or whose files are
+  /// arriving. `null` when nobody is.
+  String? get receivingFrom {
+    final coming = _coming;
+    if (coming != null && !coming.over) return coming.offer.from.id;
+    final offered = _offered;
+    if (offered != null && offered.id == _asking) return offered.from.id;
+    return null;
+  }
+
+  /// The receiver heard [from], from [address]: only a device with the
+  /// circle's key gets this far, so it is there now. It names itself,
+  /// though, so what is no device's id is nobody. Nothing here waits:
+  /// the request that brought it is answered meanwhile.
+  void _heard(Peer from, InternetAddress? address) {
+    if (_closed || tag == null) return;
+    if (!isDeviceId(from.id) || from.id == _settings.id) return;
+    onHeard?.call(from, askBackAt(address));
+    final last = knownDevices[from.id]?.lastSeen;
+    if (last == null || now().toUtc().difference(last).abs() >= heardEvery) {
+      sawDevice(from);
+    }
+  }
+
   /// Drops the device with [id] from what is known of the circle: it has
   /// another id now.
   void forgetDevice(String id) {
@@ -970,6 +1005,7 @@ class AppController extends ChangeNotifier {
         log: log,
         windowsNames: windows,
         progressEvery: progressEvery,
+        onHeard: _heard,
       );
       if (_closed || _suspended) {
         await receiver.close();
@@ -1683,5 +1719,22 @@ class AppController extends ChangeNotifier {
   void dispose() {
     unawaited(close());
     super.dispose();
+  }
+}
+
+/// Where a device that spoke from [address] can be asked back: that
+/// address, at the port every device listens on (never the port its
+/// connection came from). `null` when there is none, and for an address
+/// that only holds on one network card of this device (an IPv6
+/// link-local one), which cannot be written as a place to ask.
+Uri? askBackAt(InternetAddress? address) {
+  if (address == null) return null;
+  if (address.type == InternetAddressType.IPv6 && address.isLinkLocal) {
+    return null;
+  }
+  try {
+    return Uri(scheme: 'https', host: address.address, port: kPort);
+  } on FormatException {
+    return null;
   }
 }

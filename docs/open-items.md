@@ -80,6 +80,34 @@ emulator or a simulator.
   time a device falls silent. A search every minute is still not
   started while something is sent or waits.
 
+## A device that talks to us is online: seen on no device; the Windows delay is not explained (2026-12-14)
+
+Built for 2.2.1 (`docs/decisions.md`, "A device that talks to us is
+online"). Seen only in tests, with made-up devices and, for the
+receiver, connections from the same computer.
+
+- **Nobody has seen** a tile turn green on a real device when something
+  arrives from a device the search had not found, nor the address of a
+  real connection on Android, Windows, iPhone or iPad. On a listener for
+  both kinds of addresses an IPv4 device may be handed over as
+  `::ffff:a.b.c.d`; that is turned into the IPv4 address
+  (`plainAddress`), tested with a made-up address and with a loopback
+  connection on the Mac only.
+- **A device that speaks from an IPv6 link-local address** is listed
+  where it was last found, or not at all when it was never found: such
+  an address cannot be asked back without the network card's name.
+- **Not explained:** why the Windows laptop's own search did not find
+  the Android phone for about half a minute, with **Search again**
+  pressed, while the phone was reaching the laptop. The search asks
+  every address of the home network directly as well as listening to
+  announcements, so the phone should have answered. Not looked into: it
+  needs those two devices, or a log of **Check connection** from the
+  laptop at that moment. What was built hides the effect, not the cause:
+  a device that only waits to receive and never speaks is still found
+  late there.
+- "Who is there?" and the check for duplicates do not say who asks, so
+  they do not count as contact. Making them count changes what travels.
+
 ## Sharing into File Syncer on Android: seen on the emulator, on no real phone (2026-12-14)
 
 `docs/decisions.md`, "Sharing into File Syncer on Android".

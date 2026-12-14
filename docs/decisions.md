@@ -3047,6 +3047,55 @@ its own (no access, a folder in the way) is still "Couldn't check".
 
 Nothing that travels between devices changed.
 
+### A device that talks to us is online (2026-12-14, 2.2.1)
+
+Seen on other people's devices with 2.2.0: an Android phone was sending
+files to a Windows laptop, and on the laptop the phone's tile was red
+"Offline, last seen just now", with the neutral picture. **Search again**
+left it red; about half a minute later it was green.
+
+The cause on our side: the list showed a device as online only when this
+device's own search had found it. What arrived from a device wrote "last
+seen" and nothing else, and where it came from was thrown away. Why the
+laptop's search did not find the phone for half a minute is **not
+explained** (`docs/open-items.md`).
+
+Decided:
+
+- **Being spoken to is proof.** When a device of the circle speaks to
+  this one as itself, it is there: it asks to send (also when the answer
+  is "busy" or the user is still being asked), a file or a text of it
+  arrives, or it was just added (it proved the digits and was handed the
+  key). Its row is online at once, whatever the last search said, and
+  "last seen" is this moment.
+- **Where it spoke from is where it is asked.** The receiver hands up
+  the address of the connection (`Receiver.start(onHeard:)`); the port
+  is the fixed one, never the connection's. The device is listed at that
+  address, and when it is ticked the address is saved with the tick, as
+  a search does, so a send started at that moment goes there first when
+  nothing announces the device. For a device that is not ticked the
+  address is kept in memory only (the known devices have no address in
+  `local.db`, and none was added).
+- **Then it is asked once who it is**, in silence (`GET /who` at that
+  address): its name, its picture, what it can do. No answer changes
+  nothing: the device stays online, because it is speaking.
+- **A search cannot overrule it while it speaks.** A search that was
+  under way when the device spoke, and any search that ends while the
+  user is asked about its request or its files arrive, keeps the device
+  when it did not find it. After that the usual rule holds: the next
+  search decides, and the 60 seconds stay.
+- **Not counted, because the request does not say who asks:** "who is
+  there?" (`GET /who`) and the check for duplicates (`POST /check`).
+  Saying it would be a change to what travels (rule 5). A send follows a
+  check within moments, and that one counts.
+- A device that only asked and was declined is now written down as seen
+  (before, only one whose files or text arrived was).
+- Every file of a transfer speaks, so "last seen" is written at most
+  every 5 seconds for a device that keeps speaking
+  (`AppController.heardEvery`).
+
+Nothing that travels between devices changed.
+
 ## Checking for duplicates before sending (2026-12-14)
 
 The design is `designs/latest/duplicate-check/` (GUIDE.md). Built: what
