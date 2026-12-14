@@ -205,7 +205,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         app: app,
                         clear: true,
                         onSettings: _openSettings,
-                        onHelp: () => HelpPage.open(context, app),
+                        onHelp: () => HelpPage.open(context, app, send: send),
                         settingsFocus: _settingsButton,
                       ),
                     Expanded(

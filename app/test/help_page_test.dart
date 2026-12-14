@@ -5,6 +5,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/help_page.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/send_controller.dart';
 import 'package:screensync/src/settings.dart';
 import 'package:screensync/src/tutorial_page.dart';
 
@@ -18,8 +19,12 @@ void main() {
   late FakeApp app;
   late FakePlayer player;
 
+  /// The list of devices the guide was opened from, when a test has one.
+  FakeSend? send;
+
   setUp(() {
     app = FakeApp();
+    send = null;
     player = FakePlayer();
     TutorialPage.newPlayer = () => player;
     rootBundle.clear();
@@ -45,7 +50,7 @@ void main() {
             builder: (context) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => HelpPage.open(context, app),
+                  onPressed: () => HelpPage.open(context, app, send: send),
                   child: const Text('open'),
                 ),
               ),
@@ -229,6 +234,105 @@ void main() {
     expect(find.byKey(another), findsNothing);
   });
 
+  List<DeviceChoice> rows(int count) => [
+    for (var i = 0; i < count; i++)
+      DeviceChoice(
+        SavedDevice(id: 'd$i', name: ['MacBook Pro', 'iPad', 'Studio'][i]),
+        found: true,
+        chosen: i == 0,
+      ),
+  ];
+
+  const arrange = ValueKey('help-arrange');
+  const reorder = ValueKey('help-reorder');
+
+  for (final phone in [true, false]) {
+    final where = phone ? 'a phone' : 'a computer';
+    final size = phone ? const Size(396, 840) : const Size(810, 620);
+
+    testWidgets('on $where with two devices or more: Arrange devices says '
+        'how, under everything that was there, and Reorder devices goes '
+        'back to Home to choose two by tapping', (tester) async {
+      send = FakeSend(app)..rows = rows(3);
+      await pump(tester, phone: phone, size: size);
+      expect(find.byKey(watch), findsOneWidget);
+      expect(find.byKey(another), findsOneWidget);
+      expect(find.byKey(const ValueKey('help-step-4')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(arrange),
+          matching: find.text('Arrange devices'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          phone
+              ? 'Hold a device until it lifts, then drag it onto another '
+                    'one to swap their places. Your order stays on this '
+                    'device.'
+              : 'Drag a device onto another one to swap their places. Your '
+                    'order stays on this device.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Prefer ${phone ? 'tapping' : 'clicking'}? Choose Reorder '
+          'devices, then pick any two devices. Your recipients stay '
+          'selected.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(arrange)).dy,
+        greaterThan(tester.getTopLeft(find.byKey(another)).dy),
+      );
+      expect(send!.reordering, isFalse);
+      await tester.ensureVisible(find.byKey(reorder));
+      await tester.tap(find.byKey(reorder));
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(send!.reordering, isTrue);
+      expect(send!.rows.first.chosen, isTrue);
+      expect(send!.calls, isEmpty);
+    });
+  }
+
+  for (final count in [0, 1]) {
+    testWidgets('with $count devices there is nothing to arrange', (
+      tester,
+    ) async {
+      send = FakeSend(app)..rows = rows(count);
+      await pump(tester);
+      expect(find.byKey(arrange), findsNothing);
+      expect(find.byKey(reorder), findsNothing);
+      expect(find.byKey(watch), findsOneWidget);
+    });
+  }
+
+  testWidgets('it stays there after an order was saved', (tester) async {
+    app.order = ['d1', 'd0'];
+    send = FakeSend(app)..rows = rows(2);
+    await pump(tester);
+    expect(find.byKey(reorder), findsOneWidget);
+  });
+
+  testWidgets('opened from where there is no list, the guide is as it '
+      'was', (tester) async {
+    await pump(tester);
+    expect(find.byKey(arrange), findsNothing);
+  });
+
+  test('the part about the order names the button, in every language', () {
+    for (final s in [en, ru, sr]) {
+      for (final touch in [true, false]) {
+        expect(s.helpArrangeTap(touch: touch), contains(s.reorderDevices));
+      }
+    }
+  });
+
   test('the steps in the other languages name the app\'s own buttons', () {
     for (final s in [ru, sr]) {
       expect(s.helpConnectText, contains(s.addDevice));
@@ -256,16 +360,19 @@ void main() {
   ]) {
     for (final lang in Lang.values) {
       testWidgets('on $where in "${lang.code}" with the text twice as '
-          'large: no word is cut, and both links take a tap', (tester) async {
+          'large: no word is cut, and the three buttons take a tap', (
+        tester,
+      ) async {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         app.current = app.current.copyWith(language: lang.code);
         app.fakeShell.sendsMedia = phone;
+        send = FakeSend(app)..rows = rows(2);
         await pump(tester, phone: phone, size: size, wordFont: true);
         final what = '$where ${lang.code}';
         expect(tester.takeException(), isNull, reason: what);
         fit.wordsWhole(tester, what);
-        for (final key in [watch, another]) {
+        for (final key in [watch, another, reorder]) {
           await fit.reachable(tester, find.byKey(key), size, '$what $key');
         }
       });

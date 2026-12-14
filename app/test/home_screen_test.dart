@@ -2473,4 +2473,215 @@ void main() {
       }
     }
   });
+
+  group('the order of the devices, on Home', () {
+    const names = [
+      'MacBook Pro',
+      'iPad',
+      'Studio',
+      'Tablet',
+      'Pixel 8',
+      'Desk',
+    ];
+    final hint = find.byKey(const ValueKey('reorder-hint'));
+    final lifted = find.byKey(const ValueKey('lifted-tile'));
+    Finder tile(String id) => find.byKey(ValueKey(id));
+    List<String> order() => [for (final row in send.recipients) row.device.id];
+    Map<String, Rect> cards(WidgetTester tester) => {
+      for (final key in const [
+        'action-file',
+        'action-text',
+        'action-media',
+        'action-folder',
+      ])
+        key: tester.getRect(find.byKey(ValueKey(key))),
+    };
+
+    setUp(() {
+      send.rows = [
+        for (final (i, name) in names.indexed)
+          DeviceChoice(
+            SavedDevice(id: 'd$i', name: name),
+            found: i < 4,
+            chosen: i < 2,
+          ),
+      ];
+    });
+
+    testWidgets('the hint stands under the devices and over What to send, '
+        'and the four cards are in view', (tester) async {
+      const size = Size(390, 844);
+      await pump(tester, size: size, wordFont: true);
+      expect(find.text('Hold and drag to swap devices'), findsOneWidget);
+      final at = tester.getRect(hint);
+      expect(
+        at.top,
+        greaterThanOrEqualTo(tester.getRect(find.text('Search again')).top),
+      );
+      expect(
+        at.bottom,
+        lessThan(tester.getRect(find.text('What to send')).top),
+      );
+      for (final card in cards(tester).values) {
+        expect(card.bottom, lessThanOrEqualTo(size.height));
+      }
+      await fit.reachable(tester, hint, size, 'hint');
+    });
+
+    testWidgets('a finger rests on a tile and carries it onto another: '
+        'the two exchange their places, the page neither scrolls nor '
+        'searches, the cards stay where they are, and what was ticked is '
+        'ticked', (tester) async {
+      await pump(tester, wordFont: true);
+      final before = cards(tester);
+      final targets = [...app.settings.targets];
+      final finger = await tester.startGesture(tester.getCenter(tile('d1')));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(lifted, findsOneWidget);
+      await finger.moveTo(tester.getCenter(tile('d5')));
+      await tester.pump();
+      expect(find.text('Swap with Desk'), findsOneWidget);
+      expect(cards(tester), before);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(order(), ['d0', 'd5', 'd2', 'd3', 'd4', 'd1']);
+      expect(find.text('Order saved on Pixel 8.'), findsOneWidget);
+      expect(cards(tester), before);
+      expect(send.calls, isEmpty);
+      expect(app.settings.targets, targets);
+      expect(
+        [
+          for (final row in send.recipients)
+            if (row.chosen) row.device.id,
+        ],
+        ['d0', 'd1'],
+      );
+      // Undo, from Home.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(order(), ['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+      expect(cards(tester), before);
+    });
+
+    testWidgets('a finger that pulls down on a tile pulls the page, as '
+        'before: nothing lifts', (tester) async {
+      await pump(tester, wordFont: true);
+      final finger = await tester.startGesture(tester.getCenter(tile('d1')));
+      await tester.pump(const Duration(milliseconds: 80));
+      await finger.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(milliseconds: 80));
+      await finger.moveBy(const Offset(0, 120));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+      expect(send.calls, ['search']);
+    });
+
+    testWidgets('Help → Reorder devices comes back to Home choosing two '
+        'by tapping; two taps exchange them and tick nothing', (tester) async {
+      await pump(tester, wordFont: true);
+      await tester.tap(find.byTooltip(app.strings.tutorialTitle));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('help-reorder'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
+      expect(find.text('Choose a device to move.'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      await tester.tap(tile('d4'));
+      await tester.pump();
+      expect(find.text('Swap Pixel 8 with which device?'), findsOneWidget);
+      await tester.tap(tile('d0'));
+      await tester.pumpAndSettle();
+      expect(order(), ['d4', 'd1', 'd2', 'd3', 'd0', 'd5']);
+      expect(send.calls, isEmpty);
+      expect(find.text('Choose a device to move.'), findsNothing);
+    });
+
+    testWidgets('leaving Home for another page gives a lifted tile up', (
+      tester,
+    ) async {
+      await pump(tester, wordFont: true);
+      final finger = await tester.startGesture(tester.getCenter(tile('d1')));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(lifted, findsOneWidget);
+      unawaited(HelpPage.open(tester.element(find.byType(HomeScreen)), app));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+    });
+
+    testWidgets('the app goes to the background: the same', (tester) async {
+      await pump(tester, wordFont: true);
+      final finger = await tester.startGesture(tester.getCenter(tile('d1')));
+      await tester.pump(const Duration(milliseconds: 700));
+      await finger.moveTo(tester.getCenter(tile('d2')));
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(lifted, findsNothing);
+      await finger.up();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+    });
+
+    testWidgets('while something is being sent a move changes only the '
+        'places: the panel of the send stays as it is', (tester) async {
+      send
+        ..busySending = true
+        ..shownProgress = const Transfer(done: 10, total: 100);
+      await pump(tester, wordFont: true);
+      final before = [for (final panel in panels(tester)) panel.id];
+      expect(find.text('Next send'), findsOneWidget);
+      final finger = await tester.startGesture(tester.getCenter(tile('d0')));
+      await tester.pump(const Duration(milliseconds: 700));
+      await finger.moveTo(tester.getCenter(tile('d2')));
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(order().sublist(0, 3), ['d2', 'd1', 'd0']);
+      expect([for (final panel in panels(tester)) panel.id], before);
+      expect(send.calls, isEmpty);
+    });
+
+    for (final lang in Lang.values) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('a small phone in ${lang.code} at text ×$scale: the '
+            'hint, the line after a move and the four cards are whole '
+            'and take their tap', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          app.current = app.current.copyWith(language: lang.code);
+          final s = app.strings;
+          const size = Size(320, 568);
+          await pump(tester, size: size, wordFont: true);
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, '${lang.code} ×$scale hint');
+          await fit.reachable(tester, hint, size, 'hint');
+          send.swapDevices('d0', 'd1');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, '${lang.code} ×$scale saved');
+          await fit.reachable(tester, find.text(s.undo), size, 'undo');
+          for (final label in [
+            s.sendFiles,
+            s.sendTextButton,
+            s.sendMedia,
+            s.sendFolder,
+          ]) {
+            await fit.reachable(tester, find.text(label), size, label);
+          }
+          await fit.reachable(tester, tile('d0'), size, 'd0');
+        });
+      }
+    }
+  });
 }

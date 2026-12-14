@@ -53,6 +53,7 @@ enum Symbol {
   moon,
   sun,
   contrast,
+  move,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -329,6 +330,13 @@ const Map<Symbol, List<_Piece>> _pieces = {
   Symbol.contrast: [
     _Piece.oval(12, 12, 9, 9),
     _Piece.path('M12 3a9 9 0 0 1 0 18Z', filled: true),
+  ],
+  // The design's sign of the hint under the devices: arrows to the four
+  // sides.
+  Symbol.move: [
+    _Piece.path(
+      'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+    ),
   ],
 };
 

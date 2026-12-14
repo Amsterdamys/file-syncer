@@ -253,7 +253,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 MastheadButton(
                   symbol: Symbol.help,
                   label: s.tutorialTitle,
-                  onPressed: () => HelpPage.open(context, widget.app),
+                  onPressed: () =>
+                      HelpPage.open(context, widget.app, send: widget.send),
                 ),
                 MastheadButton(
                   symbol: Symbol.settings,

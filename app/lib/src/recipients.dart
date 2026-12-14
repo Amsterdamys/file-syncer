@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:screensync_protocol/protocol.dart' show DeviceType;
 
 import 'art.dart';
@@ -420,6 +424,15 @@ double _tileNeed(
 /// In a place of a set height (Home gives it one) the grid gives way
 /// first: it shows fewer rows, down to one, before anything else is cut
 /// ([FitColumn]).
+///
+/// With two devices or more the user gives them an order of their own by
+/// exchanging two (the design "Device order"): a finger holds a tile
+/// until it lifts ([liftAfter]) and drags it onto another, a mouse drags
+/// it at once; or two tiles are tapped one after the other
+/// ([SendController.reordering]); or Alt and an arrow exchange the tile
+/// that has the keyboard with its neighbour. A line under the grid says
+/// what is going on, offers **Undo** after a move, and says when the
+/// order could not be saved. The ticks are never touched by any of it.
 class RecipientList extends StatefulWidget {
   const RecipientList({
     super.key,
@@ -444,12 +457,90 @@ class RecipientList extends StatefulWidget {
   /// scrolls, for what a tile draws around itself.
   static const double gridPad = 3;
 
+  /// How long a finger rests on a tile before the tile lifts. A finger
+  /// that moves before that scrolls.
+  static const Duration liftAfter = Duration(milliseconds: 650);
+
+  /// A lifted tile held this near the top or the foot of a grid that
+  /// scrolls moves the grid.
+  static const double edgeBand = 36;
+
+  /// How long **Undo** is offered after a move, and how long where the
+  /// system says the user needs more time.
+  static const Duration undoFor = Duration(seconds: 6);
+  static const Duration undoForLonger = Duration(seconds: 30);
+
+  /// How long the two tiles of a move travel to their new places.
+  static const Duration travel = Duration(milliseconds: 200);
+
   @override
   State<RecipientList> createState() => _RecipientListState();
 }
 
-class _RecipientListState extends State<RecipientList> {
+/// A tile that is lifted: which, under which circle, the order of the
+/// tiles as they stood then (it stays so until the tile is let go of),
+/// where the pointer is, and which tile it is over.
+class _Drag {
+  _Drag({
+    required this.id,
+    required this.group,
+    required this.order,
+    required this.pointer,
+    required this.grab,
+    required this.touch,
+  });
+
+  final String id;
+  final String? group;
+  final List<String> order;
+
+  /// Where the pointer is, in the window.
+  Offset pointer;
+
+  /// Where in the tile it was taken.
+  final Offset grab;
+  final bool touch;
+  String? target;
+}
+
+class _RecipientListState extends State<RecipientList>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _scroll = ScrollController();
+
+  /// The grid as it shows, and the tiles inside it: where a pointer is
+  /// among them is worked out from these.
+  final _paneKey = GlobalKey();
+  final _wrapKey = GlobalKey();
+
+  /// The tile that is lifted, what draws it over the page, and what
+  /// moves the grid while it is held near an edge.
+  _Drag? _drag;
+  OverlayEntry? _lifted;
+  Timer? _edge;
+
+  /// The first of the two tiles that are tapped to exchange them.
+  String? _picked;
+
+  /// The notice whose time is running, and its clock.
+  OrderNotice? _noticeSeen;
+  Timer? _noticeTimer;
+
+  /// The two tiles of the last move on their way, each from where it
+  /// stood.
+  late final AnimationController _travel = AnimationController(
+    vsync: this,
+    duration: RecipientList.travel,
+  )..addListener(() => setState(() {}));
+  Map<String, Offset> _travelFrom = const {};
+
+  /// The grid as it was last built: the ids in their places, how many
+  /// to a row, and how large a tile is.
+  List<String> _ids = const [];
+  int _cols = 1;
+  double _tileW = 0;
+  double _cell = 0;
+  double _gap = 0;
+  Map<String, RecipientTile> _tiles = const {};
 
   /// A search the user asked for here is under way.
   bool _manual = false;
@@ -472,12 +563,402 @@ class _RecipientListState extends State<RecipientList> {
   void initState() {
     super.initState();
     _scroll.addListener(_scrolled);
+    send.addListener(_sendChanged);
+    HardwareKeyboard.instance.addHandler(_key);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didUpdateWidget(RecipientList old) {
+    super.didUpdateWidget(old);
+    if (old.send != widget.send) {
+      old.send.removeListener(_sendChanged);
+      widget.send.addListener(_sendChanged);
+      _abandon();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_key);
+    send.removeListener(_sendChanged);
+    _noticeTimer?.cancel();
+    _edge?.cancel();
+    _lifted?.remove();
+    _lifted?.dispose();
+    _travel.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// The window changed its size, or the screen was turned: a tile that
+  /// is lifted goes back.
+  @override
+  void didChangeMetrics() => _abandon();
+
+  /// The app is not in front any more: the same.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _abandon();
+  }
+
+  void _sendChanged() {
+    if (!send.reordering) _picked = null;
+    final notice = send.orderNotice;
+    if (identical(notice, _noticeSeen)) return;
+    _noticeSeen = notice;
+    _noticeTimer?.cancel();
+    _noticeTimer = null;
+    // Undo is offered for a while; a failure waits for its answer.
+    if (notice == null || !notice.saved || !mounted) return;
+    final longer = MediaQuery.maybeAccessibleNavigationOf(context) ?? false;
+    _noticeTimer = Timer(
+      longer ? RecipientList.undoForLonger : RecipientList.undoFor,
+      () => send.orderNoticeExpired(notice),
+    );
+  }
+
+  /// Escape gives up a lifted tile, or ends the choosing of two.
+  bool _key(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !mounted) {
+      return false;
+    }
+    if (_drag != null) {
+      _abandon();
+      return true;
+    }
+    if (send.reordering && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      send.endReorder();
+      return true;
+    }
+    return false;
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        text,
+        Directionality.of(context),
+      ),
+    );
+  }
+
+  /// Where the tile at [index] stands among the tiles.
+  Offset _place(int index) => Offset(
+    (index % _cols) * (_tileW + _gap),
+    (index ~/ _cols) * (_cell + _gap),
+  );
+
+  /// The id of the tile under [global], a point of the window; `null`
+  /// between the tiles, outside the grid, and outside what shows of it.
+  String? _tileAt(Offset global) {
+    final pane = _paneKey.currentContext?.findRenderObject();
+    final wrap = _wrapKey.currentContext?.findRenderObject();
+    if (pane is! RenderBox || wrap is! RenderBox) return null;
+    if (!pane.hasSize || !wrap.hasSize) return null;
+    if (!(pane.localToGlobal(Offset.zero) & pane.size).contains(global)) {
+      return null;
+    }
+    final at = wrap.globalToLocal(global);
+    if (at.dx < 0 || at.dy < 0) return null;
+    final col = at.dx ~/ (_tileW + _gap);
+    final row = at.dy ~/ (_cell + _gap);
+    if (col >= _cols) return null;
+    if (at.dx - col * (_tileW + _gap) > _tileW) return null;
+    if (at.dy - row * (_cell + _gap) > _cell) return null;
+    final index = row * _cols + col;
+    return index < _ids.length ? _ids[index] : null;
+  }
+
+  /// The tile [id] lifts under the pointer at [global].
+  void _lift(String id, Offset global, {required bool touch}) {
+    if (_drag != null || send.reordering || _ids.length < 2) return;
+    final index = _ids.indexOf(id);
+    final wrap = _wrapKey.currentContext?.findRenderObject();
+    if (index < 0 || wrap is! RenderBox) return;
+    final drag = _drag = _Drag(
+      id: id,
+      group: send.orderGroup,
+      order: [..._ids],
+      pointer: global,
+      grab: global - wrap.localToGlobal(_place(index)),
+      touch: touch,
+    );
+    if (touch) unawaited(HapticFeedback.lightImpact());
+    final overlay = Overlay.of(context);
+    final themes = InheritedTheme.capture(from: context, to: overlay.context);
+    final entry = _lifted = OverlayEntry(
+      builder: (context) => _liftedTile(context, drag, themes),
+    );
+    overlay.insert(entry);
+    _edge = Timer.periodic(const Duration(milliseconds: 16), _edgeTick);
+    drag.target = _targetOf(drag);
+    setState(() {});
+  }
+
+  String? _targetOf(_Drag drag) {
+    final under = _tileAt(drag.pointer);
+    return under == drag.id ? null : under;
+  }
+
+  void _retarget() {
+    final drag = _drag;
+    if (drag == null) return;
+    final target = _targetOf(drag);
+    if (target == drag.target) return;
+    setState(() => drag.target = target);
+  }
+
+  void _dragTo(Offset global) {
+    final drag = _drag;
+    if (drag == null) return;
+    drag.pointer = global;
+    _retarget();
+    _lifted?.markNeedsBuild();
+  }
+
+  /// The lifted tile is let go of: over another tile, the two exchange
+  /// their places; anywhere else nothing happens.
+  void _drop() {
+    final drag = _drag;
+    if (drag == null) return;
+    final target = _targetOf(drag);
+    _endDrag();
+    if (target == null) return;
+    _move(drag.id, target, shown: drag.order, group: drag.group);
+  }
+
+  /// The lifted tile goes back to its place, and nothing is written.
+  void _abandon() {
+    if (_drag == null) return;
+    _endDrag();
+    if (mounted) _say(s.moveCancelled);
+  }
+
+  void _endDrag() {
+    _edge?.cancel();
+    _edge = null;
+    _lifted?.remove();
+    _lifted?.dispose();
+    _lifted = null;
+    _drag = null;
+    if (!mounted) return;
+    // The grid comes to rest at a whole row again.
+    if (_scroll.hasClients) {
+      final position = _scroll.position;
+      if (position is ScrollPositionWithSingleContext) position.goBallistic(0);
+    }
+    setState(() {});
+  }
+
+  /// While a tile is held near the top or the foot of a grid that
+  /// scrolls, the grid moves under it, faster the nearer the edge, and
+  /// the tile under the pointer is looked up again.
+  void _edgeTick(Timer _) {
+    final drag = _drag;
+    if (drag == null || !mounted) return;
+    // Another page lies over Home.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return _abandon();
+    final pane = _paneKey.currentContext?.findRenderObject();
+    if (!_scroll.hasClients || pane is! RenderBox || !pane.hasSize) return;
+    final box = pane.localToGlobal(Offset.zero) & pane.size;
+    if (!box.contains(drag.pointer)) return;
+    const band = RecipientList.edgeBand;
+    final y = drag.pointer.dy;
+    var by = 0.0;
+    if (y < box.top + band) {
+      by = -(1.5 + 5 * (box.top + band - y) / band);
+    } else if (y > box.bottom - band) {
+      by = 1.5 + 5 * (y - (box.bottom - band)) / band;
+    }
+    if (by == 0) return;
+    final position = _scroll.position;
+    final to = (position.pixels + by).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (to == position.pixels) return;
+    _scroll.jumpTo(to);
+    _retarget();
+  }
+
+  /// The lifted tile as it is drawn over the page: the tile itself, a
+  /// little above the finger, tilted and larger unless the system asks
+  /// for less motion. It takes no pointer and is nothing to a screen
+  /// reader.
+  Widget _liftedTile(BuildContext context, _Drag drag, CapturedThemes themes) {
+    final tile = _tiles[drag.id];
+    final overlay = context.findAncestorRenderObjectOfType<RenderBox>();
+    if (tile == null) return const SizedBox.shrink();
+    var at = drag.pointer - drag.grab - Offset(0, drag.touch ? 10 : 4);
+    if (overlay != null && overlay.hasSize) at = overlay.globalToLocal(at);
+    final still = MediaQuery.disableAnimationsOf(context);
+    final Widget copy = RecipientTile(
+      choice: tile.choice,
+      s: tile.s,
+      words: tile.words,
+      style: tile.style,
+      slots: tile.slots,
+      width: tile.width,
+      height: tile.height,
+      onTap: null,
+      lifted: true,
+    );
+    return Positioned(
+      left: at.dx,
+      top: at.dy,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: themes.wrap(
+            still
+                ? copy
+                : Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.rotationZ(0.035)
+                      ..scaleByDouble(1.05, 1.05, 1, 1),
+                    child: copy,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [a] and [b] exchange their places. When that is saved, a screen
+  /// reader is told once, the two tiles travel to their places (unless
+  /// the system asks for less motion), and [a] is brought into view.
+  void _move(String a, String b, {List<String>? shown, String? group}) {
+    final before = [...(shown ?? _ids)];
+    final done = send.swapDevices(
+      a,
+      b,
+      shown: before,
+      group: group ?? send.orderGroup,
+    );
+    if (done) _moved(before, a, b);
+  }
+
+  void _undo() {
+    final notice = send.orderNotice;
+    final before = [..._ids];
+    if (notice != null && send.undoOrder()) _moved(before, notice.a, notice.b);
+  }
+
+  void _retry() {
+    final notice = send.orderNotice;
+    final before = [..._ids];
+    if (notice != null && send.retryOrder()) _moved(before, notice.a, notice.b);
+  }
+
+  void _moved(List<String> before, String a, String b) {
+    if (!mounted) return;
+    final rows = send.recipients;
+    final after = [for (final row in rows) row.device.id];
+    final ia = after.indexOf(a);
+    final ib = after.indexOf(b);
+    if (ia < 0 || ib < 0) return;
+    _say(
+      s.swappedPlaces(
+        rows[ia].device.name,
+        ia + 1,
+        rows[ib].device.name,
+        ib + 1,
+        after.length,
+      ),
+    );
+    final wasA = before.indexOf(a);
+    final wasB = before.indexOf(b);
+    if (!MediaQuery.disableAnimationsOf(context) && wasA >= 0 && wasB >= 0) {
+      _travelFrom = {
+        a: _place(wasA) - _place(ia),
+        b: _place(wasB) - _place(ib),
+      };
+      _travel.forward(from: 0);
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => _reveal(a));
+  }
+
+  /// Brings the row of the tile [id] into what shows of the grid.
+  void _reveal(String id) {
+    final index = _ids.indexOf(id);
+    if (!mounted || index < 0 || !_scroll.hasClients || _shownRows == 0) return;
+    final row = index ~/ _cols;
+    final position = _scroll.position;
+    final first = (position.pixels / _rowStep).round();
+    final double to;
+    if (row < first) {
+      to = row * _rowStep;
+    } else if (row >= first + _shownRows) {
+      to = (row - _shownRows + 1) * _rowStep;
+    } else {
+      return;
+    }
+    final target = to.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  /// Alt and an arrow: the tile [id] and the one beside it in the grid
+  /// as it stands, [dx] to the side or [dy] down, exchange their places.
+  /// Nothing at the end of a row, and where a row has no tile there.
+  void _nudge(String id, int dx, int dy) {
+    if (_drag != null || _ids.length < 2) return;
+    final index = _ids.indexOf(id);
+    if (index < 0) return;
+    final col = index % _cols + dx;
+    if (col < 0 || col >= _cols) return;
+    final other = index + dx + dy * _cols;
+    if (other < 0 || other >= _ids.length) return;
+    _move(id, _ids[other]);
+  }
+
+  /// A screen reader's actions: with the device before, or after.
+  void _step(String id, int by) {
+    final index = _ids.indexOf(id);
+    final other = index + by;
+    if (index < 0 || other < 0 || other >= _ids.length) return;
+    _move(id, _ids[other]);
+  }
+
+  /// A screen reader's action: this tile is the first of two to
+  /// exchange.
+  void _partnerFor(String id) {
+    send.beginReorder();
+    if (!send.reordering) return;
+    setState(() => _picked = id);
+    _say(s.swapWhich(_nameOf(id)));
+  }
+
+  String _nameOf(String id) => _tiles[id]?.choice.device.name ?? '';
+
+  /// A tap on the tile [id] while two are chosen by tapping: the first
+  /// tap marks it, a tap on it again unmarks it, a tap on another
+  /// exchanges the two and ends the choosing.
+  void _tapToMove(String id) {
+    final first = _picked;
+    if (first == null) {
+      setState(() => _picked = id);
+      _say(s.swapWhich(_nameOf(id)));
+    } else if (first == id) {
+      setState(() => _picked = null);
+      _say(s.chooseToMove);
+    } else {
+      final before = [..._ids];
+      send.endReorder();
+      _move(first, id, shown: before);
+    }
   }
 
   void _scrolled() {
@@ -548,8 +1029,25 @@ class _RecipientListState extends State<RecipientList> {
     final desktop = widget.desktop;
     final window = _windowWidth(context);
     final compact = desktop && window < kDeskWide;
-    final rows = send.recipients;
+    var rows = send.recipients;
+    final drag = _drag;
+    if (drag != null) {
+      // While a tile is lifted every tile keeps its place: who is there
+      // changes in place, and a device that is new waits.
+      final now = {for (final row in rows) row.device.id: row};
+      if (now.containsKey(drag.id)) {
+        rows = [for (final id in drag.order) ?now[id]];
+      } else {
+        // The lifted device is gone for good.
+        SchedulerBinding.instance.addPostFrameCallback((_) => _abandon());
+      }
+    }
     final n = rows.length;
+    final choosing = send.reordering && n > 1;
+    if (_picked != null &&
+        (!choosing || rows.every((row) => row.device.id != _picked))) {
+      _picked = null;
+    }
     final ticked = rows.where((row) => row.chosen).length;
     final eligible = rows.where((row) => row.selectable).length;
     final all = eligible > 0 && ticked >= eligible;
@@ -747,28 +1245,67 @@ class _RecipientListState extends State<RecipientList> {
       });
     }
     _rowStep = step;
+    _ids = [for (final row in rows) row.device.id];
+    _cols = cols;
+    _tileW = tileW;
+    _cell = cell;
+    _gap = gap;
 
+    final onWay = _travel.isAnimating
+        ? 1 - Curves.easeOutCubic.transform(_travel.value)
+        : 0.0;
+    final built = [
+      for (final (i, row) in rows.indexed)
+        RecipientTile(
+          choice: row,
+          s: s,
+          words: words[i],
+          style: style,
+          slots: slots,
+          width: tileW,
+          height: cell,
+          // An outdated device is not ticked; one ticked from before can
+          // be unticked. While two are chosen to exchange, a tap chooses,
+          // whatever the device is, and its tick stays.
+          onTap: choosing
+              ? () => _tapToMove(row.device.id)
+              : (row.selectable ? () => send.toggle(row.device.id) : null),
+          // One device alone has nothing to exchange places with.
+          reorder: n < 2
+              ? null
+              : TileReorder(
+                  position: s.positionOf(i + 1, n),
+                  choosing: choosing,
+                  faded: drag?.id == row.device.id,
+                  target: drag != null && drag.target == row.device.id,
+                  picked: _picked == row.device.id,
+                  quiet: drag != null,
+                  shift: onWay == 0
+                      ? Offset.zero
+                      : (_travelFrom[row.device.id] ?? Offset.zero) * onWay,
+                  onLift: choosing
+                      ? null
+                      : (at, {required touch}) =>
+                            _lift(row.device.id, at, touch: touch),
+                  onDragTo: _dragTo,
+                  onDrop: _drop,
+                  onDragCancel: _abandon,
+                  onNudge: (dx, dy) => _nudge(row.device.id, dx, dy),
+                  onEarlier: i > 0 ? () => _step(row.device.id, -1) : null,
+                  onLater: i < n - 1 ? () => _step(row.device.id, 1) : null,
+                  onPartner: choosing ? null : () => _partnerFor(row.device.id),
+                ),
+        ),
+    ];
+    _tiles = {for (final tile in built) tile.choice.device.id: tile};
     // The tiles are gone through together, in their order: those below
     // what shows are not mixed with the links under the grid.
     final tiles = FocusTraversalGroup(
       child: Wrap(
+        key: _wrapKey,
         spacing: gap,
         runSpacing: gap,
-        children: [
-          for (final (i, row) in rows.indexed)
-            RecipientTile(
-              choice: row,
-              s: s,
-              words: words[i],
-              style: style,
-              slots: slots,
-              width: tileW,
-              height: cell,
-              // An outdated device is not ticked; one ticked from before can
-              // be unticked.
-              onTap: row.selectable ? () => send.toggle(row.device.id) : null,
-            ),
-        ],
+        children: built,
       ),
     );
     const pad = RecipientList.gridPad;
@@ -776,6 +1313,7 @@ class _RecipientListState extends State<RecipientList> {
     // The rows that show are settled when the grid is laid out, by the
     // room it is given then.
     final grid = LayoutBuilder(
+      key: _paneKey,
       builder: (context, box) {
         final fit = box.maxHeight.isFinite
             ? ((box.maxHeight - 2 * pad + gap) / (cell + gap)).floor()
@@ -900,6 +1438,7 @@ class _RecipientListState extends State<RecipientList> {
       range = null;
     }
     final waits = rows.any((row) => row.chosen && !row.online && !row.outdated);
+    final orderLine = _orderLine(p, rows, compact: compact);
     return FitColumn(
       flex: 2,
       minFlex: viewport(1),
@@ -937,7 +1476,135 @@ class _RecipientListState extends State<RecipientList> {
               ),
             ),
           ),
+        ?orderLine,
       ],
+    );
+  }
+
+  /// The line under the devices about their order, as the design's
+  /// `.orderStatus`: before the first move a quiet hint, which is also
+  /// the way to choose two devices by tapping; while a tile is lifted,
+  /// where it would go; while two are chosen, which, and **Done**; after
+  /// a move that it is saved on this device, and **Undo**; and that the
+  /// order could not be saved, with **Retry** and **Dismiss**. Nothing
+  /// with fewer than two devices, and nothing once an order is saved and
+  /// nothing is going on.
+  Widget? _orderLine(
+    Palette p,
+    List<DeviceChoice> rows, {
+    required bool compact,
+  }) {
+    final drag = _drag;
+    final notice = send.orderNotice;
+    final least = compact ? 38.0 : 44.0;
+    String name(String? id) =>
+        rows.where((row) => row.device.id == id).firstOrNull?.device.name ?? '';
+    Widget link(String key, String label, VoidCallback onPressed) => HomeLink(
+      key: ValueKey(key),
+      label: label,
+      color: p.accent,
+      fontSize: 15,
+      compact: compact,
+      onPressed: onPressed,
+    );
+    Widget box({
+      required String text,
+      Color? color,
+      bool centre = false,
+      bool live = false,
+      List<Widget> actions = const [],
+    }) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Container(
+        key: const ValueKey('order-line'),
+        width: double.infinity,
+        constraints: BoxConstraints(minHeight: least),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Wrap(
+          alignment: centre ? WrapAlignment.center : WrapAlignment.spaceBetween,
+          runAlignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Semantics(
+                liveRegion: live,
+                child: Text(
+                  text,
+                  key: const ValueKey('order-text'),
+                  textAlign: centre ? TextAlign.center : TextAlign.start,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.36,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: color ?? p.muted,
+                  ),
+                ),
+              ),
+            ),
+            if (actions.isNotEmpty) Wrap(spacing: 8, children: actions),
+          ],
+        ),
+      ),
+    );
+
+    if (rows.length < 2) return null;
+    if (drag != null) {
+      final target = drag.target;
+      return box(
+        text: target == null ? s.dropOnAnother : s.swapWith(name(target)),
+        color: p.accent,
+        centre: true,
+      );
+    }
+    if (send.reordering) {
+      final picked = _picked;
+      return box(
+        text: picked == null ? s.chooseToMove : s.swapWhich(name(picked)),
+        actions: [link('reorder-done', s.done, send.endReorder)],
+      );
+    }
+    if (notice != null && !notice.saved) {
+      return box(
+        text: s.orderNotSaved,
+        color: p.danger,
+        live: true,
+        actions: [
+          link('order-retry', s.retry, _retry),
+          link('order-dismiss', s.dismiss, send.dismissOrderNotice),
+        ],
+      );
+    }
+    if (notice != null) {
+      return box(
+        text: s.orderSaved(send.app.settings.name),
+        actions: [link('order-undo', s.undo, _undo)],
+      );
+    }
+    if (send.hasDeviceOrder) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: least),
+        child: Center(
+          child: HomeLink(
+            key: const ValueKey('reorder-hint'),
+            label: s.reorderHint(touch: !widget.desktop),
+            color: p.muted,
+            hover: p.accent,
+            fontSize: 13.5,
+            compact: compact,
+            leading: SymbolIcon(Symbol.move, size: 16, color: p.muted),
+            onPressed: send.beginReorder,
+          ),
+        ),
+      ),
     );
   }
 
@@ -996,34 +1663,48 @@ class _RecipientListState extends State<RecipientList> {
 
 /// The dashed line around the card that stands for no devices.
 class _DashedBorder extends CustomPainter {
-  const _DashedBorder({required this.color, required this.radius});
+  const _DashedBorder({
+    required this.color,
+    required this.radius,
+    this.width = 1,
+    this.dash = 4,
+    this.space = 3,
+  });
 
   final Color color;
   final double radius;
+  final double width;
+  final double dash;
+  final double space;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeCap = width > 1 ? StrokeCap.round : StrokeCap.butt
+      ..strokeWidth = width;
     final path = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.5),
+          (Offset.zero & size).deflate(width / 2),
           Radius.circular(radius),
         ),
       );
     for (final metric in path.computeMetrics()) {
-      for (var at = 0.0; at < metric.length; at += 7) {
-        canvas.drawPath(metric.extractPath(at, at + 4), paint);
+      for (var at = 0.0; at < metric.length; at += dash + space) {
+        canvas.drawPath(metric.extractPath(at, at + dash), paint);
       }
     }
   }
 
   @override
   bool shouldRepaint(_DashedBorder old) =>
-      old.color != color || old.radius != radius;
+      old.color != color ||
+      old.radius != radius ||
+      old.width != width ||
+      old.dash != dash ||
+      old.space != space;
 
   @override
   bool hitTest(Offset position) => false;
@@ -1316,8 +1997,13 @@ class _ThumbPainter extends CustomPainter {
 /// whether it is there and when it was last seen, and for the keyboard
 /// (Enter and Space, and the arrows from tile to tile) with a ring around
 /// it. The exact moment it was last seen, and the whole name, also come
-/// up when the pointer rests on it or a finger is held on it. Without
-/// [onTap] it is off.
+/// up when the pointer rests on it. Without [onTap] it is off.
+///
+/// With [reorder] it can exchange its place with another tile's: a
+/// finger that rests on it lifts it, a mouse drags it, Alt and an arrow
+/// move it, and a screen reader has actions for the same. Its tick is
+/// never part of that. [lifted] is the copy that is drawn over the page
+/// while it is dragged.
 class RecipientTile extends StatefulWidget {
   RecipientTile({
     required this.choice,
@@ -1328,7 +2014,20 @@ class RecipientTile extends StatefulWidget {
     required this.height,
     required this.onTap,
     this.slots = const TileSlots(),
-  }) : super(key: ValueKey(choice.device.id));
+    this.reorder,
+    this.lifted = false,
+  }) : super(
+         key: lifted
+             ? const ValueKey('lifted-tile')
+             : ValueKey(choice.device.id),
+       );
+
+  /// How it takes part in giving the devices their order; `null` where
+  /// there is nothing to exchange places with.
+  final TileReorder? reorder;
+
+  /// Whether it is the copy under the finger.
+  final bool lifted;
 
   final DeviceChoice choice;
   final Strings s;
@@ -1594,15 +2293,44 @@ class _RecipientTileState extends State<RecipientTile> {
       presenceColor = p.offline;
       dotColor = p.offlineDot;
     }
-    final Color edge = ring
+    final reorder = widget.reorder;
+    // Where the lifted tile would go: the violet rim, on any tile.
+    final target = reorder?.target ?? false;
+    final picked = reorder?.picked ?? false;
+    // The first of two tiles tapped to exchange has a dashed rim in
+    // place of any other, so that it reads on a chosen tile too.
+    final Color edge = picked
+        ? p.selection.withValues(alpha: 0)
+        : ring
         ? p.ink
-        : (chosen
+        : (chosen || target
               ? p.selection
               : (_hover && !off
                     ? Color.lerp(p.selection, p.surface, 0.5)!
                     : p.line));
     final tile = DecoratedBox(
-      decoration: Tide.shadowOf(p, style.radius),
+      decoration: widget.lifted
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(style.radius),
+              boxShadow: [
+                BoxShadow(
+                  color: p.selection.withValues(alpha: 0.28),
+                  offset: const Offset(0, 10),
+                  blurRadius: 24,
+                ),
+              ],
+            )
+          : (target
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(style.radius),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.selection.withValues(alpha: 0.3),
+                        spreadRadius: 3,
+                      ),
+                    ],
+                  )
+                : Tide.shadowOf(p, style.radius)),
       child: CustomPaint(
         key: const ValueKey('tile-surface'),
         painter: SoftPainter(
@@ -1610,8 +2338,17 @@ class _RecipientTileState extends State<RecipientTile> {
           degrees: 40,
           radius: style.radius,
           border: edge,
-          borderWidth: chosen || ring ? 3 : 1,
+          borderWidth: picked ? 0 : (chosen || ring || target ? 3 : 1),
         ),
+        foregroundPainter: picked
+            ? _DashedBorder(
+                color: p.selection,
+                radius: style.radius,
+                width: 3,
+                dash: 7,
+                space: 6,
+              )
+            : null,
         child: Material(
           type: MaterialType.transparency,
           shape: RoundedRectangleBorder(
@@ -1631,24 +2368,209 @@ class _RecipientTileState extends State<RecipientTile> {
         ),
       ),
     );
+    final body = SizedBox.expand(
+      child: TooltipVisibility(
+        // Nothing comes up over the tiles while one is carried.
+        visible: !(reorder?.quiet ?? false) && !widget.lifted,
+        child: Tooltip(
+          message: [words.name, ?words.exact].join('\n'),
+          excludeFromSemantics: true,
+          waitDuration: const Duration(milliseconds: 600),
+          // A finger that rests on the tile lifts it: the words come up
+          // under a pointer only.
+          triggerMode: TooltipTriggerMode.manual,
+          child: MergeSemantics(
+            child: Semantics(
+              checked: chosen,
+              enabled: off ? false : null,
+              label: words.label,
+              value: reorder?.position,
+              customSemanticsActions: reorder == null
+                  ? null
+                  : {
+                      CustomSemanticsAction(label: widget.s.moveEarlier):
+                          ?reorder.onEarlier,
+                      CustomSemanticsAction(label: widget.s.moveLater):
+                          ?reorder.onLater,
+                      CustomSemanticsAction(label: widget.s.reorderDevices):
+                          ?reorder.onPartner,
+                    },
+              child: tile,
+            ),
+          ),
+        ),
+      ),
+    );
+    // The tile's own box is its place in the grid, whatever is drawn in
+    // it and wherever.
     return SizedBox(
       width: widget.width,
       height: widget.height,
-      child: Tooltip(
-        message: [words.name, ?words.exact].join('\n'),
-        excludeFromSemantics: true,
-        waitDuration: const Duration(milliseconds: 600),
-        child: MergeSemantics(
-          child: Semantics(
-            checked: chosen,
-            enabled: off ? false : null,
-            label: words.label,
-            child: tile,
+      child: reorder == null ? body : _movable(body, reorder),
+    );
+  }
+
+  /// [body] with what gives it another place: it is drawn on its way
+  /// there, paler while it is carried, and takes the finger that rests
+  /// on it, the mouse that drags it, and Alt with an arrow.
+  Widget _movable(Widget body, TileReorder reorder) {
+    final lift = reorder.onLift;
+    return Transform.translate(
+      offset: reorder.shift,
+      child: Opacity(
+        // The place a lifted tile left stays, paler.
+        opacity: reorder.faded ? 0.38 : 1,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (node, event) => _moveKey(event, reorder),
+          child: RawGestureDetector(
+            excludeFromSemantics: true,
+            // While two tiles are chosen by tapping nothing lifts: a
+            // finger that rests and lets go has tapped.
+            gestures: lift == null
+                ? const {}
+                : {
+                    // A finger: the tile lifts once it has rested; a finger
+                    // that moves before that scrolls.
+                    LongPressGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          LongPressGestureRecognizer
+                        >(
+                          () => LongPressGestureRecognizer(
+                            duration: RecipientList.liftAfter,
+                            supportedDevices: const {PointerDeviceKind.touch},
+                          ),
+                          (recognizer) {
+                            recognizer.onLongPressStart = (details) {
+                              lift(details.globalPosition, touch: true);
+                            };
+                            recognizer.onLongPressMoveUpdate = (details) {
+                              reorder.onDragTo?.call(details.globalPosition);
+                            };
+                            recognizer.onLongPressEnd = (_) {
+                              reorder.onDrop?.call();
+                            };
+                            recognizer.onLongPressCancel = reorder.onDragCancel;
+                          },
+                        ),
+                    // A mouse or a pen: the tile lifts as soon as it is moved.
+                    PanGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          PanGestureRecognizer
+                        >(
+                          () => PanGestureRecognizer(
+                            supportedDevices: const {
+                              PointerDeviceKind.mouse,
+                              PointerDeviceKind.stylus,
+                              PointerDeviceKind.invertedStylus,
+                            },
+                          ),
+                          (recognizer) {
+                            recognizer.onStart = (details) {
+                              lift(details.globalPosition, touch: false);
+                            };
+                            recognizer.onUpdate = (details) {
+                              reorder.onDragTo?.call(details.globalPosition);
+                            };
+                            recognizer.onEnd = (_) {
+                              reorder.onDrop?.call();
+                            };
+                            recognizer.onCancel = reorder.onDragCancel;
+                          },
+                        ),
+                  },
+            child: body,
           ),
         ),
       ),
     );
   }
+
+  /// Alt (Option on a Mac) and an arrow exchange the tile with the one
+  /// beside it.
+  KeyEventResult _moveKey(KeyEvent event, TileReorder reorder) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (!keys.isAltPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final (dx, dy) = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => (-1, 0),
+      LogicalKeyboardKey.arrowRight => (1, 0),
+      LogicalKeyboardKey.arrowUp => (0, -1),
+      LogicalKeyboardKey.arrowDown => (0, 1),
+      _ => (0, 0),
+    };
+    if (dx == 0 && dy == 0) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) reorder.onNudge?.call(dx, dy);
+    return KeyEventResult.handled;
+  }
+}
+
+/// How a tile takes part in giving the devices their order: how it
+/// looks while that goes on, and what its gestures, keys and a screen
+/// reader's actions do. The list hands it to each tile.
+class TileReorder {
+  const TileReorder({
+    required this.position,
+    this.choosing = false,
+    this.faded = false,
+    this.target = false,
+    this.picked = false,
+    this.quiet = false,
+    this.shift = Offset.zero,
+    this.onLift,
+    this.onDragTo,
+    this.onDrop,
+    this.onDragCancel,
+    this.onNudge,
+    this.onEarlier,
+    this.onLater,
+    this.onPartner,
+  });
+
+  /// Where the tile stands, for a screen reader: "2 of 6".
+  final String position;
+
+  /// Two tiles are being chosen by tapping: a tap chooses.
+  final bool choosing;
+
+  /// It is the tile that is lifted: its place stays, paler.
+  final bool faded;
+
+  /// The lifted tile is over it.
+  final bool target;
+
+  /// It is the first of two tiles tapped to exchange.
+  final bool picked;
+
+  /// A tile is being carried: no words come up over the tiles.
+  final bool quiet;
+
+  /// How far from its place it is drawn, on its way there after a move.
+  final Offset shift;
+
+  /// The tile lifts under the pointer at this point of the window;
+  /// `null` while lifting is off.
+  final void Function(Offset global, {required bool touch})? onLift;
+  final void Function(Offset global)? onDragTo;
+  final VoidCallback? onDrop;
+  final VoidCallback? onDragCancel;
+
+  /// Alt and an arrow: to the side by the first, down by the second.
+  final void Function(int dx, int dy)? onNudge;
+
+  /// A screen reader's actions: exchange with the device before, with
+  /// the one after, and choose the device to exchange with.
+  final VoidCallback? onEarlier;
+  final VoidCallback? onLater;
+  final VoidCallback? onPartner;
 }
 
 /// **What to send**: a card for each thing this device can send, in the

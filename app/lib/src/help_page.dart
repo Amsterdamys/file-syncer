@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
+import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -17,18 +18,33 @@ import 'tutorial_page.dart';
 ///
 /// The third step names the cards this device has: a computer has no
 /// **Media**, an iPhone or iPad no **Folder**.
+///
+/// Opened from Home ([send] is its list of devices) with two devices or
+/// more, it ends with **Arrange devices**: how a device is moved, and
+/// **Reorder devices**, which goes back to Home with the choosing of two
+/// devices by tapping begun (`SendController.beginReorder`).
 class HelpPage extends StatelessWidget {
-  const HelpPage({super.key, required this.app});
+  const HelpPage({super.key, required this.app, this.send});
 
   final AppController app;
 
+  /// Home's list of devices; `null` where the guide is not opened from
+  /// Home.
+  final SendController? send;
+
   /// Opens the guide over what is on the screen.
-  static Future<void> open(BuildContext context, AppController app) =>
-      showPage<void>(context, builder: (_) => HelpPage(app: app));
+  static Future<void> open(
+    BuildContext context,
+    AppController app, {
+    SendController? send,
+  }) => showPage<void>(
+    context,
+    builder: (_) => HelpPage(app: app, send: send),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: app,
+    listenable: Listenable.merge([app, send]),
     builder: (context, _) {
       final s = app.strings;
       final shell = app.shell;
@@ -71,6 +87,28 @@ class HelpPage extends StatelessWidget {
               label: s.setUpAnother,
               kind: AppButtonKind.quiet,
               onPressed: () => showAddDevice(context, app),
+            ),
+          ],
+          // One device alone has nothing to exchange places with.
+          if (send case final send?
+              when app.hasKey && send.recipients.length > 1) ...[
+            const SizedBox(height: 26),
+            _Arrange(
+              title: s.helpArrangeTitle,
+              texts: [
+                s.helpArrangeText(touch: !desktop),
+                s.helpArrangeTap(touch: !desktop),
+              ],
+            ),
+            TxButton(
+              key: const ValueKey('help-reorder'),
+              label: s.reorderDevices,
+              symbol: Symbol.move,
+              kind: AppButtonKind.quiet,
+              onPressed: () {
+                send.beginReorder();
+                leave();
+              },
             ),
           ],
         ],
@@ -159,6 +197,64 @@ class _Step extends StatelessWidget {
                 },
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The guide's part about the order of the devices: its heading, and
+/// what to do under it.
+class _Arrange extends StatelessWidget {
+  const _Arrange({required this.title, required this.texts});
+
+  final String title;
+  final List<String> texts;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    const titleStyle = TextStyle(
+      fontSize: 18,
+      height: 1.25,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
+    );
+    const textStyle = TextStyle(fontSize: 14.5, height: 1.48);
+    return Padding(
+      key: const ValueKey('help-arrange'),
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                textScaler: wholeWordScaler(
+                  context,
+                  title,
+                  titleStyle,
+                  box.maxWidth,
+                ),
+                style: titleStyle.copyWith(color: p.ink),
+              ),
+            ),
+            for (final text in texts) ...[
+              const SizedBox(height: 6),
+              Text(
+                text,
+                textScaler: wholeWordScaler(
+                  context,
+                  text,
+                  textStyle,
+                  box.maxWidth,
+                ),
+                style: textStyle.copyWith(color: p.muted),
+              ),
+            ],
           ],
         ),
       ),

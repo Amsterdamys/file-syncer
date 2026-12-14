@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1090,8 +1091,8 @@ void main() {
     });
 
     testWidgets('a long name has two lines at the most, cut with "…"; the '
-        'whole name is said to a screen reader and comes up when the '
-        'tile is held', (tester) async {
+        'whole name is said to a screen reader and is what comes up over '
+        'the tile', (tester) async {
       final handle = tester.ensureSemantics();
       const long = 'Office laptop with a very long device name';
       send.rows = [
@@ -1422,6 +1423,882 @@ void main() {
       expect(find.text('7–12 of 12'), findsOneWidget);
       expect(find.text('8 online · 4 offline'), findsOneWidget);
     });
+  });
+
+  group('the order of the devices', () {
+    setUp(() => send = TickingSend(app, now: () => now));
+
+    const me = "Jordan's MacBook Pro";
+    final grid = find.byKey(const ValueKey('recipients-grid'));
+    final hint = find.byKey(const ValueKey('reorder-hint'));
+    final lifted = find.byKey(const ValueKey('lifted-tile'));
+    final line = find.byKey(const ValueKey('order-line'));
+
+    List<String> order() => [for (final row in send.recipients) row.device.id];
+    List<String> ticks() => [
+      for (final row in send.recipients)
+        if (row.chosen) row.device.id,
+    ];
+    Offset centre(WidgetTester tester, String id) => tester.getCenter(tile(id));
+    Finder inTile(String id, String key) =>
+        find.descendant(of: tile(id), matching: find.byKey(ValueKey(key)));
+    CustomPaint surface(WidgetTester tester, String id) =>
+        tester.widget<CustomPaint>(inTile(id, 'tile-surface'));
+    SoftPainter painter(WidgetTester tester, String id) =>
+        surface(tester, id).painter! as SoftPainter;
+
+    /// A finger comes down on the tile [id] and rests until it lifts.
+    Future<TestGesture> hold(WidgetTester tester, String id) async {
+      final finger = await tester.startGesture(centre(tester, id));
+      await tester.pump(const Duration(milliseconds: 700));
+      return finger;
+    }
+
+    /// What a screen reader is told, in order.
+    List<String> announcements(WidgetTester tester) {
+      final said = <String>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            final map = message as Map<dynamic, dynamic>;
+            if (map['type'] == 'announce') {
+              said.add((map['data'] as Map<dynamic, dynamic>)['message']);
+            }
+            return null;
+          });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<dynamic>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      return said;
+    }
+
+    for (final desktop in [false, true]) {
+      final where = desktop ? 'computer' : 'phone';
+      final words = desktop
+          ? 'Drag to swap devices'
+          : 'Hold and drag to swap devices';
+
+      for (final count in [0, 1, 2, 6, 7, 12]) {
+        testWidgets('$count devices ($where): the hint is there from two '
+            'devices on, and with it the tiles take their taps as '
+            'before', (tester) async {
+          send.rows = devices(count);
+          await pump(tester, list(desktop: desktop), desktop: desktop);
+          expect(tester.takeException(), isNull);
+          expect(hint, count >= 2 ? findsOneWidget : findsNothing);
+          expect(find.text(words), count >= 2 ? findsOneWidget : findsNothing);
+          expect(line, findsNothing);
+          if (count == 0) return;
+          await tester.tap(tile('d0'));
+          await tester.pump();
+          expect(send.calls, ['toggle d0']);
+          expect(order(), [for (var i = 0; i < count; i++) 'd$i']);
+          expect(app.order, isNull);
+        });
+      }
+
+      testWidgets('once an order is saved the hint is gone for good '
+          '($where)', (tester) async {
+        send.rows = devices(6);
+        app.order = ['d1', 'd0'];
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        expect(hint, findsNothing);
+        expect(line, findsNothing);
+        expect(order(), ['d1', 'd0', 'd2', 'd3', 'd4', 'd5']);
+      });
+
+      testWidgets('a mouse drags a tile onto another: the line names the '
+          'other, which has the violet rim; let go, the two have '
+          'exchanged their places, the ticks are as they were, and the '
+          'line offers Undo ($where)', (tester) async {
+        send.rows = devices(6, chosen: 2);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final was = {for (final id in order()) id: tester.getRect(tile(id))};
+        final mouse = await tester.startGesture(
+          centre(tester, 'd1'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(lifted, findsNothing);
+        await mouse.moveBy(const Offset(12, 6));
+        await tester.pump();
+        expect(lifted, findsOneWidget);
+        expect(find.text('Drop on another device'), findsOneWidget);
+        expect(hint, findsNothing);
+        // The place it left stays, paler.
+        expect(tester.getRect(tile('d1')), was['d1']);
+        expect(
+          tester
+              .widget<Opacity>(
+                find
+                    .descendant(of: tile('d1'), matching: find.byType(Opacity))
+                    .first,
+              )
+              .opacity,
+          lessThan(0.5),
+        );
+        await mouse.moveTo(centre(tester, 'd2'));
+        await tester.pump();
+        expect(find.text('Swap with Studio'), findsOneWidget);
+        expect(painter(tester, 'd2').borderWidth, 3);
+        expect(painter(tester, 'd2').border, Palette.light.selection);
+        expect(painter(tester, 'd3').borderWidth, 1);
+        await mouse.moveTo(centre(tester, 'd4'));
+        await tester.pump();
+        expect(find.text('Swap with Windows laptop'), findsOneWidget);
+        expect(painter(tester, 'd2').borderWidth, 1);
+        await mouse.moveTo(centre(tester, 'd2'));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(lifted, findsNothing);
+        expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4', 'd5']);
+        expect(app.order, order());
+        expect(tester.getRect(tile('d1')), was['d2']);
+        expect(tester.getRect(tile('d2')), was['d1']);
+        expect(tester.getRect(tile('d3')), was['d3']);
+        expect(ticks(), ['d1', 'd0']..sort());
+        expect(send.calls.where((call) => call.startsWith('toggle')), isEmpty);
+        expect(find.text('Order saved on $me.'), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
+        expect(hint, findsNothing);
+      });
+
+      testWidgets('a click that does not move ticks the tile and moves '
+          'nothing ($where)', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final mouse = await tester.startGesture(
+          centre(tester, 'd1'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(seconds: 2));
+        expect(lifted, findsNothing);
+        await mouse.up();
+        await tester.pump();
+        expect(send.calls, ['toggle d1']);
+        expect(app.order, isNull);
+      });
+
+      testWidgets('a finger rests on a tile until it lifts, carries it '
+          'onto another and lets go: exchanged, and nothing ticked '
+          '($where)', (tester) async {
+        send.rows = devices(6, chosen: 1);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final finger = await tester.startGesture(centre(tester, 'd4'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(lifted, findsNothing);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(lifted, findsOneWidget);
+        expect(find.text('Drop on another device'), findsOneWidget);
+        await finger.moveTo(centre(tester, 'd0'));
+        await tester.pump();
+        expect(find.text('Swap with MacBook Pro'), findsOneWidget);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(order(), ['d4', 'd1', 'd2', 'd3', 'd0', 'd5']);
+        expect(ticks(), ['d0']);
+        expect(send.calls.where((call) => call.startsWith('toggle')), isEmpty);
+        expect(find.text('Order saved on $me.'), findsOneWidget);
+      });
+
+      testWidgets('Undo puts the two back and the line goes ($where)', (
+        tester,
+      ) async {
+        send.rows = devices(6, chosen: 2);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final finger = await hold(tester, 'd1');
+        await finger.moveTo(centre(tester, 'd2'));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(order().sublist(0, 3), ['d0', 'd2', 'd1']);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(order(), ['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+        expect(app.order, order());
+        expect(line, findsNothing);
+        // An order is saved all the same: no hint any more.
+        expect(hint, findsNothing);
+        expect(ticks(), ['d0', 'd1']);
+      });
+
+      testWidgets('the order cannot be saved: the tiles stay where they '
+          'were, and the line says so, with Retry and Dismiss ($where)', (
+        tester,
+      ) async {
+        send.rows = devices(6, chosen: 2);
+        app.orderFails = true;
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        final was = tester.getRect(tile('d1'));
+        final finger = await hold(tester, 'd1');
+        await finger.moveTo(centre(tester, 'd2'));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(order(), ['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+        expect(tester.getRect(tile('d1')), was);
+        expect(find.text('Couldn’t save order.'), findsOneWidget);
+        expect(ticks(), ['d0', 'd1']);
+        // It waits for its answer.
+        await tester.pump(const Duration(seconds: 40));
+        expect(find.text('Couldn’t save order.'), findsOneWidget);
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(order().sublist(0, 3), ['d0', 'd2', 'd1']);
+        expect(find.text('Order saved on $me.'), findsOneWidget);
+        expect(find.text('Couldn’t save order.'), findsNothing);
+      });
+
+      testWidgets('two taps: the hint starts it, the first tap marks a '
+          'device with a dashed rim and ticks nothing, the second '
+          'exchanges the two and ends it ($where)', (tester) async {
+        send.rows = devices(6, chosen: 2);
+        await pump(tester, list(desktop: desktop), desktop: desktop);
+        await tester.tap(hint);
+        await tester.pump();
+        expect(send.reordering, isTrue);
+        expect(find.text('Choose a device to move.'), findsOneWidget);
+        expect(find.text('Done'), findsOneWidget);
+        expect(hint, findsNothing);
+        await tester.tap(tile('d1'));
+        await tester.pump();
+        expect(find.text('Swap iPad with which device?'), findsOneWidget);
+        expect(surface(tester, 'd1').foregroundPainter, isNotNull);
+        expect(surface(tester, 'd2').foregroundPainter, isNull);
+        // Its tick is drawn as before.
+        expect(inTile('d1', 'tile-mark'), findsOneWidget);
+        // An offline one is as good a partner as any.
+        expect(send.rows[5].online, isFalse);
+        await tester.tap(tile('d5'));
+        await tester.pumpAndSettle();
+        expect(order(), ['d0', 'd5', 'd2', 'd3', 'd4', 'd1']);
+        expect(send.reordering, isFalse);
+        expect(send.calls.where((call) => call.startsWith('toggle')), isEmpty);
+        expect(ticks(), ['d0', 'd1']);
+        expect(find.text('Order saved on $me.'), findsOneWidget);
+        // Tiles tick again.
+        await tester.tap(tile('d2'));
+        expect(send.calls.last, 'toggle d2');
+      });
+    }
+
+    testWidgets('a finger that rests and lets go without moving changes '
+        'nothing: no tick, nothing saved, and the tile is where it was', (
+      tester,
+    ) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final was = tester.getRect(tile('d1'));
+      final finger = await hold(tester, 'd1');
+      expect(lifted, findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(lifted, findsNothing);
+      expect(send.calls, isEmpty);
+      expect(app.order, isNull);
+      expect(tester.getRect(tile('d1')), was);
+      expect(hint, findsOneWidget);
+    });
+
+    testWidgets('a finger that moves before the tile lifts scrolls the '
+        'grid: nothing lifts, nothing is ticked', (tester) async {
+      send.rows = devices(12);
+      await pump(tester, list());
+      final finger = await tester.startGesture(centre(tester, 'd4'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await finger.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 100));
+      await finger.moveBy(const Offset(0, -90));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(send.calls, isEmpty);
+      expect(app.order, isNull);
+      expect(tester.getRect(grid).contains(centre(tester, 'd0')), isFalse);
+    });
+
+    testWidgets('let go between two tiles, on the tile itself, or outside '
+        'the grid: the tile goes back and nothing is saved', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final between =
+          (tester.getRect(tile('d0')).centerRight +
+              tester.getRect(tile('d1')).centerLeft) /
+          2;
+      for (final to in [
+        between,
+        centre(tester, 'd1') + const Offset(20, 10),
+        tester.getCenter(find.text('Send to')),
+        tester.getRect(grid).bottomCenter + const Offset(0, 60),
+      ]) {
+        final finger = await hold(tester, 'd1');
+        await finger.moveTo(to);
+        await tester.pump();
+        expect(find.text('Drop on another device'), findsOneWidget);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(lifted, findsNothing);
+      }
+      expect(app.order, isNull);
+      expect(send.calls, isEmpty);
+      expect(send.orderNotice, isNull);
+    });
+
+    testWidgets('Escape gives a lifted tile up; what the finger does '
+        'after that is nothing', (tester) async {
+      final said = announcements(tester);
+      send.rows = devices(6);
+      await pump(tester, list());
+      final finger = await hold(tester, 'd1');
+      await finger.moveTo(centre(tester, 'd2'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(lifted, findsNothing);
+      expect(hint, findsOneWidget);
+      await finger.moveTo(centre(tester, 'd3'));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+      expect(send.calls, isEmpty);
+      expect(said, ['Move cancelled.']);
+    });
+
+    testWidgets('the system takes the finger away, or the window changes '
+        'its size: the tile goes back', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      var finger = await hold(tester, 'd1');
+      await finger.moveTo(centre(tester, 'd2'));
+      await finger.cancel();
+      await tester.pumpAndSettle();
+      expect(lifted, findsNothing);
+      expect(app.order, isNull);
+      finger = await hold(tester, 'd1');
+      await finger.moveTo(centre(tester, 'd2'));
+      await tester.pump();
+      expect(lifted, findsOneWidget);
+      tester.view.physicalSize = const Size(700, 500);
+      await tester.pump();
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+    });
+
+    testWidgets('while a tile is lifted every tile keeps its place: a '
+        'device that goes offline changes where it stands, and a new '
+        'one waits until the tile is let go of', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final was = {for (final id in order()) id: tester.getRect(tile(id))};
+      final finger = await hold(tester, 'd4');
+      // d0 is not there any more, the list would put it last; and a
+      // seventh device is found.
+      send.rows = [
+        ...send.rows.skip(1),
+        row('d0', 'MacBook Pro', found: false),
+        row('new', 'Aardvark'),
+      ];
+      send.set();
+      await tester.pump();
+      for (final id in was.keys) {
+        expect(tester.getRect(tile(id)), was[id], reason: id);
+      }
+      expect(tile('new'), findsNothing);
+      await finger.moveTo(centre(tester, 'd0'));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(order(), ['d4', 'd1', 'd2', 'd3', 'd0', 'd5', 'new']);
+      expect(tile('new'), findsOneWidget);
+    });
+
+    testWidgets('the lifted device is forgotten meanwhile: the move is '
+        'given up', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final finger = await hold(tester, 'd4');
+      send.rows = send.rows.where((row) => row.device.id != 'd4').toList();
+      send.set();
+      await tester.pump();
+      await tester.pump();
+      expect(lifted, findsNothing);
+      await finger.moveTo(centre(tester, 'd0'));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+    });
+
+    testWidgets('a tile that was lifted in one group and let go of in '
+        'another moves nothing', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final finger = await hold(tester, 'd4');
+      send.group = 'another';
+      await finger.moveTo(centre(tester, 'd0'));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(app.order, isNull);
+      expect(send.orderNotice, isNull);
+    });
+
+    testWidgets('a lifted tile held at the foot of a grid that scrolls '
+        'moves the grid, the tile under the still finger changes, and '
+        'it can be dropped on one that was out of view', (tester) async {
+      send.rows = devices(12);
+      await pump(tester, list());
+      final box = tester.getRect(grid);
+      expect(box.contains(centre(tester, 'd7')), isFalse);
+      final finger = await hold(tester, 'd1');
+      // In the middle: nothing moves.
+      await finger.moveTo(centre(tester, 'd4') - const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(box.contains(centre(tester, 'd0')), isTrue);
+      final at = Offset(centre(tester, 'd4').dx, box.bottom - 6);
+      await finger.moveTo(at);
+      await tester.pump();
+      expect(find.text('Swap with Windows laptop'), findsOneWidget);
+      for (var i = 0; i < 80; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // The second and third rows show now, then the last ones.
+      expect(box.contains(centre(tester, 'd0')), isFalse);
+      expect(tester.getRect(tile('d10')).contains(at), isTrue);
+      expect(find.text('Swap with Kitchen'), findsOneWidget);
+      // At its end the grid stands still.
+      final rest = tester.getRect(tile('d10'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getRect(tile('d10')), rest);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(order()[1], 'd10');
+      expect(order()[10], 'd1');
+      // The moved device is in view.
+      expect(
+        tester.getRect(grid).contains(tester.getCenter(tile('d1'))),
+        isTrue,
+      );
+    });
+
+    testWidgets('outside the grid a lifted tile moves nothing', (tester) async {
+      send.rows = devices(12);
+      await pump(tester, list());
+      final box = tester.getRect(grid);
+      final finger = await hold(tester, 'd1');
+      await finger.moveTo(box.bottomCenter + const Offset(0, 30));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(box.contains(centre(tester, 'd0')), isTrue);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Undo is offered for six seconds, and longer where the '
+        'system says the user needs more time', (tester) async {
+      send.rows = devices(3);
+      await pump(tester, list());
+      send.swapDevices('d0', 'd1');
+      await tester.pump();
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Undo'), findsNothing);
+      expect(app.order, ['d1', 'd0', 'd2']);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(396, 840),
+            accessibleNavigation: true,
+          ),
+          child: MaterialApp(
+            theme: appTheme(Brightness.light, desktop: false),
+            home: Scaffold(body: SingleChildScrollView(child: list())),
+          ),
+        ),
+      );
+      send.swapDevices('d0', 'd1');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 20));
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 11));
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('a second move takes the place of the first on the line, '
+        'and has its own six seconds', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      send.swapDevices('d0', 'd1');
+      await tester.pump(const Duration(seconds: 4));
+      send.swapDevices('d2', 'd3');
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(order(), ['d1', 'd0', 'd2', 'd3', 'd4', 'd5']);
+    });
+
+    testWidgets('Dismiss lets go of the failure and keeps the order that '
+        'was saved', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      send.swapDevices('d0', 'd1');
+      app.orderFails = true;
+      send.swapDevices('d2', 'd3');
+      await tester.pump();
+      expect(find.text('Couldn’t save order.'), findsOneWidget);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(line, findsNothing);
+      expect(order(), ['d1', 'd0', 'd2', 'd3', 'd4', 'd5']);
+    });
+
+    testWidgets('two taps: the same tile again unmarks it, Done ends it '
+        'with nothing moved, and so does Escape', (tester) async {
+      send.rows = devices(6, chosen: 1);
+      await pump(tester, list());
+      await tester.tap(hint);
+      await tester.pump();
+      await tester.tap(tile('d1'));
+      await tester.pump();
+      expect(find.text('Swap iPad with which device?'), findsOneWidget);
+      await tester.tap(tile('d1'));
+      await tester.pump();
+      expect(find.text('Choose a device to move.'), findsOneWidget);
+      expect(surface(tester, 'd1').foregroundPainter, isNull);
+      await tester.tap(tile('d2'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(send.reordering, isFalse);
+      expect(hint, findsOneWidget);
+      expect(app.order, isNull);
+      expect(send.calls, isEmpty);
+      // The mark does not come back with the next time.
+      await tester.tap(hint);
+      await tester.pump();
+      expect(find.text('Choose a device to move.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(send.reordering, isFalse);
+      expect(ticks(), ['d0']);
+    });
+
+    testWidgets('two taps: a device with version 1, which cannot be '
+        'ticked, can be moved; and no tile lifts meanwhile', (tester) async {
+      send.rows = [
+        row('old', 'Old phone', outdated: true),
+        row('mac', 'MacBook Pro'),
+        row('pad', 'iPad'),
+      ];
+      await pump(tester, list());
+      await tester.tap(tile('old'));
+      expect(send.calls, isEmpty);
+      send.beginReorder();
+      await tester.pump();
+      final finger = await hold(tester, 'mac');
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.pump();
+      // The rest and the release were one tap: the first of the two.
+      await tester.tap(tile('old'));
+      await tester.pumpAndSettle();
+      expect(order(), ['mac', 'old', 'pad']);
+      expect(send.calls, isEmpty);
+    });
+
+    testWidgets('the keyboard: Alt and an arrow exchange the tile that '
+        'has the focus with the one beside it in the grid; the focus '
+        'goes with the device; Space still ticks', (tester) async {
+      final said = announcements(tester);
+      send.rows = devices(5);
+      await pump(tester, list());
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      // Select all, the first tile, now the second.
+      Future<void> alt(LogicalKeyboardKey arrow) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(arrow);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await alt(LogicalKeyboardKey.arrowRight);
+      expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4']);
+      expect(
+        said.last,
+        'iPad and Studio swapped places. iPad is now 3 of 5, '
+        'Studio is 2 of 5.',
+      );
+      // The end of the row: nothing.
+      await alt(LogicalKeyboardKey.arrowRight);
+      expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4']);
+      // Under it the second row has no tile: nothing.
+      await alt(LogicalKeyboardKey.arrowDown);
+      expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4']);
+      await alt(LogicalKeyboardKey.arrowUp);
+      expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4']);
+      await alt(LogicalKeyboardKey.arrowLeft);
+      await alt(LogicalKeyboardKey.arrowDown);
+      expect(order(), ['d0', 'd4', 'd2', 'd3', 'd1']);
+      await alt(LogicalKeyboardKey.arrowLeft);
+      expect(order(), ['d0', 'd4', 'd2', 'd1', 'd3']);
+      // The start of the row.
+      await alt(LogicalKeyboardKey.arrowLeft);
+      expect(order(), ['d0', 'd4', 'd2', 'd1', 'd3']);
+      await alt(LogicalKeyboardKey.arrowUp);
+      expect(order(), ['d1', 'd4', 'd2', 'd0', 'd3']);
+      expect(said, hasLength(5));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls, ['toggle d1']);
+      // A plain arrow goes from tile to tile as before.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(send.calls.last, 'toggle d4');
+      expect(order(), ['d1', 'd4', 'd2', 'd0', 'd3']);
+    });
+
+    testWidgets('the keyboard in a grid that scrolls: the moved device is '
+        'brought into view', (tester) async {
+      send.rows = devices(12);
+      await pump(tester, list(), still: true);
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      // On d4, in the second row.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(order().indexOf('d4'), 10);
+      expect(
+        tester.getRect(grid).contains(tester.getCenter(tile('d4'))),
+        isTrue,
+      );
+    });
+
+    testWidgets('a screen reader: each tile says where it stands, keeps '
+        'its tick, and has actions to exchange it with the one before, '
+        'the one after, or one that is chosen; a move is said once', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final said = announcements(tester);
+      send.rows = devices(3, chosen: 1);
+      await pump(tester, list());
+      SemanticsNode node(String id) => tester.getSemantics(checkbox(id));
+      Set<String> actions(String id) => {
+        for (final action
+            in node(id).getSemanticsData().customSemanticsActionIds ??
+                const <int>[])
+          CustomSemanticsAction.getAction(action)!.label!,
+      };
+      expect(node('d0').value, '1 of 3');
+      expect(node('d2').value, '3 of 3');
+      expect(node('d0').label, 'MacBook Pro, Online');
+      expect(
+        node('d0').getSemanticsData().flagsCollection.isChecked,
+        CheckedState.isTrue,
+      );
+      expect(actions('d0'), {'Swap with the device after', 'Reorder devices'});
+      expect(actions('d1'), {
+        'Swap with the device before',
+        'Swap with the device after',
+        'Reorder devices',
+      });
+      expect(actions('d2'), {'Swap with the device before', 'Reorder devices'});
+      void act(String id, String label) =>
+          tester.binding.performSemanticsAction(
+            SemanticsActionEvent(
+              type: SemanticsAction.customAction,
+              nodeId: node(id).id,
+              viewId: tester.view.viewId,
+              arguments: CustomSemanticsAction.getIdentifier(
+                CustomSemanticsAction(label: label),
+              ),
+            ),
+          );
+      act('d1', 'Swap with the device after');
+      await tester.pumpAndSettle();
+      expect(order(), ['d0', 'd2', 'd1']);
+      expect(said, [
+        'iPad and Studio swapped places. iPad is now 3 of 3, Studio is 2 of 3.',
+      ]);
+      expect(node('d1').value, '3 of 3');
+      act('d1', 'Reorder devices');
+      await tester.pump();
+      expect(send.reordering, isTrue);
+      expect(find.text('Swap iPad with which device?'), findsOneWidget);
+      expect(said.last, 'Swap iPad with which device?');
+      await tester.tap(tile('d0'));
+      await tester.pumpAndSettle();
+      expect(order(), ['d1', 'd2', 'd0']);
+      expect(ticks(), ['d0']);
+      expect(
+        said.last,
+        'iPad and MacBook Pro swapped places. iPad is now 1 '
+        'of 3, MacBook Pro is 3 of 3.',
+      );
+      // The lifted copy is nothing to a screen reader.
+      final finger = await hold(tester, 'd2');
+      expect(lifted, findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Studio')), findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
+      handle.dispose();
+    });
+
+    testWidgets('one device alone says no place and has no such actions', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      send.rows = devices(1);
+      await pump(tester, list());
+      final data = tester.getSemantics(checkbox('d0')).getSemanticsData();
+      expect(data.value, isEmpty);
+      expect(data.customSemanticsActionIds ?? const <int>[], isEmpty);
+      final finger = await hold(tester, 'd0');
+      expect(lifted, findsNothing);
+      await finger.up();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      expect(app.order, isNull);
+      handle.dispose();
+    });
+
+    testWidgets('less motion: the lifted tile is neither tilted nor '
+        'larger, and the two tiles are at their places at once; the '
+        'rim, the paler place and the words are as ever', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list(), still: true);
+      final was = {for (final id in order()) id: tester.getRect(tile(id))};
+      final finger = await hold(tester, 'd1');
+      expect(tester.getSize(lifted), was['d1']!.size);
+      expect(
+        find.ancestor(of: lifted, matching: find.byType(Transform)),
+        findsNothing,
+      );
+      await finger.moveTo(centre(tester, 'd2'));
+      await tester.pump();
+      expect(find.text('Swap with Studio'), findsOneWidget);
+      expect(painter(tester, 'd2').borderWidth, 3);
+      await finger.up();
+      await tester.pump();
+      expect(tester.getRect(tile('d1')), was['d2']);
+      expect(tester.getRect(tile('d2')), was['d1']);
+    });
+
+    testWidgets('with motion: the lifted tile is drawn larger over the '
+        'page, above the finger, and the two tiles travel for a fifth '
+        'of a second', (tester) async {
+      send.rows = devices(6);
+      await pump(tester, list());
+      final was = {for (final id in order()) id: tester.getRect(tile(id))};
+      final finger = await hold(tester, 'd1');
+      expect(
+        find.ancestor(of: lifted, matching: find.byType(Transform)),
+        findsWidgets,
+      );
+      expect(tester.getRect(lifted).width, greaterThan(was['d1']!.width));
+      expect(tester.getCenter(lifted).dy, lessThan(was['d1']!.center.dy));
+      await finger.moveTo(centre(tester, 'd2'));
+      await finger.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final onWay = tester.getRect(inTile('d1', 'tile-surface'));
+      expect(onWay.left, greaterThan(was['d1']!.left));
+      expect(onWay.left, lessThan(was['d2']!.left));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.getRect(tile('d1')), was['d2']);
+      expect(tester.getRect(tile('d2')), was['d1']);
+    });
+
+    testWidgets('dark: the grid paints through a move, with the dark '
+        'look\'s rim on the tile under the finger', (tester) async {
+      send.rows = devices(7, chosen: 2);
+      await pump(tester, list(), brightness: Brightness.dark);
+      final finger = await hold(tester, 'd1');
+      await finger.moveTo(centre(tester, 'd2'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(painter(tester, 'd2').border, Palette.dark.selection);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Order saved on $me.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final lang in Lang.values) {
+      for (final desktop in [false, true]) {
+        final where = desktop ? 'computer' : 'phone';
+        final size = desktop ? const Size(480, 560) : const Size(320, 568);
+        testWidgets('at text ×2 in ${lang.code} in a small $where: no '
+            'word of the line is cut in any of its states, long names '
+            'too, and its buttons take their tap', (tester) async {
+          const long = 'Jordan’s MacBook Pro in the office';
+          final s = stringsOf(lang);
+          send.rows = [row('long', long), ...devices(3)];
+          Future<void> check(String state, List<String> buttons) async {
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: state);
+            fit.wordsWhole(tester, '${lang.code} ×2 $state');
+            for (final label in buttons) {
+              await fit.reachable(tester, find.text(label), size, label);
+            }
+          }
+
+          await pump(
+            tester,
+            list(desktop: desktop, strings: s),
+            desktop: desktop,
+            size: size,
+            textScale: 2,
+          );
+          await check('hint', [s.reorderHint(touch: !desktop)]);
+          send.beginReorder();
+          await check('choose', [s.done]);
+          await tester.ensureVisible(tile('long'));
+          await tester.tap(tile('long'));
+          await check('partner', [s.done]);
+          expect(find.text(s.swapWhich(long)), findsOneWidget);
+          send.endReorder();
+          send.swapDevices('long', 'd0');
+          await check('saved', [s.undo]);
+          expect(find.text(s.orderSaved(me)), findsOneWidget);
+          app.orderFails = true;
+          send.swapDevices('long', 'd1');
+          await check('failed', [s.retry, s.dismiss]);
+          expect(find.text(s.orderNotSaved), findsOneWidget);
+          send.dismissOrderNotice();
+          await tester.pump();
+          await tester.ensureVisible(tile('d2'));
+          await tester.pump();
+          final finger = await hold(tester, 'd2');
+          await check('lift', const []);
+          expect(find.text(s.dropOnAnother), findsOneWidget);
+          await finger.moveTo(centre(tester, 'long'));
+          await check('target', const []);
+          expect(find.text(s.swapWith(long)), findsOneWidget);
+          await finger.up();
+          await tester.pumpAndSettle();
+        });
+      }
+    }
   });
 
   group('last seen, in words', () {

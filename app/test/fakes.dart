@@ -610,6 +610,27 @@ class FakeApp extends AppController {
     code: '483920',
     key: testKey.encode(),
   );
+
+  /// The order the user gave the devices, as it is "saved"; the next
+  /// save fails when [orderFails] is set, and every one while
+  /// [orderBroken] is.
+  List<String>? order;
+  bool orderFails = false;
+  bool orderBroken = false;
+
+  @override
+  List<String>? get deviceOrder => order;
+
+  @override
+  bool saveDeviceOrder(List<String> ids) {
+    if (orderFails || orderBroken) {
+      orderFails = false;
+      return false;
+    }
+    order = [...ids];
+    return true;
+  }
+
   String? problemLine;
   String? receivingLine;
   String? note;
@@ -1225,8 +1246,23 @@ class FakeSend extends SendController {
   /// The rows home shows, as a test sets them.
   List<DeviceChoice> rows = const [];
 
+  /// In the order the user gave them, once they gave one, as the real
+  /// list is.
   @override
-  List<DeviceChoice> get recipients => rows;
+  List<DeviceChoice> get recipients {
+    final own = app.deviceOrder;
+    if (own == null) return rows;
+    return [
+      for (final id in own) ...rows.where((row) => row.device.id == id),
+      ...rows.where((row) => !own.contains(row.device.id)),
+    ];
+  }
+
+  /// The circle the devices are of; a test changes it to leave it.
+  String? group = 'circle';
+
+  @override
+  String? get orderGroup => group;
 
   @override
   Future<void> toggle(String id) async {

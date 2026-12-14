@@ -1151,6 +1151,68 @@ abstract class Strings {
 
   /// The link of the guide that opens Add another device.
   String get setUpAnother;
+
+  /// The quiet line under the devices before the first move: what a
+  /// finger does ([touch]) or a mouse. It is a button too: it starts
+  /// choosing two devices by tapping.
+  String reorderHint({required bool touch});
+
+  /// The button of the guide, and what a screen reader's action says,
+  /// that starts choosing two devices to exchange.
+  String get reorderDevices;
+
+  /// Under the devices while one is lifted and is over no other.
+  String get dropOnAnother;
+
+  /// Under the devices while the lifted one is over the device [name].
+  String swapWith(String name);
+
+  /// Under the devices while two are chosen by tapping: none yet.
+  String get chooseToMove;
+
+  /// The same once the device [name] is chosen.
+  String swapWhich(String name);
+
+  /// Under the devices after a move: the order is kept on this device,
+  /// [name].
+  String orderSaved(String name);
+
+  /// Takes the move back.
+  String get undo;
+
+  /// Under the devices when the order could not be written.
+  String get orderNotSaved;
+
+  /// Tries to write it again.
+  String get retry;
+
+  /// Lets go of that line.
+  String get dismiss;
+
+  /// Where a tile stands among the others, for a screen reader: "2 of 6".
+  String positionOf(int place, int count);
+
+  /// What a screen reader is told once after a move: the two devices and
+  /// where each stands now.
+  String swappedPlaces(String a, int placeA, String b, int placeB, int count);
+
+  /// What a screen reader is told when a move is given up.
+  String get moveCancelled;
+
+  /// A screen reader's actions on a tile: exchange it with the device
+  /// before it, with the one after it.
+  String get moveEarlier;
+  String get moveLater;
+
+  /// The heading of the guide's part about the order of the devices.
+  String get helpArrangeTitle;
+
+  /// Under it: how a finger ([touch]) or a mouse moves a device, and
+  /// where the order is kept.
+  String helpArrangeText({required bool touch});
+
+  /// Then: the way without dragging.
+  String helpArrangeTap({required bool touch});
 }
 
 class _En extends Strings {
@@ -2473,6 +2535,68 @@ class _En extends Strings {
 
   @override
   String get setUpAnother => 'Set up another device';
+
+  @override
+  String reorderHint({required bool touch}) =>
+      touch ? 'Hold and drag to swap devices' : 'Drag to swap devices';
+
+  @override
+  String get reorderDevices => 'Reorder devices';
+
+  @override
+  String get dropOnAnother => 'Drop on another device';
+
+  @override
+  String swapWith(String name) => 'Swap with $name';
+
+  @override
+  String get chooseToMove => 'Choose a device to move.';
+
+  @override
+  String swapWhich(String name) => 'Swap $name with which device?';
+
+  @override
+  String orderSaved(String name) => 'Order saved on $name.';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get orderNotSaved => 'Couldn’t save order.';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get dismiss => 'Dismiss';
+
+  @override
+  String positionOf(int place, int count) => '$place of $count';
+
+  @override
+  String swappedPlaces(String a, int placeA, String b, int placeB, int count) =>
+      '$a and $b swapped places. $a is now $placeA of $count, $b is $placeB of $count.';
+
+  @override
+  String get moveCancelled => 'Move cancelled.';
+
+  @override
+  String get moveEarlier => 'Swap with the device before';
+
+  @override
+  String get moveLater => 'Swap with the device after';
+
+  @override
+  String get helpArrangeTitle => 'Arrange devices';
+
+  @override
+  String helpArrangeText({required bool touch}) => touch
+      ? 'Hold a device until it lifts, then drag it onto another one to swap their places. Your order stays on this device.'
+      : 'Drag a device onto another one to swap their places. Your order stays on this device.';
+
+  @override
+  String helpArrangeTap({required bool touch}) =>
+      'Prefer ${touch ? 'tapping' : 'clicking'}? Choose $reorderDevices, then pick any two devices. Your recipients stay selected.';
 }
 
 class _Ru extends Strings {
@@ -3838,6 +3962,70 @@ class _Ru extends Strings {
 
   @override
   String get setUpAnother => 'Настроить ещё одно устройство';
+
+  @override
+  String reorderHint({required bool touch}) => touch
+      ? 'Удерживайте и перетащите, чтобы поменять устройства местами'
+      : 'Перетащите, чтобы поменять устройства местами';
+
+  @override
+  String get reorderDevices => 'Изменить порядок устройств';
+
+  @override
+  String get dropOnAnother => 'Перетащите на другое устройство';
+
+  @override
+  String swapWith(String name) => 'Поменять местами с $name';
+
+  @override
+  String get chooseToMove => 'Выберите устройство для перемещения.';
+
+  @override
+  String swapWhich(String name) =>
+      'С каким устройством поменять $name местами?';
+
+  @override
+  String orderSaved(String name) => 'Порядок сохранён на устройстве $name.';
+
+  @override
+  String get undo => 'Отменить';
+
+  @override
+  String get orderNotSaved => 'Не удалось сохранить порядок.';
+
+  @override
+  String get retry => 'Повторить';
+
+  @override
+  String get dismiss => 'Закрыть';
+
+  @override
+  String positionOf(int place, int count) => '$place из $count';
+
+  @override
+  String swappedPlaces(String a, int placeA, String b, int placeB, int count) =>
+      '$a и $b поменялись местами. $a теперь $placeA из $count, $b — $placeB из $count.';
+
+  @override
+  String get moveCancelled => 'Перемещение отменено.';
+
+  @override
+  String get moveEarlier => 'Поменять местами с предыдущим устройством';
+
+  @override
+  String get moveLater => 'Поменять местами со следующим устройством';
+
+  @override
+  String get helpArrangeTitle => 'Расположите устройства';
+
+  @override
+  String helpArrangeText({required bool touch}) => touch
+      ? 'Удерживайте устройство, пока оно не приподнимется, и перетащите его на другое: они поменяются местами. Порядок хранится на этом устройстве.'
+      : 'Перетащите устройство на другое: они поменяются местами. Порядок хранится на этом устройстве.';
+
+  @override
+  String helpArrangeTap({required bool touch}) =>
+      'Удобнее нажимать? Выберите «$reorderDevices» и нажмите на два устройства. Отмеченные получатели остаются отмеченными.';
 }
 
 class _Sr extends Strings {
@@ -5199,6 +5387,70 @@ class _Sr extends Strings {
 
   @override
   String get setUpAnother => 'Podesi još jedan uređaj';
+
+  @override
+  String reorderHint({required bool touch}) => touch
+      ? 'Zadržite pa prevucite da zamenite mesta uređajima'
+      : 'Prevucite da zamenite mesta uređajima';
+
+  @override
+  String get reorderDevices => 'Promeni redosled uređaja';
+
+  @override
+  String get dropOnAnother => 'Prevucite na drugi uređaj';
+
+  @override
+  String swapWith(String name) => 'Zameni mesto sa uređajem $name';
+
+  @override
+  String get chooseToMove => 'Izaberite uređaj koji želite da premestite.';
+
+  @override
+  String swapWhich(String name) =>
+      'Sa kojim uređajem želite da zamenite mesto uređaju $name?';
+
+  @override
+  String orderSaved(String name) => 'Redosled je sačuvan na uređaju $name.';
+
+  @override
+  String get undo => 'Opozovi';
+
+  @override
+  String get orderNotSaved => 'Redosled nije sačuvan.';
+
+  @override
+  String get retry => 'Pokušaj ponovo';
+
+  @override
+  String get dismiss => 'Zatvori';
+
+  @override
+  String positionOf(int place, int count) => '$place od $count';
+
+  @override
+  String swappedPlaces(String a, int placeA, String b, int placeB, int count) =>
+      '$a i $b su zamenili mesta. $a je sada $placeA od $count, $b je $placeB od $count.';
+
+  @override
+  String get moveCancelled => 'Premeštanje je otkazano.';
+
+  @override
+  String get moveEarlier => 'Zameni mesto sa prethodnim uređajem';
+
+  @override
+  String get moveLater => 'Zameni mesto sa sledećim uređajem';
+
+  @override
+  String get helpArrangeTitle => 'Rasporedite uređaje';
+
+  @override
+  String helpArrangeText({required bool touch}) => touch
+      ? 'Zadržite uređaj dok se ne podigne, pa ga prevucite na drugi: zameniće mesta. Redosled ostaje na ovom uređaju.'
+      : 'Prevucite uređaj na drugi: zameniće mesta. Redosled ostaje na ovom uređaju.';
+
+  @override
+  String helpArrangeTap({required bool touch}) =>
+      'Lakše vam je da pritiskate? Izaberite „$reorderDevices“, pa pritisnite dva uređaja. Izabrani primaoci ostaju izabrani.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

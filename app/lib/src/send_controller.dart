@@ -216,7 +216,7 @@ class DeviceView {
 /// (`SendController.swapDevices`): the two ids, and whether the order was
 /// saved. Only the pair is kept, never the whole list.
 class OrderNotice {
-  const OrderNotice._(this.a, this.b, {required this.saved, this.back = false});
+  const OrderNotice(this.a, this.b, {required this.saved, this.back = false});
 
   /// The two devices that exchanged their places, or were to.
   final String a;
@@ -1391,7 +1391,7 @@ class SendController extends ChangeNotifier {
   bool swapDevices(String a, String b, {List<String>? shown, String? group}) {
     final done = _swap(a, b, shown: shown, group: group);
     if (done == null) return false;
-    _orderNotice = OrderNotice._(a, b, saved: done);
+    _orderNotice = OrderNotice(a, b, saved: done);
     _changed();
     return done;
   }
@@ -1400,7 +1400,7 @@ class SendController extends ChangeNotifier {
   /// could not be written, `null` when there was nothing to do.
   bool? _swap(String a, String b, {List<String>? shown, String? group}) {
     if (_disposed || a == b) return null;
-    final circle = app.tag;
+    final circle = orderGroup;
     if (circle == null || (group != null && group != circle)) return null;
     final listed = [for (final row in recipients) row.device.id];
     if (!listed.contains(a) || !listed.contains(b)) return null;
@@ -1443,7 +1443,7 @@ class SendController extends ChangeNotifier {
     if (notice == null || !notice.saved) return false;
     final done = _swap(notice.a, notice.b);
     _orderNotice = done == false
-        ? OrderNotice._(notice.a, notice.b, saved: false, back: true)
+        ? OrderNotice(notice.a, notice.b, saved: false, back: true)
         : null;
     _changed();
     return done ?? false;
@@ -1463,7 +1463,7 @@ class SendController extends ChangeNotifier {
     final done = _swap(notice.a, notice.b);
     if (done != false) {
       _orderNotice = done == true && !notice.back
-          ? OrderNotice._(notice.a, notice.b, saved: true)
+          ? OrderNotice(notice.a, notice.b, saved: true)
           : null;
     }
     _changed();
