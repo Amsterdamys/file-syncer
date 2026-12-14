@@ -33,9 +33,21 @@ since 2026-12-13; its page says of each how it was made. Left behind:
 - **The design guides no longer link the captures of 1.5.9** that they
   compare the design with: those are in the history only.
 
-## 2.1.2: folders, the icon next to the clock, the installer: not tried
+## 2.1.2: folders: not tried; the Windows parts seen on one laptop
 
-Built on 2026-12-13 (`docs/decisions.md`). What nobody has seen:
+Built on 2026-12-13 (`docs/decisions.md`). Seen on the laptop (Windows
+10) on 2026-12-14 with the build run from its build folder, not
+installed: closing the window hides it and its taskbar button, the icon
+stays next to the clock, a click on it (sent as a message, not with the
+mouse) opens the window, the menu shows **Open File Syncer** and
+**Quit**, **Quit** ends the app, and a start with `--minimized` shows no
+window. The installer, as a copy with another AppId that was ended
+before installing: English, Srpski and Russian in the list, the folder
+page and the ticked desktop-icon box in Serbian. Not seen there: the
+installer run to its end (the desktop icon appearing, an install into
+another folder), an update by the app itself adding no icon, the icon
+after Explorer starts again, Windows 11 (where a new icon can start
+among the hidden ones). What nobody has seen:
 
 - **Sending a folder** from a real Mac, Windows PC or Android phone: the
   Mac's chooser taking a folder (one line of Swift), Android's folder
