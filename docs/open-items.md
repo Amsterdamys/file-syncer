@@ -250,6 +250,14 @@ device any more: …".
   and the fill is stronger in both looks (as strong as the words on it
   stay readable: 4.5 to 1). This is stronger than the V03 drawing; the
   designer has not redrawn it. Seen only in tests.
+- **Before 2.2.1 was published (2026-12-14)** the whole app suite was
+  run four times: each time one or more of the tests below failed, a
+  different one each time, and `send_check_test.dart` alone passed
+  eight times out of eight. In "that has everything gets nothing" the
+  device got an offer without a plan: with the test's limits of a few
+  milliseconds the check at the start of the send ran out of time, and
+  the app took its safe road (send unchecked, skip nothing). The app's
+  own limits are seconds.
 - **Tests that depend on the clock fail when the Mac is very busy**
   (load over 20): "the screen is not told more than five times a
   second" in `send_controller_test.dart` and two of "a device that was

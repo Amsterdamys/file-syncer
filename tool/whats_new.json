@@ -129,5 +129,22 @@
       "Telefoni: dugme za fotografije i video; na Androidu možete deliti u File Syncer iz drugih aplikacija",
       "Svaki uređaj pokazuje svoj napredak, a fajlovi koji nisu stigli mogu se poslati ponovo"
     ]
+  },
+  "2.2.1": {
+    "en": [
+      "A device that cannot be reached is shown as offline at once, not a minute later",
+      "The devices you ticked are checked the moment you choose what to send",
+      "The progress line of a transfer no longer breaks in the middle of the speed"
+    ],
+    "ru": [
+      "Устройство, до которого не удаётся достучаться, сразу показывается не в сети, а не через минуту",
+      "Отмеченные устройства проверяются в тот момент, когда вы выбираете, что отправить",
+      "Строка хода передачи больше не разрывается посреди скорости"
+    ],
+    "sr": [
+      "Uređaj do kojeg ne može da se dođe odmah se prikazuje kao van mreže, a ne posle minut",
+      "Označeni uređaji se proveravaju čim izaberete šta šaljete",
+      "Red sa napretkom prenosa se više ne prelama usred brzine"
+    ]
   }
 }
