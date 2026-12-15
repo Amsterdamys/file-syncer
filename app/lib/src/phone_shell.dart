@@ -496,6 +496,13 @@ class PhoneShell implements Shell {
     return path == null ? const [] : filesUnder(Directory(path));
   }
 
+  /// The system's folder chooser, for the folder an auto-sync rule
+  /// copies from: its path, which the phone reads by itself (the app has
+  /// access to all files). A folder without a path (one in a cloud) is
+  /// not taken, and a sheet says so, as for the receiving folder.
+  @override
+  Future<String?> chooseFolderToSync(Strings s) => chooseFolder('', s);
+
   @override
   Future<List<PickedFile>> chooseFiles(Strings s) => _pick('pickFiles');
 

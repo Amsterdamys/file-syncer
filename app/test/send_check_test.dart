@@ -862,4 +862,58 @@ void main() {
       expect(mac.plans, [null]);
     });
   });
+
+  group('the folder of a list, for auto-sync', () {
+    test('a list that is one whole folder names that folder; one a file '
+        'was taken out of, or one of loose files, names none', () async {
+      add(FakeDevice('mac1', 'MacBook Pro'));
+      final send = await build();
+      expect(send.draftFolder, isNull);
+      await send.prepare(pick(trip), from: PickSource.folder);
+      expect(send.draftFolder, '${tmp.path}/src/Trip');
+      send.leaveOut(0);
+      expect(send.draftFolder, isNull);
+      await send.prepare(pick(trip));
+      expect(send.draftFolder, isNull);
+      await send.prepare(pick(trip), from: PickSource.folder);
+      send.keepOnly([0, 1, 2, 3, 4, 5, 6, 7]);
+      expect(send.draftFolder, '${tmp.path}/src/Trip');
+      send.keepOnly([0, 1]);
+      expect(send.draftFolder, isNull);
+      send.closeShown();
+      expect(send.draftFolder, isNull);
+    });
+
+    test('copies made for the send are no folder to come back to', () {
+      File at(String path) => File('${tmp.path}/$path');
+      expect(
+        wholeFolderOf([
+          PickedFile(at('Trip/a.jpg'), folder: 'Trip'),
+          PickedFile(at('Trip/Day 1/b.jpg'), folder: 'Trip/Day 1'),
+        ]),
+        '${tmp.path}/Trip',
+      );
+      expect(
+        wholeFolderOf([
+          PickedFile(at('Trip/a.jpg'), folder: 'Trip', temporary: true),
+        ]),
+        isNull,
+      );
+      expect(wholeFolderOf([PickedFile(at('a.jpg'))]), isNull);
+      expect(wholeFolderOf(const []), isNull);
+      // Two folders are not one.
+      expect(
+        wholeFolderOf([
+          PickedFile(at('Trip/a.jpg'), folder: 'Trip'),
+          PickedFile(at('Other/Trip/b.jpg'), folder: 'Trip'),
+        ]),
+        isNull,
+      );
+      // Where the folder said does not fit where the file lies.
+      expect(
+        wholeFolderOf([PickedFile(at('Else/a.jpg'), folder: 'Trip')]),
+        isNull,
+      );
+    });
+  });
 }

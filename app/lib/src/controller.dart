@@ -372,6 +372,10 @@ class AppController extends ChangeNotifier {
   /// ([sawDevice]): every file of a transfer speaks.
   static const heardEvery = Duration(seconds: 5);
 
+  /// Whether the user is being asked about files sent by hand right
+  /// now: nothing else is put before that question.
+  bool get asking => _asking != null;
+
   /// The id of the device that is talking to this one right now: the one
   /// whose request the user is being asked about, or whose files are
   /// arriving. `null` when nobody is.

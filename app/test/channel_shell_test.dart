@@ -240,6 +240,23 @@ void main() {
     expect(await shell.chooseFolderToSend(en), isNull);
   });
 
+  test('chooseFolderToSync opens the folder chooser with the words of '
+      'auto-sync, and gives the folder itself', () async {
+    answer = '/Users/me/Pictures/Screenshots';
+    expect(
+      await shell.chooseFolderToSync(en),
+      '/Users/me/Pictures/Screenshots',
+    );
+    expect(calls.single.method, 'chooseFolder');
+    expect(calls.single.arguments, {
+      'current': '',
+      'prompt': 'Choose',
+      'message': 'Choose the folder to auto-sync',
+    });
+    answer = null;
+    expect(await shell.chooseFolderToSync(en), isNull);
+  });
+
   test('chooseFiles cancelled → no files', () async {
     answer = <String>[];
     expect(await shell.chooseFiles(en), isEmpty);

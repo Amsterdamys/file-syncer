@@ -530,6 +530,9 @@ class _Draft {
 
   /// A file of it changed between its check and Send.
   bool changed = false;
+
+  /// No file was taken out of it since it was picked.
+  bool whole = true;
 }
 
 /// One thing the user sent, for one device: these files (or the one file
@@ -2359,6 +2362,22 @@ class SendController extends ChangeNotifier {
     return Confirmed.sent;
   }
 
+  /// The folder of the list that is reviewed, when the list is exactly
+  /// one folder as it was picked, lying where the app can read it again
+  /// by itself ([wholeFolderOf]): the folder **Auto-sync this folder**
+  /// is offered for. `null` for loose files, for a list a file was taken
+  /// out of, and for copies made for the send.
+  String? get draftFolder {
+    final draft = _draft;
+    if (draft == null || draft.source != PickSource.folder || !draft.whole) {
+      return null;
+    }
+    return wholeFolderOf(draft.files);
+  }
+
+  /// The devices the list that is reviewed is for; none without a list.
+  List<SavedDevice> get draftTargets => [...?_draft?.targets];
+
   /// Takes the file at [index] out of the list: it is not sent. With the
   /// last file gone the list stays, empty: the review says so and offers
   /// to choose again, and nothing can be sent from it.
@@ -2368,6 +2387,7 @@ class SendController extends ChangeNotifier {
     _deleteCopies([draft.files.removeAt(index)]);
     draft.sizes.removeAt(index);
     draft.dates.removeAt(index);
+    draft.whole = false;
     // Another list: it is checked afresh.
     _startCheck(draft);
     _changed();
@@ -2388,6 +2408,7 @@ class SendController extends ChangeNotifier {
     if (keep.isEmpty) return;
     for (var i = draft.files.length - 1; i >= 0; i--) {
       if (keep.contains(i)) continue;
+      draft.whole = false;
       _deleteCopies([draft.files.removeAt(i)]);
       draft.sizes.removeAt(i);
       draft.dates.removeAt(i);

@@ -112,6 +112,10 @@ class IosShell implements Shell {
     ];
   }
 
+  /// An iPhone or iPad cannot come back to a folder: it is no source.
+  @override
+  Future<String?> chooseFolderToSync(Strings s) async => null;
+
   @override
   bool get sendsMedia => true;
 

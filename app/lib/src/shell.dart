@@ -91,6 +91,42 @@ List<PickedFile> filesUnder(Directory folder) {
   return found;
 }
 
+/// The folder that [files] are the files of, when they were picked as
+/// one folder that the app can come back to: every file lies where its
+/// [PickedFile.folder] says, under one and the same folder, and none is
+/// a copy made for the send. `null` otherwise. It does not say that the
+/// list holds all of that folder.
+String? wholeFolderOf(List<PickedFile> files) {
+  String? up(String path) {
+    final slash = path.lastIndexOf('/');
+    final backslash = path.lastIndexOf(r'\');
+    final at = slash > backslash ? slash : backslash;
+    return at <= 0 ? null : path.substring(0, at);
+  }
+
+  String last(String path) {
+    final slash = path.lastIndexOf('/');
+    final backslash = path.lastIndexOf(r'\');
+    return path.substring((slash > backslash ? slash : backslash) + 1);
+  }
+
+  String? root;
+  for (final picked in files) {
+    final folder = picked.folder;
+    if (folder == null || picked.temporary) return null;
+    final parts = folder.split('/');
+    String? dir = up(picked.file.path);
+    for (var i = parts.length - 1; i > 0 && dir != null; i--) {
+      if (last(dir) != parts[i]) return null;
+      dir = up(dir);
+    }
+    if (dir == null || last(dir) != parts.first) return null;
+    if (root != null && root != dir) return null;
+    root = dir;
+  }
+  return root;
+}
+
 /// Files another device wants to send: who, how many, how big.
 class Incoming {
   const Incoming({
@@ -165,6 +201,12 @@ abstract class Shell {
   /// it lies in ([filesUnder]); `null` when nothing was chosen, empty when
   /// the folder holds nothing that can be sent.
   Future<List<PickedFile>?> chooseFolderToSend(Strings s);
+
+  /// Lets the user choose the folder an auto-sync rule copies from, and
+  /// gives its path: one the app can come back to by itself. `null` when
+  /// nothing was chosen, or where no folder can be a source (an iPhone,
+  /// an iPad).
+  Future<String?> chooseFolderToSync(Strings s);
 
   /// Whether photos and videos can be chosen by themselves here
   /// ([chooseMediaToSend]): home then has the card **Media**. A phone
@@ -371,6 +413,16 @@ class ChannelShell implements Shell {
     });
     return path == null ? null : filesUnder(Directory(path));
   }
+
+  /// The same chooser, with the words of auto-sync. The app is not
+  /// sandboxed: a path it was given once it can read again.
+  @override
+  Future<String?> chooseFolderToSync(Strings s) =>
+      _channel.invokeMethod<String>('chooseFolder', {
+        'current': '',
+        'prompt': s.chooseFolderPrompt,
+        'message': s.syncFolderMessage,
+      });
 
   @override
   bool get sendsMedia => false;

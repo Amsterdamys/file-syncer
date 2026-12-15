@@ -218,6 +218,18 @@ class WindowShell implements Shell {
     }
   }
 
+  /// Windows' own folder dialog; the folder itself, for auto-sync.
+  @override
+  Future<String?> chooseFolderToSync(Strings s) async {
+    try {
+      return await _picker.getDirectoryPathWithOptions(
+        FileDialogOptions(confirmButtonText: s.chooseFolderPrompt),
+      );
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// Shows [names] of [folder] selected in Explorer; with no names, just
   /// opens the folder. Windows itself is asked first ([WindowControl.reveal]):
   /// started as a program, Explorer opens one more window every time and

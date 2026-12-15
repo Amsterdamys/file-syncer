@@ -165,6 +165,15 @@ class FakeShell implements Shell {
     return nextFolder;
   }
 
+  /// What the chooser of a folder to auto-sync returns next.
+  String? nextSyncFolder;
+
+  @override
+  Future<String?> chooseFolderToSync(Strings s) async {
+    calls.add('chooseFolderToSync');
+    return nextSyncFolder;
+  }
+
   @override
   Future<void> showInFinder(String folder, List<String> names) async {
     calls.add('showInFinder');
@@ -1247,6 +1256,18 @@ class FakeSend extends SendController {
     );
     notifyListeners();
   }
+
+  /// The folder of the list that is reviewed, as a test says it.
+  String? folderOfDraft;
+
+  @override
+  String? get draftFolder => folderOfDraft;
+
+  /// The devices that list is for.
+  List<SavedDevice> targetsOfDraft = const [];
+
+  @override
+  List<SavedDevice> get draftTargets => targetsOfDraft;
 
   /// The rows home shows, as a test sets them.
   List<DeviceChoice> rows = const [];
