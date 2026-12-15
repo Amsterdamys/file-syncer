@@ -1213,6 +1213,184 @@ abstract class Strings {
 
   /// Then: the way without dragging.
   String helpArrangeTap({required bool touch});
+
+  // Auto-sync folders.
+
+  String get syncTitle;
+  String get syncRowHint;
+  String get syncReceiveOnly;
+  String syncFolders(int count);
+  String get syncActive;
+  String get syncPaused;
+  String get syncPending;
+  String get syncNeedsAttention;
+  String get syncUpToDate;
+  String get syncSyncing;
+  String get syncStorageFull;
+  String get syncDeclinedPill;
+  String get syncStoppedPill;
+  String get syncWaitingPill;
+  String get syncCheckingPill;
+  String get syncNeedsUpdate;
+  String get syncFolderHeading;
+  String get syncChooseFolder;
+  String get syncChooseFolderHint;
+  String get syncFolderMessage;
+  String get syncChange;
+  String get syncWhatToCopy;
+  String get syncNewOnly;
+  String syncNewOnlyHint(int count);
+  String get syncExistingAndNew;
+  String syncExistingHint(int count, int bytes);
+  String get syncCounting;
+  String get syncScanIncomplete;
+  String get syncFolderUnreadable;
+  String get syncIssueReceiving;
+  String get syncIssueIncoming;
+  String get syncIssueRule;
+  String get syncIssueUnavailable;
+  String syncIssueAnother(String name);
+  String get syncCopyTo;
+  String get syncChooseDevices;
+  String get syncChooseDevicesHint;
+  String get syncChangeDevices;
+  String get syncEditorNote;
+  String get syncReview;
+  String syncDone(int count);
+  String get syncDevicesNote;
+  String get syncNoDevices;
+  String syncUpdateOn(String name);
+  String get syncUpdateText;
+  String get syncWhenOnline;
+  String get syncNewOnlyReview;
+  String syncExistingReview(int count, int bytes);
+  String get syncReviewNote;
+  String get syncStart;
+  String get syncAddFolder;
+  String get syncSetUpFolder;
+  String syncLastChecked(String ago);
+  String get syncNotChecked;
+  String get syncCheckNow;
+  String get syncNewOnlyDetail;
+  String get syncExistingDetail;
+  String get syncIncludeExisting;
+  String syncIncludeMeta(int count, int bytes);
+  String get syncIncludeTitle;
+  String syncExistingCount(int count, int bytes);
+  String get syncIncludeText;
+  String get syncIncludeNote;
+  String syncIncludeAction(int count);
+  String get syncNothingToInclude;
+  String syncFilesSaved(int count);
+  String syncAlreadyThere(int count);
+  String syncFilesWaiting(int count);
+  String syncCopyingFiles(int count);
+  String get syncApproveWhenOnline;
+  String get syncChecksStopped;
+  String get syncDeclinedLine;
+  String get syncStoppedLine;
+  String get syncEarlierAsked;
+  String get syncEarlierDeclined;
+  String get syncNothingYet;
+  String syncUnreadable(int count);
+  String get syncLookingIn;
+  String get syncAllUpToDate;
+  String get syncAllUpToDateText;
+  String syncApproveOn(String name);
+  String get syncApproveText;
+  String get syncCopyingTitle;
+  String get syncCopyingText;
+  String get syncPausedTitle;
+  String syncPausedText(String folder);
+  String get syncAccessLost;
+  String get syncFolderGone;
+  String get syncAccessText;
+  String syncFreeUp(String name);
+  String get syncFreeUpText;
+  String get syncCatchUp;
+  String get syncCatchUpText;
+  String get syncStoppedTitle;
+  String get syncStoppedText;
+  String syncDeclinedOn(String name);
+  String syncStoppedOn(String name);
+  String get syncAskAgainText;
+  String get syncPause;
+  String get syncResume;
+  String get syncStop;
+  String get syncTryAgain;
+  String get syncChooseAgain;
+  String get syncAskAgain;
+  String get syncAddDevice;
+  String get syncRemoveDevice;
+  String syncRemoveTitle(String name);
+  String get syncRemoveText;
+  String get syncRemoveAction;
+  String get syncStopTitle;
+  String get syncStopHead;
+  String get syncStopText;
+  String get syncStopAction;
+  String get syncLostTitle;
+  String get syncLostText;
+  String get syncGotIt;
+  String get syncSuspendedTitle;
+  String get syncSuspendedText;
+  String get syncIncomingTitle;
+  String get syncIncomingHint;
+  String get syncHeading;
+  String syncRequestsWaiting(int count);
+  String get syncRequests;
+  String get syncReviewRequest;
+  String get syncIncomingEmpty;
+  String get syncIncomingEmptyText;
+  String get syncAllowTitle;
+  String syncAllowLead(String name);
+  String syncFolderOn(String folder, String name);
+  String syncAllowMetaAll(int count, int bytes);
+  String get syncAllowMetaNew;
+  String get syncSavedIn;
+  String get syncSaveTo;
+  String get syncAfterArrive;
+  String get syncNotifyMe;
+  String get syncOpenFolder;
+  String get syncSaveQuietly;
+  String get syncShowInApp;
+  String get syncNotifyHint;
+  String get syncOpenHint;
+  String get syncQuietHint;
+  String get syncInAppHint;
+  String get syncNoticesOffHint;
+  String get syncAllowNote;
+  String get syncAllow;
+  String get syncEarlierTitle;
+  String syncEarlierLead(String name);
+  String syncEarlierMeta(int count, int bytes);
+  String get syncNewKeep;
+  String get syncNewKeepText;
+  String get syncAllowOnce;
+  String get syncOverlap;
+  String get syncShowFiles;
+  String get syncOnlyThisFolder;
+  String get syncStopReceivingHead;
+  String syncStopReceivingText(String device);
+  String get syncRequestDeclined;
+  String get syncRequestDeclinedText;
+  String get syncReceivingStopped;
+  String get syncReceivingStoppedText;
+  String syncEndedBy(String name);
+  String get syncEndedText;
+  String get syncRemoveFromList;
+  String get syncCannotSave;
+  String get syncCannotSaveText;
+  String syncReceivingNow(int done, int count);
+  String get syncNoFilesYet;
+  String syncSavedTitle(int count);
+  String syncSavedFrom(String from, String folder);
+  String get syncShow;
+  String syncCopyingTo(String folder, String name);
+  String syncReceivingFolder(String folder, String name);
+  String syncFilesOf(int done, int count);
+  String get syncThisFolder;
+  String get syncThisFolderHint;
 }
 
 class _En extends Strings {
@@ -2597,6 +2775,413 @@ class _En extends Strings {
   @override
   String helpArrangeTap({required bool touch}) =>
       'Prefer ${touch ? 'tapping' : 'clicking'}? Choose $reorderDevices, then pick any two devices. Your recipients stay selected.';
+
+  // Auto-sync folders.
+
+  @override
+  String get syncTitle => 'Auto-sync folders';
+  @override
+  String get syncRowHint => 'Copy new files to your devices automatically.';
+  @override
+  String get syncReceiveOnly =>
+      'This ${apple ?? 'device'} can receive auto-sync folders, but it cannot be a source.';
+  @override
+  String syncFolders(int count) => count == 1 ? '1 folder' : '$count folders';
+  @override
+  String get syncActive => 'Active';
+  @override
+  String get syncPaused => 'Paused';
+  @override
+  String get syncPending => 'Pending';
+  @override
+  String get syncNeedsAttention => 'Needs attention';
+  @override
+  String get syncUpToDate => 'Up to date';
+  @override
+  String get syncSyncing => 'Syncing';
+  @override
+  String get syncStorageFull => 'Storage full';
+  @override
+  String get syncDeclinedPill => 'Declined';
+  @override
+  String get syncStoppedPill => 'Stopped';
+  @override
+  String get syncWaitingPill => 'Waiting';
+  @override
+  String get syncCheckingPill => 'Checking';
+  @override
+  String get syncNeedsUpdate => 'Needs an update';
+  @override
+  String get syncFolderHeading => 'Folder';
+  @override
+  String get syncChooseFolder => 'Choose folder';
+  @override
+  String get syncChooseFolderHint => 'Pick the folder to copy from.';
+  @override
+  String get syncFolderMessage => 'Choose the folder to auto-sync';
+  @override
+  String get syncChange => 'Change';
+  @override
+  String get syncWhatToCopy => 'What to copy';
+  @override
+  String get syncNewOnly => 'New files only';
+  @override
+  String syncNewOnlyHint(int count) => count == 0
+      ? 'The folder is empty now.'
+      : 'Skip the ${files(count)} already here.';
+  @override
+  String get syncExistingAndNew => 'Existing and new files';
+  @override
+  String syncExistingHint(int count, int bytes) => count == 0
+      ? 'Nothing to copy now. New files copy as they appear.'
+      : 'Copy ${files(count)} (${size(bytes)}) now and new files as they appear.';
+  @override
+  String get syncCounting => 'Counting files…';
+  @override
+  String get syncScanIncomplete =>
+      'Part of this folder could not be read. There may be more files than counted.';
+  @override
+  String get syncFolderUnreadable =>
+      'This folder cannot be read. Choose another folder.';
+  @override
+  String get syncIssueReceiving =>
+      'File Syncer saves received files in this folder. Choose another folder.';
+  @override
+  String get syncIssueIncoming =>
+      'An incoming folder is saved here. Choose another folder.';
+  @override
+  String get syncIssueRule =>
+      'This folder is inside, or holds, a folder that already auto-syncs.';
+  @override
+  String get syncIssueUnavailable => 'Auto-sync is not available right now.';
+  @override
+  String syncIssueAnother(String name) =>
+      'That is another folder. Choose $name again.';
+  @override
+  String get syncCopyTo => 'Copy to';
+  @override
+  String get syncChooseDevices => 'Choose devices';
+  @override
+  String get syncChooseDevicesHint => 'Select one or more devices';
+  @override
+  String get syncChangeDevices => 'Change devices';
+  @override
+  String get syncEditorNote =>
+      'One-way copies, including subfolders. Each device approves once.';
+  @override
+  String get syncReview => 'Review auto-sync';
+  @override
+  String syncDone(int count) => count == 0 ? 'Done' : 'Done · $count selected';
+  @override
+  String get syncDevicesNote =>
+      'Each device approves once. Offline devices can approve when they reconnect.';
+  @override
+  String get syncNoDevices => 'No devices yet. Add another device first.';
+  @override
+  String syncUpdateOn(String name) => 'Update File Syncer on $name';
+  @override
+  String get syncUpdateText => 'Auto-sync starts there once it is updated.';
+  @override
+  String get syncWhenOnline => 'When online';
+  @override
+  String get syncNewOnlyReview =>
+      'Files here before setup stay on this device.';
+  @override
+  String syncExistingReview(int count, int bytes) => count == 0
+      ? 'Nothing to copy first. New files copy as they appear.'
+      : '${files(count)} (${size(bytes)}) copy first, then new files.';
+  @override
+  String get syncReviewNote =>
+      'After approval, new files copy automatically on the same Wi-Fi. Identical files are skipped. Deleting a file here never removes a saved copy.';
+  @override
+  String get syncStart => 'Start auto-sync';
+  @override
+  String get syncAddFolder => 'Add folder';
+  @override
+  String get syncSetUpFolder => 'Set up a folder';
+  @override
+  String syncLastChecked(String ago) => 'Last checked $ago';
+  @override
+  String get syncNotChecked => 'Not checked yet';
+  @override
+  String get syncCheckNow => 'Check now';
+  @override
+  String get syncNewOnlyDetail => 'From the day you started auto-sync.';
+  @override
+  String get syncExistingDetail => 'Earlier files copy once, then new files.';
+  @override
+  String get syncIncludeExisting => 'Include existing files';
+  @override
+  String syncIncludeMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · One time';
+  @override
+  String get syncIncludeTitle => 'Include existing files?';
+  @override
+  String syncExistingCount(int count, int bytes) =>
+      '${count == 1 ? '1 existing file' : '$count existing files'} · ${size(bytes)}';
+  @override
+  String get syncIncludeText =>
+      'Copy these earlier files once. Skip identical files.';
+  @override
+  String get syncIncludeNote =>
+      'Each device can approve this one-time copy separately. New files keep syncing.';
+  @override
+  String syncIncludeAction(int count) => 'Include ${files(count)}';
+  @override
+  String get syncNothingToInclude => 'No earlier files are left to include.';
+  @override
+  String syncFilesSaved(int count) =>
+      count == 1 ? '1 file saved' : '$count files saved';
+  @override
+  String syncAlreadyThere(int count) => '$count already there';
+  @override
+  String syncFilesWaiting(int count) =>
+      count == 1 ? '1 file waiting' : '$count files waiting';
+  @override
+  String syncCopyingFiles(int count) =>
+      count == 1 ? 'Copying 1 file…' : 'Copying $count files…';
+  @override
+  String get syncApproveWhenOnline => 'Approve when online';
+  @override
+  String get syncChecksStopped => 'Checks stopped';
+  @override
+  String get syncDeclinedLine => 'Declined there';
+  @override
+  String get syncStoppedLine => 'Receiving stopped there';
+  @override
+  String get syncEarlierAsked => 'Earlier files wait for approval';
+  @override
+  String get syncEarlierDeclined => 'Earlier files declined';
+  @override
+  String get syncNothingYet => 'Nothing copied yet';
+  @override
+  String syncUnreadable(int count) => count == 1
+      ? '1 file could not be copied'
+      : '$count files could not be copied';
+  @override
+  String get syncLookingIn => 'Looking into the folder…';
+  @override
+  String get syncAllUpToDate => 'All connected devices are up to date';
+  @override
+  String get syncAllUpToDateText => 'New files will copy automatically.';
+  @override
+  String syncApproveOn(String name) => 'Approve on $name';
+  @override
+  String get syncApproveText =>
+      'Open File Syncer there and allow this folder once.';
+  @override
+  String get syncCopyingTitle => 'Copying files';
+  @override
+  String get syncCopyingText => 'You can leave this screen while they copy.';
+  @override
+  String get syncPausedTitle => 'Auto-sync is paused';
+  @override
+  String syncPausedText(String folder) =>
+      'Resume to catch up on files still in $folder.';
+  @override
+  String get syncAccessLost => 'Folder access lost';
+  @override
+  String get syncFolderGone => 'Folder not found';
+  @override
+  String get syncAccessText =>
+      'Choose the same folder to continue. Your saved files are safe.';
+  @override
+  String syncFreeUp(String name) => 'Free up space on $name';
+  @override
+  String get syncFreeUpText => 'Other devices can keep receiving files.';
+  @override
+  String get syncCatchUp => 'Open File Syncer to catch up';
+  @override
+  String get syncCatchUpText =>
+      'Auto-sync works while File Syncer is running. After a break, open it and new files copy.';
+  @override
+  String get syncStoppedTitle => 'Auto-sync stopped';
+  @override
+  String get syncStoppedText =>
+      'Files already saved on your devices stay in place.';
+  @override
+  String syncDeclinedOn(String name) => '$name declined this folder';
+  @override
+  String syncStoppedOn(String name) => '$name stopped receiving this folder';
+  @override
+  String get syncAskAgainText => 'Nothing is copied to it. You can ask again.';
+  @override
+  String get syncPause => 'Pause';
+  @override
+  String get syncResume => 'Resume';
+  @override
+  String get syncStop => 'Stop';
+  @override
+  String get syncTryAgain => 'Try again';
+  @override
+  String get syncChooseAgain => 'Choose folder again';
+  @override
+  String get syncAskAgain => 'Ask again';
+  @override
+  String get syncAddDevice => 'Add a device';
+  @override
+  String get syncRemoveDevice => 'Stop copying to this device';
+  @override
+  String syncRemoveTitle(String name) => 'Stop copying to $name?';
+  @override
+  String get syncRemoveText =>
+      'Files already saved there stay in place. Other devices keep receiving.';
+  @override
+  String get syncRemoveAction => 'Stop copying';
+  @override
+  String get syncStopTitle => 'Stop auto-sync?';
+  @override
+  String get syncStopHead => 'New files will stay here';
+  @override
+  String get syncStopText =>
+      'Pending copies will be canceled. Files already saved on your devices will stay there.';
+  @override
+  String get syncStopAction => 'Stop sync';
+  @override
+  String get syncLostTitle => 'Set your folders up again';
+  @override
+  String get syncLostText =>
+      'File Syncer could not read its list of auto-sync folders. Nothing is copied until you set them up again.';
+  @override
+  String get syncGotIt => 'OK';
+  @override
+  String get syncSuspendedTitle => 'Auto-sync is on hold';
+  @override
+  String get syncSuspendedText =>
+      'File Syncer could not save its progress, so nothing is copied for now.';
+  @override
+  String get syncIncomingTitle => 'Incoming folders';
+  @override
+  String get syncIncomingHint => 'Choose what happens after files arrive.';
+  @override
+  String get syncHeading => 'Auto-sync';
+  @override
+  String syncRequestsWaiting(int count) =>
+      count == 1 ? '1 request waiting' : '$count requests waiting';
+  @override
+  String get syncRequests => 'Requests';
+  @override
+  String get syncReviewRequest => 'Review';
+  @override
+  String get syncIncomingEmpty =>
+      'No device has asked to auto-sync a folder to this one yet.';
+  @override
+  String get syncIncomingEmptyText =>
+      'Set it up on the device that has the folder: Settings, Setup, Auto-sync folders.';
+  @override
+  String get syncAllowTitle => 'Allow auto-sync?';
+  @override
+  String syncAllowLead(String name) =>
+      '$name wants to copy files to this device automatically.';
+  @override
+  String syncFolderOn(String folder, String name) => '$folder on $name';
+  @override
+  String syncAllowMetaAll(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} plus new files · Includes subfolders';
+  @override
+  String get syncAllowMetaNew => 'New files only · Includes subfolders';
+  @override
+  String get syncSavedIn => 'Saved in';
+  @override
+  String get syncSaveTo => 'Save to';
+  @override
+  String get syncAfterArrive => 'After files arrive';
+  @override
+  String get syncNotifyMe => 'Notify me';
+  @override
+  String get syncOpenFolder => 'Open folder';
+  @override
+  String get syncSaveQuietly => 'Save quietly';
+  @override
+  String get syncShowInApp => 'Show in app';
+  @override
+  String get syncNotifyHint => 'Show one notification for each batch of files.';
+  @override
+  String get syncOpenHint =>
+      'Open the containing folder once after each batch.';
+  @override
+  String get syncQuietHint =>
+      'Save without a notification or a window. The count stays here.';
+  @override
+  String get syncInAppHint => 'Show a message in File Syncer after each batch.';
+  @override
+  String get syncNoticesOffHint =>
+      'Notifications are off for File Syncer in the system settings. Messages will appear in File Syncer instead.';
+  @override
+  String get syncAllowNote =>
+      'Allow future files without asking each time. Stop receiving whenever you like. Saved copies stay here.';
+  @override
+  String get syncAllow => 'Allow';
+  @override
+  String get syncEarlierTitle => 'Include earlier files?';
+  @override
+  String syncEarlierLead(String name) =>
+      '$name wants to copy earlier files once.';
+  @override
+  String syncEarlierMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · Once · Includes subfolders';
+  @override
+  String get syncNewKeep => 'New files keep syncing';
+  @override
+  String get syncNewKeepText =>
+      'Declining this request only skips the earlier files.';
+  @override
+  String get syncAllowOnce => 'Allow once';
+  @override
+  String get syncOverlap =>
+      'This device auto-syncs from that folder. Choose another folder.';
+  @override
+  String get syncShowFiles => 'Show files';
+  @override
+  String get syncOnlyThisFolder => 'Only for this folder';
+  @override
+  String get syncStopReceivingHead => 'Stop future copies from this folder';
+  @override
+  String syncStopReceivingText(String device) =>
+      'Files already saved on $device stay in place. To start again, approve a new request.';
+  @override
+  String get syncRequestDeclined => 'Request declined';
+  @override
+  String get syncRequestDeclinedText =>
+      'No files from this folder will be copied.';
+  @override
+  String get syncReceivingStopped => 'Receiving stopped';
+  @override
+  String get syncReceivingStoppedText =>
+      'Files already saved stay in place. To start again, approve a new request.';
+  @override
+  String syncEndedBy(String name) => '$name stopped this auto-sync';
+  @override
+  String get syncEndedText => 'Files already saved stay in place.';
+  @override
+  String get syncRemoveFromList => 'Remove from list';
+  @override
+  String get syncCannotSave => 'Files could not be saved here';
+  @override
+  String get syncCannotSaveText => 'Free up space, or choose another folder.';
+  @override
+  String syncReceivingNow(int done, int count) => 'Receiving $done of $count…';
+  @override
+  String get syncNoFilesYet => 'No files saved yet';
+  @override
+  String syncSavedTitle(int count) => syncFilesSaved(count);
+  @override
+  String syncSavedFrom(String from, String folder) =>
+      '${fromDevice(from)} · $folder';
+  @override
+  String get syncShow => 'Show';
+  @override
+  String syncCopyingTo(String folder, String name) =>
+      'Copying $folder to $name';
+  @override
+  String syncReceivingFolder(String folder, String name) =>
+      'Receiving $folder from $name';
+  @override
+  String syncFilesOf(int done, int count) => '$done of ${files(count)}';
+  @override
+  String get syncThisFolder => 'Auto-sync this folder';
+  @override
+  String get syncThisFolderHint => 'Choose what to copy automatically.';
 }
 
 class _Ru extends Strings {
@@ -4026,6 +4611,422 @@ class _Ru extends Strings {
   @override
   String helpArrangeTap({required bool touch}) =>
       'Удобнее нажимать? Выберите «$reorderDevices» и нажмите на два устройства. Отмеченные получатели остаются отмеченными.';
+
+  // Auto-sync folders.
+
+  @override
+  String get syncTitle => 'Автокопирование папок';
+  @override
+  String get syncRowHint => 'Новые файлы сами копируются на ваши устройства.';
+  @override
+  String get syncReceiveOnly =>
+      '${apple ?? 'Это устройство'} может получать папки автокопирования, но не может быть их источником.';
+  @override
+  String syncFolders(int count) =>
+      '$count ${_slavic(count, 'папка', 'папки', 'папок')}';
+  @override
+  String get syncActive => 'Работает';
+  @override
+  String get syncPaused => 'Пауза';
+  @override
+  String get syncPending => 'Ожидание';
+  @override
+  String get syncNeedsAttention => 'Нужно внимание';
+  @override
+  String get syncUpToDate => 'Всё скопировано';
+  @override
+  String get syncSyncing => 'Копируется';
+  @override
+  String get syncStorageFull => 'Нет места';
+  @override
+  String get syncDeclinedPill => 'Отклонено';
+  @override
+  String get syncStoppedPill => 'Остановлено';
+  @override
+  String get syncWaitingPill => 'Ждёт';
+  @override
+  String get syncCheckingPill => 'Проверка';
+  @override
+  String get syncNeedsUpdate => 'Нужно обновление';
+  @override
+  String get syncFolderHeading => 'Папка';
+  @override
+  String get syncChooseFolder => 'Выбрать папку';
+  @override
+  String get syncChooseFolderHint => 'Выберите папку, из которой копировать.';
+  @override
+  String get syncFolderMessage => 'Выберите папку для автокопирования';
+  @override
+  String get syncChange => 'Изменить';
+  @override
+  String get syncWhatToCopy => 'Что копировать';
+  @override
+  String get syncNewOnly => 'Только новые файлы';
+  @override
+  String syncNewOnlyHint(int count) => count == 0
+      ? 'Сейчас папка пуста.'
+      : 'Не трогать ${files(count)}, ${_slavic(count, 'который уже лежит', 'которые уже лежат', 'которые уже лежат')} здесь.';
+  @override
+  String get syncExistingAndNew => 'Существующие и новые файлы';
+  @override
+  String syncExistingHint(int count, int bytes) => count == 0
+      ? 'Сейчас копировать нечего. Новые файлы копируются по мере появления.'
+      : 'Скопировать ${files(count)} (${size(bytes)}) сейчас, а новые файлы по мере появления.';
+  @override
+  String get syncCounting => 'Подсчёт файлов…';
+  @override
+  String get syncScanIncomplete =>
+      'Часть папки не удалось прочитать. Файлов может быть больше, чем посчитано.';
+  @override
+  String get syncFolderUnreadable =>
+      'Эту папку не удаётся прочитать. Выберите другую.';
+  @override
+  String get syncIssueReceiving =>
+      'В эту папку File Syncer сохраняет полученные файлы. Выберите другую.';
+  @override
+  String get syncIssueIncoming =>
+      'Сюда сохраняется входящая папка. Выберите другую.';
+  @override
+  String get syncIssueRule =>
+      'Эта папка лежит внутри папки, которая уже копируется, или содержит такую.';
+  @override
+  String get syncIssueUnavailable => 'Автокопирование сейчас недоступно.';
+  @override
+  String syncIssueAnother(String name) =>
+      'Это другая папка. Выберите снова папку «$name».';
+  @override
+  String get syncCopyTo => 'Куда копировать';
+  @override
+  String get syncChooseDevices => 'Выбрать устройства';
+  @override
+  String get syncChooseDevicesHint => 'Одно или несколько устройств';
+  @override
+  String get syncChangeDevices => 'Изменить устройства';
+  @override
+  String get syncEditorNote =>
+      'Копии идут в одну сторону, вместе с вложенными папками. Каждое устройство разрешает один раз.';
+  @override
+  String get syncReview => 'Проверить автокопирование';
+  @override
+  String syncDone(int count) =>
+      count == 0 ? 'Готово' : 'Готово · выбрано: $count';
+  @override
+  String get syncDevicesNote =>
+      'Каждое устройство разрешает один раз. Те, что не в сети, смогут разрешить, когда вернутся.';
+  @override
+  String get syncNoDevices =>
+      'Устройств пока нет. Сначала добавьте другое устройство.';
+  @override
+  String syncUpdateOn(String name) => 'Обновите File Syncer на $name';
+  @override
+  String get syncUpdateText => 'Автокопирование начнётся там после обновления.';
+  @override
+  String get syncWhenOnline => 'Когда в сети';
+  @override
+  String get syncNewOnlyReview =>
+      'Файлы, которые были здесь до настройки, останутся на этом устройстве.';
+  @override
+  String syncExistingReview(int count, int bytes) => count == 0
+      ? 'Сначала копировать нечего. Новые файлы копируются по мере появления.'
+      : 'Сначала ${files(count)} (${size(bytes)}), затем новые файлы.';
+  @override
+  String get syncReviewNote =>
+      'После разрешения новые файлы копируются сами в той же сети Wi-Fi. Одинаковые файлы пропускаются. Удаление файла здесь не удаляет сохранённую копию.';
+  @override
+  String get syncStart => 'Начать автокопирование';
+  @override
+  String get syncAddFolder => 'Добавить папку';
+  @override
+  String get syncSetUpFolder => 'Настроить папку';
+  @override
+  String syncLastChecked(String ago) => 'Проверено $ago';
+  @override
+  String get syncNotChecked => 'Ещё не проверялось';
+  @override
+  String get syncCheckNow => 'Проверить сейчас';
+  @override
+  String get syncNewOnlyDetail =>
+      'С того дня, когда вы начали автокопирование.';
+  @override
+  String get syncExistingDetail =>
+      'Прежние файлы копируются один раз, затем новые.';
+  @override
+  String get syncIncludeExisting => 'Добавить существующие файлы';
+  @override
+  String syncIncludeMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · Один раз';
+  @override
+  String get syncIncludeTitle => 'Добавить существующие файлы?';
+  @override
+  String syncExistingCount(int count, int bytes) =>
+      '$count ${_slavic(count, 'существующий файл', 'существующих файла', 'существующих файлов')} · ${size(bytes)}';
+  @override
+  String get syncIncludeText =>
+      'Скопировать эти прежние файлы один раз. Одинаковые пропустить.';
+  @override
+  String get syncIncludeNote =>
+      'Каждое устройство разрешает это разовое копирование отдельно. Новые файлы копируются как прежде.';
+  @override
+  String syncIncludeAction(int count) => 'Добавить ${files(count)}';
+  @override
+  String get syncNothingToInclude =>
+      'Прежних файлов для добавления не осталось.';
+  @override
+  String syncFilesSaved(int count) =>
+      '${_slavic(count, 'Сохранён', 'Сохранено', 'Сохранено')} ${files(count)}';
+  @override
+  String syncAlreadyThere(int count) => 'уже там: $count';
+  @override
+  String syncFilesWaiting(int count) =>
+      '${files(count)} ${_slavic(count, 'ждёт', 'ждут', 'ждут')}';
+  @override
+  String syncCopyingFiles(int count) => 'Копируется ${files(count)}…';
+  @override
+  String get syncApproveWhenOnline => 'Разрешит, когда будет в сети';
+  @override
+  String get syncChecksStopped => 'Проверки остановлены';
+  @override
+  String get syncDeclinedLine => 'Там отклонено';
+  @override
+  String get syncStoppedLine => 'Там остановили получение';
+  @override
+  String get syncEarlierAsked => 'Прежние файлы ждут разрешения';
+  @override
+  String get syncEarlierDeclined => 'Прежние файлы отклонены';
+  @override
+  String get syncNothingYet => 'Пока ничего не скопировано';
+  @override
+  String syncUnreadable(int count) => 'Не удалось скопировать ${files(count)}';
+  @override
+  String get syncLookingIn => 'Папка просматривается…';
+  @override
+  String get syncAllUpToDate => 'На всех подключённых устройствах всё есть';
+  @override
+  String get syncAllUpToDateText => 'Новые файлы скопируются сами.';
+  @override
+  String syncApproveOn(String name) => 'Разрешите на $name';
+  @override
+  String get syncApproveText =>
+      'Откройте там File Syncer и один раз разрешите эту папку.';
+  @override
+  String get syncCopyingTitle => 'Файлы копируются';
+  @override
+  String get syncCopyingText =>
+      'Этот экран можно закрыть, копирование продолжится.';
+  @override
+  String get syncPausedTitle => 'Автокопирование на паузе';
+  @override
+  String syncPausedText(String folder) =>
+      'Возобновите, чтобы скопировать файлы, которые ещё лежат в папке «$folder».';
+  @override
+  String get syncAccessLost => 'Нет доступа к папке';
+  @override
+  String get syncFolderGone => 'Папка не найдена';
+  @override
+  String get syncAccessText =>
+      'Выберите ту же папку, чтобы продолжить. Сохранённые файлы в порядке.';
+  @override
+  String syncFreeUp(String name) => 'Освободите место на $name';
+  @override
+  String get syncFreeUpText =>
+      'Остальные устройства продолжают получать файлы.';
+  @override
+  String get syncCatchUp => 'Откройте File Syncer, чтобы докопировать';
+  @override
+  String get syncCatchUpText =>
+      'Автокопирование работает, пока File Syncer запущен. После перерыва откройте его, и новые файлы скопируются.';
+  @override
+  String get syncStoppedTitle => 'Автокопирование остановлено';
+  @override
+  String get syncStoppedText =>
+      'Файлы, уже сохранённые на ваших устройствах, остаются на месте.';
+  @override
+  String syncDeclinedOn(String name) => 'На $name эту папку отклонили';
+  @override
+  String syncStoppedOn(String name) =>
+      'На $name остановили получение этой папки';
+  @override
+  String get syncAskAgainText =>
+      'Туда ничего не копируется. Можно спросить ещё раз.';
+  @override
+  String get syncPause => 'Пауза';
+  @override
+  String get syncResume => 'Возобновить';
+  @override
+  String get syncStop => 'Остановить';
+  @override
+  String get syncTryAgain => 'Повторить';
+  @override
+  String get syncChooseAgain => 'Выбрать папку заново';
+  @override
+  String get syncAskAgain => 'Спросить ещё раз';
+  @override
+  String get syncAddDevice => 'Добавить устройство';
+  @override
+  String get syncRemoveDevice => 'Больше не копировать на это устройство';
+  @override
+  String syncRemoveTitle(String name) => 'Больше не копировать на $name?';
+  @override
+  String get syncRemoveText =>
+      'Файлы, уже сохранённые там, остаются на месте. Остальные устройства продолжают получать.';
+  @override
+  String get syncRemoveAction => 'Не копировать';
+  @override
+  String get syncStopTitle => 'Остановить автокопирование?';
+  @override
+  String get syncStopHead => 'Новые файлы останутся здесь';
+  @override
+  String get syncStopText =>
+      'Ожидающие копии будут отменены. Файлы, уже сохранённые на ваших устройствах, останутся там.';
+  @override
+  String get syncStopAction => 'Остановить';
+  @override
+  String get syncLostTitle => 'Настройте папки заново';
+  @override
+  String get syncLostText =>
+      'File Syncer не смог прочитать список папок автокопирования. Ничего не копируется, пока вы не настроите их заново.';
+  @override
+  String get syncGotIt => 'Понятно';
+  @override
+  String get syncSuspendedTitle => 'Автокопирование приостановлено';
+  @override
+  String get syncSuspendedText =>
+      'File Syncer не смог записать, что уже скопировано, поэтому пока ничего не копируется.';
+  @override
+  String get syncIncomingTitle => 'Входящие папки';
+  @override
+  String get syncIncomingHint => 'Что делать, когда файлы пришли.';
+  @override
+  String get syncHeading => 'Автокопирование';
+  @override
+  String syncRequestsWaiting(int count) =>
+      '$count ${_slavic(count, 'запрос ждёт', 'запроса ждут', 'запросов ждут')} ответа';
+  @override
+  String get syncRequests => 'Запросы';
+  @override
+  String get syncReviewRequest => 'Посмотреть';
+  @override
+  String get syncIncomingEmpty =>
+      'Ни одно устройство пока не просило копировать сюда папку.';
+  @override
+  String get syncIncomingEmptyText =>
+      'Настройте это на устройстве, где лежит папка: Настройки, Устройства, Автокопирование папок.';
+  @override
+  String get syncAllowTitle => 'Разрешить автокопирование?';
+  @override
+  String syncAllowLead(String name) =>
+      '$name хочет сам копировать файлы на это устройство.';
+  @override
+  String syncFolderOn(String folder, String name) => '$folder на $name';
+  @override
+  String syncAllowMetaAll(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} и новые файлы · Вместе с вложенными папками';
+  @override
+  String get syncAllowMetaNew =>
+      'Только новые файлы · Вместе с вложенными папками';
+  @override
+  String get syncSavedIn => 'Сохраняется в';
+  @override
+  String get syncSaveTo => 'Сохранять в';
+  @override
+  String get syncAfterArrive => 'Когда файлы пришли';
+  @override
+  String get syncNotifyMe => 'Уведомить';
+  @override
+  String get syncOpenFolder => 'Открыть папку';
+  @override
+  String get syncSaveQuietly => 'Сохранять тихо';
+  @override
+  String get syncShowInApp => 'Показать в приложении';
+  @override
+  String get syncNotifyHint => 'Одно уведомление на каждую группу файлов.';
+  @override
+  String get syncOpenHint =>
+      'Один раз открыть папку после каждой группы файлов.';
+  @override
+  String get syncQuietHint =>
+      'Сохранять без уведомления и без окна. Счёт остаётся здесь.';
+  @override
+  String get syncInAppHint =>
+      'Сообщение в File Syncer после каждой группы файлов.';
+  @override
+  String get syncNoticesOffHint =>
+      'Уведомления для File Syncer выключены в настройках системы. Сообщения будут появляться в самом File Syncer.';
+  @override
+  String get syncAllowNote =>
+      'Будущие файлы будут приходить без вопроса каждый раз. Получение можно остановить когда угодно. Сохранённые копии остаются здесь.';
+  @override
+  String get syncAllow => 'Разрешить';
+  @override
+  String get syncEarlierTitle => 'Добавить прежние файлы?';
+  @override
+  String syncEarlierLead(String name) =>
+      '$name хочет один раз скопировать прежние файлы.';
+  @override
+  String syncEarlierMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · Один раз · Вместе с вложенными папками';
+  @override
+  String get syncNewKeep => 'Новые файлы копируются как прежде';
+  @override
+  String get syncNewKeepText => 'Отказ касается только прежних файлов.';
+  @override
+  String get syncAllowOnce => 'Разрешить один раз';
+  @override
+  String get syncOverlap =>
+      'Из этой папки устройство само копирует файлы. Выберите другую.';
+  @override
+  String get syncShowFiles => 'Показать файлы';
+  @override
+  String get syncOnlyThisFolder => 'Только для этой папки';
+  @override
+  String get syncStopReceivingHead => 'Больше не получать копии из этой папки';
+  @override
+  String syncStopReceivingText(String device) =>
+      'Файлы, уже сохранённые на $device, остаются на месте. Чтобы начать снова, разрешите новый запрос.';
+  @override
+  String get syncRequestDeclined => 'Запрос отклонён';
+  @override
+  String get syncRequestDeclinedText =>
+      'Файлы из этой папки копироваться не будут.';
+  @override
+  String get syncReceivingStopped => 'Получение остановлено';
+  @override
+  String get syncReceivingStoppedText =>
+      'Уже сохранённые файлы остаются на месте. Чтобы начать снова, разрешите новый запрос.';
+  @override
+  String syncEndedBy(String name) => 'На $name это автокопирование остановили';
+  @override
+  String get syncEndedText => 'Уже сохранённые файлы остаются на месте.';
+  @override
+  String get syncRemoveFromList => 'Убрать из списка';
+  @override
+  String get syncCannotSave => 'Не удалось сохранить файлы сюда';
+  @override
+  String get syncCannotSaveText =>
+      'Освободите место или выберите другую папку.';
+  @override
+  String syncReceivingNow(int done, int count) => 'Получено $done из $count…';
+  @override
+  String get syncNoFilesYet => 'Файлов пока нет';
+  @override
+  String syncSavedTitle(int count) => syncFilesSaved(count);
+  @override
+  String syncSavedFrom(String from, String folder) =>
+      '${fromDevice(from)} · $folder';
+  @override
+  String get syncShow => 'Показать';
+  @override
+  String syncCopyingTo(String folder, String name) =>
+      '$folder копируется на $name';
+  @override
+  String syncReceivingFolder(String folder, String name) =>
+      '$folder приходит с $name';
+  @override
+  String syncFilesOf(int done, int count) => '$done из ${files(count)}';
+  @override
+  String get syncThisFolder => 'Копировать эту папку автоматически';
+  @override
+  String get syncThisFolderHint => 'Выберите, что копировать само.';
 }
 
 class _Sr extends Strings {
@@ -5451,6 +6452,424 @@ class _Sr extends Strings {
   @override
   String helpArrangeTap({required bool touch}) =>
       'Lakše vam je da pritiskate? Izaberite „$reorderDevices“, pa pritisnite dva uređaja. Izabrani primaoci ostaju izabrani.';
+
+  // Auto-sync folders.
+
+  @override
+  String get syncTitle => 'Automatsko kopiranje fascikli';
+  @override
+  String get syncRowHint => 'Novi fajlovi se sami kopiraju na vaše uređaje.';
+  @override
+  String get syncReceiveOnly =>
+      '${apple ?? 'Ovaj uređaj'} može da prima fascikle za automatsko kopiranje, ali ne može da bude izvor.';
+  @override
+  String syncFolders(int count) =>
+      '$count ${_slavic(count, 'fascikla', 'fascikle', 'fascikli')}';
+  @override
+  String get syncActive => 'Aktivno';
+  @override
+  String get syncPaused => 'Pauzirano';
+  @override
+  String get syncPending => 'Na čekanju';
+  @override
+  String get syncNeedsAttention => 'Traži pažnju';
+  @override
+  String get syncUpToDate => 'Ažurno';
+  @override
+  String get syncSyncing => 'Kopira se';
+  @override
+  String get syncStorageFull => 'Nema mesta';
+  @override
+  String get syncDeclinedPill => 'Odbijeno';
+  @override
+  String get syncStoppedPill => 'Zaustavljeno';
+  @override
+  String get syncWaitingPill => 'Čeka';
+  @override
+  String get syncCheckingPill => 'Provera';
+  @override
+  String get syncNeedsUpdate => 'Treba ažuriranje';
+  @override
+  String get syncFolderHeading => 'Fascikla';
+  @override
+  String get syncChooseFolder => 'Izaberi fasciklu';
+  @override
+  String get syncChooseFolderHint => 'Izaberite fasciklu iz koje se kopira.';
+  @override
+  String get syncFolderMessage => 'Izaberite fasciklu za automatsko kopiranje';
+  @override
+  String get syncChange => 'Promeni';
+  @override
+  String get syncWhatToCopy => 'Šta se kopira';
+  @override
+  String get syncNewOnly => 'Samo novi fajlovi';
+  @override
+  String syncNewOnlyHint(int count) => count == 0
+      ? 'Fascikla je sada prazna.'
+      : 'Preskoči ${files(count)} koji ${_slavic(count, 'je', 'su', 'su')} već ovde.';
+  @override
+  String get syncExistingAndNew => 'Postojeći i novi fajlovi';
+  @override
+  String syncExistingHint(int count, int bytes) => count == 0
+      ? 'Sada nema šta da se kopira. Novi fajlovi se kopiraju kad se pojave.'
+      : 'Kopiraj ${files(count)} (${size(bytes)}) sada, a nove fajlove kad se pojave.';
+  @override
+  String get syncCounting => 'Brojanje fajlova…';
+  @override
+  String get syncScanIncomplete =>
+      'Deo fascikle nije mogao da se pročita. Fajlova može biti više nego što je izbrojano.';
+  @override
+  String get syncFolderUnreadable =>
+      'Ova fascikla ne može da se pročita. Izaberite drugu.';
+  @override
+  String get syncIssueReceiving =>
+      'U ovu fasciklu File Syncer čuva primljene fajlove. Izaberite drugu.';
+  @override
+  String get syncIssueIncoming =>
+      'Ovde se čuva dolazna fascikla. Izaberite drugu.';
+  @override
+  String get syncIssueRule =>
+      'Ova fascikla je unutar fascikle koja se već kopira, ili je sadrži.';
+  @override
+  String get syncIssueUnavailable =>
+      'Automatsko kopiranje trenutno nije dostupno.';
+  @override
+  String syncIssueAnother(String name) =>
+      'To je druga fascikla. Izaberite ponovo fasciklu „$name“.';
+  @override
+  String get syncCopyTo => 'Kopiraj na';
+  @override
+  String get syncChooseDevices => 'Izaberi uređaje';
+  @override
+  String get syncChooseDevicesHint => 'Jedan ili više uređaja';
+  @override
+  String get syncChangeDevices => 'Promeni uređaje';
+  @override
+  String get syncEditorNote =>
+      'Kopije idu u jednom smeru, zajedno sa podfasciklama. Svaki uređaj odobrava jednom.';
+  @override
+  String get syncReview => 'Pregledaj automatsko kopiranje';
+  @override
+  String syncDone(int count) =>
+      count == 0 ? 'Gotovo' : 'Gotovo · izabrano: $count';
+  @override
+  String get syncDevicesNote =>
+      'Svaki uređaj odobrava jednom. Oni van mreže mogu da odobre kad se ponovo povežu.';
+  @override
+  String get syncNoDevices => 'Još nema uređaja. Prvo dodajte drugi uređaj.';
+  @override
+  String syncUpdateOn(String name) =>
+      'Ažurirajte File Syncer na uređaju „$name“';
+  @override
+  String get syncUpdateText =>
+      'Automatsko kopiranje tamo počinje posle ažuriranja.';
+  @override
+  String get syncWhenOnline => 'Kad bude na mreži';
+  @override
+  String get syncNewOnlyReview =>
+      'Fajlovi koji su ovde bili pre podešavanja ostaju na ovom uređaju.';
+  @override
+  String syncExistingReview(int count, int bytes) => count == 0
+      ? 'Prvo nema šta da se kopira. Novi fajlovi se kopiraju kad se pojave.'
+      : 'Prvo ${files(count)} (${size(bytes)}), zatim novi fajlovi.';
+  @override
+  String get syncReviewNote =>
+      'Posle odobrenja novi fajlovi se sami kopiraju na istoj Wi-Fi mreži. Isti fajlovi se preskaču. Brisanje fajla ovde nikad ne uklanja sačuvanu kopiju.';
+  @override
+  String get syncStart => 'Pokreni automatsko kopiranje';
+  @override
+  String get syncAddFolder => 'Dodaj fasciklu';
+  @override
+  String get syncSetUpFolder => 'Podesi fasciklu';
+  @override
+  String syncLastChecked(String ago) => 'Provereno $ago';
+  @override
+  String get syncNotChecked => 'Još nije provereno';
+  @override
+  String get syncCheckNow => 'Proveri sada';
+  @override
+  String get syncNewOnlyDetail =>
+      'Od dana kada ste pokrenuli automatsko kopiranje.';
+  @override
+  String get syncExistingDetail =>
+      'Raniji fajlovi se kopiraju jednom, zatim novi.';
+  @override
+  String get syncIncludeExisting => 'Uključi postojeće fajlove';
+  @override
+  String syncIncludeMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · Jednom';
+  @override
+  String get syncIncludeTitle => 'Uključiti postojeće fajlove?';
+  @override
+  String syncExistingCount(int count, int bytes) =>
+      '$count ${_slavic(count, 'postojeći fajl', 'postojeća fajla', 'postojećih fajlova')} · ${size(bytes)}';
+  @override
+  String get syncIncludeText =>
+      'Kopiraj ove ranije fajlove jednom. Preskoči iste.';
+  @override
+  String get syncIncludeNote =>
+      'Svaki uređaj posebno odobrava ovo jednokratno kopiranje. Novi fajlovi se i dalje kopiraju.';
+  @override
+  String syncIncludeAction(int count) => 'Uključi ${files(count)}';
+  @override
+  String get syncNothingToInclude =>
+      'Nema više ranijih fajlova za uključivanje.';
+  @override
+  String syncFilesSaved(int count) =>
+      '${_slavic(count, 'Sačuvan', 'Sačuvana', 'Sačuvano')} ${files(count)}';
+  @override
+  String syncAlreadyThere(int count) => 'već tamo: $count';
+  @override
+  String syncFilesWaiting(int count) =>
+      '${files(count)} ${_slavic(count, 'čeka', 'čekaju', 'čeka')}';
+  @override
+  String syncCopyingFiles(int count) => 'Kopira se ${files(count)}…';
+  @override
+  String get syncApproveWhenOnline => 'Odobriće kad bude na mreži';
+  @override
+  String get syncChecksStopped => 'Provere su zaustavljene';
+  @override
+  String get syncDeclinedLine => 'Tamo odbijeno';
+  @override
+  String get syncStoppedLine => 'Tamo je prijem zaustavljen';
+  @override
+  String get syncEarlierAsked => 'Raniji fajlovi čekaju odobrenje';
+  @override
+  String get syncEarlierDeclined => 'Raniji fajlovi odbijeni';
+  @override
+  String get syncNothingYet => 'Još ništa nije kopirano';
+  @override
+  String syncUnreadable(int count) => 'Nije uspelo kopiranje: ${files(count)}';
+  @override
+  String get syncLookingIn => 'Fascikla se pregleda…';
+  @override
+  String get syncAllUpToDate => 'Svi povezani uređaji su ažurni';
+  @override
+  String get syncAllUpToDateText => 'Novi fajlovi će se sami kopirati.';
+  @override
+  String syncApproveOn(String name) => 'Odobrite na uređaju „$name“';
+  @override
+  String get syncApproveText =>
+      'Otvorite tamo File Syncer i jednom dozvolite ovu fasciklu.';
+  @override
+  String get syncCopyingTitle => 'Fajlovi se kopiraju';
+  @override
+  String get syncCopyingText => 'Možete napustiti ovaj ekran dok se kopiraju.';
+  @override
+  String get syncPausedTitle => 'Automatsko kopiranje je pauzirano';
+  @override
+  String syncPausedText(String folder) =>
+      'Nastavite da bi se kopirali fajlovi koji su još u fascikli „$folder“.';
+  @override
+  String get syncAccessLost => 'Pristup fascikli je izgubljen';
+  @override
+  String get syncFolderGone => 'Fascikla nije pronađena';
+  @override
+  String get syncAccessText =>
+      'Izaberite istu fasciklu da biste nastavili. Sačuvani fajlovi su bezbedni.';
+  @override
+  String syncFreeUp(String name) => 'Oslobodite prostor na uređaju „$name“';
+  @override
+  String get syncFreeUpText => 'Ostali uređaji i dalje primaju fajlove.';
+  @override
+  String get syncCatchUp => 'Otvorite File Syncer da sustigne';
+  @override
+  String get syncCatchUpText =>
+      'Automatsko kopiranje radi dok je File Syncer pokrenut. Posle pauze otvorite ga i novi fajlovi će se kopirati.';
+  @override
+  String get syncStoppedTitle => 'Automatsko kopiranje je zaustavljeno';
+  @override
+  String get syncStoppedText =>
+      'Fajlovi već sačuvani na vašim uređajima ostaju na mestu.';
+  @override
+  String syncDeclinedOn(String name) => 'Uređaj „$name“ je odbio ovu fasciklu';
+  @override
+  String syncStoppedOn(String name) =>
+      'Uređaj „$name“ je zaustavio prijem ove fascikle';
+  @override
+  String get syncAskAgainText =>
+      'Na njega se ništa ne kopira. Možete pitati ponovo.';
+  @override
+  String get syncPause => 'Pauziraj';
+  @override
+  String get syncResume => 'Nastavi';
+  @override
+  String get syncStop => 'Zaustavi';
+  @override
+  String get syncTryAgain => 'Pokušaj ponovo';
+  @override
+  String get syncChooseAgain => 'Izaberi fasciklu ponovo';
+  @override
+  String get syncAskAgain => 'Pitaj ponovo';
+  @override
+  String get syncAddDevice => 'Dodaj uređaj';
+  @override
+  String get syncRemoveDevice => 'Ne kopiraj više na ovaj uređaj';
+  @override
+  String syncRemoveTitle(String name) => 'Ne kopirati više na uređaj „$name“?';
+  @override
+  String get syncRemoveText =>
+      'Fajlovi već sačuvani tamo ostaju na mestu. Ostali uređaji i dalje primaju.';
+  @override
+  String get syncRemoveAction => 'Ne kopiraj';
+  @override
+  String get syncStopTitle => 'Zaustaviti automatsko kopiranje?';
+  @override
+  String get syncStopHead => 'Novi fajlovi ostaju ovde';
+  @override
+  String get syncStopText =>
+      'Kopije na čekanju biće otkazane. Fajlovi već sačuvani na vašim uređajima ostaju tamo.';
+  @override
+  String get syncStopAction => 'Zaustavi';
+  @override
+  String get syncLostTitle => 'Podesite fascikle ponovo';
+  @override
+  String get syncLostText =>
+      'File Syncer nije mogao da pročita spisak fascikli za automatsko kopiranje. Ništa se ne kopira dok ih ponovo ne podesite.';
+  @override
+  String get syncGotIt => 'U redu';
+  @override
+  String get syncSuspendedTitle => 'Automatsko kopiranje je na čekanju';
+  @override
+  String get syncSuspendedText =>
+      'File Syncer nije mogao da zapiše dokle je stigao, pa se za sada ništa ne kopira.';
+  @override
+  String get syncIncomingTitle => 'Dolazne fascikle';
+  @override
+  String get syncIncomingHint => 'Šta se dešava kad fajlovi stignu.';
+  @override
+  String get syncHeading => 'Automatsko kopiranje';
+  @override
+  String syncRequestsWaiting(int count) =>
+      '$count ${_slavic(count, 'zahtev čeka', 'zahteva čekaju', 'zahteva čeka')}';
+  @override
+  String get syncRequests => 'Zahtevi';
+  @override
+  String get syncReviewRequest => 'Pregledaj';
+  @override
+  String get syncIncomingEmpty =>
+      'Nijedan uređaj još nije tražio da ovde kopira fasciklu.';
+  @override
+  String get syncIncomingEmptyText =>
+      'Podesite to na uređaju na kom je fascikla: Podešavanja, Uređaji, Automatsko kopiranje fascikli.';
+  @override
+  String get syncAllowTitle => 'Dozvoliti automatsko kopiranje?';
+  @override
+  String syncAllowLead(String name) =>
+      'Uređaj „$name“ želi da sam kopira fajlove na ovaj uređaj.';
+  @override
+  String syncFolderOn(String folder, String name) =>
+      '$folder na uređaju „$name“';
+  @override
+  String syncAllowMetaAll(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} i novi fajlovi · Sa podfasciklama';
+  @override
+  String get syncAllowMetaNew => 'Samo novi fajlovi · Sa podfasciklama';
+  @override
+  String get syncSavedIn => 'Čuva se u';
+  @override
+  String get syncSaveTo => 'Sačuvaj u';
+  @override
+  String get syncAfterArrive => 'Kad fajlovi stignu';
+  @override
+  String get syncNotifyMe => 'Obavesti me';
+  @override
+  String get syncOpenFolder => 'Otvori fasciklu';
+  @override
+  String get syncSaveQuietly => 'Sačuvaj tiho';
+  @override
+  String get syncShowInApp => 'Prikaži u aplikaciji';
+  @override
+  String get syncNotifyHint => 'Jedno obaveštenje za svaku grupu fajlova.';
+  @override
+  String get syncOpenHint =>
+      'Otvori fasciklu jednom posle svake grupe fajlova.';
+  @override
+  String get syncQuietHint =>
+      'Sačuvaj bez obaveštenja i bez prozora. Broj ostaje ovde.';
+  @override
+  String get syncInAppHint =>
+      'Poruka u aplikaciji File Syncer posle svake grupe fajlova.';
+  @override
+  String get syncNoticesOffHint =>
+      'Obaveštenja za File Syncer su isključena u podešavanjima sistema. Poruke će se pojavljivati u samom File Synceru.';
+  @override
+  String get syncAllowNote =>
+      'Budući fajlovi stižu bez pitanja svaki put. Prijem možete zaustaviti kad god želite. Sačuvane kopije ostaju ovde.';
+  @override
+  String get syncAllow => 'Dozvoli';
+  @override
+  String get syncEarlierTitle => 'Uključiti ranije fajlove?';
+  @override
+  String syncEarlierLead(String name) =>
+      'Uređaj „$name“ želi da jednom kopira ranije fajlove.';
+  @override
+  String syncEarlierMeta(int count, int bytes) =>
+      '${files(count)} · ${size(bytes)} · Jednom · Sa podfasciklama';
+  @override
+  String get syncNewKeep => 'Novi fajlovi se i dalje kopiraju';
+  @override
+  String get syncNewKeepText =>
+      'Odbijanje ovog zahteva preskače samo ranije fajlove.';
+  @override
+  String get syncAllowOnce => 'Dozvoli jednom';
+  @override
+  String get syncOverlap =>
+      'Iz te fascikle ovaj uređaj sam kopira fajlove. Izaberite drugu.';
+  @override
+  String get syncShowFiles => 'Prikaži fajlove';
+  @override
+  String get syncOnlyThisFolder => 'Samo za ovu fasciklu';
+  @override
+  String get syncStopReceivingHead => 'Zaustavi buduće kopije iz ove fascikle';
+  @override
+  String syncStopReceivingText(String device) =>
+      'Fajlovi već sačuvani na uređaju „$device“ ostaju na mestu. Da počnete ponovo, odobrite novi zahtev.';
+  @override
+  String get syncRequestDeclined => 'Zahtev je odbijen';
+  @override
+  String get syncRequestDeclinedText =>
+      'Fajlovi iz ove fascikle neće se kopirati.';
+  @override
+  String get syncReceivingStopped => 'Prijem je zaustavljen';
+  @override
+  String get syncReceivingStoppedText =>
+      'Već sačuvani fajlovi ostaju na mestu. Da počnete ponovo, odobrite novi zahtev.';
+  @override
+  String syncEndedBy(String name) =>
+      'Uređaj „$name“ je zaustavio ovo kopiranje';
+  @override
+  String get syncEndedText => 'Već sačuvani fajlovi ostaju na mestu.';
+  @override
+  String get syncRemoveFromList => 'Ukloni sa spiska';
+  @override
+  String get syncCannotSave => 'Fajlovi nisu mogli da se sačuvaju ovde';
+  @override
+  String get syncCannotSaveText =>
+      'Oslobodite prostor ili izaberite drugu fasciklu.';
+  @override
+  String syncReceivingNow(int done, int count) => 'Primljeno $done od $count…';
+  @override
+  String get syncNoFilesYet => 'Još nema sačuvanih fajlova';
+  @override
+  String syncSavedTitle(int count) => syncFilesSaved(count);
+  @override
+  String syncSavedFrom(String from, String folder) =>
+      '${fromDevice(from)} · $folder';
+  @override
+  String get syncShow => 'Prikaži';
+  @override
+  String syncCopyingTo(String folder, String name) =>
+      '$folder se kopira na uređaj „$name“';
+  @override
+  String syncReceivingFolder(String folder, String name) =>
+      '$folder stiže sa uređaja „$name“';
+  @override
+  String syncFilesOf(int done, int count) => '$done od ${files(count)}';
+  @override
+  String get syncThisFolder => 'Automatski kopiraj ovu fasciklu';
+  @override
+  String get syncThisFolderHint => 'Izaberite šta se samo kopira.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a
