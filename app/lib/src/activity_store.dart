@@ -1023,14 +1023,13 @@ class ActivityStore {
     for (final row in _db.select(
       'SELECT x.peer, x.peer_name FROM activity_outcomes x '
       'JOIN activity_ops o ON o.id = x.op WHERE o.circle = ? '
-      'ORDER BY o.at, o.seq, x.rowid',
+      'ORDER BY o.at DESC, o.seq DESC, x.rowid',
       [circle],
     )) {
       final id = row['peer'] as String;
-      seen.remove(id);
-      seen[id] = ActivityPeer(id, row['peer_name'] as String);
+      seen.putIfAbsent(id, () => ActivityPeer(id, row['peer_name'] as String));
     }
-    return [...seen.values].reversed.toList();
+    return [...seen.values];
   }
 
   /// The files of the sent operation [op] of [circle] that did not get
