@@ -161,7 +161,10 @@ class ButtonRow extends StatelessWidget {
 /// icon and name. In a computer's window it is a bar with a line under
 /// it.
 class TideBar extends StatelessWidget {
-  const TideBar({super.key, this.title, this.onBack});
+  const TideBar({super.key, this.title, this.onBack, this.action});
+
+  /// What stands at the bar's far end: one small button.
+  final Widget? action;
 
   final String? title;
   final VoidCallback? onBack;
@@ -171,6 +174,7 @@ class TideBar extends StatelessWidget {
     final p = Palette.of(context);
     final head = Masthead(
       title: title,
+      trailing: action,
       onBack: onBack,
       backLabel: onBack == null
           ? null
@@ -315,7 +319,11 @@ class TidePage extends StatelessWidget {
     this.after = const [],
     this.footNote,
     this.lead,
+    this.barAction,
   });
+
+  /// One small button at the far end of the bar ([TideBar.action]).
+  final Widget? barAction;
 
   /// How wide the first button of the foot is against each of the
   /// others on a phone ([TideFoot.lead]); without it, a little narrower
@@ -366,7 +374,7 @@ class TidePage extends StatelessWidget {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
     final width = MediaQuery.sizeOf(context).width;
-    final bar = TideBar(title: barTitle, onBack: onBack);
+    final bar = TideBar(title: barTitle, onBack: onBack, action: barAction);
     final column = Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: this.width),

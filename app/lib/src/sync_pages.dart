@@ -157,6 +157,7 @@ class _SyncListPageState extends State<SyncListPage> with SyncWatching {
         final rules = manager.rules;
         final usable = manager.available && !manager.suspended;
         return TidePage(
+          barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.settings,
           title: s.syncTitle,
           width: _width,
@@ -393,6 +394,7 @@ class _SyncEditorPageState extends State<SyncEditorPage> {
           hintAll = s.syncExistingDetail;
         }
         return TidePage(
+          barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.settings,
           title: s.syncTitle,
           width: _width,
@@ -875,6 +877,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
         final rule = _rule;
         if (_stopped || rule == null) {
           return TidePage(
+            barAction: SyncInfoButton(app: app, how: SyncHow.sending),
             barTitle: s.settings,
             title: s.syncTitle,
             width: _width,
@@ -903,6 +906,7 @@ class _SyncRulePageState extends State<SyncRulePage> with SyncWatching {
             rule.state == SyncRuleState.sourceGone ||
             rule.state == SyncRuleState.sourceNoAccess;
         return TidePage(
+          barAction: SyncInfoButton(app: app, how: SyncHow.sending),
           barTitle: s.settings,
           title: s.syncTitle,
           width: _width,

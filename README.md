@@ -637,6 +637,9 @@ Screenshots are the usual case.
   listed as "Needs an update" and is sent nothing by itself.
 - **Pause**, **Check now** and **Stop** are on the folder's page.
   What was already copied stays where it is.
+- **The small "i"** beside **Auto-sync folders** and **Incoming
+  folders**, and at the top of each of their pages, says in a few
+  lines how it works.
 
 ## Mac
 

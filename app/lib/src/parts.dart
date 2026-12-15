@@ -183,6 +183,7 @@ class Masthead extends StatelessWidget {
             textScaler: headingScaler(context),
           ),
         ),
+        ?trailing,
       ],
     ),
   );

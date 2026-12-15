@@ -134,6 +134,11 @@ Not built:
 - **The book of a rule that ended is not pruned**; it grows by one
   row for each delivered file.
 - **The tutorial film** does not show auto-sync.
+- **The "i" that says how auto-sync works** (on the two rows of the
+  settings and in the bar of each page of auto-sync, added
+  2026-12-15) and what it opens were seen only in the widget tests:
+  on no device, emulator or simulator, and its Russian and Serbian
+  were read by nobody who speaks them.
 
 Known risks:
 

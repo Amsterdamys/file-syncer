@@ -316,6 +316,7 @@ class _AllowSyncPageState extends State<AllowSyncPage> with _LeavesWhenGone {
       canOpen: _incoming?.canOpenFolder ?? false,
     );
     return TidePage(
+      barAction: SyncInfoButton(app: app, how: SyncHow.receiving),
       title: wider ? s.syncEarlierTitle : s.syncAllowTitle,
       onBack: () => Navigator.of(context).maybePop(),
       onEscape: () => Navigator.of(context).maybePop(),
@@ -440,6 +441,7 @@ class IncomingFoldersPage extends StatelessWidget {
           senders.putIfAbsent(folder.sender.id, () => []).add(folder);
         }
         return TidePage(
+          barAction: SyncInfoButton(app: app, how: SyncHow.receiving),
           barTitle: s.settings,
           title: s.syncIncomingTitle,
           width: kPrefsPageWidth + 2 * kTidePagePad,
@@ -615,6 +617,7 @@ class _IncomingFolderPageState extends State<IncomingFolderPage>
           return Scaffold(backgroundColor: Palette.of(context).paper);
         }
         return TidePage(
+          barAction: SyncInfoButton(app: app, how: SyncHow.receiving),
           barTitle: s.syncIncomingTitle,
           title: s.fromDevice(folder.sender.name),
           width: kPrefsPageWidth + 2 * kTidePagePad,

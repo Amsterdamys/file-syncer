@@ -371,6 +371,12 @@ class _SettingsBodyState extends State<SettingsBody> {
         onTap: manager.canSend
             ? () => openAutoSync(context, app, widget.send)
             : null,
+        // A device that only receives is told how receiving works.
+        info: SyncInfoButton(
+          key: const ValueKey('setup-sync-info'),
+          app: app,
+          how: manager.canSend ? SyncHow.sending : SyncHow.receiving,
+        ),
       ),
     ];
   }
@@ -390,6 +396,11 @@ class _SettingsBodyState extends State<SettingsBody> {
         title: s.syncIncomingTitle,
         sub: waiting > 0 ? s.syncRequestsWaiting(waiting) : s.syncIncomingHint,
         onTap: () => showIncomingFolders(context, app),
+        info: SyncInfoButton(
+          key: const ValueKey('receiving-incoming-info'),
+          app: app,
+          how: SyncHow.receiving,
+        ),
       ),
     ];
   }

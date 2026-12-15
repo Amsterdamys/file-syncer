@@ -425,6 +425,127 @@ class _Fitted extends StatelessWidget {
   );
 }
 
+// ------------------------------------------------------------ explanation
+
+/// Which side of auto-sync is explained: the device that has the folder,
+/// or the one that receives.
+enum SyncHow { sending, receiving }
+
+/// How wide and high the "i" answers a tap.
+const double kSyncInfoSize = 48;
+
+/// The small circled "i" beside auto-sync: it opens **How auto-sync
+/// works** for [how]. It stands on the two rows of the settings and in
+/// the bar of each page of auto-sync.
+class SyncInfoButton extends StatelessWidget {
+  const SyncInfoButton({
+    Key key = const ValueKey('sync-info'),
+    required this.app,
+    required this.how,
+  }) : super(key: key);
+
+  final AppController app;
+  final SyncHow how;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final label = app.strings.syncHowTitle;
+    // Said once to a screen reader, as the button's name.
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: IconButton(
+        onPressed: () => showSyncHow(context, app, how),
+        icon: Semantics(
+          label: label,
+          child: SymbolIcon(Symbol.info, size: 22, color: p.accent),
+        ),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(kSyncInfoSize),
+          minimumSize: const Size.square(kSyncInfoSize),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows **How auto-sync works**: a sheet on a phone, a box in a
+/// computer's window, with Close.
+Future<void> showSyncHow(BuildContext context, AppController app, SyncHow how) {
+  final phone = Device.phoneOf(context);
+  return showPanel<void>(
+    context,
+    builder: (context) {
+      final s = app.strings;
+      final p = Palette.of(context);
+      final points = switch (how) {
+        SyncHow.sending => s.syncHowSending,
+        SyncHow.receiving => s.syncHowReceiving(phone: phone),
+      };
+      final style = TextStyle(
+        fontSize: phone ? 15 : 13.5,
+        height: 1.42,
+        color: p.ink,
+      );
+      return Panel(
+        key: const ValueKey('sync-how'),
+        title: s.syncHowTitle,
+        symbol: Symbol.info,
+        actions: [
+          AppButton(
+            key: const ValueKey('sync-how-close'),
+            label: s.close,
+            kind: AppButtonKind.primary,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, point) in points.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 11),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The dot stands at the middle of the first line.
+                    ExcludeSemantics(
+                      child: Text(
+                        '•  ',
+                        style: style.copyWith(color: p.accent),
+                      ),
+                    ),
+                    Expanded(
+                      // On the narrowest phone with the largest letters
+                      // a long word gives way a little and stays whole.
+                      child: LayoutBuilder(
+                        builder: (context, box) => Text(
+                          point,
+                          style: style,
+                          textScaler: wholeWordScaler(
+                            context,
+                            point,
+                            style,
+                            box.maxWidth,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 // ------------------------------------------------------------------- rows
 
 TextStyle _sub(Palette p) =>
@@ -667,7 +788,12 @@ class SyncOpenRow extends StatelessWidget {
     this.symbol,
     this.solid = false,
     this.inCard = false,
+    this.info,
   });
+
+  /// What stands at the row's end and takes its own tap: the "i" that
+  /// explains ([SyncInfoButton]). The rest of the row stays [onTap]'s.
+  final Widget? info;
 
   final String title;
   final String sub;
@@ -715,7 +841,7 @@ class SyncOpenRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       side: BorderSide(color: p.line),
     );
-    final row = Semantics(
+    final words = Semantics(
       container: true,
       button: tap != null,
       label: '$title. $sub',
@@ -727,6 +853,18 @@ class SyncOpenRow extends StatelessWidget {
               child: ExcludeSemantics(child: content),
             ),
     );
+    final row = switch (info) {
+      null => words,
+      final info => Row(
+        children: [
+          Expanded(child: words),
+          Padding(
+            padding: EdgeInsetsDirectional.only(end: inCard ? 0 : 6),
+            child: info,
+          ),
+        ],
+      ),
+    };
     if (inCard) return row;
     return Material(
       color: p.surface,

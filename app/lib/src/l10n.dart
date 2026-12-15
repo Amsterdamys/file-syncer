@@ -1217,6 +1217,19 @@ abstract class Strings {
   // Auto-sync folders.
 
   String get syncTitle;
+
+  /// The label of the small "i" beside auto-sync, and the title of
+  /// what it opens.
+  String get syncHowTitle;
+
+  /// How auto-sync works, in short points, for the device that has the
+  /// folder.
+  List<String> get syncHowSending;
+
+  /// The same for the device that receives: a [phone] cannot open a
+  /// folder by itself, an iPhone or iPad has one place to save in, and
+  /// only a Mac and an Android phone have the system's notification.
+  List<String> syncHowReceiving({required bool phone});
   String get syncRowHint;
   String get syncReceiveOnly;
   String syncFolders(int count);
@@ -2777,6 +2790,37 @@ class _En extends Strings {
       'Prefer ${touch ? 'tapping' : 'clicking'}? Choose $reorderDevices, then pick any two devices. Your recipients stay selected.';
 
   // Auto-sync folders.
+
+  @override
+  String get syncHowTitle => 'How auto-sync works';
+  @override
+  List<String> get syncHowSending => [
+    'You choose a folder on this device and the devices that get a copy of it. You can set up several folders.',
+    'Each device is asked once: “$syncAllowTitle” After a yes, new files go there by themselves.',
+    'It stays set up until you stop it, also after the app or the device restarts.',
+    'It works while File Syncer is running on both devices, on the same Wi-Fi. A device that was away catches up when it is back.',
+    '“$syncNewOnly” skips what is in the folder already. “$syncExistingAndNew” copies those once too.',
+    'It copies one way. Deleting or changing a file here changes nothing on the other device. Nothing is ever replaced there, and a file that is there already is skipped.',
+    'You can pause or stop it here at any time. Files that were copied stay.',
+  ];
+  @override
+  List<String> syncHowReceiving({required bool phone}) {
+    final message = windows || apple != null
+        ? 'a message in File Syncer'
+        : 'a notification';
+    return [
+      'Another of your devices asks once to copy a folder here. After you allow it, its new files are saved without asking again.',
+      apple != null
+          ? 'They are saved in a folder of their own, in File Syncer’s folder in the Files app.'
+          : 'They are saved in a folder of their own inside your receiving folder. You can choose another place.',
+      'The permission is only for that folder from that device. “$askMeFirst” still decides about files that are sent by hand.',
+      phone
+          ? '“$syncAfterArrive” decides whether you get $message or it stays quiet.'
+          : '“$syncAfterArrive” decides whether you get $message, the folder opens, or it stays quiet.',
+      '${apple != null ? 'It works while File Syncer is open here.' : 'It works while File Syncer is running here.'} Nothing is replaced or deleted here, also when files are deleted on the other device.',
+      'You can stop receiving at any time. Saved files stay.',
+    ];
+  }
 
   @override
   String get syncTitle => 'Auto-sync folders';
@@ -4613,6 +4657,37 @@ class _Ru extends Strings {
       'Удобнее нажимать? Выберите «$reorderDevices» и нажмите на два устройства. Отмеченные получатели остаются отмеченными.';
 
   // Auto-sync folders.
+
+  @override
+  String get syncHowTitle => 'Как работает автокопирование';
+  @override
+  List<String> get syncHowSending => [
+    'Вы выбираете папку на этом устройстве и устройства, которые получают её копию. Папок может быть несколько.',
+    'Каждое устройство спрашивают один раз: «$syncAllowTitle» После согласия новые файлы идут туда сами.',
+    'Настройка остаётся, пока вы её не остановите, в том числе после перезапуска приложения или устройства.',
+    'Оно работает, пока File Syncer запущен на обоих устройствах в одной сети Wi-Fi. Устройство, которого не было, получит всё, когда вернётся.',
+    '«$syncNewOnly» пропускает то, что уже лежит в папке. «$syncExistingAndNew» один раз копирует и это.',
+    'Копирование идёт в одну сторону. Если удалить или изменить файл здесь, на другом устройстве ничего не меняется. Там ничего не заменяется, а файл, который там уже есть, пропускается.',
+    'Здесь его можно в любое время поставить на паузу или остановить. Скопированные файлы остаются.',
+  ];
+  @override
+  List<String> syncHowReceiving({required bool phone}) {
+    final message = windows || apple != null
+        ? 'сообщение в File Syncer'
+        : 'уведомление';
+    return [
+      'Другое ваше устройство один раз спрашивает, можно ли копировать сюда папку. После разрешения его новые файлы сохраняются без вопросов.',
+      apple != null
+          ? 'Они сохраняются в отдельной папке, в папке File Syncer приложения «Файлы».'
+          : 'Они сохраняются в отдельной папке внутри папки для файлов. Можно выбрать другое место.',
+      'Разрешение действует только для этой папки с этого устройства. Для файлов, отправленных вручную, по-прежнему действует «$askMeFirst».',
+      phone
+          ? '«$syncAfterArrive» определяет, придёт ли $message или всё пройдёт тихо.'
+          : '«$syncAfterArrive» определяет, придёт ли $message, откроется ли папка или всё пройдёт тихо.',
+      '${apple != null ? 'Оно работает, пока File Syncer открыт здесь.' : 'Оно работает, пока File Syncer запущен здесь.'} Здесь ничего не заменяется и не удаляется, даже когда файлы удаляют на другом устройстве.',
+      'Получение можно остановить в любое время. Сохранённые файлы остаются.',
+    ];
+  }
 
   @override
   String get syncTitle => 'Автокопирование папок';
@@ -6454,6 +6529,37 @@ class _Sr extends Strings {
       'Lakše vam je da pritiskate? Izaberite „$reorderDevices“, pa pritisnite dva uređaja. Izabrani primaoci ostaju izabrani.';
 
   // Auto-sync folders.
+
+  @override
+  String get syncHowTitle => 'Kako radi automatsko kopiranje';
+  @override
+  List<String> get syncHowSending => [
+    'Birate fasciklu na ovom uređaju i uređaje koji dobijaju njenu kopiju. Možete podesiti više fascikli.',
+    'Svaki uređaj se pita jednom: „$syncAllowTitle“ Posle potvrde novi fajlovi sami idu tamo.',
+    'Ostaje podešeno dok ga ne zaustavite, i posle ponovnog pokretanja aplikacije ili uređaja.',
+    'Radi dok je File Syncer pokrenut na oba uređaja, na istoj Wi-Fi mreži. Uređaj koji nije bio tu dobija sve kad se vrati.',
+    '„$syncNewOnly“ preskače ono što je već u fascikli. „$syncExistingAndNew“ jednom kopira i to.',
+    'Kopira se u jednom smeru. Ako ovde obrišete ili izmenite fajl, na drugom uređaju se ništa ne menja. Tamo se ništa ne zamenjuje, a fajl koji je već tamo se preskače.',
+    'Ovde ga u svakom trenutku možete pauzirati ili zaustaviti. Kopirani fajlovi ostaju.',
+  ];
+  @override
+  List<String> syncHowReceiving({required bool phone}) {
+    final message = windows || apple != null
+        ? 'poruku u aplikaciji File Syncer'
+        : 'obaveštenje';
+    return [
+      'Drugi vaš uređaj jednom pita da li sme da kopira fasciklu ovde. Kad dozvolite, njegovi novi fajlovi se čuvaju bez novog pitanja.',
+      apple != null
+          ? 'Čuvaju se u posebnoj fascikli, u fascikli File Syncer u aplikaciji Files.'
+          : 'Čuvaju se u posebnoj fascikli unutar fascikle za fajlove. Možete izabrati drugo mesto.',
+      'Dozvola važi samo za tu fasciklu sa tog uređaja. Za fajlove poslate ručno i dalje važi „$askMeFirst“.',
+      phone
+          ? '„$syncAfterArrive“ određuje da li dobijate $message ili sve prolazi tiho.'
+          : '„$syncAfterArrive“ određuje da li dobijate $message, da li se otvara fascikla ili sve prolazi tiho.',
+      '${apple != null ? 'Radi dok je File Syncer otvoren ovde.' : 'Radi dok je File Syncer pokrenut ovde.'} Ovde se ništa ne zamenjuje i ne briše, ni kad se fajlovi obrišu na drugom uređaju.',
+      'Prijem možete zaustaviti u svakom trenutku. Sačuvani fajlovi ostaju.',
+    ];
+  }
 
   @override
   String get syncTitle => 'Automatsko kopiranje fascikli';
