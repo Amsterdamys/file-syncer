@@ -4,6 +4,90 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Auto-sync folders: built, seen only in tests (2026-12-15)
+
+Built on 2026-12-15 (`docs/decisions.md`, "Auto-sync folders") while
+the owner was away: **the decisions there wait for their check.**
+Everything was seen only in Dart tests: the engine against the real
+receiver on loopback, the pages as widget tests with fakes. **Nothing
+was run on a phone, a tablet, a Mac, a laptop, an emulator or a
+simulator, and no app was built.** No Swift, Kotlin or C++ was
+changed.
+
+Nobody has seen yet:
+
+- **Any of it between two real devices**: a rule started, the
+  question on the other device, a file appearing there.
+- **Android in the background**: whether the look into the folder
+  goes on while the screen is off, what a battery saver does to it,
+  and what it costs the battery. Nothing keeps the phone awake while
+  a batch arrives.
+- **The notifications**: the Mac's after a batch (and that its click
+  shows the folder), Android's, and what happens with notifications
+  switched off (the app's own line is meant to stand in).
+- **Showing the folder** after a batch and from **Show files**: on a
+  Mac, on Windows, and in Files on an iPhone or iPad.
+- **Folder access after a Mac update**: macOS asks again about the
+  Documents, Desktop and Downloads folders for a new build. A source
+  there should show "Folder access lost" until it is answered, and
+  go on afterwards. The app is not sandboxed, so nothing else (no
+  bookmark, no entitlement) should be needed: not tried.
+- **Android's folder chooser** giving a path the app can read, for a
+  folder on the phone and on an SD card.
+- **A Mac that quits** (`AppLifecycleListener.onExitRequested` in
+  `DesktopApp`): that macOS asks Flutter at all for this app, which
+  lives in the menu bar, and that the two seconds are enough.
+  **The window coming to the front** as the sign to look again.
+- **The timing the guide asks for** (a new file on the other device
+  within seconds, a count that follows a large folder, a batch of 50
+  files): not measured.
+- **The look** of every page beside the design, light and dark, and
+  **VoiceOver, TalkBack and Narrator** on them.
+- **The app's roots** (`DesktopApp`, `PhoneApp`: the scope around the
+  app, `SyncHost` around home, the quit and the return) have no test
+  of their own; `SyncHost` and the pages do.
+
+Not built:
+
+- **Any way to work while the app does not run.** By decision.
+- **A Mac's wake is not signalled**: the look every 30 seconds picks
+  up after it.
+- **The question does not bring a computer's window forward and
+  posts no notification.** A device nobody looks at shows the
+  request only on Home and in Incoming folders.
+- **"Found N files on reopening"** (the guide's line after a phone
+  caught up): the engine does not say how many it found on a return.
+- **"Confirm before including a file that may predate the rule"**:
+  the baseline alone decides what is new.
+- **A way to the system's settings** where notifications are off: the
+  hint only says where the messages appear.
+- **Android, Save quietly**: such files are not handed to the
+  phone's index of media, so a gallery may show them late.
+- **Windows has no system notification** (so: Show in app).
+- **The book of a rule that ended is not pruned**; it grows by one
+  row for each delivered file.
+- **The tutorial film** does not show auto-sync.
+
+Known risks:
+
+- **Each uploaded file is read twice** (the digest, then the upload):
+  nothing for screenshots, slow for a very large archive.
+- **A send by hand that waits for a device that is away also holds
+  auto-sync to that device** until it is sent or given up.
+- **Loop safety after a new key**: the paths auto-sync saved are
+  dropped with the circle's rows, so a folder that received files
+  under the old key could be made a source under the new one and
+  send them on. The overlap rule still refuses the folders that are
+  destinations now.
+- **Any device of the circle can name another's id** (no keys for
+  each device), and can open up to 10 questions on another.
+- **A sender that skips the check** would save a second copy; the
+  receiver does not compare contents on upload.
+- **Fail first was not watched** for two small pieces: the chooser
+  of a source folder (`chooseFolderToSync`) and the two rows of the
+  settings. Their tests were written before the code but first run
+  after it.
+
 ## The order of the devices: built, seen only in tests (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "The order of the devices on

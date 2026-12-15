@@ -610,6 +610,34 @@ is not what the app is made for.
   follows the system's language, also when you change it while the app
   runs; **Language** in the settings sets another one.
 
+## Auto-sync folders
+
+A folder can be copied to your other devices by itself: every new file
+that appears in it goes to the devices you chose, with nothing to tap.
+Screenshots are the usual case.
+
+- **Set it up** on the device that has the folder: **Settings → Setup
+  → Auto-sync folders**. Choose the folder, choose **New files only**
+  or **Existing and new files**, choose the devices, review, **Start
+  auto-sync**. On the review of a folder you were about to send there
+  is also **Auto-sync this folder**.
+- **Each device asks once**: **Allow auto-sync?** shows whose folder
+  it is, where the files will be saved and what happens after they
+  arrive. After **Allow** that folder's files come without a
+  question. **Settings → Receiving → Incoming folders** lists what a
+  device receives; **Stop receiving** ends it there at once.
+- **One way, adding only.** Files are copied from the folder to the
+  other devices. Deleting or changing a file on one side changes
+  nothing on the other, and no file is ever replaced.
+- **It works while File Syncer runs.** A device that was away or
+  closed gets what it missed when it is back.
+- **A Mac, a Windows PC and an Android phone can share a folder this
+  way. An iPhone or iPad can only receive.**
+- **Every device needs this version.** A device with an older one is
+  listed as "Needs an update" and is sent nothing by itself.
+- **Pause**, **Check now** and **Stop** are on the folder's page.
+  What was already copied stays where it is.
+
 ## Mac
 
 - **The window:** home is for sending: the devices with a box each,

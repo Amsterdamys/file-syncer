@@ -53,6 +53,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   under `app/android/app/src/main/kotlin/dev/screensync/screensync/`, C++
   under `app/windows/runner/`, Swift again under `app/ios/Runner/`
   (`iosMain` in `phone_main.dart` starts the phone's app there).
+  Auto-sync folders are the `sync_*.dart` files of `app/lib/src/`
+  (engine, pages, what is done after files arrive):
+  `docs/how-it-works.md`, "Auto-sync folders".
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
@@ -98,8 +101,8 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 ```
 
 All three test suites pass and all three analyzers are clean at every
-commit. Keep it so. As of 2026-12-15: protocol 136 tests, receiver 223,
-app 3457. They are judged on the Mac: several use Mac paths and tools.
+commit. Keep it so. As of 2026-12-15: protocol 161 tests, receiver 283,
+app 3942. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

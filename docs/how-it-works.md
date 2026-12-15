@@ -74,6 +74,11 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `settings_parts.dart` | The six digits of **Add another device** with how long they still work (`CodeTicket`), and the titled group that other pages still use (`SectionTitle`, `SettingsGroup`). |
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
+| `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
+| `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
+| `sync_parts.dart` | What the pages of auto-sync are drawn with and how they find the engine: `AutoSyncScope` (an `InheritedWidget` above the whole app; a page reads `manager`, `incoming`, `news` from it and never gets them handed down), the marks and lines of a rule and of a device (`ruleMark`, `destMark`, `destLine`), `SyncLine`, `SyncNote`, `SyncOpenRow`, `SyncRadioCard`, `AfterChoice` (what a system offers after files arrive: `afterChoices`), `SyncNewsLine`, and `SyncWatching` (tells the manager that a page is open). |
+| `sync_pages.dart` | The sending side's pages: `openAutoSync` (the editor the first time, else the list), `SyncListPage`, `SyncEditorPage` with `SyncDevicesPage` and the review, `SyncRulePage` (a folder's details) with the pages for the earlier files, one device and **Stop**. `setUpFolder` is the one way into the editor, also from the review of a send. |
+| `sync_incoming_pages.dart` | The receiving side's pages: `AllowSyncPage` (**Allow auto-sync?** and **Include earlier files?**), `IncomingFoldersPage`, `IncomingFolderPage`, and `SyncHost`, which puts a new question before the user. |
 | `vpn.dart` | Notices a VPN by its network interface name; for **Check connection**, whether that is certain (`VpnState`), and this device's addresses with the kind of network each is on (`localAddresses`, `NetKind`). |
 | `census.dart` | **Check connection**'s own hearing: every File Syncer on the network whatever its key (`Census.hear`: announcements, and `askAnyone` at each address), what each is to this device (`kindOf`), and the three fruits (`fruitsOf`). Read-only: nothing here feeds the list of devices to send to. |
 | `events.dart` | The last hour of what happened with the network, in memory only (`EventLog`, held by `AppController.events`): searches, checks, sends and arrivals by count and size, the VPN, addresses, listening, **Add another device**, the key. One method for each kind, and `scrub` over every line: no key, digits, file name or text gets in. |
@@ -1336,6 +1341,74 @@ line holds no address, path, header or body.
   before it was taken, so its address can no longer be read) never
   reaches `_close()`, and is counted off when its connection is given
   up.
+
+## Auto-sync folders
+
+A device copies a folder's new files to other devices by itself, one
+way, adding only. Built 2026-12-15; **nothing of it was run on a
+device** (`docs/open-items.md`). The full design, with every request
+and every rule of the engine, is
+`docs/superpowers/specs/2026-12-15-auto-sync-design.md`; this is the
+short of it.
+
+**Who does what.** A Mac, a Windows PC and an Android phone can be a
+source (`SyncManager.canSend`); an iPhone or iPad only receives. It
+works while the app runs, and catches up at its start, when a device
+appears, and when the app comes to the front again. A rule is one
+source folder with its devices; each device is asked once (**Allow
+auto-sync?**) and from then on takes that folder's files without a
+question, into a folder of its own
+(`<receiving folder>/<source folder's name>` unless its user chose
+another).
+
+**On the wire**, all of it added to what a send uses (same port, same
+TLS, same bearer):
+
+| Request | What |
+|---|---|
+| `sync=1` in the announcement, `"sync": true` in `GET /who` | The device takes auto-sync folders. One that does not say so is never sent anything of a rule. |
+| `POST /sync/ask` | The question: `from`, `to`, `rule` (16 hex), `folder` (a name, no path), `scope` (`new` or `all`), `count`, `bytes`, `again`. The answer says how it stands: `asking`, `allowed` (with `scope`, perhaps `wider`), `declined`, `stopped`. No file name travels before a yes. |
+| `POST /sync/<rule>/end` | The sender ended the rule. |
+| `POST /offer` with `"sync": "<rule>"` | A batch of an allowed rule: taken without a question, refused as `unapproved` otherwise. Its uploads carry a delivery id. |
+| `POST /sync/<rule>/known` | Which delivery ids the receiver's book has: asked after a lost answer, so that nothing is saved twice. |
+| `POST /check`, `/check/same` with `"sync"` and `"from"` | The check for duplicates inside the rule's folder. |
+
+**Where it is kept.** In the app's database (`local.db`, one step of
+its schema, `sync_store.dart`): on the sender the rules, their
+devices, the baseline of each folder, what waits and what was
+delivered; on the receiver the record of each (sender, rule) with its
+state, scope, destination and what is done after files arrive, and the
+book of what was saved. The **permission lives on the receiving
+device**; the sender only remembers what it was told. Leaving the
+circle drops all of it; forgetting a device drops what is its. Without
+a database a device does not say `sync` at all.
+
+**The pages.** Settings → Setup has **Auto-sync folders** (not a
+source on an iPhone or iPad: one line says so); Settings → Receiving
+has **Incoming folders**. A new question opens as a page by itself
+(`SyncHost`, in the window on a computer, over the app on a phone),
+one at a time, never while the question about files sent by hand is
+open (`AppController.asking`), and it stays in **Incoming folders**
+when it is left. The review of a send offers **Auto-sync this
+folder** when the list is exactly one whole folder with a real path
+(`SendController.draftFolder`); it opens the editor and sends nothing.
+Home's panels (`homePanelsOf(…, sync:)`) show a request that waits, a
+batch that is copied or received, and a batch that was saved.
+
+**After files arrive** (`sync_arrival.dart`), once for a batch that
+wrote something, never naming a file:
+
+| System | Offered | "Notify me" / "Show in app" does |
+|---|---|---|
+| Mac | Notify me, Open folder, Save quietly | A notification (its click shows the folder); the line in the app when macOS refuses it. |
+| Windows | Show in app, Open folder, Save quietly | The line in the app. Windows posts no notification. |
+| Android | Notify me, Save quietly | A notification and the line in the app. |
+| iPhone, iPad | Show in app, Save quietly | The line in the app. |
+
+**Folders.** A source is chosen with the system's folder chooser
+(`Shell.chooseFolderToSync`; on Android the same way the **Folders**
+card gets a real path). The Mac app is not sandboxed, so a chosen
+path stays readable without a bookmark; no entitlement was added.
 
 ## Updates
 

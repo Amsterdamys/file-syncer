@@ -3529,3 +3529,94 @@ waits for their check.**
   places. …", "Move cancelled.", the two actions "Swap with the device
   before/after") and the two sentences in Help are the builder's, in
   three languages; the rest is the guide's.
+
+## Auto-sync folders (2026-12-15)
+
+**Taken while the owner was away; awaiting their check.** The owner
+said to decide without asking. The design is
+`designs/latest/auto-sync/GUIDE.md`; what the engine does is in
+`docs/superpowers/specs/2026-12-15-auto-sync-design.md`.
+
+### What was decided for the owner
+
+- **Only a Mac, a Windows PC and an Android phone can be a source.**
+  They have real paths the app can come back to. An iPhone or iPad
+  only receives: the app cannot return to a picked folder there.
+- **It works only while the app runs** (the Mac's menu bar, the
+  Windows tray, Android while the receiving service keeps the app
+  alive). No new background mechanism was built. It catches up at
+  the start, when a device appears and when the app returns.
+- **One way, adding only.** Nothing is deleted, edited or replaced on
+  the other device; a second file of a name becomes `name (2).ext`
+  (rule 8).
+- **Who is asking is the sender's device id inside the circle's
+  encrypted connection.** There are no keys for each device, so any
+  device of the circle could name another's id. A permission guards
+  against mistakes and surprises among one person's own devices, not
+  against one of them turned hostile.
+- **The change to what travels is added, not a cut**: devices from
+  before keep sending and receiving by hand, and are never sent an
+  auto-sync file (they do not say `sync`). All the same every device
+  needs the new version for auto-sync, and they should get it
+  together (rule 5).
+- **After files arrive, each system offers what it can really do**:
+  Mac: Notify me, Open folder, Save quietly. Windows: Show in app,
+  Open folder, Save quietly (it has no notification, and does not
+  pretend to). Android: Notify me, Save quietly. iPhone and iPad:
+  Show in app, Save quietly.
+- **The three tabs of the settings and Home's four cards stay.**
+  Auto-sync is a row on Setup and a row on Receiving.
+- **Starting auto-sync from the review of a send never sends the
+  list**, and Back returns to it.
+
+### Builder's calls
+
+- **The pages find the engine through `AutoSyncScope`** above the
+  app, not through constructors: eight pages and the settings, the
+  review and home all need it.
+- **"Needs an update" in Copy to**: a device of version 1, or one
+  that is there now and does not say `sync`. A device that is away
+  can be chosen; what it says is known when it is back, and the
+  folder's details then say "Needs an update".
+- **Another folder in the editor starts over**: New files only, no
+  devices, a fresh count. A chooser that was closed changes nothing.
+  A folder that has a rule already opens that rule: one rule for one
+  folder.
+- **The review counts the folder again** when it opens, so its number
+  is the folder's now.
+- **The question opens by itself as a page, one at a time, oldest
+  first**, with buttons that wait a moment (as other pages that
+  appear by themselves). It waits while the question about files
+  sent by hand is open. **It does not bring a computer's window to
+  the front and posts no notification**: a device whose app is not
+  looked at shows the request on Home and in Incoming folders.
+  Left without an answer, it does not come back by itself.
+- **Home says "1 request waiting"**, not "Allow auto-sync?": the
+  Russian for the latter does not fit a panel on a small phone with
+  large letters.
+- **The line in the app** ("3 files saved · From Pixel 8 ·
+  Screenshots") stays until **Show**, the cross, or the next batch.
+  It is a panel on Home and a line on the folder's details. On
+  Android, which cannot show a folder, its tap opens the folder's
+  details instead, and there is no **Show files**.
+- **The Mac's notification** reads "3 files saved" / "From Pixel 8 ·
+  Screenshots"; its click shows the folder, with no file selected.
+- **A device's own actions** (Ask again, Stop copying to this device)
+  are on a page that a tap on the device's row opens; taking a device
+  out asks first.
+- **"Open File Syncer to catch up"** is shown on an Android phone's
+  folder details when "receive in the background" is off: then the
+  app copies only while it is open.
+- **Pages opened from the settings say "Settings" in their bar** and
+  their own name as the page's title, as the other settings pages
+  do; the design draws the name in the bar.
+- **On the narrowest phone with the largest letters** a row's picture
+  goes over its words, and a word wider than the whole row is drawn
+  a little smaller, so that no word is cut.
+- **A Mac that quits** stops auto-sync first and waits at most two
+  seconds for it. **The app coming to the front** makes it look
+  again, on computers too.
+- **Words.** The guide's English is used as written; Russian
+  ("автокопирование") and Serbian ("automatsko kopiranje") are the
+  builder's. Everything says "files", not "screenshots".
+
