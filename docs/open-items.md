@@ -139,6 +139,10 @@ Not built:
   2026-12-15) and what it opens were seen only in the widget tests:
   on no device, emulator or simulator, and its Russian and Serbian
   were read by nobody who speaks them.
+- **Setup's new order** (Connect your devices first, 2026-12-15) was
+  seen only in the widget tests, and the pictures in
+  `designs/screenshots/` and the designs still show this device's
+  name on top.
 
 Known risks:
 

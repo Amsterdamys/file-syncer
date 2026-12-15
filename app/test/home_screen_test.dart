@@ -678,6 +678,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, settings');
         fit.wordsWhole(tester, '$size, settings');
+        // This device stands under Connect your devices.
+        await tester.ensureVisible(find.byKey(const ValueKey('setup-rename')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('setup-rename')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$size, name');

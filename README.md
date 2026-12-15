@@ -646,10 +646,11 @@ Screenshots are the usual case.
 - **The window:** home is for sending: the devices with a box each,
   **Files**, **Text** and **Folders** (beside them in a wide window, in
   a row under them in a small one), and above them a panel for whatever runs. **Settings** (the button in the
-  bar, or ⌘, ) has its own page with three sections. **Setup**: this
-  Mac's name with **Rename**, **Add another device**, **Join my
-  devices**, **Check connection** and **Encryption & recovery** (with
-  **Reset encryption**). **Receiving**: **Save automatically** or **Ask
+  bar, or ⌘, ) has its own page with three sections. **Setup**: **Add
+  another device**, **Join my devices** and **Check connection** come
+  first, then this Mac's name with **Rename**, **Device type**,
+  **Auto-sync folders** and **Encryption & recovery** (with **Reset
+  encryption**). **Receiving**: **Save automatically** or **Ask
   me first**, the folder for received files with **Change folder** and
   **Show in Finder**, and what happens after files are saved: **Just
   notify me** or **Show in Finder**. **App**: the language, **Start at
@@ -711,10 +712,11 @@ Screenshots are the usual case.
   (**Receiving**) opens Android's folder chooser: pick any folder of the phone's own storage or
   of its memory card (Android itself does not let an app take the top of
   the storage or `Download` as a whole; a folder inside them is fine).
-- **Settings** (the gear): three sections. **Setup**: this phone's name
-  with **Rename**, **Add another device**, **Join my devices**, **Check
-  connection** and **Encryption & recovery** (with **Reset
-  encryption**); each opens its own page. **Receiving**: **Save
+- **Settings** (the gear): three sections. **Setup**: **Add another
+  device**, **Join my devices** and **Check connection** come first,
+  then this phone's name with **Rename**, **Device type**, **Auto-sync
+  folders** and **Encryption & recovery** (with **Reset encryption**);
+  each opens its own page. **Receiving**: **Save
   automatically** or **Ask me first**, **Save files to** with **Change
   folder**, and **Receive when closed**. **App**: the language (its own
   page; a tap applies it and returns) and the app's version with **Check

@@ -182,9 +182,14 @@ void main() {
           tester.getTopLeft(row).dy,
           greaterThan(tester.getBottomLeft(key('setup-name')).dy),
         );
+        // Connecting comes first on Setup (the owner, 2026-12-15).
+        expect(
+          tester.getTopLeft(key('setup-name')).dy,
+          greaterThan(tester.getBottomLeft(key('setup-join')).dy),
+        );
         expect(
           tester.getBottomLeft(row).dy,
-          lessThan(tester.getTopLeft(find.text('Connect your devices')).dy),
+          lessThan(tester.getTopLeft(key('setup-recovery')).dy),
         );
         expect(
           find.descendant(of: row, matching: find.text('Device type')),
@@ -510,7 +515,7 @@ void main() {
       (On.mac, 'This Mac', 'MacBook Pro'),
       (On.windows, 'This PC', 'Windows laptop'),
     ]) {
-      testWidgets('on ${system.name} it begins with this device: its '
+      testWidgets('on ${system.name} it shows this device: its '
           'picture, "$kind", its name large, and Rename with the pencil at '
           'the end', (tester) async {
         final handle = tester.ensureSemantics();

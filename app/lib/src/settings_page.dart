@@ -162,21 +162,8 @@ class _SettingsBodyState extends State<SettingsBody> {
     final phone = Device.phoneOf(context);
     final send = widget.send;
     return [
-      _DeviceLine(
-        type: app.settings.deviceType,
-        kind: phone ? s.thisPhone : s.thisComputer,
-        name: app.settings.name,
-        rename: s.rename,
-        onRename: () => changeName(context, app),
-      ),
-      const SizedBox(height: 14),
-      _TypeRow(
-        label: s.deviceType,
-        value: s.typeName(app.settings.deviceType),
-        onTap: () => setState(() => _typeOpen = true),
-      ),
-      ..._syncRow(context, s),
-      const SizedBox(height: 20),
+      // What is used most comes first: the owner asked for it on
+      // 2026-12-15. Then this device, and last the quiet row.
       PrefsHeading(s.codeSetupTitle, first: true),
       LayoutBuilder(
         builder: (context, box) {
@@ -297,6 +284,21 @@ class _SettingsBodyState extends State<SettingsBody> {
             ],
           ),
         ),
+      const SizedBox(height: 24),
+      _DeviceLine(
+        type: app.settings.deviceType,
+        kind: phone ? s.thisPhone : s.thisComputer,
+        name: app.settings.name,
+        rename: s.rename,
+        onRename: () => changeName(context, app),
+      ),
+      const SizedBox(height: 14),
+      _TypeRow(
+        label: s.deviceType,
+        value: s.typeName(app.settings.deviceType),
+        onTap: () => setState(() => _typeOpen = true),
+      ),
+      ..._syncRow(context, s),
       const SizedBox(height: 9),
       Align(
         alignment: AlignmentDirectional.centerStart,

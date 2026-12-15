@@ -2750,6 +2750,12 @@ The second step of the design "V03 Soft Colors" (`designs/latest/`).
   tile is measured with the tick's room beside it, ticked or not.
 - **The grid stands on whole rows** (`RowSnapPhysics`). On a computer
   the system's scroll bar stays; a phone has the design's thin mark.
+- **2026-12-15: Setup begins with "Connect your devices".** The owner
+  asked for the part that is used most to come first. The order, on
+  phone and computer alike: **Connect your devices** (the two cards
+  and **Missing a device?**), this device's name with **Rename**,
+  **Device type**, **Auto-sync folders**, and last the quiet row
+  **Encryption & recovery**. Nothing was renamed or taken away.
 - **Device type is a page inside Setup**, not a route: the three
   sections stay above it, another section closes it, and **Done** goes
   back to Setup. The words under the tiles are "Phone", "Tablet", "PC"
@@ -3620,3 +3626,19 @@ said to decide without asking. The design is
   ("автокопирование") and Serbian ("automatsko kopiranje") are the
   builder's. Everything says "files", not "screenshots".
 
+### The owner's wishes after trying it (2026-12-15)
+
+- **A small "i" says how auto-sync works**: on **Auto-sync folders**
+  (Setup) and **Incoming folders** (Receiving), and at the end of the
+  bar of the list, the editor, a folder's details, Incoming folders,
+  an incoming folder's details and **Allow auto-sync?**. The owner
+  missed an explanation on both sides. It opens a sheet on a phone
+  and a box in a computer's window, with one text for the device that
+  has the folder and one for the device that receives; an iPhone or
+  iPad, which only receives, gets the receiving text on both rows.
+  The receiving text says only what that system can do (no folder
+  that opens on a phone, no other place on an iPhone or iPad, a
+  message in the app where there is no notification).
+- **The "i" is the app's own drawing** (`Symbol.info`, a circled i),
+  as every other icon of the app, not Material's `info_outline`. It
+  answers a tap on 48 × 48.

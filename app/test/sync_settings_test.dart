@@ -54,6 +54,44 @@ void main() {
   }
 
   group('Setup', () {
+    for (final system in On.values) {
+      testWidgets('on ${system.name} the order is: Connect your devices '
+          'with its two cards and Missing a device?, this device, Device '
+          'type, Auto-sync folders, and last Encryption & recovery', (
+        tester,
+      ) async {
+        final bench = await settings(tester, system);
+        // The check of the connection, as a device with the tools has it.
+        final order = [
+          find.text('Connect your devices'),
+          key('setup-add'),
+          key('setup-join'),
+          if (bench.send.connection != null) key('setup-missing'),
+          key('setup-name'),
+          key('setup-type'),
+          key('setup-sync'),
+          key('setup-recovery'),
+        ];
+        for (final part in order) {
+          expect(part, findsOneWidget);
+        }
+        for (var i = 1; i < order.length; i++) {
+          // The two cards stand side by side in a wide window.
+          if (order[i] == order[2] && !bench.phone) continue;
+          expect(
+            tester.getTopLeft(order[i]).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(order[i - 1]).dy),
+            reason: 'part $i on ${system.name}',
+          );
+        }
+        // Nothing stands over the heading but the tabs.
+        expect(
+          tester.getTopLeft(order.first).dy,
+          lessThan(tester.getTopLeft(key('setup-name')).dy),
+        );
+      });
+    }
+
     testWidgets('the row stands under Device type; the first time it '
         'opens the editor', (tester) async {
       await settings(tester, On.android);
