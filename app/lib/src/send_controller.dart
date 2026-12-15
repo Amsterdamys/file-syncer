@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'activity.dart';
 import 'connection_check.dart';
 import 'controller.dart';
 import 'duplicate_check.dart';
@@ -515,6 +516,10 @@ class _Row {
 class _Draft {
   _Draft(this.targets, this.files, this.sizes, this.dates, this.source);
 
+  /// The operation of the history that this list tries again, when it
+  /// was made from there.
+  int? retryOf;
+
   /// When each file was last changed, where that is known for certain.
   final List<DateTime?> dates;
 
@@ -618,6 +623,14 @@ class _Group {
 
   /// Something of it is being sent again.
   bool resending = false;
+
+  /// What it is to the history: the same from its first end through
+  /// every time something of it is sent again.
+  final String activityKey = newActivityKey();
+
+  /// The operation of the history that it tries again, when the user
+  /// started it from there.
+  int? retryOf;
 
   /// Every device is over, and every device got everything.
   bool get ended => sends.every((send) => send.ended);
@@ -2208,13 +2221,20 @@ class SendController extends ChangeNotifier {
   ///
   /// [from] is what they were chosen with, for the review to open the
   /// same chooser again.
+  ///
+  /// With [to] the list is for those devices and not for the chosen
+  /// ones, which stay as they are: a retry from the history, which names
+  /// with [retryOf] the operation it tries again. What comes of it is a
+  /// send like any other, and a record of its own.
   Future<void> prepare(
     List<PickedFile> picked, {
     PickSource from = PickSource.files,
+    List<SavedDevice>? to,
+    int? retryOf,
   }) async {
     if (picked.isEmpty) return;
     _noteFolders(picked);
-    final chosen = targets;
+    final chosen = to ?? targets;
     if (chosen.isEmpty || _disposed) {
       _deleteCopies(picked);
       if (!_disposed) _noTarget();
@@ -2237,7 +2257,8 @@ class SendController extends ChangeNotifier {
       old.check?.cancel();
       _deleteCopies(old.files);
     }
-    final draft = _draft = _Draft([...chosen], [...picked], sizes, dates, from);
+    final draft = _draft = _Draft([...chosen], [...picked], sizes, dates, from)
+      ..retryOf = retryOf;
     _startCheck(draft);
     _changed();
   }
@@ -2357,6 +2378,7 @@ class SendController extends ChangeNotifier {
       show: true,
       copies: files,
       checked: view,
+      retryOf: draft.retryOf,
     );
     if (group == null) {
       _deleteCopies(files);
@@ -2443,6 +2465,7 @@ class SendController extends ChangeNotifier {
       to: [for (final device in draft.targets) known[device.id] ?? device],
       show: true,
       copies: files,
+      retryOf: draft.retryOf,
     );
     if (group == null) {
       _deleteCopies(files);
@@ -3116,6 +3139,7 @@ class SendController extends ChangeNotifier {
     String? text,
     List<PickedFile> copies = const [],
     CheckView? checked,
+    int? retryOf,
   }) {
     final chosen = to ?? targets;
     if (chosen.isEmpty) {
@@ -3126,7 +3150,7 @@ class SendController extends ChangeNotifier {
     _notice = null;
     final made = now();
     final until = made.add(waitFor);
-    final group = _Group(kind, text: text);
+    final group = _Group(kind, text: text)..retryOf = retryOf;
     group.copies.addAll([
       for (final picked in copies)
         if (picked.temporary) picked.file,
@@ -3747,10 +3771,121 @@ class SendController extends ChangeNotifier {
       _wanting.remove(group);
       _lastSent = (group.message, at);
       _lastSentOk = group.ok;
+      _record(group, at);
     }
     if (_queue.isEmpty) _letSleep();
     _changed();
     if (over && !group.over.isCompleted) group.over.complete();
+  }
+
+  /// Writes down for the history how [group] ended at [at]: one record
+  /// for what the user sent with one **Send**, with how each file went
+  /// for each device. Ending once more, after something of it was sent
+  /// again, brings the same record up to date. Whatever goes wrong with
+  /// it, the send is over as it was.
+  void _record(_Group group, DateTime at) {
+    final activity = app.activity;
+    if (activity == null || group.sends.isEmpty) return;
+    try {
+      activity.record(_recordOf(group, at));
+    } on Object {
+      // The history is not what a send is for.
+    }
+  }
+
+  static ActivityDraft _recordOf(_Group group, DateTime at) {
+    final text = group.kind == OfferKind.text;
+    final first = group.sends.first;
+    // A copy made only for sending is deleted afterwards: no path to it
+    // is kept.
+    final copies = {for (final copy in group.copies) copy.path};
+    final top = text ? null : sharedTopFolder(first.rows.map((r) => r.folder));
+    return ActivityDraft(
+      key: group.activityKey,
+      at: at,
+      direction: ActivityDirection.sent,
+      kind: text
+          ? ActivityKind.text
+          : top != null
+          ? ActivityKind.folder
+          : ActivityKind.files,
+      folder: top,
+      retryOf: group.retryOf,
+      files: [
+        for (final row in first.rows)
+          ActivityDraftFile(
+            item: '${row.index}',
+            place: row.index,
+            name: row.name,
+            folder: row.folder,
+            bytes: row.bytes,
+            localName: row.name,
+            localPath: copies.contains(first.files[row.index].path)
+                ? null
+                : first.files[row.index].path,
+          ),
+      ],
+      outcomes: [
+        for (final send in group.sends)
+          if (text)
+            () {
+              final (outcome, why) = send.ok
+                  ? (ActivityOutcome.delivered, null)
+                  : _notThere(send, null);
+              return ActivityDraftOutcome(
+                item: '',
+                peer: ActivityPeer(send.target.id, send.target.name),
+                outcome: outcome,
+                why: why,
+              );
+            }()
+          else
+            for (final row in send.rows)
+              () {
+                final (outcome, why) = switch (row.stage) {
+                  FileStage.done => (ActivityOutcome.delivered, null),
+                  FileStage.skipped => (ActivityOutcome.alreadyThere, null),
+                  _ => _notThere(send, row),
+                };
+                return ActivityDraftOutcome(
+                  item: '${row.index}',
+                  peer: ActivityPeer(send.target.id, send.target.name),
+                  outcome: outcome,
+                  why: why,
+                  savedAs: row.savedAs,
+                  copy: row.act == _Act.copy,
+                );
+              }(),
+      ],
+    );
+  }
+
+  /// What the history says of something of [send] that is not on its
+  /// device: of the file [row], or of its text. Only what is known: a
+  /// device that did not answer has not declined.
+  static (ActivityOutcome, ActivityWhy?) _notThere(_Send send, _Row? row) {
+    const notSent = ActivityOutcome.notSent;
+    return switch (send.result?.end) {
+      null => (notSent, null),
+      SendEnd.done => (
+        notSent,
+        row != null && row.lost ? ActivityWhy.unreadable : null,
+      ),
+      SendEnd.declined => (ActivityOutcome.declined, null),
+      SendEnd.cancelled => (ActivityOutcome.stopped, null),
+      SendEnd.keyChanged => (ActivityOutcome.stopped, ActivityWhy.keyChanged),
+      SendEnd.cancelledThere => (
+        ActivityOutcome.stopped,
+        ActivityWhy.stoppedThere,
+      ),
+      SendEnd.notFound => (notSent, ActivityWhy.notFound),
+      SendEnd.connectionLost => (notSent, ActivityWhy.connectionLost),
+      SendEnd.noAnswer => (notSent, ActivityWhy.noAnswer),
+      SendEnd.cantSave => (notSent, ActivityWhy.cantSave),
+      SendEnd.busy => (notSent, ActivityWhy.busy),
+      SendEnd.outdated => (notSent, ActivityWhy.outdated),
+      SendEnd.stale => (notSent, ActivityWhy.stale),
+    };
   }
 
   void _letSleep() {

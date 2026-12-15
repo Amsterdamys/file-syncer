@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'activity.dart';
 import 'announcer.dart';
 import 'events.dart';
 import 'known_devices.dart';
@@ -318,6 +319,11 @@ class AppController extends ChangeNotifier {
   /// The devices of the circle that were reached at some time; without a
   /// database, for this run only.
   final KnownDevices _known;
+
+  /// The history of what was sent and received: every flow writes into
+  /// it what reached its end. Set before [start]; without it nothing is
+  /// recorded, and everything else is as ever.
+  Activity? activity;
 
   /// The receiving side of auto-sync folders: the receiver gets its book
   /// from it and tells it what happens. Set before [start]; without it

@@ -26,6 +26,20 @@ String newActivityKey() => [
     _random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
 ].join();
 
+/// The folder that all of [folders] lie in or below, by its own name:
+/// what makes files "a folder" in the history. `null` when one of them
+/// lies in no folder, when they lie in different ones, and for none.
+String? sharedTopFolder(Iterable<String?> folders) {
+  String? top;
+  for (final folder in folders) {
+    if (folder == null || folder.isEmpty) return null;
+    final first = folder.split('/').first;
+    if (first.isEmpty || (top != null && top != first)) return null;
+    top = first;
+  }
+  return top;
+}
+
 /// Which heading a day gets.
 enum ActivityDayKind { today, yesterday, earlier }
 

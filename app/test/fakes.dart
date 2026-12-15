@@ -1072,6 +1072,8 @@ class FakeSend extends SendController {
   Future<void> prepare(
     List<PickedFile> picked, {
     PickSource from = PickSource.files,
+    List<SavedDevice>? to,
+    int? retryOf,
   }) async {
     calls.add('prepare ${picked.length}');
     prepared = picked;
