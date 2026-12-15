@@ -179,6 +179,26 @@ void main() {
       expect(find.text('Amalfi coast.jpg'), findsNothing);
     });
 
+    testWidgets('a group that is opened at the lower edge brings its first '
+        'files into view', (tester) async {
+      seed(history);
+      const height = 700.0;
+      await pump(tester, size: const Size(396, height));
+      final list = find.byKey(const ValueKey('activity-results'));
+      // Its header alone shows, at the foot of the list.
+      await tester.drag(list, const Offset(0, -270));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(card('in')).dy, greaterThan(height - 120));
+      await tester.tap(card('in'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text('City guide.pdf')).dy,
+        lessThanOrEqualTo(height),
+      );
+      // The header it belongs to is still there.
+      expect(tester.getTopLeft(card('in')).dy, greaterThanOrEqualTo(0));
+    });
+
     testWidgets('a day with one group has no Expand all', (tester) async {
       seed(history);
       await pump(tester);
@@ -945,6 +965,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(pane, findsNothing);
       expect(find.text('No matching transfers'), findsOneWidget);
+    });
+
+    testWidgets('a window that is made narrow and wide again keeps the '
+        'search, the open groups and the record that was read', (tester) async {
+      seed(history);
+      await pump(tester, phone: false, size: wideSize);
+      final pane = find.byKey(const ValueKey('activity-pane'));
+      await tester.tap(card('in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('City guide.pdf'));
+      await tester.pumpAndSettle();
+      expect(within(pane, 'City guide.pdf'), findsOneWidget);
+      tester.view.physicalSize = const Size(480, 1700);
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing);
+      // The group is still open in the one column.
+      expect(find.text('City guide.pdf'), findsOneWidget);
+      expect(find.text('Amalfi coast.jpg'), findsOneWidget);
+      tester.view.physicalSize = wideSize;
+      await tester.pumpAndSettle();
+      expect(within(pane, 'City guide.pdf'), findsWidgets);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: pane,
+                matching: find.byKey(const ValueKey('activity-name')),
+              ),
+            )
+            .data,
+        'City guide.pdf',
+      );
     });
 
     testWidgets('a narrow window has one stack: a file opens its page', (

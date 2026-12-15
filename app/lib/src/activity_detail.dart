@@ -458,6 +458,7 @@ class _ActivityRecordState extends State<ActivityRecord> {
       } else {
         words = switch (o.outcome) {
           ActivityOutcome.declined when !sent => s.declinedHere,
+          ActivityOutcome.declined => s.declinedThere(o.peer.name),
           ActivityOutcome.notSaved => s.notSavedHere,
           ActivityOutcome.stopped =>
             sent

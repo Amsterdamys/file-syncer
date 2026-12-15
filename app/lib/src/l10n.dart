@@ -1520,6 +1520,9 @@ abstract class Strings {
   /// Of a transfer: originals that are left out of a retry.
   String originalsLeftOut(int count);
   String get stoppedCanRetry;
+
+  /// The other device said no to what was sent.
+  String declinedThere(String device);
   String get cantOpenFile;
   String get selectFileHint;
   String get viewActivity;
@@ -3601,6 +3604,9 @@ class _En extends Strings {
   @override
   String get stoppedCanRetry =>
       'Sending stopped before delivery. You can start a new transfer.';
+  @override
+  String declinedThere(String device) =>
+      '$device declined this transfer. Nothing was saved there.';
   @override
   String get cantOpenFile =>
       'The file couldn’t be opened from here. It is still at the location shown above.';
@@ -5760,6 +5766,9 @@ class _Ru extends Strings {
   String get stoppedCanRetry =>
       'Отправка остановлена до доставки. Можно начать новую передачу.';
   @override
+  String declinedThere(String device) =>
+      'На устройстве $device передачу отклонили. Там ничего не сохранено.';
+  @override
   String get cantOpenFile =>
       'Файл не удалось открыть отсюда. Он по-прежнему там, где указано выше.';
   @override
@@ -7910,6 +7919,9 @@ class _Sr extends Strings {
   @override
   String get stoppedCanRetry =>
       'Slanje je zaustavljeno pre isporuke. Možete započeti novi prenos.';
+  @override
+  String declinedThere(String device) =>
+      'Na uređaju $device prenos je odbijen. Tamo ništa nije sačuvano.';
   @override
   String get cantOpenFile =>
       'Fajl nije mogao da se otvori odavde. I dalje je na lokaciji prikazanoj iznad.';

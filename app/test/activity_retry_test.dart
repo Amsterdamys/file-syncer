@@ -248,6 +248,13 @@ void main() {
           ),
           outcome == ActivityOutcome.stopped ? findsOneWidget : findsNothing,
         );
+        // Who said no is named; a device that did not answer has not.
+        expect(
+          find.text(
+            'MacBook Pro declined this transfer. Nothing was saved there.',
+          ),
+          outcome == ActivityOutcome.declined ? findsOneWidget : findsNothing,
+        );
         await tester.tap(find.byKey(retry));
         await tester.pumpAndSettle();
         expect(send.preparedTo!.map((d) => d.id), ['mac-1']);

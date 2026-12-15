@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -333,11 +334,42 @@ class _ActivityScreenState extends State<ActivityScreen>
     return ActivityTarget(op.id, item: files.isEmpty ? null : files.first.item);
   }
 
+  /// Room under the header of a group that was opened, for its first
+  /// two files.
+  static const double _peek = 112;
+
+  /// After the next frame: when the header at [card] stands so low that
+  /// the files under it are out of sight, the list moves up until the
+  /// first of them show. Never down, and never past its end.
+  void _bringIn(BuildContext card) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !card.mounted || !_scroll.hasClients) return;
+      final box = card.findRenderObject();
+      if (box is! RenderBox || !box.attached) return;
+      final position = _scroll.position;
+      final viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport == null) return;
+      final wanted = math.min(
+        viewport.getOffsetToReveal(box, 1).offset + _peek,
+        position.maxScrollExtent,
+      );
+      if (wanted <= position.pixels) return;
+      unawaited(
+        position.animateTo(
+          wanted,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        ),
+      );
+    });
+  }
+
   /// A tap on a transfer's header: a group opens or closes, anything
   /// else opens its record.
-  void _tap(ActivityOp op) {
+  void _tap(ActivityOp op, BuildContext card) {
     if (op.fileCount <= 1) return _show(_single(op));
     final open = !_isOpen(op);
+    if (open) _bringIn(card);
     setState(() {
       _setOpen(op, open);
       // Beside the list, an opened group shows its first match.
@@ -815,16 +847,18 @@ class _ActivityScreenState extends State<ActivityScreen>
           );
         }
         if (file == null) {
-          return _TransferCard(
-            key: ValueKey('activity-op-${op!.id}'),
-            s: s,
-            op: op,
-            time: s.timeOfDay(activity.localOf(op.at)),
-            open: row.open,
-            matching: _narrowed,
-            current:
-                current != null && current.op == op.id && op.fileCount <= 1,
-            onTap: () => _tap(op),
+          return Builder(
+            builder: (card) => _TransferCard(
+              key: ValueKey('activity-op-${op!.id}'),
+              s: s,
+              op: op,
+              time: s.timeOfDay(activity.localOf(op.at)),
+              open: row.open,
+              matching: _narrowed,
+              current:
+                  current != null && current.op == op.id && op.fileCount <= 1,
+              onTap: () => _tap(op, card),
+            ),
           );
         }
         return _FileOfCard(
