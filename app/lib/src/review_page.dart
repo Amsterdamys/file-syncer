@@ -11,6 +11,9 @@ import 'review_sort.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'sync_manager.dart';
+import 'sync_pages.dart';
+import 'sync_parts.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
 import 'widgets.dart';
@@ -366,6 +369,29 @@ class _SendPageState extends State<SendPage> {
             padding: const EdgeInsets.only(top: 2),
             child: Text(s.checkingHint, style: quiet),
           ),
+        // A list that is one whole folder can be copied by itself from
+        // now on. It opens the editor; the list stays as it is, unsent.
+        if (send.draftFolder case final folder?)
+          if (AutoSyncScope.maybeOf(context)?.manager.canSend ?? false)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: SyncOpenRow(
+                key: const ValueKey('review-auto-sync'),
+                symbol: Symbol.refresh,
+                title: s.syncThisFolder,
+                sub: s.syncThisFolderHint,
+                onTap: () => setUpFolder(
+                  context,
+                  app,
+                  send,
+                  initialPath: folder,
+                  suggested: [
+                    for (final target in send.draftTargets)
+                      SyncTarget(target.id, target.name),
+                  ],
+                ),
+              ),
+            ),
       ],
       footNote: Semantics(
         key: const ValueKey('review-said'),
