@@ -17,6 +17,10 @@ import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'sync_incoming_pages.dart';
+import 'sync_manager.dart';
+import 'sync_pages.dart';
+import 'sync_parts.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
 import 'update_parts.dart';
@@ -92,7 +96,11 @@ class _SettingsBodyState extends State<SettingsBody> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app, ?widget.updater]),
+    listenable: Listenable.merge([
+      app,
+      ?widget.updater,
+      ?AutoSyncScope.maybeOf(context)?.changes,
+    ]),
     builder: (context, _) {
       final s = app.strings;
       final phone = Device.phoneOf(context);
@@ -167,6 +175,7 @@ class _SettingsBodyState extends State<SettingsBody> {
         value: s.typeName(app.settings.deviceType),
         onTap: () => setState(() => _typeOpen = true),
       ),
+      ..._syncRow(context, s),
       const SizedBox(height: 20),
       PrefsHeading(s.codeSetupTitle, first: true),
       LayoutBuilder(
@@ -319,6 +328,72 @@ class _SettingsBodyState extends State<SettingsBody> {
     );
   }
 
+  /// **Auto-sync folders**, under the device's type: the editor the
+  /// first time, then how many folders there are and how they stand. An
+  /// iPhone or iPad says in one line that it receives only. Nothing
+  /// where auto-sync is not there at all.
+  List<Widget> _syncRow(BuildContext context, Strings s) {
+    final sync = AutoSyncScope.maybeOf(context);
+    if (sync == null) return const [];
+    final manager = sync.manager;
+    final rules = manager.rules;
+    final String sub;
+    if (!manager.canSend) {
+      sub = s.syncReceiveOnly;
+    } else if (rules.isEmpty) {
+      sub = s.syncRowHint;
+    } else {
+      final marks = [for (final rule in rules) ruleMark(rule, s)];
+      final worst =
+          marks.where((mark) => mark.tone == SyncTone.bad).firstOrNull ??
+          marks.where((mark) => mark.tone == SyncTone.warn).firstOrNull ??
+          marks.where((mark) => mark.tone == SyncTone.good).firstOrNull ??
+          marks.first;
+      final attention =
+          manager.lostRules ||
+          manager.suspended ||
+          rules.any(
+            (rule) =>
+                rule.state == SyncRuleState.sourceGone ||
+                rule.state == SyncRuleState.sourceNoAccess,
+          );
+      sub =
+          '${s.syncFolders(rules.length)} · '
+          '${attention ? s.syncNeedsAttention : worst.label}';
+    }
+    return [
+      const SizedBox(height: 10),
+      SyncOpenRow(
+        key: const ValueKey('setup-sync'),
+        symbol: Symbol.refresh,
+        title: s.syncTitle,
+        sub: sub,
+        onTap: manager.canSend
+            ? () => openAutoSync(context, app, widget.send)
+            : null,
+      ),
+    ];
+  }
+
+  /// **Incoming folders**, under **Auto-sync**: what this device
+  /// receives by itself, and the requests that wait.
+  List<Widget> _incomingRow(BuildContext context, Strings s) {
+    final sync = AutoSyncScope.maybeOf(context);
+    if (sync == null) return const [];
+    final waiting = sync.incoming.questions.length;
+    return [
+      PrefsHeading(s.syncHeading),
+      SyncOpenRow(
+        key: const ValueKey('receiving-incoming'),
+        symbol: Symbol.folder,
+        solid: waiting > 0,
+        title: s.syncIncomingTitle,
+        sub: waiting > 0 ? s.syncRequestsWaiting(waiting) : s.syncIncomingHint,
+        onTap: () => showIncomingFolders(context, app),
+      ),
+    ];
+  }
+
   List<Widget> _receiving(BuildContext context, Strings s) {
     final p = Palette.of(context);
     final phone = Device.phoneOf(context);
@@ -352,6 +427,7 @@ class _SettingsBodyState extends State<SettingsBody> {
           ),
         ],
       ),
+      ..._incomingRow(context, s),
       PrefsHeading(s.saveTo),
       PrefsCard(
         children: [
