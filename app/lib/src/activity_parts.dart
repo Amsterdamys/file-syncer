@@ -193,7 +193,7 @@ bool drawable(String path) {
 Symbol symbolOf(ActivityFile? file) => switch (file?.category) {
   null => Symbol.text,
   FileCategory.media => Symbol.image,
-  FileCategory.document => Symbol.text,
+  FileCategory.document => Symbol.file,
   FileCategory.other => Symbol.file,
 };
 
