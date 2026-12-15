@@ -1704,6 +1704,11 @@ class AppController extends ChangeNotifier {
   Future<void> setShowOnReceive(bool value) =>
       _save(_settings.copyWith(showOnReceive: value));
 
+  /// Whether Activity shows small pictures of photos in its lists
+  /// (**Show photo thumbnails**). The history itself is not touched.
+  Future<void> setActivityThumbnails(bool value) =>
+      _save(_settings.copyWith(activityThumbnails: value));
+
   /// Which look this device shows: the system's, or one that stays. It is
   /// saved here alone; the frame of the window takes it too, where the
   /// system draws one.

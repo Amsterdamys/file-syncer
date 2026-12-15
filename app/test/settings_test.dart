@@ -121,6 +121,28 @@ void main() {
     });
   });
 
+  test('photo thumbnails in Activity: on until the user turns them off, '
+      'saved and loaded, and on for a file that says nothing or '
+      'nonsense', () async {
+    expect(const Settings(folder: '/x').activityThumbnails, isTrue);
+    expect((await store.load()).activityThumbnails, isTrue);
+    await store.save(
+      const Settings(folder: '/x').copyWith(activityThumbnails: false),
+    );
+    expect((await store.load()).activityThumbnails, isFalse);
+    expect(
+      store.file.readAsStringSync(),
+      contains('"activityThumbnails":false'),
+    );
+    // Another setting saved later keeps it.
+    await store.save((await store.load()).copyWith(askFirst: true));
+    expect((await store.load()).activityThumbnails, isFalse);
+    store.file.writeAsStringSync(
+      '{"id":"a1","name":"PC","folder":"/x","activityThumbnails":"no"}',
+    );
+    expect((await store.load()).activityThumbnails, isTrue);
+  });
+
   test('showOnReceive is saved and loaded', () async {
     await store.save(const Settings(folder: '/x', showOnReceive: true));
     expect((await store.load()).showOnReceive, isTrue);

@@ -351,6 +351,17 @@ void main() {
     expect(op.count(ActivityOutcome.notSaved), 1);
   });
 
+  test('Show photo thumbnails is the user\'s to turn off, is saved, and '
+      'clearing the history leaves it as it is', () async {
+    final (c, _) = await started();
+    expect(c.settings.activityThumbnails, isTrue);
+    await c.setActivityThumbnails(false);
+    expect((await store.load()).activityThumbnails, isFalse);
+    expect(activity.clear(), isTrue);
+    expect(c.settings.activityThumbnails, isFalse);
+    expect((await store.load()).activityThumbnails, isFalse);
+  });
+
   test('a new key: the history of the circle before is gone, and '
       'whoever listens is told', () async {
     final (c, phone) = await started();

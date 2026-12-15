@@ -71,6 +71,7 @@ class Settings {
     this.askFirst = false,
     this.startAtLogin = true,
     this.showOnReceive = false,
+    this.activityThumbnails = true,
     this.targets = const [],
     this.language,
     this.background = true,
@@ -109,6 +110,11 @@ class Settings {
   /// selected (`true`), or only show the notification (on Windows, which
   /// has none: do nothing more than the window's status line).
   final bool showOnReceive;
+
+  /// Activity shows a small picture of a photo in its lists (`true`,
+  /// the default), or the sign of its kind. The pictures are made from
+  /// the files themselves when they are shown, and are kept nowhere.
+  final bool activityThumbnails;
 
   /// The devices this one sends to, in the order they were chosen in;
   /// none before the first choice. Only the user chooses them: a device
@@ -175,6 +181,7 @@ class Settings {
     bool? askFirst,
     bool? startAtLogin,
     bool? showOnReceive,
+    bool? activityThumbnails,
     // The one device to send to, in place of all that were chosen.
     SavedDevice? target,
     // Every device to send to; an empty list chooses none.
@@ -200,6 +207,7 @@ class Settings {
     askFirst: askFirst ?? this.askFirst,
     startAtLogin: startAtLogin ?? this.startAtLogin,
     showOnReceive: showOnReceive ?? this.showOnReceive,
+    activityThumbnails: activityThumbnails ?? this.activityThumbnails,
     targets: targets ?? (target != null ? [target] : this.targets),
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
@@ -305,6 +313,7 @@ class SettingsStore {
     final askFirst = map['askFirst'];
     final startAtLogin = map['startAtLogin'];
     final showOnReceive = map['showOnReceive'];
+    final activityThumbnails = map['activityThumbnails'];
     final language = map['language'];
     final background = map['background'];
     final hasId = id is String && id.isNotEmpty;
@@ -332,6 +341,9 @@ class SettingsStore {
       showOnReceive: showOnReceive is bool
           ? showOnReceive
           : defaultShowOnReceive,
+      activityThumbnails: activityThumbnails is bool
+          ? activityThumbnails
+          : true,
       targets: targets,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
@@ -384,6 +396,7 @@ class SettingsStore {
       'askFirst': s.askFirst,
       'startAtLogin': s.startAtLogin,
       'showOnReceive': s.showOnReceive,
+      'activityThumbnails': s.activityThumbnails,
       // The first one also as a version from before the list reads
       // it: that version then still has its device.
       if (s.target != null) 'target': s.target!.toJson(),
