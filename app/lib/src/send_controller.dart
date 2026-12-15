@@ -1144,6 +1144,9 @@ class SendController extends ChangeNotifier {
       folders: was?.folders ?? known?.folders ?? false,
       type: was?.type ?? known?.type ?? DeviceType.unknown,
       checks: was?.checks ?? known?.checks ?? false,
+      // What it said of auto-sync stays said: a row made anew without it
+      // would read "needs an update" where folders are set up.
+      syncs: was?.syncs ?? false,
     );
     _devices = [
       for (final device in _devices)
@@ -1257,6 +1260,7 @@ class SendController extends ChangeNotifier {
               folders: was.folders,
               type: was.type,
               checks: was.checks,
+              syncs: was.syncs,
             ),
     ];
     if (_draft case final draft?) draft.check?.retarget(_checkTargets(draft));

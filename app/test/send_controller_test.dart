@@ -6015,6 +6015,49 @@ void main() {
       expect(asked, [('mac1', at)]);
     });
 
+    test('a device that said it knows auto-sync and then speaks from a new '
+        'address still knows it', () async {
+      onWifi = [
+        FoundDevice(
+          peer: mac,
+          address: Uri.parse('http://192.168.1.23:8765'),
+          syncs: true,
+        ),
+      ];
+      final send = await ready();
+      expect(send.devices.single.syncs, isTrue);
+      send.heardFrom(mac, Uri.parse('https://192.168.1.99:8765'));
+      expect(send.devices.single.syncs, isTrue);
+    });
+
+    test('a device that said it knows auto-sync, was taken for '
+        'unreachable and answers a send from a new address still knows '
+        'it', () async {
+      onWifi = [
+        FoundDevice(
+          peer: mac,
+          address: Uri.parse('http://192.168.1.23:8765'),
+          syncs: true,
+        ),
+      ];
+      final send = await ready();
+      peer.away.add('mac1');
+      onWifi = [];
+      final sending = send.sendFiles([named('a.pdf')]);
+      await eventually(() => send.waiting != null);
+      send.cancelWaiting();
+      await sending;
+      expect(row(send, 'mac1').online, isFalse);
+      // It is back, somewhere else; nothing announces it.
+      final at = Uri.parse('https://192.168.1.99:8765');
+      peer.away.clear();
+      peer.only = at;
+      finding['mac1'] = Completer<Uri?>()..complete(at);
+      await send.sendFiles([named('b.pdf')]);
+      expect(send.devices.single.address, at);
+      expect(send.devices.single.syncs, isTrue);
+    });
+
     test('a send to a device that spoke from a new address goes there, '
         'though no search finds it', () async {
       final send = await ready();
