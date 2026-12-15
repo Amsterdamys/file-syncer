@@ -1402,7 +1402,6 @@ class _StopPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = app.strings;
-    final p = Palette.of(context);
     final scope = AutoSyncScope.maybeOf(context);
     void answer(bool yes) => Navigator.of(context).pop(yes);
     return TidePage(
@@ -1441,7 +1440,9 @@ class _StopPage extends StatelessWidget {
           key: const ValueKey('sync-stop-confirm'),
           label: s.syncStopAction,
           primary: true,
-          back: p.danger,
+          // Deeper on a dark screen, where the danger colour is a pale
+          // one for words and white on it cannot be read.
+          back: dangerFillOf(context),
           front: Colors.white,
           onPressed: () => answer(true),
         ),

@@ -678,6 +678,12 @@ void main() {
               'incoming-stop-confirm',
               'incoming-stop-cancel',
             ]);
+            // White words on the red that stops for good: readable.
+            expect(
+              wordsOnButton(tester, key('incoming-stop-confirm')),
+              greaterThanOrEqualTo(4.5),
+              reason: 'stop $name',
+            );
           });
         }
       }

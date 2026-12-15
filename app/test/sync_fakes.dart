@@ -404,3 +404,16 @@ class SyncBench {
     await tester.pump();
   }
 }
+
+/// How well the words of the button at [where] stand out from its
+/// fill, as the accessibility rules measure it: 1 (not at all) to 21.
+double wordsOnButton(WidgetTester tester, Finder where) {
+  final button = tester.widget<TextButton>(
+    find.descendant(of: where, matching: find.byType(TextButton)),
+  );
+  final words = button.style!.foregroundColor!.resolve({})!;
+  final fill = button.style!.backgroundColor!.resolve({})!;
+  final a = words.computeLuminance();
+  final b = fill.computeLuminance();
+  return ((a > b ? a : b) + 0.05) / ((a > b ? b : a) + 0.05);
+}

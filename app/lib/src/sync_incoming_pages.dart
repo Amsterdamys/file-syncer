@@ -792,7 +792,6 @@ class _StopReceivingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = app.strings;
-    final p = Palette.of(context);
     void answer(bool yes) => Navigator.of(context).pop(yes);
     return TidePage(
       title: s.stopReceivingTitle,
@@ -825,7 +824,9 @@ class _StopReceivingPage extends StatelessWidget {
           key: const ValueKey('incoming-stop-confirm'),
           label: s.stopReceiving,
           primary: true,
-          back: p.danger,
+          // Deeper on a dark screen, where the danger colour is a pale
+          // one for words and white on it cannot be read.
+          back: dangerFillOf(context),
           front: Colors.white,
           onPressed: () => answer(true),
         ),

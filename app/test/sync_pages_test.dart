@@ -1078,6 +1078,12 @@ void main() {
               'sync-stop-confirm',
               'sync-stop-cancel',
             ]);
+            // White words on the red that stops for good: readable.
+            expect(
+              wordsOnButton(tester, key('sync-stop-confirm')),
+              greaterThanOrEqualTo(4.5),
+              reason: 'stop $name',
+            );
             await tap(tester, key('sync-stop-confirm'));
             await check(tester, 'stopped $name', size, ['sync-set-up']);
           });
