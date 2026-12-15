@@ -11,6 +11,7 @@ import 'parts.dart';
 import 'recipients.dart';
 import 'send_controller.dart';
 import 'symbols.dart';
+import 'sync_parts.dart';
 
 /// How high the bar at the top of a computer's window is, with the line
 /// under it (the design's `.desktop .appbar`).
@@ -193,10 +194,18 @@ class _DeskHomeState extends State<DeskHome> {
     final wide = width >= kDeskWide;
     final broad = width >= kDeskBroad;
     return ListenableBuilder(
-      listenable: Listenable.merge([app, send]),
+      listenable: Listenable.merge([
+        app,
+        send,
+        ?AutoSyncScope.maybeOf(context)?.changes,
+      ]),
       builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
-          final panelCount = homePanelCount(app, send);
+          final panelCount = homePanelCount(
+            app,
+            send,
+            AutoSyncScope.maybeOf(context),
+          );
           final strip = app.problem != null || app.hint != null;
           final panels = HomePanels(
             key: _panelsKey,

@@ -23,6 +23,7 @@ import 'send_controller.dart';
 import 'shared_panel.dart';
 import 'shell.dart';
 import 'symbols.dart';
+import 'sync_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 
@@ -267,7 +268,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) => ListenableBuilder(
-                listenable: Listenable.merge([widget.app, widget.send]),
+                listenable: Listenable.merge([
+                  widget.app,
+                  widget.send,
+                  ?AutoSyncScope.maybeOf(context)?.changes,
+                ]),
                 builder: (context, _) =>
                     _body(context, s, pad: pad, height: box.maxHeight),
               ),
@@ -296,7 +301,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // No design for a phone held sideways: the cards stand beside the
     // devices, so that both are in view.
     final sideways = size.width >= 620 && size.height < 520;
-    final panelCount = homePanelCount(widget.app, send);
+    final panelCount = homePanelCount(
+      widget.app,
+      send,
+      AutoSyncScope.maybeOf(context),
+    );
     // A screen too low for two rows of devices over the cards at their
     // full height (an iPhone SE, a split screen): the cards and the room
     // around them are as under a panel, so that a row of devices and all

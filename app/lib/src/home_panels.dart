@@ -12,6 +12,11 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'sync_arrival.dart';
+import 'sync_incoming.dart';
+import 'sync_incoming_pages.dart';
+import 'sync_pages.dart';
+import 'sync_parts.dart';
 
 /// What kind of news a panel on home is, which decides its colour: files
 /// going out, files coming in, something that waits or needs a look, and
@@ -93,15 +98,23 @@ int unsentCount(SendView view) {
 ///
 /// A send or an arrival that went well leaves nothing here. [stopWaiting]
 /// asks whether to give up what waits, where its page cannot be opened.
+///
+/// With [sync], auto-sync has its panels among them: a question that
+/// waits for an answer (`sync-ask`), a batch that is being copied
+/// (`sync-copying`) or received (`sync-receiving`), and the last batch
+/// that was saved and that the app itself tells of (`sync-saved`).
 List<HomePanelView> homePanelsOf(
   AppController app,
   SendController send, {
   VoidCallback? stopWaiting,
+  SyncHome? sync,
 }) {
   final s = app.strings;
   final panels = <HomePanelView>[];
   String join(Iterable<String> parts) =>
       parts.where((part) => part.isNotEmpty).join(' · ');
+  double? part(int done, int all) =>
+      all <= 0 ? null : (done / all).clamp(0.0, 1.0);
 
   final notice = send.notice;
   if (notice != null) {
@@ -113,6 +126,25 @@ List<HomePanelView> homePanelsOf(
         symbol: Symbol.alert,
         onOpen: send.dismissNotice,
         hint: s.close,
+      ),
+    );
+  }
+
+  // A question is the one thing of auto-sync that waits for the user.
+  final asked = sync?.scope.incoming.questions.firstOrNull;
+  if (sync != null && asked != null) {
+    panels.add(
+      HomePanelView(
+        id: 'sync-ask',
+        // Short words: the panel is narrow on a small phone.
+        title: s.syncRequestsWaiting(sync.scope.incoming.questions.length),
+        meta: s.syncFolderOn(asked.folder, asked.sender.name),
+        tone: PanelTone.held,
+        symbol: Symbol.shield,
+        onOpen: sync.openQuestion == null
+            ? null
+            : () => sync.openQuestion!(asked),
+        hint: s.syncReviewRequest,
       ),
     );
   }
@@ -173,6 +205,28 @@ List<HomePanelView> homePanelsOf(
     }
   }
 
+  final copying = sync?.scope.manager.transfers.firstOrNull;
+  if (sync != null && copying != null) {
+    final progress = copying.progress;
+    panels.add(
+      HomePanelView(
+        id: 'sync-copying',
+        title: s.syncCopyingTo(copying.folder, copying.deviceName),
+        meta: s.syncFilesOf(progress.done, progress.count),
+        tone: PanelTone.outgoing,
+        symbol: Symbol.arrowUp,
+        fraction: part(progress.sent, progress.bytes),
+        percent: progress.bytes <= 0
+            ? null
+            : s.percent(progress.sent, progress.bytes),
+        onOpen: sync.openRule == null
+            ? null
+            : () => sync.openRule!(copying.rule),
+        hint: s.showDetails,
+      ),
+    );
+  }
+
   final incoming = app.incoming;
   if (incoming != null) {
     final progress = app.receivingProgress;
@@ -191,6 +245,36 @@ List<HomePanelView> homePanelsOf(
             ? null
             : s.percent(progress.done, progress.total),
         onOpen: app.canShowArrival ? app.showArrival : null,
+        hint: s.showDetails,
+      ),
+    );
+  }
+
+  final arriving = sync?.scope.incoming.receiving;
+  if (sync != null && arriving != null) {
+    final folder = sync.scope.incoming.folders
+        .where(
+          (folder) =>
+              folder.sender.id == arriving.sender.id &&
+              folder.rule == arriving.rule,
+        )
+        .firstOrNull;
+    panels.add(
+      HomePanelView(
+        id: 'sync-receiving',
+        title: folder == null
+            ? s.receivingFrom(arriving.sender.name)
+            : s.syncReceivingFolder(folder.folder, arriving.sender.name),
+        meta: s.syncFilesOf(arriving.done, arriving.count),
+        tone: PanelTone.incoming,
+        symbol: Symbol.arrowDown,
+        fraction: part(arriving.received, arriving.bytes),
+        percent: arriving.bytes <= 0
+            ? null
+            : s.percent(arriving.received, arriving.bytes),
+        onOpen: sync.openFolder == null || folder == null
+            ? null
+            : () => sync.openFolder!(arriving.sender.id, arriving.rule),
         hint: s.showDetails,
       ),
     );
@@ -266,7 +350,40 @@ List<HomePanelView> homePanelsOf(
       ),
     );
   }
+  final saved = sync?.scope.news.latest;
+  if (sync != null && saved != null) {
+    panels.add(
+      HomePanelView(
+        id: 'sync-saved',
+        title: s.syncSavedTitle(saved.count),
+        meta: s.syncSavedFrom(saved.from.name, saved.folderName),
+        tone: PanelTone.good,
+        symbol: Symbol.check,
+        onOpen: sync.showSaved == null ? null : () => sync.showSaved!(saved),
+        hint: s.syncShow,
+      ),
+    );
+  }
   return panels;
+}
+
+/// Auto-sync for the panels of home: what it has to say ([scope]), and
+/// what a tap on each of its panels does. Without a way to open
+/// something, its panel only says it.
+class SyncHome {
+  const SyncHome(
+    this.scope, {
+    this.openQuestion,
+    this.openRule,
+    this.openFolder,
+    this.showSaved,
+  });
+
+  final AutoSyncScope scope;
+  final void Function(IncomingQuestion question)? openQuestion;
+  final void Function(String rule)? openRule;
+  final void Function(String sender, String rule)? openFolder;
+  final void Function(SyncNotice notice)? showSaved;
 }
 
 /// How many panels home shows at most; the rest is behind **View all N
@@ -275,8 +392,16 @@ const int kHomePanelsShown = 2;
 
 /// How many panels [HomePanels] would show now: what the devices under
 /// them make room for.
-int homePanelCount(AppController app, SendController send) {
-  final count = homePanelsOf(app, send).length;
+int homePanelCount(
+  AppController app,
+  SendController send, [
+  AutoSyncScope? sync,
+]) {
+  final count = homePanelsOf(
+    app,
+    send,
+    sync: sync == null ? null : SyncHome(sync),
+  ).length;
   return count > kHomePanelsShown ? kHomePanelsShown : count;
 }
 
@@ -348,20 +473,72 @@ class _HomePanelsState extends State<HomePanels> {
     if (yes) widget.send.cancelWaiting();
   }
 
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.app, widget.send]),
-    builder: (context, _) => LayoutBuilder(
-      builder: (context, box) => _panels(context, box.maxWidth),
-    ),
-  );
+  /// Auto-sync with what a tap on its panels opens from here.
+  SyncHome? _sync(BuildContext context) {
+    final scope = AutoSyncScope.maybeOf(context);
+    if (scope == null) return null;
+    final app = widget.app;
+    void openFolder(String sender, String rule) => unawaited(
+      showPage<void>(
+        context,
+        builder: (_) =>
+            IncomingFolderPage(app: app, sender: sender, rule: rule),
+      ),
+    );
+    return SyncHome(
+      scope,
+      openQuestion: (question) => unawaited(
+        Navigator.of(context).push(
+          allowSyncRoute(
+            context,
+            app,
+            sender: question.sender.id,
+            rule: question.rule,
+          ),
+        ),
+      ),
+      openRule: (rule) => unawaited(
+        showPage<void>(
+          context,
+          builder: (_) => SyncRulePage(app: app, send: widget.send, rule: rule),
+        ),
+      ),
+      openFolder: openFolder,
+      // Where a folder can be shown, it is; an Android phone opens the
+      // folder's page instead. Either way it was looked at.
+      showSaved: (notice) {
+        if (!Device.phoneOf(context) || app.apple != null) {
+          unawaited(app.shell.showInFinder(notice.directory, notice.shown));
+        } else {
+          openFolder(notice.from.id, notice.rule);
+        }
+        scope.news.dismiss();
+      },
+    );
+  }
 
-  Widget _panels(BuildContext context, double width) {
+  @override
+  Widget build(BuildContext context) {
+    final sync = _sync(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.app,
+        widget.send,
+        ?sync?.scope.changes,
+      ]),
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, box) => _panels(context, box.maxWidth, sync),
+      ),
+    );
+  }
+
+  Widget _panels(BuildContext context, double width, SyncHome? sync) {
     final s = widget.app.strings;
     final all = homePanelsOf(
       widget.app,
       widget.send,
       stopWaiting: _stopWaiting,
+      sync: sync,
     );
     _count(all.any((panel) => panel.counts));
     final shown = all.take(kHomePanelsShown).toList();
