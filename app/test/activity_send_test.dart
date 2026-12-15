@@ -117,6 +117,7 @@ void main() {
       searchFor: const Duration(milliseconds: 30),
       waitFor: waitFor,
       retryEvery: const Duration(milliseconds: 5),
+      lookEvery: const Duration(milliseconds: 10),
       checker: checker
           ? CheckNet(
               presence: (base, check, items) => at(base).presence(check, items),
@@ -515,10 +516,10 @@ void main() {
     expect(send.shown!.awaited, ['MacBook Pro']);
     expect(send.confirmChecked(), Confirmed.notReady);
     expect(send.shown!.phase, SendPhase.choosing);
-    // It is back.
+    // It is back: the review looks for it by itself.
     onWifi.add('mac1');
     mac.away = false;
-    await send.search();
+    await eventually(() => send.shown!.awaited.isEmpty);
     await reviewed(send);
     await pumpEventQueue();
     expect(send.shown!.awaited, isEmpty);

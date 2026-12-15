@@ -516,14 +516,17 @@ class _SendPageState extends State<SendPage> {
       case DeviceCheckState.offline:
         return [
           _filesCard(context, view, device),
-          ReviewNote(
-            [
-              s.offlineAtReview(name),
-              if (folders) s.mayLoseFolders(name),
-            ].join(' '),
-            key: ValueKey('note-${device.id}'),
-            inside: true,
-          ),
+          // A retry from the history waits for the device, and says so
+          // above: it is not sent to a device that is away.
+          if (!view.awaited.contains(name) || folders)
+            ReviewNote(
+              [
+                if (!view.awaited.contains(name)) s.offlineAtReview(name),
+                if (folders) s.mayLoseFolders(name),
+              ].join(' '),
+              key: ValueKey('note-${device.id}'),
+              inside: true,
+            ),
         ];
       case DeviceCheckState.done:
       case DeviceCheckState.unverified:

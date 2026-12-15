@@ -228,6 +228,13 @@ abstract class Shell {
   /// offering a button that does nothing.
   bool get revealsFiles;
 
+  /// Shows the file at [path] in its folder, in the system's own file
+  /// manager: what **Show in folder** of a record does. `false` when
+  /// nothing could be shown; never throws. Apart from [showInFinder],
+  /// which is also what files that arrive are shown with, and does
+  /// nothing on an Android phone.
+  Future<bool> revealFile(String path);
+
   /// Whether this system opens a file with its own viewer ([openFile]).
   bool get opensFiles;
 
@@ -455,6 +462,9 @@ class ChannelShell implements Shell {
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
 
   @override
+  Future<bool> revealFile(String path) => revealWith(this, path);
+
+  @override
   bool get revealsFiles => true;
 
   @override
@@ -543,4 +553,17 @@ class ChannelShell implements Shell {
         'names': names,
       }) ??
       false;
+}
+
+/// [Shell.revealFile] on a system whose [Shell.showInFinder] selects a
+/// file in its folder: the folder of [path], with the file selected.
+Future<bool> revealWith(Shell shell, String path) async {
+  final at = path.lastIndexOf(RegExp(r'[/\\]'));
+  if (at < 0) return false;
+  try {
+    await shell.showInFinder(path.substring(0, at), [path.substring(at + 1)]);
+    return true;
+  } on Object {
+    return false;
+  }
 }

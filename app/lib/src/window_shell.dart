@@ -249,6 +249,9 @@ class WindowShell implements Shell {
   }
 
   @override
+  Future<bool> revealFile(String path) => revealWith(this, path);
+
+  @override
   bool get revealsFiles => true;
 
   @override

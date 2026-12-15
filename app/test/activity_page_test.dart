@@ -757,6 +757,19 @@ void main() {
       expect(find.byKey(const ValueKey('activity-cant-open')), findsOneWidget);
     });
 
+    testWidgets('a folder the system could not show: it says so and where '
+        'the file is', (tester) async {
+      seed(history);
+      app.fakeShell.reveals = false;
+      await pump(tester);
+      await tester.tap(card('copy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('activity-reveal')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('activity-cant-open')), findsOneWidget);
+      expect(find.byKey(const ValueKey('activity-place')), findsOneWidget);
+    });
+
     testWidgets('a long name is shown whole, on as many lines as it needs', (
       tester,
     ) async {

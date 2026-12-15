@@ -96,6 +96,10 @@ object Engine {
                 activity?.cancelCopy()
                 result.success(null)
             }
+            "openFile" -> Files.open(activity ?: app, call.argument<String>("path"), result)
+            "revealFile" -> result.success(
+                Files.reveal(activity ?: app, call.argument<String>("path")),
+            )
             "scanFiles" -> {
                 val paths = call.argument<List<String>>("paths") ?: emptyList()
                 if (paths.isNotEmpty()) {

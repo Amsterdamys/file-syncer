@@ -793,6 +793,7 @@ class SendController extends ChangeNotifier {
     this.progressEvery = const Duration(milliseconds: 200),
     this.waitFor = const Duration(minutes: 10),
     this.retryEvery = const Duration(seconds: 3),
+    this.lookEvery = const Duration(seconds: 5),
     this.searchEvery = const Duration(seconds: 60),
     this.connection,
     this.checker,
@@ -859,6 +860,26 @@ class SendController extends ChangeNotifier {
 
   /// The pause after a try that did not reach its device, before the next.
   final Duration retryEvery;
+
+  /// How often the review of a retry from the history looks for a device
+  /// of it that is not there: Home, which looks otherwise, lies under it.
+  final Duration lookEvery;
+  Timer? _looking;
+
+  /// Looks for the devices a retry waits for, until they are there or
+  /// its list is gone. Nothing is sent by it.
+  void _lookForAwaited() {
+    _looking?.cancel();
+    _looking = Timer.periodic(lookEvery, (timer) {
+      final draft = _draft;
+      if (_disposed || draft == null || _awaited(draft).isEmpty) {
+        timer.cancel();
+        if (identical(_looking, timer)) _looking = null;
+        return;
+      }
+      if (_search == null) unawaited(search());
+    });
+  }
 
   List<FoundDevice> _devices = const [];
   Future<void>? _search;
@@ -2284,6 +2305,7 @@ class SendController extends ChangeNotifier {
     final draft = _draft = _Draft([...chosen], [...picked], sizes, dates, from)
       ..retryOf = retryOf;
     _startCheck(draft);
+    if (_awaited(draft).isNotEmpty) _lookForAwaited();
     _changed();
   }
 
@@ -2812,6 +2834,8 @@ class SendController extends ChangeNotifier {
     if (_disposed) return;
     _again?.cancel();
     _again = null;
+    _looking?.cancel();
+    _looking = null;
     _disposed = true;
     app.removeListener(_appChanged);
     _cancel?.cancel();

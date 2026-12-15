@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/activity_page.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/duplicate_check.dart';
+import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/review_page.dart';
 import 'package:screensync/src/send_controller.dart';
@@ -104,9 +106,8 @@ void main() {
       names: names,
       peers: peers,
       dir: '$docs/Weekend',
-      outcome: (name, _) => name == 'a.jpg'
-          ? ActivityOutcome.delivered
-          : ActivityOutcome.stopped,
+      outcome: (name, _) =>
+          name == 'a.jpg' ? ActivityOutcome.delivered : ActivityOutcome.stopped,
     );
     history.add(
       ActivityDraft(
@@ -196,7 +197,10 @@ void main() {
       );
       send.set(devices: [found(mac), found(pad)]);
       await tester.pumpAndSettle();
-      expect(find.text('iPad is offline. Reconnect it to retry.'), findsNothing);
+      expect(
+        find.text('iPad is offline. Reconnect it to retry.'),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('activity-only')), findsOneWidget);
       expect(send.calls.where((c) => c.startsWith('prepare')), isEmpty);
     });
@@ -214,9 +218,8 @@ void main() {
           peers: [mac, other],
           names: ['Plan.pdf'],
           dir: docs,
-          outcome: (_, peer) => peer == mac
-              ? ActivityOutcome.delivered
-              : ActivityOutcome.notSent,
+          outcome: (_, peer) =>
+              peer == mac ? ActivityOutcome.delivered : ActivityOutcome.notSent,
         ),
       );
       await pump(tester);
@@ -239,6 +242,12 @@ void main() {
         await pump(tester);
         await openCard(tester, 'Draft cover.pdf');
         expect(find.text('Send again'), findsOneWidget);
+        expect(
+          find.text(
+            'Sending stopped before delivery. You can start a new transfer.',
+          ),
+          outcome == ActivityOutcome.stopped ? findsOneWidget : findsNothing,
+        );
         await tester.tap(find.byKey(retry));
         await tester.pumpAndSettle();
         expect(send.preparedTo!.map((d) => d.id), ['mac-1']);
@@ -294,8 +303,7 @@ void main() {
       await tester.tap(find.byKey(retry).last);
       await tester.pumpAndSettle();
       expect(send.prepared.map((f) => f.file.path), [
-        for (final name in ['b', 'c', 'd', 'e', 'f'])
-          '$docs/Weekend/$name.jpg',
+        for (final name in ['b', 'c', 'd', 'e', 'f']) '$docs/Weekend/$name.jpg',
       ]);
       expect(send.prepared.map((f) => f.folder).toSet(), {'Weekend'});
       expect(send.preparedTo!.map((d) => d.id), ['mac-1']);
@@ -344,7 +352,9 @@ void main() {
         'the device that misses the file', (tester) async {
       seed(history);
       history.onDisk.remove('$docs/Studio notes.docx');
-      app.fakeShell.nextFiles = [PickedFile(File('/Users/me/Desktop/New.docx'))];
+      app.fakeShell.nextFiles = [
+        PickedFile(File('/Users/me/Desktop/New.docx')),
+      ];
       await pump(tester);
       await openCard(tester, 'Studio notes.docx');
       await tester.tap(find.text('Choose original again'));
@@ -367,6 +377,85 @@ void main() {
       expect(send.calls.where((c) => c.startsWith('prepare')), isEmpty);
       expect(find.text('Original unavailable'), findsOneWidget);
       expect(find.text('Choose original again'), findsOneWidget);
+    });
+  });
+
+  group('the review page of a retry', () {
+    Future<void> review(WidgetTester tester, SendView view) async {
+      tester.view.physicalSize = const Size(396, 1700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      send.view = view;
+      await tester.pumpWidget(
+        Device(
+          phone: true,
+          child: MaterialApp(
+            theme: appTheme(Brightness.light),
+            home: SendPage(app: app, send: send),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    SendView of(DeviceCheckState state, {List<String> awaited = const []}) =>
+        SendView(
+          targets: const ['iPad'],
+          files: const [FileView(name: 'Studio notes.docx', bytes: 128000)],
+          phase: SendPhase.choosing,
+          retryOf: idOf('Studio notes.docx'),
+          awaited: awaited,
+          draft: Object(),
+          check: CheckView(
+            devices: [
+              DeviceCheckView(
+                id: 'pad-1',
+                name: 'iPad',
+                state: state,
+                findings: [
+                  state == DeviceCheckState.done
+                      ? const FileFinding(Finding.fresh)
+                      : FileFinding.pending,
+                ],
+                sizes: const [128000],
+                names: const ['Studio notes.docx'],
+              ),
+            ],
+          ),
+        );
+
+    testWidgets('it says who gets the file and who has it, and its button '
+        'is Send again', (tester) async {
+      seed(history);
+      await review(tester, of(DeviceCheckState.done));
+      expect(
+        find.text(
+          'Only iPad will receive the file. MacBook Pro already has it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Send again'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-send')));
+      expect(send.calls, contains('confirmChecked'));
+    });
+
+    testWidgets('while iPad is away it says so once, promises no send to a '
+        'device that is away, and Send again does nothing', (tester) async {
+      seed(history);
+      await review(
+        tester,
+        of(DeviceCheckState.offline, awaited: const ['iPad']),
+      );
+      expect(
+        find.text('iPad is offline. You can send when it is back.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('We’ll check it when it connects'),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('review-send')));
+      expect(send.calls.where((c) => c.startsWith('confirm')), isEmpty);
     });
   });
 

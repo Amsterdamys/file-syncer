@@ -431,17 +431,34 @@ class PhoneShell implements Shell {
   @override
   Future<void> showInFinder(String folder, List<String> names) async {}
 
-  /// An Android phone has no way here to show a folder in its file
-  /// manager or to hand a file to a viewer: a page writes out where the
-  /// file is.
+  /// Asks the phone's own part to do something with the file at [path],
+  /// and hears whether it did.
+  Future<bool> _withFile(String method, String path) async {
+    try {
+      return await phoneChannel.invokeMethod<bool>(method, {'path': path}) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// The system's file manager, at the folder of the file, where the
+  /// phone has one that can be opened so; else the record writes the
+  /// place out.
   @override
-  bool get revealsFiles => false;
+  Future<bool> revealFile(String path) => _withFile('revealFile', path);
 
   @override
-  bool get opensFiles => false;
+  bool get revealsFiles => true;
 
   @override
-  Future<bool> openFile(String path) async => false;
+  bool get opensFiles => true;
+
+  /// The app the phone has for such a file, or its question which one.
+  @override
+  Future<bool> openFile(String path) => _withFile('openFile', path);
 
   /// Only a phone that receives in the background has anything to notify
   /// about.

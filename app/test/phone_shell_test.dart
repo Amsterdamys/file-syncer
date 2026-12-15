@@ -260,6 +260,36 @@ void main() {
       ),
     );
 
+    test('a file of the history is opened and shown by the phone\'s own '
+        'part, which says whether it did', () async {
+      expect(shell.opensFiles, isTrue);
+      expect(shell.revealsFiles, isTrue);
+      // Nothing answers yet: it did not open.
+      expect(await shell.openFile('/storage/emulated/0/Download/a.pdf'), isFalse);
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        calls.add(call);
+        return call.method == 'openFile' || call.method == 'revealFile';
+      });
+      calls.clear();
+      expect(await shell.openFile('/storage/emulated/0/Download/a.pdf'), isTrue);
+      expect(await shell.revealFile('/storage/emulated/0/Download/a.pdf'), isTrue);
+      expect(calls.map((c) => c.method), ['openFile', 'revealFile']);
+      expect(calls.first.arguments, {
+        'path': '/storage/emulated/0/Download/a.pdf',
+      });
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'no');
+      });
+      expect(await shell.openFile('/x'), isFalse);
+      expect(await shell.revealFile('/x'), isFalse);
+    });
+
+    test('files that arrive still open no file manager on the phone', () async {
+      calls.clear();
+      await shell.showInFinder('/storage/emulated/0/Download', ['a.pdf']);
+      expect(calls, isEmpty);
+    });
+
     test('deviceName asks the phone', () async {
       expect(await shell.deviceName(), 'Xiaomi 11T Pro');
     });

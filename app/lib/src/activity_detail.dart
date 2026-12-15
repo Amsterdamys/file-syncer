@@ -156,8 +156,8 @@ class _ActivityRecordState extends State<ActivityRecord> {
   Future<void> _reveal() async {
     final path = widget.file?.localPath;
     if (path == null || !_here()) return setState(() {});
-    final (folder, name) = _split(path);
-    await app.shell.showInFinder(folder, [name]);
+    final shown = await app.shell.revealFile(path);
+    if (mounted) setState(() => _cantOpen = !shown);
   }
 
   @override
@@ -192,7 +192,6 @@ class _ActivityRecordState extends State<ActivityRecord> {
     final who = sent && outcomes.length > 1 && good < outcomes.length
         ? s.devicesOf(good, outcomes.length)
         : null;
-    final notes = _notes(s, sent: sent, outcomes: outcomes);
     final offer = retryOffer(app, widget.send, activity, op, file: file);
     // The original is asked for anew where it cannot be read: it went,
     // or it was a copy made only for sending and something is missing.
@@ -201,6 +200,7 @@ class _ActivityRecordState extends State<ActivityRecord> {
         ? chooseAgainTargets(app, activity, op, file, offer)
         : const <ActivityPeer>[];
     final retries = offer != null && offer.ready;
+    final notes = _notes(s, sent: sent, outcomes: outcomes, canRetry: retries);
     final canView = here && shell.opensFiles;
     final canReveal = here && shell.revealsFiles;
     final reveal = Device.phoneOf(context)
@@ -438,6 +438,7 @@ class _ActivityRecordState extends State<ActivityRecord> {
     Strings s, {
     required bool sent,
     required List<ActivityFileOutcome> outcomes,
+    bool canRetry = false,
   }) {
     final file = widget.file;
     final notes = <(String, bool)>[];
@@ -458,7 +459,10 @@ class _ActivityRecordState extends State<ActivityRecord> {
         words = switch (o.outcome) {
           ActivityOutcome.declined when !sent => s.declinedHere,
           ActivityOutcome.notSaved => s.notSavedHere,
-          ActivityOutcome.stopped => sent ? s.stoppedSending : s.stoppedHere,
+          ActivityOutcome.stopped =>
+            sent
+                ? (canRetry ? s.stoppedCanRetry : s.stoppedSending)
+                : s.stoppedHere,
           _ => null,
         };
       }

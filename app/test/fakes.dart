@@ -180,6 +180,16 @@ class FakeShell implements Shell {
     shown.add((folder, names));
   }
 
+  /// Whether the next [revealFile] shows anything.
+  bool reveals = true;
+
+  @override
+  Future<bool> revealFile(String path) async {
+    final at = path.lastIndexOf('/');
+    await showInFinder(path.substring(0, at), [path.substring(at + 1)]);
+    return reveals;
+  }
+
   /// What this system can do with a file of the history, and what it was
   /// asked to open; [opens] is whether the next one opens.
   bool canReveal = true;

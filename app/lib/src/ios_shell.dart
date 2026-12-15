@@ -248,6 +248,9 @@ class IosShell implements Shell {
     }
   }
 
+  @override
+  Future<bool> revealFile(String path) => revealWith(this, path);
+
   /// The folder opens in the Files app; a file is opened from there.
   @override
   bool get revealsFiles => true;
