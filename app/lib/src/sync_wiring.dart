@@ -92,6 +92,10 @@ class AutoSync {
       log: log,
     );
     incoming.sources = () => manager.sources;
+    // Both sides write what they copied and what they saved into the
+    // app's history, when it has one.
+    incoming.activity = () => app.activity;
+    manager.activity = () => app.activity;
     app.syncIncoming = incoming;
     final sync = AutoSync._(incoming, manager, app, devices, found);
     // How this system tells of a batch that was saved ([arrival]);

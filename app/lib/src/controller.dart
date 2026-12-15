@@ -6,6 +6,7 @@ import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
 import 'activity.dart';
+import 'activity_recording.dart';
 import 'announcer.dart';
 import 'events.dart';
 import 'known_devices.dart';
@@ -324,6 +325,9 @@ class AppController extends ChangeNotifier {
   /// it what reached its end. Set before [start]; without it nothing is
   /// recorded, and everything else is as ever.
   Activity? activity;
+
+  /// Follows what arrives by hand, for the history.
+  late final ArrivalRecorder _arrivals = ArrivalRecorder(() => activity, now);
 
   /// The receiving side of auto-sync folders: the receiver gets its book
   /// from it and tells it what happens. Set before [start]; without it
@@ -863,6 +867,7 @@ class AppController extends ChangeNotifier {
     final coming = _coming;
     // Before its first file too: the page opens at Save.
     if (coming != null && !coming.over) coming.stopped = true;
+    _arrivals.stoppedHere();
     _receiver?.cancel();
   }
 
@@ -975,6 +980,7 @@ class AppController extends ChangeNotifier {
     await _syncEvents?.cancel();
     _syncEvents = null;
     syncIncoming?.stoppedListening();
+    _arrivals.cutOff(_settings.folder);
     if (_asking != null) {
       _asking = null;
       unawaited(shell.closeAsk());
@@ -1136,7 +1142,11 @@ class AppController extends ChangeNotifier {
     // Its files may start to arrive: with the first of them its popup
     // opens.
     _offered = offer;
-    if (!_settings.askFirst) return true;
+    _arrivals.offered(offer);
+    if (!_settings.askFirst) {
+      _arrivals.accepted(offer.id);
+      return true;
+    }
     _asking = offer.id;
     final request = Incoming(
       from: offer.from.name,
@@ -1155,7 +1165,12 @@ class AppController extends ChangeNotifier {
         .then((save) {
           if (!save) {
             _release(offer.id);
-          } else if (_comingFor(offer.id) != null) {
+            // Their own "no"; a question that was closed for them is none.
+            _arrivals.declined(offer.id);
+          } else {
+            _arrivals.accepted(offer.id);
+          }
+          if (save && _comingFor(offer.id) != null) {
             // Save leads straight to the page of the files, every one of
             // them waiting: nothing shows between the question and it.
             _changed();
@@ -1170,6 +1185,7 @@ class AppController extends ChangeNotifier {
   void _onEvent(ReceiverEvent event) {
     switch (event) {
       case OfferWithdrawn(:final id):
+        _arrivals.withdrawn(id);
         // A newer request may already have put up its own pop-up; only the
         // withdrawn request's pop-up is closed.
         if (id == _asking) {
@@ -1185,6 +1201,7 @@ class AppController extends ChangeNotifier {
         _changed();
       case FileSaved(:final index, :final count):
         _receiving = (index, count);
+        _arrivals.saved(event.id, event.row, index, event.name);
         final row = _comingFor(event.id)?.rows[event.row];
         if (row != null) {
           row
@@ -1195,6 +1212,7 @@ class AppController extends ChangeNotifier {
         }
         _changed();
       case FileArriving(:final id, :final row, :final received):
+        _arrivals.arriving(id, row, event.name, event.bytes);
         final coming = _comingFor(id);
         if (coming == null) break;
         final file = coming.rows.putIfAbsent(
@@ -1222,12 +1240,14 @@ class AppController extends ChangeNotifier {
         _folderBad = true;
         _changed();
       case TextReceived():
+        _arrivals.text(event.from);
         _sentHere(event.from);
         _changed();
         _textShown = _textShown
             .then((_) => _showText(event))
             .catchError((Object e) => log('text: $e'));
       case BatchFinished():
+        _arrivals.finished(event.id, event.folder, event.names);
         _release(event.id);
         if (_offered?.id == event.id) _offered = null;
         final coming = _coming;
@@ -1482,7 +1502,11 @@ class AppController extends ChangeNotifier {
       rethrow;
     }
     // Only the last key's circle is kept, when several came in a row.
-    if (turn == _keyTurns) _known.keepOnly(key.tag);
+    if (turn == _keyTurns) {
+      _known.keepOnly(key.tag);
+      // The history of the circle that was left went with it.
+      activity?.circleChanged();
+    }
     events.keyChanged(first: first);
     await _relisten();
   }

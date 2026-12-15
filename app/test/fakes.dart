@@ -498,6 +498,7 @@ class Phone {
     Map<String, String> from = const {'id': 'p1', 'name': 'Phone'},
     Map<String, int>? files,
     Set<String> copies = const {},
+    Map<String, String> folders = const {},
     Map<String, Object>? plan,
   }) async => jsonDecode(
     (await _send(
@@ -518,6 +519,8 @@ class Phone {
                   'name': key,
                   'bytes': value,
                   if (copies.contains(key)) 'copy': true,
+                  // The folder a file lies in, by its name.
+                  'folder': ?folders[key],
                 },
             ],
           // What a sender that checked for duplicates confirmed.

@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'activity.dart';
+import 'activity_recording.dart';
 import 'sync_scan.dart';
 import 'sync_store.dart';
 
@@ -250,6 +252,10 @@ class SyncIncoming extends ChangeNotifier {
 
   /// Gets the one action after a batch that saved something.
   SyncArrivalSink? sink;
+
+  /// The history, which gets every batch that saved something, also one
+  /// that is saved quietly. Without it nothing is recorded.
+  Activity? Function()? activity;
 
   /// Told of a question that is new, to put it before the user. A
   /// question that only changed (another count) is not told again: it
@@ -552,6 +558,7 @@ class SyncIncoming extends ChangeNotifier {
       );
       return store.incoming(circle, event.from.id, event.rule);
     });
+    _record(event, row?.record.folder);
     final after = row?.after ?? AfterArrival.notify;
     if (after == AfterArrival.quiet) return;
     sink?.arrived(
@@ -566,6 +573,26 @@ class SyncIncoming extends ChangeNotifier {
             : AfterArrival.notify,
       ),
     );
+  }
+
+  /// Writes the batch into the history: what was written now, never what
+  /// was in the book already. Whatever goes wrong with it, the batch is
+  /// saved and told as it was.
+  void _record(SyncBatchFinished event, String? folderName) {
+    try {
+      activity?.call()?.record(
+        syncArrivalRecord(
+          at: _now(),
+          from: event.from,
+          rule: event.rule,
+          folderName: folderName ?? syncFolderName(event.folder.path),
+          directory: event.folder,
+          names: event.names,
+        ),
+      );
+    } on Object {
+      // The history is not what receiving is for.
+    }
   }
 
   /// The receiver stopped listening (the app left the screen, the key

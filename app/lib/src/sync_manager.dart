@@ -13,6 +13,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'activity.dart';
+import 'activity_recording.dart';
 import 'peer_client.dart';
 import 'send_runner.dart';
 import 'settings.dart' show SavedDevice;
@@ -1650,9 +1652,43 @@ class SyncManager extends ChangeNotifier {
         : _BatchEnd.later;
   }
 
-  /// One batch to one device: what the device's book knows already,
-  /// what is there already, then the rest as uploads.
+  /// The history, which gets every batch of which a device confirmed a
+  /// file. Without it nothing is recorded.
+  Activity? Function()? activity;
+
+  /// One batch to one device, and then its record in the history: what
+  /// the device confirmed of it, however the batch ended. The ledger of
+  /// what was delivered is the batch's own and is written as ever;
+  /// nothing of the history is read back into it.
   Future<_BatchEnd> _batch(SyncRuleRow rule, SyncDestRow dest, Uri base) async {
+    final confirmed = <SyncBatchFile>[];
+    try {
+      return await _copyBatch(rule, dest, base, confirmed);
+    } finally {
+      try {
+        final record = syncBatchRecord(
+          at: _now(),
+          to: ActivityPeer(dest.device, dest.name),
+          rule: rule.id,
+          folderName: rule.name,
+          files: confirmed,
+        );
+        if (record != null) activity?.call()?.record(record);
+      } on Object {
+        // The history is not what copying is for.
+      }
+    }
+  }
+
+  /// One batch to one device: what the device's book knows already,
+  /// what is there already, then the rest as uploads. Each file the
+  /// device confirmed is added to [confirmed].
+  Future<_BatchEnd> _copyBatch(
+    SyncRuleRow rule,
+    SyncDestRow dest,
+    Uri base,
+    List<SyncBatchFile> confirmed,
+  ) async {
     final device = dest.device;
     final key = (rule.id, device);
     final all =
@@ -1708,6 +1744,15 @@ class SyncManager extends ChangeNotifier {
         ),
       );
       moved = true;
+      confirmed.add(
+        SyncBatchFile(
+          relPath: row.relPath,
+          bytes: row.bytes,
+          path: _pathOf(rule, row.relPath),
+          matched: matched,
+          savedAs: savedAs,
+        ),
+      );
     }
 
     void failed(SyncPendingRow row, String why, {bool counts = true}) {

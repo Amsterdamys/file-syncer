@@ -14,6 +14,7 @@ import 'direct_search.dart';
 import 'home_screen.dart';
 import 'ios_shell.dart';
 import 'joiner.dart';
+import 'activity_recording.dart';
 import 'known_devices.dart';
 import 'duplicate_check.dart';
 import 'peer_client.dart';
@@ -167,6 +168,8 @@ Future<void> _run({
     notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
   );
+  // The history of what is sent and received, in the same database.
+  attachActivity(app, known, log: debugPrint);
   // A new key ends the old key's connections at once.
   final client = PeerClient(access: () => app.access, keyChanges: app);
   // What the devices announce, and what they answer when asked directly:

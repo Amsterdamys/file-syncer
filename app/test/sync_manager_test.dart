@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/local_store.dart';
 import 'package:screensync/src/peer_client.dart' show OfferState;
 import 'package:screensync/src/sync_manager.dart';
 import 'package:screensync/src/sync_scan.dart';
+import 'package:screensync/src/sync_store.dart' show AfterArrival;
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
@@ -25,6 +27,9 @@ void main() {
   late File dbFile;
   late LocalStore store;
   late SyncManager m;
+
+  /// The history of the device that copies.
+  late Activity history;
   late FakeTimers timers;
   late LossyClient client;
   late Dev mac;
@@ -65,6 +70,12 @@ void main() {
       watch: (_) => changes.stream,
       log: log.add,
     );
+    history = Activity(
+      store: store.activity,
+      circle: () => 'tag',
+      now: () => clock,
+    );
+    m.activity = () => history;
     await m.start();
   }
 
@@ -1297,6 +1308,194 @@ void main() {
       m.keyChanged();
       expect(m.rules, isEmpty);
       expect(store.sync.rules('tag'), isEmpty);
+    });
+  });
+
+  group('Activity', () {
+    late String id;
+
+    setUp(() async {
+      id = await rule();
+      allow(mac, id);
+      await look();
+    });
+
+    List<ActivityOp> sentOps() => history.page()!.ops;
+    List<ActivityOp> gotOps() => mac.activity.page()!.ops;
+
+    test('a batch is one record on the device that copies and one on the '
+        'device that receives, each marked as auto-sync', () async {
+      put('a.png', text: 'aa');
+      put('Trip/b.png', text: 'bbb');
+      await look();
+      final sent = sentOps().single;
+      expect(sent.direction, ActivityDirection.sent);
+      expect(sent.kind, ActivityKind.autoSync);
+      expect(sent.folder, 'Screenshots');
+      expect(sent.rule, id);
+      expect(sent.result, ActivityResult.done);
+      expect(sent.at, clock);
+      expect(sent.peers, [ActivityPeer(mac.id, 'MacBook Pro')]);
+      final files = history.files(sent.id);
+      expect(
+        {for (final f in files) (f.folder, f.name, f.bytes)},
+        {(null, 'a.png', 2), ('Trip', 'b.png', 3)},
+      );
+      expect(
+        files.firstWhere((f) => f.name == 'a.png').localPath,
+        '${src.path}/a.png',
+      );
+      final outcomes = history.outcomes(sent.id);
+      expect(outcomes.map((o) => o.outcome).toSet(), {
+        ActivityOutcome.delivered,
+      });
+      expect(outcomes.map((o) => o.savedAs).toSet(), {'a.png', 'Trip/b.png'});
+
+      final got = gotOps().single;
+      expect(got.direction, ActivityDirection.received);
+      expect(got.kind, ActivityKind.autoSync);
+      expect(got.folder, 'Screenshots');
+      expect(got.rule, id);
+      expect(got.peers, [ActivityPeer(pixel.id, 'Pixel 8')]);
+      final saved = mac.activity.files(got.id);
+      expect(
+        {for (final f in saved) (f.folder, f.localName, f.bytes)},
+        {(null, 'a.png', 2), ('Trip', 'b.png', 3)},
+      );
+      expect(
+        saved.firstWhere((f) => f.localName == 'a.png').localPath,
+        '${mac.inbox.path}/Screenshots/a.png',
+      );
+      expect(mac.activity.fileState(saved.first), ActivityFileState.here);
+    });
+
+    test('a batch that is saved quietly is in the history all the '
+        'same', () async {
+      mac.incoming.changeAfterArrival(pixel.id, id, AfterArrival.quiet);
+      put('a.png');
+      await look();
+      expect(mac.sink.arrivals, isEmpty);
+      expect(gotOps().single.fileCount, 1);
+    });
+
+    test('a look that copies nothing records nothing, however often', () async {
+      await look();
+      await look();
+      expect(sentOps(), isEmpty);
+      expect(gotOps(), isEmpty);
+      put('a.png');
+      await look();
+      await look();
+      await look();
+      expect(sentOps(), hasLength(1));
+      expect(gotOps(), hasLength(1));
+    });
+
+    test('files that are all there already are no transfer: nothing is '
+        'recorded on either device', () async {
+      File('${mac.inbox.path}/Screenshots/same.png')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('the very same');
+      put('same.png', text: 'the very same');
+      await look();
+      expect(dest(id, mac).matched, 1);
+      expect(sentOps(), isEmpty);
+      expect(gotOps(), isEmpty);
+    });
+
+    test('in a batch that copies something, a file that was there is '
+        '"already there"', () async {
+      File('${mac.inbox.path}/Screenshots/same.png')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('the very same');
+      put('same.png', text: 'the very same');
+      put('new.png');
+      await look();
+      final op = sentOps().single;
+      final names = {for (final f in history.files(op.id)) f.item: f.name};
+      expect(
+        {for (final o in history.outcomes(op.id)) names[o.item]: o.outcome},
+        {
+          'new.png': ActivityOutcome.delivered,
+          'same.png': ActivityOutcome.alreadyThere,
+        },
+      );
+      // The device that receives tells of what it wrote, and no more.
+      expect(
+        mac.activity.files(gotOps().single.id).single.localName,
+        'new.png',
+      );
+    });
+
+    test('an answer that is lost: each file is in each history once, and '
+        'nothing is recorded as arriving twice', () async {
+      put('a.png');
+      put('b.png');
+      client.loseAnswerOf = 1;
+      await look();
+      timers.elapse(const Duration(seconds: 5));
+      await m.settled();
+      await pumpEventQueue();
+      expect(dest(id, mac).saved, 2);
+      final sent = [
+        for (final op in sentOps())
+          for (final f in history.files(op.id)) f.name,
+      ]..sort();
+      expect(sent, ['a.png', 'b.png']);
+      final got = [
+        for (final op in gotOps())
+          for (final f in mac.activity.files(op.id)) f.localName,
+      ]..sort();
+      expect(got, ['a.png', 'b.png']);
+    });
+
+    test('clearing the history on both devices copies nothing again and '
+        'leaves what auto-sync keeps', () async {
+      put('a.png');
+      await look();
+      int rows(LocalStore s, String table) =>
+          s.database.select('SELECT COUNT(*) AS n FROM $table').single['n']
+              as int;
+      final delivered = rows(store, 'sync_delivered');
+      final book = rows(mac.store!, 'sync_book');
+      expect(history.clear(), isTrue);
+      expect(mac.activity.clear(), isTrue);
+      final uploads = client.uploads;
+      await look();
+      await look();
+      expect(client.uploads, uploads);
+      expect(mac.files(), ['a.png']);
+      expect(rows(store, 'sync_delivered'), delivered);
+      expect(rows(mac.store!, 'sync_book'), book);
+      expect(m.rules.single.destinations.single.saved, 1);
+      expect(sentOps(), isEmpty);
+      expect(gotOps(), isEmpty);
+      // What is copied after the clearing is recorded anew.
+      put('b.png');
+      await look();
+      expect(sentOps(), hasLength(1));
+      expect(gotOps(), hasLength(1));
+    });
+
+    test('a history that cannot be written holds up neither device', () async {
+      store.activity.failNextWrite();
+      mac.store!.activity.failNextWrite();
+      put('a.png');
+      await look();
+      expect(mac.files(), ['a.png']);
+      expect(dest(id, mac).saved, 1);
+      expect(dest(id, mac).state, SyncDestState.upToDate);
+      expect(mac.told, ['a.png']);
+      expect(sentOps(), isEmpty);
+      expect(gotOps(), isEmpty);
+    });
+
+    test('the history says nothing in the log', () async {
+      put('holiday secret.png');
+      await look();
+      expect(sentOps(), hasLength(1));
+      expect(log.join('\n'), isNot(contains('holiday')));
+      expect(mac.log.where((l) => l.contains('activity')), isEmpty);
     });
   });
 }

@@ -13,6 +13,7 @@ import 'connection_check.dart';
 import 'controller.dart';
 import 'direct_search.dart';
 import 'joiner.dart';
+import 'activity_recording.dart';
 import 'known_devices.dart';
 import 'login_item.dart';
 import 'duplicate_check.dart';
@@ -108,6 +109,8 @@ Future<void> _macMain() async {
     log: log,
     keepAwake: awake.receiving,
   );
+  // The history of what is sent and received, in the same database.
+  attachActivity(controller, known, log: log);
   final (send, joiner, sync) = _sender(
     controller,
     known,
@@ -180,6 +183,8 @@ Future<void> _windowsMain() async {
     windows: true,
     log: log,
   );
+  // The history of what is sent and received, in the same database.
+  attachActivity(controller, known, log: log);
   // Set once auto-sync is made, below: it stops with the app.
   AutoSync? autoSync;
   Future<void> quit() async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/local_store.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/sync_incoming.dart';
@@ -96,6 +97,9 @@ class Dev {
 
   LocalStore? store;
   late SyncIncoming incoming;
+
+  /// What this device's history holds.
+  late Activity activity;
   Receiver? receiver;
   final sink = ArrivalSink();
   final events = <SyncEvent>[];
@@ -121,6 +125,8 @@ class Dev {
       circle: () => 'tag',
       receivingFolder: () => inbox.path,
     )..sink = sink;
+    activity = Activity(store: store!.activity, circle: () => 'tag');
+    incoming.activity = () => activity;
     final r = receiver = await Receiver.start(
       security: testIdentity.serverContext(),
       folder: () => inbox,
