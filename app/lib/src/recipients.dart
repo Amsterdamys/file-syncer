@@ -503,8 +503,26 @@ class _Drag {
   String? target;
 }
 
+/// How far outside a place the dashed rim is drawn that marks where the
+/// lifted tile would land: as far as the grid keeps free around its
+/// tiles ([RecipientList.gridPad]).
+const double kSlotRim = 3;
+
+/// A tile on its way to the place the lifted tile left, or back home:
+/// how far from its own place it is drawn, from where to where.
+class _Slide {
+  _Slide(this.clock);
+
+  final AnimationController clock;
+  Offset from = Offset.zero;
+  Offset to = Offset.zero;
+
+  Offset get now =>
+      Offset.lerp(from, to, Curves.easeOutCubic.transform(clock.value))!;
+}
+
 class _RecipientListState extends State<RecipientList>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _scroll = ScrollController();
 
   /// The grid as it shows, and the tiles inside it: where a pointer is
@@ -532,6 +550,11 @@ class _RecipientListState extends State<RecipientList>
     duration: RecipientList.travel,
   )..addListener(() => setState(() {}));
   Map<String, Offset> _travelFrom = const {};
+
+  /// The tile the lifted one is over, shown where it would go: at the
+  /// place the lifted tile left. And the one that was there a moment
+  /// ago, on its way home. Never the lifted tile itself.
+  final _slides = <String, _Slide>{};
 
   /// The grid as it was last built: the ids in their places, how many
   /// to a row, and how large a tile is.
@@ -588,6 +611,9 @@ class _RecipientListState extends State<RecipientList>
     _lifted?.remove();
     _lifted?.dispose();
     _travel.dispose();
+    for (final slide in _slides.values) {
+      slide.clock.dispose();
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -698,11 +724,43 @@ class _RecipientListState extends State<RecipientList>
     overlay.insert(entry);
     _edge = Timer.periodic(const Duration(milliseconds: 16), _edgeTick);
     drag.target = _targetOf(drag);
+    _preview(drag, null, drag.target);
     setState(() {});
   }
 
+  /// Where the lifted tile is drawn, in the window: a little above the
+  /// pointer, so that a finger does not hide it.
+  Offset _liftedAt(_Drag drag) =>
+      drag.pointer - drag.grab - Offset(0, drag.touch ? 10 : 4);
+
+  /// The tile the lifted one is over: the one whose place holds the
+  /// middle of the lifted tile as it is drawn. The eye follows the tile,
+  /// not the finger under it, which may hold it by a corner. The places
+  /// are those of the grid as it stood when the tile lifted, wherever
+  /// the tiles are drawn meanwhile: a tile that has gone to the free
+  /// place is still found at its own. And it stays the one until the
+  /// middle is clearly out of its place (half the gap beyond it), so
+  /// that a hand resting on an edge does not send it back and forth.
   String? _targetOf(_Drag drag) {
-    final under = _tileAt(drag.pointer);
+    final middle = _liftedAt(drag) + Offset(_tileW / 2, _cell / 2);
+    final held = drag.target;
+    final pane = _paneKey.currentContext?.findRenderObject();
+    final wrap = _wrapKey.currentContext?.findRenderObject();
+    if (held != null &&
+        pane is RenderBox &&
+        wrap is RenderBox &&
+        pane.hasSize &&
+        wrap.hasSize) {
+      final index = _ids.indexOf(held);
+      if (index >= 0 &&
+          (pane.localToGlobal(Offset.zero) & pane.size).contains(middle) &&
+          (_place(index) & Size(_tileW, _cell))
+              .inflate(_gap / 2)
+              .contains(wrap.globalToLocal(middle))) {
+        return held;
+      }
+    }
+    final under = _tileAt(middle);
     return under == drag.id ? null : under;
   }
 
@@ -711,7 +769,50 @@ class _RecipientListState extends State<RecipientList>
     if (drag == null) return;
     final target = _targetOf(drag);
     if (target == drag.target) return;
+    final before = drag.target;
     setState(() => drag.target = target);
+    _preview(drag, before, target);
+  }
+
+  /// The tile the lifted one came over goes to the place that is free,
+  /// and the one it left goes home. Where the system asks for less
+  /// motion nothing travels: the rim and the words say it.
+  void _preview(_Drag drag, String? before, String? target) {
+    if (before != null) _slideTo(before, Offset.zero);
+    if (target == null || MediaQuery.disableAnimationsOf(context)) return;
+    final from = drag.order.indexOf(target);
+    final to = drag.order.indexOf(drag.id);
+    if (from < 0 || to < 0) return;
+    _slideTo(target, _place(to) - _place(from));
+  }
+
+  /// The tile [id] travels from where it is drawn now to [to], measured
+  /// from its own place.
+  void _slideTo(String id, Offset to) {
+    var slide = _slides[id];
+    if (slide == null) {
+      if (to == Offset.zero) return;
+      slide = _slides[id] = _Slide(
+        AnimationController(vsync: this, duration: RecipientList.travel),
+      );
+      slide.clock.addListener(() => setState(() {}));
+    }
+    final from = slide.now;
+    slide
+      ..from = from
+      ..to = to;
+    if (from == to) {
+      slide.clock.value = 1;
+    } else {
+      slide.clock.forward(from: 0);
+    }
+  }
+
+  /// Every tile that is drawn apart from its place goes home.
+  void _slidesHome() {
+    for (final id in [..._slides.keys]) {
+      _slideTo(id, Offset.zero);
+    }
   }
 
   void _dragTo(Offset global) {
@@ -727,10 +828,23 @@ class _RecipientListState extends State<RecipientList>
   void _drop() {
     final drag = _drag;
     if (drag == null) return;
-    final target = _targetOf(drag);
-    _endDrag();
+    _retarget();
+    final target = drag.target;
+    final wrap = _wrapKey.currentContext?.findRenderObject();
+    final held = wrap is RenderBox && wrap.hasSize
+        ? wrap.globalToLocal(_liftedAt(drag))
+        : null;
+    _endDrag(keep: target);
     if (target == null) return;
-    _move(drag.id, target, shown: drag.order, group: drag.group);
+    final done = _move(
+      drag.id,
+      target,
+      shown: drag.order,
+      group: drag.group,
+      held: held,
+    );
+    // Not exchanged after all: the other tile goes home.
+    if (!done) _slidesHome();
   }
 
   /// The lifted tile goes back to its place, and nothing is written.
@@ -740,7 +854,12 @@ class _RecipientListState extends State<RecipientList>
     if (mounted) _say(s.moveCancelled);
   }
 
-  void _endDrag() {
+  /// The lifted tile is gone from over the page. A tile that was shown
+  /// at the free place goes home, but for [keep], which is let go over.
+  void _endDrag({String? keep}) {
+    for (final id in [..._slides.keys]) {
+      if (id != keep) _slideTo(id, Offset.zero);
+    }
     _edge?.cancel();
     _edge = null;
     _lifted?.remove();
@@ -795,7 +914,7 @@ class _RecipientListState extends State<RecipientList>
     final tile = _tiles[drag.id];
     final overlay = context.findAncestorRenderObjectOfType<RenderBox>();
     if (tile == null) return const SizedBox.shrink();
-    var at = drag.pointer - drag.grab - Offset(0, drag.touch ? 10 : 4);
+    var at = _liftedAt(drag);
     if (overlay != null && overlay.hasSize) at = overlay.globalToLocal(at);
     final still = MediaQuery.disableAnimationsOf(context);
     final Widget copy = RecipientTile(
@@ -832,7 +951,17 @@ class _RecipientListState extends State<RecipientList>
   /// [a] and [b] exchange their places. When that is saved, a screen
   /// reader is told once, the two tiles travel to their places (unless
   /// the system asks for less motion), and [a] is brought into view.
-  void _move(String a, String b, {List<String>? shown, String? group}) {
+  ///
+  /// A tile that was carried and let go of at [held] (among the tiles)
+  /// settles from there, and [b], which was shown at its new place
+  /// already, is not moved a second time. Whether they were exchanged.
+  bool _move(
+    String a,
+    String b, {
+    List<String>? shown,
+    String? group,
+    Offset? held,
+  }) {
     final before = [...(shown ?? _ids)];
     final done = send.swapDevices(
       a,
@@ -840,7 +969,8 @@ class _RecipientListState extends State<RecipientList>
       shown: before,
       group: group ?? send.orderGroup,
     );
-    if (done) _moved(before, a, b);
+    if (done) _moved(before, a, b, held: held);
+    return done;
   }
 
   void _undo() {
@@ -855,7 +985,7 @@ class _RecipientListState extends State<RecipientList>
     if (notice != null && send.retryOrder()) _moved(before, notice.a, notice.b);
   }
 
-  void _moved(List<String> before, String a, String b) {
+  void _moved(List<String> before, String a, String b, {Offset? held}) {
     if (!mounted) return;
     final rows = send.recipients;
     final after = [for (final row in rows) row.device.id];
@@ -873,7 +1003,26 @@ class _RecipientListState extends State<RecipientList>
     );
     final wasA = before.indexOf(a);
     final wasB = before.indexOf(b);
-    if (!MediaQuery.disableAnimationsOf(context) && wasA >= 0 && wasB >= 0) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (!still && held != null && wasB >= 0) {
+      // Let go of: the carried tile comes down from where it was held.
+      // The other is drawn where it is this moment, now measured from
+      // its new place, and finishes its way if it was still on it.
+      _travelFrom = {a: held - _place(ia)};
+      _travel.forward(from: 0);
+      final slide = _slides[b];
+      if (slide != null) {
+        final now = slide.now + _place(wasB) - _place(ib);
+        slide
+          ..from = now
+          ..to = now;
+        slide.clock.value = 1;
+        _slideTo(b, Offset.zero);
+      } else {
+        _slidesHome();
+      }
+    } else if (!still && wasA >= 0 && wasB >= 0) {
+      _slidesHome();
       _travelFrom = {
         a: _place(wasA) - _place(ia),
         b: _place(wasB) - _place(ib),
@@ -1254,6 +1403,14 @@ class _RecipientListState extends State<RecipientList>
     final onWay = _travel.isAnimating
         ? 1 - Curves.easeOutCubic.transform(_travel.value)
         : 0.0;
+    // How far the place the lifted tile would land at is from its own,
+    // while it is over a tile that has gone there.
+    Offset? landing;
+    if (drag != null && !MediaQuery.disableAnimationsOf(context)) {
+      final from = _ids.indexOf(drag.id);
+      final to = drag.target == null ? -1 : _ids.indexOf(drag.target!);
+      if (from >= 0 && to >= 0) landing = _place(to) - _place(from);
+    }
     final built = [
       for (final (i, row) in rows.indexed)
         RecipientTile(
@@ -1278,11 +1435,17 @@ class _RecipientListState extends State<RecipientList>
                   choosing: choosing,
                   faded: drag?.id == row.device.id,
                   target: drag != null && drag.target == row.device.id,
+                  // Its place has gone to where it would land, while
+                  // the tile that stands there is shown at this one.
+                  slot: drag?.id == row.device.id ? landing : null,
                   picked: _picked == row.device.id,
                   quiet: drag != null,
-                  shift: onWay == 0
-                      ? Offset.zero
-                      : (_travelFrom[row.device.id] ?? Offset.zero) * onWay,
+                  shift:
+                      (onWay == 0
+                          ? Offset.zero
+                          : (_travelFrom[row.device.id] ?? Offset.zero) *
+                                onWay) +
+                      (_slides[row.device.id]?.now ?? Offset.zero),
                   onLift: choosing
                       ? null
                       : (at, {required touch}) =>
@@ -2415,74 +2578,110 @@ class _RecipientTileState extends State<RecipientTile> {
   /// on it, the mouse that drags it, and Alt with an arrow.
   Widget _movable(Widget body, TileReorder reorder) {
     final lift = reorder.onLift;
+    final slot = reorder.slot;
     return Transform.translate(
       offset: reorder.shift,
-      child: Opacity(
-        // The place a lifted tile left stays, paler.
-        opacity: reorder.faded ? 0.38 : 1,
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: (node, event) => _moveKey(event, reorder),
-          child: RawGestureDetector(
-            excludeFromSemantics: true,
-            // While two tiles are chosen by tapping nothing lifts: a
-            // finger that rests and lets go has tapped.
-            gestures: lift == null
-                ? const {}
-                : {
-                    // A finger: the tile lifts once it has rested; a finger
-                    // that moves before that scrolls.
-                    LongPressGestureRecognizer:
-                        GestureRecognizerFactoryWithHandlers<
-                          LongPressGestureRecognizer
-                        >(
-                          () => LongPressGestureRecognizer(
-                            duration: RecipientList.liftAfter,
-                            supportedDevices: const {PointerDeviceKind.touch},
-                          ),
-                          (recognizer) {
-                            recognizer.onLongPressStart = (details) {
-                              lift(details.globalPosition, touch: true);
-                            };
-                            recognizer.onLongPressMoveUpdate = (details) {
-                              reorder.onDragTo?.call(details.globalPosition);
-                            };
-                            recognizer.onLongPressEnd = (_) {
-                              reorder.onDrop?.call();
-                            };
-                            recognizer.onLongPressCancel = reorder.onDragCancel;
-                          },
-                        ),
-                    // A mouse or a pen: the tile lifts as soon as it is moved.
-                    PanGestureRecognizer:
-                        GestureRecognizerFactoryWithHandlers<
-                          PanGestureRecognizer
-                        >(
-                          () => PanGestureRecognizer(
-                            supportedDevices: const {
-                              PointerDeviceKind.mouse,
-                              PointerDeviceKind.stylus,
-                              PointerDeviceKind.invertedStylus,
-                            },
-                          ),
-                          (recognizer) {
-                            recognizer.onStart = (details) {
-                              lift(details.globalPosition, touch: false);
-                            };
-                            recognizer.onUpdate = (details) {
-                              reorder.onDragTo?.call(details.globalPosition);
-                            };
-                            recognizer.onEnd = (_) {
-                              reorder.onDrop?.call();
-                            };
-                            recognizer.onCancel = reorder.onDragCancel;
-                          },
-                        ),
-                  },
-            child: body,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Opacity(
+            // The place a lifted tile left stays, paler; not while another
+            // tile is shown there.
+            opacity: slot != null ? 0 : (reorder.faded ? 0.38 : 1),
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (node, event) => _moveKey(event, reorder),
+              child: RawGestureDetector(
+                excludeFromSemantics: true,
+                // While two tiles are chosen by tapping nothing lifts: a
+                // finger that rests and lets go has tapped.
+                gestures: lift == null
+                    ? const {}
+                    : {
+                        // A finger: the tile lifts once it has rested; a finger
+                        // that moves before that scrolls.
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              LongPressGestureRecognizer
+                            >(
+                              () => LongPressGestureRecognizer(
+                                duration: RecipientList.liftAfter,
+                                supportedDevices: const {
+                                  PointerDeviceKind.touch,
+                                },
+                              ),
+                              (recognizer) {
+                                recognizer.onLongPressStart = (details) {
+                                  lift(details.globalPosition, touch: true);
+                                };
+                                recognizer.onLongPressMoveUpdate = (details) {
+                                  reorder.onDragTo?.call(
+                                    details.globalPosition,
+                                  );
+                                };
+                                recognizer.onLongPressEnd = (_) {
+                                  reorder.onDrop?.call();
+                                };
+                                recognizer.onLongPressCancel =
+                                    reorder.onDragCancel;
+                              },
+                            ),
+                        // A mouse or a pen: the tile lifts as soon as it is moved.
+                        PanGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              PanGestureRecognizer
+                            >(
+                              () => PanGestureRecognizer(
+                                supportedDevices: const {
+                                  PointerDeviceKind.mouse,
+                                  PointerDeviceKind.stylus,
+                                  PointerDeviceKind.invertedStylus,
+                                },
+                              ),
+                              (recognizer) {
+                                recognizer.onStart = (details) {
+                                  lift(details.globalPosition, touch: false);
+                                };
+                                recognizer.onUpdate = (details) {
+                                  reorder.onDragTo?.call(
+                                    details.globalPosition,
+                                  );
+                                };
+                                recognizer.onEnd = (_) {
+                                  reorder.onDrop?.call();
+                                };
+                                recognizer.onCancel = reorder.onDragCancel;
+                              },
+                            ),
+                      },
+                child: body,
+              ),
+            ),
           ),
-        ),
+          // Where the lifted tile would land: a dashed rim a little
+          // outside that place, so that it shows around the tile held
+          // over it.
+          if (slot != null)
+            Positioned(
+              left: slot.dx - kSlotRim,
+              top: slot.dy - kSlotRim,
+              width: widget.width + 2 * kSlotRim,
+              height: widget.height + 2 * kSlotRim,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  key: const ValueKey('drop-slot'),
+                  painter: _DashedBorder(
+                    color: Palette.of(context).selection,
+                    radius: widget.style.radius + kSlotRim,
+                    width: 3,
+                    dash: 7,
+                    space: 6,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -2522,6 +2721,7 @@ class TileReorder {
     this.choosing = false,
     this.faded = false,
     this.target = false,
+    this.slot,
     this.picked = false,
     this.quiet = false,
     this.shift = Offset.zero,
@@ -2546,6 +2746,12 @@ class TileReorder {
 
   /// The lifted tile is over it.
   final bool target;
+
+  /// It is the tile that is lifted, and it is over another: how far
+  /// from its own place the place it would land at is. That place is
+  /// marked with a dashed rim, and its own pale copy is not drawn: the
+  /// other tile is shown there.
+  final Offset? slot;
 
   /// It is the first of two tiles tapped to exchange.
   final bool picked;

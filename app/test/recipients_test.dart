@@ -2220,9 +2220,14 @@ void main() {
       await finger.up();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
+      // The lifted tile comes down from where it was held, a little
+      // above the finger; the other one travels to the free place.
       final onWay = tester.getRect(inTile('d1', 'tile-surface'));
-      expect(onWay.left, greaterThan(was['d1']!.left));
-      expect(onWay.left, lessThan(was['d2']!.left));
+      expect(onWay.top, lessThan(was['d2']!.top));
+      expect((onWay.center - was['d2']!.center).distance, lessThan(12));
+      final other = tester.getRect(inTile('d2', 'tile-surface'));
+      expect(other.left, greaterThan(was['d1']!.left));
+      expect(other.left, lessThan(was['d2']!.left));
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.getRect(tile('d1')), was['d2']);
       expect(tester.getRect(tile('d2')), was['d1']);
@@ -2299,6 +2304,362 @@ void main() {
         });
       }
     }
+
+    // ------------------------------------------------ the swap, shown first
+
+    group('the swap is shown before the tile is let go of', () {
+      final slot = find.byKey(const ValueKey('drop-slot'));
+      Rect drawn(WidgetTester tester, String id) =>
+          tester.getRect(inTile(id, 'tile-surface'));
+      double ghost(WidgetTester tester, String id) => tester
+          .widget<Opacity>(
+            find.descendant(of: tile(id), matching: find.byType(Opacity)).first,
+          )
+          .opacity;
+
+      /// The tile [id] is lifted: by a finger that rests on it, or by a
+      /// mouse that moves it.
+      Future<TestGesture> take(
+        WidgetTester tester,
+        String id, {
+        required bool mouse,
+      }) async {
+        if (!mouse) return hold(tester, id);
+        final pointer = await tester.startGesture(
+          centre(tester, id),
+          kind: PointerDeviceKind.mouse,
+        );
+        await pointer.moveBy(const Offset(12, 6));
+        await tester.pump();
+        return pointer;
+      }
+
+      /// The pointer moves until the middle of the lifted tile is at
+      /// [to].
+      Future<void> carry(
+        WidgetTester tester,
+        TestGesture pointer,
+        Offset to,
+      ) async {
+        await pointer.moveBy(to - tester.getCenter(lifted));
+        await tester.pump();
+      }
+
+      Future<void> wait(WidgetTester tester, int ms) =>
+          tester.pump(Duration(milliseconds: ms));
+
+      /// [rect] is on its way between [a] and [b]: at neither, and
+      /// nearer to each than they are to each other.
+      void between(Rect rect, Rect a, Rect b, [String? reason]) {
+        final whole = (a.center - b.center).distance;
+        for (final end in [a, b]) {
+          final left = (rect.center - end.center).distance;
+          expect(left, greaterThan(0.5), reason: reason);
+          expect(left, lessThan(whole), reason: reason);
+        }
+      }
+
+      for (final desktop in [false, true]) {
+        for (final mouse in [false, true]) {
+          final how =
+              '${mouse ? 'a mouse' : 'a finger'} on a '
+              '${desktop ? 'computer' : 'phone'}';
+
+          testWidgets('$how: the tile under the lifted one has the rim and '
+              'is named, and goes to the place the lifted one left; on to '
+              'another, it goes home and that one comes; over no tile, '
+              'all are at home', (tester) async {
+            send.rows = devices(6, chosen: 1);
+            await pump(tester, list(desktop: desktop), desktop: desktop);
+            final was = {
+              for (final id in order()) id: tester.getRect(tile(id)),
+            };
+            final shown = {for (final id in order()) id: drawn(tester, id)};
+            final pointer = await take(tester, 'd1', mouse: mouse);
+            expect(lifted, findsOneWidget);
+            expect(find.text('Drop on another device'), findsOneWidget);
+            expect(slot, findsNothing);
+            expect(ghost(tester, 'd1'), closeTo(0.38, 0.01));
+
+            await carry(tester, pointer, was['d2']!.center);
+            expect(find.text('Swap with Studio'), findsOneWidget);
+            expect(painter(tester, 'd2').borderWidth, 3);
+            expect(painter(tester, 'd2').border, Palette.light.selection);
+            // It has not jumped: it is on its way.
+            expect(drawn(tester, 'd2'), shown['d2']);
+            await wait(tester, 80);
+            between(drawn(tester, 'd2'), shown['d2']!, shown['d1']!);
+            await wait(tester, 150);
+            expect(drawn(tester, 'd2'), shown['d1']);
+            expect(painter(tester, 'd2').borderWidth, 3);
+            // The places themselves stay as they were.
+            for (final id in order()) {
+              expect(tester.getRect(tile(id)), was[id], reason: id);
+            }
+            // Where it will land is marked; its own pale place is gone.
+            expect(tester.getRect(slot), was['d2']!.inflate(3));
+            expect(ghost(tester, 'd1'), 0);
+            // Only those two move.
+            for (final id in ['d0', 'd3', 'd4', 'd5']) {
+              expect(drawn(tester, id), shown[id], reason: id);
+            }
+
+            await carry(tester, pointer, was['d4']!.center);
+            expect(find.text('Swap with Windows laptop'), findsOneWidget);
+            await wait(tester, 80);
+            between(drawn(tester, 'd2'), shown['d2']!, shown['d1']!);
+            between(drawn(tester, 'd4'), shown['d4']!, shown['d1']!);
+            await wait(tester, 150);
+            expect(drawn(tester, 'd2'), shown['d2']);
+            expect(drawn(tester, 'd4'), shown['d1']);
+            expect(painter(tester, 'd2').borderWidth, 1);
+            expect(tester.getRect(slot), was['d4']!.inflate(3));
+
+            // Over its own place again: over no other tile.
+            await carry(tester, pointer, was['d1']!.center);
+            await wait(tester, 250);
+            expect(find.text('Drop on another device'), findsOneWidget);
+            expect(slot, findsNothing);
+            expect(ghost(tester, 'd1'), closeTo(0.38, 0.01));
+            for (final id in order()) {
+              expect(drawn(tester, id), shown[id], reason: id);
+            }
+            await pointer.up();
+            await tester.pumpAndSettle();
+            expect(order(), ['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+            expect(app.order, isNull);
+          });
+
+          testWidgets('$how: let go over a tile, the lifted one settles '
+              'where that tile stood, and that tile, which is there '
+              'already, does not move again', (tester) async {
+            send.rows = devices(6, chosen: 1);
+            await pump(tester, list(desktop: desktop), desktop: desktop);
+            final was = {
+              for (final id in order()) id: tester.getRect(tile(id)),
+            };
+            final shown = {for (final id in order()) id: drawn(tester, id)};
+            final pointer = await take(tester, 'd1', mouse: mouse);
+            await carry(tester, pointer, was['d2']!.center);
+            await wait(tester, 250);
+            expect(drawn(tester, 'd2'), shown['d1']);
+            final held = tester.getRect(lifted).center;
+            await pointer.up();
+            await tester.pump();
+            expect(lifted, findsNothing);
+            expect(slot, findsNothing);
+            expect(order(), ['d0', 'd2', 'd1', 'd3', 'd4', 'd5']);
+            // The lifted tile comes from where it was held, not from its
+            // old place.
+            expect((drawn(tester, 'd1').center - held).distance, lessThan(8));
+            for (var i = 0; i < 20; i++) {
+              expect(drawn(tester, 'd2'), shown['d1'], reason: 'frame $i');
+              await wait(tester, 16);
+            }
+            await tester.pumpAndSettle();
+            expect(drawn(tester, 'd1'), shown['d2']);
+            expect(drawn(tester, 'd2'), shown['d1']);
+            expect(tester.getRect(tile('d1')), was['d2']);
+            expect(tester.getRect(tile('d2')), was['d1']);
+            for (final id in ['d0', 'd3', 'd4', 'd5']) {
+              expect(drawn(tester, id), shown[id], reason: id);
+            }
+            expect(ticks(), ['d0']);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+
+      testWidgets('let go while the other tile is still on its way: it '
+          'goes on from where it is, with no jump', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list());
+        final was = {for (final id in order()) id: tester.getRect(tile(id))};
+        final shown = {for (final id in order()) id: drawn(tester, id)};
+        final finger = await hold(tester, 'd1');
+        await carry(tester, finger, was['d2']!.center);
+        await wait(tester, 80);
+        final before = drawn(tester, 'd2');
+        await finger.up();
+        await tester.pump();
+        expect(order().sublist(0, 3), ['d0', 'd2', 'd1']);
+        expect(
+          (drawn(tester, 'd2').center - before.center).distance,
+          lessThan(1),
+        );
+        await wait(tester, 60);
+        final later = drawn(tester, 'd2');
+        expect(
+          (later.center - shown['d1']!.center).distance,
+          lessThan((before.center - shown['d1']!.center).distance),
+        );
+        await tester.pumpAndSettle();
+        expect(drawn(tester, 'd2'), shown['d1']);
+        expect(drawn(tester, 'd1'), shown['d2']);
+      });
+
+      testWidgets('the tile is looked for under the middle of the lifted '
+          'tile, not under the pointer', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list(desktop: true), desktop: true);
+        final was = {for (final id in order()) id: tester.getRect(tile(id))};
+        // Taken near its right edge.
+        final mouse = await tester.startGesture(
+          was['d0']!.centerRight - const Offset(14, 0),
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.moveBy(const Offset(12, 0));
+        await tester.pump();
+        expect(lifted, findsOneWidget);
+        // The pointer is over the next tile; most of the lifted one is
+        // still over its own place.
+        await mouse.moveTo(was['d1']!.centerLeft + const Offset(10, 0));
+        await tester.pump();
+        expect(was['d0']!.contains(tester.getCenter(lifted)), isTrue);
+        expect(find.text('Drop on another device'), findsOneWidget);
+        await carry(tester, mouse, was['d1']!.center);
+        expect(find.text('Swap with iPad'), findsOneWidget);
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(order().sublist(0, 2), ['d1', 'd0']);
+      });
+
+      testWidgets('resting on the edge of the place the tile left does not '
+          'make it go back and forth', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list());
+        final was = {for (final id in order()) id: tester.getRect(tile(id))};
+        final shown = {for (final id in order()) id: drawn(tester, id)};
+        final finger = await hold(tester, 'd1');
+        await carry(tester, finger, was['d2']!.center);
+        await wait(tester, 250);
+        expect(drawn(tester, 'd2'), shown['d1']);
+        // Nothing is drawn under the finger now; the place still counts.
+        for (var i = 0; i < 12; i++) {
+          await wait(tester, 16);
+          expect(find.text('Swap with Studio'), findsOneWidget);
+          expect(drawn(tester, 'd2'), shown['d1']);
+        }
+        // On its edge, and a little to each side of it.
+        final edge = Offset(was['d2']!.left, was['d2']!.center.dy);
+        for (final by in [0.0, -1.0, 1.0, -2.0, 0.5, -3.0, 2.0, -1.5]) {
+          await carry(tester, finger, edge + Offset(by, 0));
+          await wait(tester, 16);
+          expect(find.text('Swap with Studio'), findsOneWidget, reason: '$by');
+          expect(drawn(tester, 'd2'), shown['d1'], reason: '$by');
+        }
+        // Well inside its own place again: the other goes home.
+        await carry(tester, finger, was['d1']!.center);
+        expect(find.text('Drop on another device'), findsOneWidget);
+        await wait(tester, 250);
+        expect(drawn(tester, 'd2'), shown['d2']);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(app.order, isNull);
+      });
+
+      testWidgets('Escape, or a gesture the system takes away: the other '
+          'tile goes home and nothing is saved', (tester) async {
+        for (final escape in [true, false]) {
+          send = TickingSend(app, now: () => now)..rows = devices(6);
+          await pump(tester, list(desktop: true), desktop: true);
+          final was = {for (final id in order()) id: tester.getRect(tile(id))};
+          final shown = {for (final id in order()) id: drawn(tester, id)};
+          final pointer = await take(tester, 'd1', mouse: escape);
+          await carry(tester, pointer, was['d2']!.center);
+          await wait(tester, 250);
+          expect(drawn(tester, 'd2'), shown['d1']);
+          if (escape) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            await pointer.cancel();
+          }
+          await tester.pump();
+          expect(lifted, findsNothing);
+          expect(slot, findsNothing);
+          await wait(tester, 80);
+          between(drawn(tester, 'd2'), shown['d2']!, shown['d1']!);
+          await wait(tester, 200);
+          for (final id in order()) {
+            expect(drawn(tester, id), shown[id], reason: id);
+          }
+          expect(ghost(tester, 'd1'), 1);
+          expect(order(), ['d0', 'd1', 'd2', 'd3', 'd4', 'd5']);
+          expect(app.order, isNull);
+          if (escape) await pointer.up();
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('less motion: nothing travels; the rim and the words '
+          'say it', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list(), still: true);
+        final shown = {for (final id in order()) id: drawn(tester, id)};
+        final finger = await hold(tester, 'd1');
+        await carry(tester, finger, shown['d2']!.center);
+        for (var i = 0; i < 15; i++) {
+          await wait(tester, 16);
+          for (final id in order()) {
+            expect(drawn(tester, id), shown[id], reason: id);
+          }
+        }
+        expect(find.text('Swap with Studio'), findsOneWidget);
+        expect(painter(tester, 'd2').borderWidth, 3);
+        expect(slot, findsNothing);
+        expect(ghost(tester, 'd1'), closeTo(0.38, 0.01));
+        await finger.up();
+        await tester.pump();
+        expect(drawn(tester, 'd1'), shown['d2']);
+        expect(drawn(tester, 'd2'), shown['d1']);
+      });
+
+      testWidgets('dark: the rim and the mark of the place are the dark '
+          'look\'s violet', (tester) async {
+        send.rows = devices(6);
+        await pump(tester, list(), brightness: Brightness.dark);
+        final was = {for (final id in order()) id: tester.getRect(tile(id))};
+        final finger = await hold(tester, 'd1');
+        await carry(tester, finger, was['d2']!.center);
+        await wait(tester, 250);
+        expect(painter(tester, 'd2').border, Palette.dark.selection);
+        expect(tester.getRect(slot), was['d2']!.inflate(3));
+        expect(tester.takeException(), isNull);
+        await finger.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('while the grid moves under a tile held at its foot, the '
+          'tile under it is the one that has gone to the free place', (
+        tester,
+      ) async {
+        send.rows = devices(12);
+        await pump(tester, list());
+        final box = tester.getRect(grid);
+        final finger = await hold(tester, 'd1');
+        final at = Offset(centre(tester, 'd4').dx, box.bottom - 6);
+        await finger.moveTo(at);
+        await tester.pump();
+        for (var i = 0; i < 100; i++) {
+          await wait(tester, 16);
+        }
+        expect(find.text('Swap with Kitchen'), findsOneWidget);
+        // Its own place is in the row that scrolled away: it is drawn
+        // there, and only it.
+        expect(drawn(tester, 'd10').size, drawn(tester, 'd9').size);
+        expect(
+          drawn(tester, 'd10').topLeft - drawn(tester, 'd9').topLeft,
+          tester.getRect(tile('d1')).topLeft -
+              tester.getRect(tile('d9')).topLeft,
+        );
+        expect(tester.getRect(slot), tester.getRect(tile('d10')).inflate(3));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(order()[1], 'd10');
+        expect(order()[10], 'd1');
+      });
+    });
   });
 
   group('last seen, in words', () {

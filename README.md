@@ -455,7 +455,8 @@ is not what the app is made for.
   for the next send (the heading then reads **Next send**). What is already on its way keeps its devices.
   You can put the devices in an order of your own: hold one until it
   lifts and drag it onto another (with a mouse, drag it), and the two
-  swap places; or choose the hint under the devices, or **Help →
+  swap places (the other one moves aside at once, to show where each
+  will be when you let go); or choose the hint under the devices, or **Help →
   Reorder devices**, and then two devices one after the other; or press
   Alt (Option) with an arrow. From your first move on the list stays in
   your order, new devices join at the end, and what is ticked stays

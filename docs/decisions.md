@@ -3520,6 +3520,28 @@ waits for their check.**
 - **A lifted tile is given up** by Escape, by the system taking the
   pointer, by a change of the window's or the screen's size, by the app
   leaving the front, and by another page coming over Home.
+- **2026-12-15, after the owner tried it on real devices: the swap is
+  shown before the tile is let go of.** The owner: the tile under the
+  lifted one "does not react anyhow; it should be moving towards the
+  place it is going to take". It did react (the violet rim, "Swap
+  with …"), but the lifted tile, drawn as large as a tile right over
+  it, covered the rim, and the words stand under the grid, where the
+  hand is. Now the tile the lifted one is over travels (200 ms, eased)
+  to the place the lifted one left; its own place, under the finger,
+  is free and marked with a dashed violet rim drawn 3 outside it; the
+  lifted tile's pale copy is not drawn meanwhile. Over another tile
+  the first goes home and that one comes; over none, or given up, it
+  goes home. Let go, the lifted tile comes down from where it was held
+  and the other one does not move again. Only these two ever move.
+  Less motion: nothing travels, the rim and the words stay.
+- **The tile "under" the lifted one is the one whose place holds the
+  middle of the lifted tile as drawn**, not the one under the pointer:
+  the eye follows the tile, and a finger may hold it by a corner. The
+  places are those of the grid as it stood when the tile lifted,
+  wherever the tiles are drawn. A tile stays the one until the middle
+  is half the gap beyond its place, so that a hand resting on an edge
+  does not send it back and forth. The scrolling at the grid's edge
+  still goes by the pointer.
 - **The hint says "Hold and drag" on a phone or tablet and "Drag" on a
   computer**, by the kind of app, not by the pointer in use. Both
   gestures work everywhere all the same.

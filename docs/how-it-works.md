@@ -1662,9 +1662,16 @@ that moves before that loses to the scrolling) and a pan for a mouse or
 a pen. While a tile is lifted the list keeps the order of the ids it
 had (`_Drag.order`): who is there changes in place and a new device
 waits. The lifted tile is a copy in the `Overlay`, which takes no
-pointer and is nothing to a screen reader. Which tile is under the
-pointer is worked out from the grid's own measures (`_tileAt`), inside
-what shows of the grid only; near the top or the foot of a grid that
+pointer and is nothing to a screen reader. Which tile it is over is
+worked out from the grid's own measures (`_tileAt`), at the middle of
+the lifted tile as drawn (`_targetOf`, which also keeps a tile until
+the middle is half a gap out of its place), inside
+what shows of the grid only. That tile is drawn at the place the lifted
+one left (`_slides`: one `AnimationController` for each tile that is
+drawn apart from its place, `RecipientList.travel` long; its
+`TileReorder.shift`), and the lifted tile's own copy in the grid marks
+where it would land (`TileReorder.slot`, the key `drop-slot`). The
+places never move: only what is drawn in them. Near the top or the foot of a grid that
 scrolls (`RecipientList.edgeBand`, 36) a timer moves the grid. Escape,
 a pointer the system takes away, a change of the window's size, the app
 leaving the front and another page over Home give the move up.

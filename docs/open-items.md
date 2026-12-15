@@ -197,6 +197,13 @@ Nobody has seen yet:
   of a grid with more than two rows scrolls at a pleasant speed, and
   that Android's own gestures at the screen's edges do not take the
   finger away.
+- **The swap shown before the tile is let go of** (added 2026-12-15
+  after the owner's try): the other tile travelling to the free
+  place and home again, the dashed rim under the lifted tile, the
+  lifted tile coming down where it was let go, and whether "the
+  middle of the lifted tile" feels right under a real finger and a
+  real mouse. Seen only in the widget tests, with gestures made by
+  the test; on no device, emulator or simulator.
 - **A real mouse or trackpad on the Mac**; Windows; a pen; a touch
   screen on a Windows laptop (the finger's way is built for it, never
   tried).
