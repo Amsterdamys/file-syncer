@@ -11,6 +11,7 @@ import 'controller.dart';
 import 'finder.dart';
 import 'known_devices.dart';
 import 'peer_client.dart';
+import 'sync_arrival.dart';
 import 'sync_incoming.dart';
 import 'sync_manager.dart';
 
@@ -28,6 +29,9 @@ class AutoSync {
 
   final SyncIncoming incoming;
   final SyncManager manager;
+
+  /// The last batch that was saved and that the app itself tells of.
+  final SyncNews news = SyncNews();
   final AppController _app;
   final Listenable _devices;
   final Iterable<FoundDevice> Function() _found;
@@ -54,6 +58,7 @@ class AutoSync {
     bool canSend = true,
     bool canOpenFolder = true,
     bool windows = false,
+    ArrivalWay? arrival,
     void Function(String line)? log,
     SyncTimer timer = Timer.new,
   }) {
@@ -88,7 +93,13 @@ class AutoSync {
     );
     incoming.sources = () => manager.sources;
     app.syncIncoming = incoming;
-    return AutoSync._(incoming, manager, app, devices, found);
+    final sync = AutoSync._(incoming, manager, app, devices, found);
+    // How this system tells of a batch that was saved ([arrival]);
+    // without one nothing is told.
+    if (arrival != null) {
+      incoming.sink = ShellArrivalSink(app: app, news: sync.news, way: arrival);
+    }
+    return sync;
   }
 
   /// Starts the rules: on launch, once the app listens.

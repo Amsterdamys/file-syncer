@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,9 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_arrival.dart';
+import 'sync_incoming_pages.dart';
+import 'sync_parts.dart';
 import 'sync_wiring.dart';
 import 'update_install.dart';
 import 'update_source.dart';
@@ -289,7 +293,7 @@ Future<void> _windowsMain() async {
     afterAdded: send.search,
   );
   // Auto-sync folders: what this computer copies from, and what it
-  // receives by itself. It has no page yet.
+  // receives by itself.
   final sync = AutoSync.attach(
     app: controller,
     known: known,
@@ -299,6 +303,9 @@ Future<void> _windowsMain() async {
     manualBusy: send.sendingTo,
     lookFor: search.find,
     windows: windows,
+    // A Mac posts a notification; Windows posts none, and says it in
+    // its window.
+    arrival: windows ? ArrivalWay.inApp : ArrivalWay.system,
     log: log,
   );
   return (send, joiner, sync);
@@ -315,7 +322,7 @@ Future<void> _run(DesktopApp app) async {
   unawaited(app.updater?.start());
 }
 
-class DesktopApp extends StatelessWidget {
+class DesktopApp extends StatefulWidget {
   const DesktopApp({
     super.key,
     required this.app,
@@ -330,7 +337,7 @@ class DesktopApp extends StatelessWidget {
   });
 
   /// Auto-sync folders: the rules of this computer and the folders it
-  /// receives by itself. The pages for them are still to be made.
+  /// receives by itself. Its pages find it through [AutoSyncScope].
   final AutoSync? sync;
 
   final AppController app;
@@ -354,18 +361,70 @@ class DesktopApp extends StatelessWidget {
   final VoidCallback? onQuit;
 
   @override
-  Widget build(BuildContext context) => LocalizedApp(
-    app: app,
-    phone: false,
-    navigatorKey: navigatorKey,
-    home: DesktopWindow(
-      app: app,
-      send: send,
-      joiner: joiner,
-      home: home,
-      windows: windows,
-      onQuit: onQuit,
-      updater: updater,
-    ),
-  );
+  State<DesktopApp> createState() => _DesktopAppState();
+}
+
+class _DesktopAppState extends State<DesktopApp> {
+  AppLifecycleListener? _life;
+
+  @override
+  void initState() {
+    super.initState();
+    final sync = widget.sync;
+    if (sync == null) return;
+    _life = AppLifecycleListener(
+      // The app is in front again: what changed meanwhile is caught up
+      // with. (There is no signal for a computer that woke.)
+      onResume: () => unawaited(sync.resumed()),
+      // A Mac that quits stops auto-sync first, so that nothing is cut
+      // in the middle of writing down; it does not wait long. Windows
+      // does the same in its own quit.
+      onExitRequested: widget.windows
+          ? null
+          : () async {
+              try {
+                await sync.close().timeout(const Duration(seconds: 2));
+              } on Object {
+                // It quits all the same.
+              }
+              return AppExitResponse.exit;
+            },
+    );
+  }
+
+  @override
+  void dispose() {
+    _life?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = widget.sync;
+    final app = LocalizedApp(
+      app: widget.app,
+      phone: false,
+      navigatorKey: widget.navigatorKey,
+      home: SyncHost(
+        app: widget.app,
+        child: DesktopWindow(
+          app: widget.app,
+          send: widget.send,
+          joiner: widget.joiner,
+          home: widget.home,
+          windows: widget.windows,
+          onQuit: widget.onQuit,
+          updater: widget.updater,
+        ),
+      ),
+    );
+    if (sync == null) return app;
+    return AutoSyncScope(
+      manager: sync.manager,
+      incoming: sync.incoming,
+      news: sync.news,
+      home: widget.home,
+      child: app,
+    );
+  }
 }

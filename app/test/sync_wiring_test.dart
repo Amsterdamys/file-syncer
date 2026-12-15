@@ -10,6 +10,7 @@ import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/known_devices.dart';
 import 'package:screensync/src/peer_client.dart';
 import 'package:screensync/src/settings.dart';
+import 'package:screensync/src/sync_arrival.dart';
 import 'package:screensync/src/sync_manager.dart';
 import 'package:screensync/src/sync_wiring.dart';
 import 'package:screensync_protocol/protocol.dart';
@@ -59,7 +60,7 @@ class Device {
   var found = <FoundDevice>[];
   late AutoSync sync;
 
-  Future<void> start({bool canSend = true}) async {
+  Future<void> start({bool canSend = true, ArrivalWay? arrival}) async {
     sync = AutoSync.attach(
       app: app,
       known: known,
@@ -67,6 +68,7 @@ class Device {
       devices: list,
       found: () => found,
       canSend: canSend,
+      arrival: arrival,
       timer: timers.make,
     );
     await app.start();
@@ -245,5 +247,34 @@ void main() {
       File('${ipad.inbox.path}/Screenshots/shot.png').existsSync(),
       isTrue,
     );
+  });
+
+  test('a batch that was saved is told of the way this system has: here '
+      'one line in the app, which names no file', () async {
+    final ipad = Device(tmp, 'bbbbbbbbbbbbbb02', 'iPad');
+    addTearDown(ipad.close);
+    await ipad.start(canSend: false, arrival: ArrivalWay.inApp);
+    phone.sees([ipad]);
+    final made = await phone.sync.manager.createRule(
+      path: src.path,
+      scope: SyncScope.fresh,
+      destinations: [SyncTarget(ipad.id, 'iPad')],
+    );
+    await phone.sync.manager.settled();
+    await pumpEventQueue();
+    expect(ipad.sync.incoming.allow(phone.id, made.rule!), isNull);
+    expect(ipad.sync.news.latest, isNull);
+    File('${src.path}/shot.png').writeAsStringSync('picture');
+    await look();
+    final notice = ipad.sync.news.latest!;
+    expect(notice.count, 1);
+    expect(notice.from.id, phone.id);
+    expect(notice.folderName, 'Screenshots');
+    expect(notice.directory, '${ipad.inbox.path}/Screenshots');
+  });
+
+  test('without a way to tell, nothing is told and the files are saved '
+      'all the same', () async {
+    expect(mac.sync.incoming.sink, isNull);
   });
 }

@@ -22,6 +22,9 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_arrival.dart';
+import 'sync_incoming_pages.dart';
+import 'sync_parts.dart';
 import 'sync_wiring.dart';
 import 'update_install.dart';
 import 'updater.dart';
@@ -221,7 +224,7 @@ Future<void> _run({
       : null;
   if (shell is PhoneShell) shell.onUpdateEnded = updater?.installEnded;
   // Auto-sync folders: what this phone copies from (not an iPhone or
-  // iPad), and what it receives by itself. It has no page yet.
+  // iPad), and what it receives by itself.
   final sync = AutoSync.attach(
     app: app,
     known: known,
@@ -232,6 +235,9 @@ Future<void> _run({
     lookFor: search.find,
     canSend: canSync,
     canOpenFolder: false,
+    // Android posts a notification while the app is off the screen; an
+    // iPhone or iPad is stopped then, and says it in the app.
+    arrival: canSync ? ArrivalWay.phone : ArrivalWay.inApp,
     log: debugPrint,
   );
   runApp(
@@ -271,7 +277,7 @@ class PhoneApp extends StatefulWidget {
   });
 
   /// Auto-sync folders: the rules of this phone and the folders it
-  /// receives by itself. The pages for them are still to be made.
+  /// receives by itself. Its pages find it through [AutoSyncScope].
   final AutoSync? sync;
 
   final AppController app;
@@ -326,17 +332,30 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => LocalizedApp(
-    app: widget.app,
-    phone: true,
-    navigatorKey: widget.navigator,
-    home: HomeScreen(
+  Widget build(BuildContext context) {
+    final sync = widget.sync;
+    final app = LocalizedApp(
       app: widget.app,
-      send: widget.send,
-      joiner: widget.joiner,
-      hasAccess: widget.hasAccess,
-      askAccess: widget.askAccess,
-      updater: widget.updater,
-    ),
-  );
+      phone: true,
+      navigatorKey: widget.navigator,
+      home: SyncHost(
+        app: widget.app,
+        child: HomeScreen(
+          app: widget.app,
+          send: widget.send,
+          joiner: widget.joiner,
+          hasAccess: widget.hasAccess,
+          askAccess: widget.askAccess,
+          updater: widget.updater,
+        ),
+      ),
+    );
+    if (sync == null) return app;
+    return AutoSyncScope(
+      manager: sync.manager,
+      incoming: sync.incoming,
+      news: sync.news,
+      child: app,
+    );
+  }
 }
