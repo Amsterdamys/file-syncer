@@ -4,7 +4,7 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Activity: the records are written, no page is built, nothing was run on a device (2026-12-15)
+## Activity: the pages are built without the retries, nothing was run on a device (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "Activity";
 `docs/superpowers/specs/2026-12-15-activity-design.md`) while the owner
@@ -13,23 +13,63 @@ or C++ was changed, and nothing that travels between devices.
 
 **What exists:** the three tables in `local.db` (schema 6), the
 recording of every send, arrival, declined request, text and auto-sync
-batch, the reads for the pages, clearing, and the preference for
-thumbnails. **Seen only in the Dart tests**, against the real receiver
-on loopback and databases in memory or in temporary folders. Not on a
-Mac copy, not on the emulator, not on the simulator, not on a real
-device.
+batch; the clock on Send, the list with its days and groups, search and
+filters, the records of a file, a text and a transfer, the two panes of
+a wide window, **View file** and the reveal on a Mac and on Windows,
+thumbnails, Settings → App → Privacy → Activity history, and Help in
+Settings. **Seen only in the Dart tests** (widget tests with a database
+in memory; the opening of a file with a made-up `open` and Explorer).
+Not on a Mac copy, not on the emulator, not on the simulator, not on a
+real device: no page of Activity was ever looked at on a screen.
 
 **Not built:**
 
-- Every page of `designs/latest/activity/GUIDE.md`: the clock on Send,
-  the list, search and filters, details, the retry review, the privacy
-  page with **Show photo thumbnails** and **Clear history**, Help's
-  move, and every text in three languages.
-- Opening a recorded file and showing it in its folder on each system
-  (`showInFinder` does nothing on Android).
-- Thumbnails.
+- **Every retry from the history**: "Retry for iPad only", "Send
+  again", "Retry N unfinished files", "Choose original again", and the
+  review they open. The record has the place for them
+  (`ValueKey('activity-retry')` in `activity_detail.dart`).
+- **View file on a phone** (Android, iPhone, iPad) and **Show in
+  folder on Android**: the record writes the place out instead. Each
+  needs Kotlin or Swift.
+- The enlarged preview of the design (a picture opens in the system's
+  viewer instead, where there is one), and the drawn preview of a
+  document.
+- A picture for a HEIC photo or a video.
 - Pause and Resume, "Waiting for Wi-Fi", going on from the middle of a
   file: decided against, the engine cannot do them.
+
+**Not verified:**
+
+- `open` on a real Mac and Explorer on a real Windows computer with a
+  recorded file (a name with spaces, a file on another disk, a file the
+  app has no access to any more).
+- A thumbnail of a real photo: how long a list of large photos takes to
+  draw, on a phone above all.
+- The pages with a screen reader, with the keyboard alone in the real
+  window, in Russian and Serbian on a real narrow phone.
+- The list after midnight and after the app comes back (a timer and the
+  app's return ask the days again; only the code says so).
+
+**Known to be imperfect:**
+
+- **The tutorial film still shows Help on Home.** Its frames and steps
+  were made before the move; the film is not changed here
+  (`designs/video/`).
+- **The pictures in `designs/screenshots/` and in `README.md` show
+  Home with the question mark**, and none shows Activity.
+- **A record that is written while the list is scrolled down shows
+  only when the list is back at its top**, by decision; nothing says
+  meanwhile that there is something new.
+- **A group opened at the lower edge of the list does not bring its
+  first rows into view** (the design asks for it): the user scrolls.
+- **Making a wide window narrow closes nothing and opens nothing**: the
+  record that was read beside the list is not opened as a page, and
+  shows again when the window is wide. A page opened in a narrow window
+  stays a page when the window is made wide.
+- **The filter's list of devices is read when the filter opens**; the
+  summary keeps the name the device had then.
+- **Sizes under 0.1 MB read "0.0 MB" or "0.1 MB"**, as everywhere in
+  the app.
 
 **Not recorded, because nothing tells this device** (each would need a
 change to what travels, rule 5):
@@ -46,7 +86,7 @@ change to what travels, rule 5):
 - The original name of a file of an auto-sync batch on the receiving
   device (only the name it was saved under is told).
 
-**Known to be imperfect:**
+**Known to be imperfect, of the records:**
 
 - **Needs attention does not find a record whose only trouble is that
   its file is gone.** That is looked at when a page shows the file

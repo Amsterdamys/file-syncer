@@ -195,7 +195,8 @@ update, and more: each device is added again, once (below).
 
 **A one-minute video inside the app shows these steps** (from version
 2.1): **Watch how it works** on the first start, or in the short guide
-that the **?** button of the main screen opens. The guide ("How to use
+that the **?** button at the top of the settings opens (it was on the
+main screen before). The guide ("How to use
 File Syncer") says the four steps in a few lines (connect your devices,
 choose who gets a copy, pick what to send, review and send) and has
 **Set up another device**, which opens **Add another device**. The video
@@ -600,10 +601,32 @@ is not what the app is made for.
   empty, for the next one. A text sent to several devices is back in the
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
+- **Activity.** The clock in the top bar opens the history of what
+  this device sent and received: each day with one card for each
+  transfer, the newest first. A transfer of several files opens to show
+  them; a file opens its record: when, how large, to or from which
+  device, where it is on this device, and how it went for each device
+  (**Delivered**, **Already there**, **Not sent**, **Declined**,
+  **Stopped**, **Received**, **Not saved**). On a Mac and on Windows
+  **View file** opens it and **Show in Finder** (**Show in Explorer**)
+  shows it in its folder; a phone names the folder. You can search by
+  file, folder or device, show only what was sent or received, and
+  filter by device or by kind (photos and videos, documents, text,
+  folders, auto-sync, what needs attention). A wide window shows the
+  list and the record side by side. A text is listed as a fact, without
+  its words: they are not kept. The history stays on this device and is
+  never sent anywhere. **Settings → App → Privacy → Activity history**
+  turns the small pictures of photos off and has **Clear history**,
+  which removes the records and nothing else: your files, transfers
+  under way, devices and auto-sync folders stay as they are. Sending
+  something again from the history is not there yet.
+- **Help.** The question mark is at the top right of the settings, on
+  every section. It opens the short guide with the video, **Reorder
+  devices** and **View activity**.
 - **Light and dark.** The app follows the system's light or dark mode.
   **Settings → App → Appearance** has **System**, **Light** and **Dark**:
   Light and Dark stay whatever the system does, also after a restart.
-  The moon or the sun in the top bar, before the question mark, is the
+  The moon or the sun in the top bar, before the clock, is the
   short way: the moon switches to dark, the sun to light, and what you
   were doing stays as it was. The choice is this device's own; your other
   devices keep theirs.

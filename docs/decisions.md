@@ -3671,7 +3671,8 @@ said to decide without asking. The design is
 design is `designs/latest/activity/GUIDE.md`; what is kept and where it
 is written from is in
 `docs/superpowers/specs/2026-12-15-activity-design.md`. Built so far:
-the records and their writing, no page.
+the records and their writing, and the pages without the retries ("The
+pages", at the end of this section).
 
 ### What was decided for the owner
 
@@ -3737,3 +3738,50 @@ the records and their writing, no page.
   finds Russian and Serbian names whatever the case; SQLite's own
   comparison only knows Latin letters.
 
+### The pages (2026-12-15, part A)
+
+**Awaiting the owner's check**, with the rest of this section. Built:
+the clock on Send, the list with its search and filters, the records,
+the privacy page, Help's move. Not built: every retry from the history
+(part B).
+
+- **Activity is a page over Home, on a phone and in a computer's
+  window.** Home stays as it is under it (the devices, their ticks and
+  order, where its list stands), and coming back puts the focus on the
+  clock. In a wide window the word "Activity" stands beside the clock
+  while the bar has room for it; it gives way before the word of
+  Settings.
+- **Help is in Settings now**, at the top right, on every section; the
+  guide is a page over them, so the section stays. **Reorder devices**
+  in the guide goes all the way back to Home. The guide has **View
+  activity** where it was opened with a list of devices.
+- **What is written while older rows are read waits until the list is
+  back at its top.** The design asks that nothing on the screen moves;
+  holding the new rows back is the way that cannot go wrong. A clearing
+  shows at once.
+- **A group opens by itself under a search, a device or a kind, not
+  under Sent / Received alone**: the direction narrows the list without
+  being a search for something.
+- **"1 failed" counts files and devices together** (one file that did
+  not reach one of two devices is 1), as the records count them.
+- **Sizes are written as everywhere in the app** (megabytes with one
+  decimal: "0.4 MB", not the design's "420 KB").
+- **Serbian says "fajl"**, as the rest of the app, not the guide's
+  "datoteka".
+- **Opening a file: `open` on a Mac, Explorer on Windows; neither on a
+  phone.** An Android phone and an iPhone or iPad have no **View
+  file**; Android has no **Show in folder** either (an iPhone or iPad
+  opens the folder in Files). Where a button would do nothing it is not
+  there, and the place is written in the record instead. No Kotlin or
+  Swift was added for it.
+- **A record's picture is shown from the file when the record is
+  opened**, also with **Show photo thumbnails** off: the setting is
+  about the lists. Only what Flutter draws itself (JPEG, PNG, GIF,
+  WebP, BMP) has a picture; a HEIC photo and a video have the sign of
+  their kind.
+- **After Clear history the empty Activity opens in place of the
+  privacy page**; Back from it is Settings.
+- **The filter is a page**, as the design draws it, with **Reset** in
+  its bar; Back and Escape give the choices up.
+- **What runs stands above the results as Home's own panels**
+  (`HomePanels`), a problem of this device with them.

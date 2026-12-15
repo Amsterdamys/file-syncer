@@ -261,6 +261,7 @@ class Activity extends ChangeNotifier {          // app.activity
   List<ActivityPeer> peers();
   List<ActivityUnfinished> unfinished(int op, {bool Function(String peerId)? known});
   ActivityFileState fileState(ActivityFile file);     // here, gone, unknown
+  DateTime localOf(DateTime utc);                     // the clock a record's time is shown by
   bool clear();
 }
 
@@ -381,6 +382,31 @@ Awaiting the owner's check with the decisions above.
    out what is there.
 8. **`retry_of` may point at an operation that is gone** (retention,
    clearing): `activity.op(id)` is then `null`.
+
+## Stage 2, part A: the pages (built 2026-12-15)
+
+Built: the clock on Send and Help's move, the list, search and filters,
+the records, the wide window's two panes, what runs above the results,
+and the privacy page. `docs/how-it-works.md` ("Activity", "The pages")
+says where each is; `docs/decisions.md` ("The pages") what was ruled.
+
+Added to the API for it: `Activity.localOf` (the time of day of a
+record), and on the shell `openFile`, `opensFiles` and `revealsFiles`
+(`shell.dart`).
+
+For part B (the retries):
+
+- A record is `ActivityRecord` (`activity_detail.dart`); the buttons
+  that try again go where `ValueKey('activity-retry')` stands, over
+  **View file**. It has `widget.op`, `widget.file` and
+  `widget.activity`; it has no `SendController` yet: hand one down
+  through `ActivityContent` (the page and the pane both build it).
+- A record is opened with `ActivityRecordPage.open(context, app,
+  activity, ActivityTarget(op.id, item: file.item))` on a phone and in a
+  narrow window; in a wide one `ActivityScreen` shows the same
+  `ActivityContent` in its pane (`_show`).
+- **Retry N unfinished files** belongs on the whole transfer:
+  `ActivityTransfer` in the same file.
 
 ## Left for stage 2, and not built
 

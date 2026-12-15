@@ -75,7 +75,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
-| `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). No page yet. |
+| `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). |
+| `activity_page.dart`, `activity_parts.dart`, `activity_detail.dart`, `activity_privacy.dart` | Activity's pages: the list with its search, filters and the pane of a wide window (`ActivityScreen`, `ActivityFilterPage`), what they are made of, one record read in full (`ActivityRecord`, `ActivityTransfer`, `ActivityRecordPage`), and Settings → App → Privacy → Activity history (`ActivityPrivacyPage`). |
 | `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
 | `sync_parts.dart` | What the pages of auto-sync are drawn with and how they find the engine: `AutoSyncScope` (an `InheritedWidget` above the whole app; a page reads `manager`, `incoming`, `news` from it and never gets them handed down), the marks and lines of a rule and of a device (`ruleMark`, `destMark`, `destLine`), `SyncLine`, `SyncNote`, `SyncOpenRow`, `SyncRadioCard`, `AfterChoice` (what a system offers after files arrive: `afterChoices`), `SyncNewsLine`, and `SyncWatching` (tells the manager that a page is open). |
 | `sync_pages.dart` | The sending side's pages: `openAutoSync` (the editor the first time, else the list), `SyncListPage`, `SyncEditorPage` with `SyncDevicesPage` and the review, `SyncRulePage` (a folder's details) with the pages for the earlier files, one device and **Stop**. `setUpFolder` is the one way into the editor, also from the review of a send. |
@@ -1415,9 +1416,9 @@ path stays readable without a bookmark; no entitlement was added.
 
 A history of what this device sent and received: one record for each
 thing that reached its end, with its files and how each went for each
-device. Built 2026-12-15 **without its pages**: the records are written,
-and nothing shows yet. **Nothing of it was run on a device**
-(`docs/open-items.md`). The full design, with every rule of recording
+device. Built 2026-12-15: the records, and the pages without the
+retries from the history ("The pages" below). **Nothing of it was run
+on a device** (`docs/open-items.md`). The full design, with every rule of recording
 and what the pages can ask, is
 `docs/superpowers/specs/2026-12-15-activity-design.md`; this is the
 short of it.
@@ -1458,6 +1459,43 @@ stays and the caller is told. `Settings.activityThumbnails`
 (`settings.json`, on unless turned off) is the preference for pictures
 of photos in its lists; the pictures are made when shown and kept
 nowhere.
+
+**The pages.** The clock in Home's bar (`home-activity` on a phone,
+`bar-activity` in `DeskBar`) opens `ActivityScreen` as a route over
+Home, on a phone and in a computer's window alike, so Home's state
+stays under it. Help left Home for the bar of Settings (`PhoneSettings`,
+and `DeskBar` with `onHelp` in the window); `HelpPage` has **View
+activity**.
+
+- `ActivityScreen` (`activity_page.dart`) reads `app.activity` in pages
+  of 50 (`Activity.page`, then `page.next` as the list nears its end),
+  puts each transfer under `Activity.dayOf`, and counts the days with
+  `Activity.days(filter)`. The list is flat (a day, a header, a file are
+  rows of one `ListView.builder`), so a folder of thousands of files is
+  built row by row. Open groups are two sets: those the user opened
+  (`_open`), and, while a search, a device or a kind narrows the list,
+  those the user closed (`_closed`): every match starts open there, and
+  leaving the filter brings the first set back.
+- It listens to the `Activity`. A record written while the list is
+  scrolled away from its top is held back (`_stale`) until the list is
+  at its top again; a clearing is read at once.
+- From `kActivitySplit` (690) of width in a computer's window the list
+  (41 %, at least 320) and what is read stand side by side: `_pane` is
+  the chosen record with what was opened from it over it; with nothing
+  valid chosen the first match is shown. Narrower, and on a phone, a
+  record is a page (`ActivityRecordPage`).
+- `ActivityContent` (`activity_detail.dart`) turns an `ActivityTarget`
+  (a transfer, one of its files, or the whole transfer) into
+  `ActivityRecord` or `ActivityTransfer`, for the page and the pane
+  alike. `ActivityRecord` asks `Activity.fileState` when it is drawn and
+  again before **View file** (`Shell.openFile`) and the reveal
+  (`Shell.showInFinder`); `Shell.opensFiles` and `Shell.revealsFiles`
+  say whether this system has them (a Mac and Windows both; an iPhone
+  or iPad the reveal; Android neither). The place a retry will stand is
+  marked there (`ValueKey('activity-retry')`).
+- A thumbnail is `Image.file` with a small `cacheWidth`
+  (`ActivityThumb`): decoded for the row, kept nowhere.
+- What runs stands above the results as Home's `HomePanels`.
 
 ## Updates
 

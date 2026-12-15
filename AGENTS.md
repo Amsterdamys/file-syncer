@@ -57,8 +57,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   (engine, pages, what is done after files arrive):
   `docs/how-it-works.md`, "Auto-sync folders".
   Activity, the history of what was sent and received, is the
-  `activity*.dart` files there (the records and their writing; its
-  pages are not built yet): `docs/how-it-works.md`, "Activity".
+  `activity*.dart` files there (the records and their writing, and its
+  pages; the retries from the history are not built yet):
+  `docs/how-it-works.md`, "Activity".
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
   the app on that system), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
@@ -105,7 +106,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-15: protocol 161 tests, receiver 283,
-app 4153. They are judged on the Mac: several use Mac paths and tools.
+app 4220. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 
