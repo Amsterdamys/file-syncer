@@ -645,6 +645,12 @@ class FakeApp extends AppController {
     return true;
   }
 
+  /// Whether the user is being asked about files sent by hand.
+  bool askingNow = false;
+
+  @override
+  bool get asking => askingNow;
+
   String? problemLine;
   String? receivingLine;
   String? note;
