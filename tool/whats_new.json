@@ -130,24 +130,27 @@
       "Svaki uređaj pokazuje svoj napredak, a fajlovi koji nisu stigli mogu se poslati ponovo"
     ]
   },
-  "2.2.1": {
+  "2.3.0": {
     "en": [
-      "A device that cannot be reached is shown as offline at once, not a minute later",
-      "A device that is sending to you is shown as online at once",
-      "The devices you ticked are checked the moment you choose what to send",
-      "The numbers of a transfer no longer jump between one line and two"
+      "Auto-sync folders: new files of a folder are copied to your other devices by themselves (Settings → Setup)",
+      "Arrange the devices on Home: hold one and drag it onto another to swap their places",
+      "A device that is off is shown as offline at once, one that is sending to you as online at once",
+      "The numbers of a transfer no longer jump between one line and two",
+      "The film shows the new look; Setup in Settings starts with Connect your devices"
     ],
     "ru": [
-      "Устройство, до которого не удаётся достучаться, сразу показывается не в сети, а не через минуту",
-      "Устройство, которое отправляет вам файлы, сразу показывается в сети",
-      "Отмеченные устройства проверяются в тот момент, когда вы выбираете, что отправить",
-      "Цифры передачи больше не прыгают с одной строки на две"
+      "Автокопирование папок: новые файлы папки сами копируются на другие ваши устройства (Настройки → Устройства)",
+      "Порядок устройств на главном экране: удерживайте одно и перетащите на другое, чтобы поменять их местами",
+      "Выключенное устройство сразу показывается не в сети, а то, которое отправляет вам файлы, сразу в сети",
+      "Цифры передачи больше не прыгают с одной строки на две",
+      "Ролик показывает новый вид; вкладка «Устройства» в настройках начинается с подключения устройств"
     ],
     "sr": [
-      "Uređaj do kojeg ne može da se dođe odmah se prikazuje kao van mreže, a ne posle minut",
-      "Uređaj koji vam šalje fajlove odmah se prikazuje kao na mreži",
-      "Označeni uređaji se proveravaju čim izaberete šta šaljete",
-      "Brojevi prenosa više ne skaču sa jednog reda na dva"
+      "Automatsko kopiranje fascikli: novi fajlovi fascikle sami se kopiraju na vaše druge uređaje (Podešavanja → Uređaji)",
+      "Raspored uređaja na početnom ekranu: zadržite jedan i prevucite ga na drugi da zamene mesta",
+      "Isključen uređaj odmah se prikazuje kao van mreže, a onaj koji vam šalje fajlove odmah kao na mreži",
+      "Brojevi prenosa više ne skaču sa jednog reda na dva",
+      "Film prikazuje novi izgled; kartica Uređaji u podešavanjima počinje povezivanjem uređaja"
     ]
   }
 }
