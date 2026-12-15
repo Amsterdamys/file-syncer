@@ -4,48 +4,115 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Auto-sync folders: built, seen only in tests (2026-12-15)
+## Auto-sync folders: run on Mac copies and the emulator, not on real devices (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "Auto-sync folders") while
-the owner was away: **the decisions there wait for their check.**
-Everything was seen only in Dart tests: the engine against the real
-receiver on loopback, the pages as widget tests with fakes. **Nothing
-was run on a phone, a tablet, a Mac, a laptop, an emulator or a
-simulator, and no app was built.** No Swift, Kotlin or C++ was
-changed.
+the owner was away: **the decisions there wait for their check.** No
+Swift, Kotlin or C++ was changed.
+
+**Seen running on 2026-12-15**, with debug builds: three copies of the
+Mac app, each with a temporary home and a port of its own, made one
+circle with **Set up my first device** and **Join my devices**, pressed
+and drawn from inside (`docs/lessons.md`, "Run two or three Mac copies
+against each other"); and the phone app in the Android emulator (API
+35), joined to them the same way. No real phone, tablet, laptop or
+installed app took part.
+
+- **Mac copy to Mac copy:** the editor with its counts for a folder of
+  four files; **New files only**; the question opening by itself on
+  the other copy; a new file there after 3 to 6 seconds, once, in its
+  subfolder, and none of the earlier files; a file added while the
+  receiver was closed arriving once after it started again (3 seconds
+  after its start once the sender had seen it leave; 33 seconds in a
+  run where the sender had not yet noticed); **Include existing
+  files** with the second question, three saved and one "already
+  there" for a file laid there by hand; **Pause** (nothing for 40
+  seconds), **Resume**, **Check now**; **Stop receiving** and the
+  sender's "stopped receiving this folder", **Ask again**; **Decline**
+  on a new rule with no second question in 70 seconds nor after both
+  were started again; **Stop sync** and "Stopped" on the receiver;
+  both copies quit and started with a file added meanwhile: rules and
+  permissions were there, that one file came, nothing twice; a rule to
+  two copies with one allowed and one waiting; **Auto-sync this
+  folder** from a review sent nothing, and Back led to the draft.
+- **After files arrive, on a Mac copy:** one call for a batch of two
+  files ("2 files saved · From MacBook Pro · …"); **Open folder** asked
+  Finder once for a batch, with the file and the subfolder, and the
+  real call returned without an error; **Save quietly** did nothing;
+  a notification the system refuses put the line into the window. The
+  copies' shell recorded these calls: **no banner of macOS was looked
+  at**, and no click on one.
+- **Emulator to Mac copy:** Android's folder chooser gave a path the
+  app reads (`Pictures/…`), the count was right, files pushed into the
+  folder arrived on the Mac copy after 5 seconds, also with Home
+  pressed and with the screen off (no Doze, no battery saver).
+- **Mac copy to emulator** (the emulator made findable by a played
+  announcement and a relay): the question opened on the phone, the
+  files were saved under `Download/File Syncer/<folder>` with their
+  subfolder, the green line stood on Home while the app was in front,
+  and with the app in the background Android posted one notification
+  for a batch of two; its tap opened the app, and the line opened the
+  folder's page.
+- **The look:** every new page on the Mac copy in light and dark and
+  in Russian, and the phone's pages in dark and Russian: nothing cut
+  off or overlapping, and no layout error in a debug build's log.
+
+Found by running it, and solved the same day: a device whose row was
+made anew after it spoke from another address was offered as "Needs
+update" where devices are chosen; the two red buttons that stop for
+good could not be read on a dark screen.
+
+Found and left:
+
+- **A device that only ever spoke to this one and does not answer
+  "who is there?"** reads "Needs update" in the list of devices to
+  copy to, though nothing is known of it. Seen only with the emulator,
+  which a Mac cannot reach; on a network where both reach each other
+  the answer says what it can do.
+- **A request for the earlier files that waits** leaves the sender's
+  page saying "Up to date" and "All connected devices are up to date"
+  above the device's own "Earlier files wait for approval".
+- **The sender takes about half a minute to see that a receiver quit;**
+  a file added in that time and a receiver back within it wait for
+  the next look (33 seconds once).
+- **The title in the bar** of the pages reached from the editor reads
+  "File Syncer" on some and "Settings" on others.
+- **A size under 0.1 MB reads "0.1 MB"** (a 9 KB file), as elsewhere
+  in the app.
 
 Nobody has seen yet:
 
-- **Any of it between two real devices**: a rule started, the
-  question on the other device, a file appearing there.
-- **Android in the background**: whether the look into the folder
-  goes on while the screen is off, what a battery saver does to it,
-  and what it costs the battery. Nothing keeps the phone awake while
-  a batch arrives.
-- **The notifications**: the Mac's after a batch (and that its click
-  shows the folder), Android's, and what happens with notifications
-  switched off (the app's own line is meant to stand in).
-- **Showing the folder** after a batch and from **Show files**: on a
-  Mac, on Windows, and in Files on an iPhone or iPad.
+- **Any of it between two real devices**, on a real Wi-Fi, with the
+  published way of starting the app.
+- **Android in the background for long**: Doze, a battery saver, a
+  phone maker's own rules (`docs/lessons.md`, HONOR and Xiaomi), and
+  what it costs the battery. Nothing keeps the phone awake while a
+  batch arrives.
+- **The Mac's banner** after a batch, and that its click shows the
+  folder; what happens with notifications switched off in the
+  system's settings (the app's own line is meant to stand in: seen
+  only with a refusal that the test copy made up).
+- **Show files** on a Mac, on Windows, and in Files on an iPhone or
+  iPad; **Open folder** on Windows.
 - **Folder access after a Mac update**: macOS asks again about the
   Documents, Desktop and Downloads folders for a new build. A source
   there should show "Folder access lost" until it is answered, and
   go on afterwards. The app is not sandboxed, so nothing else (no
   bookmark, no entitlement) should be needed: not tried.
-- **Android's folder chooser** giving a path the app can read, for a
-  folder on the phone and on an SD card.
+- **The Mac's own folder chooser** for a source (the test copies were
+  handed a path), and **Android's chooser for a folder on an SD
+  card**.
 - **A Mac that quits** (`AppLifecycleListener.onExitRequested` in
   `DesktopApp`): that macOS asks Flutter at all for this app, which
   lives in the menu bar, and that the two seconds are enough.
   **The window coming to the front** as the sign to look again.
-- **The timing the guide asks for** (a new file on the other device
-  within seconds, a count that follows a large folder, a batch of 50
-  files): not measured.
-- **The look** of every page beside the design, light and dark, and
-  **VoiceOver, TalkBack and Narrator** on them.
-- **The app's roots** (`DesktopApp`, `PhoneApp`: the scope around the
-  app, `SyncHost` around home, the quit and the return) have no test
-  of their own; `SyncHost` and the pages do.
+- **Windows, an iPhone and an iPad**: none of it.
+- **A large folder**: a count that follows it, a batch of 50 files.
+- **The look beside the design's pictures**, Serbian, and
+  **VoiceOver, TalkBack and Narrator**.
+- **The app's roots** (`DesktopApp`, `PhoneApp`) have no test of
+  their own; the Mac copies were started by a throwaway `main` that
+  wires the parts as `desktop_main.dart` does, not by it.
 
 Not built:
 
@@ -88,28 +155,46 @@ Known risks:
   settings. Their tests were written before the code but first run
   after it.
 
-## The order of the devices: built, seen only in tests (2026-12-15)
+## The order of the devices: run on Mac copies and the emulator, not on real devices (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "The order of the devices on
 Home") while the owner was away: **the decisions there wait for their
-check.** Everything was seen only in widget tests with fakes and in
-pictures painted from those tests. Nothing was run on a phone, a
-tablet, a Mac, a laptop, an emulator or a simulator, and no app was
-built.
+check.**
+
+**Seen running on 2026-12-15** in the same run as auto-sync (above):
+
+- **Mac copy, pressed from inside with a played mouse:** no hint with
+  one device, **Drag to swap devices** with two; a drag lifted the
+  tile, named its partner ("Swap with …") and swapped the two on
+  release, with "Order saved on MacBook Pro." and **Undo**; the tick
+  stayed with its device; a click still ticked and unticked; the hint
+  was gone after the first move; **Help → Reorder devices** and a tap
+  on the hint both led to "Choose a device to move." and "Swap … with
+  which device?", and two taps swapped; **Undo** put them back; the
+  order was there after the copy was started again.
+- **Emulator, with a played finger** (`adb shell input motionevent`):
+  holding a tile for a second lifted it, moving named the partner,
+  letting go swapped and said "Order saved on Pixel 8."; a short tap
+  still ticked; the order and the tick were there after the app was
+  stopped and started.
 
 Nobody has seen yet:
 
-- **Touch on a real Android phone and a real iPhone or iPad**: that 650
-  ms feels right, that a swipe on a tile still scrolls the grid and
-  still pulls the page down to search, that the lifted tile stands
-  clear of the finger, that holding it at the edge of a grid with more
-  than two rows scrolls at a pleasant speed, and that Android's own
-  gestures at the screen's edges do not take the finger away.
+- **A real finger on a real Android phone and a real iPhone or iPad**:
+  that 650 ms feels right, that a swipe on a tile still scrolls the
+  grid and still pulls the page down to search, that the lifted tile
+  stands clear of the finger (in the emulator it lay over its
+  partner, whose rim could not be seen), that holding it at the edge
+  of a grid with more than two rows scrolls at a pleasant speed, and
+  that Android's own gestures at the screen's edges do not take the
+  finger away.
+- **A real mouse or trackpad on the Mac**; Windows; a pen; a touch
+  screen on a Windows laptop (the finger's way is built for it, never
+  tried).
+- **More than three devices**: a grid that scrolls, and a drag at its
+  edge.
 - **The short buzz when a tile lifts** (`HapticFeedback.lightImpact`):
   a test cannot feel it.
-- **A mouse on the Mac and on Windows**: that a drag starts where it
-  should and a click still ticks; a trackpad; a pen; a touch screen on
-  a Windows laptop (the finger's way is built for it, never tried).
 - **Alt (Option) with the arrows on a real keyboard**: on a Mac Option
   with an arrow may type or move something of the system's first.
 - **VoiceOver, TalkBack and Narrator**: that the three actions are

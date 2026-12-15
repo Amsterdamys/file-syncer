@@ -1387,6 +1387,70 @@ Swift), then `screencapture -l <number> -o -x <file>`. Files
 are sent to it by a played sender; its window cannot be pressed from a
 script ("macOS" above).
 
+### Run two or three Mac copies against each other
+
+Done so on 2026-12-15 for auto-sync and the order of the devices, with
+the owner's app running the whole time. One throwaway `main` outside
+the repository ("What needs a click in the Mac window", below), built
+once with `flutter build macos --debug -t <that file>` and copied out
+of `app/build`; each copy is that one app started with `--background`,
+its own `HOME`, and its own two ports from the environment (the app's
+and the command port's). What made it work:
+
+- **`AppController(port:)` and the announcement carry any port,** and
+  the copies find each other through Bonjour on the same Mac. Give
+  each a sample name of its own through the shell's `deviceName`, pass
+  no login item, and leave out the `pkill` of announcements.
+- **One circle the real way:** press **Set up my first device** on one
+  copy, **Add another device** there, **Join my devices** on the next,
+  and let the script read the six digits from the first copy's screen
+  and type them into the other without printing them. (A mask for
+  what is printed must allow the space in "123 456".)
+- **The shell is a subclass of `ChannelShell`** whose choosers hand
+  over a path the script named, and whose `notify` and `showInFinder`
+  write down that they were called: one line for a batch is then
+  counted, not guessed from a banner. `allowNotifications` answers yes
+  without asking, or macOS asks under the owner's app's name.
+- **A timer that forces a frame every 40 ms** keeps a hidden window
+  moving; without it a page pushed by the app itself (the question of
+  auto-sync) is not there when the script looks.
+- **Find things by their keys** (`ValueKey<String>`), tooltips and
+  texts, and count only what a hit test at its centre reaches: the
+  pages under the top one are still in the tree. A text is a poor
+  handle where a sentence holds the same words as a button.
+- **Tiles are off until a device is ticked:** a tap on Folders with
+  nobody chosen does nothing, and says nothing.
+- **A debug build writes a layout that does not fit** into
+  `FlutterError.onError`: collect it, and a walk through every page in
+  Russian is also a check for overflow.
+- **A played mouse:** a hover, a down with `buttons: kPrimaryButton`,
+  moves and an up of `PointerDeviceKind.mouse` through
+  `GestureBinding.instance.handlePointerEvent`; holding before the up
+  gives time for a picture of the lifted tile.
+- **Quit through the command port** (auto-sync's `close`, the
+  controller's `close`, `exit`): the announcement ends with it, and a
+  "receiver that is closed" is then really gone. Afterwards delete the
+  copy, the homes and `app/build/macos/Build/Products/Debug/File
+  Syncer.app`, which is the throwaway and not the app.
+- **zsh: a script variable named `path` empties `PATH`.** The helper
+  then finds no `curl`.
+
+The emulator beside them: its app lists the Mac copies by itself and
+sends to them. The other way round needs help, because a Mac cannot
+reach the emulator: `adb forward tcp:<a> tcp:8765`, a small Dart
+program (the `protocol` package alone) that listens on every address
+of the Mac at port `<b>`, passes each connection on to `127.0.0.1:<a>`,
+and starts `dns-sd -R <the phone's id> _screensync._tcp local <b>`
+with what the phone would say (`name`, `v`, `circle` from a copy's
+settings read inside the program, `folders`, `checks`, `sync`,
+`type`); then **Search again** on the copy. Pause the phone's own
+rules first: when the phone speaks to a copy, the copy lists it where
+it spoke from, at port 8765, which on the build Mac is the owner's
+app. The phone's id is the key of its tile on a copy's Home. A finger
+that holds: `adb shell 'input motionevent DOWN x y; sleep 1; input
+motionevent MOVE …; input motionevent UP …'` (`input draganddrop`
+holds too short for 650 ms).
+
 ### Try the phone app without the real phone
 
 Use an Android emulator (API 35 was used). If the computer has none:
