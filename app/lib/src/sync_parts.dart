@@ -47,6 +47,11 @@ class AutoSyncScope extends InheritedWidget {
   static AutoSyncScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AutoSyncScope>();
 
+  /// The same without listening for another one to come: for what is
+  /// done once (a tap, the start of a page).
+  static AutoSyncScope? read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AutoSyncScope>();
+
   /// Everything a page of auto-sync redraws for.
   Listenable get changes => Listenable.merge([manager, incoming, news]);
 
@@ -271,6 +276,18 @@ class SyncNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final (back, front) = _colours(p, tone);
+    final titleStyle = TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.2,
+      height: 1.3,
+      color: front,
+    );
+    final textStyle = TextStyle(
+      fontSize: 14,
+      height: 1.42,
+      color: tone == SyncTone.info ? p.ink : front,
+    );
     return Semantics(
       container: true,
       liveRegion: true,
@@ -281,49 +298,131 @@ class SyncNote extends StatelessWidget {
           color: back,
           borderRadius: BorderRadius.circular(15),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: SymbolIcon(symbol, size: 18, color: front),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.2,
-                      height: 1.3,
-                      color: front,
-                    ),
-                  ),
-                  if (text case final text?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        text,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.42,
-                          color: tone == SyncTone.info ? p.ink : front,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+        child: _Fitted(
+          top: true,
+          lead: Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: SymbolIcon(symbol, size: 18, color: front),
+          ),
+          leadWidth: 18,
+          gap: 10,
+          texts: [
+            (title, titleStyle),
+            if (text case final text?) (text, textStyle),
           ],
+          words: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: titleStyle),
+              if (text case final text?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(text, style: textStyle),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Words with a small picture before them and perhaps a mark after
+/// them. While no word would be cut, all stand in one row; on a narrow
+/// screen with large letters the picture goes over the words, and then
+/// the mark at the end goes too.
+class _Fitted extends StatelessWidget {
+  const _Fitted({
+    required this.words,
+    required this.texts,
+    this.lead,
+    this.leadWidth = 0,
+    this.gap = 12,
+    this.trail,
+    this.trailWidth = 0,
+    this.top = false,
+  });
+
+  final Widget words;
+
+  /// What [words] says, each with its style: what is measured.
+  final List<(String, TextStyle)> texts;
+  final Widget? lead;
+  final double leadWidth;
+  final double gap;
+  final Widget? trail;
+  final double trailWidth;
+
+  /// Whether the picture stands at the top of the words, not at their
+  /// middle.
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      var words = this.words;
+      bool fits(double room) =>
+          texts.every((text) => wordsFit(context, text.$1, text.$2, room));
+      final lead = this.lead;
+      final trail = this.trail;
+      final before = lead == null ? 0.0 : leadWidth + gap;
+      final after = trail == null ? 0.0 : trailWidth;
+      if (fits(box.maxWidth - before - after)) {
+        return Row(
+          crossAxisAlignment: top
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            if (lead != null) ...[lead, SizedBox(width: gap)],
+            Expanded(child: words),
+            ?trail,
+          ],
+        );
+      }
+      final keeps = trail != null && fits(box.maxWidth - after);
+      // A word that is wider than all the room there is (the largest
+      // letters on the narrowest phone): the letters give way a little,
+      // the word stays whole.
+      if (!keeps && !fits(box.maxWidth)) {
+        final scaler = MediaQuery.textScalerOf(context);
+        for (final less in const [0.92, 0.85, 0.78, 0.7]) {
+          final whole = texts.every(
+            (text) => wordsFit(
+              context,
+              text.$1,
+              text.$2.copyWith(fontSize: (text.$2.fontSize ?? 14) * less),
+              box.maxWidth,
+            ),
+          );
+          if (!whole && less != 0.7) continue;
+          words = MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scaler.scale(100) / 100 * less),
+            ),
+            child: words,
+          );
+          break;
+        }
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (lead != null) ...[lead, const SizedBox(height: 6)],
+          if (keeps)
+            Row(
+              children: [
+                Expanded(child: words),
+                trail,
+              ],
+            )
+          else
+            words,
+        ],
+      );
+    },
+  );
 }
 
 // ------------------------------------------------------------------- rows
@@ -485,6 +584,15 @@ class SyncIconBox extends StatelessWidget {
   }
 }
 
+/// The picture of a folder at the start of a row, 46 wide.
+class SyncFolderArt extends StatelessWidget {
+  const SyncFolderArt({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const ActionArt(ActionKind.folders, size: 46);
+}
+
 /// A folder in a card: its picture, its name and where it lies.
 class SyncFolderLine extends StatelessWidget {
   const SyncFolderLine({
@@ -502,7 +610,7 @@ class SyncFolderLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SyncLine(
-    lead: const ActionArt(ActionKind.folders, size: 46),
+    lead: const SyncFolderArt(),
     leadWidth: 46,
     title: name,
     sub: where,
@@ -574,30 +682,33 @@ class SyncOpenRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final tap = onTap;
+    final titleStyle = prefsLabel(p).copyWith(fontSize: 16);
     final content = Padding(
       padding: EdgeInsets.symmetric(horizontal: inCard ? 0 : 15, vertical: 13),
-      child: Row(
-        children: [
-          if (symbol case final symbol?) ...[
-            SyncIconBox(symbol, solid: solid),
-            const SizedBox(width: 12),
+      child: _Fitted(
+        lead: symbol == null ? null : SyncIconBox(symbol!, solid: solid),
+        leadWidth: 40,
+        texts: [(title, titleStyle), (sub, _sub(p))],
+        trail: tap == null
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8),
+                child: SymbolIcon(
+                  Symbol.chevronRight,
+                  size: 17,
+                  color: p.muted,
+                ),
+              ),
+        trailWidth: 25,
+        words: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, style: titleStyle),
+            const SizedBox(height: 2),
+            Text(sub, style: _sub(p)),
           ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: prefsLabel(p).copyWith(fontSize: 16)),
-                const SizedBox(height: 2),
-                Text(sub, style: _sub(p)),
-              ],
-            ),
-          ),
-          if (tap != null) ...[
-            const SizedBox(width: 8),
-            SymbolIcon(Symbol.chevronRight, size: 17, color: p.muted),
-          ],
-        ],
+        ),
       ),
     );
     final shape = RoundedRectangleBorder(
@@ -648,6 +759,8 @@ class SyncRadioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final titleStyle = prefsLabel(p)
+        .copyWith(fontSize: 16, color: selected ? p.accent : p.ink);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
       side: BorderSide(
@@ -673,32 +786,23 @@ class SyncRadioCard extends StatelessWidget {
           child: ExcludeSemantics(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: _RadioDot(on: selected),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: prefsLabel(p).copyWith(
-                            fontSize: 16,
-                            color: selected ? p.accent : p.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(hint, style: _sub(p)),
-                      ],
-                    ),
-                  ),
-                ],
+              child: _Fitted(
+                top: true,
+                lead: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: _RadioDot(on: selected),
+                ),
+                leadWidth: 22,
+                texts: [(title, titleStyle), (hint, _sub(p))],
+                words: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(title, style: titleStyle),
+                    const SizedBox(height: 2),
+                    Text(hint, style: _sub(p)),
+                  ],
+                ),
               ),
             ),
           ),

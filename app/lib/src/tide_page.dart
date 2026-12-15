@@ -314,7 +314,13 @@ class TidePage extends StatelessWidget {
     this.list,
     this.after = const [],
     this.footNote,
+    this.lead,
   });
+
+  /// How wide the first button of the foot is against each of the
+  /// others on a phone ([TideFoot.lead]); without it, a little narrower
+  /// when there are two (the quiet Cancel beside what the page is for).
+  final double? lead;
 
   /// What stays with the buttons of the foot ([TideFoot.note]).
   final Widget? footNote;
@@ -414,7 +420,7 @@ class TidePage extends StatelessWidget {
         ? null
         : TideFoot(
             actions: actions,
-            lead: actions.length == 2 ? 0.65 : 1,
+            lead: lead ?? (actions.length == 2 ? 0.65 : 1),
             note: footNote,
           );
     final page = Scaffold(
