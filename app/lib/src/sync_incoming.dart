@@ -568,6 +568,14 @@ class SyncIncoming extends ChangeNotifier {
     );
   }
 
+  /// The receiver stopped listening (the app left the screen, the key
+  /// changed): a batch that was arriving is over.
+  void stoppedListening() {
+    if (_receiving == null) return;
+    _receiving = null;
+    notifyListeners();
+  }
+
   /// The database is gone (closed, or it failed elsewhere).
   void lostStore() {
     _store = null;

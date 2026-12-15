@@ -31,6 +31,12 @@ void main() {
   late Dev ipad;
   late Map<String, Dev> devs;
   late Set<String> manual;
+
+  /// The devices the list of devices does not show (its search runs
+  /// only while the window is open), and each search the manager made
+  /// by itself.
+  late Set<String> unlisted;
+  late List<String> seeks;
   late StreamController<void> changes;
   late List<String> log;
   var clock = DateTime.utc(2026, 12, 15, 9);
@@ -44,7 +50,11 @@ void main() {
       circle: () => 'tag',
       me: () => pixel,
       client: client,
-      find: (id) => devs[id]?.base,
+      find: (id) => unlisted.contains(id) ? null : devs[id]?.base,
+      lookFor: (id) async {
+        seeks.add(id);
+        return devs[id]?.base;
+      },
       receivingFolder: () => '${tmp.path}/phone-inbox',
       manualBusy: manual.contains,
       canSend: canSend,
@@ -74,6 +84,8 @@ void main() {
     ipad = Dev(ipadPeer, tmp);
     devs = {mac.id: mac, ipad.id: ipad};
     manual = {};
+    unlisted = {};
+    seeks = [];
     log = [];
     clock = DateTime.utc(2026, 12, 15, 9);
     await mac.start();
@@ -580,6 +592,66 @@ void main() {
       expect(mac.incoming.questions, isEmpty);
     });
 
+    test('the other device holds the rule for ended: it is asked like a '
+        'first time', () async {
+      final id = await rule();
+      allow(mac, id);
+      put('a.png');
+      await look();
+      final book = mac.incoming.bookFor('tag')!;
+      book.save(book.rule(pixel.id, id)!.endedBySender());
+      put('b.png');
+      await look();
+      expect(mac.files(), ['a.png']);
+      timers.elapse(const Duration(minutes: 1));
+      await m.settled();
+      await pumpEventQueue();
+      expect(mac.incoming.questions, hasLength(1));
+      expect(dest(id, mac).needsApproval, isTrue);
+      allow(mac, id);
+      await look();
+      expect(mac.files(), ['a.png', 'b.png']);
+    });
+
+    test('a device that allows new files only refuses a batch of earlier '
+        'ones: they wait, new files go on', () async {
+      put42();
+      final id = await rule(scope: SyncScope.all);
+      allow(mac, id);
+      // The sender learns of the yes while a send by hand is in the way.
+      manual.add(mac.id);
+      await look();
+      expect(dest(id, mac).scopeAllowed, SyncScope.all);
+      expect(dest(id, mac).pending, 42);
+      // The permission there is narrowed behind the sender's back.
+      final book = mac.incoming.bookFor('tag')!;
+      final record = book.rule(pixel.id, id)!;
+      book.save(
+        SyncRecord(
+          sender: record.sender,
+          rule: id,
+          folder: record.folder,
+          state: SyncState.allowed,
+          scope: SyncScope.fresh,
+          wider: SyncWider.declined,
+          askedScope: SyncScope.all,
+          destination: record.destination,
+        ),
+      );
+      manual.clear();
+      put('new.png');
+      await look();
+      expect(mac.files(), ['new.png']);
+      expect(dest(id, mac).scopeAllowed, SyncScope.fresh);
+      expect(dest(id, mac).earlierWaiting, 42);
+      timers.elapse(const Duration(hours: 1));
+      await m.settled();
+      expect(dest(id, mac).earlierDeclined, isTrue);
+      expect(dest(id, mac).state, SyncDestState.upToDate);
+      expect(client.uploads, 1);
+      expect(mac.files(), ['new.png']);
+    });
+
     test('the other device forgot the rule (its database was lost): it '
         'is asked like a first time, never taken for a yes', () async {
       final id = await rule();
@@ -1074,6 +1146,43 @@ void main() {
   });
 
   group('Looking by itself', () {
+    test('a device the list does not show is looked for when there is '
+        'work for it, less and less often while it stays away, and not '
+        'at all when there is none', () async {
+      final id = await rule();
+      allow(mac, id);
+      await look();
+      unlisted.add(mac.id);
+      seeks.clear();
+      final asks = client.asks;
+      // Nothing to do: nobody is looked for.
+      timers.elapse(const Duration(minutes: 5));
+      await m.settled();
+      expect(seeks, isEmpty);
+      expect(client.asks, asks);
+      // Something to send, and the device is there.
+      put('a.png');
+      await look();
+      expect(seeks, isNotEmpty);
+      expect(mac.files(), ['a.png']);
+      expect(dest(id, mac).reachable, isTrue);
+      // It goes away with a file waiting.
+      await mac.stop();
+      put('b.png');
+      await look();
+      expect(dest(id, mac).state, SyncDestState.offline);
+      seeks.clear();
+      for (var minute = 0; minute < 30; minute++) {
+        timers.elapse(const Duration(minutes: 1));
+        await m.settled();
+      }
+      // Sixty looks into the folder in that time; far fewer searches.
+      expect(seeks.length, inInclusiveRange(4, 12));
+      await mac.start();
+      await m.deviceSeen(mac.id);
+      expect(mac.files(), ['a.png', 'b.png']);
+    });
+
     test('a change in the folder is gathered for two seconds, then '
         'looked at; the file goes once it is the same on two looks', () async {
       final id = await rule();

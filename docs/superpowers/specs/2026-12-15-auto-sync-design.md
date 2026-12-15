@@ -10,9 +10,10 @@ final for now and are his to change.
 **Stage 1 (done, this branch):** `protocol/lib/sync.dart`,
 `receiver/lib/src/sync_book.dart`, the routes in
 `receiver/lib/src/receiver.dart`, tests in `protocol/test/sync_test.dart`
-and `receiver/test/receiver_sync_test.dart`. No app uses it: the app
-gives the receiver no book, so it says nothing of auto-sync and behaves
-exactly as before. **Stage 2:** everything under "The app side".
+and `receiver/test/receiver_sync_test.dart`. **Stage 2 (done, this
+branch):** the engine in the app, without any page: "The app side, as
+built". **Stage 3:** the pages, the texts and the documents; it starts
+at "What stage 3 gets".
 
 ## Decisions
 
@@ -55,9 +56,10 @@ All of it is added. HTTPS to port 8765 with the bearer, like a send
 has `who`. Names and parsing: `protocol/lib/sync.dart`.
 
 **A device says it can**: `sync=1` in its announcement TXT (`kSyncKey`,
-`kCanSync`; *stage 2: `announcer.dart`, `finder.dart`, `direct_search.dart`,
-`known_devices`, as `check` is done*) and `"sync": true` in `GET /who`
-(done; only when the receiver was given a book). A device that does not
+`kCanSync`; `announcer.dart`, read into `FoundDevice.syncs` by
+`finder.dart` and `direct_search.dart`) and `"sync": true` in `GET /who`
+(only when the receiver was given a book, which the app does when it
+has a database). A device that does not
 say it answers the paths below with `404` and **would take a request
 marked with a rule for one sent by hand**: never send it one.
 
@@ -227,114 +229,206 @@ rule tells **nothing** on `events`.
 `Receiver.cancel()` also stops an open batch of a rule (the sender then
 reads `declined` for that batch only; it is not a revocation).
 
-## The app side (stage 2, proposed)
+## The app side, as built (stage 2)
 
-### Tables in `local.db` (one new step in `LocalStore._steps`)
+No page, no text for the user, nothing in `l10n.dart`: stage 3 draws on
+what is listed under "What stage 3 gets" below. Files, all in
+`app/lib/src/`:
 
-All keyed inside the circle (clear them when the circle's key is
-replaced: a new circle is new trust).
+| File | What |
+|---|---|
+| `sync_store.dart` | The tables (one step of `LocalStore`, schema 4), the cleanups, `SyncStore` (reads and writes), the row classes. |
+| `sync_scan.dart` | One look into a folder (`scanSyncFolder`), what is left out, `syncFoldersOverlap`. |
+| `sync_manager.dart` | `SyncManager`: the rules of this device at work, and what a page shows of them. |
+| `sync_incoming.dart` | `SyncIncoming`: the receiver's `SyncBook` on the database, the questions, the incoming folders, the one action after a batch. |
+| `sync_wiring.dart` | `AutoSync.attach(…)`: makes both and ties them to the controller, the client and the list of devices. |
+| `peer_client.dart` | `whoSyncs`, `syncAsk`, `syncEnd`, `syncKnown`, `syncPresence`, `syncSame`; `offer(…, sync:, syncScope:, onUnapproved:)`; `upload(…, delivery:)`. |
 
-- `sync_rules`: `id` (rule id), `path` (source folder), `name`, `scope`
-  (`new`/`all`), `paused`, `created_at`, `last_scan_at`, `last_scan_ok`,
-  `problem` (none / no access / gone).
-- `sync_destinations`: (`rule`, `device`): `state` (below), `scope_allowed`,
-  `wider`, `baseline_at`, `asked_at`, `again` (ask once more by hand),
-  `last_confirmed_at`, `saved_count`, `matched_count`, `ended_sent`
-  (the `/end` still has to reach the device).
-- `sync_baseline`: (`rule`, `device`, `rel_path`) → `bytes`, `modified`:
-  what was there when that device was added. Under scope `new` these are
-  never sent; **Include existing files** turns the rows that still exist
-  and were never delivered into pending rows, once.
-- `sync_pending`: (`rule`, `device`, `rel_path`) → `bytes`, `modified`,
-  `delivery` (the id), `existing` (0/1: needs scope `all`), `tries`,
-  `last_error`. Only references: no copy of a file is kept.
-- `sync_delivered`: (`rule`, `device`, `rel_path`) → `bytes`, `modified`,
-  `sha256`, `delivery`, `saved_as`, `how` (`saved` / `matched`), `at`.
-- `sync_incoming` (the `SyncBook`'s rules): (`sender`, `rule`) → the
-  fields of `SyncRecord`, plus `sender_name`, `after_arrival`
-  (`notify`/`open`/`quiet`), `saved_count`, `last_saved_at`.
-- `sync_book` (the `SyncBook`'s deliveries): (`sender`, `rule`,
-  `delivery`) → `saved_as`, `destination`, `at`. Its
-  `destination/saved_as` paths are the "received by File Syncer" list for
-  loop safety. Never pruned while the rule is known.
+Tests: `app/test/sync_store_test.dart`, `sync_scan_test.dart`,
+`sync_incoming_test.dart`, `sync_manager_test.dart`,
+`sync_wiring_test.dart`, with `sync_helpers.dart` (timers a test fires
+itself, a whole receiving device, a client that loses an answer). They
+run against the real receiver on loopback and wait for no clock.
 
-### The rule manager (one object, started by `phone_main`/`desktop_main`)
+### Tables in `local.db` (step 3 → 4, `syncSchemaStep`)
 
-Apart from the manual send queue and `SendController`.
+One step that touches no other table. Everything has a `circle` column
+(the circle's tag). `LocalStore.keepOnly` drops all of it for the
+circles that are left (`clearSyncExcept`); `LocalStore.forget` drops
+what belongs to one device (`forgetSyncDevice`): it as a destination,
+and its own rules and their book here. The paths in `sync_arrived` stay
+when a device is forgotten.
 
-- **Looking.** Every ~30 s a scan of each active rule's folder (names,
-  sizes, times; no hashing), plus file-system events where the platform
-  gives them, gathered for 1–3 s. A scan that could not read the folder
-  is a failed scan and proves nothing (never "empty", never "deleted").
-- **Stable.** A file counts when its size and time of change are the
-  same on two looks. A pending file that changes is looked at again and
-  sent as it is then (a new delivery id).
-- **Left out.** `*.screensync.part`, hidden names, temporary and
-  half-downloaded files (`.crdownload`, `.part`, `.tmp`, `~$…`), links
-  that lead out of the folder, and every path in `sync_book`.
-- **Baseline** for each destination, taken at **Start auto-sync** or when
-  a device is added: the inventory of that moment. A file added later,
-  also while the device is away or still deciding, is pending for it.
-- **Gone before delivery.** A pending file that a *successful* scan does
-  not find is dropped. An unreadable folder or volume drops nothing.
-- **Rename.** A path that is new, whose size and SHA-256 equal a
-  delivered file of that destination that is gone from its old path, is
-  that file moved: marked delivered under the new path, not sent. (So a
-  new file of a size that some delivered-and-gone file had is hashed
-  first; other files are hashed only for the duplicate check.) An edit in
-  place of a delivered file is not sent again.
-- **Asking.** For each destination not yet allowed and reachable:
-  `POST /sync/ask` on start, on reconnect and then spaced out (e.g. 5 s,
-  then every 30 s while the page is open, else every few minutes) until
-  it is not `asking`. `declined` and `stopped` stop all tries; **Ask
-  again** sends `again: true` once.
-- **Sending**, for each destination by itself (one that is slow, away or
-  asking never holds another): `known` for what has no known end → check
-  (`/check`, `/check/same` with `sync`) → offer with `sync` → uploads →
-  done. Batches are bounded (proposed: 50 files or 200 MB, files over
-  `SendRunner.kAloneOver` alone; at most `atOnce` uploads), so that a
-  manual send on the receiver gets in between. `busy` and `gone`: wait
-  and come again (not an error). `unapproved`: set the destination's
-  state from `why` and stop. A file is done only on `200 saved`, on a
-  `known` hit, or on a verified match.
-- **Pause / resume**: pause stops asking and sending, also on reconnect;
-  the scan goes on, so resume knows what appeared and still exists.
-  **Check now**: one scan and one round, bypassing nothing.
-  **Stop**: `POST /sync/<rule>/end` to each destination (kept in
-  `ended_sent` until it arrives), pending rows deleted, delivered rows
-  kept. **Remove one destination**: the same for that one.
-  **Include existing files**: set the rule's scope to `all`, ask with
-  `scope: all`, and on `allowed`/`all` move the baseline rows to pending
-  (`existing = 1`), once.
-- **Reconcile** on start, wake, foreground, network change, a device
-  heard (`onHeard`, discovery), restored folder access.
-- **A send by hand comes first** on the sender too: the manager does not
-  start a batch to a device while a manual send to it is open.
+- `sync_rules`: `id`, `path`, `name`, `scope`, `paused`, `ended` (the
+  user stopped it; the row stays until every device was told),
+  `created_at`, `last_scan_at` (the last look that could read the
+  folder), `last_scan_ok` (it saw all of it), `problem` (`gone` /
+  `noAccess`).
+- `sync_destinations`: (`rule`, `device`): `name`, `state` (`asking`,
+  `allowed`, `declined`, `stopped`), `scope_allowed`, `wider`,
+  `baseline_at`, `asked_at`, `again`, `last_confirmed_at`,
+  `saved_count`, `matched_count`, `end_due` (the `/end` still has to
+  reach the device), `problem` (`full`).
+- `sync_baseline`: what was in the folder when the device was added.
+- `sync_pending`: references to what waits: `delivery`, `existing`
+  (needs the scope `all`), `tries`, `tried` (an upload was started and
+  its end is not known: the book is asked first), `last_error`
+  (`unreadable`, `refused`, `unsure`).
+- `sync_delivered`: `sha256`, `delivery`, `saved_as`, `how` (`saved` /
+  `matched`), `at`, `gone` (the file left that path here).
+- `sync_incoming`: the fields of `SyncRecord`, plus `after_arrival`,
+  `saved_count`, `last_saved_at`, `asked_at`.
+- `sync_book`: delivery → `saved_as`, `destination`, `at`.
+- `sync_arrived`: every whole path auto-sync saved a file under (as
+  `syncPathKey` writes it): never sent on by a rule.
+- `sync_peers`: the devices that said `sync` (so `known_devices` has no
+  new column).
 
-### What the sender shows for each destination
+The database holds folders' paths, files' names and SHA-256s: a rule is
+made of them. No contents, no key, no code. The log names no file, no
+folder, no digest and no address (tested).
 
-| State | When | Shown |
-|---|---|---|
-| waiting for approval | answer `asking`, reachable | **Waiting for approval**, naming the device |
-| offline | not reachable | **Offline** / **Waiting for Wi-Fi**, the pending count, and whether approval is still needed |
-| copying | a batch is open | **Copying**, count and real progress |
-| up to date | allowed, reachable, last scan ok, nothing pending | **Up to date**, saved and matched counted apart |
-| paused | the rule is paused | **Resume** |
-| source problem | folder unreadable / gone | **Choose folder again** |
-| receiver full / folder unusable | `unavailable` | **Free up space on …** |
-| declined | `declined` | the reason, **Ask again** |
-| stopped there | `stopped`, or `unapproved`/`stopped` | the reason, **Ask again** |
-| needs update | the device does not say `sync` | **Update File Syncer on …** |
-| earlier files declined | `wider: declined` | new files go on; **Ask again** for the earlier ones |
+### What was settled beyond the proposal
 
-### The receiver's app side
+1. **Whether a device knows auto-sync** is asked of the device itself
+   (`GET /who`, through the circle's client) before the first question,
+   and remembered in `sync_peers`. The announcement says `sync=1` too
+   and `FoundDevice.syncs` reads it, but the manager does not rely on
+   the list of devices for it. A device that said yes and later answers
+   `404` is asked who it is again and shows as "needs an update".
+2. **Finding a device.** The list of devices is searched only while the
+   window is open. For a device that work waits for and that the list
+   does not show, the manager runs `Search.find` itself: at once on a
+   reconnect or **Check now**, else spaced out (25 s, 1, 2, then every
+   5 minutes). A device there is nothing to do for is never looked for,
+   and nothing is asked of it.
+3. **The baseline** is the look taken at **Start auto-sync** (or when
+   the device is added, or at **Ask again** after a no). A file whose
+   time of change lies in the last two seconds of that look counts as
+   new, not as "was there": it is being written right now. Later, "new"
+   is "a path that is not in the baseline and was not delivered",
+   never a time.
+4. **Written.** A file counts on the second look that finds it with the
+   same size and time (2 s apart after a change; 30 s apart else). The
+   first look after a start of the app proves nothing by itself.
+5. **Renames.** A new path with the size and SHA-256 of a delivered
+   file that left its path is that file: not sent. A new path with the
+   size *and time* of a baseline file that left its path is that
+   earlier file renamed (no hashing of the archive). A delivered path
+   that was seen gone and is there again is a new file (the next free
+   name on the receiver); an edit in place is not sent.
+6. **Every file that is uploaded is hashed first** (once more than the
+   proposal said): the digest is needed for the check, and to know the
+   file again after a rename.
+7. **A batch names no files in its request** (`files` is left out of
+   `POST /offer`): names travel only in the check and in the uploads,
+   both of which the receiver gates on the permission.
+8. **Batches:** 50 files or 200 MB; a file over `SendRunner.kAloneOver`
+   alone, after the small ones; new files before earlier ones; a batch
+   of earlier files says `scope: all`. Uploads go through `SendRunner`
+   itself (with `retries: 0`: a broken connection ends the batch, and
+   the book is asked before anything goes again).
+9. **Waits.** After no answer, `busy`, `unavailable`, a batch the other
+   user cancelled, or a send by hand in the way: 5 s, 15 s, 45 s, 2 min,
+   then every 5 min, for that rule and device. A question that is still
+   open is asked again after 5 s, 30 s, 2 min, then every 5 min (5 s
+   then every 30 s while `SyncManager.watching` is set by an open
+   page). A reconnect (`deviceSeen`) and **Check now** try at once.
+10. **A file that does not go through** (cannot be read here, refused
+    there) is tried three times by itself, then waits for **Check now**.
+    One the other device "cannot tell" about is never sent blind.
+11. **`unapproved`:** `never`, `ended`, `asking` → asked like a first
+    time (no `again`), never read as a yes; `declined`, `stopped` → the
+    state is shown, what waited is dropped, nothing more is asked;
+    `scope` → the earlier files wait, new files go on.
+12. **Ask again** after `declined`/`stopped` takes a new baseline: what
+    appeared while the device said no is not sent afterwards.
+13. **Stop** deletes the rule's rows once every device was told
+    (the proposal kept the delivered rows; with the rule gone nothing
+    reads them). A device that was never asked is not told.
+14. **Open questions are capped at 10** on a receiving device. A
+    further one is answered `asking`, not kept and not shown; it is
+    kept when its sender asks again and there is room.
+15. **When a destination is allowed its path is written into the
+    record**, so a later change of the receiving folder does not move
+    it. A destination may not overlap a source of this device
+    (`IncomingRefusal.overlap`), and a source may not overlap the
+    receiving folder, an incoming destination or another source.
+16. **A database that could not be opened** and was started anew
+    (`LocalStore.startedAnew`) holds no rules: nothing is copied, and
+    `SyncManager.lostRules` says so until acknowledged. One that fails
+    while the app runs suspends auto-sync (`suspended`, `recover()`).
+    Without a database a device does not say `sync`.
+17. **The key changes** (`AutoSync` listens to the controller): batches
+    stop, and the store's own cleanup has dropped the circle's rows.
 
-A `SyncBook` over `local.db` given to `Receiver.start`; the question
-(**Allow auto-sync?**, with the destination and the after-arrival
-choice); **Settings → Receiving → Incoming folders**; one notification
-or one reveal for a `SyncBatchFinished` that saved something; **Stop
-receiving** = `save(record.stoppedHere())`. Overlap check when a
-destination is chosen and when a source is added (decision 8).
+### What stage 3 gets
+
+`AutoSync` is handed to `DesktopApp(sync:)` and `PhoneApp(sync:)`;
+`sync.manager` and `sync.incoming` are `ChangeNotifier`s.
+
+**Setup → Auto-sync folders** (`SyncManager`; hide it when
+`!manager.canSend`, i.e. iPhone and iPad):
+
+| The guide's | Call |
+|---|---|
+| The row's count and status; the list | `manager.rules` → `SyncRuleView` (`name`, `parent`, `path`, `scope`, `paused`, `state`, `scanIncomplete`, `lastCheck`, `destinations`) |
+| Folder picked: may it be a source? | `manager.canUse(path)` → `SyncFolderIssue?` (`alreadySetUp` → open `manager.ruleFor(path)`) |
+| Counts for the two choices ("Copy 42 files (86 MB)") | `await manager.measure(path)` → `SyncCount(count, bytes, readable, complete)`; not `readable` is never "empty", not `complete` is "scan incomplete" |
+| **Start auto-sync** | `await manager.createRule(path:, scope:, destinations: [SyncTarget(id, name)])` → `SyncCreated.rule` / `.issue` |
+| A device's line | `SyncDestinationView`: `state` (`SyncDestState`), `reachable`, `needsApproval`, `pending`, `pendingBytes`, `earlierWaiting`, `saved`, `matched`, `unreadable`, `earlierAsked`, `earlierDeclined`, `scopeAllowed`, `lastConfirmed`, `progress` |
+| **Pause** / **Resume** | `manager.pause(rule)` / `await manager.resume(rule)` |
+| **Check now** | `await manager.checkNow(rule)` |
+| **Stop → Stop sync** | `await manager.stopRule(rule)` |
+| Remove one device / add one | `manager.removeDestination(rule, device)` / `manager.addDestination(rule, SyncTarget)` |
+| **Include existing files**: the counts first | `await manager.existingFor(rule)` → device id → `SyncCount` |
+| **Include N files** | `await manager.includeExisting(rule)` |
+| **Ask again** (after a no, a stop, or a no to the earlier files) | `await manager.askAgain(rule, device)` |
+| **Choose folder again** | `await manager.folderChosenAgain(rule, pickedPath)` → `null`, `anotherFolder` or `unreadable` |
+| The page is open | `manager.watching = true` (and `false` on leaving) |
+| The transfer indicator on home | `manager.transfers` → `SyncTransferView(rule, folder, device, deviceName, progress)`; receiving: `incoming.receiving` |
+| "Set your folders up again" after a lost database | `manager.lostRules`, `manager.acknowledgeLoss()` |
+| The database failed | `manager.suspended`, `manager.recover()`; no database at all: `!manager.available` |
+
+`SyncDestState` is the guide's table "What the sender shows":
+`waitingForApproval`, `offline` (with `pending` and `needsApproval`),
+`copying` (with `progress`), `upToDate` (with `saved` and `matched`
+apart), `paused`, `declined`, `stopped`, `needsUpdate`, `sourceLost`,
+`receiverFull`, and two the table does not name: `waiting` (allowed and
+there, files wait for their turn: the device is busy, a send by hand
+goes first, or a file could not be read, see `unreadable`) and
+`checking` (the folder was not yet looked into whole in this run).
+"Open File Syncer to catch up" (background limits) is not a state: on
+a phone, show it by the platform.
+
+**Allow auto-sync?** and **Receiving → Incoming folders**
+(`SyncIncoming`):
+
+| The guide's | Call |
+|---|---|
+| A new question to put before the user | `incoming.onQuestion = (IncomingQuestion q) {…}` (set once); all open ones: `incoming.questions` |
+| What the question shows | `IncomingQuestion`: `sender`, `folder`, `scope`, `count`, `bytes`, `wider` (new files are allowed already; this asks for the earlier ones), `destination` (the default) |
+| **Allow** | `incoming.allow(sender, rule, destination:, after:)` → `IncomingRefusal?` (`overlap`: choose another folder) |
+| **Decline** | `incoming.decline(sender, rule)` |
+| The list | `incoming.folders` → `IncomingFolder` (`sender`, `folder`, `state`, `scope`, `destination`, `after`, `saved`, `lastSavedAt`, `unusable`, `receiving`) |
+| **Stop receiving** (after the confirmation) | `incoming.stopReceiving(sender, rule)` |
+| Change the save location (future files) | `incoming.changeDestination(sender, rule, path)` |
+| **After files arrive** | `incoming.changeAfterArrival(sender, rule, AfterArrival.notify / .open / .quiet)`; `open` only where `incoming.canOpenFolder` |
+| **Show files** | `incoming.savedFiles(sender, rule)`, then the shell's reveal |
+| A folder its sender ended | `state == SyncState.ended`; `incoming.dismiss(sender, rule)` takes it out |
+| The one notification or reveal after a batch | `incoming.sink = <a SyncArrivalSink>`: `arrived(SyncArrival)` with `action` `notify` or `open`, `from`, `folderName`, `directory`, `names`. Called once for a batch that saved something; never for "quiet", never for a batch of files that were there already |
+
+Not built in stage 2, for stage 3 or later:
+
+- Every page and text; the notification and the reveal behind
+  `SyncArrivalSink`; keeping a phone awake while a batch arrives.
+- Folder pickers and lasting access to a picked folder (macOS, Android):
+  the manager takes a path. A Mac wake is not signalled to it; the
+  30-second look picks up after a wake.
+- The shortcut from the folder review (**Auto-sync this folder**).
+- "Confirm before including a file that may predate the rule" (the
+  guide's timing section): decision 3 above decides alone.
+- Pruning the book of a rule that ended.
 
 ## Open questions and risks
 
@@ -353,7 +447,8 @@ destination is chosen and when a source is added (decision 8).
    sender.
 5. **Android in the background**: the scan runs only while the service
    keeps the app alive; battery savers may stop it. To measure on
-   hardware (`docs/open-items.md` in stage 2).
+   hardware (`docs/open-items.md` in stage 3). Nothing of stage 2 was
+   run on a device, an emulator or a simulator: only the Dart tests.
 6. **Windows has no system notification yet** (`WindowShell.notify`):
    offer the in-app response there, or build it first.
 7. **Time of change is kept to the second on some disks**, and a file
@@ -369,4 +464,25 @@ destination is chosen and when a source is added (decision 8).
 10. **Release.** Additive, so no hard cut; but all of the owner's devices
     should get the version together (rule 5), and the tutorial and
     `docs/how-it-works.md`, `decisions.md`, `open-items.md`, `README.md`
-    are stage 2's to update: stage 1 was told to touch no other document.
+    are stage 3's to update: stages 1 and 2 were told to touch no other
+    document.
+11. **Each uploaded file is read twice** (the digest, then the upload).
+    Nothing for screenshots; an import of a very large archive takes
+    about twice the disk time on the sender.
+12. **"Being written right now"** is decided by the time of change at
+    the moment a baseline is taken (two seconds). A file copied into
+    the folder in those seconds with an old time counts as "was there";
+    a file saved in those seconds counts as new. The guide's
+    "seek confirmation" for such files is not built.
+13. **A new key drops the list of what auto-sync saved**
+    (`sync_arrived`) with everything else of the circle. A rule made in
+    the new circle on a folder that holds files received in the old one
+    is refused only while an incoming rule or the receiving folder
+    still covers that folder.
+14. **Finding a device from the background** rests on `Search.find`
+    (announcements and the direct search). Where neither carries (some
+    networks, a VPN), a device is reached only when it speaks first, or
+    when the user opens the list.
+15. **A send by hand that waits for a device** counts as "a send by
+    hand is under way" for that device, so its auto-sync batches wait
+    too, until that send is over or given up.

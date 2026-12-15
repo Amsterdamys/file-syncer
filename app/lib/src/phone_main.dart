@@ -22,6 +22,7 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_wiring.dart';
 import 'update_install.dart';
 import 'updater.dart';
 import 'version.dart';
@@ -123,6 +124,8 @@ Future<void> iosMain() async {
     apple: model,
     hasAccess: () async => true,
     askAccess: () async {},
+    // An iPhone or iPad cannot come back to a folder: it only receives.
+    canSync: false,
   );
 }
 
@@ -136,6 +139,7 @@ Future<void> _run({
   required Future<bool> Function() hasAccess,
   required Future<void> Function() askAccess,
   bool updates = false,
+  bool canSync = true,
 }) async {
   final temp = await getTemporaryDirectory();
   // Copies of picked documents that an earlier run didn't get to delete.
@@ -146,11 +150,12 @@ Future<void> _run({
   }
 
   awake ??= _Awake();
+  final known = KnownDevices.beside(store.file, log: debugPrint);
   final app = AppController(
     store: store,
     // The devices that were reached, in the database beside the settings:
     // the app's own storage, which no file manager shows.
-    known: KnownDevices.beside(store.file, log: debugPrint),
+    known: known,
     shell: shell,
     announcer: BonsoirAnnouncer(),
     secret: kToken,
@@ -215,11 +220,26 @@ Future<void> _run({
         )
       : null;
   if (shell is PhoneShell) shell.onUpdateEnded = updater?.installEnded;
+  // Auto-sync folders: what this phone copies from (not an iPhone or
+  // iPad), and what it receives by itself. It has no page yet.
+  final sync = AutoSync.attach(
+    app: app,
+    known: known,
+    client: client,
+    devices: send,
+    found: () => send.devices,
+    manualBusy: send.sendingTo,
+    lookFor: search.find,
+    canSend: canSync,
+    canOpenFolder: false,
+    log: debugPrint,
+  );
   runApp(
     PhoneApp(
       app: app,
       send: send,
       joiner: joiner,
+      sync: sync,
       navigator: navigator,
       hasAccess: hasAccess,
       askAccess: askAccess,
@@ -227,6 +247,7 @@ Future<void> _run({
     ),
   );
   await app.start();
+  unawaited(sync.start());
   // What another app handed over to be sent, when that started the app.
   send.listenForShared();
   unawaited(updater?.start());
@@ -246,7 +267,12 @@ class PhoneApp extends StatefulWidget {
     required this.hasAccess,
     required this.askAccess,
     this.updater,
+    this.sync,
   });
+
+  /// Auto-sync folders: the rules of this phone and the folders it
+  /// receives by itself. The pages for them are still to be made.
+  final AutoSync? sync;
 
   final AppController app;
   final SendController send;
@@ -290,7 +316,10 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
         // A send in progress goes on; only receiving may stop.
         widget.app.leftScreen();
       case AppLifecycleState.resumed:
-        widget.app.backOnScreen();
+        // Auto-sync catches up once the app listens again.
+        unawaited(
+          widget.app.backOnScreen().then((_) => widget.sync?.resumed()),
+        );
       default:
         break;
     }

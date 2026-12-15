@@ -15,7 +15,8 @@ abstract class Announcer {
   /// circle it is in, and, while [joining], that Add another device is open on
   /// it; without a [tag], as a device that is not set up. An announcement
   /// that is already running is replaced.
-  /// [type] is what kind of device it says it is.
+  /// [type] is what kind of device it says it is. With [sync] it says
+  /// that it can be asked to receive a folder by itself (auto-sync).
   /// [onState] gets `true` once the device is findable and `false` when it
   /// stops being so.
   Future<void> start({
@@ -25,6 +26,7 @@ abstract class Announcer {
     required int port,
     required void Function(bool findable) onState,
     DeviceType type = DeviceType.unknown,
+    bool sync = false,
   });
 
   /// Ends the announcement, if one is running.
@@ -42,6 +44,7 @@ Map<String, String> announcement(
   String? tag,
   bool joining, {
   DeviceType type = DeviceType.unknown,
+  bool sync = false,
 }) => {
   kNameKey: encodeName(me.name),
   kVersionKey: kVersion,
@@ -52,6 +55,10 @@ Map<String, String> announcement(
   if (tag != null) kFoldersKey: kKeepsFolders,
   // It answers the check for duplicates.
   if (tag != null) kChecksKey: kCanCheck,
+  // It can be asked to receive a folder by itself. Said only by a
+  // device that keeps the permissions: one that does not say it is
+  // never sent anything of a rule.
+  if (tag != null && sync) kSyncKey: kCanSync,
   // The picture the other devices show it with.
   if (tag != null) kTypeKey: ?type.wire,
 };
@@ -59,6 +66,9 @@ Map<String, String> announcement(
 /// Announces through a `dns-sd` child process (macOS). The child is started
 /// again every [retryEvery] for as long as it keeps ending.
 class DnsSdAnnouncer implements Announcer {
+  /// Whether the announcement says that this device knows auto-sync.
+  bool _sync = false;
+
   DnsSdAnnouncer({
     this.run = advertise,
     this.retryEvery = const Duration(seconds: 5),
@@ -88,7 +98,9 @@ class DnsSdAnnouncer implements Announcer {
     required int port,
     required void Function(bool findable) onState,
     DeviceType type = DeviceType.unknown,
+    bool sync = false,
   }) async {
+    _sync = sync;
     // Stopping makes this announcement the current one; a stop that comes
     // in while it is starting makes it an old one again.
     final mine = _current + 1;
@@ -118,7 +130,7 @@ class DnsSdAnnouncer implements Announcer {
       process = await run(
         port: port,
         name: me.id,
-        txt: announcement(me, tag, joining, type: type),
+        txt: announcement(me, tag, joining, type: type, sync: _sync),
       );
     } on ProcessException catch (e) {
       if (mine != _current) return;
@@ -181,6 +193,7 @@ class BonsoirAnnouncer implements Announcer {
     required int port,
     required void Function(bool findable) onState,
     DeviceType type = DeviceType.unknown,
+    bool sync = false,
   }) async {
     final mine = _current + 1;
     await stop();
@@ -191,7 +204,7 @@ class BonsoirAnnouncer implements Announcer {
           name: me.id,
           type: kServiceType,
           port: port,
-          attributes: announcement(me, tag, joining, type: type),
+          attributes: announcement(me, tag, joining, type: type, sync: sync),
         ),
       );
       await broadcast.initialize();

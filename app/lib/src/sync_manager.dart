@@ -292,6 +292,7 @@ class SyncManager extends ChangeNotifier {
     required this._client,
     required this._find,
     required this._receivingFolder,
+    this._lookFor,
     this.incomingFolders,
     this.manualBusy,
     this.canSend = true,
@@ -314,6 +315,12 @@ class SyncManager extends ChangeNotifier {
   final PeerClient _client;
   final Uri? Function(String id) _find;
   final String Function() _receivingFolder;
+
+  /// Looks for a device that the list does not show right now (a short
+  /// search of its own); `null` when it is not found. Used only for a
+  /// device there is work for, and less and less often while it stays
+  /// away.
+  final Future<Uri?> Function(String id)? _lookFor;
   final DateTime Function() _now;
   final SyncTimer _timer;
   final Stream<void> Function(String path)? _watch;
@@ -390,6 +397,11 @@ class SyncManager extends ChangeNotifier {
   final _retries = <_Key, (int, Timer)>{};
   final _serving = <String, Future<void>>{};
   final _wanted = <String>{};
+
+  /// Where a device answered when it was last looked for by itself, and
+  /// the wait before one that was not found is looked for again.
+  final _at = <String, Uri>{};
+  final _sought = <String, (int, Timer)>{};
   final _looking = <String, Future<void>>{};
   final _watchers = <String, StreamSubscription<void>>{};
   final _debounce = <String, Timer>{};
@@ -524,6 +536,7 @@ class SyncManager extends ChangeNotifier {
       timer.cancel();
     }
     _retries.clear();
+    _at.clear();
     _seen.clear();
     _lastScan.clear();
     _cannot.clear();
@@ -538,7 +551,7 @@ class SyncManager extends ChangeNotifier {
     for (final cancel in _cancels.values) {
       cancel.cancel();
     }
-    for (final (_, timer) in _retries.values) {
+    for (final (_, timer) in [..._retries.values, ..._sought.values]) {
       timer.cancel();
     }
     for (final timer in [..._debounce.values, ..._again.values]) {
@@ -1004,7 +1017,7 @@ class SyncManager extends ChangeNotifier {
           dest.state == DestState.stopped) {
         continue;
       }
-      if (await _lookFor(rule, dest.device, scan, before)) unsettled = true;
+      if (await _lineUp(rule, dest.device, scan, before)) unsettled = true;
     }
     _db(
       (store, circle) =>
@@ -1020,7 +1033,7 @@ class SyncManager extends ChangeNotifier {
 
   /// Brings what waits for [device] in line with what [scan] found.
   /// Whether something is still to be looked at again.
-  Future<bool> _lookFor(
+  Future<bool> _lineUp(
     SyncRuleRow rule,
     String device,
     ScanResult scan,
@@ -1213,23 +1226,104 @@ class SyncManager extends ChangeNotifier {
     if (_closed || !_started || !canSend) return;
     final rules = _db(
       (store, circle) => [
-        ...store.rules(circle, ended: true),
-        ...store.rules(circle),
+        for (final rule in [
+          ...store.rules(circle, ended: true),
+          ...store.rules(circle),
+        ])
+          if (store.destination(circle, rule.id, device) case final dest?)
+            if (_hasWork(store, circle, rule, dest)) rule,
       ],
     );
-    if (rules == null) return;
+    // Nothing to do for it: nothing is asked of the network.
+    if (rules == null || rules.isEmpty) return;
+    final base = await _where(device, force: force);
+    if (base == null) return;
     for (final rule in rules) {
-      final dest = _db(
-        (store, circle) => store.destination(circle, rule.id, device),
-      );
-      if (dest == null) continue;
       try {
-        await _serve(rule.id, device, force: force);
+        await _serve(rule.id, device, base, force: force);
       } on Object catch (e) {
         // One rule's trouble is not another's.
         _log?.call('auto-sync: a turn failed (${e.runtimeType})');
         _later((rule.id, device));
       }
+    }
+  }
+
+  /// Whether there is something to ask, tell or send to the device.
+  bool _hasWork(
+    SyncStore store,
+    String circle,
+    SyncRuleRow rule,
+    SyncDestRow dest,
+  ) {
+    if (dest.endDue) return true;
+    if (rule.ended || rule.paused) return false;
+    if (_needsAsk(rule, dest)) return true;
+    if (dest.state != DestState.allowed || rule.problem != null) return false;
+    final all = dest.scopeAllowed == SyncScope.all;
+    return store
+        .pending(circle, rule.id, dest.device)
+        .any((row) => (!row.existing || all) && row.tries < maxTries);
+  }
+
+  /// Whether the device is known to be there now.
+  bool _reachable(String device) =>
+      _find(device) != null || _at.containsKey(device);
+
+  /// Where the device answers now: where the list has it, else where it
+  /// was found when it was last looked for (asked again, to be sure),
+  /// else a search of its own, which is spaced out while the device
+  /// stays away unless [force] says that something changed.
+  Future<Uri?> _where(String device, {required bool force}) async {
+    final listed = _find(device);
+    if (listed != null) {
+      _found(device, null);
+      return listed;
+    }
+    final remembered = _at[device];
+    if (remembered != null) {
+      final who = await _client.whoSyncs(remembered);
+      if (who != null && who.who.id == device) return remembered;
+      _at.remove(device);
+      _changed();
+    }
+    final lookFor = _lookFor;
+    if (lookFor == null) return null;
+    final waiting = _sought[device];
+    if (waiting != null && waiting.$2.isActive && !force) return null;
+    Uri? found;
+    try {
+      found = await lookFor(device);
+    } on Object {
+      found = null;
+    }
+    if (_closed) return null;
+    if (found != null) {
+      _found(device, found);
+      _changed();
+      return found;
+    }
+    const gaps = [
+      Duration(seconds: 25),
+      Duration(minutes: 1),
+      Duration(minutes: 2),
+      Duration(minutes: 5),
+    ];
+    final step = waiting?.$1 ?? 0;
+    waiting?.$2.cancel();
+    _sought[device] = (
+      step + 1,
+      _timer(gaps[step < gaps.length ? step : gaps.length - 1], () {}),
+    );
+    return null;
+  }
+
+  void _found(String device, Uri? at) {
+    _sought.remove(device)?.$2.cancel();
+    if (at == null) {
+      _at.remove(device);
+    } else {
+      _at[device] = at;
     }
   }
 
@@ -1277,14 +1371,13 @@ class SyncManager extends ChangeNotifier {
 
   Future<void> _serve(
     String ruleId,
-    String device, {
+    String device,
+    Uri base, {
     required bool force,
   }) async {
     final key = (ruleId, device);
     final waiting = _retries[key];
     if (waiting != null && waiting.$2.isActive && !force) return;
-    final base = _find(device);
-    if (base == null) return;
     if (!await _canSync(device, base)) return;
     var rule = _db((store, circle) => store.rule(circle, ruleId));
     var dest = _db(
@@ -2026,7 +2119,7 @@ class SyncManager extends ChangeNotifier {
       for (final row in rows)
         if (!row.existing || all) row,
     ];
-    final reachable = _find(dest.device) != null;
+    final reachable = _reachable(dest.device);
     final progress = _progress[(rule.id, dest.device)];
     final SyncDestState state;
     if (rule.problem != null) {
