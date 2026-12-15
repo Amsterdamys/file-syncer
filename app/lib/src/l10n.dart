@@ -3,6 +3,8 @@ library;
 
 import 'package:screensync_protocol/protocol.dart' show DeviceType;
 
+import 'activity_store.dart'
+    show ActivityCategory, ActivityOutcome, ActivityWhy;
 import 'known_devices.dart' show SeenAgo, SeenUnit;
 import 'review_sort.dart';
 
@@ -1404,6 +1406,103 @@ abstract class Strings {
   String syncFilesOf(int done, int count);
   String get syncThisFolder;
   String get syncThisFolderHint;
+
+  // Activity: the history of what was sent and received.
+
+  /// The time of day of [local], as the history shows it: "09:12".
+  String timeOfDay(DateTime local) =>
+      '${_two(local.hour)}:${_two(local.minute)}';
+  String get activity;
+  String get backToSend;
+  String get activityBackWord;
+  String get activitySearchHint;
+  String get activitySearchLabel;
+  String get clearSearch;
+  String get activityAll;
+  String get activitySent;
+  String get activityReceived;
+  String get activityDirection;
+  String get filterActivity;
+  String get filterDevice;
+  String get filterShow;
+  String get allDevices;
+  String activityCategory(ActivityCategory category);
+  String get filterNote;
+  String get filterReset;
+  String get showActivity;
+  String get filterClear;
+  String get clearFilters;
+  String get activityToday;
+  String get activityYesterday;
+  String activityDate(DateTime day, {required bool year});
+  String transfers(int count);
+  String get expandAll;
+  String get collapseAll;
+  String toWho(String who);
+  String fromWho(String who);
+  String toWhoHead(String who);
+  String fromWhoHead(String who);
+  String activityDevices(int count);
+  String devicesOf(int done, int all);
+  String activityCount(ActivityOutcome outcome, int count);
+  String activityOutcome(ActivityOutcome outcome);
+  String activityWhy(ActivityWhy why);
+  String matchOf(int matched, int total);
+  String get activityTextMessage;
+  String get activityAutoSync;
+  String get noActivityTitle;
+  String get noActivityText;
+  String get noMatchTitle;
+  String get noMatchText;
+  String get activityUnreadTitle;
+  String get activityUnreadText;
+  String get activityTryAgain;
+  String get receivedFile;
+  String get sentFile;
+  String get fileDetails;
+  String get textDetails;
+  String get transferDetails;
+  String get activitySavedIn;
+  String get originalIn;
+  String get lastLocation;
+  String get activityStatus;
+  String get originalName;
+  String get activityFolder;
+  String get contentsNotStored;
+  String get copyKept;
+  String alreadyThereNote(String name);
+  String savedThereAs(String name);
+  String get sentAsCopy;
+  String get textNote;
+  String get fileGoneTitle;
+  String get fileGoneText;
+  String get originalGoneTitle;
+  String get originalGoneText;
+  String get declinedHere;
+  String get notSavedHere;
+  String get stoppedHere;
+  String get stoppedSending;
+  String get viewFile;
+  String get viewOriginal;
+  String get showInFolder;
+  String viewAllFiles(int count);
+  String get filesInTransfer;
+  String get cantOpenFile;
+  String get selectFileHint;
+  String get viewActivity;
+  String get helpActivityText;
+  String get helpActivityPrivate;
+  String get privacy;
+  String get activityHistory;
+  String get activityHistoryNote;
+  String get activityHistoryOpen;
+  String get showThumbnails;
+  String get thumbnailsNote;
+  String get activityKeeps;
+  String get clearHistory;
+  String get clearHistoryTitle;
+  String get clearHistoryText;
+  String get clearHistoryFailed;
 }
 
 class _En extends Strings {
@@ -3226,6 +3325,248 @@ class _En extends Strings {
   String get syncThisFolder => 'Auto-sync this folder';
   @override
   String get syncThisFolderHint => 'Choose what to copy automatically.';
+
+  // Activity: the history of what was sent and received.
+  @override
+  String get activity => 'Activity';
+  @override
+  String get backToSend => 'Back to Send';
+  @override
+  String get activityBackWord => 'Send';
+  @override
+  String get activitySearchHint => 'File, folder or device';
+  @override
+  String get activitySearchLabel => 'Find a file, folder or device';
+  @override
+  String get clearSearch => 'Clear search';
+  @override
+  String get activityAll => 'All';
+  @override
+  String get activitySent => 'Sent';
+  @override
+  String get activityReceived => 'Received';
+  @override
+  String get activityDirection => 'Direction';
+  @override
+  String get filterActivity => 'Filter activity';
+  @override
+  String get filterDevice => 'Device';
+  @override
+  String get filterShow => 'Show';
+  @override
+  String get allDevices => 'All devices';
+  @override
+  String activityCategory(ActivityCategory category) => switch (category) {
+    ActivityCategory.all => 'All items',
+    ActivityCategory.media => 'Photos & videos',
+    ActivityCategory.documents => 'Documents',
+    ActivityCategory.text => 'Text',
+    ActivityCategory.folders => 'Folders',
+    ActivityCategory.autoSync => 'Auto-sync',
+    ActivityCategory.attention => 'Needs attention',
+  };
+  @override
+  String get filterNote =>
+      'Filters apply to sent and received transfers on this device.';
+  @override
+  String get filterReset => 'Reset';
+  @override
+  String get showActivity => 'Show activity';
+  @override
+  String get filterClear => 'Clear';
+  @override
+  String get clearFilters => 'Clear filters';
+  @override
+  String get activityToday => 'Today';
+  @override
+  String get activityYesterday => 'Yesterday';
+  @override
+  String activityDate(DateTime day, {required bool year}) =>
+      '${day.day} ${const ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][day.month - 1]}${year ? ' ${day.year}' : ''}';
+  @override
+  String transfers(int count) => count == 1 ? '1 transfer' : '$count transfers';
+  @override
+  String get expandAll => 'Expand all';
+  @override
+  String get collapseAll => 'Collapse all';
+  @override
+  String toWho(String who) => 'to $who';
+  @override
+  String fromWho(String who) => 'from $who';
+  @override
+  String toWhoHead(String who) => 'To $who';
+  @override
+  String fromWhoHead(String who) => 'From $who';
+  @override
+  String activityDevices(int count) =>
+      count == 1 ? '1 device' : '$count devices';
+  @override
+  String devicesOf(int done, int all) => '$done of $all devices';
+  @override
+  String activityCount(ActivityOutcome outcome, int count) => switch (outcome) {
+    ActivityOutcome.notSent => '$count failed',
+    ActivityOutcome.stopped => '$count stopped',
+    ActivityOutcome.declined => 'Declined',
+    ActivityOutcome.notSaved => '$count not saved',
+    ActivityOutcome.alreadyThere => '$count already there',
+    ActivityOutcome.delivered => '$count delivered',
+    ActivityOutcome.received => '$count received',
+  };
+  @override
+  String activityOutcome(ActivityOutcome outcome) => switch (outcome) {
+    ActivityOutcome.delivered => 'Delivered',
+    ActivityOutcome.alreadyThere => 'Already there',
+    ActivityOutcome.received => 'Received',
+    ActivityOutcome.notSent => 'Not sent',
+    ActivityOutcome.declined => 'Declined',
+    ActivityOutcome.stopped => 'Stopped',
+    ActivityOutcome.notSaved => 'Not saved',
+  };
+  @override
+  String activityWhy(ActivityWhy why) => switch (why) {
+    ActivityWhy.notFound => 'The device wasn’t found on the network.',
+    ActivityWhy.connectionLost => 'The connection was lost on the way.',
+    ActivityWhy.noAnswer => 'The receiving device didn’t respond.',
+    ActivityWhy.cantSave => 'The receiving device couldn’t save the file.',
+    ActivityWhy.busy => 'The receiving device was busy with another transfer.',
+    ActivityWhy.outdated =>
+      'File Syncer on the receiving device needs an update.',
+    ActivityWhy.stale => 'The files changed after they were reviewed.',
+    ActivityWhy.stoppedThere =>
+      'The transfer was stopped on the receiving device.',
+    ActivityWhy.keyChanged => 'Stopped: the device has a new key.',
+    ActivityWhy.unreadable => 'The file couldn’t be read on this device.',
+    ActivityWhy.cutOff => 'Receiving ended before everything was saved.',
+  };
+  @override
+  String matchOf(int matched, int total) => '$matched of ${files(total)}';
+  @override
+  String get activityTextMessage => 'Text message';
+  @override
+  String get activityAutoSync => 'Auto-sync';
+  @override
+  String get noActivityTitle => 'No activity yet';
+  @override
+  String get noActivityText =>
+      'Files and text you send or receive on this device will appear here.';
+  @override
+  String get noMatchTitle => 'No matching transfers';
+  @override
+  String get noMatchText => 'Try another name, device or direction.';
+  @override
+  String get activityUnreadTitle => 'Activity can’t be shown';
+  @override
+  String get activityUnreadText =>
+      'The history on this device couldn’t be read. Your files and transfers are not affected.';
+  @override
+  String get activityTryAgain => 'Try again';
+  @override
+  String get receivedFile => 'Received file';
+  @override
+  String get sentFile => 'Sent file';
+  @override
+  String get fileDetails => 'File details';
+  @override
+  String get textDetails => 'Text details';
+  @override
+  String get transferDetails => 'Transfer details';
+  @override
+  String get activitySavedIn => 'Saved in';
+  @override
+  String get originalIn => 'Original in';
+  @override
+  String get lastLocation => 'Last location';
+  @override
+  String get activityStatus => 'Status';
+  @override
+  String get originalName => 'Original name';
+  @override
+  String get activityFolder => 'Folder';
+  @override
+  String get contentsNotStored => 'Contents not stored';
+  @override
+  String get copyKept =>
+      'A file with that name was already here. Both copies were kept.';
+  @override
+  String alreadyThereNote(String name) =>
+      'An identical file was already on $name. Nothing was sent again.';
+  @override
+  String savedThereAs(String name) => 'Saved there as $name';
+  @override
+  String get sentAsCopy => 'Sent as a copy';
+  @override
+  String get textNote =>
+      'Only the time, direction and device are kept. Message contents aren’t saved in Activity.';
+  @override
+  String get fileGoneTitle => 'File no longer here';
+  @override
+  String get fileGoneText =>
+      'It was moved or deleted after it was saved. The record of receiving it stays.';
+  @override
+  String get originalGoneTitle => 'Original unavailable';
+  @override
+  String get originalGoneText =>
+      'The original is no longer accessible on this device.';
+  @override
+  String get declinedHere => 'You declined this transfer. No files were saved.';
+  @override
+  String get notSavedHere =>
+      'The file wasn’t saved on this device. Ask the sender to send it again.';
+  @override
+  String get stoppedHere =>
+      'Receiving stopped before the file was saved. Ask the sender to send it again.';
+  @override
+  String get stoppedSending => 'Sending stopped before delivery.';
+  @override
+  String get viewFile => 'View file';
+  @override
+  String get viewOriginal => 'View original';
+  @override
+  String get showInFolder => 'Show in folder';
+  @override
+  String viewAllFiles(int count) => 'View all ${files(count)}';
+  @override
+  String get filesInTransfer => 'Files in this transfer';
+  @override
+  String get cantOpenFile =>
+      'The file couldn’t be opened from here. It is still at the location shown above.';
+  @override
+  String get selectFileHint => 'Select a file to see it here.';
+  @override
+  String get viewActivity => 'View activity';
+  @override
+  String get helpActivityText =>
+      'Tap the clock on Send to see transfers grouped by day. Tap a transfer to see its files, or use Expand all for that day. You can search by file, folder or device.';
+  @override
+  String get helpActivityPrivate =>
+      'Open a file to preview it or see where it was saved. Text messages show the time and device. Their contents stay private.';
+  @override
+  String get privacy => 'Privacy';
+  @override
+  String get activityHistory => 'Activity history';
+  @override
+  String get activityHistoryOpen => 'Open';
+  @override
+  String get activityHistoryNote =>
+      'Manage previews or clear the history on this device.';
+  @override
+  String get showThumbnails => 'Show photo thumbnails';
+  @override
+  String get thumbnailsNote =>
+      'Thumbnails come from files still on this device. Open a file to see its preview.';
+  @override
+  String get activityKeeps =>
+      'Activity keeps filenames, dates, devices and results here. It doesn’t keep a second copy of your files or the contents of texts.';
+  @override
+  String get clearHistory => 'Clear history';
+  @override
+  String get clearHistoryTitle => 'Clear this device’s history?';
+  @override
+  String get clearHistoryText =>
+      'Only the activity records on this device will be removed. Saved files, ongoing transfers, your devices and their order, and auto-sync folders stay unchanged.';
+  @override
+  String get clearHistoryFailed =>
+      'The history couldn’t be cleared. The records are still there.';
 }
 
 class _Ru extends Strings {
@@ -5102,6 +5443,251 @@ class _Ru extends Strings {
   String get syncThisFolder => 'Копировать эту папку автоматически';
   @override
   String get syncThisFolderHint => 'Выберите, что копировать само.';
+
+  // Activity: the history of what was sent and received.
+  @override
+  String get activity => 'История передач';
+  @override
+  String get backToSend => 'Назад к отправке';
+  @override
+  String get activityBackWord => 'Отправка';
+  @override
+  String get activitySearchHint => 'Файл, папка или устройство';
+  @override
+  String get activitySearchLabel => 'Найти файл, папку или устройство';
+  @override
+  String get clearSearch => 'Очистить поиск';
+  @override
+  String get activityAll => 'Все';
+  @override
+  String get activitySent => 'Отправлено';
+  @override
+  String get activityReceived => 'Получено';
+  @override
+  String get activityDirection => 'Направление';
+  @override
+  String get filterActivity => 'Фильтр истории';
+  @override
+  String get filterDevice => 'Устройство';
+  @override
+  String get filterShow => 'Показывать';
+  @override
+  String get allDevices => 'Все устройства';
+  @override
+  String activityCategory(ActivityCategory category) => switch (category) {
+    ActivityCategory.all => 'Все записи',
+    ActivityCategory.media => 'Фото и видео',
+    ActivityCategory.documents => 'Документы',
+    ActivityCategory.text => 'Текст',
+    ActivityCategory.folders => 'Папки',
+    ActivityCategory.autoSync => 'Автокопирование',
+    ActivityCategory.attention => 'Требует внимания',
+  };
+  @override
+  String get filterNote =>
+      'Фильтры действуют на всё отправленное и полученное на этом устройстве.';
+  @override
+  String get filterReset => 'Сбросить';
+  @override
+  String get showActivity => 'Показать историю';
+  @override
+  String get filterClear => 'Сбросить';
+  @override
+  String get clearFilters => 'Сбросить фильтры';
+  @override
+  String get activityToday => 'Сегодня';
+  @override
+  String get activityYesterday => 'Вчера';
+  @override
+  String activityDate(DateTime day, {required bool year}) =>
+      '${day.day} ${const ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][day.month - 1]}${year ? ' ${day.year} г.' : ''}';
+  @override
+  String transfers(int count) =>
+      '$count ${_slavic(count, 'передача', 'передачи', 'передач')}';
+  @override
+  String get expandAll => 'Развернуть всё';
+  @override
+  String get collapseAll => 'Свернуть всё';
+  @override
+  String toWho(String who) => 'на $who';
+  @override
+  String fromWho(String who) => 'от $who';
+  @override
+  String toWhoHead(String who) => 'На $who';
+  @override
+  String fromWhoHead(String who) => 'От $who';
+  @override
+  String activityDevices(int count) =>
+      '$count ${_slavic(count, 'устройство', 'устройства', 'устройств')}';
+  @override
+  String devicesOf(int done, int all) => '$done из $all устройств';
+  @override
+  String activityCount(ActivityOutcome outcome, int count) => switch (outcome) {
+    ActivityOutcome.notSent => 'не отправлено: $count',
+    ActivityOutcome.stopped => 'остановлено: $count',
+    ActivityOutcome.declined => 'Отклонено',
+    ActivityOutcome.notSaved => 'не сохранено: $count',
+    ActivityOutcome.alreadyThere => 'уже есть: $count',
+    ActivityOutcome.delivered => 'доставлено: $count',
+    ActivityOutcome.received => 'получено: $count',
+  };
+  @override
+  String activityOutcome(ActivityOutcome outcome) => switch (outcome) {
+    ActivityOutcome.delivered => 'Доставлено',
+    ActivityOutcome.alreadyThere => 'Уже есть на устройстве',
+    ActivityOutcome.received => 'Получено',
+    ActivityOutcome.notSent => 'Не отправлено',
+    ActivityOutcome.declined => 'Отклонено',
+    ActivityOutcome.stopped => 'Остановлено',
+    ActivityOutcome.notSaved => 'Не сохранено',
+  };
+  @override
+  String activityWhy(ActivityWhy why) => switch (why) {
+    ActivityWhy.notFound => 'Устройство не найдено в сети.',
+    ActivityWhy.connectionLost => 'Соединение прервалось по пути.',
+    ActivityWhy.noAnswer => 'Принимающее устройство не ответило.',
+    ActivityWhy.cantSave => 'Принимающее устройство не смогло сохранить файл.',
+    ActivityWhy.busy => 'Принимающее устройство было занято другой передачей.',
+    ActivityWhy.outdated =>
+      'File Syncer на принимающем устройстве нужно обновить.',
+    ActivityWhy.stale => 'Файлы изменились после проверки.',
+    ActivityWhy.stoppedThere =>
+      'Передачу остановили на принимающем устройстве.',
+    ActivityWhy.keyChanged => 'Остановлено: у устройства новый ключ.',
+    ActivityWhy.unreadable => 'Файл не удалось прочитать на этом устройстве.',
+    ActivityWhy.cutOff => 'Приём закончился раньше, чем всё было сохранено.',
+  };
+  @override
+  String matchOf(int matched, int total) =>
+      '$matched из $total ${_slavic(total, 'файла', 'файлов', 'файлов')}';
+  @override
+  String get activityTextMessage => 'Текстовое сообщение';
+  @override
+  String get activityAutoSync => 'Автокопирование';
+  @override
+  String get noActivityTitle => 'Истории пока нет';
+  @override
+  String get noActivityText =>
+      'Здесь появятся файлы и тексты, которые вы отправите или получите на этом устройстве.';
+  @override
+  String get noMatchTitle => 'Ничего не найдено';
+  @override
+  String get noMatchText =>
+      'Попробуйте другое имя, устройство или направление.';
+  @override
+  String get activityUnreadTitle => 'Историю не удалось показать';
+  @override
+  String get activityUnreadText =>
+      'Историю на этом устройстве не удалось прочитать. Ваши файлы и передачи не затронуты.';
+  @override
+  String get activityTryAgain => 'Попробовать снова';
+  @override
+  String get receivedFile => 'Полученный файл';
+  @override
+  String get sentFile => 'Отправленный файл';
+  @override
+  String get fileDetails => 'Сведения о файле';
+  @override
+  String get textDetails => 'Сведения о тексте';
+  @override
+  String get transferDetails => 'Сведения о передаче';
+  @override
+  String get activitySavedIn => 'Сохранено в';
+  @override
+  String get originalIn => 'Оригинал в';
+  @override
+  String get lastLocation => 'Последнее место';
+  @override
+  String get activityStatus => 'Состояние';
+  @override
+  String get originalName => 'Исходное имя';
+  @override
+  String get activityFolder => 'Папка';
+  @override
+  String get contentsNotStored => 'Содержимое не хранится';
+  @override
+  String get copyKept =>
+      'Файл с таким именем здесь уже был. Сохранены обе копии.';
+  @override
+  String alreadyThereNote(String name) =>
+      'Такой же файл уже был на $name. Повторно ничего не отправлялось.';
+  @override
+  String savedThereAs(String name) => 'Сохранено там как $name';
+  @override
+  String get sentAsCopy => 'Отправлено как копия';
+  @override
+  String get textNote =>
+      'Хранятся только время, направление и устройство. Содержимое сообщений в истории не сохраняется.';
+  @override
+  String get fileGoneTitle => 'Файла здесь больше нет';
+  @override
+  String get fileGoneText =>
+      'Его переместили или удалили после сохранения. Запись о получении остаётся.';
+  @override
+  String get originalGoneTitle => 'Оригинал недоступен';
+  @override
+  String get originalGoneText =>
+      'Оригинал больше недоступен на этом устройстве.';
+  @override
+  String get declinedHere => 'Вы отклонили эту передачу. Файлы не сохранялись.';
+  @override
+  String get notSavedHere =>
+      'Файл не был сохранён на этом устройстве. Попросите отправить его ещё раз.';
+  @override
+  String get stoppedHere =>
+      'Приём остановлен до сохранения файла. Попросите отправить его ещё раз.';
+  @override
+  String get stoppedSending => 'Отправка остановлена до доставки.';
+  @override
+  String get viewFile => 'Открыть файл';
+  @override
+  String get viewOriginal => 'Открыть оригинал';
+  @override
+  String get showInFolder => 'Показать в папке';
+  @override
+  String viewAllFiles(int count) => 'Все файлы передачи: $count';
+  @override
+  String get filesInTransfer => 'Файлы этой передачи';
+  @override
+  String get cantOpenFile =>
+      'Файл не удалось открыть отсюда. Он по-прежнему там, где указано выше.';
+  @override
+  String get selectFileHint => 'Выберите файл, чтобы увидеть его здесь.';
+  @override
+  String get viewActivity => 'Открыть историю';
+  @override
+  String get helpActivityText =>
+      'Нажмите на часы на экране отправки, чтобы увидеть передачи по дням. Нажмите на передачу, чтобы увидеть её файлы, или «Развернуть всё» для этого дня. Искать можно по файлу, папке или устройству.';
+  @override
+  String get helpActivityPrivate =>
+      'Откройте файл, чтобы посмотреть его или узнать, где он сохранён. Для текстов видны время и устройство. Их содержимое остаётся закрытым.';
+  @override
+  String get privacy => 'Конфиденциальность';
+  @override
+  String get activityHistory => 'История передач';
+  @override
+  String get activityHistoryOpen => 'Открыть';
+  @override
+  String get activityHistoryNote =>
+      'Миниатюры и очистка истории на этом устройстве.';
+  @override
+  String get showThumbnails => 'Показывать миниатюры фото';
+  @override
+  String get thumbnailsNote =>
+      'Миниатюры создаются из файлов, которые ещё есть на этом устройстве. Откройте файл, чтобы увидеть его.';
+  @override
+  String get activityKeeps =>
+      'В истории хранятся имена файлов, даты, устройства и результаты. Вторая копия файлов и содержимое текстов не хранятся.';
+  @override
+  String get clearHistory => 'Очистить историю';
+  @override
+  String get clearHistoryTitle => 'Очистить историю на этом устройстве?';
+  @override
+  String get clearHistoryText =>
+      'Будут удалены только записи истории на этом устройстве. Сохранённые файлы, идущие передачи, ваши устройства и их порядок, а также автокопирование папок не изменятся.';
+  @override
+  String get clearHistoryFailed =>
+      'Историю не удалось очистить. Записи остались на месте.';
 }
 
 class _Sr extends Strings {
@@ -6976,6 +7562,248 @@ class _Sr extends Strings {
   String get syncThisFolder => 'Automatski kopiraj ovu fasciklu';
   @override
   String get syncThisFolderHint => 'Izaberite šta se samo kopira.';
+
+  // Activity: the history of what was sent and received.
+  @override
+  String get activity => 'Istorija prenosa';
+  @override
+  String get backToSend => 'Nazad na slanje';
+  @override
+  String get activityBackWord => 'Slanje';
+  @override
+  String get activitySearchHint => 'Fajl, fascikla ili uređaj';
+  @override
+  String get activitySearchLabel => 'Pronađite fajl, fasciklu ili uređaj';
+  @override
+  String get clearSearch => 'Obriši pretragu';
+  @override
+  String get activityAll => 'Sve';
+  @override
+  String get activitySent => 'Poslato';
+  @override
+  String get activityReceived => 'Primljeno';
+  @override
+  String get activityDirection => 'Smer';
+  @override
+  String get filterActivity => 'Filter istorije';
+  @override
+  String get filterDevice => 'Uređaj';
+  @override
+  String get filterShow => 'Prikaži';
+  @override
+  String get allDevices => 'Svi uređaji';
+  @override
+  String activityCategory(ActivityCategory category) => switch (category) {
+    ActivityCategory.all => 'Sve stavke',
+    ActivityCategory.media => 'Fotografije i video',
+    ActivityCategory.documents => 'Dokumenti',
+    ActivityCategory.text => 'Tekst',
+    ActivityCategory.folders => 'Fascikle',
+    ActivityCategory.autoSync => 'Automatsko kopiranje',
+    ActivityCategory.attention => 'Zahteva pažnju',
+  };
+  @override
+  String get filterNote =>
+      'Filteri važe za poslate i primljene prenose na ovom uređaju.';
+  @override
+  String get filterReset => 'Poništi';
+  @override
+  String get showActivity => 'Prikaži istoriju';
+  @override
+  String get filterClear => 'Obriši';
+  @override
+  String get clearFilters => 'Obriši filtere';
+  @override
+  String get activityToday => 'Danas';
+  @override
+  String get activityYesterday => 'Juče';
+  @override
+  String activityDate(DateTime day, {required bool year}) =>
+      '${day.day}. ${const ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'][day.month - 1]}${year ? ' ${day.year}.' : ''}';
+  @override
+  String transfers(int count) =>
+      '$count ${_slavic(count, 'prenos', 'prenosa', 'prenosa')}';
+  @override
+  String get expandAll => 'Proširi sve';
+  @override
+  String get collapseAll => 'Skupi sve';
+  @override
+  String toWho(String who) => 'na $who';
+  @override
+  String fromWho(String who) => 'od $who';
+  @override
+  String toWhoHead(String who) => 'Na $who';
+  @override
+  String fromWhoHead(String who) => 'Od $who';
+  @override
+  String activityDevices(int count) =>
+      '$count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String devicesOf(int done, int all) => '$done od $all uređaja';
+  @override
+  String activityCount(ActivityOutcome outcome, int count) => switch (outcome) {
+    ActivityOutcome.notSent => 'nije poslato: $count',
+    ActivityOutcome.stopped => 'zaustavljeno: $count',
+    ActivityOutcome.declined => 'Odbijeno',
+    ActivityOutcome.notSaved => 'nije sačuvano: $count',
+    ActivityOutcome.alreadyThere => 'već postoji: $count',
+    ActivityOutcome.delivered => 'isporučeno: $count',
+    ActivityOutcome.received => 'primljeno: $count',
+  };
+  @override
+  String activityOutcome(ActivityOutcome outcome) => switch (outcome) {
+    ActivityOutcome.delivered => 'Isporučeno',
+    ActivityOutcome.alreadyThere => 'Već postoji na uređaju',
+    ActivityOutcome.received => 'Primljeno',
+    ActivityOutcome.notSent => 'Nije poslato',
+    ActivityOutcome.declined => 'Odbijeno',
+    ActivityOutcome.stopped => 'Zaustavljeno',
+    ActivityOutcome.notSaved => 'Nije sačuvano',
+  };
+  @override
+  String activityWhy(ActivityWhy why) => switch (why) {
+    ActivityWhy.notFound => 'Uređaj nije pronađen na mreži.',
+    ActivityWhy.connectionLost => 'Veza je prekinuta usput.',
+    ActivityWhy.noAnswer => 'Prijemni uređaj nije odgovorio.',
+    ActivityWhy.cantSave => 'Prijemni uređaj nije mogao da sačuva fajl.',
+    ActivityWhy.busy => 'Prijemni uređaj je bio zauzet drugim prenosom.',
+    ActivityWhy.outdated => 'File Syncer na prijemnom uređaju treba ažurirati.',
+    ActivityWhy.stale => 'Fajlovi su se promenili posle pregleda.',
+    ActivityWhy.stoppedThere => 'Prenos je zaustavljen na prijemnom uređaju.',
+    ActivityWhy.keyChanged => 'Zaustavljeno: uređaj ima novi ključ.',
+    ActivityWhy.unreadable => 'Fajl nije mogao da se pročita na ovom uređaju.',
+    ActivityWhy.cutOff => 'Prijem se završio pre nego što je sve sačuvano.',
+  };
+  @override
+  String matchOf(int matched, int total) =>
+      '$matched od $total ${_slavic(total, 'fajla', 'fajla', 'fajlova')}';
+  @override
+  String get activityTextMessage => 'Tekstualna poruka';
+  @override
+  String get activityAutoSync => 'Automatsko kopiranje';
+  @override
+  String get noActivityTitle => 'Još nema istorije';
+  @override
+  String get noActivityText =>
+      'Ovde će se pojaviti fajlovi i tekstovi koje pošaljete ili primite na ovom uređaju.';
+  @override
+  String get noMatchTitle => 'Nema odgovarajućih prenosa';
+  @override
+  String get noMatchText => 'Probajte drugo ime, uređaj ili smer.';
+  @override
+  String get activityUnreadTitle => 'Istorija ne može da se prikaže';
+  @override
+  String get activityUnreadText =>
+      'Istorija na ovom uređaju nije mogla da se pročita. Vaši fajlovi i prenosi nisu pogođeni.';
+  @override
+  String get activityTryAgain => 'Pokušaj ponovo';
+  @override
+  String get receivedFile => 'Primljeni fajl';
+  @override
+  String get sentFile => 'Poslati fajl';
+  @override
+  String get fileDetails => 'Detalji fajla';
+  @override
+  String get textDetails => 'Detalji teksta';
+  @override
+  String get transferDetails => 'Detalji prenosa';
+  @override
+  String get activitySavedIn => 'Sačuvano u';
+  @override
+  String get originalIn => 'Original u';
+  @override
+  String get lastLocation => 'Poslednja lokacija';
+  @override
+  String get activityStatus => 'Status';
+  @override
+  String get originalName => 'Originalno ime';
+  @override
+  String get activityFolder => 'Fascikla';
+  @override
+  String get contentsNotStored => 'Sadržaj se ne čuva';
+  @override
+  String get copyKept =>
+      'Fajl sa tim imenom je već bio ovde. Sačuvane su obe kopije.';
+  @override
+  String alreadyThereNote(String name) =>
+      'Isti fajl je već bio na uređaju $name. Ništa nije slato ponovo.';
+  @override
+  String savedThereAs(String name) => 'Tamo sačuvano kao $name';
+  @override
+  String get sentAsCopy => 'Poslato kao kopija';
+  @override
+  String get textNote =>
+      'Čuvaju se samo vreme, smer i uređaj. Sadržaj poruka se ne čuva u istoriji.';
+  @override
+  String get fileGoneTitle => 'Fajl više nije ovde';
+  @override
+  String get fileGoneText =>
+      'Premešten je ili obrisan posle čuvanja. Zapis o prijemu ostaje.';
+  @override
+  String get originalGoneTitle => 'Original nije dostupan';
+  @override
+  String get originalGoneText => 'Original više nije dostupan na ovom uređaju.';
+  @override
+  String get declinedHere =>
+      'Odbili ste ovaj prenos. Nijedan fajl nije sačuvan.';
+  @override
+  String get notSavedHere =>
+      'Fajl nije sačuvan na ovom uređaju. Zamolite pošiljaoca da ga pošalje ponovo.';
+  @override
+  String get stoppedHere =>
+      'Prijem je zaustavljen pre čuvanja fajla. Zamolite pošiljaoca da ga pošalje ponovo.';
+  @override
+  String get stoppedSending => 'Slanje je zaustavljeno pre isporuke.';
+  @override
+  String get viewFile => 'Otvori fajl';
+  @override
+  String get viewOriginal => 'Otvori original';
+  @override
+  String get showInFolder => 'Prikaži u fascikli';
+  @override
+  String viewAllFiles(int count) => 'Svi fajlovi prenosa: $count';
+  @override
+  String get filesInTransfer => 'Fajlovi u ovom prenosu';
+  @override
+  String get cantOpenFile =>
+      'Fajl nije mogao da se otvori odavde. I dalje je na lokaciji prikazanoj iznad.';
+  @override
+  String get selectFileHint => 'Izaberite fajl da ga vidite ovde.';
+  @override
+  String get viewActivity => 'Prikaži istoriju';
+  @override
+  String get helpActivityText =>
+      'Dodirnite sat na ekranu za slanje da vidite prenose po danima. Dodirnite prenos da vidite njegove fajlove ili „Proširi sve“ za taj dan. Možete tražiti po fajlu, fascikli ili uređaju.';
+  @override
+  String get helpActivityPrivate =>
+      'Otvorite fajl da ga pogledate ili vidite gde je sačuvan. Za tekstove se vide vreme i uređaj. Njihov sadržaj ostaje privatan.';
+  @override
+  String get privacy => 'Privatnost';
+  @override
+  String get activityHistory => 'Istorija prenosa';
+  @override
+  String get activityHistoryOpen => 'Otvori';
+  @override
+  String get activityHistoryNote =>
+      'Sličice i brisanje istorije na ovom uređaju.';
+  @override
+  String get showThumbnails => 'Prikaži sličice fotografija';
+  @override
+  String get thumbnailsNote =>
+      'Sličice se prave od fajlova koji su još na ovom uređaju. Otvorite fajl da ga vidite.';
+  @override
+  String get activityKeeps =>
+      'Istorija ovde čuva imena fajlova, datume, uređaje i rezultate. Ne čuva drugu kopiju fajlova ni sadržaj tekstova.';
+  @override
+  String get clearHistory => 'Obriši istoriju';
+  @override
+  String get clearHistoryTitle => 'Obrisati istoriju na ovom uređaju?';
+  @override
+  String get clearHistoryText =>
+      'Biće uklonjeni samo zapisi istorije na ovom uređaju. Sačuvani fajlovi, prenosi u toku, vaši uređaji i njihov redosled, kao i automatsko kopiranje fascikli ostaju nepromenjeni.';
+  @override
+  String get clearHistoryFailed =>
+      'Istorija nije mogla da se obriše. Zapisi su i dalje tu.';
 }
 
 /// [text] with its first letter capital, to stand at the start of a

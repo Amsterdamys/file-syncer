@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'activity_page.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
 import 'design.dart';
@@ -24,7 +25,22 @@ import 'tutorial_page.dart';
 /// **Reorder devices**, which goes back to Home with the choosing of two
 /// devices by tapping begun (`SendController.beginReorder`).
 class HelpPage extends StatelessWidget {
-  const HelpPage({super.key, required this.app, this.send});
+  const HelpPage({
+    super.key,
+    required this.app,
+    this.send,
+    this.home = '',
+    this.toHome,
+  });
+
+  /// On a computer, the user's home folder: Activity, opened from here,
+  /// shows folders without it.
+  final String home;
+
+  /// What else brings Home back besides leaving the pages over it: a
+  /// computer's window closes its Settings, which the guide was opened
+  /// from.
+  final VoidCallback? toHome;
 
   final AppController app;
 
@@ -37,9 +53,11 @@ class HelpPage extends StatelessWidget {
     BuildContext context,
     AppController app, {
     SendController? send,
+    String home = '',
+    VoidCallback? toHome,
   }) => showPage<void>(
     context,
-    builder: (_) => HelpPage(app: app, send: send),
+    builder: (_) => HelpPage(app: app, send: send, home: home, toHome: toHome),
   );
 
   @override
@@ -107,8 +125,29 @@ class HelpPage extends StatelessWidget {
               kind: AppButtonKind.quiet,
               onPressed: () {
                 send.beginReorder();
-                leave();
+                // Home is under everything: the guide is opened from
+                // Settings now.
+                Navigator.of(context).popUntil((route) => route.isFirst);
+                toHome?.call();
               },
+            ),
+          ],
+          // The history of what was sent and received, where there is
+          // a list of devices to come back to.
+          if (send case final send? when app.hasKey) ...[
+            const SizedBox(height: 26),
+            _Arrange(
+              key: const ValueKey('help-activity-text'),
+              title: s.activity,
+              texts: [s.helpActivityText, s.helpActivityPrivate],
+            ),
+            TxButton(
+              key: const ValueKey('help-activity'),
+              label: s.viewActivity,
+              symbol: Symbol.history,
+              kind: AppButtonKind.quiet,
+              onPressed: () =>
+                  ActivityScreen.open(context, app, send, home: home),
             ),
           ],
         ],
@@ -207,7 +246,7 @@ class _Step extends StatelessWidget {
 /// The guide's part about the order of the devices: its heading, and
 /// what to do under it.
 class _Arrange extends StatelessWidget {
-  const _Arrange({required this.title, required this.texts});
+  const _Arrange({super.key, required this.title, required this.texts});
 
   final String title;
   final List<String> texts;
@@ -223,7 +262,7 @@ class _Arrange extends StatelessWidget {
     );
     const textStyle = TextStyle(fontSize: 14.5, height: 1.48);
     return Padding(
-      key: const ValueKey('help-arrange'),
+      key: key ?? const ValueKey('help-arrange'),
       padding: const EdgeInsets.only(bottom: 14),
       child: LayoutBuilder(
         builder: (context, box) => Column(

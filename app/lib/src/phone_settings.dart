@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'controller.dart';
 import 'design.dart';
+import 'help_page.dart';
 import 'joiner.dart';
 import 'parts.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
 import 'settings_page.dart';
+import 'symbols.dart';
 import 'tide_page.dart';
 import 'updater.dart';
 
@@ -58,6 +60,14 @@ class PhoneSettings extends StatelessWidget {
                     backLabel: MaterialLocalizations.of(context)
                         .backButtonTooltip,
                     onBack: () => Navigator.of(context).maybePop(),
+                    // Help is here, on every section; the guide is a
+                    // page over the settings, so the section stays.
+                    trailing: MastheadButton(
+                      key: const ValueKey('settings-help'),
+                      symbol: Symbol.help,
+                      label: app.strings.tutorialTitle,
+                      onPressed: () => HelpPage.open(context, app, send: send),
+                    ),
                   ),
                 ),
               ),

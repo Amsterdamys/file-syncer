@@ -9,6 +9,8 @@ import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/compose_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/design.dart';
+import 'package:screensync/src/settings_page.dart';
+import 'package:screensync/src/activity_page.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/help_page.dart';
 import 'package:screensync/src/home_screen.dart';
@@ -1513,11 +1515,20 @@ void main() {
       language: language,
     );
 
-    testWidgets('the ? beside the gear opens the short guide, and nothing '
-        'plays; Watch how it works there opens the film', (tester) async {
-      final player = fakeFilm();
+    /// The guide is opened from Settings, where the ? is.
+    Future<void> openHelp(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(app.strings.tutorialTitle));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the clock stands between the look and the gear; it opens '
+        'Activity over home, and Back comes to the same home with the '
+        'focus on the clock', (tester) async {
       await pump(tester);
-      final button = find.byTooltip(help);
+      expect(find.byTooltip(help), findsNothing);
+      final button = find.byTooltip('Activity');
       expect(button, findsOneWidget);
       expect(
         tester
@@ -1525,16 +1536,86 @@ void main() {
               find.ancestor(of: button, matching: find.byType(MastheadButton)),
             )
             .symbol,
-        Symbol.help,
+        Symbol.history,
       );
-      // Before the gear, on its line, a little apart.
+      final look = tester.getRect(find.byKey(const ValueKey('bar-appearance')));
       final gear = tester.getRect(find.byTooltip('Settings'));
-      final mark = tester.getRect(button);
-      expect(mark.size, gear.size);
-      expect(mark.top, gear.top);
-      expect(gear.left - mark.right, 8);
+      final clock = tester.getRect(button);
+      expect(clock.size, gear.size);
+      expect(clock.size, const Size(44, 44));
+      expect(clock.top, gear.top);
+      expect(gear.left - clock.right, 8);
+      expect(clock.left - look.right, 8);
+      final home = tester.state(find.byType(RecipientList));
       await tester.tap(button);
       await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsOneWidget);
+      expect(find.text('No activity yet'), findsNothing, reason: 'no database');
+      await tester.tap(find.byTooltip('Back to Send'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsNothing);
+      expect(tester.state(find.byType(RecipientList)), same(home));
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(of: button, matching: find.byType(SymbolIcon)),
+          ),
+        ).hasPrimaryFocus,
+        isTrue,
+      );
+    });
+
+    testWidgets('the ? is at the top right of Settings, on every section, '
+        'and coming back from the guide keeps the section', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      for (final tab in SettingsTab.values) {
+        final segment = find.byKey(ValueKey('segment-$tab'));
+        await tester.ensureVisible(segment);
+        await tester.pump();
+        await tester.tap(segment);
+        await tester.pumpAndSettle();
+        final mark = find.byTooltip(help);
+        expect(mark, findsOneWidget, reason: '$tab');
+        expect(
+          tester.getRect(mark).right,
+          greaterThan(tester.getRect(find.byType(PhoneSettings)).right - 40),
+        );
+        await tester.tap(mark);
+        await tester.pumpAndSettle();
+        expect(find.byType(HelpPage), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(HelpPage), findsNothing);
+        expect(
+          tester
+              .widget<Segmented<SettingsTab>>(
+                find.byKey(const ValueKey('settings-tabs')),
+              )
+              .value,
+          tab,
+        );
+      }
+    });
+
+    testWidgets('Help → View activity opens the same history', (tester) async {
+      await pump(tester);
+      await openHelp(tester);
+      final button = find.byKey(const ValueKey('help-activity'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(find.text('View activity'), findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsOneWidget);
+    });
+
+    testWidgets('the ? in Settings opens the short guide, and nothing '
+        'plays; Watch how it works there opens the film', (tester) async {
+      final player = fakeFilm();
+      await pump(tester);
+      await openHelp(tester);
       expect(find.byType(HelpPage), findsOneWidget);
       expect(find.byType(TutorialPage), findsNothing);
       expect(player.calls, isEmpty);
@@ -1544,7 +1625,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsOneWidget);
       expect(player.calls, ['open']);
-      // Back from the film is the guide, back from the guide is home.
+      // Back from the film is the guide, back from the guide is
+      // Settings, and back from them home.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TutorialPage), findsNothing);
@@ -1552,6 +1634,9 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(HelpPage), findsNothing);
+      expect(find.byType(PhoneSettings), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(find.text('Files'), findsOneWidget);
     });
 
@@ -1559,8 +1644,7 @@ void main() {
         'over it, and the film waits', (tester) async {
       final player = fakeFilm();
       await pump(tester);
-      await tester.tap(find.byTooltip(help));
-      await tester.pumpAndSettle();
+      await openHelp(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('help-watch')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('help-watch')));
@@ -1629,18 +1713,16 @@ void main() {
         expect(tester.takeException(), isNull);
         await fit.reachable(
           tester,
-          find.byTooltip(s.tutorialTitle),
+          find.byTooltip(s.activity),
           size,
-          'help',
+          'activity',
         );
         await fit.reachable(tester, find.byTooltip(s.settings), size, 'gear');
         // The app's name is whole beside them.
         fit.whole(tester, find.text('File Syncer'), 'the name');
         expect(
           tester.getRect(find.text('File Syncer')).right,
-          lessThanOrEqualTo(
-            tester.getRect(find.byTooltip(s.tutorialTitle)).left,
-          ),
+          lessThanOrEqualTo(tester.getRect(find.byTooltip(s.activity)).left),
         );
       });
     }
@@ -2585,6 +2667,8 @@ void main() {
     testWidgets('Help → Reorder devices comes back to Home choosing two '
         'by tapping; two taps exchange them and tick nothing', (tester) async {
       await pump(tester, wordFont: true);
+      await tester.tap(find.byTooltip(app.strings.settings));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(app.strings.tutorialTitle));
       await tester.pumpAndSettle();
       final button = find.byKey(const ValueKey('help-reorder'));

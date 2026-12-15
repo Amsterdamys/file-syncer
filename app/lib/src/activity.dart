@@ -223,6 +223,10 @@ class Activity extends ChangeNotifier {
       if (known == null || known(pair.outcome.peer.id)) pair,
   ];
 
+  /// [utc] as the clock where the device is shows it: the time of day a
+  /// record is shown with.
+  DateTime localOf(DateTime utc) => _localOf(utc.toUtc());
+
   /// The day [utc] falls on where the device is.
   DateTime _dateOf(DateTime utc) {
     final local = _localOf(utc.toUtc());

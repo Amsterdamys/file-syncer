@@ -71,6 +71,18 @@ void main() {
     onDisk = {};
   });
 
+  test('the time of day of a record is the clock\'s where the device is', () {
+    final activity = make(localOf: europe);
+    expect(
+      activity.localOf(DateTime.utc(2026, 12, 15, 9, 12)),
+      DateTime.utc(2026, 12, 15, 10, 12),
+    );
+    expect(
+      activity.localOf(DateTime.utc(2026, 7, 1, 23, 30)),
+      DateTime.utc(2026, 7, 2, 1, 30),
+    );
+  });
+
   group('Recording', () {
     test('writes the operation and tells whoever listens, once', () {
       final activity = make();

@@ -415,5 +415,6 @@ class MastheadButton extends BarButton {
     required super.symbol,
     required super.label,
     required super.onPressed,
+    super.focusNode,
   });
 }

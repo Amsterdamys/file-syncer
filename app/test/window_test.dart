@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/art.dart';
+import 'package:screensync/src/activity_page.dart';
 import 'package:screensync/src/circle_screens.dart';
 import 'package:screensync/src/connection_page.dart';
 import 'package:screensync/src/design.dart';
@@ -230,7 +231,9 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Activity'), findsNothing);
+      // The clock that opens the history is in the bar; nothing of the
+      // history is on home.
+      expect(find.byKey(const ValueKey('bar-activity')), findsOneWidget);
       expect(find.text('No transfers yet'), findsNothing);
       expect(find.byType(HomePanel), findsNothing);
       expect(find.byType(RecipientList), findsOneWidget);
@@ -667,7 +670,7 @@ void main() {
       expect(find.text('Send to'), findsNothing);
       expect(find.byType(SendActions), findsNothing);
       // One bar, as on home: the arrow in its square, then "Settings";
-      // no brand, no "?" and no gear in it.
+      // no brand and no gear in it, and the "?" at its end.
       final bar = find.byType(DeskBar);
       expect(bar, findsOneWidget);
       final back = find.byKey(const ValueKey('bar-back'));
@@ -678,7 +681,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('File Syncer'), findsNothing);
-      expect(find.byTooltip('How to use File Syncer'), findsNothing);
+      expect(
+        find.descendant(
+          of: bar,
+          matching: find.byTooltip('How to use File Syncer'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('bar-activity')), findsNothing);
       expect(
         tester.getRect(find.byType(DeskSettings)).top,
         tester.getRect(bar).bottom,
@@ -1551,11 +1561,13 @@ void main() {
   group('the tutorial', () {
     const help = 'How to use File Syncer';
 
-    testWidgets('the ? in the bar, before Settings, opens the short guide, '
-        'and nothing plays or turns; Watch how it works there opens the '
-        'film', (tester) async {
+    testWidgets('the ? at the end of the bar of Settings opens the short '
+        'guide, and nothing plays or turns; Watch how it works there opens '
+        'the film; home has no ?', (tester) async {
       final player = fakeFilm();
       await pump(tester);
+      expect(find.byTooltip(help), findsNothing);
+      await openSettings(tester);
       final mark = find.descendant(
         of: find.byType(DeskBar),
         matching: find.byTooltip(help),
@@ -1569,12 +1581,15 @@ void main() {
             .symbol,
         Symbol.help,
       );
-      final settings = tester.getRect(
-        find.widgetWithText(BarButton, 'Settings'),
-      );
+      // At the far end, on the line of the way back.
+      final back = tester.getRect(find.byKey(const ValueKey('bar-back')));
       final box = tester.getRect(mark);
-      expect(box.right, lessThanOrEqualTo(settings.left));
-      expect(box.center.dy, settings.center.dy);
+      expect(box.left, greaterThan(back.right));
+      expect(box.center.dy, back.center.dy);
+      expect(
+        box.right,
+        greaterThan(tester.getRect(find.byType(DeskBar)).right - 40),
+      );
       await tester.tap(mark);
       await tester.pumpAndSettle();
       expect(find.byType(HelpPage), findsOneWidget);
@@ -1592,17 +1607,108 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(HelpPage), findsNothing);
-      expect(find.text('Files'), findsOneWidget);
+      expect(find.byType(DeskSettings), findsOneWidget);
     });
 
-    testWidgets('the ? is on home only: Settings have none', (tester) async {
+    testWidgets('the ? is there on every section of Settings, and coming '
+        'back from the guide keeps the section', (tester) async {
       await pump(tester);
       await openSettings(tester);
-      expect(find.byTooltip(help), findsNothing);
       for (final tab in SettingsTab.values) {
         await goTo(tester, tab);
-        expect(find.textContaining('video'), findsNothing);
+        expect(find.byTooltip(help), findsOneWidget, reason: '$tab');
+        await tester.tap(find.byTooltip(help));
+        await tester.pumpAndSettle();
+        expect(find.byType(HelpPage), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(HelpPage), findsNothing);
+        expect(
+          tester
+              .widget<Segmented<SettingsTab>>(
+                find.byKey(const ValueKey('settings-tabs')),
+              )
+              .value,
+          tab,
+        );
       }
+    });
+
+    testWidgets('Help → Reorder devices closes Settings too: home, choosing '
+        'two devices by clicking', (tester) async {
+      send.rows = [
+        const DeviceChoice(phone, found: true, chosen: false),
+        const DeviceChoice(
+          SavedDevice(id: 'pc2', name: 'PC'),
+          found: true,
+          chosen: false,
+        ),
+      ];
+      await pump(tester);
+      await openSettings(tester);
+      await tester.tap(find.byTooltip(help));
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('help-reorder'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpPage), findsNothing);
+      expect(find.byType(DeskSettings), findsNothing);
+      expect(find.byType(DeskHome), findsOneWidget);
+      expect(send.reordering, isTrue);
+    });
+
+    testWidgets('the clock in the bar of home, before Settings, opens '
+        'Activity over the window; Escape comes back to the same home, '
+        'with the focus on the clock', (tester) async {
+      await pump(tester);
+      final clock = find.byKey(const ValueKey('bar-activity'));
+      final look = tester.getRect(find.byKey(const ValueKey('bar-appearance')));
+      final gear = tester.getRect(settingsButton);
+      final box = tester.getRect(clock);
+      expect(look.right, lessThanOrEqualTo(box.left));
+      expect(box.right, lessThanOrEqualTo(gear.left));
+      expect(
+        tester
+            .widget<SymbolIcon>(
+              find.descendant(of: clock, matching: find.byType(SymbolIcon)),
+            )
+            .symbol,
+        Symbol.history,
+      );
+      final home = tester.state(find.byType(DeskHome));
+      await tester.tap(clock);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsNothing);
+      expect(tester.state(find.byType(DeskHome)), same(home));
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(of: clock, matching: find.byType(SymbolIcon)),
+          ),
+        ).hasPrimaryFocus,
+        isTrue,
+      );
+    });
+
+    testWidgets('a small window has the clock alone, a wide one the word '
+        'Activity beside it', (tester) async {
+      await pump(tester, size: const Size(420, 540));
+      final clock = find.byKey(const ValueKey('bar-activity'));
+      expect(
+        find.descendant(of: clock, matching: find.text('Activity')),
+        findsNothing,
+      );
+      expect(find.byTooltip('Activity'), findsOneWidget);
+      await pump(tester, size: const Size(1000, 646));
+      expect(
+        find.descendant(of: clock, matching: find.text('Activity')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the first start offers it, under the two ways', (
@@ -1656,11 +1762,12 @@ void main() {
         app.set();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(s.activity, isNotEmpty);
         await fit.reachable(
           tester,
-          find.byTooltip(s.tutorialTitle),
+          find.byKey(const ValueKey('bar-activity')),
           size,
-          'help',
+          'activity',
         );
         await fit.reachable(tester, settingsButton, size, 'Settings');
       });

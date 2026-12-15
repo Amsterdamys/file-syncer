@@ -19,9 +19,11 @@ const double kDeskBarHeight = 53;
 
 /// The bar at the top of a computer's window, [kDeskBarHeight] high with a
 /// line under it. On every system it holds the app's icon and name, and
-/// **Settings** at the end when [onSettings] is set. Before **Settings**
-/// stands a **?** that opens the tutorial, when [onHelp] is set. Both are
-/// white rounded buttons ([BarButton]).
+/// **Settings** at the end when [onSettings] is set. Before it stand the
+/// button that changes the look (with [app]) and the clock that opens
+/// **Activity** ([onActivity]): Home's three. The **?** that opens the
+/// guide ([onHelp]) stands in the bar of Settings. All are white rounded
+/// buttons ([BarButton]).
 class DeskBar extends StatelessWidget {
   const DeskBar({
     super.key,
@@ -29,6 +31,8 @@ class DeskBar extends StatelessWidget {
     required this.windows,
     this.onSettings,
     this.onHelp,
+    this.onActivity,
+    this.activityFocus,
     this.settingsFocus,
     this.title,
     this.onBack,
@@ -36,9 +40,16 @@ class DeskBar extends StatelessWidget {
     this.clear = false,
   });
 
-  /// With it, and with Help, the bar has the button that changes the look
-  /// of the app, before Help.
+  /// With it the bar has the button that changes the look of the app,
+  /// before the others.
   final AppController? app;
+
+  /// Opens Activity, the history of what was sent and received; without
+  /// it the clock is not there. A wide window has the word beside it.
+  final VoidCallback? onActivity;
+
+  /// Lets the window put the focus on the clock when Activity is left.
+  final FocusNode? activityFocus;
 
   /// Whether the bar lets what is under it show through: over Home, whose
   /// ground goes on under the bar.
@@ -63,6 +74,34 @@ class DeskBar extends StatelessWidget {
 
   /// Lets the window put the focus on the button when Settings is left.
   final FocusNode? settingsFocus;
+
+  /// Whether the clock has its word beside it: in a wide window, while
+  /// the bar has room for it with the app's name and the word of
+  /// Settings (large letters, a long language). The word of the clock
+  /// gives way first.
+  bool _roomForActivity(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < kDeskWide) return false;
+    double wide(String words) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: words,
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      // The sign, the space after it and the button's own sides.
+      return width + 17 + 7 + 22 + 6;
+    }
+
+    // The sides of the bar, the app's icon and name, the look's button.
+    const rest = 36.0 + 190 + 50;
+    return rest + wide(s.activity) + wide(s.settings) <= width;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,11 +140,21 @@ class DeskBar extends StatelessWidget {
               ] else
                 // On every system, Windows too: the app's icon and its name.
                 const Expanded(child: BarBrand()),
-              if (onHelp != null) ...[
-                if (app case final app?) ...[
-                  AppearanceButton(app: app),
+              if (app case final app?) ...[
+                AppearanceButton(app: app),
+                const SizedBox(width: 6),
+              ],
+              if (onActivity != null) ...[
+                BarButton(
+                  key: const ValueKey('bar-activity'),
+                  symbol: Symbol.history,
+                  label: s.activity,
+                  showLabel: _roomForActivity(context),
+                  focusNode: activityFocus,
+                  onPressed: onActivity,
+                ),
+                if (onHelp != null || onSettings != null)
                   const SizedBox(width: 6),
-                ],
               ],
               if (onHelp != null)
                 BarButton(

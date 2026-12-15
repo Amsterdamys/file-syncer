@@ -54,6 +54,10 @@ enum Symbol {
   sun,
   contrast,
   move,
+  history,
+  arrowUpRight,
+  arrowDownLeft,
+  sliders,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -338,6 +342,15 @@ const Map<Symbol, List<_Piece>> _pieces = {
       'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
     ),
   ],
+  // Activity's: a clock that runs back, the two arrows of what was sent
+  // and what was received, and the sliders of its filter.
+  Symbol.history: [
+    _Piece.path('M3.5 12a8.5 8.5 0 1 0 2.7-6.2L3.5 8.5M3.5 4v4.5H8'),
+    _Piece.path('M12 7.5V12l3.2 1.9'),
+  ],
+  Symbol.arrowUpRight: [_Piece.path('M7 17 17 7M8.5 7H17v8.5')],
+  Symbol.arrowDownLeft: [_Piece.path('M17 7 7 17M15.5 17H7V8.5')],
+  Symbol.sliders: [_Piece.path('M4 7h8m4 0h4M4 17h4m4 0h8M14 4.5v5M10 14.5v5')],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.

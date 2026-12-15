@@ -1,3 +1,5 @@
+import 'activity_privacy.dart';
+
 import 'package:flutter/material.dart';
 
 import 'circle_screens.dart';
@@ -586,6 +588,28 @@ class _SettingsBodyState extends State<SettingsBody> {
       ),
       if (!phone)
         StatusNote(_loginRefused ? s.startAtLoginFailed : null, bad: true),
+      // What Activity shows of photos, and clearing its history.
+      PrefsHeading(s.privacy),
+      PrefsCard(
+        children: [
+          PrefsLine(
+            label: s.activityHistory,
+            end: PrefsLink(
+              key: const ValueKey('app-activity-history'),
+              label: s.activityHistoryOpen,
+              semanticLabel: '${s.activityHistory}, ${s.activityHistoryOpen}',
+              after: Symbol.chevronRight,
+              onPressed: () => showActivityPrivacy(
+                context,
+                app,
+                widget.send,
+                home: widget.home ?? '',
+              ),
+            ),
+          ),
+        ],
+      ),
+      PrefsNote(s.activityHistoryNote),
       // The app's own name, the same in every language.
       const PrefsHeading('File Syncer'),
       PrefsCard(

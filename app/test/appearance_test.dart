@@ -233,7 +233,7 @@ void main() {
   });
 
   group('the button of the top bar', () {
-    testWidgets('on a phone it stands before Help: a moon that sets Dark, '
+    testWidgets('on a phone it stands before Activity: a moon that sets Dark, '
         'then a sun that sets Light; each is a choice that stays', (
       tester,
     ) async {
@@ -241,7 +241,7 @@ void main() {
       system(tester, Brightness.light);
       await pumpPhone(tester);
       expect(button, findsOneWidget);
-      final help = find.byTooltip(en.tutorialTitle);
+      final help = find.byTooltip(en.activity);
       final gear = find.byTooltip(en.settings);
       expect(tester.getRect(button).right, lessThan(tester.getRect(help).left));
       expect(tester.getRect(help).right, lessThan(tester.getRect(gear).left));
@@ -322,7 +322,7 @@ void main() {
 
     for (final size in deskSizes) {
       testWidgets('in a computer\'s window ${size.width.toInt()} wide it '
-          'stands before Help and Settings, and a click sets the look', (
+          'stands before Activity and Settings, and a click sets the look', (
         tester,
       ) async {
         system(tester, Brightness.light);
@@ -331,7 +331,7 @@ void main() {
           find.descendant(of: find.byType(DeskBar), matching: button),
           findsOneWidget,
         );
-        final help = find.byTooltip(en.tutorialTitle);
+        final help = find.byKey(const ValueKey('bar-activity'));
         final gear = find.byKey(const ValueKey('bar-settings'));
         expect(
           tester.getRect(button).right,
@@ -755,9 +755,9 @@ void main() {
             await fit.reachable(tester, button, phoneSize, 'look');
             await fit.reachable(
               tester,
-              find.byTooltip(s.tutorialTitle),
+              find.byTooltip(s.activity),
               phoneSize,
-              'help',
+              'activity',
             );
             await fit.reachable(
               tester,
@@ -827,9 +827,9 @@ void main() {
               await fit.reachable(tester, button, size, 'look');
               await fit.reachable(
                 tester,
-                find.byTooltip(s.tutorialTitle),
+                find.byKey(const ValueKey('bar-activity')),
                 size,
-                'help',
+                'activity',
               );
               await fit.reachable(tester, gear, size, 'settings');
               // A computer has three cards: no Media.

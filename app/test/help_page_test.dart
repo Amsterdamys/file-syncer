@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity_page.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/help_page.dart';
@@ -62,6 +63,36 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opened with the list of devices, the guide says what '
+      'Activity is and has View activity, which opens it; opened without, '
+      'it has neither', (tester) async {
+    await pump(tester, size: const Size(396, 1800));
+    expect(find.byKey(const ValueKey('help-activity')), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    send = FakeSend(app);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Activity'), findsOneWidget);
+    expect(
+      find.text(
+        'Tap the clock on Send to see transfers grouped by day. Tap a '
+        'transfer to see its files, or use Expand all for that day. You '
+        'can search by file, folder or device.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('View activity'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('help-activity')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityScreen), findsOneWidget);
+    // Back is the guide again.
+    await tester.tap(find.byTooltip('Back to Send'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityScreen), findsNothing);
+    expect(find.byType(HelpPage), findsOneWidget);
+  });
 
   const watch = ValueKey('help-watch');
   const another = ValueKey('help-setup');

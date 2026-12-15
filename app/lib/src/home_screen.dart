@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/scheduler.dart';
 
 import 'compose_page.dart';
-import 'help_page.dart';
+import 'activity_page.dart';
 import 'home_panels.dart';
 import 'circle_screens.dart';
 import 'controller.dart';
@@ -89,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     widget.send.removeListener(_sharedText);
+    _activityButton.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.send.onScreen(false);
     super.dispose();
@@ -183,6 +184,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (text != null) unawaited(_compose(text));
   }
 
+  final _activityButton = FocusNode(debugLabel: 'Activity button');
+
+  /// Opens Activity over Home, which stays as it is under it: the
+  /// devices, their ticks and order, and where the list stands. Coming
+  /// back puts the focus on the clock again.
+  Future<void> _openActivity() async {
+    await ActivityScreen.open(context, widget.app, widget.send);
+    if (mounted) _activityButton.requestFocus();
+  }
+
   void _openSettings() => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => PhoneSettings(
@@ -252,10 +263,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 AppearanceButton(app: widget.app),
                 MastheadButton(
-                  symbol: Symbol.help,
-                  label: s.tutorialTitle,
-                  onPressed: () =>
-                      HelpPage.open(context, widget.app, send: widget.send),
+                  key: const ValueKey('home-activity'),
+                  symbol: Symbol.history,
+                  label: s.activity,
+                  focusNode: _activityButton,
+                  onPressed: _openActivity,
                 ),
                 MastheadButton(
                   symbol: Symbol.settings,

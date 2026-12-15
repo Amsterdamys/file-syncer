@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'activity_page.dart';
 import 'circle_screens.dart';
 import 'compose_page.dart';
 import 'controller.dart';
@@ -63,6 +64,15 @@ class _DesktopWindowState extends State<DesktopWindow> {
   bool _settings = false;
   final _settingsButton = FocusNode(debugLabel: 'Settings button');
   final _settingsScope = FocusScopeNode(debugLabel: 'Settings');
+  final _activityButton = FocusNode(debugLabel: 'Activity button');
+
+  /// Opens Activity as a page over the window: Home stays as it is under
+  /// it, with its devices, their ticks and order and where its list
+  /// stands. Coming back puts the focus on the clock again.
+  Future<void> _openActivity(BuildContext context) async {
+    await ActivityScreen.open(context, app, send, home: widget.home);
+    if (mounted && !_settings) _activityButton.requestFocus();
+  }
 
   @override
   void initState() {
@@ -77,6 +87,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
       app.shell.onOpenSettings = null;
     }
     _settingsButton.dispose();
+    _activityButton.dispose();
     _settingsScope.dispose();
     super.dispose();
   }
@@ -197,6 +208,15 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         windows: widget.windows,
                         title: s.settings,
                         onBack: _closeSettings,
+                        // Help is here, on every section; the guide is
+                        // a page over the window, so the section stays.
+                        onHelp: () => HelpPage.open(
+                          context,
+                          app,
+                          send: send,
+                          home: widget.home,
+                          toHome: _closeSettings,
+                        ),
                       )
                     else
                       DeskBar(
@@ -205,7 +225,8 @@ class _DesktopWindowState extends State<DesktopWindow> {
                         app: app,
                         clear: true,
                         onSettings: _openSettings,
-                        onHelp: () => HelpPage.open(context, app, send: send),
+                        onActivity: () => _openActivity(context),
+                        activityFocus: _activityButton,
                         settingsFocus: _settingsButton,
                       ),
                     Expanded(
