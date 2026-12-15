@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import 'activity_store.dart';
 import 'sync_store.dart';
 
 /// A device of the user's that this one has reached at some time.
@@ -50,8 +51,10 @@ class KnownDevice {
 /// nothing of a file's contents. Today that is the devices of the user's
 /// circle that were reached ([devices]), each with what it said of
 /// itself to anyone on the network: its name, its type, that it keeps
-/// folders; and the order the user gave them on Home ([order]): ids and
-/// places.
+/// folders; the order the user gave them on Home ([order]): ids and
+/// places; the folders of auto-sync ([sync]); and the history of what was
+/// sent and received ([activity]): names, sizes, times and how it went,
+/// never a text.
 ///
 /// The schema has a number (`PRAGMA user_version`); [_steps] brings a file
 /// of an earlier one up to [newest], a step at a time. A later table is
@@ -65,7 +68,7 @@ class LocalStore {
   final Database _db;
 
   /// The number of the schema this version of the app works with.
-  static const int newest = 5;
+  static const int newest = 6;
 
   /// Step `n` takes a database from schema `n` to `n + 1`. A step is
   /// never changed once it was published: a later change is a new step.
@@ -105,6 +108,10 @@ class LocalStore {
     // 4 → 5: the tables of auto-sync folders (`sync_store.dart`). It
     // touches no table of another step.
     syncSchemaStep,
+    // 5 → 6: the tables of Activity, the history of what was sent and
+    // received (`activity_store.dart`). It touches no table of another
+    // step.
+    activitySchemaStep,
   ];
 
   /// The steps, for a test of one that fails.
@@ -218,6 +225,9 @@ class LocalStore {
   /// The tables of auto-sync folders.
   late final SyncStore sync = SyncStore(_db);
 
+  /// The tables of Activity.
+  late final ActivityStore activity = ActivityStore(_db);
+
   /// The number of the schema the database is at.
   int get schema => _db.userVersion;
 
@@ -293,7 +303,8 @@ class LocalStore {
     );
   }
 
-  /// Drops the device [id] of [circle], and its place in the order.
+  /// Drops the device [id] of [circle], and its place in the order. What
+  /// Activity recorded of it stays, under the name it had then.
   void forget(String circle, String id) {
     _db.execute('DELETE FROM known_devices WHERE circle = ? AND id = ?', [
       circle,
@@ -306,8 +317,9 @@ class LocalStore {
     forgetSyncDevice(_db, circle, id);
   }
 
-  /// Drops the devices of every circle but [circle], and the orders the
-  /// user gave them; with `null`, of every circle.
+  /// Drops the devices of every circle but [circle], the orders the
+  /// user gave them, their auto-sync folders and their Activity; with
+  /// `null`, of every circle.
   void keepOnly(String? circle) {
     if (circle == null) {
       _db.execute('DELETE FROM known_devices');
@@ -317,6 +329,7 @@ class LocalStore {
       _db.execute('DELETE FROM device_order WHERE circle <> ?', [circle]);
     }
     clearSyncExcept(_db, circle);
+    clearActivityExcept(_db, circle);
   }
 
   /// The ids of the devices of [circle] in the order the user gave them
