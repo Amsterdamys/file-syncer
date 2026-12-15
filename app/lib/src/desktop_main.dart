@@ -20,6 +20,7 @@ import 'send_controller.dart';
 import 'send_runner.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_wiring.dart';
 import 'update_install.dart';
 import 'update_source.dart';
 import 'updater.dart';
@@ -88,10 +89,11 @@ Future<void> _macMain() async {
     defaultName: shell.deviceName,
     defaultType: defaultDeviceType(computer: true),
   );
+  final known = KnownDevices.beside(store.file, log: log);
   final controller = AppController(
     store: store,
     // The devices that were reached, in the database beside the settings.
-    known: KnownDevices.beside(store.file, log: log),
+    known: known,
     shell: shell,
     announcer: DnsSdAnnouncer(log: log),
     loginItem: LoginItem(
@@ -102,7 +104,12 @@ Future<void> _macMain() async {
     log: log,
     keepAwake: awake.receiving,
   );
-  final (send, joiner) = _sender(controller, keepAwake: awake.sending);
+  final (send, joiner, sync) = _sender(
+    controller,
+    known,
+    log: log,
+    keepAwake: awake.sending,
+  );
   // A Mac is told of a newer version and shown where to download it: an
   // update the app installed by itself would make macOS ask for its
   // permissions again every time.
@@ -112,6 +119,7 @@ Future<void> _macMain() async {
       app: controller,
       send: send,
       joiner: joiner,
+      sync: sync,
       home: home,
       // The question and a received text are pages inside the window.
       navigatorKey: navigator,
@@ -156,10 +164,11 @@ Future<void> _windowsMain() async {
   final window = ChannelWindow();
   final shell = WindowShell(navigator, home: places.home, window: window);
   final store = windowsStore(places, name: shell.deviceName);
+  final known = KnownDevices.beside(store.file, log: log);
   final controller = AppController(
     store: store,
     // The devices that were reached, in the database beside the settings.
-    known: KnownDevices.beside(store.file, log: log),
+    known: known,
     shell: shell,
     announcer: BonsoirAnnouncer(),
     loginItem: RunKeyLoginItem(exePath: Platform.resolvedExecutable, log: log),
@@ -167,7 +176,14 @@ Future<void> _windowsMain() async {
     windows: true,
     log: log,
   );
-  window.onQuitAsked = () => quitApp(controller, window);
+  // Set once auto-sync is made, below: it stops with the app.
+  AutoSync? autoSync;
+  Future<void> quit() async {
+    await autoSync?.close();
+    await quitApp(controller, window);
+  }
+
+  window.onQuitAsked = quit;
   // The menu of the icon next to the clock speaks the app's language.
   (String, String)? told;
   void tellTray() {
@@ -180,16 +196,23 @@ Future<void> _windowsMain() async {
 
   controller.addListener(tellTray);
   tellTray();
-  final (send, joiner) = _sender(controller);
+  final (send, joiner, sync) = _sender(
+    controller,
+    known,
+    log: log,
+    windows: true,
+  );
+  autoSync = sync;
   await _run(
     DesktopApp(
       app: controller,
       send: send,
       joiner: joiner,
+      sync: sync,
       home: places.home,
       windows: true,
       navigatorKey: navigator,
-      onQuit: () => quitApp(controller, window),
+      onQuit: quit,
       // A PC updates by itself: the installer asks the app to quit,
       // replaces it and starts it again. The window, which may be
       // closed, is shown for the question.
@@ -212,8 +235,11 @@ Future<void> _windowsMain() async {
 /// What sends from this computer, and what adds it to the user's other
 /// devices, on either system. [keepAwake] hears when a send starts and when
 /// it is over.
-(SendController, Joiner) _sender(
-  AppController controller, {
+(SendController, Joiner, AutoSync) _sender(
+  AppController controller,
+  KnownDevices known, {
+  required void Function(String line) log,
+  bool windows = false,
   void Function(bool on)? keepAwake,
 }) {
   // A new key ends the old key's connections at once.
@@ -262,12 +288,26 @@ Future<void> _windowsMain() async {
     client: client,
     afterAdded: send.search,
   );
-  return (send, joiner);
+  // Auto-sync folders: what this computer copies from, and what it
+  // receives by itself. It has no page yet.
+  final sync = AutoSync.attach(
+    app: controller,
+    known: known,
+    client: client,
+    devices: send,
+    found: () => send.devices,
+    manualBusy: send.sendingTo,
+    lookFor: search.find,
+    windows: windows,
+    log: log,
+  );
+  return (send, joiner, sync);
 }
 
 Future<void> _run(DesktopApp app) async {
   runApp(app);
   await app.app.start();
+  unawaited(app.sync?.start());
   // With nothing chosen yet, a lone device on the Wi-Fi is chosen at once.
   // With one chosen, it is looked for all the same: it may have another
   // address than the last time.
@@ -282,11 +322,16 @@ class DesktopApp extends StatelessWidget {
     required this.send,
     required this.joiner,
     required this.home,
+    this.sync,
     this.windows = false,
     this.navigatorKey,
     this.onQuit,
     this.updater,
   });
+
+  /// Auto-sync folders: the rules of this computer and the folders it
+  /// receives by itself. The pages for them are still to be made.
+  final AutoSync? sync;
 
   final AppController app;
   final SendController send;

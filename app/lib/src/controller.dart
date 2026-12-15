@@ -13,6 +13,7 @@ import 'login_item.dart';
 import 'peer_client.dart' show CircleAccess;
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_incoming.dart';
 import 'transfer.dart';
 
 /// What the popup of an arrival shows: who sends, how many files and how
@@ -317,6 +318,12 @@ class AppController extends ChangeNotifier {
   /// The devices of the circle that were reached at some time; without a
   /// database, for this run only.
   final KnownDevices _known;
+
+  /// The receiving side of auto-sync folders: the receiver gets its book
+  /// from it and tells it what happens. Set before [start]; without it
+  /// this device takes no folder by itself and does not say it can.
+  SyncIncoming? syncIncoming;
+  StreamSubscription<SyncEvent>? _syncEvents;
 
   /// The devices of this device's circle that it has reached, by their
   /// ids, each with when it last answered; none without a key.
@@ -955,6 +962,9 @@ class AppController extends ChangeNotifier {
     await receiver?.close();
     await _events?.cancel();
     _events = null;
+    await _syncEvents?.cancel();
+    _syncEvents = null;
+    syncIncoming?.stoppedListening();
     if (_asking != null) {
       _asking = null;
       unawaited(shell.closeAsk());
@@ -1023,6 +1033,7 @@ class AppController extends ChangeNotifier {
         windowsNames: windows,
         progressEvery: progressEvery,
         onHeard: _heard,
+        syncBook: syncIncoming?.bookFor(circle.tag),
       );
       if (_closed || _suspended) {
         await receiver.close();
@@ -1031,6 +1042,7 @@ class AppController extends ChangeNotifier {
       _receiver = receiver;
       _listeningAs = circle;
       _events = receiver.events.listen(_onEvent);
+      _syncEvents = receiver.syncEvents.listen(syncIncoming?.onEvent);
       _portBusy = false;
       events.listening(receiver.port);
       log('listening on port ${receiver.port}, saving to ${_settings.folder}');
@@ -1090,6 +1102,7 @@ class AppController extends ChangeNotifier {
       type: _settings.deviceType,
       tag: circle?.tag,
       joining: circle != null && _addingOpen(),
+      sync: circle != null && (syncIncoming?.available ?? false),
       port: receiver.port,
       onState: (findable) {
         // Nobody looks for a device that is not set up.
@@ -1727,6 +1740,7 @@ class AppController extends ChangeNotifier {
     _endAdding();
     await announcer.stop();
     await _events?.cancel();
+    await _syncEvents?.cancel();
     await _receiver?.close();
     _receiver = null;
     _known.close();

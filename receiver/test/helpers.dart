@@ -164,6 +164,7 @@ class Wire {
     String offerId = '',
     String? file,
     String? folder,
+    Map<String, String> headers = const {},
     void Function(HttpHeaders headers)? onHeaders,
   }) async {
     final client = _client();
@@ -179,6 +180,7 @@ class Wire {
       if (offerId.isNotEmpty) req.headers.set('x-offer', offerId);
       if (file != null) req.headers.set('x-file', file);
       if (folder != null) req.headers.set('x-folder', folder);
+      headers.forEach(req.headers.set);
       if (!chunked) req.contentLength = body.length;
       req.add(body);
       final res = await req.close();

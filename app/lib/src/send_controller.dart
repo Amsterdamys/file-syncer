@@ -1003,6 +1003,10 @@ class SendController extends ChangeNotifier {
   /// for it.
   bool _sendingTo(String id) => _queue.any((send) => send.target.id == id);
 
+  /// The same, for auto-sync: it starts no batch to a device while
+  /// something goes to it by hand.
+  bool sendingTo(String id) => _sendingTo(id);
+
   Future<void> _askChosen(
     Future<FoundDevice?> Function(String id, Uri address) ask,
     FoundDevice found,

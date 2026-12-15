@@ -154,6 +154,7 @@ Future<FoundDevice?> _who(
     address: base,
     folders: json[kFoldersKey] == true,
     checks: json[kChecksKey] == true,
+    syncs: json[kSyncKey] == true,
     type: DeviceType.read(json[kTypeKey]),
   );
 }, refusals: refusals);
@@ -748,6 +749,7 @@ class Search {
               address: device.address,
               folders: device.folders,
               checks: device.checks,
+              syncs: device.syncs,
               type: device.type,
             );
     };

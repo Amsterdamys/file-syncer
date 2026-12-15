@@ -11,6 +11,7 @@ export 'check.dart';
 export 'circle.dart';
 export 'digest.dart';
 export 'join.dart';
+export 'sync.dart';
 
 /// TCP port the receiver listens on.
 const int kPort = 8765;

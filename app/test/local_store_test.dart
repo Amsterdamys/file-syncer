@@ -432,7 +432,7 @@ void main() {
       final store = open()!;
       addTearDown(store.close);
       expect(lines, isEmpty, reason: 'nothing was moved aside');
-      expect(store.schema, 4);
+      expect(store.schema, LocalStore.newest);
       final devices = store.devices('circle');
       expect([for (final d in devices) d.name], ['iPad', 'MacBook Pro']);
       expect(devices.first.added, seen);

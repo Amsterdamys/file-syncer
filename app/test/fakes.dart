@@ -372,6 +372,9 @@ class FakeAnnouncer implements Announcer {
 
   /// The type each announcement said.
   final types = <DeviceType>[];
+
+  /// Whether each announcement said that the device knows auto-sync.
+  final syncs = <bool>[];
   int stops = 0;
   void Function(bool findable)? _onState;
 
@@ -387,7 +390,9 @@ class FakeAnnouncer implements Announcer {
     required int port,
     required void Function(bool findable) onState,
     DeviceType type = DeviceType.unknown,
+    bool sync = false,
   }) async {
+    syncs.add(sync);
     starts.add((me, port));
     tags.add(tag);
     joinings.add(joining);

@@ -13,7 +13,14 @@ class FoundDevice {
     this.folders = false,
     this.type = DeviceType.unknown,
     this.checks = false,
+    this.syncs = false,
   });
+
+  /// It said that it can be asked to receive a folder by itself
+  /// (`kSyncKey`, in its announcement or in its answer to "who is
+  /// there?"). A device that did not say so is never sent anything of
+  /// an auto-sync rule.
+  final bool syncs;
 
   /// It said that it answers the check for duplicates (`kChecksKey`, in
   /// its announcement or in its answer to "who is there?"). A device
@@ -123,6 +130,7 @@ FoundDevice? _found(
     outdated: outdated,
     folders: attributes[kFoldersKey] == kKeepsFolders,
     checks: attributes[kChecksKey] == kCanCheck,
+    syncs: attributes[kSyncKey] == kCanSync,
     type: DeviceType.read(attributes[kTypeKey]),
   );
 }
