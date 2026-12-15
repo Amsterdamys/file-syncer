@@ -4,6 +4,70 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## Activity: the records are written, no page is built, nothing was run on a device (2026-12-15)
+
+Built on 2026-12-15 (`docs/decisions.md`, "Activity";
+`docs/superpowers/specs/2026-12-15-activity-design.md`) while the owner
+was away: **the decisions there wait for their check.** No Swift, Kotlin
+or C++ was changed, and nothing that travels between devices.
+
+**What exists:** the three tables in `local.db` (schema 6), the
+recording of every send, arrival, declined request, text and auto-sync
+batch, the reads for the pages, clearing, and the preference for
+thumbnails. **Seen only in the Dart tests**, against the real receiver
+on loopback and databases in memory or in temporary folders. Not on a
+Mac copy, not on the emulator, not on the simulator, not on a real
+device.
+
+**Not built:**
+
+- Every page of `designs/latest/activity/GUIDE.md`: the clock on Send,
+  the list, search and filters, details, the retry review, the privacy
+  page with **Show photo thumbnails** and **Clear history**, Help's
+  move, and every text in three languages.
+- Opening a recorded file and showing it in its folder on each system
+  (`showInFinder` does nothing on Android).
+- Thumbnails.
+- Pause and Resume, "Waiting for Wi-Fi", going on from the middle of a
+  file: decided against, the engine cannot do them.
+
+**Not recorded, because nothing tells this device** (each would need a
+change to what travels, rule 5):
+
+- The name the other device saved a file under when its answer was lost
+  (the record then says "not sent", though the file may be there; the
+  check for duplicates finds it on a retry).
+- Why a file that was arriving was not saved here: the receiver tells
+  the app that it was dropped, not whether the sender stopped, the
+  connection broke or the disk was full. The record says "not saved"
+  with no reason.
+- Which of the sender's files a name belongs to when a device from
+  before lists no files: only the name it has here is kept.
+- The original name of a file of an auto-sync batch on the receiving
+  device (only the name it was saved under is told).
+
+**Known to be imperfect:**
+
+- **Needs attention does not find a record whose only trouble is that
+  its file is gone.** That is looked at when a page shows the file
+  (`Activity.fileState`), and it says "gone" also when only the access
+  was lost.
+- **A send that still waits for its device when the app is closed
+  leaves no record**: it never reached an end.
+- **Auto-sync batches that did not get through are not in the
+  history**, by decision: only what a device confirmed.
+- **A retry from the history sends every file of its list to every
+  device it is for.** When two devices miss different files, the page
+  has to make a review for each, or rely on the check for duplicates.
+- **A very large send is written in one go** when it ends (a row for
+  each file and device, on the app's one thread). Not measured; a
+  folder of some thousand files should take well under a second.
+- **A database that was moved aside as damaged takes the history with
+  it**, as it takes the known devices: nothing is copied over.
+- **Older database backups** (`local.db.damaged-…`) keep what they
+  held, also after **Clear history**: the design asks for a decision on
+  cleaning them up, and none was taken.
+
 ## Auto-sync folders: run on Mac copies and the emulator, not on real devices (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "Auto-sync folders") while

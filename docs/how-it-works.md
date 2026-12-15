@@ -75,6 +75,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
+| `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). No page yet. |
 | `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
 | `sync_parts.dart` | What the pages of auto-sync are drawn with and how they find the engine: `AutoSyncScope` (an `InheritedWidget` above the whole app; a page reads `manager`, `incoming`, `news` from it and never gets them handed down), the marks and lines of a rule and of a device (`ruleMark`, `destMark`, `destLine`), `SyncLine`, `SyncNote`, `SyncOpenRow`, `SyncRadioCard`, `AfterChoice` (what a system offers after files arrive: `afterChoices`), `SyncNewsLine`, and `SyncWatching` (tells the manager that a page is open). |
 | `sync_pages.dart` | The sending side's pages: `openAutoSync` (the editor the first time, else the list), `SyncListPage`, `SyncEditorPage` with `SyncDevicesPage` and the review, `SyncRulePage` (a folder's details) with the pages for the earlier files, one device and **Stop**. `setUpFolder` is the one way into the editor, also from the review of a send. |
@@ -1410,6 +1411,54 @@ wrote something, never naming a file:
 card gets a real path). The Mac app is not sandboxed, so a chosen
 path stays readable without a bookmark; no entitlement was added.
 
+## Activity
+
+A history of what this device sent and received: one record for each
+thing that reached its end, with its files and how each went for each
+device. Built 2026-12-15 **without its pages**: the records are written,
+and nothing shows yet. **Nothing of it was run on a device**
+(`docs/open-items.md`). The full design, with every rule of recording
+and what the pages can ask, is
+`docs/superpowers/specs/2026-12-15-activity-design.md`; this is the
+short of it.
+
+**Nothing travels for it.** A record is made of what this device saw
+itself, and never leaves it. It holds names, sizes, times, paths on this
+device and devices' names; of a text only that there was one, never its
+words. It is in no log, no notification and not in the Copy report.
+
+**Where it is kept.** Three tables of `local.db` (schema step 5 → 6,
+`activity_store.dart`), all inside a circle's tag:
+
+| Table | One row is |
+|---|---|
+| `activity_ops` | One **Send** (however many devices), one request that arrived, one declined request, one text, or one batch of an auto-sync folder. Its `key` is given to the job when it begins, so the same end told twice is one row; `at` is when it ended, `seq` orders two of one moment; `direction`, `kind` (`files`, `folder`, `text`, `autoSync`), `result`, the count and size of its files, the folder's name, the auto-sync rule, and `retry_of`. |
+| `activity_files` | One file of an operation: its place in what was confirmed (`item`, never made from its name), the name it was sent under, its folder, its size, and the name and path it has on this device when it is here (`Train tickets (2).pdf` beside `Train tickets.pdf`). |
+| `activity_outcomes` | How one file went for one device: `delivered`, `alreadyThere`, `received`, `notSent`, `declined`, `stopped`, `notSaved`, with why where that is known, the device's name at that time, and the name it said it saved the file under. |
+
+The newest 2,000 operations are kept; an older one goes in the write
+that passes the limit. A new key removes the history of the circle that
+was left (`LocalStore.keepOnly`); forgetting one device keeps its
+records.
+
+**Where it is written from**, always at the end of the thing, through
+`AppController.activity` (set by `attachActivity` at start-up):
+
+| What | Where |
+|---|---|
+| A send by hand | `SendController._finish`, when the last device of a **Send** is over. The result page's own Resend ends the same send again and brings the same record up to date. |
+| Files that arrive, a declined request, a text | `AppController._decide` and `_onEvent` tell `ArrivalRecorder`, which writes at `BatchFinished`, at the user's "no", and at `TextReceived`. A request the sender gave up is no decline. |
+| An auto-sync batch | Sending: `SyncManager._batch`, the files a device confirmed. Receiving: `SyncIncoming._finished`, what was written now, also when it is saved quietly. The history and the tables of auto-sync never read each other. |
+
+A history that cannot be written never holds up a transfer:
+`Activity.record` does not throw and does not wait, and says one line in
+the log that names nothing. **Clear history** (`Activity.clear`) removes
+the three tables' rows and nothing else; when it fails every record
+stays and the caller is told. `Settings.activityThumbnails`
+(`settings.json`, on unless turned off) is the preference for pictures
+of photos in its lists; the pictures are made when shown and kept
+nowhere.
+
 ## Updates
 
 The apps for Windows, Android and the Mac look for a newer version of
@@ -1587,7 +1636,7 @@ app deletes its private storage: that is why rule 3 in `AGENTS.md` exists.
 Beside the settings file lies `local.db`, one SQLite file
 (`LocalStore` in `local_store.dart`, through the packages `sqlite3` and
 `sqlite3_flutter_libs`, with no generated code). Its schema has a number
-(`PRAGMA user_version`, today 4); `LocalStore._steps` holds one function
+(`PRAGMA user_version`, today 6); `LocalStore._steps` holds one function
 for each step from one number to the next, and a later table is one more
 step. A file that cannot be used (no database, damaged by
 `PRAGMA quick_check`, or of a later number) is renamed to
@@ -1595,7 +1644,9 @@ step. A file that cannot be used (no database, damaged by
 started; if that fails too the app runs without a database. One line in
 the log says which, without a path.
 
-It has two tables:
+Besides the two tables below it holds the tables of auto-sync folders
+(step 4 → 5, "Auto-sync folders" above) and of Activity (step 5 → 6,
+"Activity" above).
 
 | `known_devices` | |
 |---|---|

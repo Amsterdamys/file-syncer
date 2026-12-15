@@ -3664,3 +3664,76 @@ said to decide without asking. The design is
 - **The "i" is the app's own drawing** (`Symbol.info`, a circled i),
   as every other icon of the app, not Material's `info_outline`. It
   answers a tap on 48 × 48.
+
+## Activity: the history of what was sent and received (2026-12-15)
+
+**Taken while the owner was away; awaiting the owner's check.** The
+design is `designs/latest/activity/GUIDE.md`; what is kept and where it
+is written from is in
+`docs/superpowers/specs/2026-12-15-activity-design.md`. Built so far:
+the records and their writing, no page.
+
+### What was decided for the owner
+
+- **Nothing new travels between devices, and the history never leaves
+  the device.** It is made of what this device saw itself. What it
+  cannot know without a change to the protocol it does not record and
+  does not show (rule 5 stays untouched).
+- **No end by age; the newest 2,000 transfers are kept.** An older one
+  goes when a new one is written. 2,000 is years of ordinary use and
+  keeps the database small; a limit by age would drop the one old
+  receipt somebody looks for.
+- **The history belongs to the circle**, like the order of the devices.
+  **Reset encryption**, or joining other devices, removes the history of
+  the circle that was left: an old record must not offer a retry to a
+  device of another circle. Forgetting one device keeps its records,
+  under the name it had; a retry to it is not offered.
+- **No Pause and Resume, no "Waiting for Wi-Fi", no going on from the
+  middle of a file.** The engine cannot do them, and the design's own
+  note says to ship only what the engine can honour. A retry sends a
+  file from its start.
+- **Thumbnails are made from the file when it is shown.** Nothing is
+  cached and the database holds no picture: no second copy of anyone's
+  photos.
+- **The history stays out of the Copy report, the log, notifications
+  and every request to another device.** The log still names no file
+  and no path.
+- **A text is recorded as a fact**: when, which way, which device, how
+  it went. Never its words, a piece of them, or the name of the file it
+  travels as.
+- **Received files are never hidden and never replaced** (rule 8): the
+  history only says where they are, and under which name when a second
+  one became `name (2).ext`.
+
+### Builder's calls
+
+- **One record for one thing the user did**: one **Send** to two
+  devices is one record with an outcome for each file and device; two
+  sends of the same files a minute apart are two. The result page's own
+  **Resend** brings the same record up to date; a retry started from
+  the history is a new record that names the one before.
+- **A record appears when the thing is over**, never while it runs, and
+  a send that still waits when the app closes leaves none.
+- **A stopped transfer says "stopped" also when part of it got there**;
+  "partial" is for the rest (one device has the file, another does
+  not).
+- **Everything was there already and nothing was sent: no record**, as
+  the design says. A send to a device that was away at the review and
+  then proved to have everything is recorded as "already there": the
+  user pressed **Send**.
+- **A decline is recorded when the user says no**, never when the
+  sender gives up or the app closes the question.
+- **Auto-sync shows what was copied, not what was tried.** A batch is
+  recorded on the sending device when a device confirmed a file of it,
+  and on the receiving one when it wrote a file. A batch that did not
+  get through is tried again by itself and stands on the auto-sync
+  pages; the history would fill with attempts otherwise.
+- **Clearing the history clears only the history.** The ledger that
+  keeps auto-sync from copying twice is another table and is not
+  touched.
+- **Whether a file is still there is looked at when the page shows
+  it**, not stored: a receipt stays a receipt when its file was moved.
+- **Search is over small letters kept beside the names**, so that it
+  finds Russian and Serbian names whatever the case; SQLite's own
+  comparison only knows Latin letters.
+
