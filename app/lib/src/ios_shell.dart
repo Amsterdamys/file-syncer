@@ -248,6 +248,16 @@ class IosShell implements Shell {
     }
   }
 
+  /// The folder opens in the Files app; a file is opened from there.
+  @override
+  bool get revealsFiles => true;
+
+  @override
+  bool get opensFiles => false;
+
+  @override
+  Future<bool> openFile(String path) async => false;
+
   @override
   Future<bool> ask(Incoming request, Strings s) async {
     if (!_inApp.ready) return false;

@@ -206,6 +206,27 @@ void main() {
       expect(window.calls, [r'reveal C:\Users\sample\in: a.txt']);
     });
 
+    test('a file of the history is opened as a double click in Explorer '
+        'opens it, and Explorer\'s answer is not taken for a failure', () async {
+      expect(shell.opensFiles, isTrue);
+      expect(shell.revealsFiles, isTrue);
+      expect(await shell.openFile('C:/Users/sample/in/a b.txt'), isTrue);
+      expect(started, [
+        ['explorer.exe', r'C:\Users\sample\in\a b.txt'],
+      ]);
+    });
+
+    test('a file that cannot be handed to Explorer is said so', () async {
+      final failing = WindowShell(
+        navigator,
+        home: home,
+        picker: picker,
+        window: window,
+        run: (exe, args) async => throw const ProcessException('explorer', []),
+      );
+      expect(await failing.openFile(r'C:\in\a.txt'), isFalse);
+    });
+
     test('none: the folder is opened', () async {
       await shell.showInFinder(folder, []);
       expect(started, [

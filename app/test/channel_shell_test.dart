@@ -67,6 +67,30 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('a file of the history is opened by the system\'s own `open`; a '
+      'failure is said, never thrown', () async {
+    final started = <List<String>>[];
+    var code = 0;
+    final shell = ChannelShell(
+      home: '/Users/me',
+      run: (exe, args) async {
+        started.add([exe, ...args]);
+        if (code < 0) throw const ProcessException('open', []);
+        return ProcessResult(1, code, '', '');
+      },
+    );
+    expect(shell.opensFiles, isTrue);
+    expect(shell.revealsFiles, isTrue);
+    expect(await shell.openFile('/Users/me/in/a b.jpg'), isTrue);
+    expect(started, [
+      ['/usr/bin/open', '/Users/me/in/a b.jpg'],
+    ]);
+    code = 1;
+    expect(await shell.openFile('/Users/me/in/gone.jpg'), isFalse);
+    code = -1;
+    expect(await shell.openFile('/Users/me/in/gone.jpg'), isFalse);
+  });
+
   test('setAppearance names the look for the window\'s frame', () async {
     for (final look in Appearance.values) {
       await shell.setAppearance(look);

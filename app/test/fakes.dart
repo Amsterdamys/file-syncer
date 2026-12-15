@@ -180,6 +180,26 @@ class FakeShell implements Shell {
     shown.add((folder, names));
   }
 
+  /// What this system can do with a file of the history, and what it was
+  /// asked to open; [opens] is whether the next one opens.
+  bool canReveal = true;
+  bool canOpen = true;
+  bool opens = true;
+  final opened = <String>[];
+
+  @override
+  bool get revealsFiles => canReveal;
+
+  @override
+  bool get opensFiles => canOpen;
+
+  @override
+  Future<bool> openFile(String path) async {
+    calls.add('openFile');
+    opened.add(path);
+    return opens;
+  }
+
   @override
   Future<bool> ask(Incoming request, Strings s) {
     calls.add('ask');
@@ -791,6 +811,13 @@ class FakeApp extends AppController {
   Future<void> setAppearance(Appearance appearance) async {
     calls.add('setAppearance ${appearance.name}');
     current = current.copyWith(appearance: appearance);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setActivityThumbnails(bool value) async {
+    calls.add('setActivityThumbnails $value');
+    current = current.copyWith(activityThumbnails: value);
     notifyListeners();
   }
 

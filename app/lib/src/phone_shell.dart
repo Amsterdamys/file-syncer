@@ -431,6 +431,18 @@ class PhoneShell implements Shell {
   @override
   Future<void> showInFinder(String folder, List<String> names) async {}
 
+  /// An Android phone has no way here to show a folder in its file
+  /// manager or to hand a file to a viewer: a page writes out where the
+  /// file is.
+  @override
+  bool get revealsFiles => false;
+
+  @override
+  bool get opensFiles => false;
+
+  @override
+  Future<bool> openFile(String path) async => false;
+
   /// Only a phone that receives in the background has anything to notify
   /// about.
   @override

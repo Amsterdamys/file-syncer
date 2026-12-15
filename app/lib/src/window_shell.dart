@@ -249,6 +249,24 @@ class WindowShell implements Shell {
   }
 
   @override
+  bool get revealsFiles => true;
+
+  @override
+  bool get opensFiles => true;
+
+  /// As a double click in Explorer does: Explorer, given a file, opens it
+  /// with the program Windows has for it. Its answer says nothing.
+  @override
+  Future<bool> openFile(String path) async {
+    try {
+      await run('explorer.exe', [path.replaceAll('/', r'\')]);
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> ask(Incoming request, Strings s) async {
     await _window.show();
     return _inApp.ask(

@@ -223,6 +223,18 @@ abstract class Shell {
   /// opens the folder.
   Future<void> showInFinder(String folder, List<String> names);
 
+  /// Whether [showInFinder] shows anything on this system. Where it does
+  /// not (an Android phone), a page writes the folder out instead of
+  /// offering a button that does nothing.
+  bool get revealsFiles;
+
+  /// Whether this system opens a file with its own viewer ([openFile]).
+  bool get opensFiles;
+
+  /// Opens the file at [path] with whatever this system opens such a file
+  /// with. `false` when it could not be started; never throws.
+  Future<bool> openFile(String path);
+
   /// Asks the user whether to save the files of [request]. `true` is Save;
   /// `false` is Decline, or the question was closed with [closeAsk].
   Future<bool> ask(Incoming request, Strings s);
@@ -304,9 +316,12 @@ abstract class Shell {
 /// The question about incoming files and a received text are pages inside
 /// the app's window, which needs the app's [NavigatorState] for them.
 class ChannelShell implements Shell {
-  ChannelShell({GlobalKey<NavigatorState>? navigator, String? home})
-    : home = home ?? Platform.environment['HOME'] ?? '',
-      _inApp = InApp(navigator ?? GlobalKey<NavigatorState>()) {
+  ChannelShell({
+    GlobalKey<NavigatorState>? navigator,
+    String? home,
+    this.run = Process.run,
+  }) : home = home ?? Platform.environment['HOME'] ?? '',
+       _inApp = InApp(navigator ?? GlobalKey<NavigatorState>()) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'showFolder':
@@ -323,6 +338,10 @@ class ChannelShell implements Shell {
   /// ("~/Documents/File Syncer"); by default the one the system names.
   /// Empty when it is not known: folders are then shown whole.
   final String home;
+
+  /// Starts the system's `open`, which opens a file with its own app.
+  final Future<ProcessResult> Function(String program, List<String> arguments)
+  run;
 
   /// Shows the question and a received text in the app's window.
   final InApp _inApp;
@@ -434,6 +453,23 @@ class ChannelShell implements Shell {
   @override
   Future<void> showInFinder(String folder, List<String> names) => _channel
       .invokeMethod<void>('showInFinder', {'folder': folder, 'names': names});
+
+  @override
+  bool get revealsFiles => true;
+
+  @override
+  bool get opensFiles => true;
+
+  /// As a double click in Finder does: `open` hands the file to the app
+  /// the system has for it.
+  @override
+  Future<bool> openFile(String path) async {
+    try {
+      return (await run('/usr/bin/open', [path])).exitCode == 0;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Brings the app's window to the front, as the menu bar's "Open File
   /// Syncer" does: a question or a text that arrived is shown in it.
