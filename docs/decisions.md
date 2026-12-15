@@ -3670,9 +3670,9 @@ said to decide without asking. The design is
 **Taken while the owner was away; awaiting the owner's check.** The
 design is `designs/latest/activity/GUIDE.md`; what is kept and where it
 is written from is in
-`docs/superpowers/specs/2026-12-15-activity-design.md`. Built so far:
-the records and their writing, and the pages without the retries ("The
-pages", at the end of this section).
+`docs/superpowers/specs/2026-12-15-activity-design.md`. Built: the
+records and their writing, the pages ("The pages"), and sending again
+from a record ("Sending again", at the end of this section).
 
 ### What was decided for the owner
 
@@ -3742,8 +3742,8 @@ pages", at the end of this section).
 
 **Awaiting the owner's check**, with the rest of this section. Built:
 the clock on Send, the list with its search and filters, the records,
-the privacy page, Help's move. Not built: every retry from the history
-(part B).
+the privacy page, Help's move. The retries came after it ("Sending
+again", below).
 
 - **Activity is a page over Home, on a phone and in a computer's
   window.** Home stays as it is under it (the devices, their ticks and
@@ -3769,7 +3769,7 @@ the privacy page, Help's move. Not built: every retry from the history
 - **Serbian says "fajl"**, as the rest of the app, not the guide's
   "datoteka".
 - **Opening a file: `open` on a Mac, Explorer on Windows; neither on a
-  phone.** An Android phone and an iPhone or iPad have no **View
+  phone.** (Android got both the same day: "Sending again", below.) An Android phone and an iPhone or iPad have no **View
   file**; Android has no **Show in folder** either (an iPhone or iPad
   opens the folder in Files). Where a button would do nothing it is not
   there, and the place is written in the record instead. No Kotlin or
@@ -3785,3 +3785,60 @@ the privacy page, Help's move. Not built: every retry from the history
   its bar; Back and Escape give the choices up.
 - **What runs stands above the results as Home's own panels**
   (`HomePanels`), a problem of this device with them.
+
+### Sending again, and a file opened on Android (2026-12-15, part B)
+
+**Awaiting the owner's check**, with the rest of this section.
+
+- **A retry opens the review, and is a new record.** No button of
+  Activity sends. **Cancel** and Back come back to the record that was
+  read, with the list, its filters and Home's ticks as they were. What
+  is confirmed is a send like any other, written as a new transfer that
+  names the old one (`retry_of`); the old one is never changed.
+- **The button says who it is for.** "Retry for iPad only" (or "for 2
+  devices only") when another device has the file; "Send again" when no
+  device has it; "Retry N unfinished files" on a transfer, counting
+  files, not files and devices.
+- **A retry does not go to a device that is away.** The design asks
+  that the final send stays off until the device is back. An ordinary
+  send may be confirmed for an absent device and waits ten minutes for
+  it; a retry from the history may not: the review says "iPad is
+  offline. You can send when it is back.", looks for the device every
+  five seconds, and turns ready when it is found. It sends nothing by
+  itself then.
+- **Where devices miss different files, one review lists every
+  unfinished file for every such device, and the check for duplicates
+  leaves out what a device has.** Exact pairs in one send would need
+  the engine to carry a list of files for each device through the
+  check, the plan it sends and the resend: too much to change in what
+  moves files for a case that needs a stopped send to several devices.
+  A file to one device, and a transfer in which every device misses the
+  same files (the usual stopped transfer), are exact. A device that
+  cannot check, or that has since lost the file, gets the file again,
+  as a numbered copy at worst: nothing is replaced (rule 8).
+- **A device that was forgotten gets no retry**, and the record says
+  that it is no longer one of the user's devices. The history of
+  another circle is not there at all.
+- **Original unavailable.** A sent file whose original is gone, or was
+  a copy made only for sending and did not get there, has **Choose
+  original again**: the system's chooser, then the review. What is
+  chosen goes under its own name; nothing is looked for by the old
+  name. For a file that got everywhere it sends a new copy to the
+  devices it was sent to. In the retry of a whole transfer such files
+  are left out, and it says how many.
+- **No retry for a text, for auto-sync, or for what did not arrive
+  here.** Nothing of a text is kept; auto-sync tries again by itself;
+  and what this device did not get only the sender can send: the record
+  says "Ask the sender to send it again."
+- **The old record keeps its button after a retry went well.** It says
+  what happened then. Pressing it again opens a review in which the
+  check finds the file there ("Up to date").
+- **A declined send names the device that said no**; a device that did
+  not answer has not declined.
+- **Android: View file and Show in folder.** A file is handed to the
+  app the phone has for it through the media store's address of it,
+  with leave to read that one file; the folder opens in the phone's own
+  file manager where it takes a folder so. No `FileProvider` and no new
+  permission: the app already reads the shared storage. Files that
+  arrive still open nothing by themselves on Android. An iPhone and
+  iPad are as before.

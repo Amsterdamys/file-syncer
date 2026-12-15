@@ -4,51 +4,87 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
-## Activity: the pages are built without the retries, nothing was run on a device (2026-12-15)
+## Activity: built with its retries; seen on the emulator and on Mac copies, on no real device (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "Activity";
 `docs/superpowers/specs/2026-12-15-activity-design.md`) while the owner
-was away: **the decisions there wait for their check.** No Swift, Kotlin
-or C++ was changed, and nothing that travels between devices.
+was away: **the decisions there wait for their check.** Nothing that
+travels between devices was changed. Kotlin was added (`Files.kt`); no
+Swift, no C++.
 
 **What exists:** the three tables in `local.db` (schema 6), the
 recording of every send, arrival, declined request, text and auto-sync
 batch; the clock on Send, the list with its days and groups, search and
 filters, the records of a file, a text and a transfer, the two panes of
-a wide window, **View file** and the reveal on a Mac and on Windows,
-thumbnails, Settings → App → Privacy → Activity history, and Help in
-Settings. **Seen only in the Dart tests** (widget tests with a database
-in memory; the opening of a file with a made-up `open` and Explorer).
-Not on a Mac copy, not on the emulator, not on the simulator, not on a
-real device: no page of Activity was ever looked at on a screen.
+a wide window, **View file** and the reveal on a Mac, on Windows and on
+Android, thumbnails, Settings → App → Privacy → Activity history, Help
+in Settings, and sending again from a record.
+
+**Seen on 2026-12-15**, with sample files, between the Android
+emulator (`fs_redesign`, API 35) and two second copies of the Mac app
+with temporary homes (a throwaway start that presses and draws its own
+window, which is 810 wide: the two panes):
+
+- several files in one send, two sends in a row (two cards), a send to
+  two devices, a text, a folder, a file that was there already
+  ("Already there"), a changed file saved as `name (2)`, a request
+  declined on the other device, a transfer stopped after its first
+  file, a send whose device stayed away for the ten minutes, auto-sync
+  batches on the sending and both receiving sides;
+- the retries: **Retry 5 unfinished files** (Cancel came back to the
+  record; confirmed, five files went, none twice), **Retry for iPad
+  only** with the device away (Send off, the reason shown), the device
+  coming back (the review turned ready by itself and sent nothing),
+  the confirmed retry as a new card with the old one unchanged,
+  **Choose original again** on the emulator (the chooser closed: no
+  change; a file chosen: the review under its own name);
+- on the emulator **View file** (a photo in Photos, a PDF in the PDF
+  viewer) and **Show in folder** (Files at `Download/File Syncer`);
+  on a Mac copy `open` (Preview) and the reveal (Finder);
+- search, the filter page (documents, Needs attention), thumbnails off,
+  **Clear history** on a sender and on a receiver (the files stayed;
+  the next auto-sync batch copied only the new file), the history after
+  a restart of each app, light and dark, the phone in Russian.
 
 **Not built:**
 
-- **Every retry from the history**: "Retry for iPad only", "Send
-  again", "Retry N unfinished files", "Choose original again", and the
-  review they open. The record has the place for them
-  (`ValueKey('activity-retry')` in `activity_detail.dart`).
-- **View file on a phone** (Android, iPhone, iPad) and **Show in
-  folder on Android**: the record writes the place out instead. Each
-  needs Kotlin or Swift.
+- **View file on an iPhone or iPad** (the folder opens in Files).
 - The enlarged preview of the design (a picture opens in the system's
   viewer instead, where there is one), and the drawn preview of a
   document.
 - A picture for a HEIC photo or a video.
 - Pause and Resume, "Waiting for Wi-Fi", going on from the middle of a
   file: decided against, the engine cannot do them.
+- **Exact file and device pairs in one retry** when devices miss
+  different files (`docs/decisions.md`, "Sending again"): the review
+  lists every unfinished file for each of them and the check for
+  duplicates leaves out what is there. Not run: no such transfer was
+  made.
 
 **Not verified:**
 
-- `open` on a real Mac and Explorer on a real Windows computer with a
-  recorded file (a name with spaces, a file on another disk, a file the
-  app has no access to any more).
+- **Anything on a real phone, a real Mac window, Windows, an iPhone or
+  iPad.** On Android above all: **View file** and **Show in folder**
+  on a phone whose file manager is not Android's own (the reveal then
+  answers that it could not, and the record says so: only the code says
+  that), a file on a memory card, a file the media store does not
+  list, a file sent as a copy (no path: no button).
+- Explorer on a real Windows computer with a recorded file; `open`
+  with a file on another disk or one the app lost access to.
+- **Serbian**, on any screen; Russian on the Mac; the retry's texts in
+  Russian other than the record of a declined file.
+- A retry to a device that was **forgotten**, a retry with some
+  originals gone ("N originals are no longer accessible"), a retry of a
+  file that was a copy made for sending, a retry while another send
+  runs: Dart tests only.
 - A thumbnail of a real photo: how long a list of large photos takes to
   draw, on a phone above all.
-- The pages with a screen reader, with the keyboard alone in the real
-  window, in Russian and Serbian on a real narrow phone.
-- The list after midnight and after the app comes back (a timer and the
-  app's return ask the days again; only the code says so).
+- The pages with a screen reader, with the keyboard alone, at a large
+  size of letters on a device; a narrow computer window (the copies ran
+  at 810 only).
+- The list after midnight (a timer asks the days again; it reads the
+  system's clock itself, so no test moves it) and after the app comes
+  back.
 
 **Known to be imperfect:**
 
@@ -60,12 +96,20 @@ real device: no page of Activity was ever looked at on a screen.
 - **A record that is written while the list is scrolled down shows
   only when the list is back at its top**, by decision; nothing says
   meanwhile that there is something new.
-- **A group opened at the lower edge of the list does not bring its
-  first rows into view** (the design asks for it): the user scrolls.
 - **Making a wide window narrow closes nothing and opens nothing**: the
   record that was read beside the list is not opened as a page, and
-  shows again when the window is wide. A page opened in a narrow window
-  stays a page when the window is made wide.
+  shows again when the window is wide (tested; the search and the open
+  groups stay). A page opened in a narrow window stays a page when the
+  window is made wide.
+- **The old record of something that was sent again still offers its
+  retry**, by decision; nothing on it says that a later send went well.
+- **A document in the list has the sign of a text** (a small speech
+  bubble), not the design's "PDF" / "DOC" tile.
+- **The record of one file of a larger transfer is headed by the whole
+  transfer's trouble** ("To iPad · 5 stopped" over a single file).
+- **While a retry waits for its device the app searches every five
+  seconds**; nothing was measured of what that costs a phone's battery
+  with the review left open.
 - **The filter's list of devices is read when the filter opens**; the
   summary keeps the name the device had then.
 - **Sizes under 0.1 MB read "0.0 MB" or "0.1 MB"**, as everywhere in
@@ -97,8 +141,8 @@ change to what travels, rule 5):
 - **Auto-sync batches that did not get through are not in the
   history**, by decision: only what a device confirmed.
 - **A retry from the history sends every file of its list to every
-  device it is for.** When two devices miss different files, the page
-  has to make a review for each, or rely on the check for duplicates.
+  device it is for.** When two devices miss different files it relies
+  on the check for duplicates ("Not built", above).
 - **A very large send is written in one go** when it ends (a row for
   each file and device, on the app's one thread). Not measured; a
   folder of some thousand files should take well under a second.

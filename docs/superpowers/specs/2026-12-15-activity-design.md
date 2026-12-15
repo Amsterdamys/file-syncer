@@ -428,3 +428,17 @@ For part B (the retries):
   that was still waiting when the app closed. See `docs/open-items.md`.
 - Nothing of stage 1 was run on a device, an emulator or a simulator:
   only the Dart tests.
+
+## Stage 2, part B: sending again, and Android (built 2026-12-15)
+
+Built: the retries of a record and of a transfer, **Choose original
+again**, the review's part of a retry, and **View file** / **Show in
+folder** on Android. `docs/how-it-works.md` ("Activity") says where
+each is, `docs/decisions.md` ("Sending again") what was ruled,
+`docs/open-items.md` what was seen and what was not.
+
+Added to the API: `activity_retry.dart` (`RetryOffer`, `retryOffer`,
+`startRetry`, `chooseOriginalAgain`, `chooseAgainTargets`,
+`retryHave`); `SendView.retryOf` and `SendView.awaited`;
+`SendController(lookEvery:)`; `Shell.revealFile`. Ruling 7 above was
+settled as "one review for all, and the check for duplicates".

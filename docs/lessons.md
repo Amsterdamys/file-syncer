@@ -1451,6 +1451,75 @@ that holds: `adb shell 'input motionevent DOWN x y; sleep 1; input
 motionevent MOVE …; input motionevent UP …'` (`input draganddrop`
 holds too short for 650 ms).
 
+### Activity and its retries between the emulator and two Mac copies (2026-12-15)
+
+Run so for Activity, with the recipe above ("Run two or three Mac
+copies against each other") and the emulator joined to the copies'
+circle. What was learned:
+
+- **`ChannelShell.ask` brings the window forward.** A copy that is to
+  stay hidden answers the question in its shell (`ask` overridden to
+  return what the script set); with **Ask me first** on the receiving
+  copy and the answer "no", the sender gets a real decline.
+- **Pages pile up on a copy that receives**: every arrival and text has
+  its page. Press **Done** / **Close** until Home is back before
+  looking for a key of Home; a tap that finds nothing says "not found".
+- **A send to a device that is switched off ends after ten minutes**
+  (`waitFor`), not before: start it, work on the other device, come
+  back. Quitting a copy through its command port is "switched off".
+  That is the way to a real "Not sent" and "Retry for … only".
+- **A stopped transfer needs something slow.** Six files of 500 MB
+  between two copies on one Mac take about ten seconds each in a debug
+  build: wait for "1 of 6 sent", then **Stop sending**. `mkfile -n`
+  makes them at once; they are deleted with the temporary homes.
+- **Keep the sample files inside the copy's home**: a path outside it
+  is written in full in a record, with the name of the user's folder
+  in it, and a picture of that cannot be shown to anybody.
+- **A page that lies over Home must look for devices itself.** Home
+  searches while it is on the screen; under the review of a retry it
+  does not, and a device that came back was not noticed for as long as
+  the review was open (found in this run; `lookEvery`).
+- **Do not close windows with AppleScript.** The first `osascript -e
+  'tell application "Preview" …'` asks the user for leave to control
+  the app and waits two minutes for the answer. A file opened for real
+  (`open`) leaves its Preview window: say so in the report.
+- **`pgrep -f 'dns-sd -R'` shows the owner's app too** (port 8765).
+  Only the announcements with the copies' ports are yours.
+- **`adb devices` may list real phones** (wireless debugging). Every
+  command goes through a helper that picks the serial whose `emu avd
+  name` is `fs_redesign`, and nothing else.
+- **A made-up PDF (a few bytes) opens and closes at once** in
+  Android's viewer, which looks like "nothing happened". Make a real
+  one (`magick picture.jpg file.pdf`). The log line "Unable to check
+  Uri permission because caller is holding WM lock" at every start is
+  the system's own and means nothing.
+
+### Open a file from Android without a FileProvider (2026-12-15)
+
+Another app cannot read a path. For a file in the shared storage,
+`MediaScannerConnection.scanFile(context, [path], null) { _, uri -> }`
+answers with the media store's `content://media/…` address of it
+(indexing it first if need be); `ACTION_VIEW` on that with
+`FLAG_GRANT_READ_URI_PERMISSION` lets the viewer read that one file
+(seen: Photos for a JPEG, the PDF viewer for a PDF, API 35). The answer
+comes on another thread and may never come: answer the channel once,
+from the main thread, with a time limit. A folder opens in Android's
+Files with `ACTION_VIEW` on
+`DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+"primary:Download/Trip")` and the type
+`DocumentsContract.Document.MIME_TYPE_DIR`; `startActivity` needs no
+`<queries>` entry for it, and throws `ActivityNotFoundException` on a
+phone that has nothing for it.
+
+### A widget test of a list at the foot of the screen
+
+The test font is wider than a phone's: at 396 wide All / Sent /
+Received stand under each other, and the list begins lower than on a
+device. Rows of a `ListView.builder` below the edge are not built, so
+`find` does not see them, and `scrollUntilVisible` leaves the row at
+the very edge. Print the rows with their places once
+(`tester.getTopLeft` of every `RichText`), then drag by a number.
+
 ### Try the phone app without the real phone
 
 Use an Android emulator (API 35 was used). If the computer has none:

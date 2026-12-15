@@ -607,9 +607,10 @@ is not what the app is made for.
   them; a file opens its record: when, how large, to or from which
   device, where it is on this device, and how it went for each device
   (**Delivered**, **Already there**, **Not sent**, **Declined**,
-  **Stopped**, **Received**, **Not saved**). On a Mac and on Windows
-  **View file** opens it and **Show in Finder** (**Show in Explorer**)
-  shows it in its folder; a phone names the folder. You can search by
+  **Stopped**, **Received**, **Not saved**). **View file** opens it with
+  the program or app the device has for it, and **Show in Finder**
+  (**Show in Explorer**, **Show in folder** on Android) shows it in its
+  folder; an iPhone or iPad opens the folder in Files. You can search by
   file, folder or device, show only what was sent or received, and
   filter by device or by kind (photos and videos, documents, text,
   folders, auto-sync, what needs attention). A wide window shows the
@@ -618,8 +619,18 @@ is not what the app is made for.
   never sent anywhere. **Settings → App → Privacy → Activity history**
   turns the small pictures of photos off and has **Clear history**,
   which removes the records and nothing else: your files, transfers
-  under way, devices and auto-sync folders stay as they are. Sending
-  something again from the history is not there yet.
+  under way, devices and auto-sync folders stay as they are.
+- **Sending again from Activity.** A file that did not get to a device
+  has a button on its record: **Retry for iPad only** when another
+  device has it, **Send again** otherwise; a transfer has **Retry 5
+  unfinished files**, which leaves out what was delivered. Each opens
+  **Review before sending** first: nothing goes until you press
+  **Send again** there, and **Cancel** brings you back to the record.
+  While the device is away the review says so and waits; it does not
+  send by itself when the device is back. If the original was moved or
+  deleted, **Choose original again** opens the chooser. What you send
+  again is a new entry; the old one stays as it was. Something that did
+  not arrive on this device has no retry here: ask the sender.
 - **Help.** The question mark is at the top right of the settings, on
   every section. It opens the short guide with the video, **Reorder
   devices** and **View activity**.

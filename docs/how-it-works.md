@@ -1489,10 +1489,38 @@ activity**.
   `ActivityRecord` or `ActivityTransfer`, for the page and the pane
   alike. `ActivityRecord` asks `Activity.fileState` when it is drawn and
   again before **View file** (`Shell.openFile`) and the reveal
-  (`Shell.showInFinder`); `Shell.opensFiles` and `Shell.revealsFiles`
-  say whether this system has them (a Mac and Windows both; an iPhone
-  or iPad the reveal; Android neither). The place a retry will stand is
-  marked there (`ValueKey('activity-retry')`).
+  (`Shell.revealFile`); `Shell.opensFiles` and `Shell.revealsFiles`
+  say whether this system has them (a Mac, Windows and Android both; an
+  iPhone or iPad the reveal). `revealFile` is apart from
+  `showInFinder`, which files that arrive are shown with and which does
+  nothing on Android. Either answers `false` when nothing could be
+  started, and the record says so under the place.
+- **On Android** (`Files.kt`, through `screensync/phone`): `openFile`
+  asks the media store for the file's own address
+  (`MediaScannerConnection.scanFile`, which indexes it if need be) and
+  starts `ACTION_VIEW` on it with a read grant for that one address: no
+  `FileProvider`, nothing new in the manifest. `revealFile` starts
+  `ACTION_VIEW` on the folder's document address
+  (`com.android.externalstorage.documents`, `primary:Download/…`) with
+  the directory type, which Android's own Files takes; a phone with
+  nothing for it answers `false`.
+- **Sending again** (`activity_retry.dart`). `retryOffer` works out,
+  when a record is drawn, what did not get where
+  (`Activity.unfinished`), which of those devices are still the user's
+  (`app.knownDevices`), which originals are here (`fileState`), who has
+  everything, and who is away (`send.devices`). `ActivityRecord` shows
+  **Retry for … only** / **Send again**, or **Choose original again**
+  (`chooseOriginalAgain`: the shell's chooser); `ActivityTransfer`
+  shows **Retry N unfinished files**. `startRetry` looks at the files
+  once more and calls `SendController.prepare(files, to:, retryOf:)`:
+  the review opens over Activity (`PopupHost`), Home's ticks stay.
+  `SendView.retryOf` and `SendView.awaited` tell the review that it is
+  a retry and who is away: `ReviewFoot` is then off, `confirmChecked`
+  answers `notReady`, and the controller searches every `lookEvery`
+  (5 s) until the device is found (Home, which searches otherwise, lies
+  under the review). Where devices miss different files, the list is
+  every unfinished file for every such device (`RetryOffer.exact` is
+  `false`), and the check for duplicates leaves out what a device has.
 - A thumbnail is `Image.file` with a small `cacheWidth`
   (`ActivityThumb`): decoded for the row, kept nowhere.
 - What runs stands above the results as Home's `HomePanels`.
