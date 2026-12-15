@@ -1098,6 +1098,11 @@ class FakeSend extends SendController {
   List<PickedFile> prepared = const [];
   PickSource? preparedFrom;
 
+  /// The devices and the operation of the last prepare that was a retry
+  /// from the history.
+  List<SavedDevice>? preparedTo;
+  int? preparedRetryOf;
+
   @override
   Future<void> prepare(
     List<PickedFile> picked, {
@@ -1108,6 +1113,8 @@ class FakeSend extends SendController {
     calls.add('prepare ${picked.length}');
     prepared = picked;
     preparedFrom = from;
+    preparedTo = to;
+    preparedRetryOf = retryOf;
   }
 
   @override

@@ -1487,6 +1487,39 @@ abstract class Strings {
   String get showInFolder;
   String viewAllFiles(int count);
   String get filesInTransfer;
+
+  // Activity: sending again from the history.
+
+  /// "Retry for iPad only".
+  String retryForOnly(String device);
+
+  /// "Retry for 2 devices only".
+  String retryForDevices(int count);
+  String get sendAgain;
+
+  /// "Retry 5 unfinished files".
+  String retryUnfinished(int count);
+  String get chooseOriginalAgain;
+  String get chooseAgainHint;
+
+  /// "MacBook Pro received the file. Only iPad needs another attempt."
+  String onlyNeedsAttempt(List<String> have, List<String> miss);
+
+  /// "iPad is offline. Reconnect it to retry."
+  String offlineToRetry(List<String> devices);
+
+  /// In the review of a retry, while a device is away.
+  String offlineNoSend(List<String> devices);
+
+  /// "Only iPad will receive the file. MacBook Pro already has it."
+  String onlyWillReceive(List<String> to, List<String> have, int count);
+
+  /// A device that was forgotten: nothing is sent to it again.
+  String notYourDevice(List<String> devices);
+
+  /// Of a transfer: originals that are left out of a retry.
+  String originalsLeftOut(int count);
+  String get stoppedCanRetry;
   String get cantOpenFile;
   String get selectFileHint;
   String get viewActivity;
@@ -3527,6 +3560,47 @@ class _En extends Strings {
   String viewAllFiles(int count) => 'View all ${files(count)}';
   @override
   String get filesInTransfer => 'Files in this transfer';
+  @override
+  String retryForOnly(String device) => 'Retry for $device only';
+  @override
+  String retryForDevices(int count) => 'Retry for $count devices only';
+  @override
+  String get sendAgain => 'Send again';
+  @override
+  String retryUnfinished(int count) =>
+      count == 1 ? 'Retry 1 unfinished file' : 'Retry $count unfinished files';
+  @override
+  String get chooseOriginalAgain => 'Choose original again';
+  @override
+  String get chooseAgainHint => 'Choose it again to send a new copy.';
+  @override
+  String onlyNeedsAttempt(List<String> have, List<String> miss) =>
+      '${names(have)} received the file. Only ${names(miss)} '
+      '${miss.length == 1 ? 'needs' : 'need'} another attempt.';
+  @override
+  String offlineToRetry(List<String> devices) => devices.length == 1
+      ? '${devices.single} is offline. Reconnect it to retry.'
+      : '${names(devices)} are offline. Reconnect them to retry.';
+  @override
+  String offlineNoSend(List<String> devices) => devices.length == 1
+      ? '${devices.single} is offline. You can send when it is back.'
+      : '${names(devices)} are offline. You can send when they are back.';
+  @override
+  String onlyWillReceive(List<String> to, List<String> have, int count) =>
+      'Only ${names(to)} will receive ${count == 1 ? 'the file' : 'the files'}. '
+      '${names(have)} already ${have.length == 1 ? 'has' : 'have'} '
+      '${count == 1 ? 'it' : 'them'}.';
+  @override
+  String notYourDevice(List<String> devices) => devices.length == 1
+      ? '${devices.single} is no longer one of your devices. Nothing can be sent to it again from here.'
+      : '${names(devices)} are no longer your devices. Nothing can be sent to them again from here.';
+  @override
+  String originalsLeftOut(int count) => count == 1
+      ? '1 original is no longer accessible here. Open the file to choose it again.'
+      : '$count originals are no longer accessible here. Open a file to choose it again.';
+  @override
+  String get stoppedCanRetry =>
+      'Sending stopped before delivery. You can start a new transfer.';
   @override
   String get cantOpenFile =>
       'The file couldn’t be opened from here. It is still at the location shown above.';
@@ -5649,6 +5723,43 @@ class _Ru extends Strings {
   @override
   String get filesInTransfer => 'Файлы этой передачи';
   @override
+  String retryForOnly(String device) => 'Повторить только для $device';
+  @override
+  String retryForDevices(int count) =>
+      'Повторить только для $count ${_slavic(count, 'устройства', 'устройств', 'устройств')}';
+  @override
+  String get sendAgain => 'Отправить снова';
+  @override
+  String retryUnfinished(int count) =>
+      'Повторить незавершённое: ${files(count)}';
+  @override
+  String get chooseOriginalAgain => 'Выбрать оригинал снова';
+  @override
+  String get chooseAgainHint =>
+      'Выберите его снова, чтобы отправить новую копию.';
+  @override
+  String onlyNeedsAttempt(List<String> have, List<String> miss) =>
+      'Файл получен: ${names(have)}. Повторить нужно только для: ${names(miss)}.';
+  @override
+  String offlineToRetry(List<String> devices) =>
+      'Не в сети: ${names(devices)}. Подключите, чтобы повторить.';
+  @override
+  String offlineNoSend(List<String> devices) =>
+      'Не в сети: ${names(devices)}. Отправить можно будет, когда ${devices.length == 1 ? 'устройство вернётся' : 'устройства вернутся'}.';
+  @override
+  String onlyWillReceive(List<String> to, List<String> have, int count) =>
+      '${count == 1 ? 'Файл получит' : 'Файлы получит'} только: ${names(to)}. '
+      'Уже ${count == 1 ? 'есть' : 'есть'} на: ${names(have)}.';
+  @override
+  String notYourDevice(List<String> devices) =>
+      'Больше не среди ваших устройств: ${names(devices)}. Отправить туда снова отсюда нельзя.';
+  @override
+  String originalsLeftOut(int count) =>
+      'Оригиналов больше недоступно здесь: $count. Откройте файл, чтобы выбрать его снова.';
+  @override
+  String get stoppedCanRetry =>
+      'Отправка остановлена до доставки. Можно начать новую передачу.';
+  @override
   String get cantOpenFile =>
       'Файл не удалось открыть отсюда. Он по-прежнему там, где указано выше.';
   @override
@@ -7764,6 +7875,41 @@ class _Sr extends Strings {
   String viewAllFiles(int count) => 'Svi fajlovi prenosa: $count';
   @override
   String get filesInTransfer => 'Fajlovi u ovom prenosu';
+  @override
+  String retryForOnly(String device) => 'Ponovi samo za $device';
+  @override
+  String retryForDevices(int count) =>
+      'Ponovi samo za $count ${_slavic(count, 'uređaj', 'uređaja', 'uređaja')}';
+  @override
+  String get sendAgain => 'Pošalji ponovo';
+  @override
+  String retryUnfinished(int count) => 'Ponovi nezavršeno: ${files(count)}';
+  @override
+  String get chooseOriginalAgain => 'Izaberi original ponovo';
+  @override
+  String get chooseAgainHint => 'Izaberite ga ponovo da pošaljete novu kopiju.';
+  @override
+  String onlyNeedsAttempt(List<String> have, List<String> miss) =>
+      'Fajl je primljen: ${names(have)}. Ponoviti treba samo za: ${names(miss)}.';
+  @override
+  String offlineToRetry(List<String> devices) =>
+      'Van mreže: ${names(devices)}. Povežite da biste ponovili.';
+  @override
+  String offlineNoSend(List<String> devices) =>
+      'Van mreže: ${names(devices)}. Slanje će biti moguće kada se ${devices.length == 1 ? 'uređaj vrati' : 'uređaji vrate'}.';
+  @override
+  String onlyWillReceive(List<String> to, List<String> have, int count) =>
+      '${count == 1 ? 'Fajl će primiti' : 'Fajlove će primiti'} samo: ${names(to)}. '
+      'Već ${count == 1 ? 'postoji' : 'postoje'} na: ${names(have)}.';
+  @override
+  String notYourDevice(List<String> devices) =>
+      'Više nije među vašim uređajima: ${names(devices)}. Odavde se tamo ne može ponovo poslati.';
+  @override
+  String originalsLeftOut(int count) =>
+      'Originala koji ovde više nisu dostupni: $count. Otvorite fajl da ga ponovo izaberete.';
+  @override
+  String get stoppedCanRetry =>
+      'Slanje je zaustavljeno pre isporuke. Možete započeti novi prenos.';
   @override
   String get cantOpenFile =>
       'Fajl nije mogao da se otvori odavde. I dalje je na lokaciji prikazanoj iznad.';

@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import 'activity.dart';
 import 'activity_parts.dart';
+import 'activity_retry.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
+import 'send_controller.dart';
 import 'sheets.dart';
 import 'symbols.dart';
 import 'tide_page.dart';
@@ -67,6 +69,7 @@ class ActivityRecord extends StatefulWidget {
   const ActivityRecord({
     super.key,
     required this.app,
+    required this.send,
     required this.activity,
     required this.op,
     this.file,
@@ -75,6 +78,9 @@ class ActivityRecord extends StatefulWidget {
   });
 
   final AppController app;
+
+  /// What a retry opens its review with, and who is there now.
+  final SendController send;
   final Activity activity;
   final ActivityOp op;
 
@@ -121,6 +127,32 @@ class _ActivityRecordState extends State<ActivityRecord> {
     if (mounted) setState(() => _cantOpen = !opened);
   }
 
+  /// **Retry for … only**, **Send again**: the review, for what is
+  /// missing as it is now. Nothing is sent by it.
+  Future<void> _retry() async {
+    final offer = retryOffer(
+      app,
+      widget.send,
+      widget.activity,
+      widget.op,
+      file: widget.file,
+    );
+    if (offer == null || !offer.ready) return setState(() {});
+    final opened = await startRetry(widget.send, widget.activity, offer);
+    // The original went since the page was drawn: it says so now.
+    if (!opened && mounted) setState(() {});
+  }
+
+  /// **Choose original again**: the chooser, then the review. Closing
+  /// the chooser changes nothing.
+  Future<void> _chooseAgain(List<ActivityPeer> to) => chooseOriginalAgain(
+    app,
+    widget.send,
+    widget.op,
+    to,
+    folder: widget.file?.folder,
+  );
+
   Future<void> _reveal() async {
     final path = widget.file?.localPath;
     if (path == null || !_here()) return setState(() {});
@@ -161,6 +193,14 @@ class _ActivityRecordState extends State<ActivityRecord> {
         ? s.devicesOf(good, outcomes.length)
         : null;
     final notes = _notes(s, sent: sent, outcomes: outcomes);
+    final offer = retryOffer(app, widget.send, activity, op, file: file);
+    // The original is asked for anew where it cannot be read: it went,
+    // or it was a copy made only for sending and something is missing.
+    final lost = gone || (offer != null && offer.missing.isNotEmpty);
+    final again = file != null && lost
+        ? chooseAgainTargets(app, activity, op, file, offer)
+        : const <ActivityPeer>[];
+    final retries = offer != null && offer.ready;
     final canView = here && shell.opensFiles;
     final canReveal = here && shell.revealsFiles;
     final reveal = Device.phoneOf(context)
@@ -274,11 +314,16 @@ class _ActivityRecordState extends State<ActivityRecord> {
               ),
           ],
         ),
-        if (gone)
+        if (gone || (sent && lost))
           _Note(
             key: const ValueKey('activity-gone'),
             title: sent ? s.originalGoneTitle : s.fileGoneTitle,
-            text: sent ? s.originalGoneText : s.fileGoneText,
+            text: sent
+                ? [
+                    s.originalGoneText,
+                    if (again.isNotEmpty) s.chooseAgainHint,
+                  ].join(' ')
+                : s.fileGoneText,
             warning: true,
           ),
         for (final (i, note) in notes.indexed)
@@ -287,26 +332,77 @@ class _ActivityRecordState extends State<ActivityRecord> {
             text: note.$1,
             warning: note.$2,
           ),
+        if (offer != null) ...[
+          if (offer.to.isNotEmpty && offer.offline.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-offline'),
+              text: s.offlineToRetry(offer.offline),
+              warning: true,
+            )
+          else if (offer.to.isNotEmpty && offer.have.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-only'),
+              text: s.onlyNeedsAttempt(offer.have, [
+                for (final peer in offer.to) peer.name,
+              ]),
+              warning: true,
+            ),
+          if (offer.forgotten.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-forgotten'),
+              text: s.notYourDevice(offer.forgotten),
+            ),
+        ],
         if (_cantOpen)
           _Note(
             key: const ValueKey('activity-cant-open'),
             text: s.cantOpenFile,
             warning: true,
           ),
-        // Part B: what tries again stands here, over the buttons that
-        // open the file ("Retry for iPad only", "Send again", "Retry N
-        // unfinished files", "Choose original again"). The pairs are
-        // `activity.unfinished(op.id, known: …)`.
-        const SizedBox.shrink(key: ValueKey('activity-retry')),
-        if (canView || canReveal) ...[
+        // What tries again stands over the buttons that open the file.
+        // It opens the review; nothing is sent from here.
+        if (retries) ...[
           const SizedBox(height: 14),
+          ButtonRow(
+            actions: [
+              TideAction(
+                key: const ValueKey('activity-retry'),
+                label: offer.have.isEmpty
+                    ? s.sendAgain
+                    : offer.to.length == 1
+                    ? s.retryForOnly(offer.to.single.name)
+                    : s.retryForDevices(offer.to.length),
+                symbol: Symbol.refresh,
+                primary: true,
+                onPressed: _retry,
+              ),
+            ],
+          ),
+        ] else if (again.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          ButtonRow(
+            actions: [
+              TideAction(
+                key: const ValueKey('activity-choose-again'),
+                label: s.chooseOriginalAgain,
+                symbol: Symbol.copy,
+                primary: true,
+                onPressed: () => _chooseAgain(again),
+              ),
+            ],
+          ),
+        ],
+        if (canView || canReveal) ...[
+          SizedBox(height: retries ? 10 : 14),
           ButtonRow(
             actions: [
               if (canView)
                 TideAction(
                   key: const ValueKey('activity-view'),
                   label: sent ? s.viewOriginal : s.viewFile,
-                  primary: true,
+                  // The one thing to do, unless something waits to be
+                  // sent again.
+                  primary: !retries,
                   onPressed: _view,
                 ),
               if (canReveal)
@@ -587,12 +683,14 @@ class ActivityTransfer extends StatelessWidget {
   const ActivityTransfer({
     super.key,
     required this.app,
+    required this.send,
     required this.activity,
     required this.op,
     required this.onFile,
   });
 
   final AppController app;
+  final SendController send;
   final Activity activity;
   final ActivityOp op;
   final ValueChanged<ActivityFile> onFile;
@@ -608,6 +706,7 @@ class ActivityTransfer extends StatelessWidget {
     }
     final day = activity.dayOf(op.at);
     final thumbs = app.settings.activityThumbnails;
+    final offer = retryOffer(app, send, activity, op);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -641,6 +740,45 @@ class ActivityTransfer extends StatelessWidget {
             ],
           ),
         ),
+        if (offer != null) ...[
+          if (offer.to.isNotEmpty && offer.offline.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-offline'),
+              text: s.offlineToRetry(offer.offline),
+              warning: true,
+            )
+          else if (offer.ready && op.result == ActivityResult.stopped)
+            _Note(
+              key: const ValueKey('activity-stopped'),
+              text: s.stoppedCanRetry,
+              warning: true,
+            ),
+          if (offer.to.isNotEmpty && offer.missing.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-left-out'),
+              text: s.originalsLeftOut(offer.missing.length),
+              warning: true,
+            ),
+          if (offer.forgotten.isNotEmpty)
+            _Note(
+              key: const ValueKey('activity-forgotten'),
+              text: s.notYourDevice(offer.forgotten),
+            ),
+          if (offer.ready) ...[
+            const SizedBox(height: 14),
+            ButtonRow(
+              actions: [
+                TideAction(
+                  key: const ValueKey('activity-retry'),
+                  label: s.retryUnfinished(offer.files.length),
+                  symbol: Symbol.refresh,
+                  primary: true,
+                  onPressed: () => startRetry(send, activity, offer),
+                ),
+              ],
+            ),
+          ],
+        ],
         if (files.isNotEmpty) ...[
           const SizedBox(height: 18),
           Semantics(
@@ -867,6 +1005,7 @@ class ActivityContent extends StatelessWidget {
   const ActivityContent({
     super.key,
     required this.app,
+    required this.send,
     required this.activity,
     required this.target,
     required this.onOpen,
@@ -874,6 +1013,7 @@ class ActivityContent extends StatelessWidget {
   });
 
   final AppController app;
+  final SendController send;
   final Activity activity;
   final ActivityTarget target;
   final ValueChanged<ActivityTarget> onOpen;
@@ -902,6 +1042,7 @@ class ActivityContent extends StatelessWidget {
     if (target.transfer) {
       return ActivityTransfer(
         app: app,
+        send: send,
         activity: activity,
         op: op,
         onFile: (file) => onOpen(ActivityTarget(op.id, item: file.item)),
@@ -910,6 +1051,7 @@ class ActivityContent extends StatelessWidget {
     return ActivityRecord(
       key: ValueKey('activity-record-${op.id}-${file?.item}'),
       app: app,
+      send: send,
       activity: activity,
       op: op,
       file: file,
@@ -929,12 +1071,14 @@ class ActivityRecordPage extends StatelessWidget {
   const ActivityRecordPage({
     super.key,
     required this.app,
+    required this.send,
     required this.activity,
     required this.target,
     this.home = '',
   });
 
   final AppController app;
+  final SendController send;
   final Activity activity;
   final ActivityTarget target;
   final String home;
@@ -942,6 +1086,7 @@ class ActivityRecordPage extends StatelessWidget {
   static Future<void> open(
     BuildContext context,
     AppController app,
+    SendController send,
     Activity activity,
     ActivityTarget target, {
     String home = '',
@@ -949,6 +1094,7 @@ class ActivityRecordPage extends StatelessWidget {
     context,
     builder: (_) => ActivityRecordPage(
       app: app,
+      send: send,
       activity: activity,
       target: target,
       home: home,
@@ -957,7 +1103,8 @@ class ActivityRecordPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([app, activity]),
+    // Also the send: who is there decides what a retry says.
+    listenable: Listenable.merge([app, send, activity]),
     builder: (context, _) {
       final s = app.strings;
       final op = activity.op(target.op);
@@ -967,10 +1114,12 @@ class ActivityRecordPage extends StatelessWidget {
             : recordTitle(s, op, transfer: target.transfer),
         child: ActivityContent(
           app: app,
+          send: send,
           activity: activity,
           target: target,
           home: home,
-          onOpen: (next) => open(context, app, activity, next, home: home),
+          onOpen: (next) =>
+              open(context, app, send, activity, next, home: home),
         ),
       );
     },

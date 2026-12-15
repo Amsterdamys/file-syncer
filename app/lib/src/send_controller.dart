@@ -308,7 +308,18 @@ class SendView {
     this.mayLoseFolders = const [],
     this.draft,
     this.check,
+    this.retryOf,
+    this.awaited = const [],
   });
+
+  /// Of a list that was made from the history: the operation it tries
+  /// again. `null` for every other list, and from Send on.
+  final int? retryOf;
+
+  /// Of such a list: the names of its devices that are not there now.
+  /// While there is one, nothing of it can be sent: a retry goes to a
+  /// device that is there ([SendController.confirmChecked]).
+  final List<String> awaited;
 
   /// Of a list that is reviewed: what the check for duplicates found on
   /// each of its devices, and the user's choices. `null` when nothing
@@ -1816,6 +1827,8 @@ class SendController extends ChangeNotifier {
         phase: SendPhase.choosing,
         check: draft.check?.view(sourcesChanged: draft.changed),
         draft: draft,
+        retryOf: draft.retryOf,
+        awaited: _awaited(draft),
         source: draft.source,
         mayLoseFolders: draft.files.any((picked) => picked.folder != null)
             ? [
@@ -1829,6 +1842,17 @@ class SendController extends ChangeNotifier {
     }
     final group = _shown;
     return group == null ? null : _viewOf(group);
+  }
+
+  /// The devices a retry from the history waits for: those of [draft]
+  /// that the last search did not find. None for any other list.
+  List<String> _awaited(_Draft draft) {
+    if (draft.retryOf == null) return const [];
+    return [
+      for (final device in draft.targets)
+        if (!_devices.any((d) => d.peer.id == device.id && !d.outdated))
+          device.name,
+    ];
   }
 
   SendView _viewOf(_Group group) => group.sends.length == 1
@@ -2330,7 +2354,9 @@ class SendController extends ChangeNotifier {
   /// is checked when the send to it starts.
   ///
   /// Nothing happens while a device is being asked or has files that
-  /// could not be checked ([Confirmed.notReady]). A file that changed on
+  /// could not be checked ([Confirmed.notReady]); and, for a list made
+  /// from the history ([prepare] with `retryOf`), while one of its
+  /// devices is not there. A file that changed on
   /// this device since it was read is checked again first, and nothing
   /// is sent ([Confirmed.changed]). A second call finds no list.
   /// Without a check it is [sendPrepared].
@@ -2339,6 +2365,8 @@ class SendController extends ChangeNotifier {
     if (draft == null || draft.files.isEmpty || _disposed) {
       return Confirmed.none;
     }
+    // A retry from the history goes to a device that is there.
+    if (_awaited(draft).isNotEmpty) return Confirmed.notReady;
     final check = draft.check;
     if (check == null) {
       unawaited(sendPrepared());

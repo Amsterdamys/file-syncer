@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:screensync_protocol/protocol.dart';
 
+import 'activity_retry.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'duplicate_check.dart';
@@ -36,6 +37,11 @@ class ReviewFoot {
   /// named. With nothing to send anywhere it is "Done". What is sent as
   /// a copy counts as sent: it travels like any file.
   factory ReviewFoot.of(SendView view, Strings s) {
+    // A retry from the history goes to a device that is there: until
+    // then it says who is waited for, and nothing can be sent.
+    if (view.awaited.isNotEmpty) {
+      return ReviewFoot(s.sendAgain, '', ready: false);
+    }
     final check = view.check;
     if (check == null) {
       return ReviewFoot(s.sendToCount(view.targets.length), '');
@@ -51,6 +57,8 @@ class ReviewFoot {
     final String label;
     if (working.isEmpty) {
       label = s.done;
+    } else if (view.retryOf != null) {
+      label = s.sendAgain;
     } else if (devices.length > 1) {
       label = working.length == 1
           ? s.sendToNamed(working.single.name)
@@ -336,6 +344,21 @@ class _SendPageState extends State<SendPage> {
           ReviewNote(
             s.fileChanged,
             key: const ValueKey('changed-note'),
+            warns: true,
+            live: true,
+          ),
+        // A retry from the history: who gets it, and who has it.
+        if (view.retryOf case final op?)
+          if (retryHave(app.activity, op, view.targets) case final have
+              when have.isNotEmpty)
+            ReviewNote(
+              s.onlyWillReceive(view.targets, have, view.files.length),
+              key: const ValueKey('retry-note'),
+            ),
+        if (view.awaited.isNotEmpty)
+          ReviewNote(
+            s.offlineNoSend(view.awaited),
+            key: const ValueKey('retry-offline'),
             warns: true,
             live: true,
           ),

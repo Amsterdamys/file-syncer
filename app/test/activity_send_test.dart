@@ -496,6 +496,52 @@ void main() {
     expect([for (final device in app.settings.targets) device.id], chosen);
   });
 
+  test('a retry to a device that is away cannot be sent: the review says '
+      'which operation it tries again, and Send is refused until the '
+      'device is back; its coming back sends nothing by itself', () async {
+    final mac = add(FakeDevice('mac1', 'MacBook Pro'), found: false);
+    final send = await build();
+    final picked = pick(['notes.docx']);
+    await sendAll(send, picked);
+    final first = ops().single;
+    expect(first.result, ActivityResult.failed);
+    await send.prepare(
+      picked,
+      to: [const SavedDevice(id: 'mac1', name: 'MacBook Pro')],
+      retryOf: first.id,
+    );
+    await reviewed(send);
+    expect(send.shown!.retryOf, first.id);
+    expect(send.shown!.awaited, ['MacBook Pro']);
+    expect(send.confirmChecked(), Confirmed.notReady);
+    expect(send.shown!.phase, SendPhase.choosing);
+    // It is back.
+    onWifi.add('mac1');
+    mac.away = false;
+    await send.search();
+    await reviewed(send);
+    await pumpEventQueue();
+    expect(send.shown!.awaited, isEmpty);
+    expect(send.shown!.phase, SendPhase.choosing);
+    expect(ops(), hasLength(1));
+    expect(mac.saved, isEmpty);
+    expect(send.confirmChecked(), Confirmed.sent);
+    await over(send);
+    expect(mac.saved, ['notes.docx']);
+    expect(ops().first.retryOf, first.id);
+  });
+
+  test('an ordinary send to a device that is away can be confirmed as '
+      'ever, and names no operation', () async {
+    add(FakeDevice('mac1', 'MacBook Pro'), found: false);
+    final send = await build();
+    await send.prepare(pick(['a.txt']));
+    await reviewed(send);
+    expect(send.shown!.retryOf, isNull);
+    expect(send.shown!.awaited, isEmpty);
+    expect(send.confirmChecked(), Confirmed.sent);
+  });
+
   test('a retry that is given up changes nothing', () async {
     add(FakeDevice('mac1', 'MacBook Pro')).failing.add('a.txt');
     final send = await build();

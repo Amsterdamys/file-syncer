@@ -363,7 +363,14 @@ class _ActivityScreenState extends State<ActivityScreen>
       );
       return;
     }
-    ActivityRecordPage.open(context, app, activity, target, home: widget.home);
+    ActivityRecordPage.open(
+      context,
+      app,
+      widget.send,
+      activity,
+      target,
+      home: widget.home,
+    );
   }
 
   /// What the pane shows: what was chosen, while the list still has it;
@@ -900,6 +907,7 @@ class _ActivityScreenState extends State<ActivityScreen>
           const SizedBox(height: 12),
           ActivityContent(
             app: app,
+            send: widget.send,
             activity: activity,
             target: target,
             home: widget.home,
