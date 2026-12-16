@@ -152,5 +152,28 @@
       "Brojevi prenosa više ne skaču sa jednog reda na dva",
       "Film prikazuje novi izgled; kartica Uređaji u podešavanjima počinje povezivanjem uređaja"
     ]
+  },
+  "2.4.0": {
+    "en": [
+      "Activity: the clock on Send shows what you sent and received, with which device, and where each file is now",
+      "Search the history, filter it by device or kind, and open a file or its folder from its record",
+      "Send again from the history: only to the device that missed a file, or only the unfinished files",
+      "Help moved to the top right of Settings",
+      "Clear the history or hide its photo thumbnails in Settings → App → Privacy"
+    ],
+    "ru": [
+      "История передач: часы на главном экране показывают, что вы отправили и получили, с каким устройством и где файл сейчас",
+      "Ищите в истории, отбирайте по устройству или виду и открывайте файл или его папку из записи",
+      "Отправьте ещё раз из истории: только устройству, которое не получило файл, или только незавершённые файлы",
+      "Справка теперь справа вверху в настройках",
+      "Очистить историю или скрыть миниатюры фото: Настройки → Приложение → Конфиденциальность"
+    ],
+    "sr": [
+      "Istorija prenosa: sat na početnom ekranu pokazuje šta ste poslali i primili, sa kojim uređajem i gde je fajl sada",
+      "Pretražite istoriju, filtrirajte po uređaju ili vrsti i otvorite fajl ili njegovu fasciklu iz zapisa",
+      "Pošaljite ponovo iz istorije: samo uređaju koji nije dobio fajl, ili samo nezavršene fajlove",
+      "Pomoć je sada gore desno u podešavanjima",
+      "Obrišite istoriju ili sakrijte sličice fotografija: Podešavanja → Aplikacija → Privatnost"
+    ]
   }
 }
