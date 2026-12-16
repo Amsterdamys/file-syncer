@@ -230,7 +230,7 @@ class _SendPageState extends State<SendPage> {
 
   /// Opens again the chooser the files of [view] were chosen with.
   Future<void> _chooseAgain(SendView view) => switch (view.source) {
-    PickSource.files => chooseFilesToSend(app, send),
+    PickSource.files || PickSource.shared => chooseFilesToSend(app, send),
     PickSource.folder => chooseFolderToSend(app, send),
     PickSource.media => chooseMediaToSend(app, send),
   };
@@ -334,6 +334,8 @@ class _SendPageState extends State<SendPage> {
               : _symbolOf(check.devices.first.id),
           folder: folderHead(view.files) != null,
           basket: _basket(view),
+          change: view.source == PickSource.shared ? s.changeDevices : null,
+          onChange: send.closeShown,
           edit: s.editFiles,
           onEdit: () {
             _picked = {for (final file in view.files) file.index};
@@ -826,7 +828,15 @@ class ReviewHead extends StatelessWidget {
     required this.basket,
     required this.edit,
     required this.onEdit,
+    this.change,
+    this.onChange,
   });
+
+  /// **Change devices**, beside who the files are for: on the review of
+  /// what another app handed over, where leaving keeps the files.
+  /// Without it there is no such button.
+  final String? change;
+  final VoidCallback? onChange;
 
   final String to;
   final List<String> names;
@@ -847,10 +857,26 @@ class ReviewHead extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _chip(p, all),
-          ),
+          if (change case final change?)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 9,
+              children: [
+                _chip(p, all),
+                TxButton(
+                  key: const ValueKey('change-devices'),
+                  label: change,
+                  kind: AppButtonKind.link,
+                  onPressed: onChange,
+                ),
+              ],
+            )
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _chip(p, all),
+            ),
           const SizedBox(height: 6),
           Wrap(
             alignment: WrapAlignment.spaceBetween,

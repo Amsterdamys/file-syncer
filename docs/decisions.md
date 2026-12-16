@@ -3842,3 +3842,36 @@ again", below).
   permission: the app already reads the shared storage. Files that
   arrive still open nothing by themselves on Android. An iPhone and
   iPad are as before.
+
+## After 2.4.0: the clock's focus, and shared files that keep (2026-12-16)
+
+The owner, after 2.4.0: the Activity button stays drawn as focused on
+the Mac after a click; and files shared from another Android app open
+the review with the devices that happened to be ticked, which cannot be
+changed there, and Back loses the files.
+
+- **The focus returns to the clock only when it was on it.** Opening
+  Activity remembers whether the clock had the focus (it was reached
+  with the keyboard); only then does coming back put it there. A click
+  or a tap never puts the focus on a button, so nothing is drawn as
+  focused afterwards. Settings on the computer still puts the focus on
+  its button every time: not asked for, left as it is
+  (`docs/open-items.md`).
+- **Leaving the review of shared files keeps them.** Back, the system's
+  Back, Escape and the review's **Cancel** put them back on Home as
+  "ready to send" (`SendController.closeShown`, for a list whose
+  `PickSource` is `shared`), with the copies made for sending. There
+  other devices are ticked and **Review** opens the list anew. They are
+  let go, and their copies deleted, by **Cancel** on Home, by a newer
+  share, by sending, by "nothing to send" and when the app closes. A
+  file taken out with **Edit files** is gone for good.
+- **Change devices** stands on that review beside who the files are
+  for, and does what Back does. Only for shared files.
+- **Builder's calls.** A share that arrived while the older shared list
+  was reviewed already waits on Home: leaving the older review then
+  lets the older files go, as before, and the newer ones stay (Home
+  holds one share). Files chosen inside the app are given up with
+  their review, as before: the chooser is one tap away, and holding
+  them would put a panel on Home that the user did not ask for. A
+  shared text is as it was: its box closes with the text (`docs/open-items.md`).
+

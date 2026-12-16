@@ -287,7 +287,7 @@ class DeviceChoice {
 
 /// What the files of a list were chosen with: the review opens the same
 /// chooser again when its last file was left out.
-enum PickSource { files, folder, media }
+enum PickSource { files, folder, media, shared }
 
 /// What the popup of a send shows: the list of chosen files before they
 /// are sent, or what was sent from then on, to one device or to several.
@@ -2131,6 +2131,8 @@ class SendController extends ChangeNotifier {
   /// What another app handed over waits on Home here, until the user
   /// says where it goes ([reviewHeld]) or lets go of it ([dropHeld]):
   /// Home shows it in place of the cards. `null` when nothing waits.
+  /// Files whose review was left without sending wait here again
+  /// ([closeShown]).
   Held? get held => _held;
 
   /// A text another app handed over that the box for texts should open
@@ -2170,7 +2172,9 @@ class SendController extends ChangeNotifier {
       }
       return _changed();
     }
-    if (_canTakeShared) return prepare(shared.files);
+    if (_canTakeShared) {
+      return prepare(shared.files, from: PickSource.shared);
+    }
     var bytes = 0;
     for (final picked in shared.files) {
       bytes += _sizeNow(picked.file);
@@ -2191,7 +2195,7 @@ class SendController extends ChangeNotifier {
       _sharedText = text;
       return _changed();
     }
-    await prepare(held.files);
+    await prepare(held.files, from: PickSource.shared);
     // Whatever became of them, they are not held any more.
     _changed();
   }
@@ -2527,12 +2531,26 @@ class SendController extends ChangeNotifier {
 
   /// Closes the popup. A list of chosen files is given up with it:
   /// nothing of it is sent. A send goes on, and waits on, without it.
+  /// The files another app handed over are not given up: they are held
+  /// again ([held]) until **Cancel** there, unless a newer share waits
+  /// there already.
   void closeShown() {
     final draft = _draft;
     if (draft != null) {
       _draft = null;
       draft.check?.cancel();
-      _deleteCopies(draft.files);
+      if (draft.source == PickSource.shared &&
+          draft.files.isNotEmpty &&
+          _held == null) {
+        // What another app handed over is not lost with its review: it
+        // waits on Home again, where other devices can be ticked.
+        _held = Held(
+          files: [...draft.files],
+          bytes: draft.sizes.fold(0, (all, size) => all + size),
+        );
+      } else {
+        _deleteCopies(draft.files);
+      }
       // What stood under the list and went well meanwhile has nothing
       // left to say.
       final under = _shown;

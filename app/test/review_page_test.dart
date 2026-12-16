@@ -933,6 +933,44 @@ void main() {
     });
   });
 
+  group('what another app shared', () {
+    final shared = checkedReview([macOf()], source: PickSource.shared);
+
+    for (final phone in [true, false]) {
+      testWidgets('Change devices stands by who the files are for, on '
+          '${phone ? 'a phone' : 'a computer'}, and leaves the review as '
+          'the way back does', (tester) async {
+        await pump(tester, phone: phone);
+        await show(tester, shared);
+        final change = find.byKey(const ValueKey('change-devices'));
+        expect(change, findsOneWidget);
+        expect(button('Change devices'), findsOneWidget);
+        final chip = tester.getRect(find.byKey(const ValueKey('to-chip')));
+        final edit = tester.getRect(find.byKey(const ValueKey('edit-files')));
+        final box = tester.getRect(change);
+        expect(box.bottom, lessThanOrEqualTo(edit.top));
+        expect(box.left, greaterThanOrEqualTo(chip.left));
+        await tester.tap(change);
+        await tester.pumpAndSettle();
+        expect(send.calls, contains('closeShown'));
+      });
+    }
+
+    testWidgets('files chosen in the app have no Change devices', (
+      tester,
+    ) async {
+      await pump(tester);
+      await show(tester, mixed);
+      expect(find.byKey(const ValueKey('change-devices')), findsNothing);
+    });
+
+    testWidgets('the three languages say it', (tester) async {
+      expect(stringsOf(Lang.en).changeDevices, 'Change devices');
+      expect(stringsOf(Lang.ru).changeDevices, 'Изменить устройства');
+      expect(stringsOf(Lang.sr).changeDevices, 'Promeni uređaje');
+    });
+  });
+
   group('everything fits', () {
     const sizes = [
       (true, Size(396, 840)),
@@ -965,6 +1003,13 @@ void main() {
         mayLoseFolders: ['iPad', 'Pixel 8'],
         changed: true,
       ),
+      'shared': checkedReview([
+        checkedDevice('mac1', long, matches: {0, 1}),
+      ], source: PickSource.shared),
+      'shared, two': checkedReview([
+        checkedDevice('mac1', long, matches: {0, 1}),
+        checkedDevice('pad1', 'iPad'),
+      ], source: PickSource.shared),
       'checking': checkedReview([
         checkedDevice(
           'mac1',
@@ -1007,6 +1052,14 @@ void main() {
                 size,
                 '$why: Cancel',
               );
+              if (view.source == PickSource.shared) {
+                await fit.reachable(
+                  tester,
+                  find.widgetWithText(TxButton, s.changeDevices),
+                  size,
+                  '$why: Change devices',
+                );
+              }
               for (final box in find.byType(PlanCheckbox).evaluate()) {
                 await fit.reachable(
                   tester,

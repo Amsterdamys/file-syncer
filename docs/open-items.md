@@ -544,6 +544,32 @@ receiver, connections from the same computer.
   shared file was sent to any device.** **Send** of a review that came
   from a share is the same code as after **Files**, but nobody pressed
   it.
+- **Change devices, and shared files that keep (2026-12-16).** Seen on
+  the emulator (`fs_redesign`, API 35, debug build) with two played
+  devices, "MacBook Pro" and "Windows PC": two pictures shared from
+  Android's Files with the app closed and "MacBook Pro" ticked opened
+  the review with **Change devices**; it led to Home with "2 files
+  ready to send"; the other device was ticked and **Review** listed
+  them for it; the system's Back kept them, and so, by the pictures
+  taken after them, did the arrow and the review's **Cancel**; **Send**
+  delivered both to "Windows PC" and nothing to "MacBook Pro"; the
+  cards were back after **Done**; shared once more with the app
+  running, **Change devices** and then **Cancel** on Home let go of
+  them. Not seen: a real phone; files that are copied for sending
+  (these two were read where they lay, so that the copies stay through
+  the way back and go with **Cancel** is in the tests only); Russian
+  and Serbian on a device (the widths are tested); the button on a
+  computer, where nothing shares into the app.
+- **A shared text is still lost when its box is closed** without
+  sending, and the devices cannot be changed from the box either: the
+  same wish as for files, not built. Files chosen inside the app are
+  also given up with their review; **Change devices** could be offered
+  there the same way.
+- **The Settings button of the computer's window takes the focus every
+  time Settings close**, also after a click, and is then drawn with the
+  ring: the same fault that was mended for the clock on 2026-12-16. Not
+  asked for, not changed. The clock's mend was seen in tests only: no
+  Mac copy was clicked.
 - **Not seen at all:** a real phone; the apps people share from (the
   gallery apps of Xiaomi, HONOR and Samsung, Google Photos, messengers,
   browsers, a cloud's app whose files are not on the phone), each of

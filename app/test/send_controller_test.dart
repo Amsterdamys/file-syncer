@@ -5461,6 +5461,125 @@ void main() {
       expect(send.shown!.files.single.name, 'b.jpg');
     });
 
+    test('leaving the review of shared files keeps them: they are held '
+        'on Home again with their copies, another device can be ticked, '
+        'and Review lists them anew', () async {
+      final send = await set();
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy, named('b.pdf')]);
+      await send.takeShared();
+      expect(send.shown!.source, PickSource.shared);
+      send.closeShown();
+      expect(send.shown, isNull);
+      final held = send.held!;
+      expect(
+        [for (final one in held.files) fileName(one.file)],
+        ['a.jpg', 'b.pdf'],
+      );
+      expect(held.bytes, 5 + 5);
+      expect(copy.file.existsSync(), isTrue);
+      expect(send.canReviewHeld, isTrue);
+      await send.reviewHeld();
+      expect(send.held, isNull);
+      expect(send.shown!.source, PickSource.shared);
+      expect(send.shown!.files, hasLength(2));
+      // Left once more, and then let go of on Home: now the copy goes.
+      send.closeShown();
+      expect(copy.file.existsSync(), isTrue);
+      send.dropHeld();
+      expect(send.held, isNull);
+      expect(copy.file.existsSync(), isFalse);
+    });
+
+    test('the share that started the app is kept the same way when its '
+        'review is left', () async {
+      final send = await set();
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy]);
+      send.listenForShared();
+      await eventually(() => send.shown != null);
+      send.closeShown();
+      expect(fileName(send.held!.files.single.file), 'a.jpg');
+      expect(copy.file.existsSync(), isTrue);
+    });
+
+    test('files that were held and then reviewed are held again when the '
+        'review is left', () async {
+      final send = await set(ticked: false);
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy]);
+      await send.takeShared();
+      await send.choose(send.devices.single);
+      await send.reviewHeld();
+      expect(send.shown, isNotNull);
+      send.closeShown();
+      expect(send.held!.files, hasLength(1));
+      expect(copy.file.existsSync(), isTrue);
+    });
+
+    test('a shared file that was taken out of the review is not held '
+        'again; the others are', () async {
+      final send = await set();
+      final out = named('a.jpg', copy: true);
+      final stays = named('b.pdf', copy: true);
+      shell().nextShared = Shared.files([out, stays]);
+      await send.takeShared();
+      send.keepOnly([1]);
+      send.closeShown();
+      expect(fileName(send.held!.files.single.file), 'b.pdf');
+      expect(send.held!.bytes, 5);
+      expect(out.file.existsSync(), isFalse);
+      expect(stays.file.existsSync(), isTrue);
+    });
+
+    test('a newer share that waits on Home stays: the older one, whose '
+        'review is left, is let go with its copies', () async {
+      final send = await set();
+      final older = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([older]);
+      await send.takeShared();
+      final newer = named('b.jpg', copy: true);
+      shell().nextShared = Shared.files([newer]);
+      await send.takeShared();
+      send.closeShown();
+      expect(fileName(send.held!.files.single.file), 'b.jpg');
+      expect(older.file.existsSync(), isFalse);
+      expect(newer.file.existsSync(), isTrue);
+    });
+
+    test('shared files that were sent are not held, and their copies are '
+        'deleted', () async {
+      final send = await set();
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy]);
+      await send.takeShared();
+      await send.sendPrepared();
+      expect(send.held, isNull);
+      send.closeShown();
+      expect(send.held, isNull);
+      expect(copy.file.existsSync(), isFalse);
+    });
+
+    test('the copies of shared files that are reviewed are deleted when '
+        'the app closes', () async {
+      final send = await set();
+      final copy = named('a.jpg', copy: true);
+      shell().nextShared = Shared.files([copy]);
+      await send.takeShared();
+      send.dispose();
+      expect(copy.file.existsSync(), isFalse);
+    });
+
+    test('files chosen in the app are given up with their review, as '
+        'before: nothing is held', () async {
+      final send = await set();
+      final copy = named('mine.jpg', copy: true);
+      await send.prepare([copy]);
+      send.closeShown();
+      expect(send.held, isNull);
+      expect(copy.file.existsSync(), isFalse);
+    });
+
     test('a controller that was closed hears of no share', () async {
       final send = await set();
       send.listenForShared();
@@ -5473,7 +5592,9 @@ void main() {
       final send = await set();
       shell().nextShared = Shared.files([named('a.jpg')]);
       await send.takeShared();
+      // Left and let go of: nothing of it is anywhere any more.
       send.closeShown();
+      send.dropHeld();
       await send.takeShared();
       expect(send.shown, isNull);
       expect(send.held, isNull);

@@ -576,6 +576,11 @@ abstract class Strings {
   String get sharedBusy;
   String get sharedReview;
 
+  /// On the review of what another app handed over, by who the files
+  /// are for: back to Home, where the files wait while other devices
+  /// are ticked.
+  String get changeDevices;
+
   /// Under [notRead], when the app that shared did not let the items be
   /// read.
   String get sharedNotReadText;
@@ -2084,6 +2089,8 @@ class _En extends Strings {
       'Another send is under way. You can review when it is over.';
   @override
   String get sharedReview => 'Review';
+  @override
+  String get changeDevices => 'Change devices';
   @override
   String get sharedNotReadText =>
       'The app that shared them did not let File Syncer read them. Share '
@@ -4211,6 +4218,8 @@ class _Ru extends Strings {
       'Идёт другая отправка. Проверить можно, когда она закончится.';
   @override
   String get sharedReview => 'Проверить';
+  @override
+  String get changeDevices => 'Изменить устройства';
   @override
   String get sharedNotReadText =>
       'Приложение, которое ими поделилось, не дало File Syncer их '
@@ -6374,6 +6383,8 @@ class _Sr extends Strings {
       'Drugo slanje je u toku. Pregled je moguć kada se završi.';
   @override
   String get sharedReview => 'Pregledaj';
+  @override
+  String get changeDevices => 'Promeni uređaje';
   @override
   String get sharedNotReadText =>
       'Aplikacija koja ih je podelila nije dozvolila da ih File Syncer '

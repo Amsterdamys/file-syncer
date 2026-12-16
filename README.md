@@ -765,6 +765,10 @@ Screenshots are the usual case.
     sending**, as if you had chosen them with **Files**; a text opens in
     **Send text**, already written. Press **Send**: nothing goes before
     that.
+  - Meant for another device? Press **Change devices** on that review
+    (or go back): the files wait on Home, "3 files ready to send". Tick
+    where they should go and press **Review** again. Nothing is lost
+    until you press **Cancel** there.
   - With no device ticked, Home holds them: "3 files ready to send".
     Tick where they should go and press **Review**. **Cancel** lets go
     of them.
