@@ -68,10 +68,13 @@ class _DesktopWindowState extends State<DesktopWindow> {
 
   /// Opens Activity as a page over the window: Home stays as it is under
   /// it, with its devices, their ticks and order and where its list
-  /// stands. Coming back puts the focus on the clock again.
+  /// stands. Coming back puts the focus on the clock again when it was
+  /// there: the clock was reached with the keyboard. After a click the
+  /// focus was not on it, and nothing is drawn as focused afterwards.
   Future<void> _openActivity(BuildContext context) async {
+    final focused = _activityButton.hasFocus;
     await ActivityScreen.open(context, app, send, home: widget.home);
-    if (mounted && !_settings) _activityButton.requestFocus();
+    if (focused && mounted && !_settings) _activityButton.requestFocus();
   }
 
   @override

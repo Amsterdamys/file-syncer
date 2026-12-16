@@ -188,10 +188,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Opens Activity over Home, which stays as it is under it: the
   /// devices, their ticks and order, and where the list stands. Coming
-  /// back puts the focus on the clock again.
+  /// back puts the focus on the clock again when it was there: the
+  /// clock was reached with a keyboard. After a tap the focus was not on
+  /// it, and nothing is drawn as focused afterwards.
   Future<void> _openActivity() async {
+    final focused = _activityButton.hasFocus;
     await ActivityScreen.open(context, widget.app, widget.send);
-    if (mounted) _activityButton.requestFocus();
+    if (focused && mounted) _activityButton.requestFocus();
   }
 
   void _openSettings() => Navigator.of(context).push(

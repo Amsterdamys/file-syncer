@@ -1678,20 +1678,41 @@ void main() {
         Symbol.history,
       );
       final home = tester.state(find.byType(DeskHome));
-      await tester.tap(clock);
+      // Reached with the keyboard: the focus is on it, and Enter opens.
+      FocusNode focus() => Focus.of(
+        tester.element(
+          find.descendant(of: clock, matching: find.byType(SymbolIcon)),
+        ),
+      );
+      focus().requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsNothing);
       expect(tester.state(find.byType(DeskHome)), same(home));
+      expect(focus().hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a click on the clock and the way back leave nothing '
+        'focused: the clock has no ring of the keyboard', (tester) async {
+      await pump(tester);
+      final clock = find.byKey(const ValueKey('bar-activity'));
+      await tester.tap(clock);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsNothing);
       expect(
         Focus.of(
           tester.element(
             find.descendant(of: clock, matching: find.byType(SymbolIcon)),
           ),
-        ).hasPrimaryFocus,
-        isTrue,
+        ).hasFocus,
+        isFalse,
       );
     });
 

@@ -1547,7 +1547,15 @@ void main() {
       expect(gear.left - clock.right, 8);
       expect(clock.left - look.right, 8);
       final home = tester.state(find.byType(RecipientList));
-      await tester.tap(button);
+      // Reached with the keyboard: the focus is on it, and Enter opens.
+      FocusNode focus() => Focus.of(
+        tester.element(
+          find.descendant(of: button, matching: find.byType(SymbolIcon)),
+        ),
+      );
+      focus().requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsOneWidget);
       expect(find.text('No activity yet'), findsNothing, reason: 'no database');
@@ -1555,13 +1563,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ActivityScreen), findsNothing);
       expect(tester.state(find.byType(RecipientList)), same(home));
+      expect(focus().hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('a tap on the clock and Back leave nothing focused: the '
+        'clock is not drawn as if the keyboard were on it', (tester) async {
+      await pump(tester);
+      final button = find.byTooltip('Activity');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to Send'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityScreen), findsNothing);
       expect(
         Focus.of(
           tester.element(
             find.descendant(of: button, matching: find.byType(SymbolIcon)),
           ),
-        ).hasPrimaryFocus,
-        isTrue,
+        ).hasFocus,
+        isFalse,
       );
     });
 
