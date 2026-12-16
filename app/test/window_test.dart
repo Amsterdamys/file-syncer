@@ -731,21 +731,38 @@ void main() {
       expect(find.text('Send to'), findsOneWidget);
     });
 
-    testWidgets('coming back from Settings focuses the Settings button', (
-      tester,
-    ) async {
-      await pump(tester);
-      await openSettings(tester, SettingsTab.app);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      final button = tester.widget<TextButton>(
-        find.ancestor(
-          of: find.text('Settings'),
-          matching: find.byType(TextButton),
-        ),
-      );
-      expect(button.focusNode!.hasFocus, isTrue);
-    });
+    TextButton settingsButton(WidgetTester tester) => tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('Settings'),
+        matching: find.byType(TextButton),
+      ),
+    );
+
+    testWidgets(
+      'coming back from Settings that were opened with the keyboard focuses the Settings button',
+      (tester) async {
+        await pump(tester);
+        settingsButton(tester).focusNode!.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.byType(DeskSettings), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(settingsButton(tester).focusNode!.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'coming back from Settings that were opened with a click leaves the Settings button unfocused',
+      (tester) async {
+        await pump(tester);
+        await openSettings(tester, SettingsTab.app);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(settingsButton(tester).focusNode!.hasFocus, isFalse);
+      },
+    );
 
     testWidgets('Enter on the page of the name saves the name', (tester) async {
       await pump(tester);

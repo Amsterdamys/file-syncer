@@ -565,11 +565,9 @@ receiver, connections from the same computer.
   same wish as for files, not built. Files chosen inside the app are
   also given up with their review; **Change devices** could be offered
   there the same way.
-- **The Settings button of the computer's window takes the focus every
-  time Settings close**, also after a click, and is then drawn with the
-  ring: the same fault that was mended for the clock on 2026-12-16. Not
-  asked for, not changed. The clock's mend was seen in tests only: no
-  Mac copy was clicked.
+- **The clock and the Settings button of the computer's window** take
+  the focus back only when they were reached with the keyboard (mended
+  2026-12-16). Seen in tests only: no Mac copy was clicked.
 - **Not seen at all:** a real phone; the apps people share from (the
   gallery apps of Xiaomi, HONOR and Samsung, Google Photos, messengers,
   browsers, a cloud's app whose files are not on the phone), each of

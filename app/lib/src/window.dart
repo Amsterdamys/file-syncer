@@ -62,6 +62,10 @@ class _DesktopWindowState extends State<DesktopWindow> {
   SendController get send => widget.send;
 
   bool _settings = false;
+
+  /// Whether Settings were opened with the focus on their button (the
+  /// keyboard): only then it goes back there when they close.
+  bool _settingsByKey = false;
   final _settingsButton = FocusNode(debugLabel: 'Settings button');
   final _settingsScope = FocusScopeNode(debugLabel: 'Settings');
   final _activityButton = FocusNode(debugLabel: 'Activity button');
@@ -104,6 +108,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
   void _openSettings() {
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     if (!app.hasKey || _settings) return;
+    _settingsByKey = _settingsButton.hasFocus;
     setState(() => _settings = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _settings) _settingsScope.requestFocus();
@@ -116,7 +121,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _settings = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _settingsButton.requestFocus();
+      if (mounted && _settingsByKey) _settingsButton.requestFocus();
     });
   }
 
