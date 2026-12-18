@@ -491,6 +491,10 @@ class _Row {
   /// The name the other device saved it under, when it said.
   String? savedAs;
 
+  /// Where it is read from on this device: the page of the send draws
+  /// a small picture of it from there, and opens it.
+  String? path;
+
   /// It is on the other device.
   bool get there => stage.there;
 
@@ -519,6 +523,7 @@ class _Row {
     lost: lost,
     copy: act == _Act.copy,
     savedAs: savedAs,
+    source: path,
   );
 }
 
@@ -2716,9 +2721,12 @@ class SendController extends ChangeNotifier {
   void _release() {
     _holding.removeWhere((group) {
       if (!group.ended) return false;
+      // While its page is on the screen, also of a send that went well:
+      // the page draws its pictures from the copies, and opens them.
       final kept =
-          !group.ok &&
-          (group == _shown || group == _unreviewed || _wanting.contains(group));
+          group == _shown ||
+          (!group.ok &&
+              (group == _unreviewed || _wanting.contains(group)));
       if (kept) return false;
       _deleteFiles(group.copies);
       return true;
@@ -3304,7 +3312,7 @@ class SendController extends ChangeNotifier {
               fileName(file),
               sizes?[i] ?? _sizeNow(file),
               _folders[file.path],
-            ),
+            )..path = file.path,
       ]);
       group.sends.add(send);
       // What the check found on this device, and what the user chose

@@ -36,6 +36,12 @@ leave something behind.
   a result that is open (by the code it is put away, which is meant).
   A question box that is open over a page that is put away stays over
   Home.
+- **Pictures on the page of a send and in Activity's list**
+  (`docs/decisions.md`): seen in tests only, which look at what the
+  widgets are given. Not seen on any device: the pictures themselves;
+  how a long list of transfers scrolls with five small pictures each
+  (each is decoded small, when its card comes into view); a wide
+  window.
 - **Results that go when a computer's window is closed**
   (`docs/decisions.md`): seen in one widget test, which says "hidden"
   itself. Not seen: that macOS and Windows say "hidden" for a window

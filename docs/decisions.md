@@ -4043,3 +4043,28 @@ for.
   it can still be read beside the other program. What is still going
   stays, and what ends while the window is closed is there when it
   opens, once, as on a phone.
+
+## Pictures on the page of a send, and in Activity's list (2026-12-18)
+
+The owner, with the second test version on the phone: the page of a
+send "still displays placeholders instead of the real pictures"; and in
+Activity's list "we could show the mini pictures below as the last
+line, small thumbs, not clickable, so you can see what exactly you sent
+without going in. Same with receiving."
+
+- **The page of a send draws each picture from the file that is
+  sent**, from the first moment, and a tap opens the file
+  (`_Row.path` in `send_controller.dart`, `fileGroupsOf`).
+- **A copy made only for sending is kept while the page of its send
+  is on the screen**, also when all of it went; it is deleted when the
+  page is closed or left (`SendController._release`). Before, it was
+  deleted the moment everything had arrived, and the page would have
+  had nothing to draw. The page goes when the app is left, so no copy
+  stays for long.
+- **A closed transfer in Activity's list shows what it held** under
+  its words: the first five files, each as Activity draws a file (a
+  photo that is still here as itself, anything else as the sign of its
+  kind), and "+N" for the rest (`ActivityThumbStrip`). Only to look
+  at: a tap anywhere opens the transfer, as before. An open transfer
+  lists its files and shows no strip; a text has none. **Show photo
+  thumbnails** decides here too.

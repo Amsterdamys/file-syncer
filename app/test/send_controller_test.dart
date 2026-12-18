@@ -3061,13 +3061,15 @@ void main() {
         expect(shown.phase, SendPhase.over);
         expect(shown.ok, isTrue);
         expect(stages(send), [FileStage.done, FileStage.done]);
-        expect(copy.file.existsSync(), isFalse);
+        expect(copy.file.existsSync(), isTrue);
 
         // Nothing closes it by itself: it says "Delivered" until Done.
         await Future<void>.delayed(const Duration(milliseconds: 200));
         expect(send.shown!.id, shown.id);
         send.closeShown();
         expect(send.shown, isNull);
+        // Kept while its page drew the file from it; gone with the page.
+        expect(copy.file.existsSync(), isFalse);
       });
 
       test('from Send on there is no moment without the popup: the list '
@@ -3489,6 +3491,23 @@ void main() {
         expect(send.shown!.phase, SendPhase.over);
         send.leftScreen();
         expect(send.shown, isNull);
+      });
+
+      test('each file of a send says where it is read from, for its '
+          'small picture and for opening it; a copy made for sending is '
+          'kept while the page of the send is on the screen, also when '
+          'all of it went, and deleted when the page is closed', () async {
+        final send = await ready();
+        final copy = File('${tmp.path}/copy-of-photo.jpg')
+          ..writeAsBytesSync([1, 2, 3]);
+        await send.prepare([PickedFile(copy, temporary: true)]);
+        await send.sendPrepared();
+        expect(send.shown!.phase, SendPhase.over);
+        expect(send.shown!.ok, isTrue);
+        expect(send.shown!.devices.single.files.single.source, copy.path);
+        expect(copy.existsSync(), isTrue);
+        send.closeShown();
+        expect(copy.existsSync(), isFalse);
       });
 
       test('leaving the screen keeps a list of chosen files', () async {
@@ -4555,6 +4574,7 @@ void main() {
         peer.away.clear();
         await sending;
         expect(peer.sentTo.length, 3);
+        send.closeShown();
         expect(copy.file.existsSync(), isFalse);
       });
 
@@ -5411,6 +5431,7 @@ void main() {
         final files = await sendThree(send, copies: true);
         await send.resend();
         expect(send.shown!.ok, isTrue);
+        send.closeShown();
         expect(files.any((f) => f.file.existsSync()), isFalse);
       });
 
@@ -5420,6 +5441,9 @@ void main() {
         await send.prepare([copy]);
         await send.sendPrepared();
         expect(send.shown!.ok, isTrue);
+        // Its page draws the file from the copy: kept while it is up.
+        expect(copy.file.existsSync(), isTrue);
+        send.closeShown();
         expect(copy.file.existsSync(), isFalse);
       });
 
@@ -5441,6 +5465,7 @@ void main() {
         send.showUndelivered();
         await send.resend();
         expect(send.shown!.ok, isTrue);
+        send.closeShown();
         expect(copy.file.existsSync(), isFalse);
       });
 

@@ -847,8 +847,21 @@ class _ActivityScreenState extends State<ActivityScreen>
           );
         }
         if (file == null) {
+          // What it held, to look at: not while its files are listed
+          // right under it, and not for a text.
+          final held = row.open ? const <ActivityFile>[] : _filesOf(op!);
           return Builder(
             builder: (card) => _TransferCard(
+              strip: held.isEmpty
+                  ? null
+                  : ActivityThumbStrip(
+                      key: ValueKey('activity-strip-${op!.id}'),
+                      files: held,
+                      pictureOf: (file) =>
+                          thumbs &&
+                          file.category == FileCategory.media &&
+                          activity.fileState(file) == ActivityFileState.here,
+                    ),
               key: ValueKey('activity-op-${op!.id}'),
               s: s,
               op: op,
@@ -1105,7 +1118,11 @@ class _TransferCard extends StatelessWidget {
     required this.matching,
     required this.current,
     required this.onTap,
+    this.strip,
   });
+
+  /// The files at a glance, under the words: while the card is closed.
+  final Widget? strip;
 
   final Strings s;
   final ActivityOp op;
@@ -1174,6 +1191,7 @@ class _TransferCard extends StatelessWidget {
                                 color: p.muted,
                               ),
                             ),
+                            ?strip,
                           ],
                         ),
                       ),

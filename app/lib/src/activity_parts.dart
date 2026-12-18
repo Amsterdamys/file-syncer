@@ -197,6 +197,61 @@ Symbol symbolOf(ActivityFile? file) => switch (file?.category) {
   FileCategory.other => Symbol.file,
 };
 
+/// The files of a transfer at a glance, under its card's words: the
+/// first [most] of them, each as [ActivityThumb] draws it (its own
+/// picture where [pictureOf] says so, else the sign of its kind), and
+/// "+N" for the rest. Only to look at: a tap goes to the card it is in.
+class ActivityThumbStrip extends StatelessWidget {
+  const ActivityThumbStrip({
+    super.key,
+    required this.files,
+    required this.pictureOf,
+    this.most = 5,
+  });
+
+  final List<ActivityFile> files;
+  final bool Function(ActivityFile file) pictureOf;
+  final int most;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final more = files.length - most;
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Wrap(
+        spacing: 5,
+        runSpacing: 5,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final file in files.take(most))
+            ActivityThumb(
+              key: ValueKey('strip-${file.item}'),
+              file: file,
+              picture: pictureOf(file),
+              width: 40,
+              height: 36,
+            ),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Text(
+                '+$more',
+                key: const ValueKey('strip-more'),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: p.muted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// What stands before a file's name: its picture, small, made from the
 /// file itself when [picture] is set (the setting is on, the file is
 /// here and is a picture); else the sign of its kind. The picture is

@@ -356,10 +356,11 @@ QueueView fileGroupsOf(
           FileMode.done => doneWord,
           FileMode.failed => file.lost ? (lostWord ?? failedWord) : failedWord,
         },
-        // A file that is here (it arrived and was saved) shows itself
-        // small, and a tap opens it.
-        source: mode == FileMode.done && thumbs ? file.source : null,
-        onOpen: mode == FileMode.done && file.source != null && onOpen != null
+        // A file that is here (it arrived and was saved, or it is this
+        // device's own that is sent) shows itself small, and a tap
+        // opens it.
+        source: thumbs ? file.source : null,
+        onOpen: file.source != null && onOpen != null
             ? () => onOpen(file)
             : null,
         openHint: openHint,
@@ -727,6 +728,13 @@ class SendDetailState extends State<SendDetail> {
             doneWord: s.fileSent,
             failedWord: s.fileNotSent,
             lostWord: s.needsAttention,
+            // This device's own files: each shows itself and opens.
+            thumbs: app.settings.activityThumbnails,
+            openHint: s.viewFile,
+            onOpen: (file) {
+              final path = file.source;
+              if (path != null) unawaited(app.shell.openFile(path));
+            },
             // Once the whole try is over, and not before.
             resendWord: view.canResend ? s.resend : null,
             skippedTitle: (count) => s.skippedGroup(count, looked.name),

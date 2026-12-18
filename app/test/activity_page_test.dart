@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/activity_detail.dart';
 import 'package:screensync/src/activity_page.dart';
+import 'package:screensync/src/activity_parts.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/home_panels.dart';
 import 'package:screensync/src/l10n.dart';
@@ -30,7 +31,8 @@ void main() {
     app.activity = history.activity;
   });
 
-  const phoneSize = Size(396, 1700);
+  // Tall: every sample transfer shows, each with its files at a glance.
+  const phoneSize = Size(396, 2300);
   const wideSize = Size(1000, 1700);
 
   /// A page with a button that opens Activity, as Home does.
@@ -186,7 +188,7 @@ void main() {
       await pump(tester, size: const Size(396, height));
       final list = find.byKey(const ValueKey('activity-results'));
       // Its header alone shows, at the foot of the list.
-      await tester.drag(list, const Offset(0, -270));
+      await tester.drag(list, const Offset(0, -270 - 3 * 43 + 30));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(card('in')).dy, greaterThan(height - 120));
       await tester.tap(card('in'));
@@ -845,7 +847,55 @@ void main() {
       app.set();
       await tester.pumpAndSettle();
       expect(thumbOf('Lake Bled.jpg'), findsNothing);
-      expect(find.byKey(const ValueKey('activity-sign')), findsNWidgets(5));
+      expect(
+        find.descendant(
+          of: find.byType(ActivityFileRow),
+          matching: find.byKey(const ValueKey('activity-sign')),
+        ),
+        findsNWidgets(5),
+      );
+    });
+
+    testWidgets('a closed transfer shows what it held at a glance, under '
+        'its words: the first five, a photo that is here as itself while '
+        'the setting is on, and "+N" for the rest; an open one and a text '
+        'show none', (tester) async {
+      seed(history);
+      await pump(tester);
+      Finder strips() => find.byType(ActivityThumbStrip);
+      expect(strips(), findsWidgets);
+      // The first group of today is open: its files are listed, not
+      // shown small as well.
+      final opened = find.ancestor(
+        of: find.text('Lake Bled.jpg'),
+        matching: find.byType(ActivityFileRow),
+      );
+      expect(opened, findsOneWidget);
+      for (final strip in tester.widgetList<ActivityThumbStrip>(strips())) {
+        expect(strip.files, isNotEmpty);
+        expect(strip.most, 5);
+      }
+      // Nothing in a strip is a button of its own.
+      expect(
+        find.descendant(of: strips(), matching: find.byType(InkWell)),
+        findsNothing,
+      );
+      // A text has none.
+      final texts = tester
+          .widgetList<ActivityThumbStrip>(strips())
+          .where((strip) => strip.files.isEmpty);
+      expect(texts, isEmpty);
+      // With the setting off no strip draws a file itself.
+      app.current = app.current.copyWith(activityThumbnails: false);
+      app.set();
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: strips(),
+          matching: find.byKey(const ValueKey('activity-thumb')),
+        ),
+        findsNothing,
+      );
     });
   });
 
