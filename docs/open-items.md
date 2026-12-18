@@ -48,7 +48,10 @@ leave something behind.
   is a copy in the app's own folder): opening the original would need
   the picker's address to be kept.
 - **Activity's arrow and tap** (`docs/decisions.md`, 2026-12-18): seen
-  in tests only. Not seen on any device: whether a finger hits the
+  on a real Android phone (Redmi Note 11 Pro+, played taps): the arrow
+  lists and puts away the files of a transfer of one file and of
+  several, a tap on the transfer opens its record or **Transfer
+  details**. Not seen: whether a finger hits the
   44-wide arrow easily, the wide window (a tap on a transfer of several
   files shows **Transfer details** in the pane), a keyboard (Tab now
   stops on the transfer and on its arrow). The Activity handoff's
