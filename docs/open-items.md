@@ -9,10 +9,15 @@ leave something behind.
 `docs/decisions.md`, "After 2.4.0: a Windows computer only asks".
 
 - **The freeze was not reproduced and its cause was not caught.** The
-  owner's laptop was not touched. The change removes the code that is
-  suspected (the plugin's listener), by reading alone. Seen: the tests
-  of `Search.onSystem`. **Not seen:** a Windows build with it; that the
-  freeze is gone (send to a phone whose app is closed, then open the
+  change removes the code that is suspected (the plugin's listener), by
+  reading alone. Seen: the tests of `Search.onSystem`; and on
+  2026-12-18 the test version 2.4.1 (build 16) on the build laptop
+  (Windows 10), the HONOR and the Mac: on the laptop the app builds,
+  starts, writes its log, and its first search found three devices in
+  half a second by asking alone ("0 announced, 3 answered directly").
+  The freeze was reported from another laptop (Windows 11, the
+  published 2.4.0), which has not had this version. **Not seen:** that
+  the freeze is gone (send to a phone whose app is closed, then open the
   app on the phone, several times); that the list on Windows still
   fills as fast without announcements; adding a Windows computer with
   the six digits (it now finds the open **Add another device** by
@@ -33,7 +38,10 @@ leave something behind.
   Home.
 - **The logs (Settings → App → Logs):** seen in tests, and on the
   owner's Mac on 2026-12-18 (test version 2.4.1, build 16) only that
-  the day's file is written from the start, with the search's lines.
+  the day's file is written from the start, with the search's lines;
+  the same on the build laptop. There a line of `log` holds the path
+  of the receiving folder, with the account's name in it: the gap the
+  decision names, seen.
   In tests: the three periods, the page in three languages at three
   sizes. Not
   seen on any device: that the folder beside the settings can be
