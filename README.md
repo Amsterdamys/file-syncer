@@ -118,6 +118,10 @@ To remove it: Settings → Apps → File Syncer → Uninstall.
 2. macOS says that it cannot check the app. Close that message, open
    **System Settings → Privacy & Security**, scroll down to the line about
    File Syncer and click **Open Anyway**. This is needed once.
+   With this repository on the Mac, `make allow` in Terminal does the
+   same for the app in Applications (`make allow APP="/path/to/File
+   Syncer.app"` for one somewhere else): it takes away the mark macOS
+   puts on what a browser downloaded, and changes nothing else.
 3. On the first run macOS asks three things; allow all three:
    - **Notifications**: a banner at the top right. Choose **Options →
      Allow**. If the banner goes away unanswered, macOS counts that as
@@ -535,10 +539,12 @@ is not what the app is made for.
   receiving** and **Hide** (the app must be on the screen to see it: a
   Mac's window may be closed, a phone may be in a pocket, and the files
   arrive all the same). When all is saved, **Close** and where the files
-  are. Stopped, or a file lost: it stays and says how many were saved.
+  are. A file that is saved shows itself small there, and a tap opens
+  it. Stopped, or a file lost: it stays and says how many were saved.
   A send of your own and an arrival each have their own panel on home.
-  On a phone, what is over is shown while the app is open: leave the
-  app and open it again, and you are on home; **Activity** has what was
+  What is over is shown while the app is open: leave the app on a
+  phone, or close the window on a computer, open it again, and you
+  are on home; **Activity** has what was
   sent and received. What is still going keeps its page.
 - **What runs.** Home shows a panel above the devices for what runs or
   needs a look: blue for a send, lighter blue for files arriving, amber

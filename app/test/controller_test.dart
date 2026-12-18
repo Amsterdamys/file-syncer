@@ -1272,6 +1272,30 @@ void main() {
       );
     });
 
+    test('a file that is saved says where: its page shows it small and '
+        'opens it; one that is not saved yet says nothing', () async {
+      final (c, phone) = await started();
+      final id =
+          (await phone.offer(
+                2,
+                3000,
+                files: {'a.bin': 1000, 'b.bin': 2000},
+              ))['id']
+              as String;
+      await phone.put('a.bin', List.filled(1000, 1), id, file: 0);
+      await eventually(() => c.arrival?.files[0].stage == FileStage.done);
+      expect(c.arrival!.files[0].source, '${folder.path}/a.bin');
+      expect(c.arrival!.files[1].source, isNull);
+      await phone.put('b.bin', List.filled(2000, 2), id, file: 1);
+      await phone.done(id);
+      await eventually(() => c.arrival?.over ?? false);
+      expect(
+        [for (final f in c.arrival!.files) f.source],
+        ['${folder.path}/a.bin', '${folder.path}/b.bin'],
+      );
+      expect(File(c.arrival!.files[1].source!).existsSync(), isTrue);
+    });
+
     test('what can be opened by a tap: an arrival that is put away, and '
         'only that', () async {
       final (c, phone) = await started();

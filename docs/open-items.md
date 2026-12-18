@@ -36,6 +36,23 @@ leave something behind.
   a result that is open (by the code it is put away, which is meant).
   A question box that is open over a page that is put away stays over
   Home.
+- **Results that go when a computer's window is closed**
+  (`docs/decisions.md`): seen in one widget test, which says "hidden"
+  itself. Not seen: that macOS and Windows say "hidden" for a window
+  that is closed to the menu bar or the tray, and not for one that is
+  only behind another program (the same doubt as for the search every
+  60 seconds). The log now has "Left the screen" and "On the screen
+  again" for a window too: a copy of it after closing and opening the
+  window answers this.
+- **A received file that shows itself and opens, and the search after
+  ticking** (`docs/decisions.md`, "A received file shows itself and
+  opens; ticking looks again"): seen in tests only. Not seen on any
+  device: a real photo drawn small on the page of its arrival (the
+  tests look only at what the page is given, not at the picture); a
+  HEIC photo; what Android, the Mac and Windows open a file with from
+  there; that the rows stay still while devices are ticked; that a
+  phone with its Wi-Fi off turns offline on the laptop two seconds
+  after it is ticked.
 - **The logs (Settings → App → Logs):** seen in tests, and on the
   owner's Mac on 2026-12-18 (test version 2.4.1, build 16) only that
   the day's file is written from the start, with the search's lines;

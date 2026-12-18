@@ -58,7 +58,9 @@ class FileView {
   final DateTime? modified;
 
   /// Of a file that is chosen and not sent yet: where it can be read on
-  /// this device, for the review to draw a small picture of it.
+  /// this device, for the review to draw a small picture of it. Of a
+  /// file that arrived: where it was saved, for its page to draw that
+  /// picture and to open the file.
   final String? source;
 
   /// Of a file that was to be sent again: it can no longer be read on

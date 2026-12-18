@@ -795,6 +795,7 @@ class SendController extends ChangeNotifier {
     this.retryEvery = const Duration(seconds: 3),
     this.lookEvery = const Duration(seconds: 5),
     this.searchEvery = const Duration(seconds: 60),
+    this.touchSearchAfter = const Duration(seconds: 5),
     this.connection,
     this.checker,
     this.isThere,
@@ -849,6 +850,10 @@ class SendController extends ChangeNotifier {
   /// How often the devices are looked for again while the app is on the
   /// screen ([onScreen]).
   final Duration searchEvery;
+
+  /// How long after the last tick or untick the devices are looked for
+  /// again, without a word: five taps in a row make one search.
+  final Duration touchSearchAfter;
 
   /// The shortest time between two redraws for the progress of a send: the
   /// network takes a piece far more often than anyone can read.
@@ -1033,11 +1038,12 @@ class SendController extends ChangeNotifier {
   /// offline or has version 1, one that is being asked, and one that
   /// something is being sent to or that is waited for (its send says how
   /// it is).
-  void checkChosen() {
+  void checkChosen({String? only}) {
     final ask = isThere;
     if (ask == null || _disposed || !app.hasKey) return;
     for (final target in targets) {
       final id = target.id;
+      if (only != null && id != only) continue;
       final found = _devices
           .where((device) => device.peer.id == id && !device.outdated)
           .firstOrNull;
@@ -1588,6 +1594,33 @@ class SendController extends ChangeNotifier {
         if (row.device.id == id ? !row.chosen : row.chosen) row.device,
     ]);
     _changed();
+    // Ticked just now: it is asked at once whether it is there.
+    if (!row.chosen) checkChosen(only: id);
+    _searchAfterTouch();
+  }
+
+  Timer? _touchSearch;
+
+  /// The user ticked or unticked something: the list may be old (a
+  /// phone whose Wi-Fi was switched off is still listed as there), so
+  /// the devices are looked for again, without a word,
+  /// [touchSearchAfter] after the last tap. Not at once: a search that
+  /// ends sorts the rows anew, and they must not move under the finger.
+  void _searchAfterTouch() {
+    _touchSearch?.cancel();
+    if (_disposed) return;
+    _touchSearch = Timer(touchSearchAfter, () {
+      _touchSearch = null;
+      if (_disposed || !app.hasKey) return;
+      // A search that is under way looked before the taps: one more.
+      if (_search != null) {
+        if (!_searchOnceMore) _onceMoreQuietly = true;
+        _searchOnceMore = true;
+        return;
+      }
+      _quiet = true;
+      unawaited(search());
+    });
   }
 
   /// Unticks every device, and saves that at once. Sends that exist keep
@@ -1597,6 +1630,7 @@ class SendController extends ChangeNotifier {
     _touched.addAll(targets.map((device) => device.id));
     await app.setTargets(const []);
     _changed();
+    _searchAfterTouch();
   }
 
   /// Ticks every listed device but the outdated ones, those that are
@@ -1610,6 +1644,7 @@ class SendController extends ChangeNotifier {
     _touched.addAll(rows.map((row) => row.device.id));
     await app.setTargets([for (final row in rows) row.device]);
     _changed();
+    _searchAfterTouch();
   }
 
   /// The text of the last "Send text" that didn't arrive, to offer again.
@@ -2884,6 +2919,8 @@ class SendController extends ChangeNotifier {
     if (_disposed) return;
     _again?.cancel();
     _again = null;
+    _touchSearch?.cancel();
+    _touchSearch = null;
     _looking?.cancel();
     _looking = null;
     _disposed = true;

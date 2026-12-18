@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/arrival_page.dart';
 import 'package:screensync/src/controller.dart';
 import 'package:screensync/src/l10n.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/transfer.dart';
 import 'package:screensync/src/transfer_detail.dart';
 import 'package:screensync/src/transfers_page.dart';
@@ -245,6 +246,102 @@ void main() {
       expect(app.calls, ['closeArrival']);
       // An Android phone has no folder to show.
       expect(find.byKey(const ValueKey('arrival-show')), findsNothing);
+    });
+
+    testWidgets('a file that is saved shows itself small and a tap opens '
+        'it; one that is not here yet is only drawn, and a tap does '
+        'nothing', (tester) async {
+      await pump(tester);
+      Arrival scene({required bool saved}) => Arrival(
+        id: 'arrival-1',
+        from: 'iPad',
+        count: 2,
+        bytes: 3000,
+        files: [
+          FileView(
+            name: 'Beach.jpg',
+            bytes: 1000,
+            index: 0,
+            stage: FileStage.done,
+            through: 1000,
+            source: '/storage/Download/File Syncer/Beach.jpg',
+          ),
+          FileView(
+            name: 'Lake.jpg',
+            bytes: 2000,
+            index: 1,
+            stage: saved ? FileStage.done : FileStage.going,
+            through: saved ? 2000 : 500,
+            source: saved ? '/storage/Download/File Syncer/Lake.jpg' : null,
+          ),
+        ],
+        over: saved,
+        ok: saved,
+        saved: saved ? 2 : 1,
+        canShowSaved: saved,
+      );
+      await show(tester, scene(saved: false));
+      FileThumb thumb(int index) => tester.widget<FileThumb>(
+        find.descendant(
+          of: find.byKey(ValueKey('file-$index')),
+          matching: find.byType(FileThumb),
+        ),
+      );
+      expect(thumb(0).source, '/storage/Download/File Syncer/Beach.jpg');
+      expect(thumb(1).source, isNull);
+      await tester.tap(find.byKey(const ValueKey('file-1')));
+      await tester.pump();
+      expect(app.fakeShell.opened, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('file-0')));
+      await tester.pump();
+      expect(app.fakeShell.opened, ['/storage/Download/File Syncer/Beach.jpg']);
+
+      await show(tester, scene(saved: true));
+      expect(thumb(1).source, '/storage/Download/File Syncer/Lake.jpg');
+      // What the system cannot open is shown where it was saved.
+      app.fakeShell.opens = false;
+      app.calls.clear();
+      await tester.tap(find.byKey(const ValueKey('file-1')));
+      await tester.pump();
+      expect(app.fakeShell.opened.last, endsWith('Lake.jpg'));
+      expect(app.calls, contains('showSaved'));
+    });
+
+    testWidgets('with Show photo thumbnails off the picture is the drawn '
+        'one, and the file still opens', (tester) async {
+      await pump(tester);
+      app.current = app.current.copyWith(activityThumbnails: false);
+      await show(
+        tester,
+        Arrival(
+          id: 'arrival-1',
+          from: 'iPad',
+          count: 1,
+          bytes: 1000,
+          files: const [
+            FileView(
+              name: 'Beach.jpg',
+              bytes: 1000,
+              stage: FileStage.done,
+              through: 1000,
+              source: '/storage/Beach.jpg',
+            ),
+          ],
+          over: true,
+          ok: true,
+          saved: 1,
+        ),
+      );
+      final thumb = tester.widget<FileThumb>(
+        find.descendant(
+          of: find.byKey(const ValueKey('file-0')),
+          matching: find.byType(FileThumb),
+        ),
+      );
+      expect(thumb.source, isNull);
+      await tester.tap(find.byKey(const ValueKey('file-0')));
+      await tester.pump();
+      expect(app.fakeShell.opened, ['/storage/Beach.jpg']);
     });
 
     testWidgets('files that came as a folder are said to be in that folder, '

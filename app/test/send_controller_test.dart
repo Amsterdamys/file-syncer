@@ -215,6 +215,7 @@ void main() {
     int retries = 0,
     Duration retryWait = const Duration(milliseconds: 20),
     Duration searchEvery = const Duration(seconds: 60),
+    Duration touchSearchAfter = const Duration(seconds: 5),
     Future<FoundDevice?> Function(String id, Uri address)? isThere,
     String? Function()? receivingFrom,
   }) async {
@@ -271,6 +272,7 @@ void main() {
       waitFor: waitFor,
       retryEvery: retryEvery,
       searchEvery: searchEvery,
+      touchSearchAfter: touchSearchAfter,
       isThere: isThere,
       receivingFrom: receivingFrom,
     );
@@ -5882,6 +5884,90 @@ void main() {
       return send;
     }
 
+    group('ticking and unticking look again, without a word', () {
+      Future<SendController> found({
+        Future<FoundDevice?> Function(String id, Uri address)? isThere,
+      }) async {
+        final send = await build(
+          waitFor: wait,
+          isThere: isThere,
+          touchSearchAfter: const Duration(milliseconds: 120),
+        );
+        await app.startFirstDevice();
+        await eventually(() => !send.searching);
+        await send.search();
+        await eventually(() => send.targets.isNotEmpty);
+        return send;
+      }
+
+      Future<void> pause(int ms) =>
+          Future<void>.delayed(Duration(milliseconds: ms));
+
+      test('several taps in a row make one search, that long after the '
+          'last of them, and it says nothing', () async {
+        final send = await found();
+        final before = browses;
+        var shown = false;
+        send.addListener(() => shown |= send.searching);
+        await send.toggle('mac1');
+        await pause(60);
+        await send.toggle('mac1');
+        await pause(60);
+        await send.clearAll();
+        await pause(60);
+        await send.selectAll();
+        expect(browses, before, reason: 'the taps have not stopped yet');
+        await pause(90);
+        expect(browses, before);
+        await eventually(() => browses == before + 1);
+        await eventually(() => !send.searching);
+        await pause(200);
+        expect(browses, before + 1);
+        expect(shown, isFalse);
+      });
+
+      test('a device that is gone is offline after it, still ticked', () async {
+        final send = await found();
+        expect(row(send).online, isTrue);
+        onWifi = [];
+        await send.toggle('mac1');
+        await send.toggle('mac1');
+        await eventually(() => !row(send).online);
+        expect(row(send).chosen, isTrue);
+      });
+
+      test('a device that is ticked is asked at once whether it is there: '
+          'one that does not answer is offline before any search', () async {
+        final asked = <String>[];
+        final send = await found(
+          isThere: (id, address) async {
+            asked.add(id);
+            return null;
+          },
+        );
+        await send.toggle('mac1');
+        expect(asked, isEmpty, reason: 'unticked: nothing to ask');
+        // Its Wi-Fi is switched off.
+        onWifi = [];
+        final before = browses;
+        await send.toggle('mac1');
+        await pumpEventQueue();
+        expect(asked, ['mac1']);
+        expect(row(send).online, isFalse);
+        expect(row(send).chosen, isTrue);
+        expect(browses, lessThanOrEqualTo(before + 1));
+      });
+
+      test('nothing looks after the controller is gone', () async {
+        final send = await found();
+        final before = browses;
+        await send.toggle('mac1');
+        send.dispose();
+        await pause(250);
+        expect(browses, before);
+      });
+    });
+
     test(
       'a send that cannot connect turns the tile offline as its waiting '
       'begins, and the devices are looked for again without a word; the '
@@ -6378,9 +6464,11 @@ void main() {
       await app.startFirstDevice();
       await eventually(() => !send.searching);
       await send.search();
-      for (final id in ticked) {
-        await send.toggle(id);
-      }
+      // Ticked as from before: a tick made now would itself ask.
+      await app.setTargets([
+        for (final id in ticked)
+          send.recipients.singleWhere((row) => row.device.id == id).device,
+      ]);
       return send;
     }
 

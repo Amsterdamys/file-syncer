@@ -12,6 +12,8 @@ import 'help_page.dart';
 import 'joiner.dart';
 import 'popups.dart';
 import 'send_controller.dart';
+import 'sync_arrival.dart';
+import 'sync_parts.dart';
 import 'updater.dart';
 import 'widgets.dart';
 
@@ -143,6 +145,36 @@ class _DesktopWindowState extends State<DesktopWindow> {
     if (text != null) await send.sendText(text, draft: draft);
   }
 
+  /// Whether the window was shown the last time the system said.
+  bool _shown = true;
+
+  /// What auto-sync has to tell on home, if there is auto-sync: kept,
+  /// because the tree cannot be asked while the window goes.
+  SyncNews? _news;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _news = AutoSyncScope.read(context)?.news;
+  }
+
+  /// The window is shown, or hidden (closed: the app goes on beside the
+  /// clock). Hidden, what is over is put away, as on a phone whose app
+  /// is left: who opens the window again starts on home, and Activity
+  /// keeps what was. Behind another program it is still shown.
+  void _visible(bool visible) {
+    send.onScreen(visible);
+    final was = _shown;
+    _shown = visible;
+    // Written down: whether a system says "hidden" for a closed window
+    // is only known from what it did.
+    if (visible != was) app.events.screen(on: visible);
+    if (visible || !was) return;
+    send.leftScreen();
+    app.putAwayResults();
+    _news?.dismiss();
+  }
+
   @override
   Widget build(BuildContext context) => OnFront(
     onFront: () {
@@ -153,7 +185,7 @@ class _DesktopWindowState extends State<DesktopWindow> {
     },
     // While the window is shown, they are looked for again every so
     // often: nothing else brings news of them.
-    onVisible: send.onScreen,
+    onVisible: _visible,
     child: PopupHost(
       app: app,
       send: send,

@@ -61,7 +61,9 @@ reaches strangers with the next release: `docs/releasing.md`.
   pages, and sending again from a record):
   `docs/how-it-works.md`, "Activity".
 - `tool/`: `install_mac.sh` and `install_windows.ps1` (build and install
-  the app on that system), `package_android.sh`, `package_mac.sh` and
+  the app on that system), `allow_mac.sh` (lets macOS open a downloaded
+  app: takes its quarantine mark away; `make allow` from the
+  repository's `Makefile` runs it for the app in Applications), `package_android.sh`, `package_mac.sh` and
   `package_windows.ps1` with `windows/installer.iss` (build the files that
   are published, into `dist/`), `make_update_file.sh` (signs the small
   file that tells the installed apps of the new version; the Dart behind
@@ -98,6 +100,7 @@ tool/make_token.sh                      # once: writes protocol/lib/token.dart
 (cd app && flutter test)
 (cd app && flutter analyze)             # must be clean; also `dart analyze` in protocol/ and receiver/
 tool/install_mac.sh                     # build + install the Mac app into /Applications
+make allow                              # a downloaded Mac app that macOS will not open: allow it
 # on Windows: powershell -ExecutionPolicy Bypass -File tool\install_windows.ps1
 (cd app && flutter build apk --release) # then: adb install -r build/app/outputs/flutter-apk/app-release.apk
 tool/package_android.sh; tool/package_mac.sh   # the files that are published: docs/releasing.md
@@ -106,7 +109,7 @@ tool/package_android.sh; tool/package_mac.sh   # the files that are published: d
 
 All three test suites pass and all three analyzers are clean at every
 commit. Keep it so. As of 2026-12-18: protocol 161 tests, receiver 283,
-app 4304. They are judged on the Mac: several use Mac paths and tools.
+app 4312. They are judged on the Mac: several use Mac paths and tools.
 
 ## Rules
 

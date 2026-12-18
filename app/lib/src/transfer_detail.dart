@@ -894,7 +894,19 @@ class FileLineView {
     this.action,
     this.actionLabel,
     this.onAction,
+    this.source,
+    this.onOpen,
+    this.openHint,
   });
+
+  /// Where the file can be read on this device, for a small picture of
+  /// its own in place of the drawn one (a picture that arrived).
+  final String? source;
+
+  /// What a tap on the line does: opens the file, as a tap on a file in
+  /// Activity does. [openHint] says so to a screen reader.
+  final VoidCallback? onOpen;
+  final String? openHint;
 
   /// With [onAction], the button that stands in place of [state]:
   /// "Resend" beside a file that did not get there. [actionLabel] is what
@@ -945,9 +957,9 @@ class FileLine extends StatelessWidget {
       ? SizedBox(
           width: 35,
           height: 32,
-          child: FittedBox(child: FileThumb(view.name)),
+          child: FittedBox(child: FileThumb(view.name, source: view.source)),
         )
-      : FileThumb(view.name);
+      : FileThumb(view.name, source: view.source);
 
   @override
   Widget build(BuildContext context) {
@@ -1006,42 +1018,49 @@ class FileLine extends StatelessWidget {
     if (action != null && onAction != null) {
       return _withAction(context, p, action, onAction);
     }
+    final onOpen = view.onOpen;
     return MergeSemantics(
       child: Semantics(
         label: view.name,
         value: '${view.size} · ${view.state}',
+        button: onOpen != null,
+        onTap: onOpen,
+        onTapHint: onOpen == null ? null : view.openHint,
         child: ExcludeSemantics(
-          child: Container(
-            key: ValueKey('file-${view.index}'),
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: view.mode == FileMode.pending ? null : p.surface,
-              borderRadius: BorderRadius.circular(Tide.rowRadius),
-              border: Border.all(color: p.line),
-            ),
-            child: Stack(
-              children: [
-                if (active)
-                  Positioned.fill(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: view.fraction.clamp(0.0, 1.0)),
-                      duration: barMotion(context),
-                      builder: (context, part, _) => Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FractionallySizedBox(
-                          key: ValueKey('file-fill-${view.index}'),
-                          widthFactor: part,
-                          heightFactor: 1,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Color.alphaBlend(
-                                tone.withValues(alpha: 0.13),
-                                p.surface,
-                              ),
-                              border: BorderDirectional(
-                                end: BorderSide(
-                                  color: tone.withValues(alpha: 0.6),
-                                  width: 2,
+          child: _tappable(
+            onOpen,
+            Container(
+              key: ValueKey('file-${view.index}'),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: view.mode == FileMode.pending ? null : p.surface,
+                borderRadius: BorderRadius.circular(Tide.rowRadius),
+                border: Border.all(color: p.line),
+              ),
+              child: Stack(
+                children: [
+                  if (active)
+                    Positioned.fill(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: view.fraction.clamp(0.0, 1.0)),
+                        duration: barMotion(context),
+                        builder: (context, part, _) => Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FractionallySizedBox(
+                            key: ValueKey('file-fill-${view.index}'),
+                            widthFactor: part,
+                            heightFactor: 1,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Color.alphaBlend(
+                                  tone.withValues(alpha: 0.13),
+                                  p.surface,
+                                ),
+                                border: BorderDirectional(
+                                  end: BorderSide(
+                                    color: tone.withValues(alpha: 0.6),
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1049,94 +1068,107 @@ class FileLine extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: dense ? 3 : (active ? (phone ? 7 : 9) : 4),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: dense ? 34 : 40),
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        // Beside the name in at most 0.42 of the line;
-                        // under it where a word of it would not fit
-                        // there.
-                        final beside = wordsFit(
-                          context,
-                          view.state,
-                          stateStyle,
-                          box.maxWidth * 0.42 - (done ? 18 : 0),
-                        );
-                        final name = Text(
-                          view.name,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.3,
-                            color: p.ink,
-                          ),
-                        );
-                        final size = Text(
-                          view.size,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.35,
-                            color: p.muted,
-                          ),
-                        );
-                        return Row(
-                          children: [
-                            _thumb(),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (dense)
-                                    // On one line where both fit it.
-                                    Wrap(
-                                      spacing: 8,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [name, size],
-                                    )
-                                  else ...[
-                                    name,
-                                    size,
-                                  ],
-                                  if (!beside)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: stateOf(beside: false),
-                                    ),
-                                ],
-                              ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: dense ? 3 : (active ? (phone ? 7 : 9) : 4),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: dense ? 34 : 40),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // Beside the name in at most 0.42 of the line;
+                          // under it where a word of it would not fit
+                          // there.
+                          final beside = wordsFit(
+                            context,
+                            view.state,
+                            stateStyle,
+                            box.maxWidth * 0.42 - (done ? 18 : 0),
+                          );
+                          final name = Text(
+                            view.name,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.3,
+                              color: p.ink,
                             ),
-                            if (beside) ...[
-                              const SizedBox(width: 8),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: box.maxWidth * 0.42,
+                          );
+                          final size = Text(
+                            view.size,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: p.muted,
+                            ),
+                          );
+                          return Row(
+                            children: [
+                              _thumb(),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (dense)
+                                      // On one line where both fit it.
+                                      Wrap(
+                                        spacing: 8,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [name, size],
+                                      )
+                                    else ...[
+                                      name,
+                                      size,
+                                    ],
+                                    if (!beside)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: stateOf(beside: false),
+                                      ),
+                                  ],
                                 ),
-                                child: stateOf(beside: true),
                               ),
+                              if (beside) ...[
+                                const SizedBox(width: 8),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: box.maxWidth * 0.42,
+                                  ),
+                                  child: stateOf(beside: true),
+                                ),
+                              ],
                             ],
-                          ],
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// [line], which a tap or a click opens when there is something to
+  /// open.
+  static Widget _tappable(VoidCallback? onOpen, Widget line) => onOpen == null
+      ? line
+      : MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpen,
+            child: line,
+          ),
+        );
 
   /// The line of a file with a button of its own in place of its state.
   /// The button stands beside the name where its word fits in 0.42 of the

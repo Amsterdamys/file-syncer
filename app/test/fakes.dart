@@ -724,6 +724,9 @@ class FakeApp extends AppController {
   void closeArrival() => calls.add('closeArrival');
 
   @override
+  void putAwayResults() => calls.add('putAwayResults');
+
+  @override
   void showArrival() => calls.add('showArrival');
 
   /// The arrival whose files come in now: a sample while there is a
@@ -982,7 +985,7 @@ class FakeSend extends SendController {
   final shellAtCheck = <List<String>>[];
 
   @override
-  void checkChosen() {
+  void checkChosen({String? only}) {
     chosenChecks++;
     final shell = app.shell;
     shellAtCheck.add(shell is FakeShell ? [...shell.calls] : const []);
@@ -994,6 +997,9 @@ class FakeSend extends SendController {
 
   @override
   void onScreen(bool visible) => this.visible = visible;
+
+  @override
+  void leftScreen() => calls.add('leftScreen');
 
   List<FoundDevice> found = const [];
   bool busySearching = false;

@@ -139,6 +139,10 @@ class _Row {
   final pace = Pace();
   Transfer? progress;
 
+  /// Where it was saved, once it was: its page draws a small picture of
+  /// it from there, and opens it.
+  String? path;
+
   FileView get view => FileView(
     name: name,
     bytes: bytes,
@@ -147,6 +151,7 @@ class _Row {
     progress: progress,
     index: index,
     copy: copy,
+    source: path,
   );
 }
 
@@ -821,6 +826,10 @@ class AppController extends ChangeNotifier {
           ..received = 0;
       }
       row.progress = null;
+      // Where the receiver says it saved them.
+      if (row.path != null && into != null) {
+        row.path = '${into.path}/${row.name}';
+      }
     }
     coming
       ..over = true
@@ -933,7 +942,7 @@ class AppController extends ChangeNotifier {
   Future<void> leftScreen() async {
     _onScreen = false;
     events.screen(on: false);
-    _putAwayResults();
+    putAwayResults();
     _tellAwake();
     if (!_settings.background) await suspend();
   }
@@ -946,8 +955,10 @@ class AppController extends ChangeNotifier {
   /// (`docs/decisions.md`, "Results go when the phone's app is left").
   /// Files that are still arriving keep their page, and what ends while
   /// the app is away is there to see when it is back. A text that was
-  /// not answered stays: nothing else keeps it.
-  void _putAwayResults() {
+  /// not answered stays: nothing else keeps it. A phone does it when its
+  /// app leaves the screen ([leftScreen]), a computer when its window is
+  /// closed.
+  void putAwayResults() {
     var changed = false;
     final coming = _coming;
     if (coming != null && coming.shown && coming.over) {
@@ -1277,6 +1288,9 @@ class AppController extends ChangeNotifier {
         if (row != null) {
           row
             ..name = event.name
+            // In the folder as it is set now; the end of the arrival
+            // says where it really was ([_endArrival]).
+            ..path = '${_settings.folder}/${event.name}'
             ..stage = FileStage.done
             ..received = row.bytes
             ..progress = null;

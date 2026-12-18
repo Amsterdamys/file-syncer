@@ -3985,3 +3985,61 @@ also what it had, and saved as `name (2)`.
   goes, as before: a device that can never be checked must still get
   its files. With **Ask me first** on the other device its question may
   open and close once.
+
+## A received file shows itself and opens; ticking looks again (2026-12-18)
+
+The owner, after the test version 2.4.1 worked on the laptop, the Mac
+and the HONOR. On the page of an arrival a picture is "just a
+placeholder; I wanted a real picture there, because it's already
+downloaded, and it should be clickable as in the Activity" (or the
+arrival could lead to its Activity record). And: "I turn off the Wi-Fi
+on my phone and still the laptop displays it as active, so I need to
+click rescan. When we select or deselect devices, we would silently
+rescan with a debounce of 5 seconds."
+
+- **A file that is saved shows itself small on the page of its
+  arrival, and a tap or a click opens it** with what the system opens
+  it with (`_Row.path` in `controller.dart` → `FileView.source` →
+  `FileLineView.source` and `.onOpen`; `ArrivalDetail._open`). On
+  phones and computers: the page is the same. A film, a PDF and the
+  rest keep the drawn picture, as everywhere, and open as well. Where
+  the system cannot open it, the file is shown where it was saved.
+- **Builder's calls.** The page stays, and is not replaced by the
+  Activity record: it is where the files are while they come in, and
+  the record is written only when all is over. **Show photo
+  thumbnails** (Settings → App → Privacy) also decides here: off, the
+  picture is the drawn one. A file is shown from the folder that is
+  set when it is saved; the end of the arrival puts that right where
+  the receiver saved it elsewhere. The page of a send still draws its
+  pictures: not asked for.
+- **Ticking and unticking look for the devices again, without a
+  word, five seconds after the last tap** (`SendController
+  ._searchAfterTouch`, `touchSearchAfter`): five taps make one search.
+  After the taps, not at once: a search that ends sorts the rows anew,
+  and they must not move under the finger.
+- **Builder's call: a device that is ticked is also asked at once,
+  alone, whether it is there** (`checkChosen(only:)`, the question the
+  app already asks when the user is about to send): it answers or is
+  offline within about two seconds, long before the search. Only this
+  is certain on a Mac and a phone, where a search may still list a
+  device by an announcement the system kept.
+
+## Results also go when a computer's window is closed (2026-12-18)
+
+The owner, with the test version on the Mac: "I still see a lot of
+notification messages when I reopen the application on the MacBook; my
+request was: if I saw it once, then after reopening I should be on the
+homepage." The rule of "Results go when the phone's app is left" was
+built for phones alone, as "not asked for" on computers. It is asked
+for.
+
+- **A window that is hidden** (closed: the app goes on in the menu bar
+  or beside the clock) puts away what is over, as a phone's app that is
+  left does (`_DesktopWindowState._visible` in `window.dart`:
+  `SendController.leftScreen`, `AppController.putAwayResults`,
+  `SyncNews.dismiss`). Who opens the window again is on home.
+- **Builder's call: not when another program is only in front of it.**
+  A window that is still on the screen has not been left: a result in
+  it can still be read beside the other program. What is still going
+  stays, and what ends while the window is closed is there when it
+  opens, once, as on a phone.

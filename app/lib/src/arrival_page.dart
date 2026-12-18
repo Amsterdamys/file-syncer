@@ -215,6 +215,20 @@ class ArrivalDetailState extends State<ArrivalDetail> {
     if (yes && mounted) app.cancelReceiving();
   }
 
+  /// Opens a file that arrived, with what the system opens it with;
+  /// where it cannot, shows it where it was saved.
+  Future<void> _open(FileView file) async {
+    final path = file.source;
+    if (path == null) return;
+    var opened = false;
+    try {
+      opened = await app.shell.openFile(path);
+    } on Object {
+      opened = false;
+    }
+    if (!opened) await app.showSaved();
+  }
+
   @override
   Widget build(BuildContext context) {
     final arrival = app.arrival;
@@ -240,6 +254,11 @@ class ArrivalDetailState extends State<ArrivalDetail> {
       failedTitle: s.notReceivedGroup,
       doneWord: s.fileSaved,
       failedWord: s.fileNotSaved,
+      // A file that is saved shows itself and opens at a tap, as in
+      // Activity; small pictures only where Activity may show them.
+      thumbs: app.settings.activityThumbnails,
+      openHint: s.viewFile,
+      onOpen: _open,
     );
     // Where a device can show a folder: Finder, Explorer, the Files app.
     final String? showLabel = !Device.phoneOf(context)

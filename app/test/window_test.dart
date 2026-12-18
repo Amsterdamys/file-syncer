@@ -1033,6 +1033,35 @@ void main() {
   });
 
   group('coming back to the window', () {
+    testWidgets('a window that was closed and is opened again starts on '
+        'home: what is over was put away when it was hidden, not when '
+        'another program only came in front', (tester) async {
+      await pump(tester);
+      final binding = tester.binding;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(send.calls, isNot(contains('leftScreen')));
+      expect(app.calls, isNot(contains('putAwayResults')));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(send.calls.where((c) => c == 'leftScreen'), hasLength(1));
+      expect(app.calls.where((c) => c == 'putAwayResults'), hasLength(1));
+      // Hidden still: once.
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(send.calls.where((c) => c == 'leftScreen'), hasLength(1));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(send.calls.where((c) => c == 'leftScreen'), hasLength(1));
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(send.calls.where((c) => c == 'leftScreen'), hasLength(2));
+      expect(app.calls.where((c) => c == 'putAwayResults'), hasLength(2));
+    });
+
     /// The user goes to another program and comes back.
     Future<void> leaveAndReturn(WidgetTester tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

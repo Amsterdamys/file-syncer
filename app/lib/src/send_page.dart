@@ -311,6 +311,9 @@ QueueView fileGroupsOf(
   String Function(FileView file)? resendLabel,
   void Function(FileView file)? onResend,
   String Function(int count)? skippedTitle,
+  void Function(FileView file)? onOpen,
+  String? openHint,
+  bool thumbs = true,
 }) {
   final heap = {for (final mode in FileMode.values) mode: <FileLineView>[]};
   // What was left out because it is on the other device already.
@@ -353,6 +356,13 @@ QueueView fileGroupsOf(
           FileMode.done => doneWord,
           FileMode.failed => file.lost ? (lostWord ?? failedWord) : failedWord,
         },
+        // A file that is here (it arrived and was saved) shows itself
+        // small, and a tap opens it.
+        source: mode == FileMode.done && thumbs ? file.source : null,
+        onOpen: mode == FileMode.done && file.source != null && onOpen != null
+            ? () => onOpen(file)
+            : null,
+        openHint: openHint,
         // A file that did not get there and can still be read has the
         // button that sends it again.
         action: mode == FileMode.failed && !file.lost ? resendWord : null,
