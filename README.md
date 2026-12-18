@@ -618,8 +618,9 @@ is not what the app is made for.
   of them, so a device that had it gets it a second time.
 - **Activity.** The clock in the top bar opens the history of what
   this device sent and received: each day with one card for each
-  transfer, the newest first. A transfer of several files opens to show
-  them; a file opens its record: when, how large, to or from which
+  transfer, the newest first. A closed card shows its first files
+  small. The arrow at a card's end lists its files under it; a tap on
+  the card opens the transfer, and a file opens its record: when, how large, to or from which
   device, where it is on this device, and how it went for each device
   (**Delivered**, **Already there**, **Not sent**, **Declined**,
   **Stopped**, **Received**, **Not saved**). **View file** opens it with

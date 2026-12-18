@@ -4073,3 +4073,26 @@ without going in. Same with receiving."
   at: a tap anywhere opens the transfer, as before. An open transfer
   lists its files and shows no strip; a text has none. **Show photo
   thumbnails** decides here too.
+
+## Activity: a tap opens, the arrow lists, the same for every transfer (2026-12-18)
+
+The owner: "why is there a different logic in the activity: when I have
+more than one photo, I can expand it right in the list, and when it's
+just one, it always goes inside the separate view. If you click on the
+arrow it expands in the same list. If you click on the item itself, you
+go inside to the detail page."
+
+- **A tap on a transfer opens what is written of it**: the record of
+  its one file or of its text, **Transfer details** for several files
+  (`_tap` in `activity_page.dart`).
+- **The arrow at its end is a button of its own** (44 wide, as high as
+  the card): it lists the files under the transfer, in the list, and
+  puts them away again (`_toggle`). A transfer of one file has it too.
+  A text has nothing to list and keeps the arrow that points forward.
+- **Expand all** of a day now counts every transfer that holds files.
+- A search still opens groups of several files by itself; a transfer of
+  one file stays closed until its arrow is tapped (its one name is in
+  its words already).
+- This leaves the Activity handoff (`designs/latest/activity/GUIDE.md`),
+  where a tap on a group's header opened it: the owner's word is later.
+  The pictures there show the old behaviour.

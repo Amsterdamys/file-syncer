@@ -88,6 +88,16 @@ void main() {
     return find.byKey(ValueKey('activity-op-$id'));
   }
 
+  // The arrow of a transfer: lists its files under it, or puts them away.
+  Finder arrow(String key) {
+    final id = history.activity
+        .page(limit: 500)!
+        .ops
+        .firstWhere((op) => _keys[key]!(op))
+        .id;
+    return find.byKey(ValueKey('activity-toggle-$id'));
+  }
+
   Finder within(Finder where, String text) =>
       find.descendant(of: where, matching: find.text(text, findRichText: true));
 
@@ -140,11 +150,11 @@ void main() {
     ) async {
       seed(history);
       await pump(tester);
-      await tester.tap(card('ten'));
+      await tester.tap(arrow('ten'));
       await tester.pumpAndSettle();
       expect(find.text('Travel notes.docx'), findsOneWidget);
       expect(find.text('Lake Bled.jpg'), findsOneWidget);
-      await tester.tap(card('five'));
+      await tester.tap(arrow('five'));
       await tester.pumpAndSettle();
       expect(find.text('Lake Bled.jpg'), findsNothing);
       expect(find.text('Travel notes.docx'), findsOneWidget);
@@ -191,7 +201,7 @@ void main() {
       await tester.drag(list, const Offset(0, -270 - 3 * 43 + 30));
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(card('in')).dy, greaterThan(height - 120));
-      await tester.tap(card('in'));
+      await tester.tap(arrow('in'));
       await tester.pumpAndSettle();
       expect(
         tester.getBottomLeft(find.text('City guide.pdf')).dy,
@@ -201,13 +211,53 @@ void main() {
       expect(tester.getTopLeft(card('in')).dy, greaterThanOrEqualTo(0));
     });
 
-    testWidgets('a day with one group has no Expand all', (tester) async {
+    testWidgets('a day with one transfer that holds files has no Expand '
+        'all; a day with several has, also when each holds one file', (
+      tester,
+    ) async {
       seed(history);
       await pump(tester);
       expect(
-        find.byKey(const ValueKey('activity-day-action-2026-12-14')),
+        find.byKey(const ValueKey('activity-day-action-2025-11-02')),
         findsNothing,
       );
+      expect(
+        find.byKey(const ValueKey('activity-day-action-2026-12-14')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a tap on a transfer opens what is written of it, a tap on '
+        'its arrow lists its files under it: the same for one file and for '
+        'several; a text has no arrow', (tester) async {
+      seed(history);
+      await pump(tester);
+      // Several files: the arrow lists them, in the list.
+      await tester.tap(arrow('ten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Travel notes.docx'), findsOneWidget);
+      expect(find.byType(ActivityRecordPage), findsNothing);
+      // One file: the same.
+      expect(arrow('copy'), findsOneWidget);
+      await tester.tap(arrow('copy'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityRecordPage), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ActivityFileRow),
+          matching: find.byKey(const ValueKey('activity-sign')),
+        ),
+        findsWidgets,
+      );
+      await tester.tap(arrow('copy'));
+      await tester.pumpAndSettle();
+      // A text has nothing to list.
+      expect(arrow('text'), findsNothing);
+      // The transfer itself opens its page: of all its files.
+      await tester.tap(card('ten'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityRecordPage), findsOneWidget);
+      expect(find.text('Transfer details'), findsOneWidget);
     });
 
     testWidgets('a transfer with a trouble says To or From and what went '
@@ -333,23 +383,29 @@ void main() {
       expect(find.text('No activity yet'), findsOneWidget);
     });
 
-    testWidgets('a header is one button that says what it is once and '
-        'whether it is open; a day is a heading; Expand all names its day', (
+    testWidgets('a header says what it is once, its arrow whether it is open '
+        'and what a tap does; a day is a heading; Expand all names its day', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       seed(history);
       await pump(tester);
-      final open = tester.getSemantics(card('five'));
-      expect(open.label, 'Sent to MacBook Pro, 5 files · 11.1 MB, 10:24');
+      // The transfer is one button, which opens what is written of it.
+      final head = tester.getSemantics(
+        find.bySemanticsLabel('Sent to MacBook Pro, 5 files · 11.1 MB, 10:24'),
+      );
+      expect(head.flagsCollection.isButton, isTrue);
+      expect(head.flagsCollection.isExpanded.toBoolOrNull(), isNull);
+      // Its arrow is another, which says what it does and whether the
+      // files are listed.
+      final open = tester.getSemantics(arrow('five'));
+      expect(open.label, 'Hide files: Sent to MacBook Pro');
       expect(open.flagsCollection.isExpanded.toBoolOrNull(), isTrue);
       expect(open.flagsCollection.isButton, isTrue);
-      final closed = tester.getSemantics(card('ten'));
+      final closed = tester.getSemantics(arrow('ten'));
+      expect(closed.label, startsWith('Show files: '));
       expect(closed.flagsCollection.isExpanded.toBoolOrNull(), isFalse);
-      // What opens a record has no such state.
-      final single = tester.getSemantics(card('partial'));
-      expect(single.flagsCollection.isExpanded.toBoolOrNull(), isNull);
-      expect(single.label, contains('1 failed'));
+      expect(find.bySemanticsLabel(RegExp('1 failed')), findsWidgets);
       expect(
         tester.getSemantics(find.text('Today')).flagsCollection.isHeader,
         isTrue,
@@ -365,7 +421,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('Enter on a header opens its group', (tester) async {
+    testWidgets('Enter on a header opens its page, where its files are', (tester) async {
       seed(history);
       await pump(tester, phone: false, size: const Size(480, 1700));
       Focus.of(
@@ -400,7 +456,7 @@ void main() {
       final today = find.byKey(const ValueKey('activity-day-2026-12-15'));
       expect(within(today, '2 transfers'), findsOneWidget);
       // A group closed under the search is closed there alone.
-      await tester.tap(card('five'));
+      await tester.tap(arrow('five'));
       await tester.pumpAndSettle();
       expect(find.text('Lake Bled.jpg'), findsNothing);
       await tester.tap(find.byTooltip('Clear search'));
@@ -549,7 +605,7 @@ void main() {
         'act on that very file; Back is the list as it was', (tester) async {
       seed(history);
       await pump(tester, phone: false, size: const Size(480, 1700));
-      await tester.tap(card('in'));
+      await tester.tap(arrow('in'));
       await tester.pumpAndSettle();
       await open(tester, 'Amalfi coast.jpg');
       expect(find.byType(ActivityRecordPage), findsOneWidget);
@@ -683,7 +739,7 @@ void main() {
         'and the folder is named', (tester) async {
       seed(history);
       await pump(tester);
-      await tester.tap(card('road'));
+      await tester.tap(arrow('road'));
       await tester.pumpAndSettle();
       expect(find.text('Already there'), findsOneWidget);
       await open(tester, 'Trail map.pdf');
@@ -712,7 +768,7 @@ void main() {
     ) async {
       seed(history);
       await pump(tester);
-      await tester.tap(card('declined'));
+      await tester.tap(arrow('declined'));
       await tester.pumpAndSettle();
       await open(tester, 'One.pdf');
       expect(
@@ -999,7 +1055,7 @@ void main() {
       seed(history);
       await pump(tester, phone: false, size: wideSize);
       final pane = find.byKey(const ValueKey('activity-pane'));
-      await tester.tap(card('in'));
+      await tester.tap(arrow('in'));
       await tester.pumpAndSettle();
       expect(within(pane, 'Amalfi coast.jpg'), findsOneWidget);
       await tester.enterText(
@@ -1022,7 +1078,7 @@ void main() {
       seed(history);
       await pump(tester, phone: false, size: wideSize);
       final pane = find.byKey(const ValueKey('activity-pane'));
-      await tester.tap(card('in'));
+      await tester.tap(arrow('in'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('City guide.pdf'));
       await tester.pumpAndSettle();

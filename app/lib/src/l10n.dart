@@ -1443,6 +1443,13 @@ abstract class Strings {
   String transfers(int count);
   String get expandAll;
   String get collapseAll;
+
+  /// On the arrow of a transfer in Activity's list: what a tap on it
+  /// does, and the same said with the transfer for a screen reader.
+  String get showFiles;
+  String get hideFiles;
+  String showFilesOf(String transfer);
+  String hideFilesOf(String transfer);
   String toWho(String who);
   String fromWho(String who);
   String toWhoHead(String who);
@@ -3443,6 +3450,14 @@ class _En extends Strings {
   String get expandAll => 'Expand all';
   @override
   String get collapseAll => 'Collapse all';
+  @override
+  String get showFiles => 'Show files';
+  @override
+  String get hideFiles => 'Hide files';
+  @override
+  String showFilesOf(String transfer) => 'Show files: $transfer';
+  @override
+  String hideFilesOf(String transfer) => 'Hide files: $transfer';
   @override
   String toWho(String who) => 'to $who';
   @override
@@ -5628,6 +5643,14 @@ class _Ru extends Strings {
   @override
   String get collapseAll => 'Свернуть всё';
   @override
+  String get showFiles => 'Показать файлы';
+  @override
+  String get hideFiles => 'Скрыть файлы';
+  @override
+  String showFilesOf(String transfer) => 'Показать файлы: $transfer';
+  @override
+  String hideFilesOf(String transfer) => 'Скрыть файлы: $transfer';
+  @override
   String toWho(String who) => 'на $who';
   @override
   String fromWho(String who) => 'от $who';
@@ -7807,6 +7830,14 @@ class _Sr extends Strings {
   String get expandAll => 'Proširi sve';
   @override
   String get collapseAll => 'Skupi sve';
+  @override
+  String get showFiles => 'Prikaži fajlove';
+  @override
+  String get hideFiles => 'Sakrij fajlove';
+  @override
+  String showFilesOf(String transfer) => 'Prikaži fajlove: $transfer';
+  @override
+  String hideFilesOf(String transfer) => 'Sakrij fajlove: $transfer';
   @override
   String toWho(String who) => 'na $who';
   @override

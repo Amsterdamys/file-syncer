@@ -47,6 +47,12 @@ leave something behind.
   phone's media picker cannot be opened from the page of its send (it
   is a copy in the app's own folder): opening the original would need
   the picker's address to be kept.
+- **Activity's arrow and tap** (`docs/decisions.md`, 2026-12-18): seen
+  in tests only. Not seen on any device: whether a finger hits the
+  44-wide arrow easily, the wide window (a tap on a transfer of several
+  files shows **Transfer details** in the pane), a keyboard (Tab now
+  stops on the transfer and on its arrow). The Activity handoff's
+  pictures and guide still describe the old tap.
 - **Results that go when a computer's window is closed**
   (`docs/decisions.md`): seen in one widget test, which says "hidden"
   itself. Not seen: that macOS and Windows say "hidden" for a window

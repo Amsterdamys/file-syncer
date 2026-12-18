@@ -301,11 +301,19 @@ class _ActivityScreenState extends State<ActivityScreen>
     _category = ActivityCategory.all;
   });
 
+  /// Whether its files can be listed under it: anything but a text.
+  static bool _holdsFiles(ActivityOp op) =>
+      op.kind != ActivityKind.text && op.fileCount >= 1;
+
+  /// A search opens every group with a match by itself; a transfer of
+  /// one file says its file in its own words, and opens when asked.
+  bool _opensBySearch(ActivityOp op) => _narrowed && op.fileCount > 1;
+
   bool _isOpen(ActivityOp op) =>
-      _narrowed ? !_closed.contains(op.id) : _open.contains(op.id);
+      _opensBySearch(op) ? !_closed.contains(op.id) : _open.contains(op.id);
 
   void _setOpen(ActivityOp op, bool open) {
-    if (_narrowed) {
+    if (_opensBySearch(op)) {
       open ? _closed.remove(op.id) : _closed.add(op.id);
     } else {
       open ? _open.add(op.id) : _open.remove(op.id);
@@ -364,10 +372,16 @@ class _ActivityScreenState extends State<ActivityScreen>
     });
   }
 
-  /// A tap on a transfer's header: a group opens or closes, anything
-  /// else opens its record.
-  void _tap(ActivityOp op, BuildContext card) {
-    if (op.fileCount <= 1) return _show(_single(op));
+  /// A tap on a transfer's header opens what is written of it: the
+  /// record of its one file or of its text, the transfer's own page for
+  /// several files.
+  void _tap(ActivityOp op) => _show(
+    op.fileCount <= 1 ? _single(op) : ActivityTarget(op.id, transfer: true),
+  );
+
+  /// A tap on a transfer's arrow: its files are listed under it, in the
+  /// list, or put away again.
+  void _toggle(ActivityOp op, BuildContext card) {
     final open = !_isOpen(op);
     if (open) _bringIn(card);
     setState(() {
@@ -809,8 +823,8 @@ class _ActivityScreenState extends State<ActivityScreen>
         date = day.date;
         rows.add(_Row.day(day));
       }
-      if (op.fileCount > 1) groups.putIfAbsent(day.date, () => []).add(op);
-      final open = op.fileCount > 1 && _isOpen(op);
+      if (_holdsFiles(op)) groups.putIfAbsent(day.date, () => []).add(op);
+      final open = _holdsFiles(op) && _isOpen(op);
       rows.add(_Row.head(op, open));
       if (open) {
         final files = _filesOf(op);
@@ -870,7 +884,8 @@ class _ActivityScreenState extends State<ActivityScreen>
               matching: _narrowed,
               current:
                   current != null && current.op == op.id && op.fileCount <= 1,
-              onTap: () => _tap(op, card),
+              onTap: () => _tap(op),
+              onToggle: _holdsFiles(op) ? () => _toggle(op, card) : null,
             ),
           );
         }
@@ -1118,8 +1133,13 @@ class _TransferCard extends StatelessWidget {
     required this.matching,
     required this.current,
     required this.onTap,
+    required this.onToggle,
     this.strip,
   });
+
+  /// Lists its files under it, or puts them away; `null` for what has
+  /// no files (a text).
+  final VoidCallback? onToggle;
 
   /// The files at a glance, under the words: while the card is closed.
   final Widget? strip;
@@ -1132,10 +1152,15 @@ class _TransferCard extends StatelessWidget {
   final bool current;
   final VoidCallback onTap;
 
+  /// The room of the arrow at the card's end: wide enough for a finger.
+  static const double _arrow = 44;
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final group = op.fileCount > 1;
+    final toggle = onToggle;
+    final (lead, rest) = headOf(s, op);
+    final named = [lead, rest].where((part) => part.isNotEmpty).join(' ');
     final outer = BorderRadius.vertical(
       top: const Radius.circular(17),
       bottom: Radius.circular(open ? 0 : 17),
@@ -1156,67 +1181,102 @@ class _TransferCard extends StatelessWidget {
           color: current ? p.tint : p.surface,
           borderRadius: inner,
           clipBehavior: Clip.antiAlias,
-          child: Semantics(
-            button: true,
-            expanded: group ? open : null,
-            selected: current ? true : null,
-            label: spokenOf(s, op, time, matching: matching),
-            excludeSemantics: true,
-            onTap: onTap,
-            child: InkWell(
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 63),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      DirectionTile(op.direction),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TransferHead(s: s, op: op),
-                            const SizedBox(height: 1),
-                            Text(
-                              summaryOf(s, op, matching: matching),
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                height: 1.3,
-                                color: p.muted,
-                              ),
+          child: Stack(
+            children: [
+              Semantics(
+                button: true,
+                selected: current ? true : null,
+                label: spokenOf(s, op, time, matching: matching),
+                excludeSemantics: true,
+                onTap: onTap,
+                child: InkWell(
+                  onTap: onTap,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 63),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        13,
+                        10,
+                        toggle == null ? 13 : _arrow,
+                        10,
+                      ),
+                      child: Row(
+                        children: [
+                          DirectionTile(op.direction),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TransferHead(s: s, op: op),
+                                const SizedBox(height: 1),
+                                Text(
+                                  summaryOf(s, op, matching: matching),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    height: 1.3,
+                                    color: p.muted,
+                                  ),
+                                ),
+                                ?strip,
+                              ],
                             ),
-                            ?strip,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            time,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.3,
+                              color: p.muted,
+                            ),
+                          ),
+                          if (toggle == null) ...[
+                            const SizedBox(width: 6),
+                            SymbolIcon(
+                              Symbol.chevronRight,
+                              size: 16,
+                              color: p.muted,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        time,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.3,
-                          color: p.muted,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      SymbolIcon(
-                        !group
-                            ? Symbol.chevronRight
-                            : (open ? Symbol.chevronUp : Symbol.chevronDown),
-                        size: 16,
-                        color: p.muted,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+              // The arrow is a button of its own, as high as the card.
+              if (toggle != null)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: _arrow,
+                  child: Semantics(
+                    button: true,
+                    expanded: open,
+                    label: open ? s.hideFilesOf(named) : s.showFilesOf(named),
+                    excludeSemantics: true,
+                    onTap: toggle,
+                    child: Tooltip(
+                      message: open ? s.hideFiles : s.showFiles,
+                      excludeFromSemantics: true,
+                      child: InkWell(
+                        key: ValueKey('activity-toggle-${op.id}'),
+                        onTap: toggle,
+                        child: Center(
+                          child: SymbolIcon(
+                            open ? Symbol.chevronUp : Symbol.chevronDown,
+                            size: 16,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
