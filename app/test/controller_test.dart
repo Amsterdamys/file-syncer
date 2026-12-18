@@ -1463,6 +1463,67 @@ void main() {
         expect(c.resultsGoneAt, c.lastArrival!.ended);
       });
 
+      test('leaving the screen puts away the page of an arrival that is '
+          'over, and Home says nothing of it any more', () async {
+        resultStays = const Duration(seconds: 30);
+        final c = await arrived();
+        expect(c.arrival, isNotNull);
+        var told = 0;
+        c.addListener(() => told++);
+        await c.leftScreen();
+        expect(c.arrival, isNull);
+        expect(c.canShowArrival, isFalse);
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
+        expect(told, greaterThan(0));
+        // Activity is where it is from now on; the files are where they
+        // were saved.
+        expect(c.lastArrival!.saved, 2);
+      });
+
+      test('leaving the screen lets go of an arrival that did not all '
+          'come, its page open or put away', () async {
+        final open = await arrived(whole: false);
+        expect(open.arrival, isNotNull);
+        await open.leftScreen();
+        expect(open.arrival, isNull);
+        expect(open.resultsGoneAt, open.lastArrival!.ended);
+
+        final away = await arrived(whole: false, hidden: true);
+        expect(away.resultsGoneAt, isNull);
+        await away.leftScreen();
+        expect(away.resultsGoneAt, away.lastArrival!.ended);
+
+        final reopened = await arrived(whole: false, hidden: true);
+        reopened.showLastArrival();
+        expect(reopened.arrival, isNotNull);
+        await reopened.leftScreen();
+        expect(reopened.arrival, isNull);
+        expect(reopened.resultsGoneAt, reopened.lastArrival!.ended);
+      });
+
+      test('files that are still arriving keep their page when the screen '
+          'is left, and what ends while the app is away is there to see '
+          'on the way back', () async {
+        final (c, phone) = await started();
+        final id =
+            (await phone.offer(2, 2, files: {'a.bin': 1, 'b.bin': 1}))['id']
+                as String;
+        await phone.put('a.bin', [1], id, file: 0);
+        await eventually(() => c.arrival != null);
+        await c.leftScreen();
+        expect(c.arrival, isNotNull);
+        await phone.put('b.bin', [2], id, file: 1);
+        await phone.done(id);
+        await eventually(() => c.lastArrival != null);
+        await c.backOnScreen();
+        expect(c.arrival!.over, isTrue);
+        expect(c.resultsGoneAt, isNull);
+        // Seen now: it goes with the next leaving.
+        await c.leftScreen();
+        expect(c.arrival, isNull);
+        expect(c.resultsGoneAt, c.lastArrival!.ended);
+      });
+
       test('nothing is told after the app closed', () async {
         resultStays = const Duration(milliseconds: 60);
         final c = await arrived();

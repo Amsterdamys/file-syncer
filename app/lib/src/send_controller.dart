@@ -1182,6 +1182,7 @@ class SendController extends ChangeNotifier {
         listed.peer.name == from.name) {
       return;
     }
+    app.events.deviceSpoke(from.name, at.host);
     final known = app.knownDevices[id];
     final now = FoundDevice(
       peer: from,
@@ -1269,6 +1270,7 @@ class SendController extends ChangeNotifier {
         .where((device) => device.peer.id == id && !device.outdated)
         .firstOrNull;
     if (was == null || _disposed) return;
+    app.events.deviceOffline(was.peer.name, 'it did not answer');
     _lost[id] = (was, app.knownDevices[id]?.lastSeen);
     _devices = [
       for (final device in _devices)
@@ -1294,6 +1296,7 @@ class SendController extends ChangeNotifier {
     _lostInSearch.remove(id);
     final was = _lost.remove(id)?.$1;
     if (was == null) return;
+    app.events.deviceBack(was.peer.name, (address ?? was.address).host);
     _devices = [
       for (final other in _devices)
         if (other.peer.id != id) other,
@@ -2568,6 +2571,35 @@ class SendController extends ChangeNotifier {
     _changed();
   }
 
+  /// The phone's app is no longer on the screen: what is over is put
+  /// away, as if it had been closed. The page of a send that ended, what
+  /// Home says of one with something unsent, and what was said with no
+  /// send behind it. Who opens the app again starts on Home, and
+  /// Activity keeps what was, with **Send again** for what did not go
+  /// (`docs/decisions.md`, "Results go when the phone's app is left").
+  /// A list of chosen files, what another app handed over, a send that
+  /// runs and what waits for its device stay as they are; what ends
+  /// while the app is away is there to see when it is back.
+  void leftScreen() {
+    if (_disposed) return;
+    var changed = false;
+    if (_notice != null) {
+      _notice = null;
+      changed = true;
+    }
+    if (_unreviewed != null) {
+      _unreviewed = null;
+      changed = true;
+    }
+    final shown = _shown;
+    if (_draft == null && shown != null && shown.ended) {
+      _shown = null;
+      _showNext();
+      changed = true;
+    }
+    if (changed) _changed();
+  }
+
   /// Ends what the popup shows, wherever it stands, and nothing else:
   /// one send, or of a send to several devices everything that is not
   /// over. On a list of chosen files it is [closeShown].
@@ -3241,6 +3273,16 @@ class SendController extends ChangeNotifier {
       // What the check found on this device, and what the user chose
       // for it, is frozen here.
       final found = checked?.of(device.id);
+      app.events.sendQueued(
+        device.name,
+        text: kind != OfferKind.files,
+        files: kind == OfferKind.files ? send.rows.length : null,
+        bytes: kind == OfferKind.files
+            ? send.rows.fold<int>(0, (sum, row) => sum + row.bytes)
+            : null,
+        checksAtStart:
+            found?.state == DeviceCheckState.offline && checker != null,
+      );
       if (found == null) continue;
       switch (found.state) {
         case DeviceCheckState.done:
@@ -3476,6 +3518,7 @@ class SendController extends ChangeNotifier {
             },
           );
     final net = checker;
+    final steps = <String>[if (_away.containsKey(id)) 'in silence'];
     void show() {
       if (_disposed || !_queue.contains(send)) return;
       _front = send;
@@ -3559,6 +3602,7 @@ class SendController extends ChangeNotifier {
           }
         },
         folderOf: (file) => _folders[file.path],
+        onTrace: steps.add,
         onStage: (now) => stage = now,
         onStatus: () {
           if (_front != send) {
@@ -3637,6 +3681,15 @@ class SendController extends ChangeNotifier {
     }
     final madeWay = _makeWay;
     _makeWay = false;
+    app.events.sendTry(
+      send.target.name,
+      [
+        ...steps,
+        'ended: ${result?.end.name ?? 'failed'}'
+            '${madeWay ? ' (made way for another send)' : ''}'
+            '${(result?.vpn ?? false) ? ' (a VPN seemed on)' : ''}',
+      ].join('; '),
+    );
     // Stopped by a new key, it says so, in place of Cancel's words.
     final stopped = _keyStopped ? SendEnd.keyChanged : SendEnd.cancelled;
     _keyStopped = false;

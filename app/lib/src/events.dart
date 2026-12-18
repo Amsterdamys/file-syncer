@@ -40,6 +40,10 @@ class EventLog {
   final _events = <Event>[];
   int _leftOut = 0;
 
+  /// Hears every line as it is written down: the log that is kept in
+  /// files (`Journal`).
+  void Function(Event event)? sink;
+
   /// What the last search found, to say what the next one no longer does.
   Map<String, String> _lastFound = const {};
   String? _lastVpn;
@@ -60,10 +64,26 @@ class EventLog {
 
   void _add(String text) {
     _drop();
-    _events.add(Event(now(), scrub(text)));
+    final event = Event(now(), scrub(text));
+    _events.add(event);
+    try {
+      sink?.call(event);
+    } on Object {
+      // Whoever listens must not stop what is written down here.
+    }
     while (_events.length > most) {
       _events.removeAt(0);
       _leftOut++;
+    }
+  }
+
+  /// A line for the log that is kept in files only ([sink]): more than
+  /// the report of **Check connection** has room for.
+  void _detail(String text) {
+    try {
+      sink?.call(Event(now(), scrub(text)));
+    } on Object {
+      // As in [_add].
     }
   }
 
@@ -85,6 +105,106 @@ class EventLog {
       '${(bytes / 1000000).toStringAsFixed(1)} MB';
 
   void searchStarted() => _add('Search started');
+
+  // What follows is for the log that is kept in files and copied from
+  // Settings: more than **Check connection** needs, by the same rules.
+
+  /// A line in the app's own words: what its parts report when
+  /// something goes wrong. Scrubbed as every line.
+  void note(String text) => _detail(text);
+
+  /// The app started: its [version], on [system].
+  void appStarted(String version, String system) =>
+      _detail('App started: version $version, $system');
+
+  /// The app closes in the ordinary way.
+  void appClosing() => _detail('App closing');
+
+  /// A phone's app left the screen, or is on it again.
+  void screen({required bool on}) =>
+      _detail(on ? 'On the screen again' : 'Left the screen');
+
+  /// The app stood still for [gap]: nothing of it ran.
+  void stalled(Duration gap) => _detail(
+    'The app stood still for '
+    '${(gap.inMilliseconds / 1000).toStringAsFixed(1)} s '
+    '(or the device slept)',
+  );
+
+  /// An error nobody caught, [where]: what it says and where it came
+  /// from, the first lines.
+  void error(String where, Object error, StackTrace? stack) {
+    final frames = '$stack'.split('\n').take(4).join(' | ');
+    _detail('Error $where: $error${frames.trim().isEmpty ? '' : ' @ $frames'}');
+  }
+
+  /// Where the announcement of this device stands: fixed words.
+  void announcing(String what) => _detail('Announcing: $what');
+
+  /// A direct search asked so many addresses, and so many answered as
+  /// devices of the user's.
+  void asked({
+    required int addresses,
+    required int answered,
+    required Duration took,
+  }) => _detail(
+    'Asked $addresses addresses directly: $answered answered, '
+    '${(took.inMilliseconds / 1000).toStringAsFixed(1)} s',
+  );
+
+  /// Something was put in the queue for [device]: so many files and
+  /// bytes, or a text. Never what.
+  void sendQueued(
+    String device, {
+    int? files,
+    int? bytes,
+    bool text = false,
+    bool checksAtStart = false,
+  }) => _detail(
+    'Send to $device: queued'
+    '${text ? ' (a text)' : ''}'
+    '${files != null && bytes != null ? ' ($files files, ${_megabytes(bytes)})' : ''}'
+    '${checksAtStart ? ' (checked for duplicates when it connects)' : ''}',
+  );
+
+  final _lastTry = <String, String>{};
+  final _sameTries = <String, int>{};
+
+  /// One try of a send to [device] went through [steps]. A send that
+  /// waits tries every few seconds: a try that went as the one before is
+  /// counted, not written, and the count is said when one goes another
+  /// way or the send ends.
+  void sendTry(String device, String steps) {
+    if (_lastTry[device] == steps) {
+      _sameTries[device] = (_sameTries[device] ?? 0) + 1;
+      return;
+    }
+    _saySame(device);
+    _lastTry[device] = steps;
+    _detail('Send to $device: try: $steps');
+  }
+
+  void _saySame(String device) {
+    final same = _sameTries.remove(device);
+    if (same != null && same > 0) {
+      _detail('Send to $device: $same more tries went the same way');
+    }
+  }
+
+  /// A device is taken for offline from now ([why]: fixed words), or
+  /// answered again.
+  void deviceOffline(String device, String why) =>
+      _detail('Offline now: $device ($why)');
+
+  void deviceBack(String device, String? host) =>
+      _detail('Reached again: $device${host == null ? '' : ' ($host)'}');
+
+  /// A device spoke to this one, from [host].
+  void deviceSpoke(String device, String? host) =>
+      _detail('Spoke to us: $device (${host ?? 'no address'})');
+
+  /// Something came in from [device]: [what] in fixed words, with counts.
+  void incoming(String device, String what) => _detail('From $device: $what');
 
   /// A search for this device's own devices ended with [found], after
   /// [took].
@@ -129,12 +249,16 @@ class EventLog {
     int? bytes,
     bool text = false,
     bool vpn = false,
-  }) => _add(
-    'Send to $device: $how'
-    '${text ? ' (a text)' : ''}'
-    '${files != null && bytes != null ? ' ($files files, ${_megabytes(bytes)})' : ''}'
-    '${vpn ? ' (a VPN seemed on)' : ''}',
-  );
+  }) {
+    _saySame(device);
+    _lastTry.remove(device);
+    _add(
+      'Send to $device: $how'
+      '${text ? ' (a text)' : ''}'
+      '${files != null && bytes != null ? ' ($files files, ${_megabytes(bytes)})' : ''}'
+      '${vpn ? ' (a VPN seemed on)' : ''}',
+    );
+  }
 
   /// A file that was to be sent again could not be opened: whether it was
   /// a [copy] the app made for sending or the file at its own path,

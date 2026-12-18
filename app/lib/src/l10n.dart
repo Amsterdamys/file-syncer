@@ -1536,6 +1536,17 @@ abstract class Strings {
   String get privacy;
   String get activityHistory;
   String get activityHistoryNote;
+
+  /// **Settings → App → Logs**: the log that can be copied and sent to
+  /// whoever looks for the cause of a problem.
+  String get logs;
+  String get logsNote;
+  String get logsText;
+  String get copyLastHour;
+  String get copyLastDay;
+  String get copyLastWeek;
+  String logsCopied(int lines);
+  String get logsEmpty;
   String get activityHistoryOpen;
   String get showThumbnails;
   String get thumbnailsNote;
@@ -3636,6 +3647,25 @@ class _En extends Strings {
   @override
   String get activityHistoryNote =>
       'Manage previews or clear the history on this device.';
+  @override
+  String get logs => 'Logs';
+  @override
+  String get logsNote =>
+      'Copy what the app wrote down, to send to whoever helps you with a problem.';
+  @override
+  String get logsText =>
+      'The log holds what the app did in the last week: searches, devices found and lost, sends and arrivals. It names your devices and their addresses on your network. It holds no texts, keys or codes.';
+  @override
+  String get copyLastHour => 'Copy the last hour';
+  @override
+  String get copyLastDay => 'Copy the last 24 hours';
+  @override
+  String get copyLastWeek => 'Copy the last week';
+  @override
+  String logsCopied(int lines) =>
+      'Copied: $lines lines. Paste them into a message.';
+  @override
+  String get logsEmpty => 'Nothing was written down in that time.';
   @override
   String get showThumbnails => 'Show photo thumbnails';
   @override
@@ -5800,6 +5830,25 @@ class _Ru extends Strings {
   String get activityHistoryNote =>
       'Миниатюры и очистка истории на этом устройстве.';
   @override
+  String get logs => 'Журнал';
+  @override
+  String get logsNote =>
+      'Скопируйте записи приложения, чтобы отправить их тому, кто помогает с проблемой.';
+  @override
+  String get logsText =>
+      'В журнале записано, что приложение делало за последнюю неделю: поиск, найденные и пропавшие устройства, отправка и приём. В нём есть названия ваших устройств и их адреса в вашей сети. В нём нет текстов, ключей и кодов.';
+  @override
+  String get copyLastHour => 'Скопировать за последний час';
+  @override
+  String get copyLastDay => 'Скопировать за 24 часа';
+  @override
+  String get copyLastWeek => 'Скопировать за неделю';
+  @override
+  String logsCopied(int lines) =>
+      'Скопировано строк: $lines. Вставьте их в сообщение.';
+  @override
+  String get logsEmpty => 'За это время ничего не записано.';
+  @override
   String get showThumbnails => 'Показывать миниатюры фото';
   @override
   String get thumbnailsNote =>
@@ -7955,6 +8004,25 @@ class _Sr extends Strings {
   @override
   String get activityHistoryNote =>
       'Sličice i brisanje istorije na ovom uređaju.';
+  @override
+  String get logs => 'Dnevnik';
+  @override
+  String get logsNote =>
+      'Kopirajte zapise aplikacije da ih pošaljete onome ko vam pomaže oko problema.';
+  @override
+  String get logsText =>
+      'Dnevnik sadrži šta je aplikacija radila tokom poslednje nedelje: pretrage, pronađene i izgubljene uređaje, slanja i prijeme. U njemu su nazivi vaših uređaja i njihove adrese u vašoj mreži. Nema tekstova, ključeva ni kodova.';
+  @override
+  String get copyLastHour => 'Kopiraj poslednji sat';
+  @override
+  String get copyLastDay => 'Kopiraj poslednja 24 sata';
+  @override
+  String get copyLastWeek => 'Kopiraj poslednju nedelju';
+  @override
+  String logsCopied(int lines) =>
+      'Kopirano redova: $lines. Nalepite ih u poruku.';
+  @override
+  String get logsEmpty => 'U tom periodu ništa nije zapisano.';
   @override
   String get showThumbnails => 'Prikaži sličice fotografija';
   @override

@@ -1,4 +1,5 @@
 import 'activity_privacy.dart';
+import 'logs_page.dart';
 
 import 'package:flutter/material.dart';
 
@@ -610,6 +611,24 @@ class _SettingsBodyState extends State<SettingsBody> {
         ],
       ),
       PrefsNote(s.activityHistoryNote),
+      // The log, to copy and send to whoever looks for a problem's cause.
+      if (app.journal != null) ...[
+        PrefsCard(
+          children: [
+            PrefsLine(
+              label: s.logs,
+              end: PrefsLink(
+                key: const ValueKey('app-logs'),
+                label: s.activityHistoryOpen,
+                semanticLabel: '${s.logs}, ${s.activityHistoryOpen}',
+                after: Symbol.chevronRight,
+                onPressed: () => showLogs(context, app),
+              ),
+            ),
+          ],
+        ),
+        PrefsNote(s.logsNote),
+      ],
       // The app's own name, the same in every language.
       const PrefsHeading('File Syncer'),
       PrefsCard(

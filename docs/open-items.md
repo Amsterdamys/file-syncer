@@ -4,6 +4,52 @@ What is not built, not verified, or known to be imperfect, as of
 2026-12-12. Remove an entry when it is done or checked; add one when you
 leave something behind.
 
+## The Windows freeze and results that go: seen only in tests (2026-12-18)
+
+`docs/decisions.md`, "After 2.4.0: a Windows computer only asks".
+
+- **The freeze was not reproduced and its cause was not caught.** The
+  owner's laptop was not touched. The change removes the code that is
+  suspected (the plugin's listener), by reading alone. Seen: the tests
+  of `Search.onSystem`. **Not seen:** a Windows build with it; that the
+  freeze is gone (send to a phone whose app is closed, then open the
+  app on the phone, several times); that the list on Windows still
+  fills as fast without announcements; adding a Windows computer with
+  the six digits (it now finds the open **Add another device** by
+  asking alone). If it freezes again, look at the processor in Task
+  Manager first (`docs/lessons.md`, "Windows: the announcement
+  listener"), and save the report of **Check connection** afterwards.
+- **Still on the plugin on Windows:** announcing (started once, again
+  when the name, the type or **Add another device** changes) and the
+  listening of **Check connection**. Either could stand still the same
+  way; neither runs every few seconds.
+- **Results that go when the phone's app is left:** seen in the tests
+  of the two controllers only. The two lines in `phone_main.dart` that
+  call them on "paused" have no test. Not seen on any phone: that
+  Android says "paused" when Home is pressed and when the app is
+  swiped away, and what the system's pickers and **Show files** do to
+  a result that is open (by the code it is put away, which is meant).
+  A question box that is open over a page that is put away stays over
+  Home.
+- **The logs (Settings → App → Logs):** seen in tests, and on the
+  owner's Mac on 2026-12-18 (test version 2.4.1, build 16) only that
+  the day's file is written from the start, with the search's lines.
+  In tests: the three periods, the page in three languages at three
+  sizes. Not
+  seen on any device: that the folder beside the settings can be
+  written on Android, iOS and Windows; that a week of real use stays
+  under what a phone's clipboard takes (the copy is cut to 200 000
+  characters, by reasoning); pasting it into a messenger; how often
+  "The app stood still" is written on a phone that only slept. The
+  lines of `main` that start it have no test. Auto-sync, the updater
+  and the listening of the announcements (Mac, phones) write no lines
+  of their own.
+- **The second check when a device wakes up** (`docs/decisions.md`, "A
+  device that wakes up between the check and the request"): seen in
+  tests only. The tests of "a device that was not there at the review"
+  failed in three full runs in a row before it and in none of two
+  after; on real devices nobody has seen the copies, or their absence.
+
 ## Activity: built with its retries; seen on the emulator and on Mac copies, on no real device (2026-12-15)
 
 Built on 2026-12-15 (`docs/decisions.md`, "Activity";

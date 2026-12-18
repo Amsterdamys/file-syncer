@@ -54,6 +54,7 @@ class Questions {
 }
 
 void main() {
+  windowsSearchTests();
   group('homeNetwork', () {
     test('a phone, tablet or Mac: Wi-Fi and cable, by their names', () {
       for (final name in [
@@ -2007,6 +2008,50 @@ void main() {
         expect(own, isNot(contains(address.address)));
         expect(neighbours([address]), isNotEmpty, reason: address.address);
       }
+    });
+  });
+}
+
+/// The search of a Windows computer: see `Search.onSystem`.
+void windowsSearchTests() {
+  group('The search on Windows', () {
+    Search on({required bool windows}) => Search.onSystem(
+      windows: windows,
+      tag: () => tag,
+      oldTag: () => null,
+      identity: () => null,
+    );
+
+    test('listens to no announcements: it only asks', () async {
+      final search = on(windows: true);
+      expect(await search.announced(tag: tag).toList(), isEmpty);
+      expect(await search.announced(tag: tag, oldTag: 'old').toList(), isEmpty);
+      expect(await search.announcedJoining().toList(), isEmpty);
+    });
+
+    test('on the other systems it listens, as ever', () {
+      final search = on(windows: false);
+      expect(search.announced, same(browse));
+      expect(search.announcedJoining, same(browseJoining));
+    });
+
+    test('a send still finds its device by asking', () async {
+      final at = Uri.parse('https://192.168.1.7:8765');
+      final search = Search.onSystem(
+        windows: true,
+        tag: () => tag,
+        oldTag: () => null,
+        identity: () => null,
+        direct: DirectSearch(
+          tag: () => tag,
+          identity: () => null,
+          where: () async => [ip('192.168.1.7')],
+          ask: (client, base, {required tag}) async =>
+              device(phoneId, 'Pixel 8', at),
+          sendAfter: Duration.zero,
+        ),
+      );
+      expect(await search.find(phoneId), at);
     });
   });
 }

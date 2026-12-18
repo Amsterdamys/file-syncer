@@ -568,6 +568,30 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   is played with `SendKeys`, sent only while the script's own Notepad has
   the keyboard.
 
+## Windows: the announcement listener
+
+- **A window that Windows calls "not responding" has its own thread
+  standing still.** Since Flutter joined the two, Dart runs on that
+  thread too: a plugin call that never comes back, or Dart that never
+  lets go, both look like this. A hang that uses no processor is a
+  wait; one that uses a whole core is a loop. Nobody looked at which
+  it was on 2026-12-18.
+- **`bonsoir_windows` 7.3.1 can stand still when a search is stopped**
+  (read in its source, `bonsoir_discovery.cpp`, not caught in the act).
+  `stop()` runs on the window's thread, holds a lock and cancels every
+  open "resolve"; the callback of a resolve that ends at that moment,
+  on the system's thread, wants the same lock, and the cancel waits for
+  the callback. It also keeps the cancel handle of a resolve whose
+  service was announced again meanwhile (the entry is looked up by the
+  newer object), and cancels that finished request at the next stop.
+  And the list of services is changed from two threads with no lock.
+  All three need a device that answers or announces itself just as a
+  search stops, which is what a phone that comes back does while a
+  send for it tries every three seconds. The way out taken: Windows
+  does not browse at all (`Search.onSystem`); see `docs/decisions.md`.
+  Do not put browsing back on Windows without a listener that is
+  started once and never stopped, or another plugin.
+
 ## Asking many addresses at once
 
 - **An app started by macOS may hold 256 open files, connections

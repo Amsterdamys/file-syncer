@@ -290,7 +290,12 @@ class DirectSearch {
     this.rest = const Duration(seconds: 30),
     this.sendAfter = const Duration(milliseconds: 700),
     this.now = DateTime.now,
+    this.events,
   }) : atOnce = atOnce ?? _atOnceHere();
+
+  /// Where each asking is written down: how many addresses, how many
+  /// answered. Nothing it holds decides anything.
+  final EventLog? events;
 
   /// What the devices of this device's circle announce, as it is now;
   /// `null` while there is no key, and then nothing is asked.
@@ -409,6 +414,8 @@ class DirectSearch {
         final http = joining ? _anyClient : _circleClient(identity());
         final addresses = await where();
         if (left) return;
+        final began = now();
+        var answered = 0;
         var next = 0;
         Future<void> one() async {
           while (!left && next < addresses.length) {
@@ -425,11 +432,19 @@ class DirectSearch {
             } catch (_) {
               // An address that can't be asked is one that doesn't answer.
             }
+            if (found != null) answered++;
             if (found != null && !left && !out.isClosed) out.add(found);
           }
         }
 
         await Future.wait([for (var i = 0; i < atOnce; i++) one()]);
+        if (!joining) {
+          events?.asked(
+            addresses: next,
+            answered: answered,
+            took: now().difference(began),
+          );
+        }
       } catch (_) {
         // A device that can't tell its own addresses finds nothing.
       } finally {
@@ -498,7 +513,42 @@ class Search {
     this.saved = _noneSaved,
     this.checksAtOnce = 16,
     this.events,
-  }) : direct = direct ?? DirectSearch(tag: tag, identity: identity);
+  }) : direct =
+           direct ?? DirectSearch(tag: tag, identity: identity, events: events);
+
+  /// The search as the app makes it on its system. On [windows] it
+  /// listens to no announcements and only asks: every search and every
+  /// try of a send that waits started and stopped the system's listener
+  /// there, in a part of the plugin that runs on the thread of the window
+  /// and can stand still for ever when a device answers at that moment,
+  /// and a window whose thread stands still is "not responding"
+  /// (`docs/lessons.md`, "Windows"). What asks is Dart alone, and cannot
+  /// hold the window. On the other systems, both.
+  factory Search.onSystem({
+    required bool windows,
+    required String? Function() tag,
+    required String? Function() oldTag,
+    required CircleIdentity? Function() identity,
+    DirectSearch? direct,
+    Set<String> Function() saved = _noneSaved,
+    EventLog? events,
+  }) => Search(
+    tag: tag,
+    oldTag: oldTag,
+    identity: identity,
+    announced: windows ? _noAnnouncements : browse,
+    announcedJoining: windows ? _noneJoining : browseJoining,
+    direct: direct,
+    saved: saved,
+    events: events,
+  );
+
+  static Stream<FoundDevice> _noAnnouncements({
+    required String tag,
+    String? oldTag,
+  }) => const Stream.empty();
+
+  static Stream<FoundDevice> _noneJoining() => const Stream.empty();
 
   static Set<String> _noneSaved() => const {};
 

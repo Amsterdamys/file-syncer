@@ -9,6 +9,7 @@ import 'activity.dart';
 import 'activity_recording.dart';
 import 'announcer.dart';
 import 'events.dart';
+import 'journal.dart';
 import 'known_devices.dart';
 import 'l10n.dart';
 import 'login_item.dart';
@@ -325,6 +326,10 @@ class AppController extends ChangeNotifier {
   /// it what reached its end. Set before [start]; without it nothing is
   /// recorded, and everything else is as ever.
   Activity? activity;
+
+  /// The log that is kept in files and copied from **Settings → App →
+  /// Logs**; `null` where there is none (in tests).
+  Journal? journal;
 
   /// Follows what arrives by hand, for the history.
   late final ArrivalRecorder _arrivals = ArrivalRecorder(() => activity, now);
@@ -927,8 +932,52 @@ class AppController extends ChangeNotifier {
   /// what **Add another device** kept awake is let go meanwhile.
   Future<void> leftScreen() async {
     _onScreen = false;
+    events.screen(on: false);
+    _putAwayResults();
     _tellAwake();
     if (!_settings.background) await suspend();
+  }
+
+  /// What is over and stood on the screen is put away, as if each had
+  /// been closed: the page of an arrival that ended, what Home says of
+  /// the last arrival (also one that did not all come) and of the last
+  /// text. The owner's rule: a result is for the time the app is open;
+  /// who opens it again starts on Home, and Activity keeps what was
+  /// (`docs/decisions.md`, "Results go when the phone's app is left").
+  /// Files that are still arriving keep their page, and what ends while
+  /// the app is away is there to see when it is back. A text that was
+  /// not answered stays: nothing else keeps it.
+  void _putAwayResults() {
+    var changed = false;
+    final coming = _coming;
+    if (coming != null && coming.shown && coming.over) {
+      coming.shown = false;
+      _dropArrival();
+      changed = true;
+    }
+    if (_lastOpen) {
+      _lastOpen = false;
+      changed = true;
+    }
+    _arrivalGoing?.cancel();
+    _arrivalGoing = null;
+    final last = _lastArrival;
+    final ended = last?.ended;
+    if (last != null && _coming == null) {
+      final gone = _resultsGone;
+      final at = ended ?? now();
+      if (gone == null || gone.isBefore(at)) {
+        _resultsGone = at;
+        changed = true;
+      }
+    }
+    if (_textReceipt != null) {
+      _receiptGoing?.cancel();
+      _receiptGoing = null;
+      _textReceipt = null;
+      changed = true;
+    }
+    if (changed) _changed();
   }
 
   /// The app is on the phone's screen again: **Add another device**, if it is
@@ -936,6 +985,7 @@ class AppController extends ChangeNotifier {
   /// may have run out meanwhile, while its countdown did not run.
   Future<void> backOnScreen() {
     _onScreen = true;
+    events.screen(on: true);
     _followHost();
     _tellAwake();
     return resume();
@@ -969,7 +1019,9 @@ class AppController extends ChangeNotifier {
   /// Stops announcing and listening. A request that is open ends.
   Future<void> _stopReceiving() async {
     _retry?.cancel();
+    events.announcing('stopping');
     await announcer.stop();
+    events.announcing('stopped');
     final receiver = _receiver;
     _receiver = null;
     _listeningAs = null;
@@ -1113,6 +1165,13 @@ class AppController extends ChangeNotifier {
     final receiver = _receiver;
     final circle = _listeningAs;
     if (_closed || _suspended || receiver == null) return;
+    // Before and after: a plugin that never comes back leaves the first
+    // line without the second.
+    events.announcing(
+      'starting on port ${receiver.port}'
+      '${circle == null ? ', not set up' : ''}'
+      '${circle != null && _addingOpen() ? ', Add another device open' : ''}',
+    );
     await announcer.start(
       me: _settings.me,
       type: _settings.deviceType,
@@ -1121,6 +1180,7 @@ class AppController extends ChangeNotifier {
       sync: circle != null && (syncIncoming?.available ?? false),
       port: receiver.port,
       onState: (findable) {
+        events.announcing(findable ? 'findable' : 'not findable');
         // Nobody looks for a device that is not set up.
         if (circle == null) return;
         if (_closed || _notFindable == !findable) return;
@@ -1128,6 +1188,7 @@ class AppController extends ChangeNotifier {
         _changed();
       },
     );
+    events.announcing('start came back');
   }
 
   FutureOr<bool> _decide(Offer offer) {
@@ -1137,6 +1198,14 @@ class AppController extends ChangeNotifier {
       _changed();
     }
     _hold(offer.id);
+    events.incoming(
+      offer.from.name,
+      offer.kind == OfferKind.text
+          ? 'a request: a text'
+          : 'a request: ${offer.count} files, ${offer.bytes} bytes'
+                '${offer.plan != null ? ', checked for duplicates' : ''}'
+                '${_settings.askFirst ? ', the user is asked' : ''}',
+    );
     // A text is shown, not saved: its window is the question.
     if (offer.kind == OfferKind.text) return true;
     // Its files may start to arrive: with the first of them its popup
@@ -1163,6 +1232,7 @@ class AppController extends ChangeNotifier {
     return shell
         .ask(request, strings)
         .then((save) {
+          events.incoming(offer.from.name, save ? 'saved' : 'declined');
           if (!save) {
             _release(offer.id);
             // Their own "no"; a question that was closed for them is none.
@@ -1185,6 +1255,7 @@ class AppController extends ChangeNotifier {
   void _onEvent(ReceiverEvent event) {
     switch (event) {
       case OfferWithdrawn(:final id):
+        events.note('A request was taken back by its sender');
         _arrivals.withdrawn(id);
         // A newer request may already have put up its own pop-up; only the
         // withdrawn request's pop-up is closed.
@@ -1237,9 +1308,11 @@ class AppController extends ChangeNotifier {
           ..progress = null;
         _changed();
       case FolderUnusable():
+        events.note('The receiving folder cannot be used');
         _folderBad = true;
         _changed();
       case TextReceived():
+        events.incoming(event.from.name, 'a text arrived');
         _arrivals.text(event.from);
         _sentHere(event.from);
         _changed();
@@ -1777,6 +1850,7 @@ class AppController extends ChangeNotifier {
     _arrivalGoing?.cancel();
     _receiptGoing?.cancel();
     _endAdding();
+    events.appClosing();
     await announcer.stop();
     await _events?.cancel();
     await _syncEvents?.cancel();

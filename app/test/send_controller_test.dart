@@ -1447,6 +1447,8 @@ void main() {
         'connection: who and how much, never a file\'s name, the text or the '
         'key', () async {
       final send = await build();
+      final logged = <String>[];
+      app.events.sink = (event) => logged.add(event.text);
       await send.search();
       final a = File('${tmp.path}/secret-plan.pdf')..writeAsStringSync('A');
       await send.sendFiles([PickedFile(a)]);
@@ -1465,6 +1467,15 @@ void main() {
       expect(lines, contains('No longer found: Mac'));
       expect(lines, contains('Send to Mac: done (1 files, 0.0 MB)'));
       expect(lines, contains('Send to Mac: done (a text)'));
+      // For the log that is copied: all of that, that each was queued,
+      // and each try.
+      expect(logged, containsAll(lines.where((l) => l.startsWith('Se'))));
+      expect(logged, contains('Send to Mac: queued (1 files, 0.0 MB)'));
+      expect(logged, contains('Send to Mac: queued (a text)'));
+      final tries = logged.where((l) => l.startsWith('Send to Mac: try: '));
+      expect(tries, isNotEmpty);
+      expect(tries, everyElement(endsWith('ended: done')));
+      lines.addAll(logged);
       final all = lines.join('\n');
       for (final secret in [
         'secret-plan',
@@ -3424,6 +3435,65 @@ void main() {
         expect(send.undelivered, isNotNull);
         send.closeShown();
         expect(send.undelivered, isNull);
+      });
+
+      test('leaving the screen puts away the page of a send that is '
+          'over, and what Home says of one with something unsent', () async {
+        final send = await ready();
+        peer.outcomes.add(UploadOutcome.networkError);
+        await send.prepare([named('a.pdf')]);
+        await send.sendPrepared();
+        expect(send.shown!.phase, SendPhase.over);
+        expect(send.undelivered, isNotNull);
+        var told = 0;
+        send.addListener(() => told++);
+        send.leftScreen();
+        expect(send.shown, isNull);
+        expect(send.undelivered, isNull);
+        expect(told, 1);
+        // Nothing to put away: nobody is told.
+        send.leftScreen();
+        expect(told, 1);
+      });
+
+      test('leaving the screen lets go of an unsent send whose page was '
+          'put away, and of the page of one that went well', () async {
+        final send = await ready();
+        peer.outcomes.add(UploadOutcome.networkError);
+        await send.prepare([named('a.pdf')]);
+        final first = send.sendPrepared();
+        send.closeShown();
+        await first;
+        expect(send.undelivered, isNotNull);
+        await send.prepare([named('b.pdf')]);
+        await send.sendPrepared();
+        expect(send.shown!.ok, isTrue);
+        send.leftScreen();
+        expect(send.shown, isNull);
+        expect(send.undelivered, isNull);
+      });
+
+      test('leaving the screen keeps the page of a send that runs, and '
+          'its end is there to see on the way back', () async {
+        final send = await ready();
+        peer.hold = Completer<void>();
+        await send.prepare([named('a.pdf')]);
+        final sending = send.sendPrepared();
+        await pumpEventQueue();
+        send.leftScreen();
+        expect(send.shown, isNotNull);
+        peer.hold!.complete();
+        await sending;
+        expect(send.shown!.phase, SendPhase.over);
+        send.leftScreen();
+        expect(send.shown, isNull);
+      });
+
+      test('leaving the screen keeps a list of chosen files', () async {
+        final send = await ready();
+        await send.prepare([named('a.pdf')]);
+        send.leftScreen();
+        expect(send.shown!.phase, SendPhase.choosing);
       });
 
       test('a send that went well after one that did not leaves the '

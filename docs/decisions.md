@@ -3875,3 +3875,113 @@ changed there, and Back loses the files.
   them would put a panel on Home that the user did not ask for. A
   shared text is as it was: its box closes with the text (`docs/open-items.md`).
 
+
+## After 2.4.0: a Windows computer only asks; results go when the phone's app is left (2026-12-18)
+
+The owner, with a photo of a Windows laptop: sending three pictures to
+a phone that was not there at first, the window stood on "Searching…",
+then Windows called it "not responding" and it had to be closed. "Fix
+this the safest and the most reliable way." And: the results of what
+was received stay on the phone for too long; seen, the app left, opened
+the next day, they are still there. "When we close the app and reopen
+it, we begin from the starting screen, and we can see anything in the
+Activity if we need to."
+
+- **Builder's call, on the owner's "safest": a Windows computer does
+  not listen to announcements any more; it only asks**
+  (`Search.onSystem`). This takes back, for Windows alone, half of the
+  decision of 2026-12-07 ("Both"). Why: "not responding" means the
+  thread of the window stands still. Every search, and every try of a
+  send that waits (one every three seconds), started and stopped the
+  system's listener through the plugin `bonsoir_windows`, whose stop
+  runs on that thread and can stand still for ever
+  (`docs/lessons.md`, "Windows: the announcement listener"). What asks
+  is Dart alone and cannot hold the window. **The cause is the best
+  explanation found by reading, not something that was caught in the
+  act** (`docs/open-items.md`). The price: on Windows a device is found
+  only in the computer's own block of 256 home addresses, a version 1
+  device is not listed as "update there", and a send that waits looks
+  for a device at a new address at most every 30 seconds (at the
+  address it had, every 3 seconds, as before). Windows still announces
+  itself, so the other devices find it as before. **Check connection**
+  on Windows still listens once when it is run: it is rare and asked
+  for, and its report would say less without.
+- **Owner's rule: a result is for the time the app is open.** When the
+  phone's app leaves the screen, what is over is put away as if it had
+  been closed: the page of an arrival that ended and what Home says of
+  it (also of one that did not all come), what was done with the last
+  text, the page of a send that ended, "delivery incomplete", the line
+  of the last auto-sync batch, and a notice with no send behind it
+  (`AppController.leftScreen`, `SendController.leftScreen`,
+  `SyncNews.dismiss`, from `phone_main.dart`). Activity keeps what was,
+  with **Send again**.
+- **Builder's calls there.** "Left" is the moment the app is off the
+  screen, with no time to wait: a rule with a number of minutes in it
+  cannot be seen by anybody. So a look at another app and back also
+  starts on Home. What is still going stays: files that arrive, a send
+  that runs or waits, a list of chosen files, what another app handed
+  over, a question. What ends while the app is away is there to see on
+  the way back, once, and goes with the next leaving. A received text
+  that was not answered stays: nothing else keeps it. Only on phones
+  and the iPad; a computer's window is as it was (not asked for).
+  These pages earlier "stay until closed", and an arrival that did not
+  all come stayed "until something newer ends": on a phone that is over.
+
+## Logs that can be copied (2026-12-18)
+
+The owner, before the test of the Windows fix: "let's have the logs
+somewhere which would log everything we might need to debug the problem:
+scans, announcements, devices, sends. The only thing which should be
+there is a copy button for a selected period: last hour, last 24 hours,
+last week. Users would just copy it and send it through some private
+messenger."
+
+- **Settings → App → Logs** opens a page with what the log holds and
+  three buttons: **Copy the last hour**, **the last 24 hours**, **the
+  last week** (`logs_page.dart`). Each copies at once and says how many
+  lines. Nothing else: no list on the screen, no sharing, no clearing.
+- **Kept in files, a line at a time** (`Journal` in `journal.dart`):
+  one file for each day beside the settings, deleted after eight days,
+  at most 2 MB a day. Each line is written the moment it happens, not
+  gathered first: after a freeze the last lines are the ones wanted.
+- **What is in it:** everything the report of **Check connection** had
+  (`EventLog`), and lines only the log gets: the app's start with its
+  version and system, leaving and coming back to the screen, each
+  direct asking (how many addresses, how many answered), announcing
+  (starting, came back, findable or not, stopping, stopped: a plugin
+  call that never returns leaves the first line without the second),
+  each send as it is queued and each try of it with its steps (what
+  the search gave, each address asked and its answer, the check at the
+  start, how the files went, how it ended), a device taken for offline,
+  reached again, or speaking to this one, each request that comes in
+  and its answer, a text that arrives, errors nobody caught with the
+  first frames, what the app's parts report (`log`), and **"The app
+  stood still for N s"** when its clock was more than three seconds
+  late (`StallWatch`).
+- **Builder's calls.** The same privacy as the report: device names and
+  local addresses; no file name, no text, no key, no digits, and every
+  line goes through `EventLog.scrub` again. One gap, said on the page
+  only as "no texts, keys or codes": a line of an error or of `log` may
+  hold a path. Tries of a waiting send that go the same way are counted,
+  not written (one every three seconds for ten minutes would be 200
+  lines). A copy is at most 200 000 characters, the newest lines, with
+  the number of older ones left out: a phone's clipboard takes about a
+  megabyte and no more. The report of **Check connection** is as it
+  was: the new lines do not go into it. Auto-sync and the updater write
+  only what they report through `log`.
+
+## A device that wakes up between the check and the request (2026-12-18)
+
+Found through a test that failed now and then. A send to a device that
+was not there at the review checks for duplicates when the send starts.
+When the device was silent to that check and a moment later took the
+request (a phone whose app is just being opened), everything was sent,
+also what it had, and saved as `name (2)`.
+
+- **Builder's call:** such a request is taken back, and the device is
+  checked once more; what the check finds then is what goes
+  (`SendRunner.run`, the loop around the check and the request). When
+  it is silent to the check again though it takes requests, everything
+  goes, as before: a device that can never be checked must still get
+  its files. With **Ask me first** on the other device its question may
+  open and close once.

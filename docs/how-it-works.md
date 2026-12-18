@@ -52,6 +52,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `awake.dart` (`Awake`) | Keeps a computer from falling asleep while files travel in either direction. On the Mac through the system's `caffeinate`; Windows has none yet. |
 | `finder.dart` | Browsing for announcements and turning one into a device with an address; `both`, which makes one search of the announced and the asked. |
 | `direct_search.dart` | Finding devices without announcements, by asking every address of the home network who is there (`DirectSearch`, `askWhoTelling`, `askWho`), which addresses those are (`neighbours`, `homeNetwork`), and `Search`, the two ways together as the app uses them, which lists an announced device only once it has proved the key, checking at most 16 at a time, and asks one device one quick question (`isThere`). |
+| `journal.dart`, `logs_page.dart` | The log the user can copy (**Settings → App → Logs**). `Journal` keeps every line `EventLog` writes (through `EventLog.sink`, lines of `_detail` included, which the report of **Check connection** does not get) in one file a day, in `log/` beside `settings.json`, for eight days; `read` gives the lines of the last hour, 24 hours or week. `StallWatch` writes down when the app stood still. `attachJournal` starts it from `desktop_main.dart` and `phone_main.dart`. |
 | `announcer.dart` | Announcing this device: `DnsSdAnnouncer` (Mac) and `BonsoirAnnouncer` (phone, Windows). |
 | `joiner.dart` (`Joiner`) | The new device's side of adding: looks for the devices that have **Add another device** open, runs the handshake with up to three of them per typing, retries a busy one, counts the tries of each six digits, and hands the key it got to the controller (`JoinResult` says how it ended). See "Adding a device". |
 | `local_store.dart` (`LocalStore`) | The app's SQLite database beside the settings file: opening it, its schema number and steps, moving a damaged file aside, and the table of known devices. See "The database and the known devices". |
@@ -509,7 +510,9 @@ What this protects against, and what not, is in `docs/decisions.md` under
   names the chosen devices that did not (`SendView.mayLoseFolders`).
   Version 1 announced `name` and `code` (its tag of the code) and no `v`.
 - The Mac announces through a child process: `dns-sd -R …`. The phone
-  announces through the `bonsoir` package. Both browse through `bonsoir`.
+  announces through the `bonsoir` package. Both browse through `bonsoir`; a Windows computer
+  announces through it and does not browse at all: it only asks
+  (`Search.onSystem`, since 2026-12-18).
 - From an announcement, `foundFrom` drops this device itself, devices with
   another tag or without `v=2` (but for the version 1 hint: `code` equal
   to `oldTag` passes as outdated), and addresses that cannot be connected

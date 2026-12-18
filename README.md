@@ -49,6 +49,12 @@ missing ("Not added", "Not set up", version 1). **Copy report** asks
 first, then copies what it saw as text, to send to us: device names,
 local addresses and recent connection events, never the key, file names
 or what you sent.
+- **Logs, when something goes wrong** (**Settings → App → Logs**): the
+  app writes down what it does (searches, devices found and lost, sends
+  and arrivals) and keeps it for a week on the device. **Copy the last
+  hour**, **the last 24 hours** or **the last week**, and paste it into a
+  message to whoever helps you. It names your devices and their local
+  addresses; it holds no texts, keys or codes.
 
 Your devices share a key that only they know.** They see only each
   other, and what they send each other is encrypted. Several people on
@@ -531,6 +537,9 @@ is not what the app is made for.
   arrive all the same). When all is saved, **Close** and where the files
   are. Stopped, or a file lost: it stays and says how many were saved.
   A send of your own and an arrival each have their own panel on home.
+  On a phone, what is over is shown while the app is open: leave the
+  app and open it again, and you are on home; **Activity** has what was
+  sent and received. What is still going keeps its page.
 - **What runs.** Home shows a panel above the devices for what runs or
   needs a look: blue for a send, lighter blue for files arriving, amber
   for what waits or did not go. Tap a panel to open its page; **Stop** is

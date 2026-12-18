@@ -13,6 +13,7 @@ import 'connection_check.dart';
 import 'controller.dart';
 import 'direct_search.dart';
 import 'joiner.dart';
+import 'journal.dart';
 import 'activity_recording.dart';
 import 'known_devices.dart';
 import 'login_item.dart';
@@ -62,6 +63,20 @@ void Function(String line) _logTo(File file) {
   };
 }
 
+/// What the app's parts report goes to [file], as ever, and into
+/// [journal], the log the user can copy.
+void Function(String line) _logBoth(
+  void Function(String line) file,
+  Journal journal,
+) => (line) {
+  file(line);
+  journal.add(DateTime.now(), line);
+};
+
+/// The system as the log names it.
+String _system() =>
+    '${Platform.operatingSystem} ${Platform.operatingSystemVersion}';
+
 /// Starts the app on a computer: a Mac or a Windows PC.
 Future<void> desktopMain() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,7 +89,13 @@ Future<void> desktopMain() async {
 
 Future<void> _macMain() async {
   final home = Platform.environment['HOME']!;
-  final log = _logTo(File('$home/Library/Logs/screensync.log'));
+  final journal = Journal(
+    Directory('$home/Library/Application Support/dev.screensync.mac/log'),
+  );
+  final log = _logBoth(
+    _logTo(File('$home/Library/Logs/screensync.log')),
+    journal,
+  );
 
   // An announcement left behind by a copy that crashed would keep telling
   // the phone about a Mac that isn't listening.
@@ -108,6 +129,13 @@ Future<void> _macMain() async {
     secret: kToken,
     log: log,
     keepAwake: awake.receiving,
+  );
+  controller.journal = journal;
+  attachJournal(
+    controller.events,
+    journal,
+    version: kAppVersion,
+    system: _system(),
   );
   // The history of what is sent and received, in the same database.
   attachActivity(controller, known, log: log);
@@ -166,7 +194,8 @@ Directory _downloads() => Directory(
 /// offers Quit itself.
 Future<void> _windowsMain() async {
   final places = windowsPlaces((name) => Platform.environment[name]);
-  final log = _logTo(File(places.log));
+  final journal = Journal(Directory('${File(places.log).parent.path}\\log'));
+  final log = _logBoth(_logTo(File(places.log)), journal);
   final navigator = GlobalKey<NavigatorState>();
   final window = ChannelWindow();
   final shell = WindowShell(navigator, home: places.home, window: window);
@@ -182,6 +211,13 @@ Future<void> _windowsMain() async {
     secret: kToken,
     windows: true,
     log: log,
+  );
+  controller.journal = journal;
+  attachJournal(
+    controller.events,
+    journal,
+    version: kAppVersion,
+    system: _system(),
   );
   // The history of what is sent and received, in the same database.
   attachActivity(controller, known, log: log);
@@ -257,8 +293,10 @@ Future<void> _windowsMain() async {
     keyChanges: controller,
   );
   // What the devices announce, and what they answer when asked directly:
-  // a network may carry only one of the two.
-  final search = Search(
+  // a network may carry only one of the two. A Windows computer only
+  // asks (`Search.onSystem`).
+  final search = Search.onSystem(
+    windows: windows,
     tag: () => controller.tag,
     oldTag: () => controller.oldTag,
     identity: () => controller.identity,

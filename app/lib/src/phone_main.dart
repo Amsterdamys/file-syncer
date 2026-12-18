@@ -14,6 +14,7 @@ import 'direct_search.dart';
 import 'home_screen.dart';
 import 'ios_shell.dart';
 import 'joiner.dart';
+import 'journal.dart';
 import 'activity_recording.dart';
 import 'known_devices.dart';
 import 'duplicate_check.dart';
@@ -154,7 +155,15 @@ Future<void> _run({
   }
 
   awake ??= _Awake();
-  final known = KnownDevices.beside(store.file, log: debugPrint);
+  // The log the user can copy, beside the settings: the app's own
+  // storage, which no file manager shows.
+  final journal = Journal(Directory('${store.file.parent.path}/log'));
+  void log(String line) {
+    debugPrint(line);
+    journal.add(DateTime.now(), line);
+  }
+
+  final known = KnownDevices.beside(store.file, log: log);
   final app = AppController(
     store: store,
     // The devices that were reached, in the database beside the settings:
@@ -167,9 +176,17 @@ Future<void> _run({
     notFindable: (s) => s.phoneNotFindable,
     notificationsOff: (s) => s.noticesOff,
     keepAwake: awake.receiving,
+    log: log,
+  );
+  app.journal = journal;
+  attachJournal(
+    app.events,
+    journal,
+    version: kAppVersion,
+    system: '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
   );
   // The history of what is sent and received, in the same database.
-  attachActivity(app, known, log: debugPrint);
+  attachActivity(app, known, log: log);
   // A new key ends the old key's connections at once.
   final client = PeerClient(access: () => app.access, keyChanges: app);
   // What the devices announce, and what they answer when asked directly:
@@ -241,7 +258,7 @@ Future<void> _run({
     // Android posts a notification while the app is off the screen; an
     // iPhone or iPad is stopped then, and says it in the app.
     arrival: canSync ? ArrivalWay.phone : ArrivalWay.inApp,
-    log: debugPrint,
+    log: log,
   );
   runApp(
     PhoneApp(
@@ -322,6 +339,10 @@ class _PhoneAppState extends State<PhoneApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.paused:
+        // What is over was on the screen long enough: who comes back
+        // starts on Home, and Activity keeps what was.
+        widget.send.leftScreen();
+        widget.sync?.news.dismiss();
         // A send in progress goes on; only receiving may stop.
         widget.app.leftScreen();
       case AppLifecycleState.resumed:

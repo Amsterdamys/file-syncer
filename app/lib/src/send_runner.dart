@@ -289,8 +289,12 @@ class SendRunner {
     SendPlan? plan,
     Future<StartCheck> Function(Uri address)? checkFirst,
     void Function(int index, String savedAs)? onSaved,
+    void Function(String step)? onTrace,
     CancelSignal? cancel,
   }) async {
+    // What this try went through, for the log: addresses and fixed
+    // words, never a file's name.
+    void trace(String step) => onTrace?.call(step);
     // The files that go, and the place of each among all of them: a
     // check at the start may leave some out.
     var files = allFiles;
@@ -354,120 +358,169 @@ class SendRunner {
     // answered last time.
     final last = target.address;
     var candidates = [?found, if (last != null && last != found) last];
+    trace(
+      'search: ${found?.host ?? 'nothing'}'
+      '${last == null ? ', no last address' : ', last address ${last.host}'}',
+    );
     if (candidates.isEmpty) return notFound();
-
-    if (checkFirst != null && kind != OfferKind.text) {
-      for (final candidate in candidates) {
-        final checked = await unlessStopped(checkFirst(candidate));
-        if (stopped()) return result(SendEnd.cancelled);
-        if (checked == null || !checked.reached) continue;
-        // It is there: it is asked first, and only for what it misses.
-        candidates = [
-          candidate,
-          for (final other in candidates)
-            if (other != candidate) other,
-        ];
-        plan = checked.plan;
-        final keep = checked.keep;
-        if (keep != null) {
-          placeOf = [
-            for (final place in keep)
-              if (place >= 0 && place < allFiles.length) place,
-          ];
-          files = [for (final place in placeOf) allFiles[place]];
-          total = files.length;
-        }
-        if (total == 0) {
-          // Everything is there already: nothing to ask for.
-          await onReached?.call(candidate);
-          return result(SendEnd.done);
-        }
-        break;
-      }
-    }
 
     var bytes = 0;
     final sizes = <int>[];
-    for (final file in files) {
-      var size = 0;
-      try {
-        size = await file.length();
-      } on FileSystemException {
-        // Gone since it was picked; its upload will count as failed.
-      }
-      sizes.add(size);
-      bytes += size;
-    }
-    // A text is one upload that is shown, not saved: it has no list.
-    final listed = kind == OfferKind.text
-        ? const <OfferFile>[]
-        : [
-            for (var i = 0; i < total; i++)
-              OfferFile(
-                fileName(files[i]),
-                sizes[i],
-                folder: folderOf?.call(files[i]),
-                copy: plan?.copies.contains(placeOf[i]) ?? false,
-              ),
-          ];
-    final checked = plan;
-    final offerPlan = checked == null || kind == OfferKind.text
-        ? null
-        : OfferPlan(
-            place: checked.place,
-            skipped: checked.skipped,
-            skippedBytes: checked.skippedBytes,
-            copies: listed.where((file) => file.copy).length,
-            copyBytes: listed
-                .where((file) => file.copy)
-                .fold(0, (all, file) => all + file.bytes),
-          );
-
-    // The first answer from the chosen device decides. An answer from any
-    // other device (the address may be someone else's by now) is no answer.
-    // With two places to try, each gets less time, so "not found" still
-    // comes within about ten seconds.
-    final patience = Duration(seconds: candidates.length > 1 ? 3 : 5);
     Uri? base;
     OfferReply? reply;
-    for (final candidate in candidates) {
-      if (stopped()) return result(SendEnd.cancelled);
-      final asked = offer(
-        candidate,
-        count: total,
-        bytes: bytes,
-        kind: kind,
-        from: me(),
-        to: target.id,
-        files: listed,
-        plan: offerPlan,
-        timeout: patience,
-      );
-      final answer = await unlessStopped(asked);
-      if (stopped()) {
-        // The device may take the request after all: then it is taken
-        // back, or a question would stay open there.
-        unawaited(
-          asked
-              .then<void>((late) async {
-                final id = late?.id;
-                if (id != null) await done(candidate, id);
-              })
-              .catchError((Object _) {}),
+    // Whether the device answered the check at the start nowhere.
+    var unchecked = false;
+    // At most twice: see the end of the loop.
+    for (var pass = 0; ; pass++) {
+      if (checkFirst != null && kind != OfferKind.text) {
+        var answered = false;
+        unchecked = false;
+        for (final candidate in candidates) {
+          final checked = await unlessStopped(checkFirst(candidate));
+          if (stopped()) return result(SendEnd.cancelled);
+          trace(
+            'duplicates check at ${candidate.host}: '
+            '${checked == null || !checked.reached ? 'not reached' : 'reached, ${checked.keep?.length ?? allFiles.length} of ${allFiles.length} to send'}',
+          );
+          if (checked == null || !checked.reached) continue;
+          answered = true;
+          // It is there: it is asked first, and only for what it misses.
+          candidates = [
+            candidate,
+            for (final other in candidates)
+              if (other != candidate) other,
+          ];
+          plan = checked.plan;
+          final keep = checked.keep;
+          if (keep != null) {
+            placeOf = [
+              for (final place in keep)
+                if (place >= 0 && place < allFiles.length) place,
+            ];
+            files = [for (final place in placeOf) allFiles[place]];
+            total = files.length;
+          }
+          if (total == 0) {
+            // Everything is there already: nothing to ask for.
+            await onReached?.call(candidate);
+            return result(SendEnd.done);
+          }
+          break;
+        }
+        // It answered the check nowhere: it is asked to take the files as
+        // ever, which says why it cannot (busy, no folder), or that it is
+        // not there. Should it say yes, it has come just now: see below.
+        unchecked = !answered;
+      }
+
+      bytes = 0;
+      sizes.clear();
+      for (final file in files) {
+        var size = 0;
+        try {
+          size = await file.length();
+        } on FileSystemException {
+          // Gone since it was picked; its upload will count as failed.
+        }
+        sizes.add(size);
+        bytes += size;
+      }
+      // A text is one upload that is shown, not saved: it has no list.
+      final listed = kind == OfferKind.text
+          ? const <OfferFile>[]
+          : [
+              for (var i = 0; i < total; i++)
+                OfferFile(
+                  fileName(files[i]),
+                  sizes[i],
+                  folder: folderOf?.call(files[i]),
+                  copy: plan?.copies.contains(placeOf[i]) ?? false,
+                ),
+            ];
+      final checked = plan;
+      final offerPlan = checked == null || kind == OfferKind.text
+          ? null
+          : OfferPlan(
+              place: checked.place,
+              skipped: checked.skipped,
+              skippedBytes: checked.skippedBytes,
+              copies: listed.where((file) => file.copy).length,
+              copyBytes: listed
+                  .where((file) => file.copy)
+                  .fold(0, (all, file) => all + file.bytes),
+            );
+
+      // The first answer from the chosen device decides. An answer from any
+      // other device (the address may be someone else's by now) is no answer.
+      // With two places to try, each gets less time, so "not found" still
+      // comes within about ten seconds.
+      final patience = Duration(seconds: candidates.length > 1 ? 3 : 5);
+      base = null;
+      reply = null;
+      for (final candidate in candidates) {
+        if (stopped()) return result(SendEnd.cancelled);
+        final asked = offer(
+          candidate,
+          count: total,
+          bytes: bytes,
+          kind: kind,
+          from: me(),
+          to: target.id,
+          files: listed,
+          plan: offerPlan,
+          timeout: patience,
         );
-        return result(SendEnd.cancelled);
+        final answer = await unlessStopped(asked);
+        if (stopped()) {
+          // The device may take the request after all: then it is taken
+          // back, or a question would stay open there.
+          unawaited(
+            asked
+                .then<void>((late) async {
+                  final id = late?.id;
+                  if (id != null) await done(candidate, id);
+                })
+                .catchError((Object _) {}),
+          );
+          return result(SendEnd.cancelled);
+        }
+        trace(
+          'asked ${candidate.host}: '
+          '${answer == null
+              ? 'no answer'
+              : answer.who?.id != target.id
+              ? 'another device answered'
+              : answer.state.name}',
+        );
+        if (answer == null ||
+            answer.who?.id != target.id ||
+            answer.state == OfferState.other) {
+          unreached?.call(target.id, candidate);
+          continue;
+        }
+        base = candidate;
+        reply = answer;
+        break;
       }
-      if (answer == null ||
-          answer.who?.id != target.id ||
-          answer.state == OfferState.other) {
-        unreached?.call(target.id, candidate);
-        continue;
-      }
-      base = candidate;
-      reply = answer;
-      break;
+      if (base == null || reply == null) return notFound();
+      // It did not answer the check and now says yes: it has come in
+      // between (a phone that wakes up). Sent now, it would get every
+      // file, also those it has, as copies. The request is taken back
+      // and it is checked once more; if it is silent to the check again
+      // though it takes requests, everything goes, as ever.
+      final takes =
+          reply.state == OfferState.accepted ||
+          reply.state == OfferState.asking;
+      if (!unchecked || pass > 0 || !takes) break;
+      trace('it answers now: checking again');
+      final early = reply.id;
+      if (early != null) await done(base, early);
+      candidates = [
+        base,
+        for (final other in candidates)
+          if (other != base) other,
+      ];
     }
-    if (base == null || reply == null) return notFound();
     await onReached?.call(base);
 
     var state = reply.state;
@@ -492,6 +545,7 @@ class SendRunner {
         state = await check(base, id) ?? OfferState.asking;
       }
     }
+    if (state != reply.state) trace('then: ${state.name}');
     switch (state) {
       case OfferState.accepted when id != null:
         break;
@@ -672,6 +726,7 @@ class SendRunner {
     }
 
     await Future.wait([for (var w = 0; w < atOnce && w < total; w++) worker()]);
+    trace('files: $sent sent, $failed failed of $total, $atOnce at once');
     final how = ended;
     if (how != null) return stop(how, sent: sent, failed: failed);
     await done(base, id);

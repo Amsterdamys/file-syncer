@@ -241,6 +241,107 @@ void main() {
     expect(statuses, [SendStage.looking, SendStage.sending, SendStage.sending]);
   });
 
+  group('what a try went through, for the log', () {
+    Future<List<String>> traced(FakeNet net, {SavedDevice? to}) async {
+      final steps = <String>[];
+      await runnerFor(net).run(
+        files(['a.pdf', 'b.pdf']),
+        kind: OfferKind.files,
+        target: to ?? target,
+        onTrace: steps.add,
+      );
+      return steps;
+    }
+
+    test('found and sent: where it was found, how it answered, how the '
+        'files went; never a file\'s name', () async {
+      final steps = await traced(
+        FakeNet(found: here, offers: {here: yes}, outcomes: [saved, saved]),
+      );
+      expect(steps, [
+        'search: ${here.host}, last address ${before.host}',
+        'asked ${here.host}: accepted',
+        'files: 2 sent, 0 failed of 2, 1 at once',
+      ]);
+      expect(steps.join(), isNot(contains('.pdf')));
+    });
+
+    test('nowhere to ask', () async {
+      final steps = await traced(
+        FakeNet(),
+        to: const SavedDevice(id: 'mac1', name: 'Mac'),
+      );
+      expect(steps, ['search: nothing, no last address']);
+    });
+
+    test('nobody answers, and another device answers', () async {
+      final steps = await traced(
+        FakeNet(
+          found: here,
+          offers: {
+            before: const OfferReply(OfferState.accepted, 'r9', stranger),
+          },
+        ),
+      );
+      expect(steps, [
+        'search: ${here.host}, last address ${before.host}',
+        'asked ${here.host}: no answer',
+        'asked ${before.host}: another device answered',
+      ]);
+    });
+  });
+
+  group('a device that is silent to the check at the start and then '
+      'takes the request has come in between', () {
+    test('the request is taken back and it is checked once more: what '
+        'the check finds then is what goes', () async {
+      final net = FakeNet(found: here, offers: {here: yes}, outcomes: [saved]);
+      var checks = 0;
+      final steps = <String>[];
+      final result = await runnerFor(net).run(
+        files(['a.pdf', 'b.pdf']),
+        kind: OfferKind.files,
+        // One place to ask at: no last address.
+        target: const SavedDevice(id: 'mac1', name: 'Mac'),
+        onTrace: steps.add,
+        checkFirst: (_) async => ++checks == 1
+            ? const StartCheck(reached: false)
+            : const StartCheck(
+                reached: true,
+                keep: [1],
+                plan: SendPlan(place: 'p1', skipped: 1, skippedBytes: 3),
+              ),
+      );
+      expect(result.end, SendEnd.done);
+      expect(checks, 2);
+      // The first request, for both files, was taken back.
+      expect(net.offerCalls.map((c) => c.$2), [2, 1]);
+      expect(net.doneCalls.first, (here, 'r1'));
+      expect(net.uploads.map((u) => u.$2), ['b.pdf']);
+      expect(steps, contains('it answers now: checking again'));
+    });
+
+    test('silent to the check again though it takes requests: everything '
+        'goes, as ever', () async {
+      final net = FakeNet(found: here, offers: {here: yes}, outcomes: [saved]);
+      var checks = 0;
+      final result = await runnerFor(net).run(
+        files(['a.pdf']),
+        kind: OfferKind.files,
+        // One place to ask at: no last address.
+        target: const SavedDevice(id: 'mac1', name: 'Mac'),
+        checkFirst: (_) async {
+          checks++;
+          return const StartCheck(reached: false);
+        },
+      );
+      expect(result.end, SendEnd.done);
+      expect(checks, 2);
+      expect(net.offerCalls, hasLength(2));
+      expect(net.uploads.map((u) => u.$2), ['a.pdf']);
+    });
+  });
+
   test('falls back to the last address', () async {
     final net = FakeNet(offers: {before: yes}, outcomes: [saved]);
     final result = await run(net, ['a.pdf']);
