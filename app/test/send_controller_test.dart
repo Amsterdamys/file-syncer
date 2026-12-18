@@ -3505,6 +3505,8 @@ void main() {
         expect(send.shown!.phase, SendPhase.over);
         expect(send.shown!.ok, isTrue);
         expect(send.shown!.devices.single.files.single.source, copy.path);
+        // The copy lies where no other app reads: drawn, not opened.
+        expect(send.shown!.devices.single.files.single.opens, isFalse);
         expect(copy.existsSync(), isTrue);
         send.closeShown();
         expect(copy.existsSync(), isFalse);

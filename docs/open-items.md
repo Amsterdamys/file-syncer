@@ -37,11 +37,16 @@ leave something behind.
   A question box that is open over a page that is put away stays over
   Home.
 - **Pictures on the page of a send and in Activity's list**
-  (`docs/decisions.md`): seen in tests only, which look at what the
-  widgets are given. Not seen on any device: the pictures themselves;
-  how a long list of transfers scrolls with five small pictures each
-  (each is decoded small, when its card comes into view); a wide
-  window.
+  (`docs/decisions.md`). Seen on a real Android phone (Redmi Note 11
+  Pro+, 2026-12-18, test version 2.4.1): the page of an arrival and the
+  page of a send draw the real pictures; a tap on a received picture
+  brings the system's "Open with"; a closed transfer in Activity shows
+  its files small. Not seen: how a long list of transfers scrolls with
+  five small pictures each (each is decoded small, when its card comes
+  into view); a wide window; a computer. A picture sent from the
+  phone's media picker cannot be opened from the page of its send (it
+  is a copy in the app's own folder): opening the original would need
+  the picker's address to be kept.
 - **Results that go when a computer's window is closed**
   (`docs/decisions.md`): seen in one widget test, which says "hidden"
   itself. Not seen: that macOS and Windows say "hidden" for a window

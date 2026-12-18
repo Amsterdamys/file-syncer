@@ -4055,6 +4055,11 @@ without going in. Same with receiving."
 - **The page of a send draws each picture from the file that is
   sent**, from the first moment, and a tap opens the file
   (`_Row.path` in `send_controller.dart`, `fileGroupsOf`).
+- **A copy made only for sending is drawn and not opened**
+  (`FileView.opens`). Pictures chosen with Android's media picker are
+  such copies: they lie in the app's own folder, where no viewer reads.
+  Seen on the test phone on 2026-12-18: the tap did nothing. A file
+  chosen where it lies (a computer, Android's **Files**) opens.
 - **A copy made only for sending is kept while the page of its send
   is on the screen**, also when all of it went; it is deleted when the
   page is closed or left (`SendController._release`). Before, it was

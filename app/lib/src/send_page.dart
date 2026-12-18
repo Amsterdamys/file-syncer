@@ -360,7 +360,7 @@ QueueView fileGroupsOf(
         // device's own that is sent) shows itself small, and a tap
         // opens it.
         source: thumbs ? file.source : null,
-        onOpen: file.source != null && onOpen != null
+        onOpen: file.source != null && file.opens && onOpen != null
             ? () => onOpen(file)
             : null,
         openHint: openHint,

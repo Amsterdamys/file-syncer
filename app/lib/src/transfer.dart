@@ -36,6 +36,7 @@ class FileView {
     this.lost = false,
     this.modified,
     this.source,
+    this.opens = true,
     this.copy = false,
     this.savedAs,
   });
@@ -62,6 +63,11 @@ class FileView {
   /// file that arrived: where it was saved, for its page to draw that
   /// picture and to open the file.
   final String? source;
+
+  /// Whether what lies at [source] can be opened by another app. Not a
+  /// copy made only for sending: it lies in the app's own folder, where
+  /// (on a phone) no viewer reads. It is drawn all the same.
+  final bool opens;
 
   /// Of a file that was to be sent again: it can no longer be read on
   /// this device (it was moved or deleted, or its disk is gone), so it

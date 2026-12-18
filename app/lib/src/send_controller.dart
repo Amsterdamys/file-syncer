@@ -495,6 +495,10 @@ class _Row {
   /// a small picture of it from there, and opens it.
   String? path;
 
+  /// Whether [path] is a copy made only for sending, which no other
+  /// app can open.
+  bool own = false;
+
   /// It is on the other device.
   bool get there => stage.there;
 
@@ -524,6 +528,7 @@ class _Row {
     copy: act == _Act.copy,
     savedAs: savedAs,
     source: path,
+    opens: !own,
   );
 }
 
@@ -2725,8 +2730,7 @@ class SendController extends ChangeNotifier {
       // the page draws its pictures from the copies, and opens them.
       final kept =
           group == _shown ||
-          (!group.ok &&
-              (group == _unreviewed || _wanting.contains(group)));
+          (!group.ok && (group == _unreviewed || _wanting.contains(group)));
       if (kept) return false;
       _deleteFiles(group.copies);
       return true;
@@ -3308,11 +3312,13 @@ class SendController extends ChangeNotifier {
         if (kind == OfferKind.files)
           for (final (i, file) in files.indexed)
             _Row(
-              i,
-              fileName(file),
-              sizes?[i] ?? _sizeNow(file),
-              _folders[file.path],
-            )..path = file.path,
+                i,
+                fileName(file),
+                sizes?[i] ?? _sizeNow(file),
+                _folders[file.path],
+              )
+              ..path = file.path
+              ..own = group.copies.any((copy) => copy.path == file.path),
       ]);
       group.sends.add(send);
       // What the check found on this device, and what the user chose
