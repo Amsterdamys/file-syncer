@@ -19,7 +19,12 @@ version on the laptop (2.6.0+19, listening, three devices online). And for
 the first time since 1.5.0 somebody watched an installed app do it: the
 published 2.5.0 in the emulator found 2.6.0 with **Check for updates**,
 fetched it, asked for **Allow from this source** and installed it at the
-second press.
+second press. The same evening the published APK on the Redmi: two files
+received, both on top of Recent files, ticked, seen as squares and in full
+size with the ticks kept, shared by link and fetched by Chrome on a Mac
+(25 MB in 1.4 seconds, byte for byte); after **Stop sharing** nothing
+answered. Not watched: an installed Windows app that updates itself to
+2.6.0.
 
 **Fixed with it:** every published version from 2.0 to 2.5.0 can go deaf.
 A connection that breaks off right after its handshake keeps one of the 64
