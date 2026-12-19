@@ -26,7 +26,11 @@ in Chrome on a Mac over the home Wi-Fi: 2 seconds, every file byte for
 byte. The same with the phone's screen off for a minute, and while another
 app was in front. Left alone, the link ended by itself when its hour was
 over: refused from then on, its wake lock let go, the notification "Ready
-to receive" again.
+to receive" again. And with the app swiped away from the recent apps (there
+and on a HONOR, MagicOS on Android 17): the link went on, with its service
+and its wake lock, a film of 40 MB arrived byte for byte, and the app
+opened again on the link's page with **Downloaded**; **Stop sharing** ended
+it.
 
 **Seen of sharing by link:** on an Android emulator (API 35, release
 build), a copy of the Mac app, and the iPhone simulator; the page in
@@ -48,12 +52,12 @@ review). In the iPhone simulator Home has no such card, as meant.
 
 **Seen by nobody yet:**
 
-- Either of them on a HONOR, a real Mac or a Windows computer; on the
-  Redmi, a link while the app is swiped away from the recent apps.
+- Either of them on a real Mac or a Windows computer.
 - The page of a link on a real iPhone or iPad, in Safari itself on a
   Mac, in the messengers' own small browsers, and in other browsers of
   Android phones (Samsung's, Xiaomi's, Firefox); a file of several GB in
-  a phone's browser; **Sent by link** in Activity on a device.
+  a phone's browser. (**Sent by link** in Activity was seen on the Android
+  emulator.)
 - What a Mac asks before the app may look into Desktop, Documents and
   Downloads, and what the page says after a "Don't Allow" (by the tests it
   names the folder under the list). A copy with another home folder is
@@ -62,11 +66,22 @@ review). In the iPhone simulator Home has no such card, as meant.
   were run on the build laptop, Windows 10: it names all six folders, and
   a file from 2020 that was just put there counts as new.)
 
+**Seen once and not explained** (Redmi, 2026-12-19, steps played by a
+script over adb): a press on **Share 1 file** in Recent files did nothing,
+and the tick that had been there a second before was gone. The next try
+went through, and so did every other one (HONOR once, emulator twelve
+times, half of them in an app just started). No link was begun, and the
+app was neither left nor opened again meanwhile. The code has no path
+that gives this but a second touch on the file's row; perhaps the phone
+played the script's last touch again when `uiautomator dump` ended. To
+check: tick a file there, run the dump a few times, see whether the tick
+stays.
+
 **Also in it: a device that is there and slow is no longer shown offline**
 (`docs/decisions.md`, 2026-12-19). Seen on the Android emulator: ten
-starts, ten times found, where 2.5.0 missed it in most. Not seen on a
-real phone, where it should show as devices that are green at once after
-the app starts.
+starts, ten times found, where 2.5.0 missed it in most; and on the Redmi:
+the three devices that were there were green seven seconds after the
+start.
 
 **Not built, on purpose or for later:**
 
