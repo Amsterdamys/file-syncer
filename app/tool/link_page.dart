@@ -3,7 +3,8 @@
 ///
 ///     cd app && dart run tool/link_page.dart [--minutes 10] [--host h] file…
 ///
-/// It prints the link and the code, says what happens, and stops with
+/// A folder is shared as its files, each named with where it lies, as the
+/// app does. It prints the link and the code, says what happens, and stops with
 /// Ctrl-C. Without a file it shares three it makes itself.
 library;
 
@@ -17,7 +18,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 Future<void> main(List<String> args) async {
   var minutes = 10;
   var host = '127.0.0.1';
-  final paths = <String>[];
+  final paths = <(String path, String name)>[];
   for (var i = 0; i < args.length; i++) {
     switch (args[i]) {
       case '--minutes':
@@ -25,7 +26,14 @@ Future<void> main(List<String> args) async {
       case '--host':
         host = args[++i];
       default:
-        paths.add(args[i]);
+        if (Directory(args[i]) case final folder when folder.existsSync()) {
+          final above = folder.absolute.parent.path.length + 1;
+          for (final one in folder.absolute.listSync(recursive: true)) {
+            if (one is File) paths.add((one.path, one.path.substring(above)));
+          }
+        } else {
+          paths.add((args[i], File(args[i]).uri.pathSegments.last));
+        }
     }
   }
   Directory? made;
@@ -41,7 +49,7 @@ Future<void> main(List<String> args) async {
         ..writeAsBytesSync([
           for (var i = 0; i < bytes; i++) random.nextInt(256),
         ]);
-      paths.add(file.path);
+      paths.add((file.path, name));
     }
   }
   final web = linkWebPage(
@@ -52,11 +60,11 @@ Future<void> main(List<String> args) async {
   final code = newCode();
   final server = await LinkServer.start(
     files: [
-      for (final path in paths)
+      for (final (path, name) in paths)
         if (File(path).statSync() case final stat)
           LinkFile(
             path: path,
-            name: path.split(Platform.pathSeparator).last,
+            name: name,
             bytes: stat.size,
             changed: stat.modified,
           ),

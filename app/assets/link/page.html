@@ -359,7 +359,9 @@ footer p { margin: 5px 0 0; color: inherit; }
       };
 
       const save = () => {
-        const link = el('a', { href: address, download: file.name });
+        // A file of a folder is named with where it lies: it is saved
+        // under its own name.
+        const link = el('a', { href: address, download: file.name.split('/').pop() });
         document.body.append(link);
         link.click();
         link.remove();

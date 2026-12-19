@@ -6,6 +6,10 @@
 // the right one, the downloads, a network that goes away in the middle.
 //
 //   node tool/check_link_page.mjs [folder for the pictures]
+//   node tool/check_link_page.mjs --link http://…#… --code '418 205' [folder]
+//
+// With --link it opens a link that a real device made and downloads all of
+// its files, and compares them with those of the same names in [folder].
 //
 // Every line it prints is something it saw; the first wrong one ends it
 // with an error. With a folder it also leaves a picture of each state
@@ -21,7 +25,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pictures = process.argv[2] && resolve(process.argv[2]);
+const given = {};
+const rest = [];
+for (let i = 2; i < process.argv.length; i++) {
+  const named = /^--(link|code)$/.exec(process.argv[i]);
+  if (named) given[named[1]] = process.argv[++i];
+  else rest.push(process.argv[i]);
+}
+const pictures = !given.link && rest[0] && resolve(rest[0]);
 if (pictures) mkdirSync(pictures, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'link-page-'));
 const started = [];
@@ -51,10 +62,14 @@ writeFileSync(join(files, 'Report.pdf'), randomBytes(700_123));
 writeFileSync(join(files, 'Film.mp4'), randomBytes(60 * 262_144));
 writeFileSync(join(files, 'empty.txt'), '');
 writeFileSync(join(files, '<img src=x onerror=boom()>.txt'), 'only a name');
+// And a folder: its file is named with where it lies, and saved without.
+const trip = join(work, 'Trip');
+mkdirSync(join(trip, 'day 1'), { recursive: true });
+writeFileSync(join(trip, 'day 1', 'b.bin'), randomBytes(5000));
 
 /** Shares [names] with the app's own server; its link, its code, and what it says. */
 async function share(names) {
-  const dart = spawn('dart', ['run', 'tool/link_page.dart', ...names.map((name) => join(files, name))], { cwd: join(root, 'app') });
+  const dart = spawn('dart', ['run', 'tool/link_page.dart', ...names.map((name) => resolve(files, name))], { cwd: join(root, 'app') });
   started.push(dart);
   let said = '';
   dart.stdout.on('data', (data) => { said += data; });
@@ -160,22 +175,55 @@ class Tab {
 
 const press = (name) => `[...document.querySelectorAll('.file')].find((f) => f.querySelector('b').textContent === ${JSON.stringify(name)}).querySelector('button').click()`;
 
-async function main() {
-  const profile = join(work, 'profile');
-  const saved = join(work, 'saved');
-  mkdirSync(saved);
+const profile = join(work, 'profile');
+const saved = join(work, 'saved');
+mkdirSync(saved);
+
+/** A tab of a Chrome without a window, which saves into [saved]. */
+async function browser() {
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank',
   ], { stdio: 'ignore' });
   started.push(chrome);
-  const [many, alone] = await Promise.all([
-    share(readdirSync(files)),
-    share(['Пляж & море.png']),
-  ]);
   const active = join(profile, 'DevToolsActivePort');
   const port = await until('Chrome', () => existsSync(active) && readFileSync(active, 'utf8').split('\n')[0], 30);
   const tab = await Tab.open(port);
   await tab.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: saved });
+  await tab.look('en-US');
+  return tab;
+}
+
+/** Downloads all that a real device shares, and compares it with [originals]. */
+async function device(link, code, originals) {
+  const tab = await browser();
+  await tab.go(link);
+  await tab.sees('Someone shares a file with you');
+  await tab.give(code);
+  await tab.sees('Download');
+  const names = await tab.run('[...document.querySelectorAll(".file b")].map((b) => b.textContent)');
+  console.log(`  ${names.length} files`);
+  for (const name of names) {
+    const own = name.split('/').pop();
+    const at = join(saved, own);
+    const began = Date.now();
+    await tab.run(press(name));
+    await until(`${name} on the disk`, () => existsSync(at), 600);
+    const took = (Date.now() - began) / 1000;
+    const bytes = readFileSync(at);
+    const speed = `${(bytes.length / 1e6).toFixed(1)} MB in ${took.toFixed(1)} s`;
+    if (originals) must(`${name} arrived byte for byte (${speed})`, sha(bytes) === sha(readFileSync(join(originals, own))));
+    else ok(`${name} arrived (${speed})`);
+  }
+  must('no error and nothing that the policy stopped', tab.trouble.length === 0);
+}
+
+async function main() {
+  const tab = await browser();
+  const [many, alone, folder] = await Promise.all([
+    share(readdirSync(files)),
+    share(['Пляж & море.png']),
+    share([trip]),
+  ]);
   const wrong = many.code === '111 111' ? '222222' : '111111';
 
   console.log('A link for several files');
@@ -215,6 +263,13 @@ async function main() {
   await until('the sender hears of all five', () => (many.said().match(/LinkGiven/g) ?? []).length === 5);
   ok('the sender heard of all five');
   await tab.picture('4-downloaded');
+
+  await tab.go(folder.link);
+  await tab.give(folder.code);
+  await tab.sees('Trip/day 1/b.bin');
+  await tab.run(press('Trip/day 1/b.bin'));
+  await until('it', () => existsSync(join(saved, 'b.bin')), 20);
+  must('a file of a folder is saved under its own name', sha(readFileSync(join(saved, 'b.bin'))) === sha(readFileSync(join(trip, 'day 1', 'b.bin'))));
 
   console.log('A network that goes away');
   const wire = await line(many.link);
@@ -293,7 +348,7 @@ async function main() {
   ok('a device that does not answer, and a new try');
 
   console.log('What the browser asked for');
-  const own = new Set([many.link, alone.link, wire.link].map((link) => new URL(link).origin));
+  const own = new Set([many.link, alone.link, folder.link, wire.link].map((link) => new URL(link).origin));
   const asked = tab.asked.filter((r) => !/^(about|blob|data):/.test(r.url));
   must('only the device that shares', asked.every((r) => own.has(new URL(r.url).origin)));
   const keys = [many.link, alone.link].map((link) => link.split('#')[1]);
@@ -306,7 +361,8 @@ async function main() {
 
 let failed = false;
 try {
-  await main();
+  if (given.link) await device(given.link, given.code, rest[0] && resolve(rest[0]));
+  else await main();
   console.log('All of it as it should be.');
 } catch (error) {
   failed = true;
