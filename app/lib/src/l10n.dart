@@ -1457,6 +1457,9 @@ abstract class Strings {
   String showFilesOf(String transfer);
   String hideFilesOf(String transfer);
   String toWho(String who);
+
+  /// After "Sent": what was shared by link ("Sent by link").
+  String get activityByLink;
   String fromWho(String who);
   String toWhoHead(String who);
   String fromWhoHead(String who);
@@ -3536,6 +3539,9 @@ class _En extends Strings {
   String hideFilesOf(String transfer) => 'Hide files: $transfer';
   @override
   String toWho(String who) => 'to $who';
+
+  @override
+  String get activityByLink => 'by link';
   @override
   String fromWho(String who) => 'from $who';
   @override
@@ -5862,6 +5868,9 @@ class _Ru extends Strings {
   String hideFilesOf(String transfer) => 'Скрыть файлы: $transfer';
   @override
   String toWho(String who) => 'на $who';
+
+  @override
+  String get activityByLink => 'по ссылке';
   @override
   String fromWho(String who) => 'от $who';
   @override
@@ -8184,6 +8193,9 @@ class _Sr extends Strings {
   String hideFilesOf(String transfer) => 'Sakrij fajlove: $transfer';
   @override
   String toWho(String who) => 'na $who';
+
+  @override
+  String get activityByLink => 'linkom';
   @override
   String fromWho(String who) => 'od $who';
   @override

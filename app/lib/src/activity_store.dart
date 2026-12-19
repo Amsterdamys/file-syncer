@@ -330,6 +330,12 @@ class ActivityFilter {
   int get hashCode => Object.hash(direction, peer, category, needle);
 }
 
+/// The id that stands in a device's place for what was shared by link:
+/// who took it is not known. No device has it (theirs are hex digits).
+/// The name beside it is only what a search finds; the pages say it in
+/// the user's language (`peerName`).
+const String kLinkPeerId = 'link';
+
 /// A device as a record names it: its id, and the name it had then.
 class ActivityPeer {
   const ActivityPeer(this.id, this.name);

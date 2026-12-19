@@ -625,7 +625,7 @@ class _ActivityScreenState extends State<ActivityScreen>
     final phone = Device.phoneOf(context);
     final pad = phone ? kTidePagePad : 16.0;
     final summary = [
-      ?_peerName,
+      if (_peer == kLinkPeerId) s.linkButton else ?_peerName,
       if (_category != ActivityCategory.all) s.activityCategory(_category),
     ].join(' · ');
     final live =
@@ -1404,7 +1404,7 @@ class _ActivityFilterPageState extends State<ActivityFilterPage> {
               for (final peer in widget.peers)
                 _Choice(
                   key: ValueKey('filter-peer-${peer.id}'),
-                  label: peer.name,
+                  label: peerName(s, peer),
                   chosen: _peer == peer.id,
                   onTap: () => setState(() => _peer = peer.id),
                 ),

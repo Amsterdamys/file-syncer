@@ -278,6 +278,63 @@ void main() {
       expect(within(card('text'), 'Text message'), findsOneWidget);
     });
 
+    for (final (lang, head, name) in [
+      ('en', 'Sent by link', 'By link'),
+      ('ru', 'Отправлено по ссылке', 'По ссылке'),
+      ('sr', 'Poslato linkom', 'Linkom'),
+    ]) {
+      testWidgets('what was shared by link says so in $lang, on the list, on '
+          'its page and in the filter, and is not offered again', (
+        tester,
+      ) async {
+        app.current = app.current.copyWith(language: lang);
+        history
+          ..add(
+            transfer(
+              'link',
+              DateTime.utc(2026, 12, 15, 10, 20),
+              names: ['Beach.jpg'],
+              peers: const [ActivityPeer(kLinkPeerId, 'By link')],
+              dir: camera,
+            ),
+          )
+          ..add(
+            transfer(
+              'mac',
+              DateTime.utc(2026, 12, 15, 9),
+              names: ['Notes.txt'],
+            ),
+          );
+        final id = history.activity.page()!.ops.first.id;
+        final row = find.byKey(ValueKey('activity-op-$id'));
+        await pump(tester);
+        expect(within(row, head), findsOneWidget);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(rich(head), findsWidgets);
+        expect(
+          within(
+            find.byKey(const ValueKey('activity-outcome-link')),
+            name,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('activity-retry')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('activity-choose-again')),
+          findsNothing,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip(app.strings.filterActivity));
+        await tester.pumpAndSettle();
+        final choice = find.byKey(const ValueKey('filter-peer-link'));
+        expect(within(choice, name), findsOneWidget);
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+      });
+    }
+
     testWidgets('Sent and Received narrow the list, and the days count '
         'what is left', (tester) async {
       seed(history);

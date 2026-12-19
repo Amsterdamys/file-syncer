@@ -369,6 +369,60 @@ ActivityDraft syncArrivalRecord({
   );
 }
 
+/// The record of what somebody took by link: of [files], those at the
+/// places [given]. [name] is the user's word for "by link", for the
+/// search. Nobody is named: who it was is not known. [copies] are the
+/// paths that were made only for the link.
+ActivityDraft linkRecord({
+  required String key,
+  required DateTime at,
+  required String name,
+  required List<LinkFile> files,
+  required Set<int> given,
+  Set<String> copies = const {},
+}) {
+  final places = given.toList()..sort();
+  (String?, String) split(LinkFile file) {
+    final cut = file.name.lastIndexOf('/');
+    return (
+      cut < 0 ? null : file.name.substring(0, cut),
+      file.name.substring(cut + 1),
+    );
+  }
+
+  final top = sharedTopFolder([for (final at in places) split(files[at]).$1]);
+  return ActivityDraft(
+    key: key,
+    at: at,
+    direction: ActivityDirection.sent,
+    kind: top == null ? ActivityKind.files : ActivityKind.folder,
+    folder: top,
+    files: [
+      for (final at in places)
+        () {
+          final (folder, own) = split(files[at]);
+          return ActivityDraftFile(
+            item: '$at',
+            place: at,
+            name: own,
+            folder: folder,
+            bytes: files[at].bytes,
+            localName: own,
+            localPath: copies.contains(files[at].path) ? null : files[at].path,
+          );
+        }(),
+    ],
+    outcomes: [
+      for (final at in places)
+        ActivityDraftOutcome(
+          item: '$at',
+          peer: ActivityPeer(kLinkPeerId, name),
+          outcome: ActivityOutcome.delivered,
+        ),
+    ],
+  );
+}
+
 /// One file of a batch of an auto-sync folder that this device copied to
 /// another: where it lies in the source folder ([relPath], parts joined
 /// with `/`), and whether the device took it now or had the same file.

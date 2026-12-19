@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:screensync/src/activity.dart';
 import 'package:screensync/src/link_share.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/vpn.dart';
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'activity_samples.dart';
 import 'fakes.dart';
 import 'link_fakes.dart';
 
@@ -564,6 +566,118 @@ void main() {
         ]),
         '172.20.10.1',
       );
+    });
+  });
+
+  group('Activity', () {
+    late History history;
+
+    setUp(() {
+      history = History();
+      app.activity = history.activity;
+    });
+
+    List<ActivityOp> ops() => history.activity.page()!.ops;
+
+    test('has nothing of a link that nobody took anything from', () async {
+      await links.share([put('a.txt'), put('b.txt')]);
+      doors.last
+        ..tell(const LinkWrongCode(4))
+        ..tell(const LinkOpened(1))
+        ..tell(const LinkGiving(1, 0, 5))
+        ..tell(const LinkBroken(1, 0));
+      links.stop();
+      expect(ops(), isEmpty);
+    });
+
+    test('has one record of a link, with each file that somebody has, where '
+        'it lies here, and when the last one went', () async {
+      await links.share([
+        put('Beach.jpg', bytes: 10),
+        put('Report.pdf', bytes: 5),
+        put('copy.txt', bytes: 3, temporary: true),
+      ]);
+      now = DateTime.utc(2026, 12, 19, 12, 1);
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(ops().single.fileCount, 1);
+      now = DateTime.utc(2026, 12, 19, 12, 2);
+      doors.last
+        ..tell(const LinkGiven(1, 2))
+        // Again, and to somebody else.
+        ..tell(const LinkGiven(2, 0));
+      links.stop();
+      final op = ops().single;
+      expect(op.direction, ActivityDirection.sent);
+      expect(op.kind, ActivityKind.files);
+      expect(op.result, ActivityResult.done);
+      expect(op.at.toUtc(), now);
+      expect(op.bytes, 13);
+      expect(op.peers.single.id, kLinkPeerId);
+      expect(
+        [
+          for (final f in history.activity.files(op.id))
+            (f.name, f.folder, f.bytes, f.localPath),
+        ],
+        [
+          ('Beach.jpg', null, 10, '${folder.path}/Beach.jpg'),
+          ('copy.txt', null, 3, null),
+        ],
+      );
+      expect(history.activity.outcomes(op.id).map((o) => (o.item, o.outcome)), [
+        ('0', ActivityOutcome.delivered),
+        ('2', ActivityOutcome.delivered),
+      ]);
+    });
+
+    test('names the folder when all of them are of one', () async {
+      await links.share([
+        put('a.jpg', inside: 'Trip'),
+        put('b.jpg', inside: 'Trip/day 1'),
+      ]);
+      doors.last.tell(const LinkGiven(1, 1));
+      final op = ops().single;
+      expect(op.kind, ActivityKind.folder);
+      expect(op.folder, 'Trip');
+      final file = history.activity.files(op.id).single;
+      expect((file.name, file.folder), ('b.jpg', 'Trip/day 1'));
+    });
+
+    test('has the last file of a link that goes by itself, and another '
+        'record for another link', () async {
+      await links.share([put('a.txt')]);
+      links.hide();
+      doors.last
+        ..tell(const LinkGiving(1, 0, 5))
+        ..tell(const LinkOver(LinkEnd.expired))
+        ..tell(const LinkGiven(1, 0));
+      expect(links.link, isNull);
+      expect(ops(), hasLength(1));
+      await links.share([put('b.txt')]);
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(ops(), hasLength(2));
+      await links.again();
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(ops(), hasLength(3));
+    });
+
+    test('that was cleared gets only what is taken after that', () async {
+      await links.share([put('a.txt'), put('b.txt')]);
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(history.activity.clear(), isTrue);
+      expect(ops(), isEmpty);
+      doors.last.tell(const LinkGiven(1, 1));
+      final op = ops().single;
+      expect(history.activity.files(op.id).map((f) => f.name), ['b.txt']);
+    });
+
+    test('that cannot be written changes nothing about the link', () async {
+      history.tag = null;
+      await links.share([put('a.txt')]);
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(links.link!.givenCount, 1);
+      app.activity = null;
+      doors.last.tell(const LinkGiven(1, 0));
+      expect(links.link!.givenCount, 1);
     });
   });
 }

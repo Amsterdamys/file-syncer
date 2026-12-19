@@ -14,6 +14,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:screensync_protocol/protocol.dart';
 import 'package:screensync_receiver/screensync_receiver.dart';
 
+import 'activity.dart';
+import 'activity_recording.dart';
 import 'controller.dart';
 import 'link_door.dart';
 import 'link_web.dart';
@@ -75,6 +77,12 @@ class SharedLink {
   final String code;
 
   List<LinkFile> _files = const [];
+
+  /// Its record in Activity, and which of its files that names. After
+  /// the history was cleared it is another one, without what went before.
+  String _record = newActivityKey();
+  final _recorded = <int>{};
+  int? _history;
   LinkStage _stage = LinkStage.opening;
   LinkTrouble? _trouble;
   LinkEnd? _end;
@@ -385,6 +393,7 @@ class LinkShare extends ChangeNotifier {
       case LinkGiven(:final browser, :final file):
         link._going.remove((browser, file));
         link._given.add(file);
+        _record(link, file);
       case LinkBroken(:final browser, :final file):
         link._going.remove((browser, file));
         link._broken.add(file);
@@ -403,6 +412,34 @@ class LinkShare extends ChangeNotifier {
       return _forget();
     }
     _changed();
+  }
+
+  /// Writes into Activity that somebody has [file] of [link]: one record
+  /// for the link, which grows with each file. What nobody took is not in
+  /// it.
+  void _record(SharedLink link, int file) {
+    final activity = app.activity;
+    if (activity == null) return;
+    if (link._history != activity.generation) {
+      if (link._recorded.isNotEmpty) link._record = newActivityKey();
+      link._recorded.clear();
+      link._history = activity.generation;
+    }
+    link._recorded.add(file);
+    activity.record(
+      linkRecord(
+        key: link._record,
+        at: now(),
+        name: app.strings.linkButton,
+        files: link._files,
+        given: link._recorded,
+        // The path of a copy that goes with the link leads nowhere.
+        copies: {
+          for (final picked in _picked)
+            if (picked.temporary) picked.file.path,
+        },
+      ),
+    );
   }
 
   Future<void> _lookAround(SharedLink link) async {

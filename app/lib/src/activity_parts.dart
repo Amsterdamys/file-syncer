@@ -17,11 +17,16 @@ import 'symbols.dart';
 Color directionColor(Palette p, ActivityDirection direction) =>
     direction == ActivityDirection.sent ? p.accent : p.good;
 
+/// How the pages name [peer]: the device by its name; what was shared by
+/// link has none, and says that.
+String peerName(Strings s, ActivityPeer peer) =>
+    peer.id == kLinkPeerId ? s.linkButton : peer.name;
+
 /// The device of [op] as its header names it: its name, or how many
 /// there are.
 String whoOf(Strings s, ActivityOp op) => switch (op.peers) {
   [] => '',
-  [final one] => one.name,
+  [final one] => peerName(s, one),
   final many => s.activityDevices(many.length),
 };
 
@@ -44,6 +49,9 @@ List<String> troublesOf(Strings s, ActivityOp op) => [
 /// direction's colour ("Sent"; empty for a transfer with a trouble, which
 /// has "To"/"From" in plain ink) and the rest.
 (String lead, String rest) headOf(Strings s, ActivityOp op, {String? who}) {
+  if (op.peers case [ActivityPeer(id: kLinkPeerId)]) {
+    return (s.activitySent, s.activityByLink);
+  }
   final name = who ?? whoOf(s, op);
   final sent = op.direction == ActivityDirection.sent;
   if (op.attention) {

@@ -303,7 +303,7 @@ class _ActivityRecordState extends State<ActivityRecord> {
               _Line(
                 key: ValueKey('activity-outcome-${outcome.peer.id}'),
                 // What arrived has one line, of this device's saving.
-                label: sent ? outcome.peer.name : s.activityStatus,
+                label: sent ? peerName(s, outcome.peer) : s.activityStatus,
                 note: [
                   if (outcome.savedAs case final saved?
                       when saved != file?.name)
