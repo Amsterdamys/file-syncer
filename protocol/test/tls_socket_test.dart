@@ -415,6 +415,35 @@ void main() {
       expect(bodies, hasLength(1));
     });
 
+    test('a body is not counted either when it comes in one go with headers '
+        'of almost the limit, while the device was busy', () async {
+      final socket = await visit();
+      socket.done.ignore();
+      final answers = BytesBuilder();
+      socket.listen(answers.add, onError: (Object _) {});
+      for (var i = 1; i <= 3; i++) {
+        final head =
+            'PUT /a HTTP/1.1\r\nHost: x\r\nx-folder: ${'a' * 60000}\r\n'
+            'Content-Length: 900000\r\n\r\n';
+        socket.add([...head.codeUnits, ...pattern(900000)]);
+        // Nothing is read meanwhile: all that the system holds is there
+        // at once then.
+        await Future<void>.delayed(Duration.zero);
+        sleep(const Duration(milliseconds: 100));
+        await eventually(() => bodies.length == i);
+        await eventually(
+          () =>
+              'HTTP/1.1 200'
+                  .allMatches(String.fromCharCodes(answers.toBytes()))
+                  .length ==
+              i,
+        );
+      }
+      expect(bodies, [900000, 900000, 900000]);
+      expect(bound.connections, 1);
+      socket.destroy();
+    });
+
     test('a body may be as long as it likes, again and again over one '
         'connection, and with long headers of its own', () async {
       final client = HttpClient()..badCertificateCallback = (_, _, _) => true;

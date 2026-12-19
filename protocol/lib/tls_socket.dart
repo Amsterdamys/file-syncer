@@ -793,11 +793,13 @@ class _TlsSocket extends Stream<Uint8List> implements SecureSocket {
         if (raw == null) break;
         final buffer = raw.read();
         if (buffer == null) break;
+        _controller.add(buffer);
+        // Only now: the server has read it, and where a request began in
+        // it, that is being answered and the rest was its body.
         if ((_headLimit, _heard) case (final most?, final heard?)) {
           _heard = heard + buffer.length;
-          if (heard + buffer.length > most) return destroy();
+          if (heard + buffer.length > most) destroy();
         }
-        _controller.add(buffer);
       case RawSocketEvent.write:
         _consumer.write();
       case RawSocketEvent.readClosed:
