@@ -480,6 +480,10 @@ class PhoneShell implements Shell {
   bool get revealsFiles => true;
 
   @override
+  Future<Uint8List?> smallPicture(String path, int side) =>
+      pictureFrom(phoneChannel, path, side);
+
+  @override
   bool get opensFiles => true;
 
   /// The app the phone has for such a file, or its question which one.

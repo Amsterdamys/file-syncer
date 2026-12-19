@@ -221,6 +221,16 @@ class FakeShell implements Shell {
   @override
   bool get revealsFiles => canReveal;
 
+  /// The small pictures this system makes, by the path of the file.
+  final pictures = <String, Uint8List>{};
+  final picturesAsked = <String>[];
+
+  @override
+  Future<Uint8List?> smallPicture(String path, int side) async {
+    picturesAsked.add(path);
+    return pictures[path];
+  }
+
   @override
   bool get opensFiles => canOpen;
 

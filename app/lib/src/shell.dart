@@ -254,6 +254,11 @@ abstract class Shell {
   /// nothing on an Android phone.
   Future<bool> revealFile(String path);
 
+  /// A small picture of the file at [path] as this system makes one, of a
+  /// film or a document: the bytes of a picture file, at most [side] wide
+  /// and high. `null` where it makes none; never throws.
+  Future<Uint8List?> smallPicture(String path, int side);
+
   /// Whether this system opens a file with its own viewer ([openFile]).
   bool get opensFiles;
 
@@ -349,6 +354,25 @@ abstract class Shell {
   /// too: only a Mac has that menu. The window that shows Settings sets it,
   /// and reads it back so as to clear only its own.
   abstract void Function()? onOpenSettings;
+}
+
+/// Asks the native part behind [channel] for the small picture of the file
+/// at [path] ([Shell.smallPicture]).
+Future<Uint8List?> pictureFrom(
+  MethodChannel channel,
+  String path,
+  int side,
+) async {
+  try {
+    return await channel.invokeMethod<Uint8List>('smallPicture', {
+      'path': path,
+      'side': side,
+    });
+  } on PlatformException {
+    return null;
+  } on MissingPluginException {
+    return null;
+  }
 }
 
 /// [Shell] on a Mac, through the method channel that `Shell.swift` answers.
@@ -511,6 +535,10 @@ class ChannelShell implements Shell {
 
   @override
   bool get revealsFiles => true;
+
+  @override
+  Future<Uint8List?> smallPicture(String path, int side) =>
+      pictureFrom(_channel, path, side);
 
   @override
   bool get opensFiles => true;

@@ -275,6 +275,10 @@ class IosShell implements Shell {
   @override
   bool get opensFiles => false;
 
+  /// Not asked yet: a film has the sign of its kind here.
+  @override
+  Future<Uint8List?> smallPicture(String path, int side) async => null;
+
   @override
   Future<bool> openFile(String path) async => false;
 

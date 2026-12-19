@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:file_selector_windows/file_selector_windows.dart';
@@ -13,6 +14,7 @@ import 'recent_files.dart';
 import 'recent_system.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'windows_picture.dart';
 
 /// What only Windows itself can do with the app's window. The runner
 /// (`windows/runner/flutter_window.cpp`) answers it.
@@ -265,6 +267,11 @@ class WindowShell implements Shell {
 
   @override
   bool get revealsFiles => true;
+
+  /// In an isolate: Windows reads a piece of the film meanwhile.
+  @override
+  Future<Uint8List?> smallPicture(String path, int side) =>
+      Isolate.run(() => windowsPicture(path, side));
 
   @override
   bool get opensFiles => true;

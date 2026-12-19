@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import 'activity.dart';
 import 'design.dart';
 import 'l10n.dart';
 import 'symbols.dart';
+import 'system_pictures.dart';
 
 // What the pages of Activity are made of: the words of a transfer, the
 // tile of its direction, a file's picture or sign, the chip of how it
@@ -262,9 +261,9 @@ class ActivityThumbStrip extends StatelessWidget {
 
 /// What stands before a file's name: its picture, small, made from the
 /// file itself when [picture] is set (the setting is on, the file is
-/// here and is a picture); else the sign of its kind. The picture is
-/// decoded small, for this row alone: nothing of it is kept on disk. A
-/// file that cannot be drawn after all has the sign.
+/// here and is a photo or a film); else the sign of its kind. The picture
+/// is made small, for this row alone: the app keeps nothing of it on disk.
+/// A file that cannot be drawn after all has the sign.
 class ActivityThumb extends StatelessWidget {
   const ActivityThumb({
     super.key,
@@ -299,26 +298,16 @@ class ActivityThumb extends StatelessWidget {
       ),
     );
     final path = file?.localPath;
-    if (!picture || path == null || !drawable(path)) return sign;
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    // The sign stands under the picture until that is drawn.
+    if (!picture || path == null) return sign;
     return ClipRRect(
       borderRadius: BorderRadius.circular(9),
-      child: Stack(
-        children: [
-          sign,
-          Image.file(
-            File(path),
-            key: const ValueKey('activity-thumb'),
-            width: width,
-            height: height,
-            fit: BoxFit.cover,
-            cacheWidth: (width * ratio).round(),
-            excludeFromSemantics: true,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => sign,
-          ),
-        ],
+      child: FilePicture(
+        path: path,
+        name: path,
+        width: width,
+        height: height,
+        sign: sign,
+        imageKey: const ValueKey('activity-thumb'),
       ),
     );
   }

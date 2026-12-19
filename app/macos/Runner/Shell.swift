@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import QuickLookThumbnailing
 import UserNotifications
 
 /// The macOS side of the `screensync/shell` channel: everything the Dart
@@ -47,6 +48,31 @@ final class Shell: NSObject {
     NSWorkspace.shared.openApplication(at: finder, configuration: config)
   }
 
+  /// The small picture Quick Look makes of a file, as Finder shows it: of
+  /// a film one of its frames, of a document its first page. `nil` for a
+  /// file it has none for, rather than the icon of its kind. Quick Look
+  /// reads the file in a process of its own.
+  private func smallPicture(of path: String, side: Int, _ result: @escaping FlutterResult) {
+    guard !path.isEmpty, side > 0 else { return result(nil) }
+    let request = QLThumbnailGenerator.Request(
+      fileAt: URL(fileURLWithPath: path),
+      size: CGSize(width: side, height: side),
+      scale: 1,
+      representationTypes: .thumbnail)
+    QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { made, _ in
+      let bytes = made.flatMap { picture -> Data? in
+        let opaque: [CGImageAlphaInfo] = [.none, .noneSkipFirst, .noneSkipLast]
+        let jpeg = opaque.contains(picture.cgImage.alphaInfo)
+        return NSBitmapImageRep(cgImage: picture.cgImage).representation(
+          using: jpeg ? .jpeg : .png,
+          properties: jpeg ? [.compressionFactor: 0.85] : [:])
+      }
+      DispatchQueue.main.async {
+        result(bytes.map { FlutterStandardTypedData(bytes: $0) })
+      }
+    }
+  }
+
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
@@ -82,6 +108,9 @@ final class Shell: NSObject {
       // inside the window: it comes forward as "Open File Syncer" does.
       (NSApp.delegate as? AppDelegate)?.showMainWindow()
       result(nil)
+    case "smallPicture":
+      smallPicture(of: args["path"] as? String ?? "",
+                   side: args["side"] as? Int ?? 0, result)
     case "copyText":
       let pasteboard = NSPasteboard.general
       pasteboard.clearContents()

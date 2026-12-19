@@ -5,6 +5,7 @@ import 'package:screensync/src/design.dart';
 import 'package:screensync/src/finder.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/widgets.dart';
 import 'package:screensync_protocol/protocol.dart';
 
@@ -66,6 +67,18 @@ void main() {
       await app.setLanguage('sr');
       await tester.pumpAndSettle();
       expect(cancelLabel(tester), 'Otkaži');
+    });
+
+    testWidgets('hands the system\'s small pictures of films and documents '
+        'to every list of files', (tester) async {
+      await tester.pumpWidget(
+        LocalizedApp(
+          app: app,
+          home: const FileThumb('VID_1.mp4', source: '/s/VID_1.mp4'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.picturesAsked, ['/s/VID_1.mp4']);
     });
 
     testWidgets('has the design\'s colours, light and dark, and says which '

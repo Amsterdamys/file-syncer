@@ -1,17 +1,31 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:screensync/src/design.dart';
 import 'package:screensync/src/l10n.dart';
 import 'package:screensync/src/sheets.dart';
+import 'package:screensync/src/system_pictures.dart';
 import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/view_page.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
 
+/// A red picture, four by four.
+final Uint8List _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAEAQMAAACTPww9AAAAIGNIUk0AAHomAACAhAAA+g'
+  'AAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAADUExURf8AABniCTcAAAAHdElNRQfqDBMR'
+  'AjD1XBxdAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEyLTE5VDE3OjAyOjQ4KzAwOjAwZk'
+  '+z1gAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMi0xOVQxNzowMjo0OCswMDowMBcSC2oA'
+  'AAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMTlUMTc6MDI6NDgrMDA6MDBAByq1AA'
+  'AAC0lEQVQI12NggAAAAAgAAS8g3TEAAAAASUVORK5CYII=',
+);
+
 /// The page that shows one file over the whole screen: a picture, a film,
-/// or the sign of a kind the app cannot show itself.
+/// the first page of a document, or the sign of a kind the app cannot show
+/// itself.
 void main() {
   setUpAll(fit.loadWordFont);
 
@@ -72,6 +86,7 @@ void main() {
     bool wordFont = false,
     double textScale = 1,
     Brightness look = Brightness.light,
+    SystemPictures? system,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -85,7 +100,9 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+            child: system == null
+                ? child!
+                : SystemPicturesScope(pictures: system, child: child!),
           ),
           home: Scaffold(
             body: Builder(
@@ -414,6 +431,48 @@ void main() {
       await tester.tap(find.text('Open in another app'));
       await tester.pumpAndSettle();
       expect(app.fakeShell.opened, [items[2].path]);
+    });
+  });
+
+  group('a document whose first page the system draws', () {
+    late List<(String, int)> asked;
+    SystemPictures drawing(Uint8List? page) {
+      asked = [];
+      return SystemPictures((path, side) async {
+        asked.add((path, side));
+        return page;
+      });
+    }
+
+    testWidgets('shows that page as large as it can, to be brought near, and '
+        'under it the button that opens it in another app', (tester) async {
+      await open(tester, first: 1, desktop: true, system: drawing(_png));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      // Large enough to be read.
+      expect(asked, [('/s/Download/Report.pdf', 2048)]);
+      expect(key('view-page'), findsOneWidget);
+      expect(key('view-sign'), findsNothing);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      final page = tester.getRect(find.byType(InteractiveViewer));
+      final button = tester.getRect(key('view-open'));
+      expect(page.height, greaterThan(400));
+      expect(page.bottom, lessThanOrEqualTo(button.top));
+      await tester.tap(key('view-open'));
+      await tester.pumpAndSettle();
+      expect(app.fakeShell.opened, ['/s/Download/Report.pdf']);
+    });
+
+    testWidgets('has the sign of its kind where there is no such page', (
+      tester,
+    ) async {
+      await open(tester, first: 1, system: drawing(null));
+      expect(asked, hasLength(1));
+      expect(key('view-page'), findsNothing);
+      expect(key('view-sign'), findsOneWidget);
+      expect(key('view-open'), findsOneWidget);
     });
   });
 

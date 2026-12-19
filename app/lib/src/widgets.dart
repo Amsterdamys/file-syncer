@@ -14,6 +14,7 @@ import 'recent_page.dart';
 import 'send_controller.dart';
 import 'settings.dart';
 import 'sheets.dart';
+import 'system_pictures.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
 
@@ -297,6 +298,9 @@ class LocalizedApp extends StatefulWidget {
 
 class _LocalizedAppState extends State<LocalizedApp>
     with WidgetsBindingObserver {
+  /// The pictures of films and documents, for every list of files.
+  late final _pictures = SystemPictures(widget.app.shell.smallPicture);
+
   @override
   void initState() {
     super.initState();
@@ -349,7 +353,7 @@ class _LocalizedAppState extends State<LocalizedApp>
               // over the page instead.
               systemNavigationBarContrastEnforced: false,
             ),
-            child: child!,
+            child: SystemPicturesScope(pictures: _pictures, child: child!),
           );
         },
         home: widget.home,

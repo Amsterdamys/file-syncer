@@ -67,6 +67,19 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('the small picture of a film or a document is made by the Mac\'s '
+      'own part; none where it makes none', () async {
+    expect(await shell.smallPicture('/x/a.pdf', 160), isNull);
+    answer = Uint8List.fromList([1, 2, 3]);
+    expect(await shell.smallPicture('/x/a.pdf', 160), [1, 2, 3]);
+    expect(calls.last.method, 'smallPicture');
+    expect(calls.last.arguments, {'path': '/x/a.pdf', 'side': 160});
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'no');
+    });
+    expect(await shell.smallPicture('/x/a.pdf', 160), isNull);
+  });
+
   test('a file of the history is opened by the system\'s own `open`; a '
       'failure is said, never thrown', () async {
     final started = <List<String>>[];

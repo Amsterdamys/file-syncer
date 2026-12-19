@@ -97,6 +97,11 @@ object Engine {
                 result.success(null)
             }
             "recentFiles" -> Files.recent(app, call.argument<Int>("most") ?: 0, result)
+            "smallPicture" -> Pictures.make(
+                call.argument<String>("path"),
+                call.argument<Int>("side") ?: 0,
+                result,
+            )
             "openFile" -> Files.open(activity ?: app, call.argument<String>("path"), result)
             "revealFile" -> result.success(
                 Files.reveal(activity ?: app, call.argument<String>("path")),

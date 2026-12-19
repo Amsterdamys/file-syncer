@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'parts.dart';
 import 'review_sort.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'system_pictures.dart';
 import 'transfer.dart';
 import 'transfer_parts.dart';
 
@@ -692,11 +692,12 @@ _Thumb _thumbOf(String name) {
 /// sign for a video, a pink page that says PDF, a grey page for the rest
 /// (`fileArt` in the design's `views.js`).
 ///
-/// With a [source] (a picture that is chosen and can be read on this
-/// device) the picture itself is drawn in that place, decoded no bigger
-/// than it is shown, and never the whole picture into memory; the drawn
-/// one stands there until it is ready and where it cannot be drawn. A
-/// film keeps the drawn one: nothing here makes a picture of a film.
+/// With a [source] (a photo or a film that can be read on this device)
+/// its own picture is drawn in that place ([FilePicture]): the photo
+/// itself, decoded no bigger than it is shown, and never the whole photo
+/// into memory; one of the film's, where the system makes one. The drawn
+/// one stands there until it is ready and where there is none. A document
+/// keeps it: so small, its first page is a white spot.
 class FileThumb extends StatelessWidget {
   const FileThumb(this.name, {super.key, this.source});
 
@@ -711,27 +712,17 @@ class FileThumb extends StatelessWidget {
     final kind = _thumbOf(name);
     final drawn = _drawn(context, p, kind);
     final source = this.source;
-    if (kind != _Thumb.image || source == null) return drawn;
-    final dots = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    if (source == null || fileKind(name) == FileKind.other) return drawn;
     return ExcludeSemantics(
-      child: SizedBox(
-        width: 44,
-        height: 40,
-        child: Image(
-          key: const ValueKey('thumb-own'),
-          // Decoded 44 wide, as it is shown; its height follows.
-          image: ResizeImage(
-            FileImage(File(source)),
-            width: (44 * dots).round(),
-            policy: ResizeImagePolicy.fit,
-          ),
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          filterQuality: FilterQuality.medium,
-          frameBuilder: (context, child, frame, _) => frame == null
-              ? drawn
-              : ClipRRect(borderRadius: BorderRadius.circular(7), child: child),
-          errorBuilder: (context, _, _) => drawn,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: FilePicture(
+          path: source,
+          name: name,
+          width: 44,
+          height: 40,
+          sign: drawn,
+          imageKey: const ValueKey('thumb-own'),
         ),
       ),
     );
@@ -1315,8 +1306,8 @@ class ViewSign extends StatelessWidget {
 /// line each. A tap anywhere turns its tick; the sign in the corner of the
 /// picture shows it in full size.
 ///
-/// A photo is the photo itself, read as large as it is shown; another
-/// kind, and one that cannot be drawn, has its sign ([FileThumb]).
+/// Its picture is the file's own ([FilePicture]); one that has none has
+/// the sign of its kind ([FileThumb]).
 class FileSquare extends StatelessWidget {
   const FileSquare({
     super.key,
@@ -1433,8 +1424,12 @@ class FileSquare extends StatelessWidget {
     );
   }
 
-  Widget _picture(BuildContext context, Palette p) {
-    final sign = ColoredBox(
+  Widget _picture(BuildContext context, Palette p) => FilePicture(
+    path: source,
+    name: name,
+    width: side,
+    height: side,
+    sign: ColoredBox(
       color: p.soft,
       child: Center(
         child: SizedBox(
@@ -1443,23 +1438,8 @@ class FileSquare extends StatelessWidget {
           child: FittedBox(child: FileThumb(name)),
         ),
       ),
-    );
-    if (fileKind(name) != FileKind.image) return sign;
-    final dots = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
-    return Image(
-      image: ResizeImage(
-        FileImage(File(source)),
-        width: (side * dots).round(),
-        policy: ResizeImagePolicy.fit,
-      ),
-      fit: BoxFit.cover,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      frameBuilder: (context, child, frame, atOnce) =>
-          frame == null && !atOnce ? sign : child,
-      errorBuilder: (context, _, _) => sign,
-    );
-  }
+    ),
+  );
 }
 
 /// The rows of a review or of a question in one card (`.sheet`), which

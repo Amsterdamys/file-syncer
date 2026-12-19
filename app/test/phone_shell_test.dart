@@ -293,6 +293,25 @@ void main() {
       expect(await shell.revealFile('/x'), isFalse);
     });
 
+    test('the small picture of a film is made by the phone\'s own part; a '
+        'phone that makes none, or does not know how, gives none', () async {
+      expect(await shell.smallPicture('/x/a.mp4', 160), isNull);
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        calls.add(call);
+        return Uint8List.fromList([1, 2, 3]);
+      });
+      calls.clear();
+      expect(await shell.smallPicture('/x/a.mp4', 160), [1, 2, 3]);
+      expect(calls.single.method, 'smallPicture');
+      expect(calls.single.arguments, {'path': '/x/a.mp4', 'side': 160});
+      messenger.setMockMethodCallHandler(phoneChannel, (call) async {
+        throw PlatformException(code: 'no');
+      });
+      expect(await shell.smallPicture('/x/a.mp4', 160), isNull);
+      messenger.setMockMethodCallHandler(phoneChannel, null);
+      expect(await shell.smallPicture('/x/a.mp4', 160), isNull);
+    });
+
     test('files that arrive still open no file manager on the phone', () async {
       calls.clear();
       await shell.showInFinder('/storage/emulated/0/Download', ['a.pdf']);

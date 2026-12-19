@@ -260,6 +260,13 @@ neither was installed). Read the version back before installing:
 "<app>/Contents/Info.plist"` for the Mac app (`defaults read` may hand
 back what it read of that path before).
 
+- **Not while something is open there.** Installing ends the app, and with
+  it a transfer and a link that is shared (2026-12-19: the owner's own
+  link on the HONOR was cut off so). The install has to depend on the
+  answer, not only print it. A phone: `curl http://<phone>:8766/` answers
+  while a link is open, and its notification says "Files are shared by
+  link". A computer: the app listens on another port than 8765 then, and
+  has connections while it sends or receives.
 - On Android a file installs over the app (`adb install -r`) when its
   build number is the same as the installed one's or higher, not when
   it is lower. And **the release's number must be higher than the

@@ -14,6 +14,7 @@ import 'l10n.dart';
 import 'parts.dart';
 import 'sheets.dart';
 import 'symbols.dart';
+import 'system_pictures.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
 import 'tutorial.dart' show clock;
@@ -37,11 +38,15 @@ class ViewItem {
   final String detail;
 }
 
+/// How large a document's first page is asked for: enough to be read.
+const int kPageMost = 2048;
+
 /// One file over the whole screen, to see what it is: a picture, which
-/// can be brought near; a film, which plays; and of anything else the
-/// sign of its kind, with a button that opens it in the app for it. From
-/// there one goes to the file before or after it, and ticks any of them
-/// as in the list the page was opened from.
+/// can be brought near; a film, which plays; and of anything else its
+/// first page, where the system draws one, or the sign of its kind, with
+/// a button that opens it in the app for it. From there one goes to the
+/// file before or after it, and ticks any of them as in the list the page
+/// was opened from.
 ///
 /// It is dark in both looks, as pictures are looked at.
 class ViewPage extends StatefulWidget {
@@ -184,7 +189,8 @@ class _ViewPageState extends State<ViewPage> {
                       _at = i;
                       _held = false;
                     }),
-                    itemBuilder: (context, i) => _file(s, widget.items[i]),
+                    itemBuilder: (context, i) =>
+                        _file(context, s, widget.items[i]),
                   ),
                   if (!phone && _at > 0)
                     _side(
@@ -262,23 +268,40 @@ class _ViewPageState extends State<ViewPage> {
     ),
   );
 
-  Widget _file(Strings s, ViewItem item) {
+  Widget _file(BuildContext context, Strings s, ViewItem item) {
     final plain = _Plain(app: widget.app, item: item);
+    final system = SystemPicturesScope.maybeOf(context);
+    void onHeld(bool held) {
+      if (mounted && held != _held) setState(() => _held = held);
+    }
+
     return switch (fileKind(item.name)) {
       FileKind.image => _Picture(
         key: ValueKey('picture ${item.path}'),
         item: item,
+        image: ResizeImage(
+          FileImage(File(item.path)),
+          width: kViewMost,
+          height: kViewMost,
+          policy: ResizeImagePolicy.fit,
+        ),
         opening: s.viewOpening,
         plain: plain,
-        onHeld: (held) {
-          if (mounted && held != _held) setState(() => _held = held);
-        },
+        onHeld: onHeld,
       ),
       FileKind.video => _Film(
         key: ValueKey('film ${item.path}'),
         s: s,
         item: item,
         plain: plain,
+      ),
+      FileKind.other when system != null => _Page(
+        key: ValueKey('page ${item.path}'),
+        app: widget.app,
+        item: item,
+        system: system,
+        plain: plain,
+        onHeld: onHeld,
       ),
       FileKind.other => plain,
     };
@@ -397,12 +420,16 @@ class _Picture extends StatefulWidget {
   const _Picture({
     super.key,
     required this.item,
+    required this.image,
+    this.fit = BoxFit.contain,
     required this.opening,
     required this.plain,
     required this.onHeld,
   });
 
   final ViewItem item;
+  final ImageProvider image;
+  final BoxFit fit;
   final String opening;
   final Widget plain;
 
@@ -500,13 +527,8 @@ class _PictureState extends State<_Picture>
         child: SizedBox.expand(
           child: Image(
             key: ValueKey('view-picture ${widget.item.path}'),
-            image: ResizeImage(
-              FileImage(File(widget.item.path)),
-              width: kViewMost,
-              height: kViewMost,
-              policy: ResizeImagePolicy.fit,
-            ),
-            fit: BoxFit.contain,
+            image: widget.image,
+            fit: widget.fit,
             filterQuality: FilterQuality.medium,
             semanticLabel: widget.item.name,
             frameBuilder: (context, child, frame, atOnce) =>
@@ -684,30 +706,91 @@ class _FilmState extends State<_Film> with WidgetsBindingObserver {
   }
 }
 
+/// The first page of a document, as the [system] draws it, with the button
+/// that opens the document under it. Until the page is there it is waited
+/// for; a document without one is [plain].
+class _Page extends StatefulWidget {
+  const _Page({
+    super.key,
+    required this.app,
+    required this.item,
+    required this.system,
+    required this.plain,
+    required this.onHeld,
+  });
+
+  final AppController app;
+  final ViewItem item;
+  final SystemPictures system;
+  final Widget plain;
+  final ValueChanged<bool> onHeld;
+
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  /// A picture of the page, as a file of a picture holds it.
+  Uint8List? _page;
+  bool _answered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_ask());
+  }
+
+  Future<void> _ask() async {
+    final page = await widget.system.make(widget.item.path, kPageMost);
+    if (!mounted) return;
+    setState(() {
+      _answered = true;
+      _page = page;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_answered) return _Opening(widget.app.strings.viewOpening);
+    final page = _page;
+    if (page == null) return widget.plain;
+    return Column(
+      key: const ValueKey('view-page'),
+      children: [
+        Expanded(
+          child: _Picture(
+            item: widget.item,
+            // Windows may have a small one only: never more than twice as
+            // large as it is.
+            image: MemoryImage(
+              page,
+              scale: MediaQuery.devicePixelRatioOf(context) / 2,
+            ),
+            fit: BoxFit.scaleDown,
+            opening: widget.app.strings.viewOpening,
+            plain: widget.plain,
+            onHeld: widget.onHeld,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
+          child: _Elsewhere(app: widget.app, item: widget.item),
+        ),
+      ],
+    );
+  }
+}
+
 /// A file that is not shown here: the sign of its kind, large, its name,
 /// and the button that opens it in the app this device has for it.
-class _Plain extends StatefulWidget {
+class _Plain extends StatelessWidget {
   const _Plain({required this.app, required this.item});
 
   final AppController app;
   final ViewItem item;
 
   @override
-  State<_Plain> createState() => _PlainState();
-}
-
-class _PlainState extends State<_Plain> {
-  /// The last try found no app for it.
-  bool _cant = false;
-
-  Future<void> _open() async {
-    final opened = await widget.app.shell.openFile(widget.item.path);
-    if (mounted) setState(() => _cant = !opened);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final s = widget.app.strings;
     final p = Palette.of(context);
     return Center(
       child: SingleChildScrollView(
@@ -719,11 +802,11 @@ class _PlainState extends State<_Plain> {
               key: const ValueKey('view-sign'),
               width: 110,
               height: 100,
-              child: FittedBox(child: FileThumb(widget.item.name)),
+              child: FittedBox(child: FileThumb(item.name)),
             ),
             const SizedBox(height: 16),
             Text(
-              widget.item.name,
+              item.name,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 17,
@@ -733,26 +816,63 @@ class _PlainState extends State<_Plain> {
               ),
             ),
             const SizedBox(height: 18),
-            TxButton(
-              key: const ValueKey('view-open'),
-              label: s.viewElsewhere,
-              onPressed: _open,
-            ),
-            if (_cant)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    s.viewCant,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.4, color: p.muted),
-                  ),
-                ),
-              ),
+            _Elsewhere(app: app, item: item),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The button that opens [item] in the app this device has for it, and
+/// under it that there is none, once that was tried.
+class _Elsewhere extends StatefulWidget {
+  const _Elsewhere({required this.app, required this.item});
+
+  final AppController app;
+  final ViewItem item;
+
+  @override
+  State<_Elsewhere> createState() => _ElsewhereState();
+}
+
+class _ElsewhereState extends State<_Elsewhere> {
+  /// The last try found no app for it.
+  bool _cant = false;
+
+  Future<void> _open() async {
+    final opened = await widget.app.shell.openFile(widget.item.path);
+    if (mounted) setState(() => _cant = !opened);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.app.strings;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TxButton(
+          key: const ValueKey('view-open'),
+          label: s.viewElsewhere,
+          onPressed: _open,
+        ),
+        if (_cant)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                s.viewCant,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: Palette.of(context).muted,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
