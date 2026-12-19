@@ -995,10 +995,11 @@ each link and does not use your devices' key.
 
 - **Nobody who listens on the Wi-Fi can read the files, their names or
   the code.** They are locked on your device and unlocked in the other
-  person's browser, with a key that stands in the link after the `#`;
+  person's browser. What that takes stands in the link after the `#`, and
   browsers never send that part.
 - **The link alone is not enough:** it takes the code as well, and five
-  wrong ones close it.
+  wrong ones close it. Nor does it help somebody who has the link to
+  listen while another person types the code.
 - **Somebody who has both the link and the code can download the files**
   until the link ends. If you send both in one message, everybody who
   reads that message has both.

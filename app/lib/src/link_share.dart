@@ -303,7 +303,7 @@ class LinkShare extends ChangeNotifier {
     link._files = files;
     if (files.isEmpty) return _fail(link, LinkTrouble.nothingLeft);
     final LinkDoor door;
-    final LinkKey key;
+    final LinkSecret secret;
     final String host;
     try {
       final found = await addresses();
@@ -314,11 +314,11 @@ class LinkShare extends ChangeNotifier {
       link._vpn = vpnStateOf(found, system: Platform.operatingSystem).on;
       final web = await page();
       if (over()) return;
-      key = LinkKey.random();
+      secret = LinkSecret.random();
       door = await open(
         LinkSetup(
           files: files,
-          key: key.bytes,
+          secret: secret.bytes,
           code: link.code,
           page: web.page,
           policy: web.policy,
@@ -334,7 +334,7 @@ class LinkShare extends ChangeNotifier {
     if (over()) return unawaited(door.close());
     _door = door;
     link
-      .._key = key
+      .._key = secret.link
       .._host = host
       .._port = door.port
       .._until = now().add(kLinkOpenFor)

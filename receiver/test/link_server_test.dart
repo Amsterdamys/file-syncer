@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/seal.dart' show chachaHash;
 import 'package:screensync_protocol/tls_socket.dart' show resetOnClose;
 import 'package:screensync_receiver/screensync_receiver.dart';
 import 'package:test/test.dart';
@@ -17,10 +18,10 @@ const code = '418205';
 
 /// What the page in somebody's browser does, in Dart.
 class Browser {
-  Browser(this.port, this.key);
+  Browser(this.port, LinkKey link) : visit = LinkVisit(link);
 
   final int port;
-  final LinkKey key;
+  final LinkVisit visit;
 
   Future<({int status, HttpHeaders headers, Uint8List body})> ask(
     String method,
@@ -47,17 +48,13 @@ class Browser {
     }
   }
 
-  Uint8List sealed(Map<String, Object?> words) =>
-      sealWords(key.bytes, words, kLinkAsk);
+  Uint8List sealed(Map<String, Object?> words) => visit.ask(words);
 
   /// Gives [code]; what the answer says, or only its status.
   Future<({int status, Map<String, Object?>? words})> open(String code) async {
     final ask = sealed({'code': code});
     final answer = await this.ask('POST', '/open', ask);
-    return (
-      status: answer.status,
-      words: openWords(key.bytes, answer.body, linkAnswerTo(ask)),
-    );
+    return (status: answer.status, words: visit.answer(ask, answer.body));
   }
 
   /// The pass that the right code gives.
@@ -196,14 +193,14 @@ int _descriptors() {
 
 void main() {
   late Directory folder;
-  late LinkKey key;
+  late LinkSecret secret;
   final events = <LinkEvent>[];
   final servers = <LinkServer>[];
   final random = Random(1219);
 
   setUp(() {
     folder = Directory.systemTemp.createTempSync('link_server');
-    key = LinkKey.random();
+    secret = LinkSecret.random();
     events.clear();
   });
 
@@ -250,7 +247,7 @@ void main() {
   }) async {
     final server = await LinkServer.start(
       files: files,
-      key: key,
+      secret: secret,
       code: code,
       page: page,
       policy: policy,
@@ -266,7 +263,7 @@ void main() {
       onEvent: events.add,
     );
     servers.add(server);
-    return (server, Browser(server.port, key));
+    return (server, Browser(server.port, secret.link));
   }
 
   Future<void> expectClosed(int port) => expectLater(
@@ -397,13 +394,23 @@ void main() {
   group('a question', () {
     test('that does not open is not a try', () async {
       final (_, browser) = await serve([put('a.txt', some(1))]);
-      final stranger = LinkKey.random();
+      final stranger = LinkVisit(LinkSecret.random().link);
+      // Whoever sends this half needs no link to know the common key, if
+      // the device takes it.
+      final zeros = Uint8List(32);
+      final known = chachaHash(zeros, Uint8List(16)).buffer.asUint8List();
       for (var i = 0; i < 10; i++) {
         for (final (path, body) in [
           ('/open', some(60)),
           ('/open', const <int>[]),
-          ('/open', sealWords(stranger.bytes, {'code': '111111'}, kLinkAsk)),
-          ('/open', sealWords(key.bytes, {'code': '111111'}, [1, 2, 3])),
+          ('/open', stranger.ask({'code': '111111'})),
+          (
+            '/open',
+            [
+              ...zeros,
+              ...sealWords(known, {'code': '111111'}, kLinkAsk),
+            ],
+          ),
           ('/file', some(80)),
           ('/got', some(80)),
         ]) {
@@ -412,6 +419,20 @@ void main() {
       }
       expect(events, isEmpty);
       expect((await browser.open(code)).words!['ok'], isTrue);
+    });
+
+    test('and its answer are read by nobody else, also not by somebody who '
+        'has the link too and hears all of it', () async {
+      final (server, browser) = await serve([put('a.txt', some(1))]);
+      final ask = browser.sealed({'code': code});
+      final answer = (await browser.ask('POST', '/open', ask)).body;
+      expect(browser.visit.answer(ask, answer)!['pass'], isNotNull);
+      final listener = Browser(server.port, secret.link);
+      expect(listener.visit.answer(ask, answer), isNull);
+      for (final text in [latin1.decode(ask), latin1.decode(answer)]) {
+        expect(text, isNot(contains(code)));
+        expect(text, isNot(contains('pass')));
+      }
     });
 
     test('is taken once', () async {
@@ -949,8 +970,8 @@ void main() {
     await browser.file(pass, 0, bytes: 10);
     await browser.got(pass, 0);
     final told = events.join(' ');
-    for (final secret in ['Beach', code, '111111', pass, key.encode()]) {
-      expect(told, isNot(contains(secret)));
+    for (final kept in ['Beach', code, '111111', pass, secret.link.encode()]) {
+      expect(told, isNot(contains(kept)));
     }
   });
 }

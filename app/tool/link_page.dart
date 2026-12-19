@@ -56,7 +56,7 @@ Future<void> main(List<String> args) async {
     html: File(kLinkPageAsset).readAsStringSync(),
     cipher: File(kLinkCipherAsset).readAsStringSync(),
   );
-  final key = LinkKey.random();
+  final secret = LinkSecret.random();
   final code = newCode();
   final server = await LinkServer.start(
     files: [
@@ -69,7 +69,7 @@ Future<void> main(List<String> args) async {
             changed: stat.modified,
           ),
     ],
-    key: key,
+    secret: secret,
     code: code,
     page: web.page,
     policy: web.policy,
@@ -77,7 +77,9 @@ Future<void> main(List<String> args) async {
     openFor: Duration(minutes: minutes),
     onEvent: stdout.writeln,
   );
-  stdout.writeln('${linkTo(host, server.port, key)}\n${spacedCode(code)}');
+  stdout.writeln(
+    '${linkTo(host, server.port, secret.link)}\n${spacedCode(code)}',
+  );
   await ProcessSignal.sigint.watch().first;
   await server.close();
   made?.deleteSync(recursive: true);

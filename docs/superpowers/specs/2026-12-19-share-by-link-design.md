@@ -165,9 +165,14 @@ then
   so that a download does not make the app stutter. Port 8765, the
   circle's certificate and everything between one's own devices are not
   touched.
-- **The key of the link**: 32 random bytes, after the `#`, written
+- **The key of the link**: 32 bytes, after the `#`, written
   without `-` and `_` (drawn again until that is so), which a messenger
-  might take for the end of a link or for markup.
+  might take for the end of a link or for markup. (Corrected after the
+  review of 2026-12-19: it is the public half of an X25519 pair made for
+  the link. Each visit makes a half of its own and sends it along, and
+  the two give the key that seals its questions and answers. As first
+  built, the 32 bytes were that key themselves, and whoever had the link
+  and listened read the code as it was typed.)
 - **Everything but the page itself is sealed** with XChaCha20-Poly1305:
   `POST /open` with the code, `POST /file` with the number of the file
   and the piece to begin at. A request whose seal does not open is not
@@ -178,8 +183,8 @@ then
   that pass in pieces of 256 KB.
 - The page is one document with everything in it. It loads nothing from
   anywhere else, and a strict content policy forbids it to.
-- In the browser the sealing is `@noble/ciphers` (MIT, audited), kept in
-  the repository as one small file. In the app it is written in Dart and
+- In the browser the sealing is `@noble/ciphers` and `@noble/curves`
+  (MIT, audited), kept in the repository as one small file. In the app it is written in Dart and
   checked against the published test vectors and against `pointycastle`:
   the packages at hand seal 13 to 24 MB a second on the Mac, our own 187.
 
@@ -187,11 +192,12 @@ then
 
 - **Protected:** whoever listens on the Wi-Fi gets nothing readable but
   the page and the sizes; whoever finds the port without the link gets
-  the page and nothing else; whoever has the link alone has five tries
-  in a million; the user's own devices, whose key takes no part.
+  the page and nothing else; whoever has the link alone, listening or
+  not, has five tries in a million; the user's own devices, whose key
+  takes no part.
 - **Not protected:** against somebody who changes what travels on the
   Wi-Fi, not only listens: they could hand out another page, which takes
-  the key. They would get that one file. Against whoever reads the
+  the link and the code. They would get that one file. Against whoever reads the
   messenger where both the link and the code were sent. Against somebody
   who fills the server's places so that nobody gets through.
 

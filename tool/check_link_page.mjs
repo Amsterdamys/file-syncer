@@ -303,6 +303,35 @@ async function main() {
   must('with three requests or more', tab.asked.slice(before).filter((r) => r.url.endsWith('/file')).length >= 3);
   must('of which only the first was for all of it', (many.said().match(/LinkGiving\(2, \d+, 0\)/g) ?? []).length === 1);
 
+  console.log('Room in the browser');
+  // Two minutes are two seconds here.
+  const { identifier } = await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+    const later = setTimeout, revoke = URL.revokeObjectURL.bind(URL);
+    window.setTimeout = (what, ms, ...rest) => later(what, ms === 120000 ? 2000 : ms, ...rest);
+    window.letGo = 0;
+    URL.revokeObjectURL = (url) => { window.letGo++; revoke(url); };
+  }` });
+  await tab.go(many.link);
+  await tab.give(many.code);
+  await tab.sees('From MacBook Pro');
+  const requests = () => tab.asked.filter((r) => r.url.endsWith('/file')).length;
+  for (const [name, again] of [['Report.pdf', 0], ['Film.mp4', 1]]) {
+    const at = join(saved, name);
+    const same = () => existsSync(at) && sha(readFileSync(at)) === sha(readFileSync(join(files, name)));
+    const letGo = await tab.run('letGo');
+    rmSync(at);
+    await tab.run(press(name));
+    await until(name, same, 20);
+    await wait(2500);
+    must(`${name} is ${again ? 'let go' : 'kept'} after it was saved`, await tab.run('letGo') - letGo === again);
+    rmSync(at);
+    const asked = requests();
+    await tab.run(press(name));
+    await until(`${name} again`, same, 20);
+    must(`and can be saved again${again ? ', from the device' : ''}`, requests() - asked === again);
+  }
+  await tab.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+
   console.log('A picture alone, in the other languages and in the dark');
   await tab.look('ru-RU', { dark: true });
   await tab.go(alone.link);
@@ -325,6 +354,9 @@ async function main() {
   await tab.go(many.link.slice(0, -5));
   await tab.sees('This link is not complete');
   await tab.picture('9-cut');
+  await tab.go(`${many.link.split('#')[0]}#${'A'.repeat(43)}`);
+  await tab.sees('This link is not complete');
+  ok('nor is one with a key that no device has');
   await tab.go(`${many.link}.`);
   await tab.sees('Someone shares a file with you');
   ok('a full stop after the link does no harm');

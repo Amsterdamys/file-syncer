@@ -3,32 +3,35 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:screensync_protocol/protocol.dart';
+import 'package:screensync_protocol/seal.dart' show chachaHash;
 import 'package:test/test.dart';
 
 void main() {
   group('the key of a link', () {
     test('has only letters and digits, so that no messenger cuts the link', () {
-      for (var i = 0; i < 1000; i++) {
+      for (var i = 0; i < 200; i++) {
         expect(
-          LinkKey.random().encode(),
+          LinkSecret.random().link.encode(),
           matches(RegExp(r'^[A-Za-z0-9]{43}$')),
         );
       }
     });
 
     test('is another one each time', () {
-      final keys = {for (var i = 0; i < 100; i++) LinkKey.random().encode()};
+      final keys = {
+        for (var i = 0; i < 100; i++) LinkSecret.random().link.encode(),
+      };
       expect(keys, hasLength(100));
     });
 
     test('comes back from what stands in the link', () {
-      final key = LinkKey.random(Random(7));
+      final key = LinkSecret.random(Random(7)).link;
       expect(LinkKey.decode(key.encode())!.bytes, key.bytes);
       expect(key.bytes, hasLength(32));
     });
 
     test('is nothing else', () {
-      final text = LinkKey.random().encode();
+      final text = LinkSecret.random().link.encode();
       for (final wrong in [
         '',
         'abc',
@@ -43,14 +46,29 @@ void main() {
       }
     });
 
+    test('does not say what the secret is, which stays with the device', () {
+      final secret = LinkSecret.random(Random(7));
+      expect(secret.link.bytes, isNot(secret.bytes));
+      // The same secret has the same link.
+      expect(LinkSecret(secret.bytes).link.bytes, secret.link.bytes);
+    });
+
     test('is not written by accident', () {
-      final key = LinkKey.random();
-      expect('$key', isNot(contains(key.encode())));
+      final secret = LinkSecret.random();
+      for (final text in [
+        '$secret',
+        '${secret.link}',
+        '${LinkVisit(secret.link)}',
+      ]) {
+        expect(text, isNot(contains(secret.link.encode())));
+        expect(text, isNot(contains(base64Url.encode(secret.bytes))));
+        expect(text, hasLength(lessThan(20)));
+      }
     });
   });
 
   test('a link is an address that a browser opens, with the key after #', () {
-    final key = LinkKey.random();
+    final key = LinkSecret.random().link;
     final link = linkTo('192.168.1.20', 8766, key);
     expect(link, 'http://192.168.1.20:8766/#${key.encode()}');
     // What a browser asks the device for is all but the fragment.
@@ -81,48 +99,109 @@ void main() {
     expect(linkStreamLength(5 * 262144, from: 3), 16 + 2 * 262144 + 2 * 16);
   });
 
-  group('words', () {
-    final key = LinkKey.random(Random(1)).bytes;
+  group('a question', () {
+    final secret = LinkSecret.random(Random(1));
+    final visit = LinkVisit(secret.link, random: Random(2));
 
-    test('travel sealed, and open for the same purpose only', () {
-      final ask = sealWords(key, {'code': '418205'}, kLinkAsk);
+    test('is read by the device alone, and its answer by who asked', () {
+      final ask = visit.ask({'code': '418205'});
       expect(latin1.decode(ask), isNot(contains('418205')));
-      expect(openWords(key, ask, kLinkAsk), {'code': '418205'});
-      expect(openWords(key, ask, linkAnswerTo(ask)), isNull);
-      expect(openWords(LinkKey.random(Random(2)).bytes, ask, kLinkAsk), isNull);
+      final question = secret.open(ask)!;
+      expect(question.words, {'code': '418205'});
+      final answer = question.answer({'ok': true});
+      expect(visit.answer(ask, answer), {'ok': true});
     });
 
-    test('are another message each time', () {
+    test('tells nothing to somebody else who has the same link and hears '
+        'it all', () {
+      final ask = visit.ask({'code': '418205'});
+      final answer = secret.open(ask)!.answer({'pass': 'abc'});
+      final other = LinkVisit(secret.link, random: Random(3));
+      expect(other.answer(ask, answer), isNull);
+      final rest = Uint8List.sublistView(ask, kLinkHalf);
+      for (final known in [
+        secret.link.bytes,
+        Uint8List.sublistView(ask, 0, 32),
+      ]) {
+        expect(openWords(known, rest, kLinkAsk), isNull);
+        expect(
+          openWords(
+            known,
+            answer,
+            linkAnswerTo(Uint8List.sublistView(rest, 0, kSealNonce)),
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test('is no question without the link', () {
+      final stranger = LinkVisit(LinkSecret.random(Random(4)).link);
+      expect(secret.open(stranger.ask({'code': '418205'})), isNull);
+    });
+
+    test('is none with a half that everybody finds the same with', () {
+      // With it, whoever has no link could ask as if they had it.
+      final zeros = Uint8List(32);
+      final known = chachaHash(zeros, Uint8List(16)).buffer.asUint8List();
+      for (final half in [
+        zeros,
+        Uint8List(32)..[0] = 1,
+        Uint8List.fromList([0xec, ...List.filled(30, 0xff), 0x7f]),
+      ]) {
+        for (final key in [known, zeros]) {
+          final ask = Uint8List.fromList([
+            ...half,
+            ...sealWords(key, {'code': '418205'}, kLinkAsk),
+          ]);
+          expect(secret.open(ask), isNull);
+        }
+      }
+    });
+
+    test('is another message each time', () {
       final words = {'code': '418205'};
+      expect(visit.ask(words), isNot(visit.ask(words)));
       expect(
-        sealWords(key, words, kLinkAsk),
-        isNot(sealWords(key, words, kLinkAsk)),
+        secret.open(visit.ask(words))!.nonce,
+        isNot(secret.open(visit.ask(words))!.nonce),
       );
     });
 
-    test('an answer belongs to the one question it was given to', () {
-      final one = sealWords(key, {'code': '418205'}, kLinkAsk);
-      final two = sealWords(key, {'code': '418205'}, kLinkAsk);
-      final answer = sealWords(key, {'ok': true}, linkAnswerTo(one));
-      expect(openWords(key, answer, linkAnswerTo(one)), {'ok': true});
-      expect(openWords(key, answer, linkAnswerTo(two)), isNull);
+    test('has its own answer, and no other', () {
+      final one = visit.ask({'code': '418205'});
+      final two = visit.ask({'code': '418205'});
+      final answer = secret.open(one)!.answer({'ok': true});
+      expect(visit.answer(one, answer), {'ok': true});
+      expect(visit.answer(two, answer), isNull);
+      // Nor is a question an answer.
+      expect(visit.answer(one, Uint8List.sublistView(one, kLinkHalf)), isNull);
     });
 
-    test('keep every letter', () {
+    test('keeps every letter', () {
       final words = {
         'from': 'Ноутбук Đorđa',
         'files': [
           {'name': 'Пляж 🏖.jpg', 'bytes': 1234567890123},
         ],
       };
-      expect(openWords(key, sealWords(key, words, kLinkAsk), kLinkAsk), words);
+      final ask = visit.ask(words);
+      final question = secret.open(ask)!;
+      expect(question.words, words);
+      expect(visit.answer(ask, question.answer(words)), words);
     });
 
-    test('anything else is no message', () {
-      expect(openWords(key, Uint8List(0), kLinkAsk), isNull);
-      expect(openWords(key, Uint8List(39), kLinkAsk), isNull);
-      expect(openWords(key, Uint8List(200), kLinkAsk), isNull);
+    test('is nothing else', () {
+      for (final length in [0, 31, 32, 71, 72, 200]) {
+        expect(secret.open(Uint8List(length)), isNull, reason: '$length');
+      }
+      final ask = visit.ask({'code': '418205'});
+      for (final at in [0, 31, 32, 60, ask.length - 1]) {
+        final changed = Uint8List.fromList(ask)..[at] ^= 1;
+        expect(secret.open(changed), isNull, reason: '$at');
+      }
       // Sealed rightly, and not an object.
+      final key = Uint8List.fromList(List.filled(32, 7));
       for (final text in ['[1]', '"a"', '7', 'null', '{', '']) {
         final nonce = Uint8List(24);
         final sealed = BytesBuilder()

@@ -126,8 +126,7 @@ Uint8List sealWithShortNonce(
 }
 
 /// HChaCha20: the key that stands for [key] and the first 16 bytes of a
-/// long nonce.
-@visibleForTesting
+/// long nonce. For this package and its tests only.
 Uint32List chachaHash(Uint8List key, Uint8List nonce) {
   final k = Uint32List(8);
   for (var i = 0; i < 8; i++) {

@@ -14,7 +14,7 @@ import 'package:screensync_receiver/screensync_receiver.dart';
 class LinkSetup {
   const LinkSetup({
     required this.files,
-    required this.key,
+    required this.secret,
     required this.code,
     required this.page,
     required this.policy,
@@ -25,8 +25,8 @@ class LinkSetup {
 
   final List<LinkFile> files;
 
-  /// The bytes of the link's key ([LinkKey]).
-  final Uint8List key;
+  /// The bytes of the link's secret ([LinkSecret]).
+  final Uint8List secret;
   final String code;
   final String page;
   final String policy;
@@ -108,7 +108,7 @@ Future<void> _serve((SendPort, LinkSetup) start) async {
   try {
     server = await LinkServer.start(
       files: setup.files,
-      key: LinkKey(setup.key),
+      secret: LinkSecret(setup.secret),
       code: setup.code,
       page: setup.page,
       policy: setup.policy,

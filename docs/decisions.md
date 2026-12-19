@@ -4206,8 +4206,8 @@ share the link and share the code in some messenger."
 - **The files are sealed although the page is plain HTTP.** A browser
   shows a whole page of warning for a certificate that is not from a
   known authority, and a device in a home has no other. So the link
-  carries a key of its own after the `#`, which browsers never send, and
-  the page unlocks the files itself. Who listens on the Wi-Fi reads
+  carries a key after the `#`, which browsers never send, and the page
+  unlocks the files itself. Who listens on the Wi-Fi reads
   neither the files nor their names nor the code. Who can *change* what
   travels could hand out another page: said in the README, not hidden.
 - **One hour, five wrong codes, a new code each time**, and always a
@@ -4251,6 +4251,17 @@ share the link and share the code in some messenger."
   again**. A link that nobody used leaves none.
 - **The log says that a link opened, was used and ended**, with the
   numbers of files and bytes. Never the link, the code or a name.
+- **The link holds half a key, not a whole one** (2026-12-19, after an
+  independent review). At first it held the key that sealed everything.
+  Then somebody who got hold of the link, and listened on the Wi-Fi while
+  another person typed the code, could read the code and the file: just
+  the one whom the code is there to stop. Now it holds the public half of
+  a pair made for the link, and each visit brings a half of its own
+  (X25519; the rest as libsodium's `crypto_box` has it). It also means
+  that what somebody recorded stays shut when they get the link and the
+  code later: the secret half is gone with the link. The link is as long
+  as before. The price is 8 KB more in the page and a few milliseconds a
+  question.
 - **`@noble/ciphers` in the page, our own XChaCha20-Poly1305 in Dart.**
   A browser has no `crypto.subtle` on a page without HTTPS. The packages
   for Dart seal 13 to 24 MB a second, ours about 190, which is faster

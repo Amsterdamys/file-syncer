@@ -79,6 +79,14 @@ void main() {
     expect(cipher, contains('Paul Miller'));
   });
 
+  test('its lines end as a browser reads them, whatever the files on this '
+      'computer have: the policy would stop it otherwise', () {
+    String windows(String text) => text.replaceAll('\n', '\r\n');
+    final there = linkWebPage(html: windows(html), cipher: windows(cipher));
+    expect(there.page, web.page);
+    expect(there.policy, web.policy);
+  });
+
   test('it has every word in every language', () {
     final all = words();
     expect(all.keys, [for (final lang in Lang.values) lang.code]);
@@ -144,6 +152,7 @@ void main() {
       'const TAG = $kSealTag;',
       'const SALT = $kLinkSalt;',
       'const NONCE = $kSealNonce;',
+      'const HALF = $kLinkHalf;',
       "const ASK = '${utf8.decode(kLinkAsk)}';",
       "const ANSWER = 'file syncer link answer ';",
       "const FILE = 'file syncer link file ';",

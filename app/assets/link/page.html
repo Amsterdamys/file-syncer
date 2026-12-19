@@ -103,6 +103,7 @@ footer p { margin: 5px 0 0; color: inherit; }
   const TAG = 16;
   const SALT = 16;
   const NONCE = 24;
+  const HALF = 32;
   const ASK = 'file syncer link ask';
   const ANSWER = 'file syncer link answer ';
   const FILE = 'file syncer link file ';
@@ -113,6 +114,10 @@ footer p { margin: 5px 0 0; color: inherit; }
   // the next bytes of something that stands still.
   const WAITS = [1, 2, 4, 8, 8, 8];
   const STILL = 15;
+  // What is bigger than this is let go so many seconds after it was saved:
+  // a browser has only so much room for all of it together.
+  const KEPT = 10e6;
+  const KEEPING = 120;
 
   const all = JSON.parse(document.getElementById('words').textContent);
   const wanted = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
@@ -153,10 +158,21 @@ footer p { margin: 5px 0 0; color: inherit; }
   const unbase64 = (written) => Uint8Array.from(atob(written.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const sealing = (key, nonce, purpose) => cipher.xchacha20poly1305(key, nonce, purpose);
 
-  // The key stands after the # and is never sent. A messenger may have left
-  // something after it.
+  // The device's half of the key stands after the # and is never sent. A
+  // messenger may have left something after it.
   const found = /^#([A-Za-z0-9_-]{43})/.exec(location.hash);
-  const key = found && unbase64(found[1]);
+  // This visit's half goes with every question. The two make a key that
+  // nobody else has, also nobody who has the same link and listens.
+  const own = crypto.getRandomValues(new Uint8Array(HALF));
+  const half = cipher.x25519.getPublicKey(own);
+  const keyWith = (other) => {
+    const words = (bytes) => new Uint32Array(bytes.slice().buffer);
+    const made = new Uint32Array(8);
+    cipher.hchacha(words(utf8.encode('expand 32-byte k')), words(cipher.x25519.getSharedSecret(own, other)), new Uint32Array(4), made);
+    return new Uint8Array(made.buffer);
+  };
+  let key = null;
+  try { key = found && keyWith(unbase64(found[1])); } catch (error) { /* No device has such a link. */ }
   // Another link from the same device, opened in this tab, changes only
   // what stands after the #.
   addEventListener('hashchange', () => location.reload());
@@ -180,11 +196,11 @@ footer p { margin: 5px 0 0; color: inherit; }
     document.addEventListener('visibilitychange', seen);
   });
 
-  // Asks the device something: sealed with the link's key, so that nobody
-  // on the Wi-Fi reads it, and with a nonce that makes it good for once.
+  // Asks the device something: sealed, so that nobody on the Wi-Fi reads
+  // it, and with a nonce that makes it good for once.
   const ask = async (path, words, signal) => {
     const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
-    const body = joined(nonce, sealing(key, nonce, utf8.encode(ASK)).encrypt(utf8.encode(JSON.stringify(words))));
+    const body = joined(half, nonce, sealing(key, nonce, utf8.encode(ASK)).encrypt(utf8.encode(JSON.stringify(words))));
     const response = await within(fetch(path, { method: 'POST', body, signal, cache: 'no-store', credentials: 'omit', redirect: 'error' }), STILL);
     return { response, nonce };
   };
@@ -290,7 +306,7 @@ footer p { margin: 5px 0 0; color: inherit; }
       // What has arrived: the next piece, the pieces since the last part,
       // and the parts, which a browser may keep on its disk.
       let next = 0, fresh = [], parts = [];
-      let address = null, running = false, wantsSaving = false;
+      let address = null, running = false, wantsSaving = false, leaving = 0;
 
       const picture = kind ? el('img', { alt: file.name, hidden: true, className: alone ? '' : 'one-of-many' }) : null;
       if (picture) picture.onerror = () => { picture.hidden = true; };
@@ -368,6 +384,15 @@ footer p { margin: 5px 0 0; color: inherit; }
         tell(t.done, 'good');
         button.textContent = t.saveAgain;
         button.className = 'quiet';
+        // Saved once more later, it comes from the device again.
+        clearTimeout(leaving);
+        if (file.bytes > KEPT) leaving = setTimeout(letGo, KEEPING * 1000);
+      };
+      const letGo = () => {
+        URL.revokeObjectURL(address);
+        address = null;
+        parts = [];
+        next = 0;
       };
 
       const start = async () => {

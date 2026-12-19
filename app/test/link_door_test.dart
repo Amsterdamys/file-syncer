@@ -12,7 +12,7 @@ import 'fakes.dart' show eventually;
 /// what happens comes back.
 void main() {
   late Directory folder;
-  final key = LinkKey.random();
+  final secret = LinkSecret.random();
   setUp(() => folder = Directory.systemTemp.createTempSync('link_door'));
   tearDown(() => folder.deleteSync(recursive: true));
 
@@ -29,7 +29,7 @@ void main() {
           changed: stat.modified,
         ),
       ],
-      key: key.bytes,
+      secret: secret.bytes,
       code: '418205',
       page: 'the page',
       policy: "default-src 'none'",
@@ -61,21 +61,18 @@ void main() {
     addTearDown(door.close);
     expect(String.fromCharCodes((await ask(door.port, '/')).$2), 'the page');
 
-    final question = sealWords(key.bytes, {'code': '418 205'}, kLinkAsk);
+    final visit = LinkVisit(secret.link);
+    final question = visit.ask({'code': '418 205'});
     final (status, answer) = await ask(door.port, '/open', question);
     expect(status, 200);
-    final words = openWords(key.bytes, answer, linkAnswerTo(question))!;
+    final words = visit.answer(question, answer)!;
     expect(words['files'], [
       {'name': 'a.bin', 'bytes': 300000},
     ]);
     final (given, stream) = await ask(
       door.port,
       '/file',
-      sealWords(key.bytes, {
-        'pass': words['pass'],
-        'file': 0,
-        'piece': 0,
-      }, kLinkAsk),
+      visit.ask({'pass': words['pass'], 'file': 0, 'piece': 0}),
     );
     expect(given, 200);
     expect(stream, hasLength(linkStreamLength(300000)));

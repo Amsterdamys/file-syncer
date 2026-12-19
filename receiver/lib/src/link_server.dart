@@ -140,7 +140,7 @@ const _often = Duration(seconds: 5);
 class LinkServer {
   LinkServer._({
     required this._files,
-    required LinkKey key,
+    required this._secret,
     required String code,
     required String page,
     required this._policy,
@@ -154,13 +154,12 @@ class LinkServer {
     required this._comeBack,
     required this._progressEvery,
     required this._maxConnections,
-  }) : _key = key.bytes,
-       _code = utf8.encode(code),
+  }) : _code = utf8.encode(code),
        _page = utf8.encode(page),
        _until = _now().add(_openFor);
 
   /// Serves [files] on [port], or on any free one when it is taken, to
-  /// whoever has [key] and [code].
+  /// whoever has the link of [secret] and the [code].
   ///
   /// [page] is the document that the link opens, and [policy] its content
   /// security policy; [from] is what this device is called there.
@@ -175,7 +174,7 @@ class LinkServer {
   /// browser did not come back for it within [comeBack].
   static Future<LinkServer> start({
     required List<LinkFile> files,
-    required LinkKey key,
+    required LinkSecret secret,
     required String code,
     required String page,
     required String policy,
@@ -193,7 +192,7 @@ class LinkServer {
   }) async {
     final server = LinkServer._(
       files: List.unmodifiable(files),
-      key: key,
+      secret: secret,
       code: code,
       page: page,
       policy: policy,
@@ -214,7 +213,7 @@ class LinkServer {
   }
 
   final List<LinkFile> _files;
-  final Uint8List _key;
+  final LinkSecret _secret;
   final List<int> _code;
   final List<int> _page;
   final String _policy;
@@ -439,17 +438,12 @@ class LinkServer {
   }
 
   /// Reads the question that came with [request] and hands it to [answer],
-  /// when it was sealed with the link's key and was not asked before.
+  /// when somebody with the link asked it and it was not asked before.
   /// Anything else is refused and counts for nothing: whoever does not
   /// have the link cannot use up the tries.
   Future<void> _question(
     HttpRequest request,
-    Future<void> Function(
-      HttpRequest request,
-      Uint8List ask,
-      Map<String, Object?> words,
-    )
-    answer,
+    Future<void> Function(HttpRequest request, LinkQuestion question) answer,
   ) async {
     if (request.contentLength > _mostAsked) {
       return _refuse(request, HttpStatus.requestEntityTooLarge);
@@ -461,25 +455,21 @@ class LinkServer {
         return _refuse(request, HttpStatus.requestEntityTooLarge);
       }
     }
-    final ask = bytes.toBytes();
-    final words = openWords(_key, ask, kLinkAsk);
-    if (words == null) return _refuse(request, HttpStatus.badRequest);
-    final nonce = base64.encode(Uint8List.sublistView(ask, 0, kSealNonce));
+    final question = _secret.open(bytes.toBytes());
+    if (question == null) return _refuse(request, HttpStatus.badRequest);
     if (_seen.length >= _mostSeen) {
       return _refuse(request, HttpStatus.tooManyRequests);
     }
-    if (!_seen.add(nonce)) return _refuse(request, HttpStatus.badRequest);
-    await answer(request, ask, words);
+    if (!_seen.add(base64.encode(question.nonce))) {
+      return _refuse(request, HttpStatus.badRequest);
+    }
+    await answer(request, question);
   }
 
   /// `POST /open`: the code.
-  Future<void> _open(
-    HttpRequest request,
-    Uint8List ask,
-    Map<String, Object?> words,
-  ) async {
+  Future<void> _open(HttpRequest request, LinkQuestion question) async {
     if (_settle() != null) return _refuse(request, HttpStatus.gone);
-    final given = words[kLinkCodeKey];
+    final given = question.words[kLinkCodeKey];
     final digits = given is String ? given.replaceAll(RegExp(r'\s'), '') : '';
     if (!sameBytes(utf8.encode(digits), _code)) {
       _wrong++;
@@ -487,7 +477,10 @@ class LinkServer {
       _tell(LinkWrongCode(left));
       // Over before the answer goes out: no other one slips in meanwhile.
       if (left <= 0) _end(LinkEnd.tooManyTries);
-      return _answer(request, ask, {kLinkOkKey: false, kLinkTriesKey: left});
+      return _answer(request, question, {
+        kLinkOkKey: false,
+        kLinkTriesKey: left,
+      });
     }
     if (_browsers.length >= _mostBrowsers) {
       final idle = _browsers.entries
@@ -502,7 +495,7 @@ class LinkServer {
     final pass = base64Url.encode(browser.pass).replaceAll('=', '');
     _browsers[pass] = browser;
     _tell(LinkOpened(browser.number));
-    return _answer(request, ask, {
+    return _answer(request, question, {
       kLinkOkKey: true,
       kLinkPassKey: pass,
       kFromKey: _from,
@@ -519,10 +512,10 @@ class LinkServer {
 
   Future<void> _answer(
     HttpRequest request,
-    Uint8List ask,
+    LinkQuestion question,
     Map<String, Object?> words,
   ) async {
-    final sealed = sealWords(_key, words, linkAnswerTo(ask), random: _random);
+    final sealed = question.answer(words, random: _random);
     request.response
       ..headers.contentType = ContentType.binary
       ..contentLength = sealed.length
@@ -531,11 +524,8 @@ class LinkServer {
   }
 
   /// `POST /got`: a page has all of a file.
-  Future<void> _got(
-    HttpRequest request,
-    Uint8List ask,
-    Map<String, Object?> words,
-  ) async {
+  Future<void> _got(HttpRequest request, LinkQuestion question) async {
+    final words = question.words;
     final browser = _browsers[words[kLinkPassKey]];
     if (browser == null) return _refuse(request, HttpStatus.forbidden);
     final file = words[kLinkFileKey];
@@ -554,11 +544,8 @@ class LinkServer {
   }
 
   /// `POST /file`: a file, from one of its pieces on.
-  Future<void> _give(
-    HttpRequest request,
-    Uint8List ask,
-    Map<String, Object?> words,
-  ) async {
+  Future<void> _give(HttpRequest request, LinkQuestion question) async {
+    final words = question.words;
     final browser = _browsers[words[kLinkPassKey]];
     if (browser == null) return _refuse(request, HttpStatus.forbidden);
     final place = words[kLinkFileKey];

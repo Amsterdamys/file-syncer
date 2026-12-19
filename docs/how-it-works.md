@@ -1538,12 +1538,12 @@ table in the database and nothing in the settings. What was decided:
 
 ```
  app (LinkShare)                        somebody's browser
-   |  picks a key and six digits
+   |  makes a pair of keys and six digits
    |  starts LinkServer (its own isolate), port 8766 or any free one
-   |  shows http://<address>:<port>/#<key>  and the digits
+   |  shows http://<address>:<port>/#<public key>  and the digits
    |                                          opens the link:
    |  <------------------------------------   GET /            (no key in it)
-   |  the page, with its policy ---------->   keeps the key from after the #
+   |  the page, with its policy ---------->   makes a half of its own
    |  <------------------------------------   POST /open   {code}
    |  {ok, pass, from, files, seconds} --->   shows the names and sizes
    |  <------------------------------------   POST /file   {pass, file, piece}
@@ -1551,21 +1551,28 @@ table in the database and nothing in the settings. What was decided:
    |  <------------------------------------   POST /got    {pass, file}
 ```
 
+- **What stands in the link is half a key:** the public half of an X25519
+  pair made for this link (`LinkSecret`, `protocol/lib/x25519.dart`). The
+  page makes a pair for each visit and sends its public half with every
+  question; both sides make the same key of the two. So whoever has the
+  link can ask, the device alone can read it, and somebody else with the
+  same link who listens reads neither.
 - **Everything but the page is sealed** with XChaCha20-Poly1305
-  (`protocol/lib/seal.dart`; in the page `@noble/ciphers`): questions
-  and answers with the link's key, files with the pass, in pieces of 256
-  KB that also say their place and which one is the last.
+  (`protocol/lib/seal.dart`; in the page `@noble/ciphers`, and
+  `@noble/curves` for X25519): questions and answers with the visit's
+  key, files with the pass, in pieces of 256 KB that also say their place
+  and which one is the last.
   `protocol/lib/link.dart` has the names, the lengths and what each thing
   is sealed for; `app/assets/link/page.html` has its own copy of that, and
   the two change together.
 - **The server** (`receiver/lib/src/link_server.dart`) gives only what it
   was started with, by its place in the list, and only while the file has
-  the size and the time of change it had then. A question that is not
-  sealed with the link's key is refused and counts for nothing; one that
-  was asked before is refused as well. The fifth wrong code and the end
-  of the hour close it; it has limits for how long a question may take,
-  how many there may be, and how long a download may stand still. It
-  never takes a file.
+  the size and the time of change it had then. A question that was not
+  asked with the link is refused and counts for nothing; one that was
+  asked before is refused as well. The fifth wrong code and the end of
+  the hour close it; it has limits for how long a question may take, how
+  much is read of one visitor (24 KB), how many there may be, and how
+  long a download may stand still. It never takes a file.
 - **It says what happens** (`LinkEvent`): opened, a wrong code, how far a
   file is, that a page has it all (`/got`), that it broke off, that the
   file is not as it was, and that it is over.
@@ -1582,7 +1589,10 @@ table in the database and nothing in the settings. What was decided:
 - **The browser page** is one document: `page.html` with the words
   (`Strings.linkPage`) and `cipher.js` put in by `link_web.dart`. The
   policy allows exactly its own script and style, by their SHA-256. A
-  break is bridged by asking again from the piece that is missing.
+  break is bridged by asking again from the piece that is missing. A file
+  over 10 MB is let go two minutes after it was saved, so that many big
+  ones do not fill the browser; **Save again** gets it from the device
+  once more.
 - **On Android** the link has a wake lock of its own (`FileSyncer:link`)
   and keeps `ReceiveService` running, also with **Receive when closed**
   off. On an iPhone or iPad the system takes the socket while the app is

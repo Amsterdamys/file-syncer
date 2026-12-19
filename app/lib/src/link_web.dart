@@ -1,6 +1,7 @@
 /// The page that a shared link opens in somebody's browser, put together:
-/// `assets/link/page.html` with the cipher (`assets/link/cipher.js`) and
-/// the words in every language ([Strings.linkPage]).
+/// `assets/link/page.html` with what it unlocks with
+/// (`assets/link/cipher.js`) and the words in every language
+/// ([Strings.linkPage]).
 library;
 
 import 'dart:convert';
@@ -21,9 +22,12 @@ const kLinkCipherAsset = 'assets/link/cipher.js';
   required String html,
   required String cipher,
 }) {
-  var page = html;
+  // A browser reads every line as ending so before it looks at what the
+  // policy allows; a copy of the code on Windows may have others.
+  String lines(String text) => text.replaceAll('\r\n', '\n');
+  var page = lines(html);
   for (final (place, text) in [
-    ('/*cipher*/', cipher),
+    ('/*cipher*/', lines(cipher)),
     (
       '/*words*/',
       linkWords({

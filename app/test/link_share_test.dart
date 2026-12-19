@@ -78,7 +78,10 @@ void main() {
       expect(link.until, DateTime(2026, 12, 19, 13));
       expect(link.code, matches(RegExp(r'^\d{6}$')));
       final setup = doors.last.setup;
-      expect(link.address, linkTo('192.168.1.20', 8766, LinkKey(setup.key)));
+      expect(
+        link.address,
+        linkTo('192.168.1.20', 8766, LinkSecret(setup.secret).link),
+      );
       expect(setup.code, link.code);
       expect(setup.from, "Jordan's MacBook Pro");
       expect(setup.page, 'the page');
