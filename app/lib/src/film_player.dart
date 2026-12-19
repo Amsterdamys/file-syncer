@@ -43,6 +43,19 @@ abstract class FilmPlayer extends ChangeNotifier {
   Future<void> setSound(bool on);
 }
 
+/// Why a film cannot be shown, from what its player says of it ([value])
+/// once it was opened; `null` when it can.
+///
+/// The player on Windows names no error for a file it cannot read, as a
+/// film of an iPhone on a PC without the decoder for it: it says that it
+/// has opened it, and knows neither its length nor its size.
+String? filmTrouble(VideoPlayerValue value) {
+  if (value.hasError) return value.errorDescription;
+  if (!value.isInitialized) return 'The film could not be read';
+  if (value.size.isEmpty) return 'The film has no picture';
+  return null;
+}
+
 /// The film played by the system the app runs on, through `video_player`
 /// (on Windows `video_player_win`, which uses Media Foundation).
 class VideoFilmPlayer extends FilmPlayer {
@@ -79,8 +92,8 @@ class VideoFilmPlayer extends FilmPlayer {
     try {
       await video.setVolume(volume);
       await video.initialize();
-      if (video.value.hasError) {
-        throw StateError(video.value.errorDescription ?? 'The film failed');
+      if (filmTrouble(video.value) case final trouble?) {
+        throw StateError(trouble);
       }
     } on Object {
       await video.dispose();
