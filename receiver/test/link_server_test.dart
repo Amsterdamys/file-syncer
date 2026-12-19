@@ -607,6 +607,8 @@ void main() {
         final ask = browser.askForFile(pass, i);
         expect((await browser.ask('POST', '/file', ask)).status, 409);
       }
+      // The last answer is here a moment before its event is told.
+      await eventually(() => events.whereType<LinkFileGone>().length == 4);
       expect(events.whereType<LinkFileGone>().map((e) => e.file), [0, 1, 2, 3]);
       expect(await browser.file(pass, 4, bytes: 100), hasLength(100));
     });
