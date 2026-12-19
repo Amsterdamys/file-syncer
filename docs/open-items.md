@@ -6,6 +6,17 @@ leave something behind.
 
 ## The Windows freeze and results that go: seen only in tests (2026-12-18)
 
+**Published as 2.4.1 (build 17) on 2026-12-19**, after the owner had
+tried the test version (2.4.1, build 16) and said the freeze scenario
+works. Checked of the published files: the APK's version and number,
+the Mac image (verifies, both kinds of Mac, signature), the Windows
+installer installed over the test version on the build laptop
+(2.4.1+17, listening), and that the six downloads of
+`releases/latest` are the built files. Not done: the send and receive
+of the published APK in the emulator (the same code ran on two real
+phones as the test version), and nobody watched an installed app find
+and install this release.
+
 `docs/decisions.md`, "After 2.4.0: a Windows computer only asks".
 
 - **The freeze was not reproduced and its cause was not caught.** The
