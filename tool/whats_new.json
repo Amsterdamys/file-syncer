@@ -198,5 +198,22 @@
       "Gotovi rezultati se sklanjaju kada napustite aplikaciju ili zatvorite prozor; ostaju u istoriji",
       "Podešavanja → Aplikacija → Dnevnik: kopirajte šta je aplikacija radila, za onoga ko pomaže oko problema"
     ]
+  },
+  "2.5.0": {
+    "en": [
+      "Computers: drag files and folders from Finder or Explorer onto the main screen to send them",
+      "Review before sending: Change devices lets you tick other devices right there, also for files shared from another app",
+      "A picture you send from the phone shows as itself on the page of its send"
+    ],
+    "ru": [
+      "Компьютеры: перетащите файлы и папки из Finder или Проводника на главный экран, чтобы отправить их",
+      "Проверка перед отправкой: «Изменить устройства» позволяет выбрать другие прямо там, и для файлов из других приложений",
+      "Фото, отправленное с телефона, видно как есть на странице его отправки"
+    ],
+    "sr": [
+      "Računari: prevucite fajlove i fascikle iz Findera ili Explorera na glavni ekran da ih pošaljete",
+      "Pregled pre slanja: „Promeni uređaje“ vam daje da izaberete druge odmah tu, i za fajlove iz drugih aplikacija",
+      "Slika poslata sa telefona vidi se kao takva na stranici svog slanja"
+    ]
   }
 }

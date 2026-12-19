@@ -1,7 +1,7 @@
 name: screensync
 description: "File Syncer: sends files between your devices."
 publish_to: 'none'
-version: 2.4.1+17
+version: 2.5.0+18
 
 environment:
   sdk: ^3.13.5
