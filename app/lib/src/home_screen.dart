@@ -361,6 +361,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       onText: canSend ? _sendText : null,
       onRecent: canSend ? _sendRecent : null,
       onLink: links == null ? null : () => shareByLink(widget.app),
+      onLinkHow: () => showLinkHow(context, widget.app),
     );
     // What another app handed over stands in place of the cards until
     // the user says where it goes, or lets go of it.

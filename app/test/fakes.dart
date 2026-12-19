@@ -871,6 +871,13 @@ class FakeApp extends AppController {
   }
 
   @override
+  Future<void> setRecentSquares(bool value) async {
+    calls.add('setRecentSquares $value');
+    current = current.copyWith(recentSquares: value);
+    notifyListeners();
+  }
+
+  @override
   Future<void> setAutoUpdate(bool value) async {
     calls.add('setAutoUpdate $value');
     current = current.copyWith(autoUpdate: value);
@@ -1578,6 +1585,19 @@ class FakePlayer extends FilmPlayer {
     if (failing) throw StateError('no decoder');
     this.film = film;
   }
+
+  /// The user's own film it was given to play.
+  String? path;
+
+  @override
+  Future<void> openFile(String path) async {
+    calls.add('openFile');
+    if (failing) throw StateError('no decoder');
+    this.path = path;
+  }
+
+  @override
+  Duration length = const Duration(seconds: 90);
 
   @override
   bool get playing => _playing;

@@ -72,6 +72,7 @@ class Settings {
     this.startAtLogin = true,
     this.showOnReceive = false,
     this.activityThumbnails = true,
+    this.recentSquares = false,
     this.targets = const [],
     this.language,
     this.background = true,
@@ -115,6 +116,9 @@ class Settings {
   /// the default), or the sign of its kind. The pictures are made from
   /// the files themselves when they are shown, and are kept nowhere.
   final bool activityThumbnails;
+
+  /// **Recent files** shows the files as squares, not one under the other.
+  final bool recentSquares;
 
   /// The devices this one sends to, in the order they were chosen in;
   /// none before the first choice. Only the user chooses them: a device
@@ -182,6 +186,7 @@ class Settings {
     bool? startAtLogin,
     bool? showOnReceive,
     bool? activityThumbnails,
+    bool? recentSquares,
     // The one device to send to, in place of all that were chosen.
     SavedDevice? target,
     // Every device to send to; an empty list chooses none.
@@ -208,6 +213,7 @@ class Settings {
     startAtLogin: startAtLogin ?? this.startAtLogin,
     showOnReceive: showOnReceive ?? this.showOnReceive,
     activityThumbnails: activityThumbnails ?? this.activityThumbnails,
+    recentSquares: recentSquares ?? this.recentSquares,
     targets: targets ?? (target != null ? [target] : this.targets),
     language: identical(language, _keep) ? this.language : language as String?,
     background: background ?? this.background,
@@ -314,6 +320,7 @@ class SettingsStore {
     final startAtLogin = map['startAtLogin'];
     final showOnReceive = map['showOnReceive'];
     final activityThumbnails = map['activityThumbnails'];
+    final recentSquares = map['recentSquares'];
     final language = map['language'];
     final background = map['background'];
     final hasId = id is String && id.isNotEmpty;
@@ -344,6 +351,7 @@ class SettingsStore {
       activityThumbnails: activityThumbnails is bool
           ? activityThumbnails
           : true,
+      recentSquares: recentSquares is bool ? recentSquares : false,
       targets: targets,
       language: language is String && language.isNotEmpty ? language : null,
       background: canBackground && (background is bool ? background : true),
@@ -397,6 +405,7 @@ class SettingsStore {
       'startAtLogin': s.startAtLogin,
       'showOnReceive': s.showOnReceive,
       'activityThumbnails': s.activityThumbnails,
+      'recentSquares': s.recentSquares,
       // The first one also as a version from before the list reads
       // it: that version then still has its device.
       if (s.target != null) 'target': s.target!.toJson(),

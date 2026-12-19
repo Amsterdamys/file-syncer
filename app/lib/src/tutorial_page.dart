@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'controller.dart';
 import 'design.dart';
+import 'film_parts.dart';
 import 'film_player.dart';
 import 'l10n.dart';
 import 'sheets.dart';
@@ -353,7 +354,7 @@ class _TutorialPageState extends State<TutorialPage>
             ),
             if (film != null && !_started && !_steps)
               Center(
-                child: _FilmButton(
+                child: FilmButton(
                   key: const ValueKey('tutorial-start'),
                   symbol: Symbol.play,
                   label: s.play,
@@ -375,7 +376,7 @@ class _TutorialPageState extends State<TutorialPage>
                 child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.all(8),
-                    child: _FilmButton(
+                    child: FilmButton(
                       symbol: Symbol.close,
                       label: s.close,
                       backed: true,
@@ -444,36 +445,19 @@ class _TutorialPageState extends State<TutorialPage>
               Semantics(
                 container: true,
                 label: s.tutorialPosition,
-                child: SliderTheme(
-                  data: SliderThemeData(
-                    trackHeight: 3,
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white30,
-                    thumbColor: Colors.white,
-                    overlayColor: Colors.white24,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 6,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
-                    ),
-                  ),
-                  child: Slider(
-                    max: length,
-                    value: at,
-                    semanticFormatterCallback: (value) =>
-                        clock(Duration(milliseconds: value.round())),
-                    onChanged: (value) {
-                      _idle?.cancel();
-                      setState(() => _dragging = value);
-                    },
-                    onChangeEnd: _seekTo,
-                  ),
+                child: FilmSlider(
+                  length: length,
+                  at: at,
+                  onDrag: (value) {
+                    _idle?.cancel();
+                    setState(() => _dragging = value);
+                  },
+                  onSeek: _seekTo,
                 ),
               ),
               Row(
                 children: [
-                  _FilmButton(
+                  FilmButton(
                     key: const ValueKey('tutorial-play'),
                     symbol: _player.playing ? Symbol.pause : Symbol.play,
                     label: _player.playing ? s.pause : s.play,
@@ -485,21 +469,11 @@ class _TutorialPageState extends State<TutorialPage>
                       alignment: AlignmentDirectional.centerStart,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          time,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
+                        child: FilmTime(time),
                       ),
                     ),
                   ),
-                  _FilmButton(
+                  FilmButton(
                     symbol: Symbol.captions,
                     label: _captions
                         ? s.tutorialCaptionsOff
@@ -507,14 +481,14 @@ class _TutorialPageState extends State<TutorialPage>
                     lit: _captions,
                     onPressed: _toggleCaptions,
                   ),
-                  _FilmButton(
+                  FilmButton(
                     symbol: TutorialPage.sound ? Symbol.sound : Symbol.soundOff,
                     label: TutorialPage.sound
                         ? s.tutorialSoundOff
                         : s.tutorialSoundOn,
                     onPressed: _toggleSound,
                   ),
-                  _FilmButton(
+                  FilmButton(
                     symbol: Symbol.list,
                     label: s.tutorialSteps,
                     onPressed: () => _openSteps(true),
@@ -524,57 +498,6 @@ class _TutorialPageState extends State<TutorialPage>
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A round-cornered square button over the film: a white symbol, named
-/// by its [label] for a long press, a pointer and a screen reader.
-class _FilmButton extends StatelessWidget {
-  const _FilmButton({
-    super.key,
-    required this.symbol,
-    required this.label,
-    required this.onPressed,
-    this.size = 44,
-    this.lit = false,
-    this.backed = false,
-  });
-
-  final Symbol symbol;
-  final String label;
-  final VoidCallback onPressed;
-  final double size;
-
-  /// What it switches is on.
-  final bool lit;
-
-  /// Stands alone over the picture, on a shade of its own.
-  final bool backed;
-
-  @override
-  Widget build(BuildContext context) {
-    final big = size > 44;
-    return IconButton(
-      tooltip: label,
-      onPressed: onPressed,
-      icon: SymbolIcon(symbol, size: big ? 30 : 22, color: Colors.white),
-      style: IconButton.styleFrom(
-        fixedSize: Size.square(size),
-        minimumSize: Size.square(size),
-        padding: EdgeInsets.zero,
-        backgroundColor: big || backed
-            ? const Color(0x99000000)
-            : (lit ? Colors.white24 : Colors.transparent),
-        highlightColor: Colors.white24,
-        hoverColor: Colors.white12,
-        focusColor: Colors.white24,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(big ? size / 2 : 10),
-        ),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.standard,
       ),
     );
   }

@@ -58,6 +58,8 @@ enum Symbol {
   arrowUpRight,
   arrowDownLeft,
   sliders,
+  expand,
+  grid,
 }
 
 /// One piece of an icon, in the 24-unit grid.
@@ -351,6 +353,16 @@ const Map<Symbol, List<_Piece>> _pieces = {
   Symbol.arrowUpRight: [_Piece.path('M7 17 17 7M8.5 7H17v8.5')],
   Symbol.arrowDownLeft: [_Piece.path('M17 7 7 17M15.5 17H7V8.5')],
   Symbol.sliders: [_Piece.path('M4 7h8m4 0h4M4 17h4m4 0h8M14 4.5v5M10 14.5v5')],
+  // Recent files': a file over the whole screen, and the files as squares.
+  Symbol.expand: [
+    _Piece.path('M14 4h6v6M20 4l-6.6 6.6M10 20H4v-6M4 20l6.6-6.6'),
+  ],
+  Symbol.grid: [
+    _Piece.rect(4, 4, 6.4, 6.4, 1.6),
+    _Piece.rect(13.6, 4, 6.4, 6.4, 1.6),
+    _Piece.rect(4, 13.6, 6.4, 6.4, 1.6),
+    _Piece.rect(13.6, 13.6, 6.4, 6.4, 1.6),
+  ],
 };
 
 /// The app's mark: a phone in front of a screen that shows an arrow.

@@ -17,6 +17,7 @@ import 'known_devices.dart';
 import 'l10n.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
+import 'sheets.dart';
 import 'symbols.dart';
 
 /// The last four characters of a device's id, upper-case: what tells two
@@ -2878,6 +2879,7 @@ class SendActions extends StatelessWidget {
     this.onText,
     this.onRecent,
     this.onLink,
+    this.onLinkHow,
     this.text = true,
     this.folder = false,
     this.media = false,
@@ -2892,6 +2894,9 @@ class SendActions extends StatelessWidget {
   /// heading, or, with no heading, over the cards. Without it there is no
   /// such button.
   final VoidCallback? onLink;
+
+  /// Explains **Share by link**: the "i" beside its button.
+  final VoidCallback? onLinkHow;
 
   /// How many panels Home has above: with them the cards are lower.
   final int panels;
@@ -3119,14 +3124,28 @@ class SendActions extends StatelessWidget {
     final twoColumns = desktop && !compact;
     final link = onLink == null
         ? null
-        : PrefsLink(
-            key: const ValueKey('action-link'),
-            // Beside the heading it says what that leaves open; alone it
-            // needs its whole name.
-            label: heading ? s.linkButton : s.linkTitle,
-            semanticLabel: s.linkTitle,
-            symbol: Symbol.link,
-            onPressed: onLink,
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: PrefsLink(
+                  key: const ValueKey('action-link'),
+                  // Beside the heading it says what that leaves open;
+                  // alone it needs its whole name.
+                  label: heading ? s.linkButton : s.linkTitle,
+                  semanticLabel: s.linkTitle,
+                  symbol: Symbol.link,
+                  onPressed: onLink,
+                ),
+              ),
+              if (onLinkHow case final onLinkHow?)
+                InfoButton(
+                  key: const ValueKey('link-info'),
+                  label: s.linkHowTitle,
+                  side: 44,
+                  onPressed: onLinkHow,
+                ),
+            ],
           );
     return Column(
       mainAxisSize: MainAxisSize.min,

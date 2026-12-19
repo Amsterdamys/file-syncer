@@ -143,6 +143,23 @@ void main() {
     expect((await store.load()).activityThumbnails, isTrue);
   });
 
+  test('Recent files as squares: a list until the user chooses, saved and '
+      'loaded, and a list for a file that says nothing or nonsense', () async {
+    expect(const Settings(folder: '/x').recentSquares, isFalse);
+    expect((await store.load()).recentSquares, isFalse);
+    await store.save(
+      const Settings(folder: '/x').copyWith(recentSquares: true),
+    );
+    expect((await store.load()).recentSquares, isTrue);
+    // Another setting saved later keeps it.
+    await store.save((await store.load()).copyWith(askFirst: true));
+    expect((await store.load()).recentSquares, isTrue);
+    store.file.writeAsStringSync(
+      '{"id":"a1","name":"PC","folder":"/x","recentSquares":"yes"}',
+    );
+    expect((await store.load()).recentSquares, isFalse);
+  });
+
   test('showOnReceive is saved and loaded', () async {
     await store.save(const Settings(folder: '/x', showOnReceive: true));
     expect((await store.load()).showOnReceive, isTrue);

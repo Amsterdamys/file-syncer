@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
 import 'design.dart';
 import 'l10n.dart';
+import 'parts.dart';
 import 'prefs_parts.dart';
 import 'recent_files.dart';
 import 'sheets.dart';
 import 'shell.dart';
+import 'symbols.dart';
 import 'tide_page.dart';
 import 'transfer_parts.dart';
+import 'view_page.dart';
 
 /// What the button of [RecentPage] says with [count] files ticked: to the
 /// user's own devices they go through the review.
@@ -23,9 +27,11 @@ String recentShareAction(Strings s, int count) =>
     count == 0 ? s.linkTitle : s.recentShare(count);
 
 /// **Recent files**: what came to this device or was changed on it last,
-/// whatever kind it is, the newest first and under its day. A tap on a
-/// file ticks it. It is a chooser and nothing else: the caller gets the
-/// ticked files and goes on with them.
+/// whatever kind it is, the newest first and under its day: one under the
+/// other, or as squares, as the user likes it. A tap on a file ticks it,
+/// and the sign with the two arrows shows it in full size ([ViewPage]). It
+/// is a chooser and nothing else: the caller gets the ticked files and
+/// goes on with them.
 class RecentPage extends StatefulWidget {
   const RecentPage({
     super.key,
@@ -71,9 +77,6 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
 
   /// What was found; `null` until the first look is over.
   RecentFound? _found;
-
-  /// The rows of the list: a day, then its files.
-  var _rows = const <Object>[];
 
   /// The paths of the ticked files.
   final _ticked = <String>{};
@@ -133,7 +136,6 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
       _failed = found == null && _found == null;
       if (found == null) return;
       _found = found;
-      _rows = _byDay(found.files);
       final there = {for (final file in found.files) file.path};
       _ticked.retainWhere(there.contains);
     });
@@ -141,15 +143,29 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
 
   static DateTime _dayOf(DateTime at) => DateTime(at.year, at.month, at.day);
 
-  static List<Object> _byDay(List<RecentFile> files) {
+  /// The rows of the list: a day, then the places of its files, so many
+  /// ([across]) in a row.
+  static List<Object> _byDay(List<RecentFile> files, int across) {
     final rows = <Object>[];
     DateTime? day;
-    for (final file in files) {
+    var row = <int>[];
+    for (final (place, file) in files.indexed) {
       final of = _dayOf(file.at);
-      if (of != day) rows.add(day = of);
-      rows.add(file);
+      if (of != day) {
+        rows.add(day = of);
+        row = [];
+      }
+      if (row.isEmpty || row.length == across) rows.add(row = []);
+      row.add(place);
     }
     return rows;
+  }
+
+  /// How many squares stand in a row: two on a phone, more where there is
+  /// room for more of the same size.
+  static int _across(BuildContext context) {
+    final page = math.min(MediaQuery.sizeOf(context).width, kTidePageWidth);
+    return math.max(2, (page - 2 * kTidePagePad) ~/ 180);
   }
 
   String _dayName(Strings s, DateTime day) {
@@ -165,6 +181,36 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
     for (final file in _found?.files ?? const <RecentFile>[])
       if (_ticked.contains(file.path)) file,
   ];
+
+  void _turn(RecentFile file, bool on) => setState(() {
+    on ? _ticked.add(file.path) : _ticked.remove(file.path);
+  });
+
+  /// Shows the file at [place] over the whole screen, and from there the
+  /// ones before and after it.
+  void _view(Strings s, int place) {
+    // As they are now: the list may be looked up again meanwhile.
+    final files = _found!.files;
+    ViewPage.open(
+      context,
+      app,
+      items: [
+        for (final file in files)
+          ViewItem(
+            path: file.path,
+            name: file.name,
+            detail: [
+              s.size(file.bytes),
+              '${_dayName(s, _dayOf(file.at))}, ${s.timeOfDay(file.at)}',
+              if (file.folder.isNotEmpty) file.folder,
+            ].join(' · '),
+          ),
+      ],
+      first: place,
+      ticked: (i) => _ticked.contains(files[i].path),
+      onTick: (i, on) => _turn(files[i], on),
+    );
+  }
 
   void _leave() => Navigator.of(context).pop();
 
@@ -238,17 +284,29 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
           ],
         );
       }
+      final squares = app.settings.recentSquares;
+      final across = squares ? _across(context) : 1;
+      final rows = _byDay(found.files, across);
       return TidePage(
         title: s.recentTitle,
         onBack: _leave,
         onEscape: _leave,
+        barAction: BarButton(
+          symbol: squares ? Symbol.list : Symbol.grid,
+          label: squares ? s.recentAsList : s.recentAsSquares,
+          onPressed: () => app.setRecentSquares(!squares),
+        ),
         body: [_count(context, s)],
         list: FileList(
-          count: _rows.length,
+          // The other way of showing them begins at the top.
+          key: ValueKey(squares ? 'recent-squares' : 'recent-list'),
+          count: rows.length,
           label: s.recentTitle,
-          rowBuilder: (context, i) => switch (_rows[i]) {
-            final RecentFile file => _row(s, i, file),
-            final row => _DayRow(_dayName(s, row as DateTime)),
+          lines: !squares,
+          rowBuilder: (context, i) => switch (rows[i]) {
+            final DateTime day => _DayRow(_dayName(s, day)),
+            final List<int> places when squares => _squares(s, places, across),
+            final row => _row(s, i, (row as List<int>).single),
           },
         ),
         after: closed,
@@ -318,23 +376,66 @@ class _RecentPageState extends State<RecentPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _row(Strings s, int place, RecentFile file) => FileRow(
-    place: place,
-    name: file.name,
-    // To look through many: a phone names its screenshots at length.
-    nameLines: 2,
-    detail: [
-      s.size(file.bytes),
-      s.timeOfDay(file.at),
-      if (file.folder.isNotEmpty) file.folder,
-    ].join(' · '),
-    source: file.path,
-    checked: _ticked.contains(file.path),
-    checkLabel: s.includeFile(file.name),
-    onCheck: (on) => setState(() {
-      on ? _ticked.add(file.path) : _ticked.remove(file.path);
-    }),
-  );
+  /// The file at [place] as the list's row [row].
+  Widget _row(Strings s, int row, int place) {
+    final file = _found!.files[place];
+    return FileRow(
+      place: row,
+      name: file.name,
+      // To look through many: a phone names its screenshots at length.
+      nameLines: 2,
+      detail: [
+        s.size(file.bytes),
+        s.timeOfDay(file.at),
+        if (file.folder.isNotEmpty) file.folder,
+      ].join(' · '),
+      source: file.path,
+      checked: _ticked.contains(file.path),
+      checkLabel: s.includeFile(file.name),
+      onCheck: (on) => _turn(file, on),
+      onView: () => _view(s, place),
+      viewLabel: s.viewFull(file.name),
+    );
+  }
+
+  /// The files at [places] beside each other; a row that is not full keeps
+  /// the size of the others.
+  Widget _squares(Strings s, List<int> places, int across) {
+    const gap = 9.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: gap, vertical: gap / 2),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final side = (box.maxWidth - (across - 1) * gap) / across;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, place) in places.indexed) ...[
+                if (i > 0) const SizedBox(width: gap),
+                SizedBox(width: side, child: _square(s, place, side)),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _square(Strings s, int place, double side) {
+    final file = _found!.files[place];
+    return FileSquare(
+      place: place,
+      name: file.name,
+      detail: '${s.size(file.bytes)} · ${s.timeOfDay(file.at)}',
+      source: file.path,
+      side: side,
+      checked: _ticked.contains(file.path),
+      checkLabel: s.includeFile(file.name),
+      onCheck: (on) => _turn(file, on),
+      onView: () => _view(s, place),
+      viewLabel: s.viewFull(file.name),
+    );
+  }
 }
 
 /// The day over the files that came on it.

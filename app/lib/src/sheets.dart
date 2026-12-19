@@ -664,3 +664,118 @@ class _TurningState extends State<_Turning>
   Widget build(BuildContext context) =>
       RotationTransition(turns: _turns, child: widget.child);
 }
+
+/// The small circled "i" beside something that has more to it than its
+/// name says: it opens what explains it ([showPoints]), which [label]
+/// names. [side] is how wide and high it answers a tap.
+class InfoButton extends StatelessWidget {
+  const InfoButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.side = 48,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    // Said once to a screen reader, as the button's name.
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Semantics(
+          label: label,
+          child: SymbolIcon(Symbol.info, size: 22, color: p.accent),
+        ),
+        style: IconButton.styleFrom(
+          fixedSize: Size.square(side),
+          minimumSize: Size.square(side),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+      ),
+    );
+  }
+}
+
+/// Explains something in a few short [points] under [title], over the page
+/// it is asked on: a sheet on a phone, a box in a computer's window, with
+/// the button [close]. Its key is [name], the button's `<name>-close`.
+Future<void> showPoints(
+  BuildContext context, {
+  required String name,
+  required String title,
+  required List<String> points,
+  required String close,
+}) {
+  final phone = Device.phoneOf(context);
+  return showPanel<void>(
+    context,
+    builder: (context) {
+      final p = Palette.of(context);
+      final style = TextStyle(
+        fontSize: phone ? 15 : 13.5,
+        height: 1.42,
+        color: p.ink,
+      );
+      return Panel(
+        key: ValueKey(name),
+        title: title,
+        symbol: Symbol.info,
+        actions: [
+          AppButton(
+            key: ValueKey('$name-close'),
+            label: close,
+            kind: AppButtonKind.primary,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, point) in points.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 11),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The dot stands at the middle of the first line.
+                    ExcludeSemantics(
+                      child: Text(
+                        '•  ',
+                        style: style.copyWith(color: p.accent),
+                      ),
+                    ),
+                    Expanded(
+                      // On the narrowest phone with the largest letters
+                      // a long word gives way a little and stays whole.
+                      child: LayoutBuilder(
+                        builder: (context, box) => Text(
+                          point,
+                          style: style,
+                          textScaler: wholeWordScaler(
+                            context,
+                            point,
+                            style,
+                            box.maxWidth,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}

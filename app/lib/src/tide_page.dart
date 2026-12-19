@@ -943,8 +943,8 @@ class ShortName extends StatelessWidget {
   /// The key of the words themselves.
   final Key? textKey;
 
-  /// How many letters of the end stay.
-  static const _end = 12;
+  /// How many letters of the end stay: fewer where one line is all.
+  static int _endOf(int lines) => lines > 1 ? 12 : 8;
 
   /// What looks like more dots beside the three that stand for the middle.
   static final _before = RegExp(r'[\s._-]+$');
@@ -989,13 +989,14 @@ class ShortName extends StatelessWidget {
       // Letters as they are seen, so that none is cut in two.
       final letters = name.characters;
       // Little to take out: the line itself ends it where the room does.
-      if (letters.length <= _end * 2) return name;
-      final end = '${letters.takeLast(_end)}'.replaceFirst(_after, '');
+      final last = _endOf(lines);
+      if (letters.length <= last * 2) return name;
+      final end = '${letters.takeLast(last)}'.replaceFirst(_after, '');
       String cut(int kept) =>
           '${'${letters.take(kept)}'.replaceFirst(_before, '')}…$end';
       // The most of the beginning that fits.
       var least = 1;
-      var most = letters.length - _end - 1;
+      var most = letters.length - last - 1;
       while (least < most) {
         final middle = (least + most + 1) ~/ 2;
         fits(cut(middle)) ? least = middle : most = middle - 1;
@@ -1033,7 +1034,15 @@ class FileRow extends StatelessWidget {
     this.onCheck,
     this.checkLabel,
     this.nameLines,
+    this.onView,
+    this.viewLabel = '',
   });
+
+  /// Shows the file in full size: a sign of its own before the checkbox
+  /// ([ViewSign]), which [viewLabel] names for a screen reader. Only a row
+  /// that is ticked has it.
+  final VoidCallback? onView;
+  final String viewLabel;
 
   /// The most lines the name may take, where files are looked through and
   /// not checked one by one: a longer one loses its middle ([ShortName]).
@@ -1075,7 +1084,7 @@ class FileRow extends StatelessWidget {
     final quiet = TextStyle(fontSize: 13.5, height: 1.4, color: p.muted);
     final checked = this.checked;
     if (checked == null) return _row(context, p, leave, quiet);
-    return Semantics(
+    final row = Semantics(
       container: true,
       checked: checked,
       label: checkLabel,
@@ -1088,7 +1097,42 @@ class FileRow extends StatelessWidget {
         ),
       ),
     );
+    final view = onView;
+    if (view == null) return row;
+    final over = _signOver(context);
+    return Stack(
+      children: [
+        row,
+        // A button of its own, in the room the row leaves for it.
+        Positioned(
+          top: 0,
+          right: over ? _sides + (_box - ViewSign.side) / 2 : _sides + _box + 2,
+          bottom: 0,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ViewSign(
+                key: ValueKey('file-view-$place'),
+                label: viewLabel,
+                onPressed: view,
+              ),
+              if (over) const SizedBox(height: _box),
+            ],
+          ),
+        ),
+      ],
+    );
   }
+
+  /// The room at the end of a row, and how large its checkbox is.
+  static const double _sides = 13;
+  static const double _box = 22;
+
+  /// With large text the sign that shows the file stands over the
+  /// checkbox, not beside it: the names need the width, and the row is
+  /// high enough.
+  static bool _signOver(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(16) >= 22;
 
   Widget _row(
     BuildContext context,
@@ -1098,7 +1142,12 @@ class FileRow extends StatelessWidget {
   ) {
     return Padding(
       key: ValueKey('file-row-$place'),
-      padding: EdgeInsets.fromLTRB(11 + indent, 8, leave == null ? 13 : 4, 8),
+      padding: EdgeInsets.fromLTRB(
+        11 + indent,
+        8,
+        leave == null ? _sides : 4,
+        8,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 41),
         child: Row(
@@ -1159,11 +1208,20 @@ class FileRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (checked != null)
+            if (checked != null) ...[
+              if (onView != null && !_signOver(context))
+                const SizedBox(width: ViewSign.side - 6),
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: PlanCheckbox(on: checked!),
+                child: Column(
+                  children: [
+                    if (onView != null && _signOver(context))
+                      const SizedBox(height: ViewSign.side),
+                    PlanCheckbox(on: checked!),
+                  ],
+                ),
               ),
+            ],
             if (leave != null)
               IconButton(
                 key: ValueKey('leave-out-$place'),
@@ -1193,6 +1251,217 @@ class FileRow extends StatelessWidget {
   }
 }
 
+/// The sign with the two arrows: shows a file over the whole screen, to
+/// see what it is. Over a picture ([over]) it stands on a shade of its
+/// own.
+class ViewSign extends StatelessWidget {
+  const ViewSign({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.over = false,
+  });
+
+  /// How wide and high it answers a tap.
+  static const double side = 44;
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool over;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final sign = SymbolIcon(
+      Symbol.expand,
+      size: over ? 17 : 20,
+      color: over ? Colors.white : p.accent,
+    );
+    // Said once to a screen reader, as the button's name.
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Semantics(
+          label: label,
+          child: !over
+              ? sign
+              : Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0x99000000),
+                    shape: BoxShape.circle,
+                  ),
+                  child: sign,
+                ),
+        ),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(side),
+          minimumSize: const Size.square(side),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
+      ),
+    );
+  }
+}
+
+/// One file as a square, where several stand in a row: its picture,
+/// [side] wide and high, and under it its name and what is said of it, a
+/// line each. A tap anywhere turns its tick; the sign in the corner of the
+/// picture shows it in full size.
+///
+/// A photo is the photo itself, read as large as it is shown; another
+/// kind, and one that cannot be drawn, has its sign ([FileThumb]).
+class FileSquare extends StatelessWidget {
+  const FileSquare({
+    super.key,
+    required this.place,
+    required this.name,
+    required this.detail,
+    required this.source,
+    required this.side,
+    required this.checked,
+    required this.onCheck,
+    required this.checkLabel,
+    required this.onView,
+    required this.viewLabel,
+  });
+
+  /// The file's place among the files, from 0: its picture's key is
+  /// `square-picture-<place>`.
+  final int place;
+  final String name;
+  final String detail;
+  final String source;
+  final double side;
+  final bool checked;
+  final ValueChanged<bool> onCheck;
+  final String checkLabel;
+  final VoidCallback onView;
+  final String viewLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    void turn() => onCheck(!checked);
+    return Stack(
+      children: [
+        Semantics(
+          container: true,
+          checked: checked,
+          label: checkLabel,
+          onTap: turn,
+          child: ExcludeSemantics(
+            child: Material(
+              color: checked ? p.tint : p.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: checked ? p.accent : p.line,
+                  width: checked ? 2.5 : 1,
+                ),
+              ),
+              child: InkWell(
+                onTap: turn,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      key: ValueKey('square-picture-$place'),
+                      height: side,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _picture(context, p),
+                          Positioned(
+                            top: 9,
+                            right: 9,
+                            child: PlanCheckbox(on: checked),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShortName(
+                            name,
+                            lines: 1,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.28,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                              color: p.ink,
+                            ),
+                          ),
+                          Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: p.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // The disc stands as far from the corner as the checkbox.
+        Positioned(
+          top: side - ViewSign.side - 2,
+          right: 2,
+          child: ViewSign(label: viewLabel, onPressed: onView, over: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _picture(BuildContext context, Palette p) {
+    final sign = ColoredBox(
+      color: p.soft,
+      child: Center(
+        child: SizedBox(
+          width: side * 0.44,
+          height: side * 0.4,
+          child: FittedBox(child: FileThumb(name)),
+        ),
+      ),
+    );
+    if (fileKind(name) != FileKind.image) return sign;
+    final dots = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    return Image(
+      image: ResizeImage(
+        FileImage(File(source)),
+        width: (side * dots).round(),
+        policy: ResizeImagePolicy.fit,
+      ),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
+      frameBuilder: (context, child, frame, atOnce) =>
+          frame == null && !atOnce ? sign : child,
+      errorBuilder: (context, _, _) => sign,
+    );
+  }
+}
+
 /// The rows of a review or of a question in one card (`.sheet`), which
 /// scroll inside it by themselves, with a thin bar at the side that says
 /// how far: what stands round the card stays where it is. A row is made
@@ -1208,7 +1477,11 @@ class FileList extends StatefulWidget {
     required this.rowBuilder,
     this.controller,
     this.label,
+    this.lines = true,
   });
+
+  /// Whether a line stands between two rows.
+  final bool lines;
 
   final int count;
   final IndexedWidgetBuilder rowBuilder;
@@ -1263,7 +1536,8 @@ class _FileListState extends State<FileList> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+                    if (i > 0 && widget.lines)
+                      Divider(height: 1, thickness: 1, color: p.line),
                     widget.rowBuilder(context, i),
                   ],
                 ),

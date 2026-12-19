@@ -1595,6 +1595,26 @@ abstract class Strings {
   /// Under the list: the folders the system keeps closed.
   String recentClosed(List<String> folders);
 
+  /// The button that shows the files as squares, and the one that shows
+  /// them one under the other again.
+  String get recentAsSquares;
+  String get recentAsList;
+
+  // One file over the whole screen.
+
+  /// What the sign with the two arrows does with the file [name].
+  String viewFull(String name);
+
+  /// A film or a picture that takes its time.
+  String get viewOpening;
+
+  /// The box under the file that ticks it, as the list does.
+  String get viewSelect;
+  String get viewBefore;
+  String get viewNext;
+  String get viewElsewhere;
+  String get viewCant;
+
   // Sharing files by link with somebody who has no File Syncer.
 
   /// The page, and the row that opens it from the review.
@@ -1655,6 +1675,11 @@ abstract class Strings {
 
   /// The phone's permanent notification while a link is open.
   String get linkNotice;
+
+  /// What the "i" beside **By link** explains, in short points: what is
+  /// done, who it is for, and what it needs.
+  String get linkHowTitle;
+  List<String> get linkHow;
 
   /// What the page says that a shared link opens in somebody's browser, by
   /// the names its script has for the words (`assets/link/page.html`).
@@ -3833,6 +3858,26 @@ class _En extends Strings {
       : 'File Syncer can’t look into ${folders.join(', ')}. Allow it in System Settings › Privacy & Security › Files and Folders.';
 
   @override
+  String get recentAsSquares => 'Show as squares';
+  @override
+  String get recentAsList => 'Show as a list';
+
+  @override
+  String viewFull(String name) => 'Show $name in full size';
+  @override
+  String get viewOpening => 'Opening…';
+  @override
+  String get viewSelect => 'Select';
+  @override
+  String get viewBefore => 'Previous file';
+  @override
+  String get viewNext => 'Next file';
+  @override
+  String get viewElsewhere => 'Open in another app';
+  @override
+  String get viewCant => 'No app on this device opens this file.';
+
+  @override
   String get linkTitle => 'Share by link';
   @override
   String get linkButton => 'By link';
@@ -3924,6 +3969,19 @@ class _En extends Strings {
   String get linkReplace => 'Make a new link';
   @override
   String get linkNotice => 'Files are shared by link';
+
+  @override
+  String get linkHowTitle => 'How sharing by link works';
+  @override
+  List<String> get linkHow => [
+    'Choose files, then send the link and the code to the other person. They open the link in a browser, type the code and download the files.',
+    'File Syncer normally sends to your own devices. A link is for anybody else: they need no app, and you don’t add their device.',
+    'Both of you have to be on the same Wi-Fi. The link doesn’t work over the internet, and often not on a guest Wi-Fi.',
+    apple != null
+        ? 'The files come straight from this device: keep File Syncer on the screen until they are downloaded.'
+        : 'The files come straight from this device: it has to stay on, and on this Wi-Fi, until they are downloaded.',
+    'The link works for one hour. It closes earlier after five wrong codes, or with “$linkStop”. One link works at a time.',
+  ];
 
   @override
   Map<String, String> get linkPage => const {
@@ -6190,6 +6248,26 @@ class _Ru extends Strings {
       : 'У File Syncer нет доступа к папкам: ${folders.join(', ')}. Разрешите его: Системные настройки › Конфиденциальность и безопасность › Файлы и папки.';
 
   @override
+  String get recentAsSquares => 'Показать плиткой';
+  @override
+  String get recentAsList => 'Показать списком';
+
+  @override
+  String viewFull(String name) => 'Показать $name целиком';
+  @override
+  String get viewOpening => 'Открываю…';
+  @override
+  String get viewSelect => 'Выбрать';
+  @override
+  String get viewBefore => 'Предыдущий файл';
+  @override
+  String get viewNext => 'Следующий файл';
+  @override
+  String get viewElsewhere => 'Открыть в другом приложении';
+  @override
+  String get viewCant => 'На этом устройстве такой файл открыть нечем.';
+
+  @override
   String get linkTitle => 'Поделиться по ссылке';
   @override
   String get linkButton => 'По ссылке';
@@ -6280,6 +6358,19 @@ class _Ru extends Strings {
   String get linkReplace => 'Создать новую';
   @override
   String get linkNotice => 'Файлы открыты по ссылке';
+
+  @override
+  String get linkHowTitle => 'Как работает ссылка';
+  @override
+  List<String> get linkHow => [
+    'Выберите файлы и отправьте другому человеку ссылку и код. Он открывает ссылку в браузере, вводит код и скачивает файлы.',
+    'Обычно File Syncer отправляет на ваши устройства. Ссылка — для всех остальных: им не нужно приложение, а вам не нужно добавлять их устройство.',
+    'Вы оба должны быть в одной сети Wi-Fi. Через интернет ссылка не работает, а в гостевой сети Wi-Fi часто тоже.',
+    apple != null
+        ? 'Файлы скачиваются прямо с этого устройства: пока их не скачали, держите File Syncer на экране.'
+        : 'Файлы скачиваются прямо с этого устройства: пока их не скачали, оно должно быть включено и оставаться в этой сети.',
+    'Ссылка работает один час. Раньше она закрывается после пяти неверных кодов или кнопкой «$linkStop». Одновременно работает одна ссылка.',
+  ];
 
   @override
   Map<String, String> get linkPage => const {
@@ -8540,6 +8631,27 @@ class _Sr extends Strings {
       : 'File Syncer nema pristup fasciklama: ${folders.join(', ')}. Dozvolite ga: Sistemska podešavanja › Privatnost i bezbednost › Fajlovi i fascikle.';
 
   @override
+  String get recentAsSquares => 'Prikaži kao kvadrate';
+  @override
+  String get recentAsList => 'Prikaži kao listu';
+
+  @override
+  String viewFull(String name) => 'Prikaži $name u punoj veličini';
+  @override
+  String get viewOpening => 'Otvaram…';
+  @override
+  String get viewSelect => 'Izaberi';
+  @override
+  String get viewBefore => 'Prethodni fajl';
+  @override
+  String get viewNext => 'Sledeći fajl';
+  @override
+  String get viewElsewhere => 'Otvori u drugoj aplikaciji';
+  @override
+  String get viewCant =>
+      'Nijedna aplikacija na ovom uređaju ne otvara ovaj fajl.';
+
+  @override
   String get linkTitle => 'Podeli linkom';
   @override
   String get linkButton => 'Linkom';
@@ -8630,6 +8742,19 @@ class _Sr extends Strings {
   String get linkReplace => 'Napravi novi link';
   @override
   String get linkNotice => 'Fajlovi se dele linkom';
+
+  @override
+  String get linkHowTitle => 'Kako radi deljenje linkom';
+  @override
+  List<String> get linkHow => [
+    'Izaberite fajlove i pošaljite drugoj osobi link i kod. Ona otvara link u pregledaču, unosi kod i preuzima fajlove.',
+    'File Syncer obično šalje na vaše uređaje. Link je za sve ostale: njima ne treba aplikacija, a vi ne dodajete njihov uređaj.',
+    'Oboje morate biti na istoj Wi-Fi mreži. Link ne radi preko interneta, a često ni na Wi-Fi mreži za goste.',
+    apple != null
+        ? 'Fajlovi se preuzimaju pravo sa ovog uređaja: dok se ne preuzmu, držite File Syncer na ekranu.'
+        : 'Fajlovi se preuzimaju pravo sa ovog uređaja: dok se ne preuzmu, mora da bude uključen i na ovoj mreži.',
+    'Link radi jedan sat. Ranije se zatvara posle pet pogrešnih kodova ili dugmetom „$linkStop“. Istovremeno radi jedan link.',
+  ];
 
   @override
   Map<String, String> get linkPage => const {

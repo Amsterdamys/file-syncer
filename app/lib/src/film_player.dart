@@ -2,6 +2,8 @@
 /// player, and the one that the systems' own decoders stand behind.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
@@ -15,7 +17,14 @@ abstract class FilmPlayer extends ChangeNotifier {
   /// Throws when this device cannot play it.
   Future<void> open(Film film);
 
+  /// The same for a film of the user's own, the file at [path]: without
+  /// words, and to be heard as soon as it plays.
+  Future<void> openFile(String path);
+
   bool get playing;
+
+  /// How long the film is.
+  Duration get length;
 
   /// How far the film is.
   Duration get position;
@@ -45,19 +54,30 @@ class VideoFilmPlayer extends FilmPlayer {
   VideoPlayerController? _video;
   bool _closed = false;
 
+  // Silent from the first frame on: the sound is the user's to turn on.
   @override
-  Future<void> open(Film film) async {
-    final video = VideoPlayerController.asset(
+  Future<void> open(Film film) => _open(
+    VideoPlayerController.asset(
       film.video,
       closedCaptionFile: (bundle ?? rootBundle)
           .loadString(film.captions)
           .then<ClosedCaptionFile>(WebVTTCaptionFile.new),
       // Opening the film does not stop the music the user listens to.
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
+    ),
+    volume: 0,
+  );
+
+  @override
+  Future<void> openFile(String path) =>
+      _open(VideoPlayerController.file(File(path)), volume: 1);
+
+  Future<void> _open(
+    VideoPlayerController video, {
+    required double volume,
+  }) async {
     try {
-      // Silent from the first frame on: the sound is the user's to turn on.
-      await video.setVolume(0);
+      await video.setVolume(volume);
       await video.initialize();
       if (video.value.hasError) {
         throw StateError(video.value.errorDescription ?? 'The film failed');
@@ -75,6 +95,9 @@ class VideoFilmPlayer extends FilmPlayer {
 
   @override
   bool get playing => _video?.value.isPlaying ?? false;
+
+  @override
+  Duration get length => _video?.value.duration ?? Duration.zero;
 
   @override
   Duration get position => _video?.value.position ?? Duration.zero;

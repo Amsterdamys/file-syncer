@@ -54,6 +54,19 @@ Future<void> giveToLink(
   await links.take(from);
 }
 
+/// Shows **How sharing by link works** ([showPoints]): what is done, who
+/// it is for beside one's own devices, and what it needs.
+Future<void> showLinkHow(BuildContext context, AppController app) {
+  final s = app.strings;
+  return showPoints(
+    context,
+    name: 'link-how',
+    title: s.linkHowTitle,
+    points: s.linkHow,
+    close: s.close,
+  );
+}
+
 /// How [link] stands, in a few words: nobody yet, opened, how far a
 /// download is, how many files somebody has.
 String linkState(SharedLink link, Strings s) {
@@ -148,11 +161,19 @@ class _LinkPageState extends State<LinkPage> {
     ),
   );
 
+  /// How it all works, in the bar.
+  Widget _how(BuildContext context) => InfoButton(
+    key: const ValueKey('link-info'),
+    label: app.strings.linkHowTitle,
+    onPressed: () => showLinkHow(context, app),
+  );
+
   Widget _choose(BuildContext context) {
     final s = app.strings;
     final shell = app.shell;
     return TidePage(
       title: s.linkTitle,
+      barAction: _how(context),
       onBack: links.hide,
       onEscape: links.hide,
       actions: const [],
@@ -213,6 +234,7 @@ class _LinkPageState extends State<LinkPage> {
     final message = s.linkMessage(address, spacedCode(link.code), link.until!);
     return TidePage(
       title: s.linkTitle,
+      barAction: _how(context),
       onBack: links.hide,
       onEscape: links.hide,
       body: [

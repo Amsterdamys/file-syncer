@@ -388,6 +388,43 @@ void main() {
     expect(links.isOpen, isTrue);
   });
 
+  for (final desktop in [false, true]) {
+    testWidgets('the "i" in the bar explains it, on a '
+        '${desktop ? 'computer' : 'phone'}: while the files are chosen and '
+        'while the link is open', (tester) async {
+      tester.view.physicalSize = desktop
+          ? const Size(1012, 775)
+          : const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpHost(tester, app, send, desktop: desktop);
+      links.show();
+      await tester.pumpAndSettle();
+      Future<void> explained() async {
+        final info = key('link-info');
+        expect(tester.getCenter(info).dy, lessThan(62));
+        await tester.tap(info);
+        await tester.pumpAndSettle();
+        for (final point in en.linkHow) {
+          expect(find.text(point), findsOneWidget, reason: point);
+        }
+        // The letters of the tests are wide: the sheet scrolls here.
+        await tester.ensureVisible(key('link-how-close'));
+        await tester.pumpAndSettle();
+        await tester.tap(key('link-how-close'));
+        await tester.pumpAndSettle();
+        expect(key('link-how'), findsNothing);
+        expect(find.byType(LinkPage), findsOneWidget);
+      }
+
+      await explained();
+      await share(tester, [put('a.txt')]);
+      expect(key('link-address'), findsOneWidget);
+      await explained();
+      expect(links.isOpen, isTrue);
+    });
+  }
+
   testWidgets('an iPhone is told to keep the app on the screen', (
     tester,
   ) async {
@@ -407,6 +444,14 @@ void main() {
     await tester.runAsync(() => own.share([put('a.txt')]));
     await tester.pumpAndSettle();
     expect(find.text(en.linkKeepOpen), findsOneWidget);
+    // Its explanation says the same; another device only has to stay on.
+    await tester.tap(key('link-info'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('keep File Syncer on the screen'),
+      findsOneWidget,
+    );
+    expect(en.linkHow.join(' '), isNot(contains('on the screen')));
   });
 
   group('a phone\'s Home', () {
@@ -470,6 +515,63 @@ void main() {
       expect(key('link-address'), findsOneWidget);
       await end(tester);
     });
+
+    testWidgets('has an "i" beside By link that says how it works, on the '
+        'same page; Close closes it, and so does a tap beside it', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, wordFont: true);
+      final info = key('link-info');
+      final link = tester.getRect(key('action-link'));
+      expect(tester.getRect(info).center.dy, closeTo(link.center.dy, 1));
+      expect(tester.getRect(info).left, greaterThanOrEqualTo(link.right - 1));
+      expect(tester.getSize(info).shortestSide, greaterThanOrEqualTo(44));
+      expect(find.bySemanticsLabel(en.linkHowTitle), findsOneWidget);
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      expect(find.byType(LinkPage), findsNothing);
+      expect(
+        find.descendant(
+          of: key('link-how'),
+          matching: find.text(en.linkHowTitle),
+        ),
+        findsOneWidget,
+      );
+      for (final point in en.linkHow) {
+        expect(find.text(point), findsOneWidget, reason: point);
+      }
+      await tester.tap(key('link-how-close'));
+      await tester.pumpAndSettle();
+      expect(key('link-how'), findsNothing);
+      await tester.tap(info);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(195, 20));
+      await tester.pumpAndSettle();
+      expect(key('link-how'), findsNothing);
+      expect(find.byType(LinkPage), findsNothing);
+      semantics.dispose();
+    });
+
+    for (final lang in Lang.values) {
+      for (final width in const [360.0, 390.0, 412.0]) {
+        testWidgets('in ${lang.code}, $width wide: By link and its "i" keep '
+            'their place beside What to send', (tester) async {
+          app.current = app.current.copyWith(language: lang.code);
+          await pump(tester, size: Size(width, 844), wordFont: true);
+          final s = stringsOf(lang);
+          final heading = tester.getRect(find.text(s.whatToSend));
+          for (final name in ['action-link', 'link-info']) {
+            expect(
+              tester.getCenter(key(name)).dy,
+              closeTo(heading.center.dy, 1),
+              reason: name,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
 
     testWidgets('asks for recent files too, first: the ticked ones go into '
         'the link', (tester) async {
@@ -603,6 +705,12 @@ void main() {
             find.text(stringsOf(lang).linkButton),
             'the words of the button',
           );
+          await fit.reachable(tester, key('link-info'), size, 'the "i"');
+          await tester.tap(key('link-info'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          fit.wordsWhole(tester, 'how it works');
+          await fit.reachable(tester, key('link-how-close'), size, 'Close');
         });
       }
     }

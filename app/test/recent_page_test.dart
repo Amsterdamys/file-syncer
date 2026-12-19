@@ -11,6 +11,7 @@ import 'package:screensync/src/sheets.dart';
 import 'package:screensync/src/shell.dart';
 import 'package:screensync/src/tide_page.dart';
 import 'package:screensync/src/transfer_parts.dart';
+import 'package:screensync/src/view_page.dart';
 
 import 'fakes.dart';
 import 'fit.dart' as fit;
@@ -464,15 +465,285 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final lang in Lang.values) {
+  group('the sign with the two arrows', () {
+    Finder sign(String name) => find.descendant(
+      of: row(name),
+      matching: find.byWidgetPredicate(
+        (w) => w.key is ValueKey && '${w.key}'.contains('file-view-'),
+      ),
+    );
+
+    testWidgets('shows the file in full size, and ticks nothing', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester);
+      expect(sign('IMG_2031.jpg'), findsOneWidget);
+      expect(sign('Taxes.xlsx'), findsOneWidget);
+      expect(
+        tester.getSize(sign('Report.pdf')).shortestSide,
+        greaterThanOrEqualTo(44),
+      );
+      // A screen reader finds it beside the row's own tick.
+      expect(
+        find.bySemanticsLabel('Show Report.pdf in full size'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Include Report.pdf'), findsOneWidget);
+      await tester.tap(sign('Report.pdf'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewPage), findsOneWidget);
+      expect(find.text('2.0 MB · Today, 09:50 · Download'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(RecentPage), findsOneWidget);
+      expect(ticked(tester, 'Report.pdf'), isFalse);
+      semantics.dispose();
+    });
+
+    testWidgets('with large text it stands over the checkbox, so that the '
+        'names keep their room', (tester) async {
+      Rect box(String name) => tester.getRect(
+        find.descendant(of: row(name), matching: find.byType(PlanCheckbox)),
+      );
+      await open(tester, wordFont: true);
+      var place = tester.getRect(sign('Report.pdf'));
+      expect(place.center.dy, closeTo(box('Report.pdf').center.dy, 1));
+      expect(place.right, lessThanOrEqualTo(box('Report.pdf').left));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await open(tester, wordFont: true, textScale: 2);
+      place = tester.getRect(sign('Report.pdf'));
+      expect(place.center.dx, closeTo(box('Report.pdf').center.dx, 1));
+      expect(place.bottom, lessThanOrEqualTo(box('Report.pdf').top));
+      expect(tester.getRect(row('Report.pdf')).top, lessThan(place.top));
+    });
+
+    testWidgets('what is ticked there is ticked in the list, and the other '
+        'way round', (tester) async {
+      await open(tester);
+      await tick(tester, 'IMG_2031.jpg');
+      await tester.tap(sign('IMG_2031.jpg'));
+      await tester.pumpAndSettle();
+      bool on() => tester
+          .widget<PlanCheckbox>(
+            find.descendant(
+              of: key('view-tick'),
+              matching: find.byType(PlanCheckbox),
+            ),
+          )
+          .on;
+      expect(on(), isTrue);
+      // On to the next of the list, over the end of a day as well.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 900);
+      await tester.pumpAndSettle();
+      expect(find.text('2.0 MB · Today, 09:50 · Download'), findsOneWidget);
+      expect(on(), isFalse);
+      await tester.tap(key('view-tick'));
+      await tester.pumpAndSettle();
+      expect(on(), isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(ticked(tester, 'IMG_2031.jpg'), isTrue);
+      expect(ticked(tester, 'Report.pdf'), isTrue);
+      expect(next(tester), 'Review 2 files');
+    });
+
+    testWidgets('says the day of a file from before, as the list does', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(sign('Taxes.xlsx'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1.0 MB · 2 November 2025, 08:00 · Documents'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('as squares', () {
+    Finder square(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(FileSquare));
+    bool on(WidgetTester tester, String name) =>
+        tester.widget<FileSquare>(square(name)).checked;
+
+    /// The same four files, and two more of today.
+    void six() => app.fakeShell.recent = RecentFound([
+      photo,
+      file('/s/Pictures/Plan.png', at: DateTime(2026, 12, 19, 10)),
+      report,
+      film,
+      old,
+      file('/s/Documents/Old.txt', at: DateTime(2025, 11, 2, 7)),
+    ]);
+
+    testWidgets('a button in the bar shows them so, two in a row on a '
+        'phone, and as a list again; the app remembers it', (tester) async {
+      six();
+      await open(tester);
+      expect(find.byType(FileSquare), findsNothing);
+      await tester.tap(find.byTooltip('Show as squares'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileRow), findsNothing);
+      expect(app.settings.recentSquares, isTrue);
+      Rect at(String name) => tester.getRect(square(name));
+      // Two beside each other; the third begins a row of its own.
+      expect(at('Plan.png').top, at('IMG_2031.jpg').top);
+      expect(at('Plan.png').left, greaterThan(at('IMG_2031.jpg').right));
+      expect(at('Report.pdf').top, greaterThan(at('IMG_2031.jpg').bottom));
+      expect(at('Report.pdf').left, at('IMG_2031.jpg').left);
+      expect(at('Report.pdf').width, at('IMG_2031.jpg').width);
+      // Half of the room each.
+      expect(at('IMG_2031.jpg').width, greaterThan(390 * 0.4));
+      // A day begins a row too, under its name.
+      expect(
+        tester.getTopLeft(find.text('Yesterday')).dy,
+        greaterThan(at('Report.pdf').bottom),
+      );
+      await tester.tap(find.byTooltip('Show as a list'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FileSquare), findsNothing);
+      expect(find.byType(FileRow), findsWidgets);
+      expect(app.settings.recentSquares, isFalse);
+    });
+
+    testWidgets('each is a square of the picture itself, with its name and '
+        'its size under it; another kind has its sign', (tester) async {
+      app.current = app.current.copyWith(recentSquares: true);
+      await open(tester);
+      final picture = tester.getSize(key('square-picture-0'));
+      expect(picture.width, picture.height);
+      final image = tester.widget<Image>(
+        find.descendant(
+          of: square('IMG_2031.jpg'),
+          matching: find.byType(Image),
+        ),
+      );
+      final sized = image.image as ResizeImage;
+      expect((sized.imageProvider as FileImage).file.path, photo.path);
+      // Read as large as it is shown, not whole.
+      expect(sized.width, picture.width.round());
+      expect(image.fit, BoxFit.cover);
+      expect(
+        find.descendant(
+          of: square('IMG_2031.jpg'),
+          matching: find.text('3.0 MB · 10:24'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: square('Report.pdf'), matching: find.byType(Image)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a tap ticks one, and its sign shows it in full size', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      app.current = app.current.copyWith(recentSquares: true);
+      await open(tester, wordFont: true);
+      final before = tester.getRect(square('Report.pdf'));
+      await tester.tap(square('IMG_2031.jpg'));
+      await tester.pumpAndSettle();
+      expect(on(tester, 'IMG_2031.jpg'), isTrue);
+      expect(on(tester, 'Report.pdf'), isFalse);
+      expect(find.text('1 selected · 3.0 MB'), findsOneWidget);
+      // Nothing moves by it.
+      expect(tester.getRect(square('Report.pdf')), before);
+      // Its words tick it as well.
+      await tester.tap(find.text('Report.pdf'));
+      await tester.pumpAndSettle();
+      expect(on(tester, 'Report.pdf'), isTrue);
+      final sign = find.bySemanticsLabel('Show Report.pdf in full size');
+      expect(sign, findsOneWidget);
+      expect(tester.getSize(sign).shortestSide, greaterThanOrEqualTo(44));
+      await tester.tap(sign);
+      await tester.pumpAndSettle();
+      expect(find.byType(ViewPage), findsOneWidget);
+      await tester.tap(key('view-tick'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(on(tester, 'Report.pdf'), isFalse);
+      await tester.tap(key('recent-next'));
+      await tester.pumpAndSettle();
+      expect(chosen!.map((f) => f.file.path), [photo.path]);
+      semantics.dispose();
+    });
+
+    testWidgets('a name too long for its line keeps its end, which says the '
+        'kind', (tester) async {
+      app.current = app.current.copyWith(recentSquares: true);
+      app.fakeShell.recent = RecentFound([
+        file('/s/Camera/IMG_20261219_101500.jpg', at: now),
+        file('/s/Documents/Invoice December 2026, final.pdf', at: now),
+      ]);
+      await open(tester, wordFont: true);
+      final names = [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(ShortName),
+            matching: find.byType(Text),
+          ),
+        ))
+          text.data!,
+      ];
+      expect(names, hasLength(2));
+      expect(names[0], matches(r'^IMG_.+…1500\.jpg$'));
+      expect(names[1], matches(r'^Invoice.+…inal\.pdf$'));
+    });
+
+    testWidgets('three stand in a row in a computer\'s window', (tester) async {
+      app.current = app.current.copyWith(recentSquares: true);
+      six();
+      await open(tester, desktop: true, size: const Size(1012, 775));
+      final tops = {
+        for (final name in ['IMG_2031.jpg', 'Plan.png', 'Report.pdf'])
+          tester.getTopLeft(square(name)).dy,
+      };
+      expect(tops, hasLength(1));
+    });
+
+    testWidgets('three hundred are built as they come into view', (
+      tester,
+    ) async {
+      app.current = app.current.copyWith(recentSquares: true);
+      app.fakeShell.recent = RecentFound([
+        for (var i = 0; i < 300; i++)
+          file('/s/$i.txt', at: now.subtract(Duration(minutes: i))),
+      ]);
+      await open(tester);
+      expect(tester.widgetList(find.byType(FileSquare)).length, lessThan(16));
+      await tester.drag(find.byType(FileList), const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      expect(find.text('0.txt'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with nothing to list there is no such button', (tester) async {
+      app.fakeShell.recent = const RecentFound([]);
+      await open(tester);
+      expect(find.byTooltip('Show as squares'), findsNothing);
+    });
+  });
+
+  for (final (lang, squares) in [
+    for (final lang in Lang.values)
+      for (final squares in [false, true]) (lang, squares),
+  ]) {
     for (final (size, scale, desktop) in [
       (const Size(320, 640), 1.0, false),
       (const Size(360, 740), 2.0, false),
       (const Size(420, 540), 1.0, true),
     ]) {
       testWidgets('in ${lang.code} at ${size.width.toInt()} wide, text '
-          '×$scale, every word is whole', (tester) async {
-        app.current = app.current.copyWith(language: lang.code);
+          '×$scale, ${squares ? 'as squares' : 'as a list'}, every word is '
+          'whole', (tester) async {
+        app.current = app.current.copyWith(
+          language: lang.code,
+          recentSquares: squares,
+        );
         app.fakeShell.recent = RecentFound([
           photo,
           report,
@@ -488,7 +759,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, 'nothing ticked');
-        await tester.tap(find.byType(FileRow).first);
+        await tester.tap(find.byType(squares ? FileSquare : FileRow).first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         fit.wordsWhole(tester, 'one ticked');

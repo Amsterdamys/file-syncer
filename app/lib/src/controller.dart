@@ -1801,6 +1801,10 @@ class AppController extends ChangeNotifier {
   Future<void> setActivityThumbnails(bool value) =>
       _save(_settings.copyWith(activityThumbnails: value));
 
+  /// Whether **Recent files** shows squares, or a list.
+  Future<void> setRecentSquares(bool value) =>
+      _save(_settings.copyWith(recentSquares: value));
+
   /// Which look this device shows: the system's, or one that stays. It is
   /// saved here alone; the frame of the window takes it too, where the
   /// system draws one.
