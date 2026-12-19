@@ -1528,6 +1528,17 @@ activity**.
   (`ActivityThumb`): decoded for the row, kept nowhere.
 - What runs stands above the results as Home's `HomePanels`.
 
+## Files dragged onto the window
+
+On a computer the system's part tells the Dart side over the channel
+`screensync/drops` when files are dragged over the window (`entered`,
+`exited`) and let go there (`dropped`, with their paths); the Dart side
+says when it takes them (`accept`). `FileDrops` (`file_drops.dart`)
+holds that state, `DropZone` around Home in `window.dart` decides when
+drops are taken and draws the hint, `dropToSend` lists the files. The
+Mac's part is `Drops.swift`, with the window as the place to drop on;
+Windows' is `drops.cpp`, an `IDropTarget` registered on the window.
+
 ## Updates
 
 The apps for Windows, Android and the Mac look for a newer version of

@@ -185,6 +185,9 @@ class WindowShell implements Shell {
   }
 
   @override
+  final FileDrops drops = FileDrops.onChannel();
+
+  @override
   Future<List<PickedFile>> chooseFiles(Strings s) async {
     try {
       final picked = await _picker.openFiles(

@@ -527,6 +527,9 @@ abstract class Strings {
   String get chooseFolderMessage;
   String get chooseFilesPrompt;
   String get chooseFilesMessage;
+
+  /// Over a computer's window while files are held over it.
+  String get dropToSend;
   String get sendFolderMessage;
 
   /// Said when the folder that was chosen to be sent has no file in it
@@ -2064,6 +2067,8 @@ class _En extends Strings {
   String get chooseFilesPrompt => 'Send';
   @override
   String get chooseFilesMessage => 'Choose the files or folders to send';
+  @override
+  String get dropToSend => 'Drop the files here to send them';
   @override
   String get sendFolderMessage => 'Choose the folder to send';
   @override
@@ -4220,6 +4225,8 @@ class _Ru extends Strings {
   String get chooseFilesPrompt => 'Отправить';
   @override
   String get chooseFilesMessage => 'Выберите файлы или папки для отправки';
+  @override
+  String get dropToSend => 'Отпустите файлы здесь, чтобы отправить';
   @override
   String get sendFolderMessage => 'Выберите папку для отправки';
   @override
@@ -6412,6 +6419,8 @@ class _Sr extends Strings {
   String get chooseFilesPrompt => 'Pošalji';
   @override
   String get chooseFilesMessage => 'Izaberite fajlove ili fascikle za slanje';
+  @override
+  String get dropToSend => 'Pustite fajlove ovde da ih pošaljete';
   @override
   String get sendFolderMessage => 'Izaberite fasciklu za slanje';
   @override

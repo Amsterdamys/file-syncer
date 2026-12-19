@@ -4096,3 +4096,29 @@ go inside to the detail page."
 - This leaves the Activity handoff (`designs/latest/activity/GUIDE.md`),
   where a tap on a group's header opened it: the owner's word is later.
   The pictures there show the old behaviour.
+
+## Files dragged onto a computer's window (2026-12-19)
+
+The owner: "I can drag and drop files into the area of the application
+on desktops, and they would be considered selected. The whole area, if
+we are on the main screen, only on the main screen."
+
+- **The whole of Home takes dropped files and folders**, bar included,
+  and lists them on **Review before sending**, as the card **Files**
+  does: a folder as its files (`dropToSend` in `widgets.dart`). With no
+  device ticked it says to choose one.
+- **Nothing else takes them**: not Settings, not a page over the window
+  (a send, Activity, a question), not the first start without a key,
+  not while a send runs (the cards are off then too). The system is
+  told (`accept`), so the pointer shows "not here" instead of taking
+  files that go nowhere (`DropZone` in `file_drops.dart`).
+- **While files are held over Home a hint lies over it**: "Drop the
+  files here to send them".
+- **Written in the app's own native parts**, on the channel
+  `screensync/drops`: the Mac's window registers for files itself
+  (`Drops.swift`, `MainFlutterWindow`), Windows gets an `IDropTarget`
+  on the window (`drops.cpp`). The plugin for this (`desktop_drop`)
+  could not be used: its version 0.9 needs Flutter 3.47.7 (the Mac has
+  3.47.6), and 0.8 wants an older `dbus` than `wakelock_plus` does.
+- **A dropped path is not checked for being there**, as a chosen one
+  is not: the send says that it is gone.

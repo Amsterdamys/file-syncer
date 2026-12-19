@@ -485,7 +485,9 @@ is not what the app is made for.
   not over; what a device already has stays there. At the end one line
   says who got it: "Sent 3 to Pixel 8 and Windows laptop. iPad wasn’t
   found."
-- **Files, Media, Folders.** Nothing is sent when you pick files, a
+- **Files, Media, Folders.** On a computer you can also drag files and
+  folders from Finder or Explorer onto the main screen of the window.
+  Nothing is sent when you pick files, a
   folder, or photos and videos. A page, "Review before sending", first
   asks each device which of the files it already has. A file counts as
   already there only when a file with the same name lies in the same

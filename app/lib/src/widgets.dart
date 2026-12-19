@@ -7,6 +7,7 @@ import 'package:screensync_protocol/protocol.dart';
 
 import 'controller.dart';
 import 'design.dart';
+import 'file_drops.dart';
 import 'l10n.dart';
 import 'prefs_parts.dart';
 import 'send_controller.dart';
@@ -368,6 +369,20 @@ Future<void> chooseFilesToSend(AppController app, SendController send) async {
   send.checkChosen();
   final picked = await app.shell.chooseFiles(app.strings);
   if (picked.isNotEmpty) await send.prepare(picked);
+}
+
+/// What was dragged onto the window and let go there ([paths]) is
+/// listed in the same way: a folder as its files. With no device ticked
+/// it says to choose one, as the cards do.
+Future<void> dropToSend(
+  AppController app,
+  SendController send,
+  List<String> paths,
+) async {
+  send.checkChosen();
+  final picked = pickedFromPaths(paths);
+  if (picked.isEmpty) return send.nothingInFolder();
+  await send.prepare(picked);
 }
 
 /// The same for photos and videos, from the system's own picker.

@@ -1,3 +1,6 @@
+import 'file_drops.dart';
+export 'file_drops.dart' show FileDrops, pickedFromPaths;
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -193,6 +196,10 @@ abstract class Shell {
   /// cancelled.
   Future<List<PickedFile>> chooseFiles(Strings s);
 
+  /// The files that are dragged onto the window from another program;
+  /// `null` where there is no such thing (a phone, a tablet).
+  FileDrops? get drops;
+
   /// Whether a folder can be chosen to send here ([chooseFolderToSend]):
   /// home then has the card **Folder**. Not on an iPhone or iPad.
   bool get sendsFolders;
@@ -341,6 +348,9 @@ class ChannelShell implements Shell {
 
   static const _channel = MethodChannel('screensync/shell');
 
+  @override
+  final FileDrops drops = FileDrops.onChannel();
+
   /// The user's own folder, which a folder inside it is shown by
   /// ("~/Documents/File Syncer"); by default the one the system names.
   /// Empty when it is not known: folders are then shown whole.
@@ -416,13 +426,7 @@ class ChannelShell implements Shell {
       'message': s.chooseFilesMessage,
     });
     // The Mac's chooser takes files and folders at once.
-    return [
-      for (final path in paths ?? const <String>[])
-        if (FileSystemEntity.isDirectorySync(path))
-          ...filesUnder(Directory(path))
-        else
-          PickedFile(File(path)),
-    ];
+    return pickedFromPaths(paths ?? const []);
   }
 
   @override

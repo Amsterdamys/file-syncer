@@ -59,6 +59,11 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  // The whole window is the place to drop files on: what is dragged over
+  // Flutter's view inside it is asked of this window.
+  drops_ = std::make_unique<FileDrops>(
+      GetHandle(), flutter_controller_->engine()->messenger());
+
   window_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           flutter_controller_->engine()->messenger(), "screensync/window",
@@ -229,6 +234,7 @@ void FlutterWindow::BringForward() {
 
 void FlutterWindow::OnDestroy() {
   RemoveTrayIcon();
+  drops_ = nullptr;
   window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

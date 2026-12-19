@@ -3,6 +3,7 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private(set) var shell: Shell?
+  private var drops: Drops?
 
   override func awakeFromNib() {
     // Start Dart now: a view controller alone starts it only when its view
@@ -32,6 +33,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     shell = Shell(messenger: engine.binaryMessenger)
+    // Files dragged from Finder: the window is the place to drop on.
+    drops = Drops(messenger: engine.binaryMessenger)
+    self.registerForDraggedTypes([.fileURL])
 
     super.awakeFromNib()
 
@@ -52,5 +56,25 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.orderOut(nil)
     NSApp.setActivationPolicy(.accessory)
     return false
+  }
+
+  // What the system tells a window that files are dragged over: no view
+  // of it takes them, so they come here.
+  @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    drops?.entered(sender) ?? []
+  }
+
+  @objc func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+    drops?.updated(sender) ?? []
+  }
+
+  @objc func draggingExited(_ sender: NSDraggingInfo?) {
+    drops?.exited()
+  }
+
+  @objc func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
+
+  @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    drops?.dropped(sender) ?? false
   }
 }

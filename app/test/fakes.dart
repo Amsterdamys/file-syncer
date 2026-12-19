@@ -65,6 +65,10 @@ extension ShownText on Shell {
 
 /// Records what the app asks of macOS and lets a test play the user.
 class FakeShell implements Shell {
+  /// What is dragged onto the window; `null` as on a phone.
+  @override
+  FileDrops? drops;
+
   /// What the system calls this device.
   String systemName = "Jordan's MacBook Pro";
 

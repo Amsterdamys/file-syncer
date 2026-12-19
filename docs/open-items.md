@@ -58,6 +58,14 @@ and install this release.
   phone's media picker cannot be opened from the page of its send (it
   is a copy in the app's own folder): opening the original would need
   the picker's address to be kept.
+- **Files dragged onto a computer's window** (`docs/decisions.md`,
+  2026-12-19): the Dart part is seen in tests (the hint, the list, who
+  takes drops when). The Swift and the C++ were compiled; a real drag
+  was seen by nobody yet when this was written. To look at: a drag
+  from Finder and from Explorer onto Home (the hint, then the review);
+  onto Settings and onto an open page (the pointer says no); a folder;
+  a drag that leaves the window again (the hint goes); a click into a
+  window that is not in front (still as before).
 - **Activity's arrow and tap** (`docs/decisions.md`, 2026-12-18): seen
   on a real Android phone (Redmi Note 11 Pro+, played taps): the arrow
   lists and puts away the files of a transfer of one file and of

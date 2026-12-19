@@ -935,6 +935,50 @@ void main() {
       expect(find.text('This PC'), findsOneWidget);
     });
 
+    testWidgets('files dragged onto Home are listed for sending: a hint '
+        'says so while they are held over the window; Settings take none, '
+        'nor does a send that runs', (tester) async {
+      final tmp = Directory.systemTemp.createTempSync('dropped');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final file = File('${tmp.path}/a.pdf')..writeAsStringSync('a');
+      final told = <bool>[];
+      final drops = app.fakeShell.drops = FileDrops(told.add);
+      await pump(tester);
+      await tester.pump();
+      expect(drops.taking, isTrue);
+
+      drops.entered();
+      await tester.pump();
+      expect(find.text('Drop the files here to send them'), findsOneWidget);
+      drops.dropped([file.path]);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('drop-hint')), findsNothing);
+      expect([for (final picked in send.prepared) picked.file.path], [
+        file.path,
+      ]);
+      expect(send.preparedFrom, PickSource.files);
+
+      // An empty folder: said, nothing listed.
+      final empty = Directory('${tmp.path}/Empty')..createSync();
+      drops.dropped([empty.path]);
+      await tester.pump();
+      expect(send.calls, contains('nothingInFolder'));
+
+      // Settings are not the place for it.
+      app.fakeShell.openSettings();
+      await tester.pumpAndSettle();
+      expect(drops.taking, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(drops.taking, isTrue);
+
+      // Nor a send under way.
+      send.set(running: true);
+      await tester.pump();
+      await tester.pump();
+      expect(drops.taking, isFalse);
+    });
+
     testWidgets('the menu\'s Settings… opens the settings', (tester) async {
       await pump(tester);
       app.fakeShell.openSettings();

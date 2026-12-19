@@ -532,6 +532,10 @@ class PhoneShell implements Shell {
   @override
   Future<String?> chooseFolderToSync(Strings s) => chooseFolder('', s);
 
+  /// Nothing is dragged onto a phone's app.
+  @override
+  FileDrops? get drops => null;
+
   @override
   Future<List<PickedFile>> chooseFiles(Strings s) => _pick('pickFiles');
 

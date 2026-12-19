@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "drops.h"
 #include "win32_window.h"
 
 // The message by which another copy of the program ("screensync.exe
@@ -52,6 +53,9 @@ class FlutterWindow : public Win32Window {
   // to quit.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
+
+  // Takes the files that are dragged onto the window.
+  std::unique_ptr<FileDrops> drops_;
 
   // Set once the app itself asked to quit: from then on closing closes.
   bool quitting_ = false;

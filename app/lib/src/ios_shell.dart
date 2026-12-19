@@ -120,6 +120,10 @@ class IosShell implements Shell {
   bool get sendsMedia => true;
 
   /// The Files app's picker.
+  /// Nothing is dragged onto a phone's app.
+  @override
+  FileDrops? get drops => null;
+
   @override
   Future<List<PickedFile>> chooseFiles(Strings s) => _pick('files', s);
 
