@@ -78,6 +78,8 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
 | `link_share.dart` (`LinkShare`, `SharedLink`), `link_page.dart`, `link_door.dart`, `link_web.dart` | Sharing files by link with somebody who has only a browser ("Sharing by link" below): the one link there is, from its files to its end; its page in the app; the server behind it, which runs in an isolate of its own; and the page that the other person's browser gets, put together from `app/assets/link/`. |
 | `recent_files.dart`, `recent_page.dart`, `recent_system.dart` | **Recent files** ("Recent files" below): what counts as recent and the look into a computer's folders (`lookForRecent`, `recentOfRows`), the page with its ticks (`RecentPage.choose`), and what is asked of macOS and Windows by FFI: when a file came (`cameHere`) and which folders are the user's (`macRecentFolders`, `windowsRecentFolders`). |
+| `view_page.dart`, `film_parts.dart` | A file in full size (`ViewPage.open`): a picture, a film, a document's first page, or the sign of its kind with **Open in another app**. `film_parts.dart` holds the buttons and the bar a film is played with, which the tutorial uses too. |
+| `system_pictures.dart`, `windows_picture.dart` | The small picture of a file in every list ("Small pictures" below): `FilePicture` draws it, `SystemPictures` asks the system for it, `windowsPicture` is how Windows is asked. |
 | `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). |
 | `activity_page.dart`, `activity_parts.dart`, `activity_detail.dart`, `activity_privacy.dart` | Activity's pages: the list with its search, filters and the pane of a wide window (`ActivityScreen`, `ActivityFilterPage`), what they are made of, one record read in full (`ActivityRecord`, `ActivityTransfer`, `ActivityRecordPage`), and Settings → App → Privacy → Activity history (`ActivityPrivacyPage`). |
 | `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
@@ -1640,6 +1642,34 @@ phone opens the same page for a link.
 - **From the page to the review** the list stays on the screen until the
   review has come in over it, and is then taken away from under it
   (`RecentPage.goOn`): nothing of Home shows in between.
+- **Two views:** rows (`FileRow`) or squares (`FileSquare`), by the setting
+  `recentSquares`, which the button in the bar changes. The page itself
+  keeps the ticks, so they stay when the view changes.
+- **Full size** is `ViewPage`, opened with all files of the page and the
+  place of the one that was pressed; it asks the page whether a file is
+  ticked and tells it of a tick. The film is played by `FilmPlayer`, as the
+  tutorial's is. `filmTrouble` says when there is nothing to play: on
+  Windows the player names no error for a file it cannot read.
+
+### Small pictures
+
+A photo is decoded by the app, no larger than it is shown. Of everything
+else the system is asked (`Shell.smallPicture`, a path and the longest
+side; the answer is a picture file or nothing):
+
+- **Android:** `ThumbnailUtils` (`Pictures.kt`), films only; the phone's own
+  media service reads the file.
+- **A Mac:** Quick Look (`smallPicture` in `Shell.swift`), films, documents
+  and whatever else Finder shows a picture of.
+- **Windows:** `IShellItemImageFactory` by FFI in an isolate, what Explorer
+  shows. Windows 10 alone makes none for PDF, Word, HEIC and HEVC (the
+  films of most iPhones).
+- **An iPhone or iPad** is not asked yet: the drawn sign.
+
+`SystemPictures`, one for the whole app (`SystemPicturesScope` in
+`LocalizedApp`), asks for three at a time, the one asked for last first, and
+does not ask again for a file that has none. What is drawn is kept by
+Flutter's picture cache alone, never on the disk.
 
 ## Files dragged onto the window
 

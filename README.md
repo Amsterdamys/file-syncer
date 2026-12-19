@@ -25,7 +25,8 @@ was tried only in Apple's simulator so far;
   system's photo picker; they are sent like files. A computer has no
   such card: **Files** there shows photos and videos too.
 - **Recent files**: one tap shows the newest files on the phone or the
-  computer, of every kind; tick them and send.
+  computer, of every kind, as a list or as squares; look at any of them
+  in full size, tick them and send.
 - **Folders**: pick a whole folder the same way as files. Its files go
   one by one and arrive in the same folders. On an iPhone or iPad the
   folder is copied first, which a large one takes a moment for.
@@ -626,13 +627,23 @@ is not what the app is made for.
   files on this device, whatever they are: photos, videos, documents, or
   what another device just sent. Tick what you want; **Review** goes on as
   usual. It shows the 300 newest, by the day they came or were last
-  changed. A Mac asks once each for Desktop, Documents and Downloads
+  changed.
+  - The sign with two arrows shows a file **in full size**: a picture,
+    which two fingers or two taps bring near; a film, which plays; on a
+    Mac the first page of a document. Swipe to the next file (on a
+    computer use the arrow keys), and press **Select** there to tick
+    it. What the app cannot show has **Open in another app**.
+  - The button at the top right changes between the **list** and
+    **squares**, two in a row on a phone. The app remembers which.
+
+  A Mac asks once each for Desktop, Documents and Downloads
   before File Syncer may look there. An iPhone or iPad has no such list:
   iOS does not let an app see your files.
 - **Share by link.** For somebody who does not have File Syncer. Press
   **By link** beside **What to send** and choose the files (or press
   **Share by link** on **Review before sending**, or under files that
-  another app shared). The page shows a link and a six-digit code:
+  another app shared). The **i** beside **By link** says in short how it
+  works. The page shows a link and a six-digit code:
   **Send link and code** opens the phone's list of apps, **Copy link and
   code** puts both on the clipboard for any messenger. The other person
   opens the link in a browser on the same Wi-Fi, types the code and

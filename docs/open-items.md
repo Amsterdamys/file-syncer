@@ -50,9 +50,30 @@ another app; the review, also for a link; two files sent on from it) and
 a copy of the Mac app with a home folder of its own (the list and the
 review). In the iPhone simulator Home has no such card, as meant.
 
+**Seen of full size, squares, the "i" and the small pictures**
+(2026-12-19, later that day), always with sample files:
+
+- On the Android emulator (API 35, release build): both views with ticks;
+  a photo, a HEIC, a GIF, a screenshot and a picture of 108 megapixels in
+  full size, brought near with two fingers and with two taps; films lying
+  and upright, played and moved along, one of them with Cyrillic letters, a
+  space, "#" and brackets in its name; a broken picture and a broken film
+  with their sign; the films' own pictures within half a second.
+- In a copy of the Mac app with a home folder of its own: both views, the
+  "i", a film (H.264 and an iPhone's HEVC), the first page of a PDF and of
+  a Word file. Its window was hidden, so the time of the film was seen to
+  run and not its picture.
+- On the build laptop (Windows 10), in a test program with the app's own
+  pages: both views, every sample in full size, films to their end and from
+  the start again. An iPhone's film and a broken one have their sign there.
+
 **Seen by nobody yet:**
 
-- Either of them on a real Mac or a Windows computer.
+- Either of them in the real app on a Mac or a Windows computer, used by a
+  person; the new pages on a real phone.
+- The sound of a film in full size. **Open in another app** there on a
+  device (in the tests and in the two copies the right file was handed
+  over). The new pages in Russian and Serbian outside the tests.
 - The page of a link on a real iPhone or iPad, in Safari itself on a
   Mac, in the messengers' own small browsers, and in other browsers of
   Android phones (Samsung's, Xiaomi's, Firefox); a file of several GB in
@@ -62,9 +83,6 @@ review). In the iPhone simulator Home has no such card, as meant.
   Downloads, and what the page says after a "Don't Allow" (by the tests it
   names the folder under the list). A copy with another home folder is
   not asked.
-- Recent files in a window on Windows. (The parts that only Windows has
-  were run on the build laptop, Windows 10: it names all six folders, and
-  a file from 2020 that was just put there counts as new.)
 
 **Seen once and not explained** (Redmi, 2026-12-19, steps played by a
 script over adb): a press on **Share 1 file** in Recent files did nothing,
@@ -94,6 +112,11 @@ start.
 - The link opens in a browser only, also where File Syncer is installed.
 - Texts cannot be shared by link.
 - Recent files has no search, no kinds to choose from, and no folders.
+- Windows 10 has no decoder for the films and pictures of most iPhones
+  (HEVC, HEIC) until its owner installs one: they have the sign of their
+  kind and **Open in another app**. Android shows no first page of a
+  document, Windows only where a program there makes one, and an iPhone or
+  iPad (the review, Activity) no picture of a film.
 
 ## Android 7 to 10: the app may not get past its first page (noticed 2026-12-19)
 

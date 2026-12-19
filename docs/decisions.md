@@ -4224,6 +4224,15 @@ share the link and share the code in some messenger."
   cards: it needs no ticked device, and works while the cards are off.
   It is also a row on **Review before sending** and a button under files
   that another app shared, so that nothing has to be chosen twice.
+- **An "i" beside By link says in short how it works** (the owner, the same
+  day: "this by link should have an information icon … a pop-up on the same
+  page, which shortly but clearly and simply explains you how it works.
+  Mentioning the limitations and requirements such as it has to be on the
+  same Wi-Fi network. And how does it differ from the usual files?"). Five
+  points in a box over the page: what to do, how it differs from sending
+  to one's own devices, the same Wi-Fi, this device stays on, one hour and
+  five tries. The same sign is in the bar while files are chosen for a link
+  and while one is open. It looks and opens as the "i" of Auto-sync does.
 - **The code works until the link closes**, also a second time. People
   open a link in the messenger's small browser first, where a download
   often does not work, and then again in their real one. "One time"
@@ -4352,6 +4361,41 @@ All of what follows is the builder's call.
 - **The list stays until the review lies over it.** As first built it
   went, and then the review came: Home shone through for a moment
   (seen in a film of the emulator's screen).
+
+### Full size, squares and small pictures (2026-12-19, later that day)
+
+The owner: "this icon for expanding it. I must be able to click it and see
+it's in the full size, because otherwise it's hard to see what it is", and
+"probably we want to make it two views, like squares, two in a row, and
+like this list." How is the builder's call:
+
+- **A tap on a file still ticks it; the sign with the two arrows shows
+  it.** Ticking is what the page is for, and is done more often.
+- **It opens inside the app, over the whole screen,** not in another app:
+  one comes back to the same place with the same ticks. A finger (on a
+  computer an arrow) goes to the next file, and **Select** ticks from
+  there, so that one can go through the day's pictures and choose while
+  looking. Dark in both looks, as pictures are looked at.
+- **A film stands at its first picture until it is pressed,** and then has
+  its sound: it was opened on purpose. It stops when the app is left.
+- **A picture is read at 4096 dots at most,** and can be brought near
+  eight times. Whole, a photo of 108 megapixels would take 430 MB of a
+  phone's memory.
+- **A file the app cannot show has Open in another app.** On a Mac a
+  document shows its first page, with the same button under it.
+- **Squares are two in a row on a phone and three in a computer's window**
+  of the usual size (as many as are at least 180 wide). The list is what
+  one finds first; what was chosen is remembered on that device.
+- **Films show a picture of their own** where files are listed, also in
+  Activity, on the review and in a link. Nobody asked for it, but in
+  squares five films were five times the same drawing. The system makes
+  the picture; the app keeps nothing of it on the disk.
+- **A document's first page only in squares and in full size:** in a list,
+  44 wide, it is a white spot, and the drawn sign (**PDF**) says more.
+  Nothing of it on Android: there a page could only be drawn inside the
+  app itself, by a program that would then open files from the internet
+  which nobody has pressed. On a Mac and on Windows that is done outside
+  of the app, as for Finder and Explorer.
 
 ## A device that is there and slow is not offline (2026-12-19)
 

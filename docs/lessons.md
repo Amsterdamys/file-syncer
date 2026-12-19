@@ -164,6 +164,12 @@ and the bearer are, and no command here may print them.
 
 - **`flutter install` uninstalls first** and wipes the app's data. Always
   `adb install -r`.
+- **Two fingers, or two quick taps, do not come from `adb shell input`:**
+  it has one finger and takes too long between two taps. On an emulator
+  with `adb root`, write the touches straight to the screen's device with
+  `sendevent` (type B protocol: a slot and a tracking id for each finger),
+  all in one script sent at once. `getevent -pl` names the device and the
+  largest coordinates.
 - **`permission_handler` 13 needs compileSdk 37.** The app is pinned to
   `^12.0.3`, which works with Flutter's defaults.
 - **All-files access cannot be granted in package mode from the shell.**
@@ -471,6 +477,12 @@ account and key stay out of this repository.
 - **Set the commit address in the new clone** before anything else (rule
   11): a fresh Windows git has none, and the first commit would ask for
   one.
+- **PowerShell stops a script at a program's first harmless note.** With
+  `$ErrorActionPreference = 'Stop'` and `2>&1`, whatever a program writes
+  to its error channel is an error: a Flutter build ended at "Nuget.exe not
+  found, trying to download or use cached version" (2026-12-19). Let `cmd`
+  join the two: `cmd /c "flutter … > build.txt 2>&1"`, then look at
+  `$LASTEXITCODE`.
 - **The shell at the other end is `cmd`.** Several commands are joined with
   `&`; PowerShell is `powershell -NoProfile -Command "…"`.
 - **Windows shows no window for a program started over SSH,** and a
@@ -787,6 +799,13 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
 
 ## Flutter and Dart
 
+- **On Windows a film that cannot be read is opened without an error**
+  (`video_player_win` 3.3.2, 2026-12-19): `initialize()` ends well, the
+  value has no error, no length and no size, and `play()` does nothing. Ask
+  `isInitialized` and the size as well (`filmTrouble`).
+- **A provider that asks the system is asked again at every redraw** when
+  the question stands in a `build` or an `itemBuilder`. Ask in `initState`
+  and keep the answer.
 - **The first Mac build after SQLite came in needs the internet.** The
   package `sqlite3_flutter_libs` brings SQLite to a Mac as a Swift
   package: Xcode fetches `CSQLite` from GitHub during
@@ -1960,6 +1979,29 @@ a person at the screen does. What worked on 2026-12-02:
   way). Give the test files a name of their own
   (`fs-test-…`) and remove exactly those from the owner's folder
   afterwards; leave the owner's settings alone.
+
+### Try new pages in a Windows window, apart from the app (2026-12-19)
+
+The installed app cannot be used to look at a page that lists the owner's
+files, and a second copy ends at once: `main.cpp` allows one. What worked,
+without anything seen or asked on the laptop's screen:
+
+- **A throwaway `main`** outside the repository, built with `-t`. It makes
+  an `AppController` with settings in a test folder and a `WindowShell`
+  whose `recentFiles` looks into a folder of samples, and it never calls
+  `start()`: nothing listens, so Windows' firewall asks nothing, and
+  nothing is announced. `LocalizedApp` around an empty page, and the page
+  to be tried opened by a command.
+- **In the build tree, for this build only:** another name for "one copy
+  only" in `main.cpp`, another window class in `win32_window.h`, the window
+  at 6000 to the right, shown with `SW_SHOWNOACTIVATE`. A script changes
+  the files, builds, copies `Release` away under another name of the
+  program, and puts the files back with `git checkout`.
+- **The command port is on 127.0.0.1**, reached from the Mac with `ssh -N
+  -L`. The same commands as in a Mac copy ("What needs a click in the Mac
+  window", below); drawings come back over it. Films are in them.
+- Frames go on although the window is off the screen, so nothing has to be
+  forced.
 
 ### Play the sender from the terminal
 
