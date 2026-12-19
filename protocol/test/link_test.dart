@@ -104,9 +104,9 @@ void main() {
     final visit = LinkVisit(secret.link, random: Random(2));
 
     test('is read by the device alone, and its answer by who asked', () {
-      final ask = visit.ask({'code': '418205'});
+      final ask = visit.ask(kLinkOpenSegment, {'code': '418205'});
       expect(latin1.decode(ask), isNot(contains('418205')));
-      final question = secret.open(ask)!;
+      final question = secret.open(kLinkOpenSegment, ask)!;
       expect(question.words, {'code': '418205'});
       final answer = question.answer({'ok': true});
       expect(visit.answer(ask, answer), {'ok': true});
@@ -114,8 +114,10 @@ void main() {
 
     test('tells nothing to somebody else who has the same link and hears '
         'it all', () {
-      final ask = visit.ask({'code': '418205'});
-      final answer = secret.open(ask)!.answer({'pass': 'abc'});
+      final ask = visit.ask(kLinkOpenSegment, {'code': '418205'});
+      final answer = secret.open(kLinkOpenSegment, ask)!.answer({
+        'pass': 'abc',
+      });
       final other = LinkVisit(secret.link, random: Random(3));
       expect(other.answer(ask, answer), isNull);
       final rest = Uint8List.sublistView(ask, kLinkHalf);
@@ -123,7 +125,7 @@ void main() {
         secret.link.bytes,
         Uint8List.sublistView(ask, 0, 32),
       ]) {
-        expect(openWords(known, rest, kLinkAsk), isNull);
+        expect(openWords(known, rest, linkAskTo(kLinkOpenSegment)), isNull);
         expect(
           openWords(
             known,
@@ -137,7 +139,13 @@ void main() {
 
     test('is no question without the link', () {
       final stranger = LinkVisit(LinkSecret.random(Random(4)).link);
-      expect(secret.open(stranger.ask({'code': '418205'})), isNull);
+      expect(
+        secret.open(
+          kLinkOpenSegment,
+          stranger.ask(kLinkOpenSegment, {'code': '418205'}),
+        ),
+        isNull,
+      );
     });
 
     test('is none with a half that everybody finds the same with', () {
@@ -152,30 +160,53 @@ void main() {
         for (final key in [known, zeros]) {
           final ask = Uint8List.fromList([
             ...half,
-            ...sealWords(key, {'code': '418205'}, kLinkAsk),
+            ...sealWords(key, {'code': '418205'}, linkAskTo(kLinkOpenSegment)),
           ]);
-          expect(secret.open(ask), isNull);
+          expect(secret.open(kLinkOpenSegment, ask), isNull);
         }
       }
     });
 
     test('is another message each time', () {
       final words = {'code': '418205'};
-      expect(visit.ask(words), isNot(visit.ask(words)));
       expect(
-        secret.open(visit.ask(words))!.nonce,
-        isNot(secret.open(visit.ask(words))!.nonce),
+        visit.ask(kLinkOpenSegment, words),
+        isNot(visit.ask(kLinkOpenSegment, words)),
+      );
+      expect(
+        secret
+            .open(kLinkOpenSegment, visit.ask(kLinkOpenSegment, words))!
+            .nonce,
+        isNot(
+          secret
+              .open(kLinkOpenSegment, visit.ask(kLinkOpenSegment, words))!
+              .nonce,
+        ),
       );
     });
 
     test('has its own answer, and no other', () {
-      final one = visit.ask({'code': '418205'});
-      final two = visit.ask({'code': '418205'});
-      final answer = secret.open(one)!.answer({'ok': true});
+      final one = visit.ask(kLinkOpenSegment, {'code': '418205'});
+      final two = visit.ask(kLinkOpenSegment, {'code': '418205'});
+      final answer = secret.open(kLinkOpenSegment, one)!.answer({'ok': true});
       expect(visit.answer(one, answer), {'ok': true});
       expect(visit.answer(two, answer), isNull);
       // Nor is a question an answer.
       expect(visit.answer(one, Uint8List.sublistView(one, kLinkHalf)), isNull);
+    });
+
+    test('asks one thing: taken to another door of the device, it is none', () {
+      final doors = [kLinkOpenSegment, kLinkFileSegment, kLinkGotSegment];
+      for (final meant in doors) {
+        final ask = visit.ask(meant, {'pass': 'abc', 'file': 0});
+        for (final door in doors) {
+          expect(
+            secret.open(door, ask)?.words,
+            door == meant ? {'pass': 'abc', 'file': 0} : isNull,
+            reason: '$meant at $door',
+          );
+        }
+      }
     });
 
     test('keeps every letter', () {
@@ -185,20 +216,24 @@ void main() {
           {'name': 'Пляж 🏖.jpg', 'bytes': 1234567890123},
         ],
       };
-      final ask = visit.ask(words);
-      final question = secret.open(ask)!;
+      final ask = visit.ask(kLinkOpenSegment, words);
+      final question = secret.open(kLinkOpenSegment, ask)!;
       expect(question.words, words);
       expect(visit.answer(ask, question.answer(words)), words);
     });
 
     test('is nothing else', () {
       for (final length in [0, 31, 32, 71, 72, 200]) {
-        expect(secret.open(Uint8List(length)), isNull, reason: '$length');
+        expect(
+          secret.open(kLinkOpenSegment, Uint8List(length)),
+          isNull,
+          reason: '$length',
+        );
       }
-      final ask = visit.ask({'code': '418205'});
+      final ask = visit.ask(kLinkOpenSegment, {'code': '418205'});
       for (final at in [0, 31, 32, 60, ask.length - 1]) {
         final changed = Uint8List.fromList(ask)..[at] ^= 1;
-        expect(secret.open(changed), isNull, reason: '$at');
+        expect(secret.open(kLinkOpenSegment, changed), isNull, reason: '$at');
       }
       // Sealed rightly, and not an object.
       final key = Uint8List.fromList(List.filled(32, 7));
@@ -206,14 +241,29 @@ void main() {
         final nonce = Uint8List(24);
         final sealed = BytesBuilder()
           ..add(nonce)
-          ..add(seal(key, nonce, utf8.encode(text), purpose: kLinkAsk));
-        expect(openWords(key, sealed.toBytes(), kLinkAsk), isNull);
+          ..add(
+            seal(
+              key,
+              nonce,
+              utf8.encode(text),
+              purpose: linkAskTo(kLinkOpenSegment),
+            ),
+          );
+        expect(
+          openWords(key, sealed.toBytes(), linkAskTo(kLinkOpenSegment)),
+          isNull,
+        );
       }
       final nonce = Uint8List(24);
       final broken = BytesBuilder()
         ..add(nonce)
-        ..add(seal(key, nonce, [0xff, 0xfe], purpose: kLinkAsk));
-      expect(openWords(key, broken.toBytes(), kLinkAsk), isNull);
+        ..add(
+          seal(key, nonce, [0xff, 0xfe], purpose: linkAskTo(kLinkOpenSegment)),
+        );
+      expect(
+        openWords(key, broken.toBytes(), linkAskTo(kLinkOpenSegment)),
+        isNull,
+      );
     });
   });
 

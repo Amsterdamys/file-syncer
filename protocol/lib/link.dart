@@ -25,6 +25,9 @@
 ///   (`PieceSealer`, [linkFilePurpose]).
 /// - `POST /got`, with the pass and the file's place, once the browser has
 ///   all of it.
+///
+/// Each question is sealed for the one path it goes to ([linkAskTo]): taken
+/// to another one, it is no question.
 library;
 
 import 'dart:convert';
@@ -126,14 +129,15 @@ class LinkSecret {
   /// What stands in the link.
   final LinkKey link;
 
-  /// The question in [ask], as [LinkVisit.ask] made it with [link]; `null`
-  /// for anything else.
-  LinkQuestion? open(Uint8List ask) {
+  /// The question in [ask] that came to the path [segment], as
+  /// [LinkVisit.ask] made it for that one with [link]; `null` for anything
+  /// else.
+  LinkQuestion? open(String segment, Uint8List ask) {
     if (ask.length < kLinkHalf + kSealNonce + kSealTag) return null;
     final key = _common(bytes, Uint8List.sublistView(ask, 0, kLinkHalf));
     if (key == null) return null;
     final sealed = Uint8List.sublistView(ask, kLinkHalf);
-    final words = openWords(key, sealed, kLinkAsk);
+    final words = openWords(key, sealed, linkAskTo(segment));
     if (words == null) return null;
     return LinkQuestion._(
       key,
@@ -177,11 +181,12 @@ class LinkVisit {
   final Uint8List _key;
   final Random? _random;
 
-  /// [words] for the device of the link, and for nobody else.
-  Uint8List ask(Map<String, Object?> words) =>
+  /// [words] for the device of the link, at its path [segment], and for
+  /// nobody else.
+  Uint8List ask(String segment, Map<String, Object?> words) =>
       (BytesBuilder(copy: false)
             ..add(_half)
-            ..add(sealWords(_key, words, kLinkAsk, random: _random)))
+            ..add(sealWords(_key, words, linkAskTo(segment), random: _random)))
           .toBytes();
 
   /// The words in [answer], when it is the one to [ask]; `null` for
@@ -227,8 +232,12 @@ int linkStreamLength(int bytes, {int from = 0}) =>
     (bytes - from * kLinkPiece) +
     (linkPieces(bytes) - from) * kSealTag;
 
-/// What a question is sealed for.
-final Uint8List kLinkAsk = utf8.encode('file syncer link ask');
+/// What a question to the path [segment] is sealed for. Were the path not in
+/// it, somebody without the link who heard a question for a file on the
+/// Wi-Fi, and kept it from arriving, could bring it to the device as a code:
+/// it would be a wrong one, and five of them close the link.
+Uint8List linkAskTo(String segment) =>
+    utf8.encode('file syncer link ask /$segment');
 
 /// What the answer to the question with [nonce] is sealed for: that one
 /// question, so that an old answer cannot be given to a new one.

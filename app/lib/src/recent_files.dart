@@ -131,8 +131,10 @@ RecentFound recentOfRows(
 }) {
   final at = now ?? DateTime.now();
   final files = <String, RecentFile>{};
-  DateTime? time(Object? ms) =>
-      ms is int && ms > 0 ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+  // A file may say any number, also one that no calendar has.
+  DateTime? time(Object? ms) => ms is int && ms > 0 && ms <= 8640000000000000
+      ? DateTime.fromMillisecondsSinceEpoch(ms)
+      : null;
   for (final row in rows) {
     if (row is! Map) continue;
     final path = row['path'];
@@ -149,7 +151,8 @@ RecentFound recentOfRows(
 /// The newest files of [folders] and all below them. It reads names,
 /// sizes and times; no file is opened, no link is followed. It stops
 /// after [patience], or after [entries] files and folders, with what it
-/// has found by then, so the folders that matter most come first.
+/// has found by then, so the folders that matter most come first. (The time
+/// in which a Mac asks the user about one of them does not count.)
 ///
 /// [cameAt] says when a file came to this computer, where the system knows
 /// ([cameHere]).
@@ -182,6 +185,9 @@ RecentFound lookForRecent(
   void look(Directory folder, {bool top = false}) {
     if (over()) return;
     final List<FileSystemEntity> inside;
+    // Here a Mac asks the user whether the app may look into the folder, and
+    // waits for the answer. That is the user's time, not this look's.
+    if (top) since.stop();
     try {
       inside = folder.listSync(followLinks: false);
     } on FileSystemException catch (error) {
@@ -190,6 +196,8 @@ RecentFound lookForRecent(
         closed.add(RecentFile(path: folder.path, bytes: 0, at: at).name);
       }
       return;
+    } finally {
+      since.start();
     }
     String nameOf(FileSystemEntity one) =>
         one.path.split(Platform.pathSeparator).last;

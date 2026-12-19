@@ -48,7 +48,11 @@ class Browser {
     }
   }
 
-  Uint8List sealed(Map<String, Object?> words) => visit.ask(words);
+  /// [words] for one door of the device, the code's unless told.
+  Uint8List sealed(
+    Map<String, Object?> words, {
+    String to = kLinkOpenSegment,
+  }) => visit.ask(to, words);
 
   /// Gives [code]; what the answer says, or only its status.
   Future<({int status, Map<String, Object?>? words})> open(String code) async {
@@ -60,8 +64,11 @@ class Browser {
   /// The pass that the right code gives.
   Future<String> pass() async => (await open(code)).words!['pass']! as String;
 
-  Uint8List askForFile(String pass, int place, {int piece = 0}) =>
-      sealed({'pass': pass, 'file': place, 'piece': piece});
+  Uint8List askForFile(String pass, int place, {int piece = 0}) => sealed({
+    'pass': pass,
+    'file': place,
+    'piece': piece,
+  }, to: kLinkFileSegment);
 
   /// The file at [place] of [bytes] bytes, from its piece [piece] on;
   /// throws when it does not come whole.
@@ -115,8 +122,11 @@ class Browser {
     return out.toBytes();
   }
 
-  Future<int> got(String pass, int place) async =>
-      (await ask('POST', '/got', sealed({'pass': pass, 'file': place}))).status;
+  Future<int> got(String pass, int place) async => (await ask(
+    'POST',
+    '/got',
+    sealed({'pass': pass, 'file': place}, to: kLinkGotSegment),
+  )).status;
 
   /// Begins the file and reads nothing of it but its first bytes: whoever
   /// asked holds the connection. [reading] goes on with it.
@@ -403,12 +413,14 @@ void main() {
         for (final (path, body) in [
           ('/open', some(60)),
           ('/open', const <int>[]),
-          ('/open', stranger.ask({'code': '111111'})),
+          ('/open', stranger.ask(kLinkOpenSegment, {'code': '111111'})),
           (
             '/open',
             [
               ...zeros,
-              ...sealWords(known, {'code': '111111'}, kLinkAsk),
+              ...sealWords(known, {
+                'code': '111111',
+              }, linkAskTo(kLinkOpenSegment)),
             ],
           ),
           ('/file', some(80)),
@@ -451,6 +463,23 @@ void main() {
       expect((await browser.ask('POST', '/file', file)).status, 400);
       expect(events.whereType<LinkWrongCode>(), hasLength(1));
       expect(events.whereType<LinkOpened>(), hasLength(2));
+    });
+
+    test('for a file is no wrong code: whoever heard it on the Wi-Fi, where '
+        'it never arrived, cannot close the link with it', () async {
+      final (_, browser) = await serve([put('a.txt', some(1))]);
+      final pass = await browser.pass();
+      for (var i = 0; i < 10; i++) {
+        final heard = [
+          browser.askForFile(pass, 0),
+          browser.sealed({'pass': pass, 'file': 0}, to: kLinkGotSegment),
+        ];
+        for (final ask in heard) {
+          expect((await browser.ask('POST', '/open', ask)).status, 400);
+        }
+      }
+      expect(events.whereType<LinkWrongCode>(), isEmpty);
+      expect(await browser.file(pass, 0, bytes: 1), hasLength(1));
     });
 
     test('that is too long is not read', () async {
@@ -575,7 +604,10 @@ void main() {
         expect((await browser.ask('POST', '/file', ask)).status, 403);
         expect(await browser.got(pass, 0), 403);
       }
-      final none = browser.sealed({'file': 0, 'piece': 0});
+      final none = browser.sealed({
+        'file': 0,
+        'piece': 0,
+      }, to: kLinkFileSegment);
       expect((await browser.ask('POST', '/file', none)).status, 403);
     });
 
@@ -583,7 +615,11 @@ void main() {
       final (_, browser) = await serve([put('a.txt', some(1))]);
       final pass = await browser.pass();
       for (final place in [1, -1, '0', null, 0.5]) {
-        final ask = browser.sealed({'pass': pass, 'file': place, 'piece': 0});
+        final ask = browser.sealed({
+          'pass': pass,
+          'file': place,
+          'piece': 0,
+        }, to: kLinkFileSegment);
         expect((await browser.ask('POST', '/file', ask)).status, 400);
       }
     });

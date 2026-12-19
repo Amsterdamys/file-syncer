@@ -153,7 +153,7 @@ void main() {
       'const SALT = $kLinkSalt;',
       'const NONCE = $kSealNonce;',
       'const HALF = $kLinkHalf;',
-      "const ASK = '${utf8.decode(kLinkAsk)}';",
+      "const ASK = 'file syncer link ask ';",
       "const ANSWER = 'file syncer link answer ';",
       "const FILE = 'file syncer link file ';",
     ]) {
@@ -164,8 +164,14 @@ void main() {
       startsWith('file syncer link file '),
     );
     for (final path in [kLinkOpenSegment, kLinkFileSegment, kLinkGotSegment]) {
-      expect(script, contains("'/$path'"));
+      expect(script, contains("ask('/$path'"));
+      expect(
+        utf8.decode(linkAskTo(path)),
+        'file syncer link ask /$path',
+        reason: 'the page seals each question for the path it goes to',
+      );
     }
+    expect(script, contains('utf8.encode(ASK + path)'));
   });
 
   test('a page without its places is refused, not served half made', () {

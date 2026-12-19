@@ -416,11 +416,11 @@ class LinkServer {
             ..add(_page);
           return await response.close();
         case 'POST' when path == '/$kLinkOpenSegment':
-          return await _question(request, _open);
+          return await _question(request, kLinkOpenSegment, _open);
         case 'POST' when path == '/$kLinkFileSegment':
-          return await _question(request, _give);
+          return await _question(request, kLinkFileSegment, _give);
         case 'POST' when path == '/$kLinkGotSegment':
-          return await _question(request, _got);
+          return await _question(request, kLinkGotSegment, _got);
         default:
           return await _refuse(request, HttpStatus.notFound);
       }
@@ -437,12 +437,14 @@ class LinkServer {
     await request.response.close();
   }
 
-  /// Reads the question that came with [request] and hands it to [answer],
-  /// when somebody with the link asked it and it was not asked before.
-  /// Anything else is refused and counts for nothing: whoever does not
-  /// have the link cannot use up the tries.
+  /// Reads the question that came with [request] to the path [segment] and
+  /// hands it to [answer], when somebody with the link asked it, meant it
+  /// for that path, and it was not asked before. Anything else is refused
+  /// and counts for nothing: whoever does not have the link cannot use up
+  /// the tries.
   Future<void> _question(
     HttpRequest request,
+    String segment,
     Future<void> Function(HttpRequest request, LinkQuestion question) answer,
   ) async {
     if (request.contentLength > _mostAsked) {
@@ -455,7 +457,7 @@ class LinkServer {
         return _refuse(request, HttpStatus.requestEntityTooLarge);
       }
     }
-    final question = _secret.open(bytes.toBytes());
+    final question = _secret.open(segment, bytes.toBytes());
     if (question == null) return _refuse(request, HttpStatus.badRequest);
     if (_seen.length >= _mostSeen) {
       return _refuse(request, HttpStatus.tooManyRequests);

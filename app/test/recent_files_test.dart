@@ -132,6 +132,27 @@ void main() {
       );
     });
 
+    test('a date that no calendar has says nothing, and spoils nothing', () {
+      for (final absurd in [8640000000000001, 1 << 62, -5]) {
+        final found = recentOfRows([
+          row('/s/Download/a.txt', added: DateTime(2026, 12, 19, 9)),
+          {
+            'path': '/s/Download/odd.txt',
+            'bytes': 1,
+            'added': DateTime(2026, 12, 19, 8).millisecondsSinceEpoch,
+            'modified': absurd,
+          },
+          {
+            'path': '/s/Download/never.txt',
+            'bytes': 1,
+            'added': absurd,
+            'modified': absurd,
+          },
+        ], now: now);
+        expect(found.files.map((file) => file.name), ['a.txt', 'odd.txt']);
+      }
+    });
+
     test('has the newest only, as many as are asked for', () {
       final found = recentOfRows([
         for (var i = 0; i < 500; i++)
@@ -245,6 +266,27 @@ void main() {
       ]);
     });
 
+    test('does not count the time in which a Mac asks the user about a '
+        'folder: what comes after it is looked into as well', () {
+      for (final name in ['Downloads', 'Desktop', 'Documents', 'Pictures']) {
+        put('$name/$name.txt');
+      }
+      final asking = {at('Downloads'), at('Desktop'), at('Documents')};
+      final found = IOOverrides.runWithIOOverrides(
+        () => lookForRecent([
+          for (final name in ['Downloads', 'Desktop', 'Documents', 'Pictures'])
+            at(name),
+        ], patience: const Duration(milliseconds: 600)),
+        _Asking(asking, const Duration(milliseconds: 300)),
+      );
+      expect(found.files.map((file) => file.name).toSet(), {
+        'Downloads.txt',
+        'Desktop.txt',
+        'Documents.txt',
+        'Pictures.txt',
+      });
+    });
+
     test('ends when its time is up, with what it found', () {
       put('Downloads/a.txt');
       final found = lookForRecent(
@@ -331,4 +373,41 @@ void main() {
       '90e24d373f126545916439c4925e467b',
     );
   });
+}
+
+/// A Mac that asks the user before it opens one of [folders], and gets the
+/// answer after [pause].
+final class _Asking extends IOOverrides {
+  _Asking(this.folders, this.pause);
+
+  final Set<String> folders;
+  final Duration pause;
+
+  @override
+  Directory createDirectory(String path) {
+    final folder = super.createDirectory(path);
+    return folders.contains(path) ? _Held(folder, pause) : folder;
+  }
+}
+
+class _Held implements Directory {
+  _Held(this._folder, this._pause);
+
+  final Directory _folder;
+  final Duration _pause;
+
+  @override
+  String get path => _folder.path;
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) {
+    sleep(_pause);
+    return _folder.listSync(recursive: recursive, followLinks: followLinks);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

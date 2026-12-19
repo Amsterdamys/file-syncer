@@ -66,6 +66,9 @@ writeFileSync(join(files, '<img src=x onerror=boom()>.txt'), 'only a name');
 const trip = join(work, 'Trip');
 mkdirSync(join(trip, 'day 1'), { recursive: true });
 writeFileSync(join(trip, 'day 1', 'b.bin'), randomBytes(5000));
+// More than a browser fetches from one device at the same time.
+const crowd = Array.from({ length: 9 }, (_, i) => `Photo ${i + 1}.mp4`);
+for (const name of crowd) writeFileSync(join(work, name), randomBytes(2_000_000));
 
 /** Shares [names] with the app's own server; its link, its code, and what it says. */
 async function share(names) {
@@ -219,10 +222,11 @@ async function device(link, code, originals) {
 
 async function main() {
   const tab = await browser();
-  const [many, alone, folder] = await Promise.all([
+  const [many, alone, folder, full] = await Promise.all([
     share(readdirSync(files)),
     share(['Пляж & море.png']),
     share([trip]),
+    share(crowd.map((name) => join(work, name))),
   ]);
   const wrong = many.code === '111 111' ? '222222' : '111111';
 
@@ -303,6 +307,26 @@ async function main() {
   must('with three requests or more', tab.asked.slice(before).filter((r) => r.url.endsWith('/file')).length >= 3);
   must('of which only the first was for all of it', (many.said().match(/LinkGiving\(2, \d+, 0\)/g) ?? []).length === 1);
 
+  console.log('More files than the browser takes at once');
+  await tab.go(full.link);
+  await tab.give(full.code);
+  await tab.sees('From MacBook Pro');
+  await speed(6e6);
+  for (const name of crowd) await tab.run(press(name));
+  const lines = () => tab.run('[...document.querySelectorAll(".say")].filter((say) => !say.hidden).map((say) => say.textContent)');
+  const waiting = async () => (await lines()).filter((line) => line.startsWith('Waiting for the others')).length;
+  await until('the line', async () => (await waiting()) === crowd.length - 4, 5);
+  ok('four come, and the others say that they wait');
+  await tab.picture('5-crowd');
+  let broke = 0;
+  await until('all of them', async () => {
+    broke += (await lines()).filter((line) => line.includes('connection broke')).length;
+    return crowd.every((name) => existsSync(join(saved, name)));
+  }, 40);
+  for (const name of crowd) must(`${name} byte for byte`, await until(name, () => sha(readFileSync(join(saved, name))) === sha(readFileSync(join(work, name)))));
+  must('none of them looked broken', broke === 0);
+  await speed(-1);
+
   console.log('Room in the browser');
   // Two minutes are two seconds here.
   const { identifier } = await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
@@ -380,7 +404,7 @@ async function main() {
   ok('a device that does not answer, and a new try');
 
   console.log('What the browser asked for');
-  const own = new Set([many.link, alone.link, folder.link, wire.link].map((link) => new URL(link).origin));
+  const own = new Set([many, alone, folder, full, wire].map(({ link }) => new URL(link).origin));
   const asked = tab.asked.filter((r) => !/^(about|blob|data):/.test(r.url));
   must('only the device that shares', asked.every((r) => own.has(new URL(r.url).origin)));
   const keys = [many.link, alone.link].map((link) => link.split('#')[1]);

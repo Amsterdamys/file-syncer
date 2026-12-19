@@ -1572,11 +1572,12 @@ table in the database and nothing in the settings. What was decided:
 - **The server** (`receiver/lib/src/link_server.dart`) gives only what it
   was started with, by its place in the list, and only while the file has
   the size and the time of change it had then. A question that was not
-  asked with the link is refused and counts for nothing; one that was
-  asked before is refused as well. The fifth wrong code and the end of
-  the hour close it; it has limits for how long a question may take, how
-  much is read of one visitor (24 KB), how many there may be, and how
-  long a download may stand still. It never takes a file.
+  asked with the link, or was meant for another path (`linkAskTo`), is
+  refused and counts for nothing; one that was asked before is refused as
+  well. The fifth wrong code and the end of the hour close it, and what
+  is on its way then may finish; it has limits for how long a question
+  may take, how much is read of one visitor (24 KB), how many there may
+  be, and how long a download may stand still. It never takes a file.
 - **It says what happens** (`LinkEvent`): opened, a wrong code, how far a
   file is, that a page has it all (`/got`), that it broke off, that the
   file is not as it was, and that it is over.

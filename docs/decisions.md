@@ -4234,8 +4234,10 @@ share the link and share the code in some messenger."
 - **The page says until when it works** ("Works until 13:05"), not how
   many minutes are left: a clock that counts down redraws the page every
   second for an hour.
-- **What is on its way when the hour ends may finish;** the fifth wrong
-  code and **Stop sharing** cut everything off.
+- **What is on its way when the link ends by itself may finish,** at the
+  hour and at the fifth wrong code alike: else somebody who only has the
+  link could cut off the one who has the code too. **Stop sharing** cuts
+  everything off.
 - **A link that gave everything and then ends while its page is closed
   goes by itself.** One that nobody used stays, and says why it is over.
 - **On Android the app's service keeps it going** with the screen off
@@ -4262,6 +4264,15 @@ share the link and share the code in some messenger."
   code later: the secret half is gone with the link. The link is as long
   as before. The price is 8 KB more in the page and a few milliseconds a
   question.
+- **A question says what it asks** (2026-12-19, after a second review).
+  Each is sealed for the path it goes to. Before, somebody without the
+  link who kept a page's questions for files from arriving, and recorded
+  them, could bring five of them to the device as codes: five wrong ones,
+  and the link was closed for good.
+- **Four files come at once, the others wait and say so** ("Waiting for the
+  others to finish…"). A browser opens six connections to one device and
+  keeps the rest waiting without a word: with eight videos the last two
+  said "The connection broke" before they had begun (the same review).
 - **`@noble/ciphers` in the page, our own XChaCha20-Poly1305 in Dart.**
   A browser has no `crypto.subtle` on a page without HTTPS. The packages
   for Dart seal 13 to 24 MB a second, ours about 190, which is faster
@@ -4316,6 +4327,10 @@ All of what follows is the builder's call.
   send.
 - **None on an iPhone or iPad:** iOS gives no app a list of files. The
   card is not there, rather than one that says so.
+- **The twelve seconds a look may take do not run while macOS asks.** Its
+  questions come in the middle of the first look; whoever took their time
+  with them got an empty list (found by the second review, shown in a
+  test; not seen on a real Mac).
 - **The heading over the devices no longer jumps at the first tick**
   (found while the card was measured). In Russian and Serbian the count
   and **Select all** moved to a line of their own only once a device was

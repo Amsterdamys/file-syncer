@@ -104,7 +104,7 @@ footer p { margin: 5px 0 0; color: inherit; }
   const SALT = 16;
   const NONCE = 24;
   const HALF = 32;
-  const ASK = 'file syncer link ask';
+  const ASK = 'file syncer link ask ';
   const ANSWER = 'file syncer link answer ';
   const FILE = 'file syncer link file ';
 
@@ -118,6 +118,10 @@ footer p { margin: 5px 0 0; color: inherit; }
   // a browser has only so much room for all of it together.
   const KEPT = 10e6;
   const KEEPING = 120;
+  // So many files come at the same time. A browser opens six connections to
+  // one device, as a rule, and says nothing of what it keeps waiting: such a
+  // file would look broken before it began. Two are left for the questions.
+  const ABREAST = 4;
 
   const all = JSON.parse(document.getElementById('words').textContent);
   const wanted = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
@@ -197,10 +201,10 @@ footer p { margin: 5px 0 0; color: inherit; }
   });
 
   // Asks the device something: sealed, so that nobody on the Wi-Fi reads
-  // it, and with a nonce that makes it good for once.
+  // it, for this path alone, and with a nonce that makes it good for once.
   const ask = async (path, words, signal) => {
     const nonce = crypto.getRandomValues(new Uint8Array(NONCE));
-    const body = joined(half, nonce, sealing(key, nonce, utf8.encode(ASK)).encrypt(utf8.encode(JSON.stringify(words))));
+    const body = joined(half, nonce, sealing(key, nonce, utf8.encode(ASK + path)).encrypt(utf8.encode(JSON.stringify(words))));
     const response = await within(fetch(path, { method: 'POST', body, signal, cache: 'no-store', credentials: 'omit', redirect: 'error' }), STILL);
     return { response, nonce };
   };
@@ -293,6 +297,12 @@ footer p { margin: 5px 0 0; color: inherit; }
 
   // An error that no new try can mend.
   class Final extends Error {}
+
+  // The files that come now, and those that wait until one of them is over.
+  let abreast = 0;
+  const line = [];
+  const turn = () => abreast < ABREAST ? void abreast++ : new Promise((go) => line.push(go));
+  const over = () => { const next = line.shift(); if (next) next(); else abreast--; };
 
   const filesView = (answer) => {
     const pass = unbase64(answer.pass);
@@ -399,6 +409,8 @@ footer p { margin: 5px 0 0; color: inherit; }
         if (running) return;
         running = true;
         button.disabled = wantsSaving;
+        if (abreast >= ABREAST) tell(t.waiting);
+        await turn();
         bar.hidden = false;
         progress();
         try {
@@ -434,6 +446,7 @@ footer p { margin: 5px 0 0; color: inherit; }
           if (whyNot === t.broke) { button.textContent = t.goOn; wantsSaving = true; }
           else button.hidden = true;
         } finally {
+          over();
           running = false;
           button.disabled = false;
         }

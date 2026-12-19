@@ -62,7 +62,7 @@ void main() {
     expect(String.fromCharCodes((await ask(door.port, '/')).$2), 'the page');
 
     final visit = LinkVisit(secret.link);
-    final question = visit.ask({'code': '418 205'});
+    final question = visit.ask(kLinkOpenSegment, {'code': '418 205'});
     final (status, answer) = await ask(door.port, '/open', question);
     expect(status, 200);
     final words = visit.answer(question, answer)!;
@@ -72,7 +72,11 @@ void main() {
     final (given, stream) = await ask(
       door.port,
       '/file',
-      visit.ask({'pass': words['pass'], 'file': 0, 'piece': 0}),
+      visit.ask(kLinkFileSegment, {
+        'pass': words['pass'],
+        'file': 0,
+        'piece': 0,
+      }),
     );
     expect(given, 200);
     expect(stream, hasLength(linkStreamLength(300000)));

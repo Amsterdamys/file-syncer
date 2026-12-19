@@ -76,8 +76,9 @@ DateTime? _dateAdded(String path) => using((arena) {
   // Right after the length, not on a boundary of eight.
   final said = ByteData.sublistView(answer.asTypedList(_answer));
   final seconds = said.getInt64(4, Endian.host);
-  // A disk that does not know (one of a camera) says nothing.
-  if (seconds <= 0) return null;
+  // A disk that does not know (one of a camera) says nothing; and no
+  // calendar has more than so many.
+  if (seconds <= 0 || seconds >= 8640000000000) return null;
   return DateTime.fromMillisecondsSinceEpoch(
     seconds * 1000 + said.getInt64(12, Endian.host) ~/ 1000000,
   );
