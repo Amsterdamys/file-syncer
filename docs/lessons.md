@@ -68,6 +68,13 @@ and the bearer are, and no command here may print them.
 
 ## macOS
 
+- **A second `flutter build macos --release` over the first breaks the
+  app's seal** (2026-12-19). It puts the new parts in and leaves the
+  signature of the whole as it was: `codesign --verify --deep --strict`
+  says "nested code is modified or invalid". Seen before it was installed
+  anywhere. `install_mac.sh` and `package_mac.sh` delete the old build
+  first and look at the seal afterwards; whoever builds by hand does the
+  same: `rm -rf "build/macos/Build/Products/Release/File Syncer.app"`.
 - **A window that never appears means Dart never starts.** Flutter starts
   its engine when the view first shows. An app started hidden (at login)
   would do nothing. The app starts the engine itself in `AppDelegate`.

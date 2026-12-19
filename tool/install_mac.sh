@@ -17,7 +17,11 @@ old_label=dev.screensync.receiver
 old_plist="/Library/LaunchDaemons/$old_label.plist"
 
 ../tool/make_token.sh
+# Built over an earlier one, the app gets new parts under its old seal,
+# which is then broken: so it begins with none, and the seal is looked at.
+rm -rf "$built"
 flutter build macos --release
+codesign --verify --deep --strict "$built"
 
 if [ -f "$old_plist" ]; then
   echo "Removing the old background service (asks for your Mac password)..."

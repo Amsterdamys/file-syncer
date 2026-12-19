@@ -15,7 +15,11 @@ built="build/macos/Build/Products/Release/$app.app"
 stage="build/dmg"
 image="$root/dist/FileSyncer-macos.dmg"
 
+# Built over an earlier one, the app gets new parts under its old seal,
+# which is then broken: so it begins with none, and the seal is looked at.
+rm -rf "$built"
 flutter build macos --release
+codesign --verify --deep --strict "$built"
 
 rm -rf "$stage"
 mkdir -p "$stage" "$root/dist"
