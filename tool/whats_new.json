@@ -175,5 +175,28 @@
       "Pomoć je sada gore desno u podešavanjima",
       "Obrišite istoriju ili sakrijte sličice fotografija: Podešavanja → Aplikacija → Privatnost"
     ]
+  },
+  "2.4.1": {
+    "en": [
+      "Windows: the app no longer freezes while a send waits for a phone that was not found at first",
+      "Pictures show as themselves on the pages of sent and received files and in Activity; tap one to open it",
+      "Activity: tap a transfer to open it, its arrow to list its files; ticking a device checks at once that it is there",
+      "Finished results are put away when you leave the app or close its window; Activity keeps them",
+      "Settings → App → Logs copies what the app did, to send to whoever helps you with a problem"
+    ],
+    "ru": [
+      "Windows: приложение больше не зависает, пока отправка ждёт телефон, который не нашёлся сразу",
+      "Фото видны как есть на страницах отправленных и полученных файлов и в истории; нажмите, чтобы открыть",
+      "История: нажатие на передачу открывает её, стрелка показывает файлы; отметка устройства сразу проверяет его",
+      "Готовые результаты убираются, когда вы уходите из приложения или закрываете окно; они остаются в истории",
+      "Настройки → Приложение → Журнал: скопируйте, что делало приложение, для того, кто помогает с проблемой"
+    ],
+    "sr": [
+      "Windows: aplikacija se više ne zamrzava dok slanje čeka telefon koji nije odmah pronađen",
+      "Slike se vide kao takve na stranicama poslatih i primljenih fajlova i u istoriji; dodirnite da otvorite",
+      "Istorija: dodir na prenos ga otvara, strelica prikazuje fajlove; označavanje uređaja ga odmah proverava",
+      "Gotovi rezultati se sklanjaju kada napustite aplikaciju ili zatvorite prozor; ostaju u istoriji",
+      "Podešavanja → Aplikacija → Dnevnik: kopirajte šta je aplikacija radila, za onoga ko pomaže oko problema"
+    ]
   }
 }
