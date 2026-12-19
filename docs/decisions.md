@@ -625,7 +625,9 @@ this page disagree, this page is newer.
   to send to friends"). A device lists only the devices that announce
   its circle's tag and prove the key, and refuses every request without
   the circle's bearer. There is no sending between circles, and no
-  second list of "other people nearby".
+  second list of "other people nearby". (One way out since 2026-12-19,
+  by the owner's decision: files can be shared by a link, with a browser
+  instead of a device. "Sharing by link", below.)
 - **The circle is the key's, not the build's.** Since 2.0 the build's
   token is mixed into nothing that travels; it is left for the update
   check and the version 1 hint ("Who may talk to whom" in
@@ -747,7 +749,8 @@ token and a code that were not secrets, is in git history):
   announce the same tag); how much is sent and when (each file is a
   connection of its own); one's own devices from each other (they all
   hold the same key). Not goals, by the owner: sending to somebody
-  else's devices, a device in two circles, removing one device while the
+  else's devices (a link for a browser is something else: "Sharing by
+  link", below), a device in two circles, removing one device while the
   others keep the key.
 - **The bearer is compared in constant time** (`sameBytes`), and so is
   the certificate's public key (`holdsCircleKey`).
@@ -779,7 +782,8 @@ token and a code that were not secrets, is in git history):
 - **Owner's direction (2026-12-06): the app is to have a security
   focus.** "I would like my app to have security focus"; encryption "is
   a good idea"; sending by a link that a browser opens, as LocalSend has
-  it, is not wanted. For money, at most a donate button. None of it is
+  it, is not wanted (lifted by the owner on 2026-12-19 for links whose
+  files are sealed: "Sharing by link", below). For money, at most a donate button. None of it is
   designed or built yet. The owner asked how encryption would work here
   and was told the outline: each device makes a long key of its own, the
   six digits are used once to join a device and no longer admit anyone
@@ -4160,3 +4164,77 @@ Review before sending probably that's the best option."
 - **The ticks on Home follow**: what is chosen is the same everywhere.
 - The way back from a review of shared files still leaves them waiting
   on Home, as before.
+
+## Sharing by link (2026-12-19)
+
+The owner: "one single file I want to share with another person on the
+same Wi-Fi network, but those devices weren't added to my circle … send
+this link and this link would be opened through the app or directly in
+the browser … also with the pin code." The design:
+`docs/superpowers/specs/2026-12-19-share-by-link-design.md`.
+
+**It was put to the owner first**, because it goes against two of their
+rules: a link for a browser "is not wanted" (2026-12-06, for security)
+and "No, I don't want to send to friends" (2026-12-10). They lifted both
+for this one feature: "Yes, let's implement it the way you recommend it.
+So, 1 hour max, 5 attempts, 1 time code. I'm not sure about QR code
+though, I think just the code is enough, so in that case users would
+share the link and share the code in some messenger."
+
+### What was decided with the owner
+
+- **A browser, not another copy of the app**, opens the link: the other
+  person installs nothing. Opening it in the app may come later.
+- **The files are sealed although the page is plain HTTP.** A browser
+  shows a whole page of warning for a certificate that is not from a
+  known authority, and a device in a home has no other. So the link
+  carries a key of its own after the `#`, which browsers never send, and
+  the page unlocks the files itself. Who listens on the Wi-Fi reads
+  neither the files nor their names nor the code. Who can *change* what
+  travels could hand out another page: said in the README, not hidden.
+- **One hour, five wrong codes, a new code each time**, and always a
+  code. No QR code.
+- **Only what was chosen.** The owner's first thought was a folder that
+  is open to everybody; what lies in one is still open long after it was
+  forgotten.
+- **Nothing between one's own devices changes** (rule 5): another port,
+  another key, and devices of older versions are not touched by it.
+
+### Builder's calls
+
+- **By link** stands beside **What to send** on Home, not among the
+  cards: it needs no ticked device, and works while the cards are off.
+  It is also a row on **Review before sending** and a button under files
+  that another app shared, so that nothing has to be chosen twice.
+- **The code works until the link closes**, also a second time. People
+  open a link in the messenger's small browser first, where a download
+  often does not work, and then again in their real one. "One time"
+  means that no other link ever has it.
+- **One link at a time.** A second one asks before it closes the first.
+- **A wrong code counts only from somebody who has the link.** Who only
+  finds the port cannot use up the five tries, and is told nothing.
+- **The page says until when it works** ("Works until 13:05"), not how
+  many minutes are left: a clock that counts down redraws the page every
+  second for an hour.
+- **What is on its way when the hour ends may finish;** the fifth wrong
+  code and **Stop sharing** cut everything off.
+- **A link that gave everything and then ends while its page is closed
+  goes by itself.** One that nobody used stays, and says why it is over.
+- **On Android the app's service keeps it going** with the screen off
+  and the app closed, also when **Receive when closed** is off: the
+  notification then says "Files are shared by link" and goes with the
+  link. A Mac is kept from falling asleep. Windows is not, and an iPhone
+  or iPad shares only while the app is on the screen: the page says so.
+- **An update of the app waits** while a link is open.
+- **The phone's share sheet leaves File Syncer itself out:** a link sent
+  to the app that shares it helps nobody.
+- **Activity has one record for a link**, "Sent by link", with the files
+  somebody took; nobody's name, since none is known, and no **Send
+  again**. A link that nobody used leaves none.
+- **The log says that a link opened, was used and ended**, with the
+  numbers of files and bytes. Never the link, the code or a name.
+- **`@noble/ciphers` in the page, our own XChaCha20-Poly1305 in Dart.**
+  A browser has no `crypto.subtle` on a page without HTTPS. The packages
+  for Dart seal 13 to 24 MB a second, ours about 190, which is faster
+  than the Wi-Fi; it is held to the published test vectors, to 200
+  random cases of `pointycastle` and to what the page opens.

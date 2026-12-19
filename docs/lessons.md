@@ -776,6 +776,19 @@ show in Explorer (`app/windows/runner/reveal.cpp`).
   under `app/macos/` that pin its revision (they are in git). Without a
   connection that build fails. Android gets `libsqlite3.so` from Gradle
   the same way it gets everything else.
+- **Two `flutter test` started at the same moment break each other**
+  ("Failed to code sign binary … objective_c.dylib: No such file"): both
+  write `build/native_assets/macos` while they start. Start the second
+  some seconds after the first (once its first test runs); from then on
+  they do no harm to each other. So the whole suite in three parts beside
+  each other takes about three and a half minutes instead of eight.
+- **What is told when a thing closes must be told after it closed.**
+  `Receiver.close()` said which files had arrived and only then ended the
+  connections: a file whose last byte had just come was still being put
+  in its place, and was neither in the notification nor in Activity,
+  although it was saved. It showed as a test of auto-sync that failed
+  once in three runs (2026-12-19). A test that closes the receiver from
+  inside the event "the last byte is here" hits that moment every time.
 - **`flutter test` needs no SQLite of its own on a Mac.** The tests open
   databases with the system's library. What a test needs of SQLite is in
   `app/test/store_helpers.dart`; a system without the library says so
@@ -1923,6 +1936,39 @@ certificate check with `CircleKey` and `circleClient`, and talk HTTPS.
 The script prints states only ("asking", "accepted", "saved"), never the
 key, the bearer or a header. Remove
 the forward afterwards.
+
+### Check a shared link
+
+What the other person sees is a page in a browser, which no test of the
+app runs. Two tools do:
+
+```sh
+cd app && dart run tool/link_page.dart [--minutes 10] [--host h] file…   # shares from a terminal
+node tool/check_link_page.mjs [folder for pictures]     # the page in a real Chrome, half a minute
+node tool/check_link_page.mjs --link 'http://…#…' --code '418 205' [folder of the originals]
+```
+
+- **The second** shares files of its own and uses the page as a person
+  would: a wrong code, the right one, every download compared byte for
+  byte, a line that is cut and one that stands still, five wrong codes,
+  three languages, light and dark; and that nothing secret is in any
+  request. Run it after every change of `page.html`, `link_web.dart` or
+  the server.
+- **The third** opens the link of a real device and downloads all its
+  files.
+- **The emulator's link** cannot be reached from the Mac: `adb forward
+  tcp:18766 tcp:8766`, and put `127.0.0.1:18766` in the place of the
+  address. To read the link, press **Copy link and code** and paste it
+  into a search field of Android's settings (`input keyevent 279`), then
+  `uiautomator dump`; from the simulator, `xcrun simctl pbpaste <id>`.
+- **What Android says of it:** `dumpsys activity services
+  dev.screensync.screensync | grep isForeground`, `dumpsys power | grep
+  FileSyncer:link`, and the notification in `dumpsys notification`. On
+  2026-12-19 all three were there while a link was open, with the screen
+  off, in forced doze and with the app swiped away, and gone after **Stop
+  sharing** with **Receive when closed** off.
+- **A link works on one computer with several browsers,** also with an
+  iPhone in the simulator (`xcrun simctl openurl <id> <link>`).
 
 ### Check two devices against each other from the terminal
 

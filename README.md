@@ -39,24 +39,26 @@ was tried only in Apple's simulator so far;
 - **Every device sends and receives.** The Mac receives from its menu bar
   with the window closed; the phone receives with the app closed and the
   screen off.
-- ****If two devices do not see each other** (from version 2.1): open
-**Check connection** on both, from the settings (**Setup**, **Missing a
-device?**) or under **No devices nearby**. It looks for a VPN first,
-then checks the device, and shows three pictures to compare on the two
-devices ("Do the pictures match?"): the same pictures mean the same
-network. It also lists every File Syncer it hears, with why one may be
-missing ("Not added", "Not set up", version 1). **Copy report** asks
-first, then copies what it saw as text, to send to us: device names,
-local addresses and recent connection events, never the key, file names
-or what you sent.
+- **To somebody without File Syncer: share by link.** Pick the files and
+  send the person a link and a code. They open the link in any browser on
+  the same Wi-Fi and download the files; nothing has to be installed.
+- **If two devices do not see each other** (from version 2.1): open
+  **Check connection** on both, from the settings (**Setup**, **Missing a
+  device?**) or under **No devices nearby**. It looks for a VPN first,
+  then checks the device, and shows three pictures to compare on the two
+  devices ("Do the pictures match?"): the same pictures mean the same
+  network. It also lists every File Syncer it hears, with why one may be
+  missing ("Not added", "Not set up", version 1). **Copy report** asks
+  first, then copies what it saw as text, to send to us: device names,
+  local addresses and recent connection events, never the key, file names
+  or what you sent.
 - **Logs, when something goes wrong** (**Settings → App → Logs**): the
   app writes down what it does (searches, devices found and lost, sends
   and arrivals) and keeps it for a week on the device. **Copy the last
   hour**, **the last 24 hours** or **the last week**, and paste it into a
   message to whoever helps you. It names your devices and their local
   addresses; it holds no texts, keys or codes.
-
-Your devices share a key that only they know.** They see only each
+- **Your devices share a key that only they know.** They see only each
   other, and what they send each other is encrypted. Several people on
   one network each see only their own devices.
 - **English, Russian and Serbian.**
@@ -618,6 +620,28 @@ is not what the app is made for.
   empty, for the next one. A text sent to several devices is back in the
   box unless every one of them got it; sending it again sends it to all
   of them, so a device that had it gets it a second time.
+- **Share by link.** For somebody who does not have File Syncer. Press
+  **By link** beside **What to send** and choose the files (or press
+  **Share by link** on **Review before sending**, or under files that
+  another app shared). The page shows a link and a six-digit code:
+  **Send link and code** opens the phone's list of apps, **Copy link and
+  code** puts both on the clipboard for any messenger. The other person
+  opens the link in a browser on the same Wi-Fi, types the code and
+  presses **Download** at each file; a picture is shown at once. A break
+  of the Wi-Fi does no harm, the download goes on where it was.
+  - The link works for **one hour**, and no longer than you want: **Stop
+    sharing** ends it at once, and so does quitting the app. Five wrong
+    codes close it too. Every link has a new code.
+  - The page says whether somebody opened it and which files they have;
+    while it works, Home has a panel for it.
+  - Only the files you chose can be reached, and one link works at a
+    time.
+  - A phone keeps sharing with the screen off; its notification says so.
+    An iPhone or iPad shares only while File Syncer is on the screen.
+  - Chrome asks whether to keep some kinds of files (a PDF, for example),
+    because the page has no certificate: choose **Keep**.
+  - It does not open? A guest Wi-Fi often keeps devices apart, and a VPN
+    on either device hides them from each other.
 - **Activity.** The clock in the top bar opens the history of what
   this device sent and received: each day with one card for each
   transfer, the newest first. A closed card shows its first files
@@ -966,6 +990,23 @@ What it does not protect:
 - **One of your own devices from another:** all of them hold the same key,
   so one could pose as another. They are all yours.
 
+**Sharing by link** is apart from all that: it has a key of its own for
+each link and does not use your devices' key.
+
+- **Nobody who listens on the Wi-Fi can read the files, their names or
+  the code.** They are locked on your device and unlocked in the other
+  person's browser, with a key that stands in the link after the `#`;
+  browsers never send that part.
+- **The link alone is not enough:** it takes the code as well, and five
+  wrong ones close it.
+- **Somebody who has both the link and the code can download the files**
+  until the link ends. If you send both in one message, everybody who
+  reads that message has both.
+- **Not protected:** against somebody who does not only listen but changes
+  what travels on the Wi-Fi (its owner could). The page itself comes
+  without encryption, because browsers accept no certificate from a
+  device at home. On a Wi-Fi you do not trust, do not share this way.
+
 Up to version 1.5 nothing was encrypted, and a six-digit code that was not
 a secret was all that kept other people's copies of the app from sending
 to your devices. Version 2.0 does not talk to those versions at all, so
@@ -997,7 +1038,9 @@ that nothing old weakens what is new.
   Syncer" in other apps.
 - **No sending over the internet** or between different networks.
 - **No sending to somebody else's devices.** A device is in one person's
-  devices only.
+  devices only. (Files for somebody else go by link, to their browser.)
+- **A link shares files only,** not texts, and has no "download all": the
+  other person downloads each file.
 - **No taking out one device** while the others keep the key: a lost
   device means a new key, and adding the others again.
 - **No resuming.** A file whose transfer broke off or was cancelled is

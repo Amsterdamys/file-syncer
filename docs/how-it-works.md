@@ -76,6 +76,7 @@ The split is deliberate: `protocol` and `receiver` can be tested with plain
 | `l10n.dart` | Every text, in three languages. Each language has a second table for Windows (`stringsOf(lang, windows: true)`), in which the sentences that name the Mac and Finder name the PC and Explorer, and one each for an iPad and an iPhone (`stringsOf(lang, apple: 'iPad')`), in which the sentences that name the phone name it. |
 | `home_panels.dart` | What home shows about transfers, above the devices: `homePanelsOf` picks the panels (`HomePanelView`), `HomePanels` draws up to two of them with **View all N transfers** for the rest, `HomePanel` is one, and `ProblemStrip` is the amber line of a problem above them all. |
 | `sync_store.dart`, `sync_scan.dart`, `sync_manager.dart`, `sync_incoming.dart`, `sync_wiring.dart` | The engine of auto-sync folders ("Auto-sync folders" below): the tables in the database (`SyncStore`), one look into a folder (`scanSyncFolder`), the rules of this device at work (`SyncManager`), what this device receives by itself with its questions (`SyncIncoming`), and `AutoSync.attach`, which makes both, ties them to the controller, the client and the list of devices, and gives the receiving side its way to tell of a saved batch. |
+| `link_share.dart` (`LinkShare`, `SharedLink`), `link_page.dart`, `link_door.dart`, `link_web.dart` | Sharing files by link with somebody who has only a browser ("Sharing by link" below): the one link there is, from its files to its end; its page in the app; the server behind it, which runs in an isolate of its own; and the page that the other person's browser gets, put together from `app/assets/link/`. |
 | `activity_store.dart`, `activity.dart`, `activity_recording.dart` | Activity, the history of what was sent and received ("Activity" below): its tables in the database and their reads (`ActivityStore`), what the app and the pages talk to (`Activity`: `record`, the pages of operations, the days, the filters, `clear`), and how what arrives gets into it (`ArrivalRecorder` for requests by hand, `syncArrivalRecord` and `syncBatchRecord` for auto-sync, `attachActivity` for the start-up). |
 | `activity_page.dart`, `activity_parts.dart`, `activity_detail.dart`, `activity_privacy.dart` | Activity's pages: the list with its search, filters and the pane of a wide window (`ActivityScreen`, `ActivityFilterPage`), what they are made of, one record read in full (`ActivityRecord`, `ActivityTransfer`, `ActivityRecordPage`), and Settings → App → Privacy → Activity history (`ActivityPrivacyPage`). |
 | `sync_arrival.dart` | What is done after a batch of an auto-sync folder was saved: `ShellArrivalSink` (one notification, one look into the folder, or one line in the app, by `ArrivalWay`), and `SyncNews`, the last batch the app itself tells of. |
@@ -1527,6 +1528,72 @@ activity**.
 - A thumbnail is `Image.file` with a small `cacheWidth`
   (`ActivityThumb`): decoded for the row, kept nowhere.
 - What runs stands above the results as Home's `HomePanels`.
+
+## Sharing by link
+
+For somebody who has a browser and no File Syncer. It is apart from
+everything else here: its own port, its own key, its own server, no
+table in the database and nothing in the settings. What was decided:
+`docs/decisions.md`, "Sharing by link".
+
+```
+ app (LinkShare)                        somebody's browser
+   |  picks a key and six digits
+   |  starts LinkServer (its own isolate), port 8766 or any free one
+   |  shows http://<address>:<port>/#<key>  and the digits
+   |                                          opens the link:
+   |  <------------------------------------   GET /            (no key in it)
+   |  the page, with its policy ---------->   keeps the key from after the #
+   |  <------------------------------------   POST /open   {code}
+   |  {ok, pass, from, files, seconds} --->   shows the names and sizes
+   |  <------------------------------------   POST /file   {pass, file, piece}
+   |  16 bytes of salt, sealed pieces ---->   unlocks them one by one
+   |  <------------------------------------   POST /got    {pass, file}
+```
+
+- **Everything but the page is sealed** with XChaCha20-Poly1305
+  (`protocol/lib/seal.dart`; in the page `@noble/ciphers`): questions
+  and answers with the link's key, files with the pass, in pieces of 256
+  KB that also say their place and which one is the last.
+  `protocol/lib/link.dart` has the names, the lengths and what each thing
+  is sealed for; `app/assets/link/page.html` has its own copy of that, and
+  the two change together.
+- **The server** (`receiver/lib/src/link_server.dart`) gives only what it
+  was started with, by its place in the list, and only while the file has
+  the size and the time of change it had then. A question that is not
+  sealed with the link's key is refused and counts for nothing; one that
+  was asked before is refused as well. The fifth wrong code and the end
+  of the hour close it; it has limits for how long a question may take,
+  how many there may be, and how long a download may stand still. It
+  never takes a file.
+- **It says what happens** (`LinkEvent`): opened, a wrong code, how far a
+  file is, that a page has it all (`/got`), that it broke off, that the
+  file is not as it was, and that it is over.
+- **In an isolate** (`link_door.dart`), because sealing a big file would
+  make the app stutter. Closing the door ends the isolate with its
+  sockets.
+- **`LinkShare`** holds the one link there is. It looks at this device's
+  address every 15 seconds and says when the link leads elsewhere now; it
+  deletes copies that were made only for the link; it tells the shell to
+  keep the app alive (`keepSharing`: Android's service) and `Awake` to
+  keep a Mac from sleeping; it writes the record in Activity
+  (`linkRecord` in `activity_recording.dart`, under the id `link` in the
+  place of a device).
+- **The browser page** is one document: `page.html` with the words
+  (`Strings.linkPage`) and `cipher.js` put in by `link_web.dart`. The
+  policy allows exactly its own script and style, by their SHA-256. A
+  break is bridged by asking again from the piece that is missing.
+- **On Android** the link has a wake lock of its own (`FileSyncer:link`)
+  and keeps `ReceiveService` running, also with **Receive when closed**
+  off. On an iPhone or iPad the system takes the socket while the app is
+  off the screen; `wake()` opens it again, at the same port when that is
+  free.
+
+Two tools look at it from outside: `app/tool/link_page.dart` shares files
+from a terminal with the app's own page and server, and
+`tool/check_link_page.mjs` uses the page in a real Chrome as a person
+would, also with the link of a real device (`docs/lessons.md`, "Check a
+shared link").
 
 ## Files dragged onto the window
 
