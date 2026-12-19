@@ -715,6 +715,14 @@ void main() {
     /// Lets everything that can happen without the test's doing happen.
     Future<void> settle() => pumpEventQueue();
 
+    /// Waits for [holds]: the files are real ones, and a busy disk takes
+    /// its time.
+    Future<void> until(bool Function() holds) async {
+      for (var i = 0; i < 1000 && !holds(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
     test('a device that takes three gets three, never more, and every '
         'file once', () async {
       final net = FakeNet(offers: {before: takesThree});
@@ -905,9 +913,11 @@ void main() {
       final running = runnerFor(
         net,
       ).run(files(five), kind: OfferKind.files, target: target, cancel: cancel);
+      await until(() => net.going == 3);
       await settle();
       expect(net.going, 3);
       net.hold['a']!.complete();
+      await until(() => net.uploads.length == 4);
       await settle();
       // One is through, and the fourth has taken its place.
       expect(net.uploads.map((u) => u.$2), ['a', 'b', 'c', 'd']);

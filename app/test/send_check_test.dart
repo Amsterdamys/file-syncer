@@ -794,8 +794,8 @@ void main() {
       expect(view.devices.single.skippedCount, 5);
     });
 
-    test('that has everything gets nothing, and is not asked to take '
-        'anything', () async {
+    test('that has everything gets nothing, and no request to take '
+        'anything stays with it', () async {
       final mac = add(
         FakeDevice('mac1', 'MacBook Pro', having(trip, 8)),
         found: false,
@@ -807,7 +807,11 @@ void main() {
       await eventually(() => send.waiting != null);
       arrive('mac1');
       final view = await over(send);
-      expect(mac.plans, isEmpty);
+      // None was made; or one, when it came just between the check and the
+      // request: that one was taken back.
+      expect(mac.plans.length, lessThanOrEqualTo(1));
+      expect(mac.doneCalls, hasLength(mac.plans.length));
+      expect(mac.saved, isEmpty);
       expect(view.ok, isTrue);
       expect(view.devices.single.skippedCount, 8);
       expect(send.lastSent!.$1, 'All 8 files are already on MacBook Pro.');
@@ -826,7 +830,11 @@ void main() {
       await eventually(() => send.waiting != null);
       arrive('pix1');
       await over(send);
-      expect(old.plans, [null]);
+      // Asked once; or twice, when it came just between the check and the
+      // request: that one was taken back.
+      expect(old.plans, isNotEmpty);
+      expect(old.plans.length, lessThanOrEqualTo(2));
+      expect(old.plans, everyElement(isNull));
       expect(old.saved, hasLength(8));
     });
 
