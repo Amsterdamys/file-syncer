@@ -115,6 +115,10 @@ start.
 - The link opens in a browser only, also where File Syncer is installed.
 - Texts cannot be shared by link.
 - Recent files has no search, no kinds to choose from, and no folders.
+- On a computer Recent files also lists files that lie only in iCloud or
+  OneDrive (macOS: `SF_DATALESS`, Windows: "recall on data access"). A
+  photo among them is fetched as soon as it comes into view, because the
+  app reads it to draw it. Read in the code, not tried.
 - Windows 10 has no decoder for the films and pictures of most iPhones
   (HEVC, HEIC) until its owner installs one: they have the sign of their
   kind and **Open in another app**. Android shows no first page of a
