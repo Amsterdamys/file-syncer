@@ -946,6 +946,10 @@ class ShortName extends StatelessWidget {
   /// How many letters of the end stay.
   static const _end = 12;
 
+  /// What looks like more dots beside the three that stand for the middle.
+  static final _before = RegExp(r'[\s._-]+$');
+  static final _after = RegExp(r'^[\s._-]+');
+
   @override
   Widget build(BuildContext context) {
     final lines = this.lines;
@@ -986,8 +990,9 @@ class ShortName extends StatelessWidget {
       final letters = name.characters;
       // Little to take out: the line itself ends it where the room does.
       if (letters.length <= _end * 2) return name;
-      final end = letters.takeLast(_end);
-      String cut(int kept) => '${letters.take(kept)}…$end';
+      final end = '${letters.takeLast(_end)}'.replaceFirst(_after, '');
+      String cut(int kept) =>
+          '${'${letters.take(kept)}'.replaceFirst(_before, '')}…$end';
       // The most of the beginning that fits.
       var least = 1;
       var most = letters.length - _end - 1;

@@ -400,6 +400,31 @@ void main() {
     });
   });
 
+  testWidgets('no dot, dash or space stands beside what stands for the '
+      'middle', (tester) async {
+    const name = 'com.example. - . - . - . - . - . - .other.program.file.jpg';
+    for (var width = 90.0; width < 400; width += 7) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: width,
+              child: const ShortName(
+                name,
+                lines: 1,
+                textKey: ValueKey('name'),
+                style: TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
+        ),
+      );
+      final shown = tester.widget<Text>(key('name')).data!;
+      expect(shown, contains('…'));
+      expect(shown, isNot(matches(RegExp(r'[\s._-]…|…[\s._-]'))));
+    }
+  });
+
   testWidgets('a short name is never made longer by what stands for its '
       'middle, however little room it has', (tester) async {
     for (final name in ['Report.pdf', 'Отчёт 26.pdf', 'Обзор 2026.pdf']) {
