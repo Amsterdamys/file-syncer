@@ -844,12 +844,27 @@ class Receiver {
     if (_closed) return;
     _closed = true;
     _hashes.close();
-    _end(_open);
     await _listener.close();
+    // Every connection ends here, and what was arriving breaks off.
     await _server.close(force: true);
+    await _still();
+    _end(_open);
     _tally.close();
     await _events.close();
     await _syncEvents.close();
+  }
+
+  /// Waits until no file is being written any more. One that had arrived
+  /// whole is put in place meanwhile, and is told with the rest: it is in
+  /// the folder, and for a rule in the book, so it never comes again. What
+  /// broke off is deleted. All of that takes moments; a disk that does not
+  /// answer is not waited for.
+  Future<void> _still() async {
+    final waited = Stopwatch()..start();
+    while ((_halves > 0 || (_open?.inFlight ?? 0) > 0) &&
+        waited.elapsed < const Duration(seconds: 2)) {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+    }
   }
 
   /// Deletes what an earlier run left half-written. Files newer than

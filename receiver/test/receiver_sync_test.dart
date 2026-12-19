@@ -987,6 +987,32 @@ void main() {
       },
     );
   });
+
+  test(
+    'a receiver that closes at the moment a file of a rule has arrived '
+    'tells that file too: it is in the book, and never comes again',
+    () async {
+      await allowed();
+      Future<void>? closing;
+      receiver.syncEvents.listen((event) {
+        if (event is SyncProgress && event.received == event.bytes) {
+          closing ??= receiver.close();
+        }
+      });
+      final id = (await offer(1, 10))['id'] as String;
+      await put(
+        id,
+        'a.png',
+        List.filled(10, 1),
+        delivery: '00000000000000d1',
+      ).then((_) {}, onError: (Object _) {});
+      expect(closing, isNotNull);
+      await closing;
+      expect(filesIn(screenshots()), ['a.png']);
+      expect(book.delivered('p1', rule, '00000000000000d1'), 'a.png');
+      expect(syncEvents.whereType<SyncBatchFinished>().single.names, ['a.png']);
+    },
+  );
 }
 
 /// A book whose disk is full: it reads, and cannot write a delivery.

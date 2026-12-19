@@ -670,4 +670,57 @@ void main() {
       expect(tmp.listSync(), hasLength(1));
     });
   });
+
+  group('a receiver that is closed', () {
+    test('at the moment a file has arrived tells that file with the '
+        'rest', () async {
+      final (_, json) = await wire.offer(
+        2,
+        20,
+        files: list({'a.bin': 10, 'b.bin': 10}),
+      );
+      final id = json!['id'] as String;
+      await wire.send('PUT', '/upload/a.bin', List.filled(10, 1), offerId: id);
+      Future<void>? closing;
+      receiver.events.listen((event) {
+        if (event is FileArriving &&
+            event.name == 'b.bin' &&
+            event.received == event.bytes) {
+          closing ??= receiver.close();
+        }
+      });
+      // Its answer is lost with the connection.
+      await wire
+          .send('PUT', '/upload/b.bin', List.filled(10, 2), offerId: id)
+          .then((_) {}, onError: (Object _) {});
+      expect(closing, isNotNull);
+      await closing;
+      expect(inFolder(), ['a.bin', 'b.bin']);
+      expect(events.whereType<BatchFinished>().single.names, [
+        'a.bin',
+        'b.bin',
+      ]);
+    });
+
+    test('in the middle of a file tells what is whole, at once, and keeps '
+        'no half', () async {
+      final (_, json) = await wire.offer(
+        2,
+        20,
+        files: list({'a.bin': 10, 'b.bin': 10}),
+      );
+      final id = json!['id'] as String;
+      await wire.send('PUT', '/upload/a.bin', List.filled(10, 1), offerId: id);
+      final socket = await half('b.bin', id, 10, [1, 2, 3], file: '1');
+      addTearDown(socket.destroy);
+      while (arriving(1).lastOrNull?.received != 3) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final clock = Stopwatch()..start();
+      await receiver.close();
+      expect(clock.elapsed, lessThan(const Duration(milliseconds: 900)));
+      expect(events.whereType<BatchFinished>().single.names, ['a.bin']);
+      expect(inFolder(), ['a.bin']);
+    });
+  });
 }
